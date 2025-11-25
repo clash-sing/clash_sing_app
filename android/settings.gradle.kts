@@ -24,4 +24,4 @@ plugins {
 }
 
 include(":app")
-rootProject.name = "ClashSing"
+rootProject.name = "ClashSingApp"

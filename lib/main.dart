@@ -2,6 +2,8 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
 
 import 'src/ui/home/home_page.dart';
@@ -10,7 +12,10 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final rootDir = await MMKV.initialize();
   debugPrint('MMKV for flutter with rootDir = $rootDir');
-  runApp(const MyApp());
+  await FlutterSingBox().init();
+  runApp(const ProviderScope(
+    child: MyApp(),
+  ));
 }
 
 class MyApp extends StatelessWidget {
