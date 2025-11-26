@@ -19,11 +19,13 @@ class _MainPageMobileState extends State<MainPageMobile> {
       bottomNavigationBar: NavigationBar(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         selectedIndex: widget.navigationShell.currentIndex,
-        onDestinationSelected: (index) => widget.navigationShell.goBranch(
-          index,
-          // 支持点击当前 Tab 回到顶部
-          initialLocation: index == widget.navigationShell.currentIndex,
-        ),
+        onDestinationSelected: (index) {
+          widget.navigationShell.goBranch(
+            index,
+            // 支持点击当前 Tab 回到顶部
+            initialLocation: index == widget.navigationShell.currentIndex,
+          );
+        },
         destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
