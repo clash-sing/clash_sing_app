@@ -120,6 +120,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'设置'**
   String get settings;
+
+  /// No description provided for @addSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅'**
+  String get addSubscription;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
