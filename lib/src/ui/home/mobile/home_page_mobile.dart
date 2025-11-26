@@ -11,8 +11,8 @@ class _HomePageMobileState extends State<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home Page'),
+      body: Center(
+        child: Text('首页'),
       ),
     );
   }
