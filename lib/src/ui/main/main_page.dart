@@ -12,7 +12,7 @@ class MainPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ResponsiveLayout(
       mobileUI: MainPageMobile(),
-      desktopUI: MainPageDesktop(),
+      desktopUI: null,
     );
   }
 }
