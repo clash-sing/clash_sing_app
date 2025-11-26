@@ -3,5 +3,10 @@
   "homePage": "首页",
   "subscription": "订阅",
   "settings": "设置",
-  "addSubscription": "添加订阅"
+  "addSubscription": "添加订阅",
+  "subscriptionName": "订阅名称",
+  "subscriptionLink": "订阅链接",
+  "updateInterval": "更新周期",
+  "pleaseEnterSubscriptionLink": "请输入订阅链接",
+  "subscriptionLinkError": "订阅链接错误"
 }

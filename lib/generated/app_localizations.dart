@@ -126,6 +126,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'添加订阅'**
   String get addSubscription;
+
+  /// No description provided for @subscriptionName.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅名称'**
+  String get subscriptionName;
+
+  /// No description provided for @subscriptionLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅链接'**
+  String get subscriptionLink;
+
+  /// No description provided for @updateInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新周期'**
+  String get updateInterval;
+
+  /// No description provided for @pleaseEnterSubscriptionLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入订阅链接'**
+  String get pleaseEnterSubscriptionLink;
+
+  /// No description provided for @subscriptionLinkError.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅链接错误'**
+  String get subscriptionLinkError;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

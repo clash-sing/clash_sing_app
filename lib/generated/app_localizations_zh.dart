@@ -22,4 +22,19 @@ class SZh extends S {
 
   @override
   String get addSubscription => '添加订阅';
+
+  @override
+  String get subscriptionName => '订阅名称';
+
+  @override
+  String get subscriptionLink => '订阅链接';
+
+  @override
+  String get updateInterval => '更新周期';
+
+  @override
+  String get pleaseEnterSubscriptionLink => '请输入订阅链接';
+
+  @override
+  String get subscriptionLinkError => '订阅链接错误';
 }
