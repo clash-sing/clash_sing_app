@@ -2,5 +2,6 @@
   "appName": "ClashSing",
   "homePage": "Home",
   "subscription": "Subs",
-  "settings": "Settings"
+  "settings": "Settings",
+  "addSubscription": "Add Subscription"
 }

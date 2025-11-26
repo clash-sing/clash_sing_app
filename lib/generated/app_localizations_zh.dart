@@ -19,4 +19,7 @@ class SZh extends S {
 
   @override
   String get settings => '设置';
+
+  @override
+  String get addSubscription => '添加订阅';
 }
