@@ -1,4 +1,6 @@
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class HomePageMobile extends StatefulWidget {
   const HomePageMobile({super.key});
@@ -11,8 +13,17 @@ class _HomePageMobileState extends State<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Text('首页'),
+      body: SafeArea(
+        child: Column(
+          children: [
+            OutlinedButton(
+              onPressed: () {
+                context.go(AppRouter.settings);
+              },
+              child: Text('去设置'),
+            ),
+          ],
+        ),
       ),
     );
   }

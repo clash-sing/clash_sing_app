@@ -17,28 +17,40 @@ class AppRouter {
   final GoRouter _router = GoRouter(
     navigatorKey: navigatorKey,
     routes: <RouteBase>[
-      ShellRoute(
-        builder: (context,state, child) {
-          return MainPage(child: child,);
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return MainPage(navigationShell: navigationShell,);
         },
-        routes: <RouteBase>[
-          GoRoute(
-            path: home,
-            builder: (BuildContext context, GoRouterState state) {
-              return const HomePage();
-            },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: home,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const HomePage();
+                },
+              ),
+            ],
           ),
-          GoRoute(
-            path: subs,
-            builder: (BuildContext context, GoRouterState state) {
-              return const SubsPage();
-            },
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: subs,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const SubsPage();
+                },
+              ),
+            ],
           ),
-          GoRoute(
-            path: settings,
-            builder: (BuildContext context, GoRouterState state) {
-              return const SettingsPage();
-            },
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: settings,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const SettingsPage();
+                },
+              ),
+            ],
           ),
         ],
       ),
