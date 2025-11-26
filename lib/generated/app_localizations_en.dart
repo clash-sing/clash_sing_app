@@ -9,12 +9,14 @@ class SEn extends S {
   SEn([String locale = 'en']) : super(locale);
 
   @override
-  String get helloWorld => 'Hello World!';
+  String get appName => 'ClashSing';
 
   @override
-  String get youHavePushedTheButtonThisManyTimes =>
-      'You have pushed the button this many times:';
+  String get homePage => 'Home';
 
   @override
-  String get homePageTitle => 'Flutter Demo Home Page';
+  String get subscription => 'Subs';
+
+  @override
+  String get settings => 'Settings';
 }

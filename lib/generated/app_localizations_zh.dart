@@ -9,11 +9,14 @@ class SZh extends S {
   SZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get helloWorld => '你好世界！';
+  String get appName => 'ClashSing';
 
   @override
-  String get youHavePushedTheButtonThisManyTimes => '你已经按了这么多次按钮：';
+  String get homePage => '首页';
 
   @override
-  String get homePageTitle => 'Flutter 示例主页';
+  String get subscription => '订阅';
+
+  @override
+  String get settings => '设置';
 }
