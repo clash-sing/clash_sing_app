@@ -17,6 +17,7 @@ class _MainPageMobileState extends State<MainPageMobile> {
     return Scaffold(
       body: widget.navigationShell,
       bottomNavigationBar: NavigationBar(
+        height: 60,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         selectedIndex: widget.navigationShell.currentIndex,
         onDestinationSelected: (index) {
