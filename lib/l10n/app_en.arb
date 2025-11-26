@@ -1,5 +1,6 @@
 {
-  "helloWorld": "Hello World!",
-  "youHavePushedTheButtonThisManyTimes": "You have pushed the button this many times:",
-  "homePageTitle": "Flutter Demo Home Page"
+  "appName": "ClashSing",
+  "homePage": "Home",
+  "subscription": "Subs",
+  "settings": "Settings"
 }

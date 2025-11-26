@@ -97,23 +97,29 @@ abstract class S {
     Locale('zh'),
   ];
 
-  /// No description provided for @helloWorld.
+  /// No description provided for @appName.
   ///
   /// In zh, this message translates to:
-  /// **'你好世界！'**
-  String get helloWorld;
+  /// **'ClashSing'**
+  String get appName;
 
-  /// No description provided for @youHavePushedTheButtonThisManyTimes.
+  /// No description provided for @homePage.
   ///
   /// In zh, this message translates to:
-  /// **'你已经按了这么多次按钮：'**
-  String get youHavePushedTheButtonThisManyTimes;
+  /// **'首页'**
+  String get homePage;
 
-  /// No description provided for @homePageTitle.
+  /// No description provided for @subscription.
   ///
   /// In zh, this message translates to:
-  /// **'Flutter 示例主页'**
-  String get homePageTitle;
+  /// **'订阅'**
+  String get subscription;
+
+  /// No description provided for @settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get settings;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
