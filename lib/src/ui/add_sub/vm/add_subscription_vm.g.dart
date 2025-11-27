@@ -41,7 +41,7 @@ final class AddSubscriptionVMProvider
   }
 }
 
-String _$addSubscriptionVMHash() => r'260b8966f5c5ba53bf02961cc581b95e23fd8b6e';
+String _$addSubscriptionVMHash() => r'ccfbdfae3c04634b12cbee23f081e4098f7681c9';
 
 abstract class _$AddSubscriptionVM extends $Notifier<AddSubscriptionState> {
   AddSubscriptionState build();

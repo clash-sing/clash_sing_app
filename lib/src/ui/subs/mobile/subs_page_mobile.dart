@@ -1,29 +1,38 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class SubsPageMobile extends StatefulWidget {
+import '../vm/subs_vm.dart';
+
+class SubsPageMobile extends ConsumerStatefulWidget {
   const SubsPageMobile({super.key});
 
   @override
-  State<SubsPageMobile> createState() => _SubsPageMobileState();
+  ConsumerState<SubsPageMobile> createState() => _SubsPageMobileState();
 }
 
-class _SubsPageMobileState extends State<SubsPageMobile> {
+class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
+  @override
+  void initState() {
+    super.initState();
+    // 在组件初始化完成后触发刷新
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(subsVMProvider.notifier).refresh();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _buildAppBar(),
+      appBar: _buildAppBar(context),
       body: SingleChildScrollView(
-        child: Column(
-          children: [
-          ]
-        ),
+        child: _buildSubs(),
       ),
     );
   }
 
-  AppBar _buildAppBar() {
+  AppBar _buildAppBar(BuildContext context) {
     return AppBar(
       actions: [
         IconButton(
@@ -39,6 +48,24 @@ class _SubsPageMobileState extends State<SubsPageMobile> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildSubs() {
+    final state = ref.watch(subsVMProvider);
+    final children = state.profiles.map((profile) {
+      return Card(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(profile.name),
+            Text(profile.typed.lastUpdated.toString()),
+          ],
+        )
+      );
+    }).toList();
+    return Column(
+      children: children,
     );
   }
 }

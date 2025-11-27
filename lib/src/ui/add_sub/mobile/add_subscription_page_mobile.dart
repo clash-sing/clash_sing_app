@@ -37,13 +37,13 @@ class AddSubscriptionPageMobile extends ConsumerWidget {
                   decoration: InputDecoration(
                     labelText: S.of(context).subscriptionName,
                   ),
-                  onSaved: (value) => vm.updateName(value),
+                  onSaved: (value) => vm.subscriptionName = value,
                 ),
                 TextFormField(
                   decoration: InputDecoration(
                     labelText: S.of(context).subscriptionLink,
                   ),
-                  onSaved: (value) => vm.updateLink(value!),
+                  onSaved: (value) => vm.subscriptionLink = value!,
                   validator: (value) => vm.validateLink(
                     value,
                     S.of(context).pleaseEnterSubscriptionLink,
