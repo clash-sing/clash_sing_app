@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +20,7 @@ class AddSubscriptionPageMobile extends ConsumerWidget {
             icon: const Icon(Icons.save),
             onPressed: () async {
               final success = await vm.saveSubscription();
+              ref.read(subsVMProvider.notifier).refresh();
               if (success && context.mounted) {
                 Navigator.pop(context);
               }
