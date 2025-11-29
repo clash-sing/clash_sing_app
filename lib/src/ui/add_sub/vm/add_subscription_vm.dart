@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -9,23 +12,28 @@ part 'add_subscription_vm.g.dart';
 class AddSubscriptionState {
   final String? name;
   final String? link;
+  final String? error;
   final bool isLoading; // 加载状态
 
   AddSubscriptionState({
     this.name,
     this.link,
+    this.error,
     this.isLoading = false,
   });
+
 
   // copyWith 用于更新不可变对象
   AddSubscriptionState copyWith({
     String? name,
     String? link,
+    String? error,
     bool? isLoading,
   }) {
     return AddSubscriptionState(
       name: name ?? this.name,
       link: link ?? this.link,
+      error: error ?? this.error,
       isLoading: isLoading ?? this.isLoading,
     );
   }
@@ -70,11 +78,8 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     if (formKey.currentState?.validate() != true) {
       return false;
     }
-    // 这一步会触发 TextFormField 的 onSaved
     formKey.currentState?.save();
-    // 设置加载状态
     state = state.copyWith(isLoading: true);
-
     try {
       final profile = await RemoteProfileService().importProfile(
         Uri.parse(state.link!),
@@ -82,21 +87,22 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdate: false,
         autoUpdateInterval: 1440
       );
-
-      // 模拟网络请求或数据库操作
-      await Future.delayed(const Duration(seconds: 1));
-
-      debugPrint('Saving: ${state.name}, ${state.link}');
-
-      // TODO: 这里调用你的 Repository
-      // await ref.read(subscriptionRepoProvider).add(...)
-
-      return true; // 保存成功
-    } catch (e) {
-      debugPrint('Error: $e');
+      Future.delayed(Duration(milliseconds: 10000));
+      return true;
+    } on DioException catch (e) {
+      if (e.error.runtimeType == ArgumentError) {
+        state = state.copyWith(error: (e.error as ArgumentError).message.toString(), isLoading: false);
+      } else if (e.error.runtimeType == HttpException) {
+        state = state.copyWith(error: (e.error as HttpException).message.toString(), isLoading: false);
+      } else if (e.error.runtimeType == SocketException) {
+        state = state.copyWith(error: (e.error as SocketException).message.toString(), isLoading: false);
+      } else {
+        state = state.copyWith(error: e.toString(), isLoading: false);
+      }
       return false;
-    } finally {
-      state = state.copyWith(isLoading: false);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+      return false;
     }
   }
 }
