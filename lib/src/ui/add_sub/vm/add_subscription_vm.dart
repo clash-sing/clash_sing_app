@@ -105,7 +105,6 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdate: false,
         autoUpdateInterval: 1440
       );
-      Future.delayed(Duration(milliseconds: 10000));
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
       late String errorMsg;
