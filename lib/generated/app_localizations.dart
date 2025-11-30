@@ -156,6 +156,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'订阅链接错误'**
   String get subscriptionLinkError;
+
+  /// No description provided for @minutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'分钟'**
+  String get minutes;
+
+  /// No description provided for @updateIntervalError.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少 15 分钟'**
+  String get updateIntervalError;
+
+  /// No description provided for @disabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已禁用'**
+  String get disabled;
+
+  /// No description provided for @testing.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试'**
+  String get testing;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

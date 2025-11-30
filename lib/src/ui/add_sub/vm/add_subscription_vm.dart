@@ -12,12 +12,14 @@ part 'add_subscription_vm.g.dart';
 class AddSubscriptionState {
   final String? name;
   final String? link;
+  final int? interval;
   final String? error;
   final bool isLoading; // 加载状态
 
   AddSubscriptionState({
     this.name,
     this.link,
+    this.interval,
     this.error,
     this.isLoading = false,
   });
@@ -27,12 +29,14 @@ class AddSubscriptionState {
   AddSubscriptionState copyWith({
     String? name,
     String? link,
+    int? interval,
     String? error,
     bool? isLoading,
   }) {
     return AddSubscriptionState(
       name: name ?? this.name,
       link: link ?? this.link,
+      interval: interval ?? this.interval,
       error: error ?? this.error,
       isLoading: isLoading ?? this.isLoading,
     );
@@ -60,6 +64,9 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
   set subscriptionLink(String value) {
     state = state.copyWith(link: value.trim());
   }
+  set updateInterval(int? value) {
+    state = state.copyWith(interval: value);
+  }
 
   // 校验 Link 逻辑
   String? validateLink(String? value, String emptyMsg, String errorMsg) {
@@ -69,6 +76,17 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     // 简单校验，实际可使用正则
     if (Uri.tryParse(value!) == null) {
       return errorMsg;
+    }
+    return null;
+  }
+  // 校验 更新间隔
+  String? validateInterval(String? value, String errorMsg) {
+    if (value?.isNotEmpty == true) {
+      final int? intValue = int.tryParse(value!);
+      if (intValue == null || intValue < 15) {
+        return errorMsg;
+      }
+      return null;
     }
     return null;
   }

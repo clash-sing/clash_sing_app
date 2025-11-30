@@ -22,6 +22,12 @@ class _HomePageMobileState extends State<HomePageMobile> {
               },
               child: Text(AppRouter.addSub),
             ),
+            OutlinedButton(
+              onPressed: () {
+                context.push(AppRouter.subs);
+              },
+              child: Text(AppRouter.subs),
+            ),
           ],
         ),
       ),
