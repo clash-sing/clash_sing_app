@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,15 +55,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
   Widget _buildSubs() {
     final state = ref.watch(subsVMProvider);
     final children = state.profiles.map((profile) {
-      return Card(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(profile.name),
-            Text(profile.typed.lastUpdated.toString()),
-          ],
-        )
-      );
+      return SubscriptionItem(profile, key: ValueKey(profile.id),);
     }).toList();
     return Column(
       children: children,

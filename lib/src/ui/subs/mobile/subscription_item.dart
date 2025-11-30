@@ -1,11 +1,90 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/utils/date_util.dart';
+import 'package:clash_sing_app/src/utils/num_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class SubscriptionItem extends ConsumerWidget {
-  const SubscriptionItem({super.key});
+  final Profile profile;
+
+  const SubscriptionItem(this.profile, {super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    throw UnimplementedError();
+    return InkWell(
+      onTap: () {
+
+      },
+      child: Card(
+        color: Theme.of(context).colorScheme.inversePrimary,
+        margin: EdgeInsets.all(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(onPressed: () {}, icon: Icon(Icons.refresh)),
+                  IconButton(onPressed: () {}, icon: Icon(Icons.edit)),
+                  IconButton(onPressed: () {}, icon: Icon(Icons.delete)),
+                ],
+              ),
+              if (profile.userInfo?.expire != null)
+                Row(
+                  children: [
+                    Text('${S
+                        .of(context)
+                        .expirationDate}: '),
+                    Text(
+                      DateUtil.formatDate(
+                        profile.userInfo!.expire!.toString().length == 10
+                            ? profile.userInfo!.expire! * 1000
+                            : profile.userInfo!.expire!,
+                        locale: Localizations.localeOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+              _buildUsage(context, ref),
+              Row(
+                children: [
+                  Text('${S
+                      .of(context)
+                      .lastUpdatedDate}: '),
+                  Text(DateUtil.formatDateTime(profile.typed.lastUpdated)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
+  Widget _buildUsage(BuildContext context, WidgetRef ref) {
+    final total = profile.userInfo?.total;
+    final double? upload = profile.userInfo?.upload?.toDouble();
+    final double? download = profile.userInfo?.download?.toDouble();
+    double? used;
+    if (upload != null || download != null) {
+      used = (upload ?? 0) + (download ?? 0);
+    }
+    return Row(
+        children: [
+          Text('${S.of(context).dataUsed}/${S.of(context).totalData}: '),
+          Text(used == null ? '--' : used.toGB),
+          Text('/'),
+          Text(total == null ? '--' : '${total.toGB} GB'),
+        ]
+    );
+  }
 }
