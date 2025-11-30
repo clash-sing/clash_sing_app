@@ -175,17 +175,29 @@ abstract class S {
   /// **'已禁用'**
   String get disabled;
 
-  /// No description provided for @localFile.
-  ///
-  /// In zh, this message translates to:
-  /// **'本机文件'**
-  String get localFile;
-
   /// No description provided for @scanQRCode.
   ///
   /// In zh, this message translates to:
   /// **'扫描二维码'**
   String get scanQRCode;
+
+  /// No description provided for @selectFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件'**
+  String get selectFile;
+
+  /// No description provided for @newSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'新订阅'**
+  String get newSubscription;
+
+  /// No description provided for @addSubscriptionLinkHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'http(s):// 或 file://'**
+  String get addSubscriptionLinkHint;
 
   /// No description provided for @testing.
   ///

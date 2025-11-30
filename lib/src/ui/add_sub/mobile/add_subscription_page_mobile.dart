@@ -1,7 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_constants.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,16 +16,20 @@ class AddSubscriptionPageMobile extends ConsumerStatefulWidget {
 }
 
 class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile> {
-  late TextEditingController _controllerInterval;
+  final TextEditingController _controllerInterval = TextEditingController(text: '1440');
+  final TextEditingController _controllerSubscriptionLink = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controllerInterval = TextEditingController(text: '1440');
     _controllerInterval.addListener(() {
       if (_controllerInterval.text == '0') {
         _controllerInterval.text = '';
       }
+      setState(() {
+      });
+    });
+    _controllerSubscriptionLink.addListener(() {
       setState(() {
       });
     });
@@ -64,17 +70,22 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
                 child: Column(
                   spacing: 16.0,
                   children: [
-                    TextFormField(
+                    TextFormField( // subscription name
                       decoration: InputDecoration(
-                        labelText: S.of(context).subscriptionName,
                         border: OutlineInputBorder(),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        labelText: S.of(context).subscriptionName,
+                        hintText: S.of(context).newSubscription,
                       ),
                       onSaved: (value) => vm.subscriptionName = value,
                     ),
-                    TextFormField(
+                    TextFormField( // subscription link
+                      controller: _controllerSubscriptionLink,
                       decoration: InputDecoration(
-                        labelText: S.of(context).subscriptionLink,
                         border: OutlineInputBorder(),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        labelText: S.of(context).subscriptionLink,
+                        hintText: S.of(context).addSubscriptionLinkHint,
                       ),
                       onSaved: (value) => vm.subscriptionLink = value!,
                       validator: (value) => vm.validateLink(
@@ -83,17 +94,19 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
                         S.of(context).subscriptionLinkError,
                       ),
                     ),
-                    TextFormField(
+                    TextFormField( // update interval
                       controller: _controllerInterval,
                       keyboardType: TextInputType.number,
                       inputFormatters: [
                         DigitOnlyFormatter(),
                       ],
+                      readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(localFilePrefix),
                       decoration: InputDecoration(
-                        labelText: S.of(context).updateInterval,
-                        hintText: _controllerInterval.text.isEmpty ? S.of(context).disabled : null,
-                        suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null ,
                         border: OutlineInputBorder(),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        labelText: S.of(context).updateInterval,
+                        hintText: S.of(context).disabled,
+                        suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null ,
                       ),
                       onSaved: (value) => vm.updateInterval = int.tryParse(value ?? '0'),
                       validator: (value) => vm.validateInterval(
@@ -101,23 +114,33 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
                         S.of(context).updateIntervalError
                       ),
                     ),
-                    ElevatedButton(
+                    ElevatedButton( // from local file
                       style: ElevatedButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4.0),
                         ),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
+                        FilePickerResult? result = await FilePicker.platform.pickFiles(
+                          allowMultiple: false,
+                          type: FileType.custom,
+                          allowedExtensions: localSubscriptionFileExtensions,
+                        );
+                        if (result != null) {
+                          final path = result.files.single.path!;
+                          _controllerInterval.text = '';
+                          _controllerSubscriptionLink.text = '$localFilePrefix$path';
+                        }
                       },
                       child: Row(
                         children: [
                           Icon(Icons.folder),
                           SizedBox(width: 8.0),
-                          Text(S.of(context).localFile),
+                          Text(S.of(context).selectFile),
                         ],
                       ),
                     ),
-                    ElevatedButton(
+                    ElevatedButton( // scan qr code
                       style: ElevatedButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4.0),
@@ -157,6 +180,7 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
   @override
   void dispose() {
     _controllerInterval.dispose();
+    _controllerSubscriptionLink.dispose();
     super.dispose();
   }
 }

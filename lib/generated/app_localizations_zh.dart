@@ -48,10 +48,16 @@ class SZh extends S {
   String get disabled => '已禁用';
 
   @override
-  String get localFile => '本机文件';
+  String get scanQRCode => '扫描二维码';
 
   @override
-  String get scanQRCode => '扫描二维码';
+  String get selectFile => '选择文件';
+
+  @override
+  String get newSubscription => '新订阅';
+
+  @override
+  String get addSubscriptionLinkHint => 'http(s):// 或 file://';
 
   @override
   String get testing => '测试';
