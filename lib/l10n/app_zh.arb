@@ -12,7 +12,9 @@
   "minutes": "分钟",
   "updateIntervalError": "至少 15 分钟",
   "disabled": "已禁用",
-  "localFile": "本机文件",
   "scanQRCode": "扫描二维码",
+  "selectFile": "选择文件",
+  "newSubscription": "新订阅",
+  "addSubscriptionLinkHint": "http(s):// 或 file://",
   "testing": "测试"
 }
