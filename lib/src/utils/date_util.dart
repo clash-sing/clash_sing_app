@@ -15,9 +15,11 @@ class DateUtil {
   static const String yyyyMMddHHmmSS = '$yyyyMMdd HH:mm:ss';
 
   static String formatDate(int milliseconds, {String format = DateFormat.YEAR_MONTH_DAY, Locale? locale}) {
-    return DateTime.fromMillisecondsSinceEpoch(milliseconds).format(format: format, locale: locale);
+    final timeStamp = milliseconds.toString().length == 10 ? milliseconds * 1000 : milliseconds;
+    return DateTime.fromMillisecondsSinceEpoch(timeStamp).format(format: format, locale: locale);
   }
   static String formatDateTime(int milliseconds, {String format = yyyyMMddHHmmSS}) {
-    return DateTime.fromMillisecondsSinceEpoch(milliseconds).formatDateTime(format: format);
+    final timeStamp = milliseconds.toString().length == 10 ? milliseconds * 1000 : milliseconds;
+    return DateTime.fromMillisecondsSinceEpoch(timeStamp).formatDateTime(format: format);
   }
 }
