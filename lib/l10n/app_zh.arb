@@ -16,5 +16,9 @@
   "selectFile": "选择文件",
   "newSubscription": "新订阅",
   "addSubscriptionLinkHint": "http(s):// 或 file://",
+  "expirationDate": "到期时间",
+  "lastUpdatedDate": "最后更新",
+  "dataUsed": "已使用",
+  "totalData": "总流量",
   "testing": "测试"
 }

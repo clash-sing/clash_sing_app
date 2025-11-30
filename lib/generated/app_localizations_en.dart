@@ -60,5 +60,17 @@ class SEn extends S {
   String get addSubscriptionLinkHint => 'http(s):// 或 file://';
 
   @override
+  String get expirationDate => '到期时间';
+
+  @override
+  String get lastUpdatedDate => '最后更新';
+
+  @override
+  String get dataUsed => '已使用';
+
+  @override
+  String get totalData => '总流量';
+
+  @override
   String get testing => '测试';
 }

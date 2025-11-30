@@ -199,6 +199,30 @@ abstract class S {
   /// **'http(s):// 或 file://'**
   String get addSubscriptionLinkHint;
 
+  /// No description provided for @expirationDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期时间'**
+  String get expirationDate;
+
+  /// No description provided for @lastUpdatedDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后更新'**
+  String get lastUpdatedDate;
+
+  /// No description provided for @dataUsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已使用'**
+  String get dataUsed;
+
+  /// No description provided for @totalData.
+  ///
+  /// In zh, this message translates to:
+  /// **'总流量'**
+  String get totalData;
+
   /// No description provided for @testing.
   ///
   /// In zh, this message translates to:
