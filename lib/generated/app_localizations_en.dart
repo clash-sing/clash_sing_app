@@ -37,4 +37,16 @@ class SEn extends S {
 
   @override
   String get subscriptionLinkError => '订阅链接错误';
+
+  @override
+  String get minutes => '分钟';
+
+  @override
+  String get updateIntervalError => '至少 15 分钟';
+
+  @override
+  String get disabled => '已禁用';
+
+  @override
+  String get testing => '测试';
 }
