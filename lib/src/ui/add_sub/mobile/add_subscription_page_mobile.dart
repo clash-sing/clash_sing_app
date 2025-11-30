@@ -42,15 +42,15 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
               IconButton(
                 icon: const Icon(Icons.save),
                 onPressed: state.isLoading ? null : () async {
-                  final success = await vm.saveSubscription();
-                  if (success) {
+                  final saveResult = await vm.saveSubscription();
+                  if (saveResult.isSuccess) {
                     ref.read(subsVMProvider.notifier).refresh();
                   }
                   if (!context.mounted) return;
-                  if (success) {
+                  if (saveResult.isSuccess) {
                     Navigator.pop(context);
-                  } else if (state.error?.isNotEmpty == true) {
-                    SnackBarUtil.showError(state.error!);
+                  } else if (saveResult.errorMsg?.isNotEmpty == true) {
+                    SnackBarUtil.showError(saveResult.errorMsg!);
                   }
                 },
               ),

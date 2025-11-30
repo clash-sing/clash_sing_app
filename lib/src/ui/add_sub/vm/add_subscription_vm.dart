@@ -92,9 +92,9 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
   }
 
   // 保存逻辑
-  Future<bool> saveSubscription() async {
+  Future<SaveResult> saveSubscription() async {
     if (formKey.currentState?.validate() != true) {
-      return false;
+      return SaveResult(isSuccess: false);
     }
     formKey.currentState?.save();
     state = state.copyWith(isLoading: true);
@@ -106,21 +106,29 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdateInterval: 1440
       );
       Future.delayed(Duration(milliseconds: 10000));
-      return true;
+      return SaveResult(isSuccess: true);
     } on DioException catch (e) {
+      late String errorMsg;
       if (e.error.runtimeType == ArgumentError) {
-        state = state.copyWith(error: (e.error as ArgumentError).message.toString(), isLoading: false);
+        errorMsg = (e.error as ArgumentError).message.toString();
       } else if (e.error.runtimeType == HttpException) {
-        state = state.copyWith(error: (e.error as HttpException).message.toString(), isLoading: false);
+        errorMsg = (e.error as HttpException).message.toString();
       } else if (e.error.runtimeType == SocketException) {
-        state = state.copyWith(error: (e.error as SocketException).message.toString(), isLoading: false);
+        errorMsg = (e.error as SocketException).message.toString();
       } else {
-        state = state.copyWith(error: e.toString(), isLoading: false);
+        errorMsg = e.toString();
       }
-      return false;
+      state = state.copyWith(isLoading: false);
+      return SaveResult(isSuccess: false, errorMsg: errorMsg);
     } catch (e) {
-      state = state.copyWith(error: e.toString(), isLoading: false);
-      return false;
+      state = state.copyWith(isLoading: false);
+      return SaveResult(isSuccess: false, errorMsg: e.toString());
     }
   }
+}
+
+class SaveResult {
+  final bool isSuccess;
+  final String? errorMsg;
+  SaveResult({required this.isSuccess, this.errorMsg});
 }
