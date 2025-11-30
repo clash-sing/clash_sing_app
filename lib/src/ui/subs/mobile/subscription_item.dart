@@ -38,23 +38,19 @@ class SubscriptionItem extends ConsumerWidget {
                   IconButton(onPressed: () {}, icon: Icon(Icons.delete)),
                 ],
               ),
-              if (profile.userInfo?.expire != null)
-                Row(
-                  children: [
-                    Text('${S
-                        .of(context)
-                        .expirationDate}: '),
-                    Text(
-                      DateUtil.formatDate(
-                        profile.userInfo!.expire!.toString().length == 10
-                            ? profile.userInfo!.expire! * 1000
-                            : profile.userInfo!.expire!,
-                        locale: Localizations.localeOf(context),
-                      ),
-                    ),
-                  ],
-                ),
-              _buildUsage(context, ref),
+              Row(
+                children: [
+                  Text('${S.of(context).expirationDate}: '),
+                  Text(
+                    profile.userInfo?.expire != null ?
+                    DateUtil.formatDate(
+                      profile.userInfo!.expire!,
+                      locale: Localizations.localeOf(context),
+                    ) : '--',
+                  ),
+                ],
+              ),
+              _buildDataUsage(context, ref),
               Row(
                 children: [
                   Text('${S
@@ -70,7 +66,7 @@ class SubscriptionItem extends ConsumerWidget {
     );
   }
 
-  Widget _buildUsage(BuildContext context, WidgetRef ref) {
+  Widget _buildDataUsage(BuildContext context, WidgetRef ref) {
     final total = profile.userInfo?.total;
     final double? upload = profile.userInfo?.upload?.toDouble();
     final double? download = profile.userInfo?.download?.toDouble();
