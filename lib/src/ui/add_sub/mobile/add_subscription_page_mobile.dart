@@ -101,6 +101,38 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
                         S.of(context).updateIntervalError
                       ),
                     ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4.0),
+                        ),
+                      ),
+                      onPressed: () {
+                      },
+                      child: Row(
+                        children: [
+                          Icon(Icons.folder),
+                          SizedBox(width: 8.0),
+                          Text(S.of(context).localFile),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4.0),
+                        ),
+                      ),
+                      onPressed: () {
+                      },
+                      child: Row(
+                        children: [
+                          Icon(Icons.qr_code),
+                          SizedBox(width: 8.0),
+                          Text(S.of(context).scanQRCode),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

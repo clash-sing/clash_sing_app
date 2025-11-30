@@ -48,5 +48,11 @@ class SEn extends S {
   String get disabled => '已禁用';
 
   @override
+  String get localFile => '本机文件';
+
+  @override
+  String get scanQRCode => '扫描二维码';
+
+  @override
   String get testing => '测试';
 }
