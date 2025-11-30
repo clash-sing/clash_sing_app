@@ -175,6 +175,18 @@ abstract class S {
   /// **'已禁用'**
   String get disabled;
 
+  /// No description provided for @localFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机文件'**
+  String get localFile;
+
+  /// No description provided for @scanQRCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描二维码'**
+  String get scanQRCode;
+
   /// No description provided for @testing.
   ///
   /// In zh, this message translates to:
