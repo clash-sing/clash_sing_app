@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../vm/add_subscription_vm.dart';
 
@@ -18,6 +19,7 @@ class AddSubscriptionPageMobile extends ConsumerStatefulWidget {
 class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile> {
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
+  bool showScanner = false;
 
   @override
   void initState() {
@@ -41,127 +43,25 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
     final state = ref.watch(addSubscriptionVMProvider);
     return Stack(
       children: [
-        Scaffold(
-          appBar: AppBar(
-            title: Text(S.of(context).addSubscription),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.save),
-                onPressed: state.isLoading ? null : () async {
-                  final saveResult = await vm.saveSubscription();
-                  if (saveResult.isSuccess) {
-                    ref.read(subsVMProvider.notifier).refresh();
-                  }
-                  if (!context.mounted) return;
-                  if (saveResult.isSuccess) {
-                    Navigator.pop(context);
-                  } else if (saveResult.errorMsg?.isNotEmpty == true) {
-                    SnackBarUtil.showError(saveResult.errorMsg!);
-                  }
-                },
-              ),
-            ],
+        _buildForm(state, vm),
+        showScanner ? PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, result) {
+            showScanner = false;
+            setState(() {
+            });
+          },
+          child: MobileScanner(
+            onDetect : (barcodes) {
+              if (barcodes.barcodes.isNotEmpty) {
+                _controllerSubscriptionLink.text = barcodes.barcodes.first.displayValue ?? '';
+              }
+              showScanner = false;
+              setState(() {
+              });
+            },
           ),
-          body: SingleChildScrollView(
-            child: Form(
-              key: vm.formKey,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  spacing: 16.0,
-                  children: [
-                    TextFormField( // subscription name
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(),
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        labelText: S.of(context).subscriptionName,
-                        hintText: S.of(context).newSubscription,
-                      ),
-                      onSaved: (value) => vm.subscriptionName = value,
-                    ),
-                    TextFormField( // subscription link
-                      controller: _controllerSubscriptionLink,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(),
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        labelText: S.of(context).subscriptionLink,
-                        hintText: S.of(context).addSubscriptionLinkHint,
-                      ),
-                      onSaved: (value) => vm.subscriptionLink = value!,
-                      validator: (value) => vm.validateLink(
-                        value,
-                        S.of(context).pleaseEnterSubscriptionLink,
-                        S.of(context).subscriptionLinkError,
-                      ),
-                    ),
-                    TextFormField( // update interval
-                      controller: _controllerInterval,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        DigitOnlyFormatter(),
-                      ],
-                      readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(localFilePrefix),
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(),
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        labelText: S.of(context).updateInterval,
-                        hintText: S.of(context).disabled,
-                        suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null ,
-                      ),
-                      onSaved: (value) => vm.updateInterval = int.tryParse(value ?? '0'),
-                      validator: (value) => vm.validateInterval(
-                        value,
-                        S.of(context).updateIntervalError
-                      ),
-                    ),
-                    ElevatedButton( // from local file
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4.0),
-                        ),
-                      ),
-                      onPressed: () async {
-                        FilePickerResult? result = await FilePicker.platform.pickFiles(
-                          allowMultiple: false,
-                          type: FileType.custom,
-                          allowedExtensions: localSubscriptionFileExtensions,
-                        );
-                        if (result != null) {
-                          final path = result.files.single.path!;
-                          _controllerInterval.text = '';
-                          _controllerSubscriptionLink.text = '$localFilePrefix$path';
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.folder),
-                          SizedBox(width: 8.0),
-                          Text(S.of(context).selectFile),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton( // scan qr code
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4.0),
-                        ),
-                      ),
-                      onPressed: () {
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.qr_code),
-                          SizedBox(width: 8.0),
-                          Text(S.of(context).scanQRCode),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        ) : SizedBox.shrink(),
         Offstage(
           offstage: !state.isLoading,
           child: GestureDetector(
@@ -176,6 +76,136 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
       ],
     );
   }
+
+  Widget _buildForm(AddSubscriptionState state, AddSubscriptionVM vm) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(S.of(context).addSubscription),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.save),
+            onPressed: state.isLoading ? null : () async {
+              final saveResult = await vm.saveSubscription();
+              if (saveResult.isSuccess) {
+                ref.read(subsVMProvider.notifier).refresh();
+              }
+              if (context.mounted) {
+                if (saveResult.isSuccess) {
+                  // ignore: use_build_context_synchronously
+                  Navigator.pop(context);
+                } else if (saveResult.errorMsg?.isNotEmpty == true) {
+                  SnackBarUtil.showError(saveResult.errorMsg!);
+                }
+              }
+            },
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Form(
+          key: vm.formKey,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              spacing: 16.0,
+              children: [
+                TextFormField( // subscription name
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    labelText: S.of(context).subscriptionName,
+                    hintText: S.of(context).newSubscription,
+                  ),
+                  onSaved: (value) => vm.subscriptionName = value,
+                ),
+                TextFormField( // subscription link
+                  controller: _controllerSubscriptionLink,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    labelText: S.of(context).subscriptionLink,
+                    hintText: S.of(context).addSubscriptionLinkHint,
+                  ),
+                  onSaved: (value) => vm.subscriptionLink = value!,
+                  validator: (value) => vm.validateLink(
+                    value,
+                    S.of(context).pleaseEnterSubscriptionLink,
+                    S.of(context).subscriptionLinkError,
+                  ),
+                ),
+                TextFormField( // update interval
+                  controller: _controllerInterval,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    DigitOnlyFormatter(),
+                  ],
+                  readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(localFilePrefix),
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    labelText: S.of(context).updateInterval,
+                    hintText: S.of(context).disabled,
+                    suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null ,
+                  ),
+                  onSaved: (value) => vm.updateInterval = int.tryParse(value ?? '0'),
+                  validator: (value) => vm.validateInterval(
+                      value,
+                      S.of(context).updateIntervalError
+                  ),
+                ),
+                ElevatedButton( // from local file
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                  ),
+                  onPressed: () async {
+                    FilePickerResult? result = await FilePicker.platform.pickFiles(
+                      allowMultiple: false,
+                      type: FileType.custom,
+                      allowedExtensions: localSubscriptionFileExtensions,
+                    );
+                    if (result != null) {
+                      final path = result.files.single.path!;
+                      _controllerInterval.text = '';
+                      _controllerSubscriptionLink.text = '$localFilePrefix$path';
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      Icon(Icons.folder),
+                      SizedBox(width: 8.0),
+                      Text(S.of(context).selectFile),
+                    ],
+                  ),
+                ),
+                ElevatedButton( // scan qr code
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      showScanner = true;
+                    });
+                  },
+                  child: Row(
+                    children: [
+                      Icon(Icons.qr_code),
+                      SizedBox(width: 8.0),
+                      Text(S.of(context).scanQRCode),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
 
   @override
   void dispose() {
