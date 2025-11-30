@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -49,11 +50,7 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
                   if (success) {
                     Navigator.pop(context);
                   } else if (state.error?.isNotEmpty == true) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(state.error!),
-                      ),
-                    );
+                    SnackBarUtil.showError(state.error!);
                   }
                 },
               ),
