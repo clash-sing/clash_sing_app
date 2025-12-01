@@ -2,10 +2,12 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class HomePageMobile extends ConsumerStatefulWidget {
   const HomePageMobile({super.key});
@@ -15,6 +17,26 @@ class HomePageMobile extends ConsumerStatefulWidget {
 }
 
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
+
+  Future<bool> requestPostNotificationPermission() async {
+    try {
+      var status = await Permission.notification.request();
+      if (status.isGranted) {
+        return true;
+      } else if (status.isDenied) {
+        SnackBarUtil.showError('用户拒绝了权限（可再次请求）');
+        return false;
+      } else if (status.isPermanentlyDenied) {
+        SnackBarUtil.showError('权限被永久拒绝，需引导用户去设置中开启');
+        // openAppSettings(); // 跳转到应用设置页面
+        return false;
+      }
+    } catch (e) {
+      SnackBarUtil.showError('请求通知权限失败: ${e.toString()}');
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(subsVMProvider);
@@ -49,6 +71,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               } else if (ProfileManager().getSelectedProfile() == null) {
                 context.push(AppRouter.subs);
               } else {
+                requestPostNotificationPermission();
                 await ref.read(flutterSingBoxProvider).startVpn();
               }
             }
