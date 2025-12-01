@@ -52,6 +52,7 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
             });
           },
           child: MobileScanner(
+            tapToFocus: true,
             onDetect : (barcodes) {
               if (barcodes.barcodes.isNotEmpty) {
                 _controllerSubscriptionLink.text = barcodes.barcodes.first.displayValue ?? '';
