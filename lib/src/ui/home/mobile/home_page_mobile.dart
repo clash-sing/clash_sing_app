@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,22 +21,16 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     return Scaffold(
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
-        child: Column(
-          children: [
-            OutlinedButton(
-              onPressed: () {
-                context.push(AppRouter.addSub);
-              },
-              child: Text(AppRouter.addSub),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                context.go(AppRouter.subs);
-              },
-              child: Text(AppRouter.subs),
-            ),
-          ],
-        ),
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              ProfileManager().getSelectedProfile() != null ?
+              SubscriptionItem(
+                ProfileManager().getSelectedProfile()!,
+              )  : SizedBox.shrink(),
+            ],
+          ),
+        )
       ),
     );
   }
