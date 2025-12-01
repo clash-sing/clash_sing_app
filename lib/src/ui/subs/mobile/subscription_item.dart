@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/num_util.dart';
 import 'package:flutter/material.dart';
@@ -12,12 +13,14 @@ class SubscriptionItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;
     return InkWell(
-      onTap: () {
-
+      onTap: isSelected ? null : () {
+        ProfileManager().setSelectedProfile(profile.id);
+        ref.read(subsVMProvider.notifier).refresh();
       },
       child: Card(
-        color: Theme.of(context).colorScheme.inversePrimary,
+        color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
         margin: EdgeInsets.all(4),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -26,6 +29,8 @@ class SubscriptionItem extends ConsumerWidget {
             children: [
               Row(
                 children: [
+                  Icon(Icons.link),
+                  Text('  '),
                   Expanded(
                     child: Text(
                       profile.name,
@@ -35,7 +40,10 @@ class SubscriptionItem extends ConsumerWidget {
                   ),
                   IconButton(onPressed: () {}, icon: Icon(Icons.refresh)),
                   IconButton(onPressed: () {}, icon: Icon(Icons.edit)),
-                  IconButton(onPressed: () {}, icon: Icon(Icons.delete)),
+                  IconButton(onPressed: () {
+                    ProfileManager().deleteProfile(profile.id);
+                    ref.read(subsVMProvider.notifier).refresh();
+                  }, icon: Icon(Icons.delete),),
                 ],
               ),
               Row(
