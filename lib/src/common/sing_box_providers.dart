@@ -7,12 +7,14 @@ final flutterSingBoxProvider = Provider<FlutterSingBox>((ref) {
 });
 
 final clashModeStreamProvider = StreamProvider<ClientClashMode>((ref) {
+  ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   // 监听这个共享实例的 Stream
   return singBox.clashModeStream;
 });
 
 final connectedStreamProvider = StreamProvider<ClientStatus>((ref) {
+  ref.keepAlive();
   // 获取共享实例
   final singBox = ref.watch(flutterSingBoxProvider);
   // 监听共享实例的 Stream
@@ -20,16 +22,19 @@ final connectedStreamProvider = StreamProvider<ClientStatus>((ref) {
 });
 
 final proxyStateStreamProvider = StreamProvider<ProxyState>((ref) {
+  ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.proxyStateStream;
 });
 
 final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
+  ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.groupStream;
 });
 
 final logStreamProvider = StreamProvider<List<String>>((ref) {
+  ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.logStream;
 });
