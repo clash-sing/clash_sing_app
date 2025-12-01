@@ -1,8 +1,12 @@
+import 'dart:io' as io;
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -17,25 +21,79 @@ class HomePageMobile extends ConsumerStatefulWidget {
 }
 
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
+  DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
-  Future<bool> requestPostNotificationPermission() async {
-    try {
-      var status = await Permission.notification.request();
-      if (status.isGranted) {
-        return true;
-      } else if (status.isDenied) {
-        SnackBarUtil.showError('用户拒绝了权限（可再次请求）');
-        return false;
-      } else if (status.isPermanentlyDenied) {
-        SnackBarUtil.showError('权限被永久拒绝，需引导用户去设置中开启');
-        // openAppSettings(); // 跳转到应用设置页面
-        return false;
-      }
-    } catch (e) {
-      SnackBarUtil.showError('请求通知权限失败: ${e.toString()}');
+  Future<bool> _requestPostNotificationPermission() async {
+    if (io.Platform.isAndroid) {
+      return await _androidRequestPermission();
+    } else {
+      SnackBarUtil.showError('Method not implemented');
+      return false;
     }
-    return false;
   }
+
+  Future<bool> _androidRequestPermission() async {
+    try {
+      AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
+      if (androidInfo.version.sdkInt >= 33) {
+        var status = await Permission.notification.status;
+        if (status.isGranted) {
+          return true;
+        } else if (status.isDenied) {
+          var status = await Permission.notification.request();
+          if (!mounted) return false;
+          if (status.isGranted) {
+            return true;
+          } else if (status.isDenied) {
+            SnackBarUtil.show(
+              S.of(context).deniedNotificationPermissionTip,
+              action: SnackBarAction(
+                label:  S.of(context).ok,
+                onPressed: () {
+                  _androidRequestPermission();
+                },
+              ),
+            );
+            return false;
+          } else if (status.isPermanentlyDenied) {
+            SnackBarUtil.showError(
+              S.of(context).permanentlyDeniedNotificationPermissionTip,
+              action: SnackBarAction(
+                label:  S.of(context).ok,
+                onPressed: () {
+                  openAppSettings(); // 跳转到应用设置页面
+                },
+              ),
+            );
+            return false;
+          } else {
+            SnackBarUtil.showError(
+              S.of(context).permanentlyDeniedNotificationPermissionTip,
+            );
+            return false;
+          }
+        } else if (status.isPermanentlyDenied) {
+          if (!mounted) return false;
+          SnackBarUtil.showError(
+            S.of(context).permanentlyDeniedNotificationPermissionTip,
+            action: SnackBarAction(
+              label:  S.of(context).ok,
+              onPressed: () {
+                openAppSettings(); // 跳转到应用设置页面
+              },
+            ),
+          );
+          return false;
+        }
+      }
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      SnackBarUtil.showError('${S.of(context).requestNotificationPermissionError}\n${e.toString()}');
+      return false;
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +129,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               } else if (ProfileManager().getSelectedProfile() == null) {
                 context.push(AppRouter.subs);
               } else {
-                requestPostNotificationPermission();
+                _requestPostNotificationPermission();
                 await ref.read(flutterSingBoxProvider).startVpn();
               }
             }

@@ -223,6 +223,30 @@ abstract class S {
   /// **'总流量'**
   String get totalData;
 
+  /// No description provided for @requestNotificationPermissionError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求通知权限出错。'**
+  String get requestNotificationPermissionError;
+
+  /// No description provided for @deniedNotificationPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'为确保代理服务正常运行，我们需要您的通知权限。'**
+  String get deniedNotificationPermissionTip;
+
+  /// No description provided for @permanentlyDeniedNotificationPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。'**
+  String get permanentlyDeniedNotificationPermissionTip;
+
+  /// No description provided for @ok.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定'**
+  String get ok;
+
   /// No description provided for @testing.
   ///
   /// In zh, this message translates to:
