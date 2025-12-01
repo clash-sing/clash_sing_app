@@ -1,18 +1,20 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class HomePageMobile extends StatefulWidget {
+class HomePageMobile extends ConsumerStatefulWidget {
   const HomePageMobile({super.key});
 
   @override
-  State<HomePageMobile> createState() => _HomePageMobileState();
+  ConsumerState<HomePageMobile> createState() => _HomePageMobileState();
 }
 
-class _HomePageMobileState extends State<HomePageMobile> {
+class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: _buildButton(),
       body: SafeArea(
         child: Column(
           children: [
@@ -31,6 +33,14 @@ class _HomePageMobileState extends State<HomePageMobile> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildButton() {
+    return FloatingActionButton(
+      onPressed: () {
+      },
+      child: const Icon(Icons.play_arrow),
     );
   }
 }
