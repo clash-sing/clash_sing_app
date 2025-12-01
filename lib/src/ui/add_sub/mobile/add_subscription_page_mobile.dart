@@ -90,9 +90,8 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
               if (saveResult.isSuccess) {
                 ref.read(subsVMProvider.notifier).refresh();
               }
-              if (context.mounted) {
+              if (mounted) {
                 if (saveResult.isSuccess) {
-                  // ignore: use_build_context_synchronously
                   Navigator.pop(context);
                 } else if (saveResult.errorMsg?.isNotEmpty == true) {
                   SnackBarUtil.showError(saveResult.errorMsg!);

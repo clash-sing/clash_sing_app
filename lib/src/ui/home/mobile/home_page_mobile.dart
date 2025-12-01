@@ -129,7 +129,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               } else if (ProfileManager().getSelectedProfile() == null) {
                 context.push(AppRouter.subs);
               } else {
-                _requestPostNotificationPermission();
+                await _requestPostNotificationPermission();
                 await ref.read(flutterSingBoxProvider).startVpn();
               }
             }
