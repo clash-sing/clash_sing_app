@@ -72,5 +72,18 @@ class SZh extends S {
   String get totalData => '总流量';
 
   @override
+  String get requestNotificationPermissionError => '请求通知权限出错。';
+
+  @override
+  String get deniedNotificationPermissionTip => '为确保代理服务正常运行，我们需要您的通知权限。';
+
+  @override
+  String get permanentlyDeniedNotificationPermissionTip =>
+      '通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。';
+
+  @override
+  String get ok => '确定';
+
+  @override
   String get testing => '测试';
 }

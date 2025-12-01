@@ -7,35 +7,39 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
 class SnackBarUtil {
+  static const Duration defaultDuration = Duration(seconds: 4);
+
   /// 显示一个标准的 SnackBar
-  static void show(String message, {int seconds = 3}) {
-    // 检查 key.currentState 是否存在，因为在 app 的极早期阶段可能还不存在
+  static void show(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: Duration(seconds: seconds),
+        duration: duration,
+        action: action,
       ),
     );
   }
 
   /// 显示一个表示错误的 SnackBar
-  static void showError(String message, {int seconds = 3}) {
+  static void showError(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(message, style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.red.shade700, // 使用醒目的错误颜色
-        duration: Duration(seconds: seconds),
+        duration: duration,
+        action: action,
       ),
     );
   }
 
   /// 显示一个表示成功的 SnackBar
-  static void showSuccess(String message, {int seconds = 3}) {
+  static void showSuccess(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(message, style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.green.shade700, // 使用醒目的成功颜色
-        duration: Duration(seconds: seconds),
+        duration: duration,
+        action: action,
       ),
     );
   }
