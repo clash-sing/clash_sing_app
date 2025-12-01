@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -15,6 +16,7 @@ class HomePageMobile extends ConsumerStatefulWidget {
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
+    ref.watch(subsVMProvider);
     return Scaffold(
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
@@ -47,7 +49,13 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
             if (proxyState == ProxyState.started) {
               await ref.read(flutterSingBoxProvider).stopVpn();
             } else if (proxyState == ProxyState.stopped) {
-              await ref.read(flutterSingBoxProvider).startVpn();
+              if (ProfileManager().getProfiles().isEmpty) {
+                context.push(AppRouter.addSub);
+              } else if (ProfileManager().getSelectedProfile() == null) {
+                context.push(AppRouter.subs);
+              } else {
+                await ref.read(flutterSingBoxProvider).startVpn();
+              }
             }
           },
           error: (error, stackTrace) {},
@@ -59,7 +67,13 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           if (proxyState == ProxyState.started) {
             return const Icon(Icons.stop);
           } else if (proxyState == ProxyState.stopped) {
-            return const Icon(Icons.play_arrow);
+            if (ProfileManager().getProfiles().isEmpty) {
+              return const Icon(Icons.add);
+            } else if (ProfileManager().getSelectedProfile() == null) {
+                return const Icon(Icons.subscriptions_outlined);
+            } else {
+              return const Icon(Icons.play_arrow);
+            }
           } else {
             return const CircularProgressIndicator();
           }
