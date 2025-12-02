@@ -99,6 +99,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
     ref.watch(subsVMProvider);
+    final asyncProxyState = ref.watch(proxyStateStreamProvider);
     return Scaffold(
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
@@ -109,7 +110,8 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               SubscriptionItem(
                 ProfileManager().getSelectedProfile()!,
               )  : SizedBox.shrink(),
-              HomeOutbound(),
+              if (asyncProxyState.value == ProxyState.started)
+                HomeOutbound(),
             ],
           ),
         )
