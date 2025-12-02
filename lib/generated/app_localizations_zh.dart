@@ -85,5 +85,5 @@ class SZh extends S {
   String get ok => '确定';
 
   @override
-  String get testing => '测试';
+  String get testing => '测试中';
 }

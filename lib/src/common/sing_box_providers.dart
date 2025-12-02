@@ -36,7 +36,10 @@ final proxyStateStreamProvider = StreamProvider<ProxyState>((ref) {
 final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  return singBox.groupStream;
+  return singBox.groupStream.map((event) {
+    debugPrint('sing_box_providers >> ClientGroup: $event');
+    return event;
+  });
 });
 
 final logStreamProvider = StreamProvider<List<String>>((ref) {

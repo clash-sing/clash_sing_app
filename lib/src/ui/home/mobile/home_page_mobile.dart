@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -108,6 +109,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               SubscriptionItem(
                 ProfileManager().getSelectedProfile()!,
               )  : SizedBox.shrink(),
+              HomeOutbound(),
             ],
           ),
         )
