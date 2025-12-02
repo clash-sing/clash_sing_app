@@ -27,9 +27,17 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         if (selectableGroups.isEmpty) {
           return const SizedBox.shrink();
         }
-        _selectedGroup ??= selectableGroups.first.tag;
+        if (_selectedGroup != null) {
+          final index = selectableGroups.indexWhere((group) => group.tag == _selectedGroup);
+          if (index < 0) {
+            _selectedGroup = selectableGroups.first.tag;
+          }
+        } else {
+          _selectedGroup = selectableGroups.first.tag;
+        }
         return Card(
           child: Column(
+            spacing: 8.0,
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildGroupDropdown(),
@@ -52,10 +60,16 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
     final items = selectableGroups.map((group) {
       return DropdownMenuItem<String>(value: group.tag, child: Text(group.tag));
     }).toList();
-    return DropdownButton<String>(
+    return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: _selectedGroup,
+      initialValue: _selectedGroup,
       items: items,
+      decoration: InputDecoration(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8.0),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
       onChanged: (value) {
         setState(() {
           _selectedGroup = value;
@@ -96,11 +110,16 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         ),
       );
     }).toList();
-
-    return DropdownButton<String>(
+    return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: group.selected,
+      initialValue: group.selected,
       items: items,
+      decoration: InputDecoration(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8.0),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
       onChanged: (value) {
         // ref.read(selectedOutboundProvider.notifier).state = value;
       },
