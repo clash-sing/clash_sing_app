@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/dropdown_state_service.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
@@ -14,26 +15,28 @@ class HomeOutbound extends ConsumerStatefulWidget {
 }
 
 class _HomeOutboundState extends ConsumerState<HomeOutbound> {
-  final List<ClientGroup> selectableGroups = [];
+  final List<ClientGroup> _selectableGroups = [];
   String? _selectedGroup;
+  // 用于标记是否刚刚点击了 Dropdown, 以区分其他路由事件
+  bool _isDropdownTapped = false;
 
   @override
   Widget build(BuildContext context) {
     final asyncGroup = ref.watch(groupStreamProvider);
     return asyncGroup.when(
       data: (groups) {
-        selectableGroups.clear();
-        selectableGroups.addAll(groups.where((group) => group.selectable).toList());
-        if (selectableGroups.isEmpty) {
+        _selectableGroups.clear();
+        _selectableGroups.addAll(groups.where((group) => group.selectable).toList());
+        if (_selectableGroups.isEmpty) {
           return const SizedBox.shrink();
         }
         if (_selectedGroup != null) {
-          final index = selectableGroups.indexWhere((group) => group.tag == _selectedGroup);
+          final index = _selectableGroups.indexWhere((group) => group.tag == _selectedGroup);
           if (index < 0) {
-            _selectedGroup = selectableGroups.first.tag;
+            _selectedGroup = _selectableGroups.first.tag;
           }
         } else {
-          _selectedGroup = selectableGroups.first.tag;
+          _selectedGroup = _selectableGroups.first.tag;
         }
         return Card(
           child: Column(
@@ -57,7 +60,7 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
 
   /// 代理组下拉选框
   Widget _buildGroupDropdown() {
-    final items = selectableGroups.map((group) {
+    final items = _selectableGroups.map((group) {
       return DropdownMenuItem<String>(value: group.tag, child: Text(group.tag));
     }).toList();
     return DropdownButtonFormField<String>(
@@ -73,7 +76,6 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
       onChanged: (value) {
         setState(() {
           _selectedGroup = value;
-          // ref.read(selectedOutboundProvider.notifier).state = value;
         });
       },
     );
@@ -81,7 +83,7 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
 
   Widget _buildOutboundDropdown() {
     final appColors = Theme.of(context).extension<AppColors>()!;
-    final group = selectableGroups.firstWhere((group) => group.tag == _selectedGroup);
+    final group = _selectableGroups.firstWhere((group) => group.tag == _selectedGroup);
     final items = group.items?.map((outbound) {
       return DropdownMenuItem<String>(
         value: outbound.tag,
@@ -110,18 +112,34 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         ),
       );
     }).toList();
-    return DropdownButtonFormField<String>(
-      isExpanded: true,
-      initialValue: group.selected,
-      items: items,
-      decoration: InputDecoration(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8.0),
-        ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      ),
-      onChanged: (value) {
-        // ref.read(selectedOutboundProvider.notifier).state = value;
+    return ValueListenableBuilder<bool>(
+      valueListenable: dropdownStateService.isOpen,
+      builder: (context, isOpen, child) {
+        debugPrint('isOpen: $isOpen');
+        final group = _selectableGroups.firstWhere((group) => group.tag == _selectedGroup);
+        if (isOpen && !group.isExpand) {
+          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: true);
+        } else if (!isOpen && group.isExpand) {
+          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
+        }
+        return DropdownButtonFormField<String>(
+          isExpanded: true,
+          initialValue: group.selected,
+          items: items,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8.0),
+            ),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          ),
+          onTap: () {
+            // _isDropdownTapped = true;
+            dropdownStateService.expectPopup();
+          },
+          onChanged: (String? value) {
+            ref.read(flutterSingBoxProvider).setOutbound(groupTag: _selectedGroup!, outboundTag: value!);
+          },
+        );
       },
     );
   }

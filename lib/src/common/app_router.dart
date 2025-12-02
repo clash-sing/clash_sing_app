@@ -7,6 +7,8 @@ import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import 'dropdown_state_service.dart';
+
 class AppRouter {
   static const String home = '/';
   static const String subs = '/subs';
@@ -18,6 +20,7 @@ class AppRouter {
   factory AppRouter() => _instance;
   final GoRouter _router = GoRouter(
     navigatorKey: navigatorKey,
+    observers: [dropdownStateService],
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

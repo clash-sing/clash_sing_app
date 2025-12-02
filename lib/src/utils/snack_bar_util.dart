@@ -1,10 +1,9 @@
 
+import 'package:clash_sing_app/main.dart';
 import 'package:flutter/material.dart';
 
 // 1. 定义一个全局的 GlobalKey
 // 这个 key 将持有 ScaffoldMessenger 的状态，允许我们从任何地方访问它。
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
 
 class SnackBarUtil {
   static const Duration defaultDuration = Duration(seconds: 4);
