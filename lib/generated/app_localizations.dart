@@ -250,7 +250,7 @@ abstract class S {
   /// No description provided for @testing.
   ///
   /// In zh, this message translates to:
-  /// **'测试'**
+  /// **'测试中'**
   String get testing;
 }
 

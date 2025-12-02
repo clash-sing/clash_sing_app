@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 const _seedColor = Colors.deepPurple;
+
+const _lightCustomColors = AppColors(
+  latencyLow: Colors.green,
+  latencyMedium: Colors.blue,
+  latencyHigh: Colors.orange,
+  latencyError: Colors.red,
+  latencyUnknown: Colors.grey,
+);
+const _darkCustomColors = _lightCustomColors;
 
 final _lightColorScheme = ColorScheme.fromSeed(
   seedColor: _seedColor,
@@ -24,6 +35,9 @@ final ThemeData lightTheme = ThemeData(
     foregroundColor: _lightColorScheme.onSurface,
   ),
   useMaterial3: true,
+  extensions: const <ThemeExtension<dynamic>>[
+    _lightCustomColors,
+  ],
 );
 
 final ThemeData darkTheme = ThemeData(
@@ -34,4 +48,7 @@ final ThemeData darkTheme = ThemeData(
     foregroundColor: _darkColorScheme.onSurface,
   ),
   useMaterial3: true,
+  extensions: const <ThemeExtension<dynamic>>[
+    _darkCustomColors,
+  ],
 );
