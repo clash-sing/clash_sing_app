@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -9,22 +10,27 @@ final flutterSingBoxProvider = Provider<FlutterSingBox>((ref) {
 final clashModeStreamProvider = StreamProvider<ClientClashMode>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  // 监听这个共享实例的 Stream
   return singBox.clashModeStream;
 });
 
 final connectedStreamProvider = StreamProvider<ClientStatus>((ref) {
   ref.keepAlive();
-  // 获取共享实例
   final singBox = ref.watch(flutterSingBoxProvider);
-  // 监听共享实例的 Stream
-  return singBox.connectedStatusStream;
+  return singBox.connectedStatusStream.map((event) {
+    debugPrint('sing_box_providers >> ClientStatus: $event');
+    return event;
+  });
+  // return singBox.connectedStatusStream;
 });
 
 final proxyStateStreamProvider = StreamProvider<ProxyState>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  return singBox.proxyStateStream;
+  return singBox.proxyStateStream.map((event) {
+    debugPrint('sing_box_providers >> ProxyState: $event');
+    return event;
+  });
+  // return singBox.proxyStateStream;
 });
 
 final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
