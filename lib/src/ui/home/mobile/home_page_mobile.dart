@@ -113,10 +113,11 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               )  : SizedBox.shrink(),
               if (asyncProxyState.value == ProxyState.started)
                 HomeOutbound(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
-                child: ClashModeSwitch(),
-              ),
+              if (asyncProxyState.value == ProxyState.started)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                  child: ClashModeSwitch(),
+                ),
             ],
           ),
         )
