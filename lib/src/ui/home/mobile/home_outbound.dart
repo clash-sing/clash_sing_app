@@ -77,6 +77,9 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       onChanged: (String? value) async {
+        if (value == _selectedGroup) {
+          return;
+        }
         await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
         await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: value!, isExpand: true);
         _selectedGroup = value;
@@ -126,6 +129,9 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       onChanged: (String? value) {
+        if (value == group.selected) {
+          return;
+        }
         debugPrint('HomeOutbound: setOutbound(groupTag: $_selectedGroup, outboundTag: $value)');
         ref.read(flutterSingBoxProvider).setOutbound(groupTag: _selectedGroup!, outboundTag: value!);
       },
