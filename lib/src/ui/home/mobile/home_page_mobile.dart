@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
@@ -112,6 +113,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               )  : SizedBox.shrink(),
               if (asyncProxyState.value == ProxyState.started)
                 HomeOutbound(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                child: ClashModeSwitch(),
+              ),
             ],
           ),
         )

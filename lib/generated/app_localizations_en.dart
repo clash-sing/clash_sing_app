@@ -85,5 +85,17 @@ class SEn extends S {
   String get ok => '确定';
 
   @override
+  String get clashModeRule => '规则';
+
+  @override
+  String get clashModeDirect => '直连';
+
+  @override
+  String get clashModeGlobal => '全局';
+
+  @override
+  String get clashModeBlock => '阻断';
+
+  @override
   String get testing => '测试中';
 }

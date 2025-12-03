@@ -247,6 +247,30 @@ abstract class S {
   /// **'确定'**
   String get ok;
 
+  /// No description provided for @clashModeRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则'**
+  String get clashModeRule;
+
+  /// No description provided for @clashModeDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连'**
+  String get clashModeDirect;
+
+  /// No description provided for @clashModeGlobal.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局'**
+  String get clashModeGlobal;
+
+  /// No description provided for @clashModeBlock.
+  ///
+  /// In zh, this message translates to:
+  /// **'阻断'**
+  String get clashModeBlock;
+
   /// No description provided for @testing.
   ///
   /// In zh, this message translates to:
