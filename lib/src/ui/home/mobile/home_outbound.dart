@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/dropdown_state_service.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
@@ -28,13 +27,19 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         if (_selectableGroups.isEmpty) {
           return const SizedBox.shrink();
         }
+        int expandIndex = _selectableGroups.indexWhere((group) => group.isExpand);
+        if (expandIndex < 0) {
+          final group = _selectableGroups.first;
+          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: group.tag, isExpand: true);
+          expandIndex = 0;
+        }
         if (_selectedGroup != null) {
           final index = _selectableGroups.indexWhere((group) => group.tag == _selectedGroup);
           if (index < 0) {
-            _selectedGroup = _selectableGroups.first.tag;
+            _selectedGroup = _selectableGroups[expandIndex].tag;
           }
         } else {
-          _selectedGroup = _selectableGroups.first.tag;
+          _selectedGroup = _selectableGroups[expandIndex].tag;
         }
         return Card(
           child: Column(
@@ -71,10 +76,10 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         ),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
-      onChanged: (value) {
-        setState(() {
-          _selectedGroup = value;
-        });
+      onChanged: (String? value) async {
+        await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
+        await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: value!, isExpand: true);
+        _selectedGroup = value;
       },
     );
   }
@@ -110,33 +115,19 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         ),
       );
     }).toList();
-    return ValueListenableBuilder<bool>(
-      valueListenable: dropdownStateService.isOpen,
-      builder: (context, isOpen, child) {
-        debugPrint('isOpen: $isOpen');
-        final group = _selectableGroups.firstWhere((group) => group.tag == _selectedGroup);
-        if (isOpen && !group.isExpand) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: true);
-        } else if (!isOpen && group.isExpand) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
-        }
-        return DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: group.selected,
-          items: items,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8.0),
-            ),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          ),
-          onTap: () {
-            dropdownStateService.expectPopup();
-          },
-          onChanged: (String? value) {
-            ref.read(flutterSingBoxProvider).setOutbound(groupTag: _selectedGroup!, outboundTag: value!);
-          },
-        );
+    return DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: group.selected,
+      items: items,
+      decoration: InputDecoration(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8.0),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
+      onChanged: (String? value) {
+        debugPrint('HomeOutbound: setOutbound(groupTag: $_selectedGroup, outboundTag: $value)');
+        ref.read(flutterSingBoxProvider).setOutbound(groupTag: _selectedGroup!, outboundTag: value!);
       },
     );
   }
