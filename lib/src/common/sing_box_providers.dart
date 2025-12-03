@@ -38,11 +38,13 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.groupStream.map((event) {
     if (kDebugMode) {
+      debugPrint('sing_box_providers >> ClientGroup: begin >>>>>>>>>>>>>>>>>>>>>>>>>>>>');
       for (var element in event) {
         final map = element.toJson();
         map.remove('items');
         debugPrint('sing_box_providers >> ClientGroup: $map');
       }
+      debugPrint('sing_box_providers >> ClientGroup: end <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<');
     }
     return event;
   });
