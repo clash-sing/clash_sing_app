@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -37,7 +37,13 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.groupStream.map((event) {
-    debugPrint('sing_box_providers >> ClientGroup: $event');
+    if (kDebugMode) {
+      for (var element in event) {
+        final map = element.toJson();
+        map.remove('items');
+        debugPrint('sing_box_providers >> ClientGroup: $map');
+      }
+    }
     return event;
   });
 });
