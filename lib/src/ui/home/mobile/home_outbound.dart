@@ -17,8 +17,6 @@ class HomeOutbound extends ConsumerStatefulWidget {
 class _HomeOutboundState extends ConsumerState<HomeOutbound> {
   final List<ClientGroup> _selectableGroups = [];
   String? _selectedGroup;
-  // 用于标记是否刚刚点击了 Dropdown, 以区分其他路由事件
-  bool _isDropdownTapped = false;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +131,6 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           ),
           onTap: () {
-            // _isDropdownTapped = true;
             dropdownStateService.expectPopup();
           },
           onChanged: (String? value) {
