@@ -28,5 +28,15 @@
   "clashModeDirect": "直连",
   "clashModeGlobal": "全局",
   "clashModeBlock": "阻断",
+  "speed": "速率",
+  "download": "下载",
+  "upload": "上传",
+  "totalData": "总量",
+  "connections": "连接数",
+  "connectionIn": "入站",
+  "connectionOut": "出站",
+  "status": "状态",
+  "memory": "内存",
+  "threads": "线程",
   "testing": "测试中"
 }

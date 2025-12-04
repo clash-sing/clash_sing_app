@@ -220,7 +220,7 @@ abstract class S {
   /// No description provided for @totalData.
   ///
   /// In zh, this message translates to:
-  /// **'总流量'**
+  /// **'总量'**
   String get totalData;
 
   /// No description provided for @requestNotificationPermissionError.
@@ -270,6 +270,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'阻断'**
   String get clashModeBlock;
+
+  /// No description provided for @speed.
+  ///
+  /// In zh, this message translates to:
+  /// **'速率'**
+  String get speed;
+
+  /// No description provided for @download.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get download;
+
+  /// No description provided for @upload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传'**
+  String get upload;
+
+  /// No description provided for @connections.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接数'**
+  String get connections;
+
+  /// No description provided for @connectionIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'入站'**
+  String get connectionIn;
+
+  /// No description provided for @connectionOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'出站'**
+  String get connectionOut;
+
+  /// No description provided for @status.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态'**
+  String get status;
+
+  /// No description provided for @memory.
+  ///
+  /// In zh, this message translates to:
+  /// **'内存'**
+  String get memory;
+
+  /// No description provided for @threads.
+  ///
+  /// In zh, this message translates to:
+  /// **'线程'**
+  String get threads;
 
   /// No description provided for @testing.
   ///
