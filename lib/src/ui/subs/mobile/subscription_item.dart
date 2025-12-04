@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
-import 'package:clash_sing_app/src/utils/num_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -76,18 +76,18 @@ class SubscriptionItem extends ConsumerWidget {
 
   Widget _buildDataUsage(BuildContext context, WidgetRef ref) {
     final total = profile.userInfo?.total;
-    final double? upload = profile.userInfo?.upload?.toDouble();
-    final double? download = profile.userInfo?.download?.toDouble();
-    double? used;
+    final int? upload = profile.userInfo?.upload;
+    final int? download = profile.userInfo?.download;
+    int? used;
     if (upload != null || download != null) {
       used = (upload ?? 0) + (download ?? 0);
     }
     return Row(
         children: [
           Text('${S.of(context).dataUsed}/${S.of(context).totalData}: '),
-          Text(used == null ? '--' : used.toGB),
+          Text(used == null ? '--' : BytesFormat.format(used)),
           Text('/'),
-          Text(total == null ? '--' : '${total.toGB} GB'),
+          Text(total == null ? '--' : BytesFormat.format(total)),
         ]
     );
   }

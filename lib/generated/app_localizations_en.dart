@@ -69,7 +69,7 @@ class SEn extends S {
   String get dataUsed => '已使用';
 
   @override
-  String get totalData => '总流量';
+  String get totalData => '总量';
 
   @override
   String get requestNotificationPermissionError => '请求通知权限出错。';
@@ -95,6 +95,33 @@ class SEn extends S {
 
   @override
   String get clashModeBlock => '阻断';
+
+  @override
+  String get speed => '速率';
+
+  @override
+  String get download => '下载';
+
+  @override
+  String get upload => '上传';
+
+  @override
+  String get connections => '连接数';
+
+  @override
+  String get connectionIn => '入站';
+
+  @override
+  String get connectionOut => '出站';
+
+  @override
+  String get status => '状态';
+
+  @override
+  String get memory => '内存';
+
+  @override
+  String get threads => '线程';
 
   @override
   String get testing => '测试中';
