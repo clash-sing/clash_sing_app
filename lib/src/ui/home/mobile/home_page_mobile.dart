@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
@@ -107,17 +108,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              ProfileManager().getSelectedProfile() != null ?
-              SubscriptionItem(
-                ProfileManager().getSelectedProfile()!,
-              )  : SizedBox.shrink(),
+              if (ProfileManager().getSelectedProfile() != null)
+                SubscriptionItem(ProfileManager().getSelectedProfile()!,),
               if (asyncProxyState.value == ProxyState.started)
-                HomeOutbound(),
-              if (asyncProxyState.value == ProxyState.started)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
-                  child: ClashModeSwitch(),
-                ),
+                _buildConnectedView(),
             ],
           ),
         )
@@ -171,6 +165,20 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           return const CircularProgressIndicator();
         },
       ),
+    );
+  }
+
+  Widget _buildConnectedView() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HomeOutbound(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+          child: ClashModeSwitch(),
+        ),
+        ConnectedStatus(),
+      ],
     );
   }
 }
