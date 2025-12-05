@@ -45,7 +45,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
         IconButton(
           icon: const Icon(Icons.add),
           onPressed: () {
-            context.push(AppRouter.addSub);
+            context.push(AppRouter.editSub);
           },
         ),
       ],

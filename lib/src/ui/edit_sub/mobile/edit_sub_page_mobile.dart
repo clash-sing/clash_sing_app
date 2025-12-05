@@ -10,14 +10,14 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../vm/add_subscription_vm.dart';
 
-class AddSubscriptionPageMobile extends ConsumerStatefulWidget {
+class EditSubPageMobile extends ConsumerStatefulWidget {
   final int? profileId;
-  const AddSubscriptionPageMobile({required this.profileId, super.key});
+  const EditSubPageMobile({required this.profileId, super.key});
   @override
-  ConsumerState<AddSubscriptionPageMobile> createState() => _AddSubscriptionPageMobile();
+  ConsumerState<EditSubPageMobile> createState() => _EditSubPageMobile();
 }
 
-class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile> {
+class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   bool showScanner = false;
@@ -85,7 +85,7 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
         title: widget.profileId == null ? Text(S.of(context).addSubscription) : Text(S.of(context).editSubscription),
         actions: [
           IconButton(
-            icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.security_update),
+            icon: widget.profileId == null ? const Icon(Icons.sync) : const Icon(Icons.security_update),
             onPressed: state.isLoading ? null : () async {
               final saveResult = await vm.saveSubscription();
               if (saveResult.isSuccess) {

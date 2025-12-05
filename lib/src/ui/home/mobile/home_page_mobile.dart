@@ -129,7 +129,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               await ref.read(flutterSingBoxProvider).stopVpn();
             } else if (proxyState == ProxyState.stopped) {
               if (ProfileManager().getProfiles().isEmpty) {
-                context.push(AppRouter.addSub);
+                context.push(AppRouter.editSub);
               } else if (ProfileManager().getSelectedProfile() == null) {
                 context.push(AppRouter.subs);
               } else {
