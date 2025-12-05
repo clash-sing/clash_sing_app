@@ -99,7 +99,12 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
           IconButton(
             icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.edit_note),
             onPressed: state.isLoading ? null : () async {
-              final saveResult = await vm.saveSubscription();
+              late final SaveResult saveResult;
+              if (_profile != null) {
+                saveResult = vm.updateProfile(_profile!);
+              } else {
+                saveResult = await vm.saveSubscription();
+              }
               if (saveResult.isSuccess) {
                 ref.read(subsVMProvider.notifier).refresh();
               }
@@ -173,7 +178,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                       borderRadius: BorderRadius.circular(4.0),
                     ),
                   ),
-                  onPressed: () async {
+                  onPressed: widget.profileId != null ? null : () async {
                     FilePickerResult? result = await FilePicker.platform.pickFiles(
                       allowMultiple: false,
                       type: FileType.custom,
