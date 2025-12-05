@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../vm/add_subscription_vm.dart';
@@ -18,13 +19,24 @@ class EditSubPageMobile extends ConsumerStatefulWidget {
 }
 
 class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
-  final TextEditingController _controllerInterval = TextEditingController(text: '1440');
+  final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
+  final TextEditingController _controllerInterval = TextEditingController(text: '1440');
   bool showScanner = false;
+  Profile? _profile;
 
   @override
   void initState() {
     super.initState();
+    if (widget.profileId != null) {
+      _profile = ProfileManager().getProfile(widget.profileId!);
+    }
+    if (_profile != null) {
+      _controllerName.text = _profile!.name;
+      _controllerInterval.text = _profile!.typed.autoUpdateInterval?.toString() ?? '';
+      _controllerSubscriptionLink.text = _profile!.typed.remoteUrl ?? '';
+    }
+
     _controllerInterval.addListener(() {
       if (_controllerInterval.text == '0') {
         _controllerInterval.text = '';
@@ -85,7 +97,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
         title: widget.profileId == null ? Text(S.of(context).addSubscription) : Text(S.of(context).editSubscription),
         actions: [
           IconButton(
-            icon: widget.profileId == null ? const Icon(Icons.sync) : const Icon(Icons.security_update),
+            icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.edit_note),
             onPressed: state.isLoading ? null : () async {
               final saveResult = await vm.saveSubscription();
               if (saveResult.isSuccess) {
@@ -111,6 +123,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
               spacing: 16.0,
               children: [
                 TextFormField( // subscription name
+                  controller: _controllerName,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -210,8 +223,9 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
 
   @override
   void dispose() {
-    _controllerInterval.dispose();
+    _controllerName.dispose();
     _controllerSubscriptionLink.dispose();
+    _controllerInterval.dispose();
     super.dispose();
   }
 }

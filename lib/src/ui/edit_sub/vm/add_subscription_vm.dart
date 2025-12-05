@@ -102,8 +102,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       final profile = await RemoteProfileService().importProfile(
         Uri.parse(state.link!),
         name: state.name,
-        autoUpdate: false,
-        autoUpdateInterval: 1440
+        autoUpdateInterval: state.interval,
       );
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
