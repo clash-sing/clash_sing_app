@@ -123,6 +123,23 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       return SaveResult(isSuccess: false, errorMsg: e.toString());
     }
   }
+
+  SaveResult updateProfile(Profile profile) {
+    if (formKey.currentState?.validate() != true) {
+      return SaveResult(isSuccess: false);
+    }
+    formKey.currentState?.save();
+    final newProfile = profile.copyWith(
+      name: state.name,
+      typed: profile.typed.copyWith(
+        remoteUrl: state.link,
+        autoUpdateInterval: state.interval,
+      ),
+    );
+    ProfileManager().updateProfile(newProfile);
+    return SaveResult(isSuccess: true);
+  }
+
 }
 
 class SaveResult {
