@@ -1,7 +1,7 @@
-import 'package:clash_sing_app/src/ui/add_sub/mobile/add_subscription_page_mobile.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/responsive_layout.dart';
+import 'mobile/edit_sub_page_mobile.dart';
 
 class AddSubscriptionPage extends StatelessWidget {
   final int? profileId;
@@ -10,7 +10,7 @@ class AddSubscriptionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayout(
-      mobileUI: AddSubscriptionPageMobile(profileId: profileId,),
+      mobileUI: EditSubPageMobile(profileId: profileId,),
       desktopUI: null,
     );
   }
