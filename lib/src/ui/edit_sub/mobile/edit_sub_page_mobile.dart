@@ -142,6 +142,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                 TextFormField(
                   // subscription link
                   controller: _controllerSubscriptionLink,
+                  enabled: _profile?.typed.type != ProfileType.local,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -163,6 +164,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                   readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(
                     FlutterSingBoxConstants.localFilePrefix,
                   ),
+                  enabled: _profile?.typed.type != ProfileType.local,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -206,7 +208,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                   style: ElevatedButton.styleFrom(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   ),
-                  onPressed: () {
+                  onPressed: _profile?.typed.type == ProfileType.local ? null : () {
                     setState(() {
                       showScanner = true;
                     });
