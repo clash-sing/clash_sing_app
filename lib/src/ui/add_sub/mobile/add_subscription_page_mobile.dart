@@ -11,7 +11,8 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../vm/add_subscription_vm.dart';
 
 class AddSubscriptionPageMobile extends ConsumerStatefulWidget {
-  const AddSubscriptionPageMobile({super.key});
+  final int? profileId;
+  const AddSubscriptionPageMobile({required this.profileId, super.key});
   @override
   ConsumerState<AddSubscriptionPageMobile> createState() => _AddSubscriptionPageMobile();
 }
@@ -81,10 +82,10 @@ class _AddSubscriptionPageMobile extends ConsumerState<AddSubscriptionPageMobile
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionVM vm) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(S.of(context).addSubscription),
+        title: widget.profileId == null ? Text(S.of(context).addSubscription) : Text(S.of(context).editSubscription),
         actions: [
           IconButton(
-            icon: const Icon(Icons.save),
+            icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.security_update),
             onPressed: state.isLoading ? null : () async {
               final saveResult = await vm.saveSubscription();
               if (saveResult.isSuccess) {

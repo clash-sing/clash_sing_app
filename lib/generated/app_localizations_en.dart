@@ -24,6 +24,9 @@ class SEn extends S {
   String get addSubscription => 'Add Subscription';
 
   @override
+  String get editSubscription => '编辑订阅';
+
+  @override
   String get subscriptionName => '订阅名称';
 
   @override

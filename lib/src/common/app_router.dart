@@ -13,7 +13,7 @@ class AppRouter {
   static const String home = '/';
   static const String subs = '/subs';
   static const String settings = '/settings';
-  static const String addSub = '/add_sub';
+  static const String addSub = '/add_sub/:id';
 
   AppRouter._internal();
   static final AppRouter _instance = AppRouter._internal();
@@ -62,7 +62,10 @@ class AppRouter {
       GoRoute(
         path: addSub,
         builder: (BuildContext context, GoRouterState state) {
-          return const AddSubscriptionPage();
+          final int? id = int.tryParse(state.pathParameters['id'] ?? '');
+          return AddSubscriptionPage(
+            profileId: id,
+          );
         },
       ),
     ],

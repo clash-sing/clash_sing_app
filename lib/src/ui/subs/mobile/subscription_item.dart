@@ -1,10 +1,12 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 
 class SubscriptionItem extends ConsumerWidget {
   final Profile profile;
@@ -15,10 +17,12 @@ class SubscriptionItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;
     return InkWell(
-      onTap: isSelected ? null : () {
-        ProfileManager().setSelectedProfile(profile.id);
-        ref.read(subsVMProvider.notifier).refresh();
-      },
+      onTap: isSelected
+          ? null
+          : () {
+              ProfileManager().setSelectedProfile(profile.id);
+              ref.read(subsVMProvider.notifier).refresh();
+            },
       child: Card(
         color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
         margin: EdgeInsets.all(4),
@@ -31,39 +35,37 @@ class SubscriptionItem extends ConsumerWidget {
                 children: [
                   Icon(Icons.link),
                   Text('  '),
-                  Expanded(
-                    child: Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  Expanded(child: Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   IconButton(onPressed: () {}, icon: Icon(Icons.sync)),
-                  IconButton(onPressed: () {}, icon: Icon(Icons.edit)),
                   IconButton(onPressed: () {
-                    ProfileManager().deleteProfile(profile.id);
-                    ref.read(subsVMProvider.notifier).refresh();
-                  }, icon: Icon(Icons.delete),),
+                    context.push(AppRouter.addSub.replaceFirst(':id', profile.id.toString()));
+                  }, icon: Icon(Icons.edit)),
+                  IconButton(
+                    onPressed: () {
+                      ProfileManager().deleteProfile(profile.id);
+                      ref.read(subsVMProvider.notifier).refresh();
+                    },
+                    icon: Icon(Icons.delete),
+                  ),
                 ],
               ),
               Row(
                 children: [
                   Text('${S.of(context).expirationDate}: '),
                   Text(
-                    profile.userInfo?.expire != null ?
-                    DateUtil.formatDate(
-                      profile.userInfo!.expire!,
-                      locale: Localizations.localeOf(context),
-                    ) : '--',
+                    profile.userInfo?.expire != null
+                        ? DateUtil.formatDate(
+                            profile.userInfo!.expire!,
+                            locale: Localizations.localeOf(context),
+                          )
+                        : '--',
                   ),
                 ],
               ),
               _buildDataUsage(context, ref),
               Row(
                 children: [
-                  Text('${S
-                      .of(context)
-                      .lastUpdatedDate}: '),
+                  Text('${S.of(context).lastUpdatedDate}: '),
                   Text(DateUtil.formatDateTime(profile.typed.lastUpdated)),
                 ],
               ),
@@ -83,12 +85,12 @@ class SubscriptionItem extends ConsumerWidget {
       used = (upload ?? 0) + (download ?? 0);
     }
     return Row(
-        children: [
-          Text('${S.of(context).dataUsed}/${S.of(context).totalData}: '),
-          Text(used == null ? '--' : BytesFormat.format(used)),
-          Text('/'),
-          Text(total == null ? '--' : BytesFormat.format(total)),
-        ]
+      children: [
+        Text('${S.of(context).dataUsed}/${S.of(context).totalData}: '),
+        Text(used == null ? '--' : BytesFormat.format(used)),
+        Text('/'),
+        Text(total == null ? '--' : BytesFormat.format(total)),
+      ],
     );
   }
 }
