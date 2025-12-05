@@ -132,7 +132,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     final newProfile = profile.copyWith(
       name: state.name,
       typed: profile.typed.copyWith(
-        remoteUrl: state.link,
+        subscribeUrl: state.link,
         autoUpdateInterval: state.interval,
       ),
     );

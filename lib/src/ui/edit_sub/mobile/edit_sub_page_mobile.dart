@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/app_constants.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -34,19 +33,17 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
     if (_profile != null) {
       _controllerName.text = _profile!.name;
       _controllerInterval.text = _profile!.typed.autoUpdateInterval?.toString() ?? '';
-      _controllerSubscriptionLink.text = _profile!.typed.remoteUrl ?? '';
+      _controllerSubscriptionLink.text = _profile!.typed.subscribeUrl ?? '';
     }
 
     _controllerInterval.addListener(() {
       if (_controllerInterval.text == '0') {
         _controllerInterval.text = '';
       }
-      setState(() {
-      });
+      setState(() {});
     });
     _controllerSubscriptionLink.addListener(() {
-      setState(() {
-      });
+      setState(() {});
     });
   }
 
@@ -57,25 +54,25 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
     return Stack(
       children: [
         _buildForm(state, vm),
-        showScanner ? PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, result) {
-            showScanner = false;
-            setState(() {
-            });
-          },
-          child: MobileScanner(
-            tapToFocus: true,
-            onDetect : (barcodes) {
-              if (barcodes.barcodes.isNotEmpty) {
-                _controllerSubscriptionLink.text = barcodes.barcodes.first.displayValue ?? '';
-              }
-              showScanner = false;
-              setState(() {
-              });
-            },
-          ),
-        ) : SizedBox.shrink(),
+        showScanner
+            ? PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, result) {
+                  showScanner = false;
+                  setState(() {});
+                },
+                child: MobileScanner(
+                  tapToFocus: true,
+                  onDetect: (barcodes) {
+                    if (barcodes.barcodes.isNotEmpty) {
+                      _controllerSubscriptionLink.text = barcodes.barcodes.first.displayValue ?? '';
+                    }
+                    showScanner = false;
+                    setState(() {});
+                  },
+                ),
+              )
+            : SizedBox.shrink(),
         Offstage(
           offstage: !state.isLoading,
           child: GestureDetector(
@@ -94,28 +91,32 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionVM vm) {
     return Scaffold(
       appBar: AppBar(
-        title: widget.profileId == null ? Text(S.of(context).addSubscription) : Text(S.of(context).editSubscription),
+        title: widget.profileId == null
+            ? Text(S.of(context).addSubscription)
+            : Text(S.of(context).editSubscription),
         actions: [
           IconButton(
             icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.edit_note),
-            onPressed: state.isLoading ? null : () async {
-              late final SaveResult saveResult;
-              if (_profile != null) {
-                saveResult = vm.updateProfile(_profile!);
-              } else {
-                saveResult = await vm.saveSubscription();
-              }
-              if (saveResult.isSuccess) {
-                ref.read(subsVMProvider.notifier).refresh();
-              }
-              if (mounted) {
-                if (saveResult.isSuccess) {
-                  Navigator.pop(context);
-                } else if (saveResult.errorMsg?.isNotEmpty == true) {
-                  SnackBarUtil.showError(saveResult.errorMsg!);
-                }
-              }
-            },
+            onPressed: state.isLoading
+                ? null
+                : () async {
+                    late final SaveResult saveResult;
+                    if (_profile != null) {
+                      saveResult = vm.updateProfile(_profile!);
+                    } else {
+                      saveResult = await vm.saveSubscription();
+                    }
+                    if (saveResult.isSuccess) {
+                      ref.read(subsVMProvider.notifier).refresh();
+                    }
+                    if (mounted) {
+                      if (saveResult.isSuccess) {
+                        Navigator.pop(context);
+                      } else if (saveResult.errorMsg?.isNotEmpty == true) {
+                        SnackBarUtil.showError(saveResult.errorMsg!);
+                      }
+                    }
+                  },
           ),
         ],
       ),
@@ -127,7 +128,8 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
             child: Column(
               spacing: 16.0,
               children: [
-                TextFormField( // subscription name
+                TextFormField(
+                  // subscription name
                   controller: _controllerName,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
@@ -137,7 +139,8 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                   ),
                   onSaved: (value) => vm.subscriptionName = value,
                 ),
-                TextFormField( // subscription link
+                TextFormField(
+                  // subscription link
                   controller: _controllerSubscriptionLink,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
@@ -152,44 +155,44 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                     S.of(context).subscriptionLinkError,
                   ),
                 ),
-                TextFormField( // update interval
+                TextFormField(
+                  // update interval
                   controller: _controllerInterval,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    DigitOnlyFormatter(),
-                  ],
-                  readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(localFilePrefix),
+                  inputFormatters: [DigitOnlyFormatter()],
+                  readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(
+                    FlutterSingBoxConstants.localFilePrefix,
+                  ),
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     labelText: S.of(context).updateInterval,
                     hintText: S.of(context).disabled,
-                    suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null ,
+                    suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null,
                   ),
                   onSaved: (value) => vm.updateInterval = int.tryParse(value ?? '0'),
-                  validator: (value) => vm.validateInterval(
-                      value,
-                      S.of(context).updateIntervalError
-                  ),
+                  validator: (value) =>
+                      vm.validateInterval(value, S.of(context).updateIntervalError),
                 ),
-                ElevatedButton( // from local file
+                ElevatedButton(
+                  // from local file
                   style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   ),
-                  onPressed: widget.profileId != null ? null : () async {
-                    FilePickerResult? result = await FilePicker.platform.pickFiles(
-                      allowMultiple: false,
-                      type: FileType.custom,
-                      allowedExtensions: localSubscriptionFileExtensions,
-                    );
-                    if (result != null) {
-                      final path = result.files.single.path!;
-                      _controllerInterval.text = '';
-                      _controllerSubscriptionLink.text = '$localFilePrefix$path';
-                    }
-                  },
+                  onPressed: widget.profileId != null
+                      ? null
+                      : () async {
+                          FilePickerResult? result = await FilePicker.platform.pickFiles(
+                            allowMultiple: false,
+                            type: FileType.custom,
+                            allowedExtensions: FlutterSingBoxConstants.localSubscriptionFileExtensions,
+                          );
+                          if (result != null) {
+                            final path = result.files.single.path!;
+                            _controllerInterval.text = '';
+                            _controllerSubscriptionLink.text = '${FlutterSingBoxConstants.localFilePrefix}$path';
+                          }
+                        },
                   child: Row(
                     children: [
                       Icon(Icons.folder),
@@ -198,11 +201,10 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                     ],
                   ),
                 ),
-                ElevatedButton( // scan qr code
+                ElevatedButton(
+                  // scan qr code
                   style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   ),
                   onPressed: () {
                     setState(() {
@@ -224,7 +226,6 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
       ),
     );
   }
-
 
   @override
   void dispose() {
