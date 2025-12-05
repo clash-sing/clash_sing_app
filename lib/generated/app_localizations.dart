@@ -127,6 +127,12 @@ abstract class S {
   /// **'添加订阅'**
   String get addSubscription;
 
+  /// No description provided for @editSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑订阅'**
+  String get editSubscription;
+
   /// No description provided for @subscriptionName.
   ///
   /// In zh, this message translates to:
