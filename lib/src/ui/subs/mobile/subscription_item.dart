@@ -33,10 +33,11 @@ class SubscriptionItem extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.link),
+                  Icon(profile.typed.type == ProfileType.local ? Icons.folder : Icons.link),
                   Text('  '),
                   Expanded(child: Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  IconButton(onPressed: () {}, icon: Icon(Icons.sync)),
+                  if (profile.typed.type == ProfileType.remote)
+                    IconButton(onPressed: () {}, icon: Icon(Icons.sync)),
                   IconButton(onPressed: () {
                     context.push(AppRouter.editSub.replaceFirst(':id', profile.id.toString()));
                   }, icon: Icon(Icons.edit)),
