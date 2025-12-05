@@ -37,7 +37,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
     return AppBar(
       actions: [
         IconButton(
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.sync),
           onPressed: () {
 
           },

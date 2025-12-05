@@ -75,7 +75,7 @@ class ConnectedStatus extends ConsumerWidget {
                     child: Text(title1, maxLines: 1, overflow: TextOverflow.ellipsis,),
                   ),
                   SizedBox(width: 8.0),
-                  Text(value1),
+                  Text(value1, style: TextStyle(fontWeight: FontWeight.bold),),
                 ],
               ),
               Row(
@@ -84,7 +84,7 @@ class ConnectedStatus extends ConsumerWidget {
                     child: Text(title2, maxLines: 1, overflow: TextOverflow.ellipsis,),
                   ),
                   SizedBox(width: 8.0),
-                  Text(value2),
+                  Text(value2, style: TextStyle(fontWeight: FontWeight.bold),),
                 ],
               ),
             ],

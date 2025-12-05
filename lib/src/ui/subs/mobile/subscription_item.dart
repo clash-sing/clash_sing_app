@@ -38,7 +38,7 @@ class SubscriptionItem extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  IconButton(onPressed: () {}, icon: Icon(Icons.refresh)),
+                  IconButton(onPressed: () {}, icon: Icon(Icons.sync)),
                   IconButton(onPressed: () {}, icon: Icon(Icons.edit)),
                   IconButton(onPressed: () {
                     ProfileManager().deleteProfile(profile.id);
