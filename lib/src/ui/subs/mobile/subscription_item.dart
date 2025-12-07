@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
@@ -21,6 +19,15 @@ class SubscriptionItem extends ConsumerWidget {
     final UpdateResult? updateResult = ref.watch(
         updateSubsProvider.select((state) => state.updateResults[profile.id])
     );
+    if (updateResult?.status == UpdateSubsStatus.success) {
+      Profile? newProfile = ProfileManager().getProfile(profile.id);
+      if (newProfile != null) {
+        profile.name = newProfile.name;
+        profile.userInfo = newProfile.userInfo;
+        profile.typed = newProfile.typed;
+        profile.order = newProfile.order;
+      }
+    }
 
     final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;
     return InkWell(
@@ -97,21 +104,21 @@ class SubscriptionItem extends ConsumerWidget {
         ref.read(updateSubsProvider.notifier).removeUpdateResult(profile.id);
       });
     }
-    Widget icon = Icon(Icons.sync);
+    late final Widget icon;
     if (result?.status == UpdateSubsStatus.loading) {
       icon = SizedBox(
-        width: 24,
-        height: 24,
+        width: IconTheme.of(context).size,
+        height: IconTheme.of(context).size,
         child: CircularProgressIndicator(),
       );
     } else if (result?.status == UpdateSubsStatus.error) {
       icon = Icon(Icons.sync_problem);
+    } else {
+      icon = Icon(Icons.sync);
     }
-
-    return IconButton(onPressed: () {
+    return IconButton(onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
       ref.read(updateSubsProvider.notifier).updateSubscribe(profile.id);
     }, icon: icon,);
-
   }
 
   Widget _buildDataUsage(BuildContext context, WidgetRef ref) {
