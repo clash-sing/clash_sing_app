@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
@@ -15,6 +18,10 @@ class SubscriptionItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final UpdateResult? updateResult = ref.watch(
+        updateSubsProvider.select((state) => state.updateResults[profile.id])
+    );
+
     final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;
     return InkWell(
       onTap: isSelected
@@ -36,13 +43,15 @@ class SubscriptionItem extends ConsumerWidget {
                   Icon(profile.typed.type == ProfileType.local ? Icons.folder : Icons.link),
                   Text('  '),
                   Expanded(child: Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (profile.typed.type == ProfileType.remote)
-                    IconButton(onPressed: () {}, icon: Icon(Icons.sync)),
-                  IconButton(onPressed: () {
-                    context.push(AppRouter.editSub.replaceFirst(':id', profile.id.toString()));
-                  }, icon: Icon(Icons.edit)),
+                  _buildSyncButton(context, ref, updateResult),
                   IconButton(
-                    onPressed: () {
+                    onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
+                      context.push(AppRouter.editSub.replaceFirst(':id', profile.id.toString()));
+                    },
+                    icon: Icon(Icons.edit),
+                  ),
+                  IconButton(
+                    onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
                       ProfileManager().deleteProfile(profile.id);
                       ref.read(subsVMProvider.notifier).refresh();
                     },
@@ -75,6 +84,34 @@ class SubscriptionItem extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildSyncButton(BuildContext context, WidgetRef ref, UpdateResult? updateResult) {
+    if (profile.typed.type == ProfileType.local) {
+      return SizedBox.shrink();
+    }
+    final state = ref.watch(updateSubsProvider);
+    final UpdateResult? result = state.updateResults[profile.id];
+    if (result?.status == UpdateSubsStatus.success) {
+      Future(() {
+        ref.read(updateSubsProvider.notifier).removeUpdateResult(profile.id);
+      });
+    }
+    Widget icon = Icon(Icons.sync);
+    if (result?.status == UpdateSubsStatus.loading) {
+      icon = SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(),
+      );
+    } else if (result?.status == UpdateSubsStatus.error) {
+      icon = Icon(Icons.sync_problem);
+    }
+
+    return IconButton(onPressed: () {
+      ref.read(updateSubsProvider.notifier).updateSubscribe(profile.id);
+    }, icon: icon,);
+
   }
 
   Widget _buildDataUsage(BuildContext context, WidgetRef ref) {

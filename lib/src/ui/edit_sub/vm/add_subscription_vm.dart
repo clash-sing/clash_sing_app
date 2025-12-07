@@ -99,8 +99,8 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     formKey.currentState?.save();
     state = state.copyWith(isLoading: true);
     try {
-      final profile = await RemoteProfileService().importProfile(
-        Uri.parse(state.link!),
+      await RemoteProfileService().importProfile(
+        subscribeLink: Uri.parse(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
       );
