@@ -1,0 +1,64 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'update_subs_notifier.dart';
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+
+@ProviderFor(UpdateSubsNotifier)
+const updateSubsProvider = UpdateSubsNotifierProvider._();
+
+final class UpdateSubsNotifierProvider
+    extends $NotifierProvider<UpdateSubsNotifier, UpdateSubsSate> {
+  const UpdateSubsNotifierProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'updateSubsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$updateSubsNotifierHash();
+
+  @$internal
+  @override
+  UpdateSubsNotifier create() => UpdateSubsNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(UpdateSubsSate value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<UpdateSubsSate>(value),
+    );
+  }
+}
+
+String _$updateSubsNotifierHash() =>
+    r'c571da3c6d7b18304fb082612fb9199a918da909';
+
+abstract class _$UpdateSubsNotifier extends $Notifier<UpdateSubsSate> {
+  UpdateSubsSate build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<UpdateSubsSate, UpdateSubsSate>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<UpdateSubsSate, UpdateSubsSate>,
+              UpdateSubsSate,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
