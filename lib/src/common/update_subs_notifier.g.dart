@@ -42,7 +42,7 @@ final class UpdateSubsNotifierProvider
 }
 
 String _$updateSubsNotifierHash() =>
-    r'41ce6901315ee01041c61cc0d2d1aac8db0523d3';
+    r'bdfb200cac65d5d45024fa39924300af649f52d2';
 
 abstract class _$UpdateSubsNotifier extends $Notifier<UpdateSubsSate> {
   UpdateSubsSate build();
