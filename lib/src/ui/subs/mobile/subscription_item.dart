@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -39,9 +40,14 @@ class SubscriptionItem extends ConsumerWidget {
     return InkWell(
       onTap: isSelected
           ? null
-          : () {
+          : () async {
               ProfileManager().setSelectedProfile(profile.id);
               ref.read(subsVMProvider.notifier).refresh();
+              if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+                await ref.read(flutterSingBoxProvider).stopVpn();
+                await Future.delayed(const Duration(milliseconds: 1500));
+                await ref.read(flutterSingBoxProvider).startVpn();
+              }
             },
       child: Card(
         color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
