@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -27,6 +28,11 @@ class SubscriptionItem extends ConsumerWidget {
         profile.typed = newProfile.typed;
         profile.order = newProfile.order;
       }
+    } else if (updateResult?.errorMsg != null) {
+      Future(() {
+        SnackBarUtil.showError(updateResult!.errorMsg!);
+        ref.read(updateSubsProvider.notifier).removeErrorMsg(profile.id);
+      });
     }
 
     final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;

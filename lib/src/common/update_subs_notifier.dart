@@ -62,6 +62,14 @@ class UpdateSubsNotifier extends _$UpdateSubsNotifier {
         },
       );
     }
+  }
 
+  void removeErrorMsg(int profileId) {
+    state = state.copyWith(
+      updateResults: {
+        ...state.updateResults,
+        profileId: UpdateResult(profileId: profileId, status: UpdateSubsStatus.error, errorMsg: null),
+      },
+    );
   }
 }
