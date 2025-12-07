@@ -64,14 +64,4 @@ class UpdateSubsNotifier extends _$UpdateSubsNotifier {
     }
 
   }
-
-  void removeUpdateResult(int profileId) {
-    final newResults = {...state.updateResults};
-    newResults.remove(profileId);
-    state = state.copyWith(updateResults: newResults);
-  }
-
-  void clearUpdateResults() {
-    state = state.copyWith(updateResults: {});
-  }
 }
