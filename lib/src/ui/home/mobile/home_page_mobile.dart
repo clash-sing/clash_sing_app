@@ -146,7 +146,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         data: (proxyState) {
           if (proxyState == ProxyState.started) {
             return const Icon(Icons.stop);
-          } else if (proxyState == ProxyState.stopped) {
+          } else if (proxyState == ProxyState.stopped || proxyState == ProxyState.stopping) {
             if (ProfileManager().getProfiles().isEmpty) {
               return const Icon(Icons.add);
             } else if (ProfileManager().getSelectedProfile() == null) {

@@ -16,11 +16,11 @@ final clashModeStreamProvider = StreamProvider<ClientClashMode>((ref) {
 final connectedStreamProvider = StreamProvider<ClientStatus>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  return singBox.connectedStatusStream.map((event) {
-    debugPrint('sing_box_providers >> ClientStatus: $event');
-    return event;
-  });
-  // return singBox.connectedStatusStream;
+  // return singBox.connectedStatusStream.map((event) {
+  //   debugPrint('sing_box_providers >> ClientStatus: ${event.toJson()}');
+  //   return event;
+  // });
+  return singBox.connectedStatusStream;
 });
 
 final proxyStateStreamProvider = StreamProvider<ProxyState>((ref) {
@@ -38,13 +38,11 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.groupStream.map((event) {
     if (kDebugMode) {
-      debugPrint('sing_box_providers >> ClientGroup: begin >>>>>>>>>>>>>>>>>>>>>>>>>>>>');
       for (var element in event) {
         final map = element.toJson();
         map.remove('items');
         debugPrint('sing_box_providers >> ClientGroup: $map');
       }
-      debugPrint('sing_box_providers >> ClientGroup: end <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<');
     }
     return event;
   });
@@ -53,5 +51,11 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
 final logStreamProvider = StreamProvider<List<String>>((ref) {
   ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  return singBox.logStream;
+  return singBox.logStream.map((event) {
+    for (var element in event) {
+      debugPrint('sing_box_providers >> Log: $element');
+    }
+    return event;
+  });
+  // return singBox.logStream;
 });
