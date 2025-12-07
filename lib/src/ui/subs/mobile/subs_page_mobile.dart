@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ class SubsPageMobile extends ConsumerStatefulWidget {
 }
 
 class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
+  bool _isRefreshing = false;
   @override
   void initState() {
     super.initState();
@@ -38,8 +40,14 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
       actions: [
         IconButton(
           icon: const Icon(Icons.sync),
-          onPressed: () {
-
+          onPressed: _isRefreshing ? null : () async {
+            setState(() {
+              _isRefreshing = true;
+            });
+            await ref.read(updateSubsProvider.notifier).updateAllSubscribes();
+            setState(() {
+              _isRefreshing = false;
+            });
           },
         ),
         IconButton(

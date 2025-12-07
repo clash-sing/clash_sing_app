@@ -31,6 +31,16 @@ class UpdateSubsNotifier extends _$UpdateSubsNotifier {
     return UpdateSubsSate();
   }
 
+  Future<void> updateAllSubscribes() async {
+    // 1. 获取所有订阅
+    final profiles = ProfileManager().getProfiles().where(
+      (profile) => profile.typed.type == ProfileType.remote,
+    );
+    final futures = profiles.map((profile) => updateSubscribe(profile.id)).toList();
+    // 3. 等待所有 Future 完成
+    await Future.wait(futures);
+  }
+
   Future<void> updateSubscribe(int profileId) async {
     // 1. 设置为 loading状态
     state = state.copyWith(
@@ -68,7 +78,11 @@ class UpdateSubsNotifier extends _$UpdateSubsNotifier {
     state = state.copyWith(
       updateResults: {
         ...state.updateResults,
-        profileId: UpdateResult(profileId: profileId, status: UpdateSubsStatus.error, errorMsg: null),
+        profileId: UpdateResult(
+          profileId: profileId,
+          status: UpdateSubsStatus.error,
+          errorMsg: null,
+        ),
       },
     );
   }
