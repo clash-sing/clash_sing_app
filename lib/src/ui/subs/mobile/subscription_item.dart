@@ -97,21 +97,14 @@ class SubscriptionItem extends ConsumerWidget {
     if (profile.typed.type == ProfileType.local) {
       return SizedBox.shrink();
     }
-    final state = ref.watch(updateSubsProvider);
-    final UpdateResult? result = state.updateResults[profile.id];
-    if (result?.status == UpdateSubsStatus.success) {
-      Future(() {
-        ref.read(updateSubsProvider.notifier).removeUpdateResult(profile.id);
-      });
-    }
     late final Widget icon;
-    if (result?.status == UpdateSubsStatus.loading) {
+    if (updateResult?.status == UpdateSubsStatus.loading) {
       icon = SizedBox(
         width: IconTheme.of(context).size,
         height: IconTheme.of(context).size,
         child: CircularProgressIndicator(),
       );
-    } else if (result?.status == UpdateSubsStatus.error) {
+    } else if (updateResult?.status == UpdateSubsStatus.error) {
       icon = Icon(Icons.sync_problem);
     } else {
       icon = Icon(Icons.sync);
