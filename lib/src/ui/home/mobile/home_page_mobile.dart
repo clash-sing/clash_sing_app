@@ -26,57 +26,40 @@ class HomePageMobile extends ConsumerStatefulWidget {
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
-  Future<bool> _requestPostNotificationPermission() async {
+  Future<bool> _checkNotificationPermission() async {
     if (io.Platform.isAndroid) {
-      return await _androidRequestPermission();
-    } else {
-      SnackBarUtil.showError('Method not implemented');
-      return false;
-    }
-  }
-
-  Future<bool> _androidRequestPermission() async {
-    try {
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
       if (androidInfo.version.sdkInt >= 33) {
-        var status = await Permission.notification.status;
+        return await _requestNotificationPermission();
+      }
+    } else if (io.Platform.isIOS) {
+      return await _requestNotificationPermission();
+    }
+    return true;
+  }
+
+  Future<bool> _requestNotificationPermission() async {
+    try {
+      var status = await Permission.notification.status;
+      if (status.isGranted) {
+        return true;
+      } else if (status.isDenied) {
+        var status = await Permission.notification.request();
+        if (!mounted) return false;
         if (status.isGranted) {
           return true;
         } else if (status.isDenied) {
-          var status = await Permission.notification.request();
-          if (!mounted) return false;
-          if (status.isGranted) {
-            return true;
-          } else if (status.isDenied) {
-            SnackBarUtil.show(
-              S.of(context).deniedNotificationPermissionTip,
-              action: SnackBarAction(
-                label:  S.of(context).ok,
-                onPressed: () {
-                  _androidRequestPermission();
-                },
-              ),
-            );
-            return false;
-          } else if (status.isPermanentlyDenied) {
-            SnackBarUtil.showError(
-              S.of(context).permanentlyDeniedNotificationPermissionTip,
-              action: SnackBarAction(
-                label:  S.of(context).ok,
-                onPressed: () {
-                  openAppSettings(); // 跳转到应用设置页面
-                },
-              ),
-            );
-            return false;
-          } else {
-            SnackBarUtil.showError(
-              S.of(context).permanentlyDeniedNotificationPermissionTip,
-            );
-            return false;
-          }
+          SnackBarUtil.show(
+            S.of(context).deniedNotificationPermissionTip,
+            action: SnackBarAction(
+              label:  S.of(context).ok,
+              onPressed: () {
+                _requestNotificationPermission();
+              },
+            ),
+          );
+          return false;
         } else if (status.isPermanentlyDenied) {
-          if (!mounted) return false;
           SnackBarUtil.showError(
             S.of(context).permanentlyDeniedNotificationPermissionTip,
             action: SnackBarAction(
@@ -87,7 +70,24 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
             ),
           );
           return false;
+        } else {
+          SnackBarUtil.showError(
+            S.of(context).permanentlyDeniedNotificationPermissionTip,
+          );
+          return false;
         }
+      } else if (status.isPermanentlyDenied) {
+        if (!mounted) return false;
+        SnackBarUtil.showError(
+          S.of(context).permanentlyDeniedNotificationPermissionTip,
+          action: SnackBarAction(
+            label:  S.of(context).ok,
+            onPressed: () {
+              openAppSettings(); // 跳转到应用设置页面
+            },
+          ),
+        );
+        return false;
       }
       return true;
     } catch (e) {
@@ -133,7 +133,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               } else if (ProfileManager().getSelectedProfile() == null) {
                 context.push(AppRouter.subs);
               } else {
-                await _requestPostNotificationPermission();
+                await _checkNotificationPermission();
                 await ref.read(flutterSingBoxProvider).startVpn();
               }
             }
