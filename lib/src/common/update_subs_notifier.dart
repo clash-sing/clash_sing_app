@@ -51,7 +51,7 @@ class UpdateSubsNotifier extends _$UpdateSubsNotifier {
     );
     try {
       // 2. 执行更新
-      await RemoteProfileService().importProfile(id: profileId);
+      await ProfileService().importProfile(id: profileId);
       // 3. 设置为 success 状态
       state = state.copyWith(
         updateResults: {
