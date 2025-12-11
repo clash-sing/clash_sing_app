@@ -64,7 +64,14 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
   /// 代理组下拉选框
   Widget _buildGroupDropdown() {
     final items = _selectableGroups.map((group) {
-      return DropdownMenuItem<String>(value: group.tag, child: Text(group.tag));
+      return DropdownMenuItem<String>(
+        value: group.tag,
+        child: Row(
+          children: [
+            Expanded(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis),),
+          ],
+        ),
+      );
     }).toList();
     return DropdownButtonFormField<String>(
       isExpanded: true,
@@ -74,7 +81,6 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       onChanged: (String? value) async {
         if (value == _selectedGroup) {
@@ -98,20 +104,16 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
             Expanded(child: Text(outbound.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 16),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               constraints: const BoxConstraints(minWidth: 4 * 14.0,),
               decoration: BoxDecoration(
                 color: LatencyColorUtil.getColor(outbound.urlTestDelay, appColors),
                 shape: BoxShape.rectangle,
                 borderRadius: BorderRadius.circular(8.0),
               ),
-              child: Align(
-                alignment: Alignment.center,
-                heightFactor: 1.0,
-                child: Text(
-                  outbound.urlTestDelay == 0 ? S.of(context).testing : '${outbound.urlTestDelay}',
-                  style: TextStyle(color: Colors.white),
-                ),
+              alignment: Alignment.center,
+              child:  Text(
+                outbound.urlTestDelay == 0 ? S.of(context).testing : '${outbound.urlTestDelay}',
+                style: TextStyle(color: Colors.white),
               ),
             ),
           ],
@@ -126,7 +128,6 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       onChanged: (String? value) {
         if (value == group.selected) {
