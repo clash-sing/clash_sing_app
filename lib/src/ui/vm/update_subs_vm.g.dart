@@ -41,7 +41,7 @@ final class UpdateSubsVMProvider
   }
 }
 
-String _$updateSubsVMHash() => r'eca8f94c209b13f0436548bcc1cb163d162aa6b4';
+String _$updateSubsVMHash() => r'65e1019d7911a8a982d6905eacc84da57963f84d';
 
 abstract class _$UpdateSubsVM extends $Notifier<UpdateSubsSate> {
   UpdateSubsSate build();

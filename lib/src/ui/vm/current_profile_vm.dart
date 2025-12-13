@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -31,6 +32,9 @@ class CurrentProfileVM extends _$CurrentProfileVM {
   }
 
   Future<void> refresh() async {
+    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+      ref.read(flutterSingBoxProvider).serviceReload();
+    }
     final profile = ProfileManager().getSelectedProfile();
     final SingBox? singBox = await profile?.singBox;
     state = state.copyWith(
