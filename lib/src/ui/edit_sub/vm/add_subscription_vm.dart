@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-// 这一行必须写，用于生成代码
 part 'add_subscription_vm.g.dart';
 
 // 定义一个状态类，用于保存表单数据
