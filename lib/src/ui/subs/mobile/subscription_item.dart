@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
+import 'package:clash_sing_app/src/ui/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
@@ -19,7 +19,7 @@ class SubscriptionItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final UpdateResult? updateResult = ref.watch(
-        updateSubsProvider.select((state) => state.updateResults[profile.id])
+        updateSubsVMProvider.select((state) => state.updateResults[profile.id])
     );
     if (updateResult?.status == UpdateSubsStatus.success) {
       Profile? newProfile = ProfileManager().getProfile(profile.id);
@@ -32,7 +32,7 @@ class SubscriptionItem extends ConsumerWidget {
     } else if (updateResult?.errorMsg != null) {
       Future(() {
         SnackBarUtil.showError(updateResult!.errorMsg!);
-        ref.read(updateSubsProvider.notifier).removeErrorMsg(profile.id);
+        ref.read(updateSubsVMProvider.notifier).removeErrorMsg(profile.id);
       });
     }
 
@@ -122,7 +122,7 @@ class SubscriptionItem extends ConsumerWidget {
       icon = Icon(Icons.sync);
     }
     return IconButton(onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
-      ref.read(updateSubsProvider.notifier).updateSubscribe(profile.id);
+      ref.read(updateSubsVMProvider.notifier).updateSubscribe(profile.id);
     }, icon: icon,);
   }
 
