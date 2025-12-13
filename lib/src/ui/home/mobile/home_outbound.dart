@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/ui/home/vm/home_group_vm.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,24 @@ class HomeOutbound extends ConsumerStatefulWidget {
 class _HomeOutboundState extends ConsumerState<HomeOutbound> {
   final List<ClientGroup> _selectableGroups = [];
   String? _selectedGroup;
+  @override
+  void initState() {
+    super.initState();
+    // _init();
+  }
+
+  Future<void> _init() async {
+    final SingBox? singBox = await ProfileManager().getSelectedProfile()?.singBox;
+    if (singBox != null) {
+      singBox.route.routeFinal;
+      return;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    // final groupState = ref.watch(homeGroupVMProvider);
+
     final asyncGroup = ref.watch(groupStreamProvider);
     return asyncGroup.when(
       data: (groups) {
