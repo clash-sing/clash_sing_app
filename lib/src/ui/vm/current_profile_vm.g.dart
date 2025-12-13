@@ -41,7 +41,7 @@ final class CurrentProfileVMProvider
   }
 }
 
-String _$currentProfileVMHash() => r'127f981562ae7a169f37b896d2abb245ee8bdbac';
+String _$currentProfileVMHash() => r'2c85a571e2170c00229e5dfdb8e4f7597fe7bee6';
 
 abstract class _$CurrentProfileVM extends $Notifier<CurrentProfileState> {
   CurrentProfileState build();

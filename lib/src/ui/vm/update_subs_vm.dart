@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/vm/current_profile_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -52,6 +53,9 @@ class UpdateSubsVM extends _$UpdateSubsVM {
     try {
       // 2. 执行更新
       await ProfileService().importProfile(id: profileId);
+      if (profileId == ProfileManager().getSelectedProfile()?.id) {
+        ref.read(currentProfileVMProvider.notifier).refresh();
+      }
       // 3. 设置为 success 状态
       state = state.copyWith(
         updateResults: {
