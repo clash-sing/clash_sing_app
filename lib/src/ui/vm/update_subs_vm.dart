@@ -2,8 +2,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'update_subs_notifier.g.dart';
-part 'update_subs_notifier.freezed.dart';
+part 'update_subs_vm.g.dart';
+part 'update_subs_vm.freezed.dart';
 
 class UpdateSubsSate {
   final Map<int, UpdateResult> updateResults;
@@ -25,7 +25,7 @@ class UpdateResult with _$UpdateResult {
 enum UpdateSubsStatus { loading, success, error }
 
 @riverpod
-class UpdateSubsNotifier extends _$UpdateSubsNotifier {
+class UpdateSubsVM extends _$UpdateSubsVM {
   @override
   UpdateSubsSate build() {
     return UpdateSubsSate();

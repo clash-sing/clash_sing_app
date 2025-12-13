@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/update_subs_notifier.dart';
+import 'package:clash_sing_app/src/ui/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +44,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
             setState(() {
               _isRefreshing = true;
             });
-            await ref.read(updateSubsProvider.notifier).updateAllSubscribes();
+            await ref.read(updateSubsVMProvider.notifier).updateAllSubscribes();
             setState(() {
               _isRefreshing = false;
             });

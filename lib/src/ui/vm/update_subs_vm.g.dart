@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'update_subs_notifier.dart';
+part of 'update_subs_vm.dart';
 
 // **************************************************************************
 // RiverpodGenerator
@@ -9,28 +9,28 @@ part of 'update_subs_notifier.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(UpdateSubsNotifier)
-const updateSubsProvider = UpdateSubsNotifierProvider._();
+@ProviderFor(UpdateSubsVM)
+const updateSubsVMProvider = UpdateSubsVMProvider._();
 
-final class UpdateSubsNotifierProvider
-    extends $NotifierProvider<UpdateSubsNotifier, UpdateSubsSate> {
-  const UpdateSubsNotifierProvider._()
+final class UpdateSubsVMProvider
+    extends $NotifierProvider<UpdateSubsVM, UpdateSubsSate> {
+  const UpdateSubsVMProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'updateSubsProvider',
+        name: r'updateSubsVMProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$updateSubsNotifierHash();
+  String debugGetCreateSourceHash() => _$updateSubsVMHash();
 
   @$internal
   @override
-  UpdateSubsNotifier create() => UpdateSubsNotifier();
+  UpdateSubsVM create() => UpdateSubsVM();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(UpdateSubsSate value) {
@@ -41,10 +41,9 @@ final class UpdateSubsNotifierProvider
   }
 }
 
-String _$updateSubsNotifierHash() =>
-    r'58797dc2f47167af570e5cc9bf41ed2417c89c47';
+String _$updateSubsVMHash() => r'eca8f94c209b13f0436548bcc1cb163d162aa6b4';
 
-abstract class _$UpdateSubsNotifier extends $Notifier<UpdateSubsSate> {
+abstract class _$UpdateSubsVM extends $Notifier<UpdateSubsSate> {
   UpdateSubsSate build();
   @$mustCallSuper
   @override
