@@ -13,7 +13,7 @@ part of 'current_profile_vm.dart';
 const currentProfileVMProvider = CurrentProfileVMProvider._();
 
 final class CurrentProfileVMProvider
-    extends $NotifierProvider<CurrentProfileVM, CurrentProfileState> {
+    extends $AsyncNotifierProvider<CurrentProfileVM, CurrentProfileState> {
   const CurrentProfileVMProvider._()
     : super(
         from: null,
@@ -31,30 +31,23 @@ final class CurrentProfileVMProvider
   @$internal
   @override
   CurrentProfileVM create() => CurrentProfileVM();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(CurrentProfileState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<CurrentProfileState>(value),
-    );
-  }
 }
 
-String _$currentProfileVMHash() => r'1b7850037a26bb363e68600816910b2650304065';
+String _$currentProfileVMHash() => r'75d189699f236acb47a9aa9bc7f23dc0e9494032';
 
-abstract class _$CurrentProfileVM extends $Notifier<CurrentProfileState> {
-  CurrentProfileState build();
+abstract class _$CurrentProfileVM extends $AsyncNotifier<CurrentProfileState> {
+  FutureOr<CurrentProfileState> build();
   @$mustCallSuper
   @override
   void runBuild() {
     final created = build();
-    final ref = this.ref as $Ref<CurrentProfileState, CurrentProfileState>;
+    final ref =
+        this.ref as $Ref<AsyncValue<CurrentProfileState>, CurrentProfileState>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<CurrentProfileState, CurrentProfileState>,
-              CurrentProfileState,
+              AnyNotifier<AsyncValue<CurrentProfileState>, CurrentProfileState>,
+              AsyncValue<CurrentProfileState>,
               Object?,
               Object?
             >;
