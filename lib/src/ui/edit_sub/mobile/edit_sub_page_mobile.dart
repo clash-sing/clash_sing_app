@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +20,7 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
   final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
+  /// 是否显示扫码标 UI
   bool showScanner = false;
   Profile? _profile;
 
@@ -105,9 +105,6 @@ class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
                       saveResult = vm.updateProfile(_profile!);
                     } else {
                       saveResult = await vm.saveSubscription();
-                    }
-                    if (saveResult.isSuccess) {
-                      ref.read(subsVMProvider.notifier).refresh();
                     }
                     if (mounted) {
                       if (saveResult.isSuccess) {
