@@ -6,21 +6,29 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'current_profile_vm.g.dart';
 
 class CurrentProfileState {
-  final Profile? profile;
-  final SingBox? singBox;
+  final Profile profile;
+  final SingBox singBox;
+  final String defaultGroup;
+  final List<ClientGroup> groups;
 
   CurrentProfileState({
-    this.profile,
-    this.singBox,
+    required this.profile,
+    required this.singBox,
+    required this.defaultGroup,
+    this.groups = const [],
   });
 
   CurrentProfileState copyWith({
     Profile? profile,
     SingBox? singBox,
+    String? defaultGroup,
+    List<ClientGroup>? groups,
   }) {
     return CurrentProfileState(
-      profile: profile,
-      singBox: singBox,
+      profile: profile ?? this.profile,
+      singBox: singBox ?? this.singBox,
+      defaultGroup: defaultGroup ?? this.defaultGroup,
+      groups: groups ?? this.groups,
     );
   }
 }
@@ -28,21 +36,48 @@ class CurrentProfileState {
 @riverpod
 class CurrentProfileVM extends _$CurrentProfileVM {
   @override
-  CurrentProfileState build() {
+  Future<CurrentProfileState> build() async {
     debugPrint('CurrentProfileVM build: ---------------------');
-    return CurrentProfileState();
+    if (ProfileManager().getProfiles().isEmpty) {
+      throw Exception('No profile selected');
+    }
+    final Profile? profile = ProfileManager().getSelectedProfile();
+    if (profile == null) {
+      throw Exception('No profile selected');
+    }
+    final SingBox? singBox = await profile.singBox;
+    if (singBox == null) {
+      throw Exception('No sing-box selected');
+    }
+    _watchGroup();
+    return CurrentProfileState(
+      profile: profile,
+      singBox: singBox,
+      defaultGroup: singBox.route.routeFinal ?? singBox.outbounds.first.tag,
+    );
+  }
+
+  void _watchGroup() {
+    ref.watch(groupStreamProvider).when(
+      data: (data) {
+        if (state.hasValue) {
+          state = AsyncData(state.value!.copyWith(groups: data));
+        }
+      },
+      error: (error, stackTrace) {
+        debugPrint('CurrentProfileVM groupStreamProvider: $error, $stackTrace');
+      },
+      loading: () {
+        debugPrint('CurrentProfileVM groupStreamProvider: loading');
+      },
+    );
   }
 
   Future<void> refresh() async {
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       ref.read(flutterSingBoxProvider).serviceReload();
     }
-    final profile = ProfileManager().getSelectedProfile();
-    final SingBox? singBox = await profile?.singBox;
-    state = state.copyWith(
-      profile: profile,
-      singBox: singBox,
-    );
+    ref.invalidateSelf();
   }
 
 }
