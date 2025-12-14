@@ -50,7 +50,6 @@ class CurrentProfileVM extends _$CurrentProfileVM {
       throw Exception('No sing-box selected');
     }
     final defaultGroup = singBox.route.routeFinal ?? singBox.outbounds.first.tag;
-    // _watchGroup();
     final List<ClientGroup> allClientGroups = await ref.watch(groupStreamProvider.future);
     final List<ClientGroup> groups = List.empty(growable: true);
     final defaultClientGroup = allClientGroups.firstWhere((group) => group.tag == defaultGroup);
@@ -62,26 +61,6 @@ class CurrentProfileVM extends _$CurrentProfileVM {
       singBox: singBox,
       defaultGroup: defaultGroup,
       groups: groups,
-    );
-  }
-
-  void _watchGroup() {
-    ref.watch(groupStreamProvider).when(
-      data: (data) {
-        if (state.hasValue) {
-          final List<ClientGroup> groups = List.empty(growable: true);
-          final defaultClientGroup = data.firstWhere((group) => group.tag == state.value!.defaultGroup);
-          groups.add(defaultClientGroup);
-          _setGroups(groups, data);
-          state = AsyncData(state.value!.copyWith(groups: groups));
-        }
-      },
-      error: (error, stackTrace) {
-        debugPrint('CurrentProfileVM groupStreamProvider: $error, $stackTrace');
-      },
-      loading: () {
-        debugPrint('CurrentProfileVM groupStreamProvider: loading');
-      },
     );
   }
 
