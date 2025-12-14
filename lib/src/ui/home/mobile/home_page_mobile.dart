@@ -7,8 +7,6 @@ import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/ui/vm/current_profile_vm.dart';
 import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -102,9 +100,6 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    // ref.watch(currentProfileVMProvider);
-    // ref.watch(subsVMProvider);
-    // final asyncProxyState = ref.watch(proxyStateStreamProvider);
     return Scaffold(
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
