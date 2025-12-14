@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/ui/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -36,13 +37,12 @@ class SubscriptionItem extends ConsumerWidget {
       });
     }
 
-    final bool isSelected = ProfileManager().getSelectedProfile()?.id == profile.id;
+    final bool isSelected = ref.watch(profileDetailVMProvider).profile?.id == profile.id;
     return InkWell(
       onTap: isSelected
           ? null
           : () async {
-              ProfileManager().setSelectedProfile(profile.id);
-              ref.read(subsVMProvider.notifier).refresh();
+              ref.read(profileDetailVMProvider.notifier).update(profileId: profile.id);
               if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
                 await ref.read(flutterSingBoxProvider).stopVpn();
                 await Future.delayed(const Duration(milliseconds: 1500));
@@ -71,8 +71,7 @@ class SubscriptionItem extends ConsumerWidget {
                   ),
                   IconButton(
                     onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
-                      ProfileManager().deleteProfile(profile.id);
-                      ref.read(subsVMProvider.notifier).refresh();
+                      ref.read(subsVMProvider.notifier).delete(profile.id);
                     },
                     icon: Icon(Icons.delete),
                   ),

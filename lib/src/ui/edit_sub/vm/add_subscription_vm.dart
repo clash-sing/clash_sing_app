@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -103,6 +105,10 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         name: state.name,
         autoUpdateInterval: state.interval,
       );
+      ref.read(subsVMProvider.notifier).refresh();
+      if (ref.read(profileDetailVMProvider).profile?.id == null) {
+        ref.read(profileDetailVMProvider.notifier).update();
+      }
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
       late String errorMsg;
@@ -136,6 +142,11 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       ),
     );
     ProfileManager().updateProfile(newProfile);
+    ref.read(subsVMProvider.notifier).refresh();
+    if (ref.read(profileDetailVMProvider).profile?.id == profile.id) {
+      ref.read(profileDetailVMProvider.notifier).update();
+    }
+
     return SaveResult(isSuccess: true);
   }
 

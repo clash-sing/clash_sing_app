@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/vm/current_profile_vm.dart';
+import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
@@ -101,19 +102,17 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(currentProfileVMProvider);
-    ref.watch(subsVMProvider);
-    final asyncProxyState = ref.watch(proxyStateStreamProvider);
+    // ref.watch(currentProfileVMProvider);
+    // ref.watch(subsVMProvider);
+    // final asyncProxyState = ref.watch(proxyStateStreamProvider);
     return Scaffold(
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             children: [
-              if (ProfileManager().getSelectedProfile() != null)
-                SubscriptionItem(ProfileManager().getSelectedProfile()!,),
-              if (asyncProxyState.value == ProxyState.started)
-                _buildConnectedView(),
+              _buildProfileDetail(),
+              _buildConnectedView(),
             ],
           ),
         )
@@ -170,7 +169,20 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     );
   }
 
+  Widget _buildProfileDetail() {
+    final state = ref.watch(profileDetailVMProvider);
+    if (state.profile != null) {
+      return SubscriptionItem(state.profile!);
+    } else {
+      return const SizedBox.shrink();
+    }
+  }
+
   Widget _buildConnectedView() {
+    final asyncProxyState = ref.watch(proxyStateStreamProvider);
+    if (asyncProxyState.value != ProxyState.started) {
+      return const SizedBox.shrink();
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
