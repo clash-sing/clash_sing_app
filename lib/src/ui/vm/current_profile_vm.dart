@@ -49,11 +49,19 @@ class CurrentProfileVM extends _$CurrentProfileVM {
     if (singBox == null) {
       throw Exception('No sing-box selected');
     }
-    _watchGroup();
+    final defaultGroup = singBox.route.routeFinal ?? singBox.outbounds.first.tag;
+    // _watchGroup();
+    final List<ClientGroup> allClientGroups = await ref.watch(groupStreamProvider.future);
+    final List<ClientGroup> groups = List.empty(growable: true);
+    final defaultClientGroup = allClientGroups.firstWhere((group) => group.tag == defaultGroup);
+    groups.add(defaultClientGroup);
+    _setGroups(groups, allClientGroups);
+
     return CurrentProfileState(
       profile: profile,
       singBox: singBox,
-      defaultGroup: singBox.route.routeFinal ?? singBox.outbounds.first.tag,
+      defaultGroup: defaultGroup,
+      groups: groups,
     );
   }
 
