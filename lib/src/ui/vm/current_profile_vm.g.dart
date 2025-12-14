@@ -33,7 +33,7 @@ final class CurrentProfileVMProvider
   CurrentProfileVM create() => CurrentProfileVM();
 }
 
-String _$currentProfileVMHash() => r'75d189699f236acb47a9aa9bc7f23dc0e9494032';
+String _$currentProfileVMHash() => r'29f62b449137a4d394670b3a124159984647faa5';
 
 abstract class _$CurrentProfileVM extends $AsyncNotifier<CurrentProfileState> {
   FutureOr<CurrentProfileState> build();

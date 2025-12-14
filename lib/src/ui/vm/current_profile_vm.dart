@@ -60,6 +60,9 @@ class CurrentProfileVM extends _$CurrentProfileVM {
   void _watchGroup() {
     ref.watch(groupStreamProvider).when(
       data: (data) {
+        for (final group in data) {
+          debugPrint('CurrentProfileVM groupStreamProvider: ${group.tag}');
+        }
         if (state.hasValue) {
           state = AsyncData(state.value!.copyWith(groups: data));
         }
@@ -73,7 +76,7 @@ class CurrentProfileVM extends _$CurrentProfileVM {
     );
   }
 
-  Future<void> refresh() async {
+  Future<void> serviceReload() async {
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       ref.read(flutterSingBoxProvider).serviceReload();
     }

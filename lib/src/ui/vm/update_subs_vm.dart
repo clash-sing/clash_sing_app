@@ -54,7 +54,7 @@ class UpdateSubsVM extends _$UpdateSubsVM {
       // 2. 执行更新
       await ProfileService().importProfile(id: profileId);
       if (profileId == ProfileManager().getSelectedProfile()?.id) {
-        ref.read(currentProfileVMProvider.notifier).refresh();
+        ref.read(currentProfileVMProvider.notifier).serviceReload();
       }
       // 3. 设置为 success 状态
       state = state.copyWith(
