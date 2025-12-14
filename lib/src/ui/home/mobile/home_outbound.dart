@@ -1,39 +1,51 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/ui/vm/current_profile_vm.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class HomeOutbound extends ConsumerStatefulWidget {
+class HomeOutbound extends ConsumerWidget {
   const HomeOutbound({super.key});
 
   @override
-  ConsumerState<HomeOutbound> createState() => _HomeOutboundState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appColors = Theme.of(context).extension<AppColors>()!;
+    final asyncState = ref.watch(currentProfileVMProvider);
+    return asyncState.when(
+      data: (data) {
+        final List<Widget> groups = List.empty(growable: true);
+        for (int i = 0; i < data.groups.length; i++) {
+          groups.add(_buildGroupDropdown(
+            context: context,
+            ref: ref,
+            appColors: appColors,
+            group: data.groups[i],
+            groupName: i==0 ? data.defaultGroup : null,
+          ));
+        }
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 8.0),
+          child: Card(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8.0,
+              children: groups,
+            ),
+          ),
+        );
+      },
+      error: (error, stackTrace) {
+        return const SizedBox.shrink();
+      },
+      loading: () {
+        return const SizedBox.shrink();
+      },
+    );
 
-class _HomeOutboundState extends ConsumerState<HomeOutbound> {
-  final List<ClientGroup> _selectableGroups = [];
-  String? _selectedGroup;
-  @override
-  void initState() {
-    super.initState();
-    // _init();
-  }
-
-  Future<void> _init() async {
-    final SingBox? singBox = await ProfileManager().getSelectedProfile()?.singBox;
-    if (singBox != null) {
-      singBox.route.routeFinal;
-      return;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // final groupState = ref.watch(homeGroupVMProvider);
-
+/*
     final asyncGroup = ref.watch(groupStreamProvider);
     return asyncGroup.when(
       data: (groups) {
@@ -74,9 +86,77 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
         return const SizedBox.shrink();
       },
     );
+*/
   }
 
+  Widget _buildGroupDropdown({
+    required BuildContext context,
+    required WidgetRef ref,
+    required AppColors appColors,
+    required ClientGroup group,
+    String? groupName
+  }) {
+    final List<DropdownMenuItem<String>> items = group.items!.map((item) {
+      if (item.type == OutboundType.selector || item.type == OutboundType.urltest) {
+        return DropdownMenuItem<String>(
+          value: item.tag,
+          child: Row(
+            children: [
+              Flexible(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis),),
+              const SizedBox(width: 8),
+              Text('()'),
+            ],
+          ),
+        );
+      } else {
+        return DropdownMenuItem<String>(
+          value: item.tag,
+          child: Row(
+            children: [
+              Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 16),
+              Container(
+                constraints: const BoxConstraints(minWidth: 4 * 14.0,),
+                decoration: BoxDecoration(
+                  color: LatencyColorUtil.getColor(item.urlTestDelay, appColors),
+                  shape: BoxShape.rectangle,
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
+                alignment: Alignment.center,
+                child:  Text(
+                  item.urlTestDelay == 0 ? S.of(context).testing : '${item.urlTestDelay}',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    }).toList();
+
+    return DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: group.selected,
+      items: items,
+      decoration: InputDecoration(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8.0),
+        ),
+        label: groupName != null ? Text(groupName) : null,
+      ),
+      onChanged: (String? value) async {
+        ref.read(currentProfileVMProvider.notifier).selectOutbound(group.tag, value!);
+        // if (value == _selectedGroup) {
+        //   return;
+        // }
+        // await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
+        // await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: value!, isExpand: true);
+        // _selectedGroup = value;
+      },
+    );
+  }
   /// 代理组下拉选框
+/*
   Widget _buildGroupDropdown() {
     final items = _selectableGroups.map((group) {
       return DropdownMenuItem<String>(
@@ -153,4 +233,5 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
       },
     );
   }
+*/
 }
