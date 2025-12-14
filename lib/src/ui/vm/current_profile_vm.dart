@@ -33,33 +33,49 @@ class CurrentProfileState {
   }
 }
 
+class _ProfileDetail {
+  final Profile profile;
+  final SingBox singBox;
+  final String defaultGroup;
+
+  _ProfileDetail({required this.profile, required this.singBox, required this.defaultGroup});
+}
+
+@riverpod
+Future<_ProfileDetail> _profileDetail(Ref ref) async {
+  debugPrint('_profileDetail build: ---------------------');
+  if (ProfileManager().getProfiles().isEmpty) {
+    throw Exception('No profile selected');
+  }
+  final Profile? profile = ProfileManager().getSelectedProfile();
+  if (profile == null) {
+    throw Exception('No profile selected');
+  }
+  final SingBox? singBox = await profile.singBox;
+  if (singBox == null) {
+    throw Exception('No sing-box selected');
+  }
+  final defaultGroup = singBox.route.routeFinal ?? singBox.outbounds.first.tag;
+  return _ProfileDetail(profile: profile, singBox: singBox, defaultGroup: defaultGroup);
+}
+
 @riverpod
 class CurrentProfileVM extends _$CurrentProfileVM {
   @override
   Future<CurrentProfileState> build() async {
     debugPrint('CurrentProfileVM build: ---------------------');
-    if (ProfileManager().getProfiles().isEmpty) {
-      throw Exception('No profile selected');
-    }
-    final Profile? profile = ProfileManager().getSelectedProfile();
-    if (profile == null) {
-      throw Exception('No profile selected');
-    }
-    final SingBox? singBox = await profile.singBox;
-    if (singBox == null) {
-      throw Exception('No sing-box selected');
-    }
-    final defaultGroup = singBox.route.routeFinal ?? singBox.outbounds.first.tag;
+    final profileDetail = await ref.watch(_profileDetailProvider.future);
+
     final List<ClientGroup> allClientGroups = await ref.watch(groupStreamProvider.future);
     final List<ClientGroup> groups = List.empty(growable: true);
-    final defaultClientGroup = allClientGroups.firstWhere((group) => group.tag == defaultGroup);
+    final defaultClientGroup = allClientGroups.firstWhere((group) => group.tag == profileDetail.defaultGroup);
     groups.add(defaultClientGroup);
     _setGroups(groups, allClientGroups);
 
     return CurrentProfileState(
-      profile: profile,
-      singBox: singBox,
-      defaultGroup: defaultGroup,
+      profile: profileDetail.profile,
+      singBox: profileDetail.singBox,
+      defaultGroup: profileDetail.defaultGroup,
       groups: groups,
     );
   }
@@ -86,5 +102,4 @@ class CurrentProfileVM extends _$CurrentProfileVM {
     ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
     ref.invalidateSelf();
   }
-
 }
