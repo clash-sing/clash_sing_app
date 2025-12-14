@@ -104,7 +104,6 @@ class HomeOutbound extends ConsumerWidget {
             children: [
               Flexible(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis),),
               const SizedBox(width: 8),
-              Text('()'),
             ],
           ),
         );
@@ -145,7 +144,9 @@ class HomeOutbound extends ConsumerWidget {
         label: groupName != null ? Text(groupName) : null,
       ),
       onChanged: (String? value) async {
-        ref.read(currentProfileVMProvider.notifier).selectOutbound(group.tag, value!);
+        if (value != group.selected) {
+          ref.read(currentProfileVMProvider.notifier).selectOutbound(group.tag, value!);
+        }
         // if (value == _selectedGroup) {
         //   return;
         // }
