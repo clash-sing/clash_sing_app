@@ -60,11 +60,12 @@ class CurrentProfileVM extends _$CurrentProfileVM {
   void _watchGroup() {
     ref.watch(groupStreamProvider).when(
       data: (data) {
-        for (final group in data) {
-          debugPrint('CurrentProfileVM groupStreamProvider: ${group.tag}');
-        }
         if (state.hasValue) {
-          state = AsyncData(state.value!.copyWith(groups: data));
+          final List<ClientGroup> groups = List.empty(growable: true);
+          final defaultClientGroup = data.firstWhere((group) => group.tag == state.value!.defaultGroup);
+          groups.add(defaultClientGroup);
+          _setGroups(groups, data);
+          state = AsyncData(state.value!.copyWith(groups: groups));
         }
       },
       error: (error, stackTrace) {
@@ -76,10 +77,26 @@ class CurrentProfileVM extends _$CurrentProfileVM {
     );
   }
 
+  void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
+    final selectedTag = groups.last.selected;
+    final selectedItem = groups.last.items?.firstWhere((item) => item.tag == selectedTag);
+    if (selectedItem?.type == OutboundType.selector || selectedItem?.type == OutboundType.urltest) {
+      final selectedGroup = allGroups.firstWhere((group) => group.tag == selectedItem!.tag);
+      groups.add(selectedGroup);
+      // recursive call
+      _setGroups(groups, allGroups);
+    }
+  }
+
   Future<void> serviceReload() async {
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       ref.read(flutterSingBoxProvider).serviceReload();
     }
+    ref.invalidateSelf();
+  }
+
+  void selectOutbound(String groupTag, String outboundTag) async {
+    ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
     ref.invalidateSelf();
   }
 
