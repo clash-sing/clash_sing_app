@@ -38,9 +38,9 @@ class SubsVM extends _$SubsVM {
       needUpdate = true;
     }
     ProfileManager().deleteProfile(profileId);
-    refresh();
     if (needUpdate) {
       ref.read(profileDetailVMProvider.notifier).update();
     }
+    refresh();
   }
 }
