@@ -41,7 +41,7 @@ final class HomeGroupVMProvider
   }
 }
 
-String _$homeGroupVMHash() => r'a6ac56d30fca1dda187322997c9660c82a291d83';
+String _$homeGroupVMHash() => r'bff2ea01f9602d4bf3c0990c28e38b916f512f3b';
 
 abstract class _$HomeGroupVM extends $Notifier<HomeGroupState> {
   HomeGroupState build();

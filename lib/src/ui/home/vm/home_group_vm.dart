@@ -58,7 +58,7 @@ class HomeGroupVM extends _$HomeGroupVM {
       groupTag: groupTag,
       outboundTag: outboundTag,
     );
-    await ref.read(flutterSingBoxProvider).setOutbound(groupTag: groupTag, outboundTag: outboundTag);
+    await ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
   }
 
   Future<void> setGroupExpand({required String groupTag, required bool isExpand}) async {

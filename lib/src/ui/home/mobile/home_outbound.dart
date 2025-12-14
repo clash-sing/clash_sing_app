@@ -149,7 +149,7 @@ class _HomeOutboundState extends ConsumerState<HomeOutbound> {
           return;
         }
         debugPrint('HomeOutbound: setOutbound(groupTag: $_selectedGroup, outboundTag: $value)');
-        ref.read(flutterSingBoxProvider).setOutbound(groupTag: _selectedGroup!, outboundTag: value!);
+        ref.read(flutterSingBoxProvider).selectOutbound(groupTag: _selectedGroup!, outboundTag: value!);
       },
     );
   }
