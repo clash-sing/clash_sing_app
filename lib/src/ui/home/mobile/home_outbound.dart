@@ -84,7 +84,7 @@ class HomeOutbound extends ConsumerWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  item.urlTestDelay == 0 ? S.of(context).testing : '${item.urlTestDelay}',
+                  item.urlTestDelay == 0 ? '  ${S.of(context).testing}  ': '${item.urlTestDelay}',
                   style: TextStyle(color: Colors.white),
                 ),
               ),
