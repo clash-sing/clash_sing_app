@@ -14,38 +14,52 @@ class ConnectedStatus extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final status = asyncStatus.value!;
-    return GridView.count(
-      crossAxisCount: 2,
-      childAspectRatio: 1.8 / 1,
-      shrinkWrap: true,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _buildItemCard(
-          label: S.of(context).speed,
-          title1: S.of(context).download,
-          value1: BytesFormat.formatSpeed(status.downlink),
-          title2: S.of(context).upload,
-          value2: BytesFormat.formatSpeed(status.uplink),
+        Row(
+          children: [
+            Expanded(
+              child: _buildItemCard(
+                label: S.of(context).speed,
+                title1: S.of(context).download,
+                value1: BytesFormat.formatSpeed(status.downlink),
+                title2: S.of(context).upload,
+                value2: BytesFormat.formatSpeed(status.uplink),
+              ),
+            ),
+            Expanded(
+              child: _buildItemCard(
+                label: S.of(context).totalData,
+                title1: S.of(context).download,
+                value1: BytesFormat.format(status.downlinkTotal),
+                title2: S.of(context).upload,
+                value2: BytesFormat.format(status.uplinkTotal),
+              ),
+            ),
+          ],
         ),
-        _buildItemCard(
-          label: S.of(context).totalData,
-          title1: S.of(context).download,
-          value1: BytesFormat.format(status.downlinkTotal),
-          title2: S.of(context).upload,
-          value2: BytesFormat.format(status.uplinkTotal),
-        ),
-        _buildItemCard(
-          label: S.of(context).connections,
-          title1: S.of(context).connectionIn,
-          value1: status.connectionsIn.toString(),
-          title2: S.of(context).connectionOut,
-          value2: status.connectionsOut.toString(),
-        ),
-        _buildItemCard(
-          label: S.of(context).status,
-          title1: S.of(context).memory,
-          value1: BytesFormat.format(status.memory),
-          title2: S.of(context).threads,
-          value2: status.goroutines.toString(),
+        Row(
+          children: [
+            Expanded(
+              child: _buildItemCard(
+                label: S.of(context).connections,
+                title1: S.of(context).connectionIn,
+                value1: status.connectionsIn.toString(),
+                title2: S.of(context).connectionOut,
+                value2: status.connectionsOut.toString(),
+              ),
+            ),
+            Expanded(
+              child: _buildItemCard(
+                label: S.of(context).status,
+                title1: S.of(context).memory,
+                value1: BytesFormat.format(status.memory),
+                title2: S.of(context).threads,
+                value2: status.goroutines.toString(),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -62,11 +76,11 @@ class ConnectedStatus extends ConsumerWidget {
       child: DefaultTextStyle.merge(
         style: TextStyle(fontSize: 12),
         child: Padding(
-          padding: const EdgeInsets.all(12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
           child: Column(
-            mainAxisSize: MainAxisSize.max,
+            spacing: 4.0,
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: TextStyle(fontSize: 16)),
               Row(
