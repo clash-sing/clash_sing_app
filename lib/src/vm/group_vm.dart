@@ -68,4 +68,8 @@ class GroupVM extends _$GroupVM{
     ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
     ref.invalidateSelf();
   }
+
+  void testGroup(String groupTag) {
+    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag);
+  }
 }

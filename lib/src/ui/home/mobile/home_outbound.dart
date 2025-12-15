@@ -17,22 +17,20 @@ class HomeOutbound extends ConsumerWidget {
       data: (data) {
         final List<Widget> groups = List.empty(growable: true);
         for (int i = 0; i < data.groups.length; i++) {
-          groups.add(_buildGroupDropdown(
-            context: context,
-            ref: ref,
-            appColors: appColors,
-            group: data.groups[i],
-            groupName: i==0 ? data.defaultGroup : null,
-          ));
+          groups.add(
+            _buildGroupDropdown(
+              context: context,
+              ref: ref,
+              appColors: appColors,
+              group: data.groups[i],
+              groupName: i == 0 ? data.defaultGroup : null,
+            ),
+          );
         }
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 8.0),
           child: Card(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8.0,
-              children: groups,
-            ),
+            child: Column(mainAxisSize: MainAxisSize.min, spacing: 8.0, children: groups),
           ),
         );
       },
@@ -44,7 +42,7 @@ class HomeOutbound extends ConsumerWidget {
       },
     );
 
-/*
+    /*
     final asyncGroup = ref.watch(groupStreamProvider);
     return asyncGroup.when(
       data: (groups) {
@@ -93,7 +91,7 @@ class HomeOutbound extends ConsumerWidget {
     required WidgetRef ref,
     required AppColors appColors,
     required ClientGroup group,
-    String? groupName
+    String? groupName,
   }) {
     final List<DropdownMenuItem<String>> items = group.items!.map((item) {
       if (item.type == OutboundType.selector || item.type == OutboundType.urltest) {
@@ -101,27 +99,44 @@ class HomeOutbound extends ConsumerWidget {
           value: item.tag,
           child: Row(
             children: [
-              Flexible(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis),),
-              const SizedBox(width: 8),
+              Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 16),
+              IconButton(
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  ref.read(groupVMProvider.notifier).testGroup(item.tag);
+                },
+                icon: Icon(Icons.speed),
+              ),
             ],
           ),
         );
       } else {
         return DropdownMenuItem<String>(
+          enabled: group.type != OutboundType.urltest,
           value: item.tag,
           child: Row(
             children: [
-              Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Expanded(
+                child: Text(
+                  item.tag,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: group.type != OutboundType.urltest
+                      ? null
+                      : TextStyle(color: Theme.of(context).disabledColor),
+                ),
+              ),
               const SizedBox(width: 16),
               Container(
-                constraints: const BoxConstraints(minWidth: 4 * 14.0,),
+                constraints: const BoxConstraints(minWidth: 4 * 14.0),
                 decoration: BoxDecoration(
                   color: LatencyColorUtil.getColor(item.urlTestDelay, appColors),
                   shape: BoxShape.rectangle,
                   borderRadius: BorderRadius.circular(8.0),
                 ),
                 alignment: Alignment.center,
-                child:  Text(
+                child: Text(
                   item.urlTestDelay == 0 ? S.of(context).testing : '${item.urlTestDelay}',
                   style: TextStyle(color: Colors.white),
                 ),
@@ -137,26 +152,19 @@ class HomeOutbound extends ConsumerWidget {
       initialValue: group.selected,
       items: items,
       decoration: InputDecoration(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8.0),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
         label: groupName != null ? Text(groupName) : null,
       ),
       onChanged: (String? value) async {
         if (value != group.selected) {
           ref.read(groupVMProvider.notifier).selectOutbound(group.tag, value!);
         }
-        // if (value == _selectedGroup) {
-        //   return;
-        // }
-        // await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: _selectedGroup!, isExpand: false);
-        // await ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: value!, isExpand: true);
-        // _selectedGroup = value;
       },
     );
   }
+
   /// 代理组下拉选框
-/*
+  /*
   Widget _buildGroupDropdown() {
     final items = _selectableGroups.map((group) {
       return DropdownMenuItem<String>(
