@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/vm/update_subs_vm.dart';
+import 'package:clash_sing_app/src/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
