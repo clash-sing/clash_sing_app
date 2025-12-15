@@ -41,14 +41,7 @@ class SubscriptionItem extends ConsumerWidget {
     return InkWell(
       onTap: isSelected
           ? null
-          : () async {
-              ref.read(profileDetailVMProvider.notifier).update(profileId: profile.id);
-              if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
-                await ref.read(flutterSingBoxProvider).stopVpn();
-                await Future.delayed(const Duration(milliseconds: 1500));
-                await ref.read(flutterSingBoxProvider).startVpn();
-              }
-            },
+          : () => ref.read(profileDetailVMProvider.notifier).update(profileId: profile.id),
       child: Card(
         color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
         margin: EdgeInsets.all(4),

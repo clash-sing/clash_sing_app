@@ -53,4 +53,11 @@ class ProfileDetailVM extends _$ProfileDetailVM {
       ref.read(flutterSingBoxProvider).serviceReload();
     }
   }
+
+  void tryReload(int profileId) {
+    if (profileId == state.profile?.id) {
+      update();
+    }
+  }
+
 }
