@@ -4,22 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'current_profile_vm.g.dart';
+part 'group_vm.g.dart';
 
-class CurrentProfileState {
+class GroupState {
   final List<ClientGroup> groups;
   final String? defaultGroup;
 
-  CurrentProfileState({
+  GroupState({
     this.groups = const [],
     this.defaultGroup,
   });
 
-  CurrentProfileState copyWith({
+  GroupState copyWith({
     required List<ClientGroup> groups,
     String? defaultGroup,
   }) {
-    return CurrentProfileState(
+    return GroupState(
       groups: groups,
       defaultGroup: defaultGroup,
     );
@@ -27,10 +27,10 @@ class CurrentProfileState {
 }
 
 @riverpod
-class CurrentProfileVM extends _$CurrentProfileVM {
+class GroupVM extends _$GroupVM{
   @override
-  Future<CurrentProfileState> build() async {
-    debugPrint('CurrentProfileVM build: ---------------------');
+  Future<GroupState> build() async {
+    debugPrint('GroupVM build: ---------------------');
     final profileDetail = ref.watch(profileDetailVMProvider);
     final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ??  [];
 
@@ -40,7 +40,7 @@ class CurrentProfileVM extends _$CurrentProfileVM {
       groups.add(allClientGroups[index]);
       _setGroups(groups, allClientGroups);
     }
-    return CurrentProfileState(
+    return GroupState(
       groups: groups,
       defaultGroup: profileDetail.defaultGroup,
     );

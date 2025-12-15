@@ -41,7 +41,7 @@ final class ProfileDetailVMProvider
   }
 }
 
-String _$profileDetailVMHash() => r'93a9ab6b1fd2d515b0bae1724c0e4b2ed34c6837';
+String _$profileDetailVMHash() => r'a9352b1bd17af9b04e4a5c3ff86d1dd44c78c268';
 
 abstract class _$ProfileDetailVM extends $Notifier<ProfileDetailState> {
   ProfileDetailState build();

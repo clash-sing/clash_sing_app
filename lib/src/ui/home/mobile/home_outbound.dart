@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
-import 'package:clash_sing_app/src/ui/vm/current_profile_vm.dart';
+import 'package:clash_sing_app/src/ui/vm/group_vm.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +13,7 @@ class HomeOutbound extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appColors = Theme.of(context).extension<AppColors>()!;
-    final asyncState = ref.watch(currentProfileVMProvider);
+    final asyncState = ref.watch(groupVMProvider);
     return asyncState.when(
       data: (data) {
         final List<Widget> groups = List.empty(growable: true);
@@ -145,7 +145,7 @@ class HomeOutbound extends ConsumerWidget {
       ),
       onChanged: (String? value) async {
         if (value != group.selected) {
-          ref.read(currentProfileVMProvider.notifier).selectOutbound(group.tag, value!);
+          ref.read(groupVMProvider.notifier).selectOutbound(group.tag, value!);
         }
         // if (value == _selectedGroup) {
         //   return;
