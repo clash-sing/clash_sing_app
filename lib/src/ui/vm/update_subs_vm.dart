@@ -11,19 +11,22 @@ class UpdateSubsSate {
   UpdateSubsSate({Map<int, UpdateResult>? updateResults})
     : updateResults = Map.unmodifiable(updateResults ?? {});
   UpdateSubsSate copyWith({Map<int, UpdateResult>? updateResults}) {
-    return UpdateSubsSate(updateResults: Map.unmodifiable(updateResults ?? this.updateResults));
+    return UpdateSubsSate(
+      updateResults: Map.unmodifiable(updateResults ?? this.updateResults),
+    );
   }
 }
 
-@freezed
-class UpdateResult with _$UpdateResult {
-  UpdateResult({required this.profileId, required this.status, this.errorMsg});
-  final int profileId;
-  final UpdateSubsStatus status;
-  final String? errorMsg;
-}
-
 enum UpdateSubsStatus { loading, success, error }
+
+@freezed
+abstract class UpdateResult with _$UpdateResult {
+  const factory UpdateResult({
+    required int profileId,
+    required UpdateSubsStatus status,
+    String? errorMsg,
+  }) = _UpdateResult;
+}
 
 @riverpod
 class UpdateSubsVM extends _$UpdateSubsVM {
@@ -37,7 +40,9 @@ class UpdateSubsVM extends _$UpdateSubsVM {
     final profiles = ProfileManager().getProfiles().where(
       (profile) => profile.typed.type == ProfileType.remote,
     );
-    final futures = profiles.map((profile) => updateSubscribe(profile.id)).toList();
+    final futures = profiles
+        .map((profile) => updateSubscribe(profile.id))
+        .toList();
     // 3. 等待所有 Future 完成
     await Future.wait(futures);
   }
@@ -47,7 +52,10 @@ class UpdateSubsVM extends _$UpdateSubsVM {
     state = state.copyWith(
       updateResults: {
         ...state.updateResults,
-        profileId: UpdateResult(profileId: profileId, status: UpdateSubsStatus.loading),
+        profileId: UpdateResult(
+          profileId: profileId,
+          status: UpdateSubsStatus.loading,
+        ),
       },
     );
     try {
@@ -58,7 +66,10 @@ class UpdateSubsVM extends _$UpdateSubsVM {
       state = state.copyWith(
         updateResults: {
           ...state.updateResults,
-          profileId: UpdateResult(profileId: profileId, status: UpdateSubsStatus.success),
+          profileId: UpdateResult(
+            profileId: profileId,
+            status: UpdateSubsStatus.success,
+          ),
         },
       );
     } catch (e) {
