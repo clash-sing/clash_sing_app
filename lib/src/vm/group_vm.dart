@@ -27,7 +27,7 @@ class GroupState {
 }
 
 @riverpod
-class GroupVM extends _$GroupVM{
+class GroupVM extends _$GroupVM {
   @override
   GroupState build() {
     debugPrint('GroupVM build: ---------------------');
@@ -58,17 +58,17 @@ class GroupVM extends _$GroupVM{
 
   void selectOutbound(String groupTag, String outboundTag) {
     ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
-    final index = state.value?.groups.indexWhere((group) => group.tag == groupTag) ?? -1;
+    final index = state.groups.indexWhere((group) => group.tag == groupTag);
     if (index >= 0) {
-      final item = state.value?.groups[index].items?.firstWhere((item) => item.tag == outboundTag);
+      final item = state.groups[index].items?.firstWhere((item) => item.tag == outboundTag);
       if (item?.type == OutboundType.selector || item?.type == OutboundType.urltest) {
-        if (state.value?.groups.last.tag != outboundTag) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.value!.groups.last.tag, isExpand: false);
+        if (state.groups.last.tag != outboundTag) {
+          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
           ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: outboundTag, isExpand: true);
         }
       } else {
-        if (state.value?.groups.last.tag != groupTag) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.value!.groups.last.tag, isExpand: false);
+        if (state.groups.last.tag != groupTag) {
+          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
           ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: true);
         }
       }

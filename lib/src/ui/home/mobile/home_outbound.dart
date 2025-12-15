@@ -12,34 +12,24 @@ class HomeOutbound extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appColors = Theme.of(context).extension<AppColors>()!;
-    final asyncState = ref.watch(groupVMProvider);
-    return asyncState.when(
-      data: (data) {
-        final List<Widget> groups = List.empty(growable: true);
-        for (int i = 0; i < data.groups.length; i++) {
-          groups.add(
-            _buildGroupDropdown(
-              context: context,
-              ref: ref,
-              appColors: appColors,
-              group: data.groups[i],
-              groupName: i == 0 ? data.defaultGroup : null,
-            ),
-          );
-        }
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 8.0),
-          child: Card(
-            child: Column(mainAxisSize: MainAxisSize.min, spacing: 8.0, children: groups),
-          ),
-        );
-      },
-      error: (error, stackTrace) {
-        return const SizedBox.shrink();
-      },
-      loading: () {
-        return const SizedBox.shrink();
-      },
+    final state = ref.watch(groupVMProvider);
+    final List<Widget> groups = List.empty(growable: true);
+    for (int i = 0; i < state.groups.length; i++) {
+      groups.add(
+        _buildGroupDropdown(
+          context: context,
+          ref: ref,
+          appColors: appColors,
+          group: state.groups[i],
+          groupName: i == 0 ? state.defaultGroup : null,
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Card(
+        child: Column(mainAxisSize: MainAxisSize.min, spacing: 8.0, children: groups),
+      ),
     );
   }
 

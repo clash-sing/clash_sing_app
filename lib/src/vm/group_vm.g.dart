@@ -12,8 +12,7 @@ part of 'group_vm.dart';
 @ProviderFor(GroupVM)
 const groupVMProvider = GroupVMProvider._();
 
-final class GroupVMProvider
-    extends $AsyncNotifierProvider<GroupVM, GroupState> {
+final class GroupVMProvider extends $NotifierProvider<GroupVM, GroupState> {
   const GroupVMProvider._()
     : super(
         from: null,
@@ -31,22 +30,30 @@ final class GroupVMProvider
   @$internal
   @override
   GroupVM create() => GroupVM();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(GroupState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<GroupState>(value),
+    );
+  }
 }
 
-String _$groupVMHash() => r'c36b4c3e3eb637ca0685c1ae4053dbaf8fc14ccd';
+String _$groupVMHash() => r'0ac206cb898d2689a3ce06abff8407dc6f10df71';
 
-abstract class _$GroupVM extends $AsyncNotifier<GroupState> {
-  FutureOr<GroupState> build();
+abstract class _$GroupVM extends $Notifier<GroupState> {
+  GroupState build();
   @$mustCallSuper
   @override
   void runBuild() {
     final created = build();
-    final ref = this.ref as $Ref<AsyncValue<GroupState>, GroupState>;
+    final ref = this.ref as $Ref<GroupState, GroupState>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<AsyncValue<GroupState>, GroupState>,
-              AsyncValue<GroupState>,
+              AnyNotifier<GroupState, GroupState>,
+              GroupState,
               Object?,
               Object?
             >;
