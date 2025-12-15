@@ -49,7 +49,7 @@ class ClashModeSwitch extends ConsumerWidget {
         return Text(mode);
       }
     }
-    final children = clientClashMode.modes.map((mode) {
+    return clientClashMode.modes.map((mode) {
       return Expanded(
         child: InkWell(
           onTap: mode == clientClashMode.currentMode ? null : () {
@@ -77,7 +77,6 @@ class ClashModeSwitch extends ConsumerWidget {
         ),
       );
     }).toList();
-    return children;
   }
 }
 
