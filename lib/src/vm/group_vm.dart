@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
