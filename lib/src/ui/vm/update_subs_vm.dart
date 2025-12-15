@@ -1,4 +1,3 @@
-import 'package:clash_sing_app/src/ui/vm/group_vm.dart';
 import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
