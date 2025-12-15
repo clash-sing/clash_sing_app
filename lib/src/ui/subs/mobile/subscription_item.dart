@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/ui/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
