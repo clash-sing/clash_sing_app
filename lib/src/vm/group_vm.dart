@@ -47,12 +47,15 @@ class GroupVM extends _$GroupVM {
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
     final selectedTag = groups.last.selected;
-    final selectedItem = groups.last.items?.firstWhere((item) => item.tag == selectedTag);
-    if (selectedItem?.type == OutboundType.selector || selectedItem?.type == OutboundType.urltest) {
-      final selectedGroup = allGroups.firstWhere((group) => group.tag == selectedItem!.tag);
-      groups.add(selectedGroup);
-      // recursive call
-      _setGroups(groups, allGroups);
+    final index = groups.last.items?.indexWhere((item) => item.tag == selectedTag) ?? -1;
+    if (index >= 0) {
+      final selectedItem = groups.last.items?[index];
+      if (selectedItem?.type == OutboundType.selector || selectedItem?.type == OutboundType.urltest) {
+        final selectedGroup = allGroups.firstWhere((group) => group.tag == selectedItem!.tag);
+        groups.add(selectedGroup);
+        // recursive call
+        _setGroups(groups, allGroups);
+      }
     }
   }
 

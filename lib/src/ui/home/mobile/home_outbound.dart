@@ -15,6 +15,9 @@ class HomeOutbound extends ConsumerWidget {
     final state = ref.watch(groupVMProvider);
     final List<Widget> groups = List.empty(growable: true);
     for (int i = 0; i < state.groups.length; i++) {
+      if (state.groups[i].items?.isNotEmpty != true) {
+        continue;
+      }
       groups.add(
         _buildGroupDropdown(
           context: context,
@@ -96,7 +99,7 @@ class HomeOutbound extends ConsumerWidget {
 
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      initialValue: group.selected,
+      initialValue: group.selected.isEmpty ? null : group.selected,
       items: items,
       decoration: InputDecoration(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
