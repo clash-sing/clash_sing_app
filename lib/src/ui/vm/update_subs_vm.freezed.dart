@@ -63,7 +63,7 @@ class _$UpdateResultCopyWithImpl<$Res>
 /// Create a copy of UpdateResult
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? profileId = null,Object? status = null,Object? errorMsg = freezed,}) {
-  return _then(UpdateResult(
+  return _then(_self.copyWith(
 profileId: null == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as UpdateSubsStatus,errorMsg: freezed == errorMsg ? _self.errorMsg : errorMsg // ignore: cast_nullable_to_non_nullable
@@ -88,10 +88,11 @@ extension UpdateResultPatterns on UpdateResult {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UpdateResult value)?  $default,{required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult() when $default != null:
+return $default(_that);case _:
   return orElse();
 
 }
@@ -109,10 +110,11 @@ case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>(){
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UpdateResult value)  $default,){
 final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult():
+return $default(_that);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -129,10 +131,11 @@ case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UpdateResult value)?  $default,){
 final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult() when $default != null:
+return $default(_that);case _:
   return null;
 
 }
@@ -149,9 +152,10 @@ case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int profileId,  UpdateSubsStatus status,  String? errorMsg)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult() when $default != null:
+return $default(_that.profileId,_that.status,_that.errorMsg);case _:
   return orElse();
 
 }
@@ -169,9 +173,10 @@ case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>() {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int profileId,  UpdateSubsStatus status,  String? errorMsg)  $default,) {final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult():
+return $default(_that.profileId,_that.status,_that.errorMsg);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -188,13 +193,84 @@ case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>() {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int profileId,  UpdateSubsStatus status,  String? errorMsg)?  $default,) {final _that = this;
 switch (_that) {
-case _:
+case _UpdateResult() when $default != null:
+return $default(_that.profileId,_that.status,_that.errorMsg);case _:
   return null;
 
 }
 }
+
+}
+
+/// @nodoc
+
+
+class _UpdateResult implements UpdateResult {
+  const _UpdateResult({required this.profileId, required this.status, this.errorMsg});
+  
+
+@override final  int profileId;
+@override final  UpdateSubsStatus status;
+@override final  String? errorMsg;
+
+/// Create a copy of UpdateResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UpdateResultCopyWith<_UpdateResult> get copyWith => __$UpdateResultCopyWithImpl<_UpdateResult>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateResult&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.status, status) || other.status == status)&&(identical(other.errorMsg, errorMsg) || other.errorMsg == errorMsg));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,profileId,status,errorMsg);
+
+@override
+String toString() {
+  return 'UpdateResult(profileId: $profileId, status: $status, errorMsg: $errorMsg)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UpdateResultCopyWith<$Res> implements $UpdateResultCopyWith<$Res> {
+  factory _$UpdateResultCopyWith(_UpdateResult value, $Res Function(_UpdateResult) _then) = __$UpdateResultCopyWithImpl;
+@override @useResult
+$Res call({
+ int profileId, UpdateSubsStatus status, String? errorMsg
+});
+
+
+
+
+}
+/// @nodoc
+class __$UpdateResultCopyWithImpl<$Res>
+    implements _$UpdateResultCopyWith<$Res> {
+  __$UpdateResultCopyWithImpl(this._self, this._then);
+
+  final _UpdateResult _self;
+  final $Res Function(_UpdateResult) _then;
+
+/// Create a copy of UpdateResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? profileId = null,Object? status = null,Object? errorMsg = freezed,}) {
+  return _then(_UpdateResult(
+profileId: null == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as UpdateSubsStatus,errorMsg: freezed == errorMsg ? _self.errorMsg : errorMsg // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
 
 }
 
