@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/vm/profile_detail_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -6,57 +7,23 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'current_profile_vm.g.dart';
 
 class CurrentProfileState {
-  final Profile profile;
-  final SingBox singBox;
-  final String defaultGroup;
   final List<ClientGroup> groups;
+  final String? defaultGroup;
 
   CurrentProfileState({
-    required this.profile,
-    required this.singBox,
-    required this.defaultGroup,
     this.groups = const [],
+    this.defaultGroup,
   });
 
   CurrentProfileState copyWith({
-    Profile? profile,
-    SingBox? singBox,
+    required List<ClientGroup> groups,
     String? defaultGroup,
-    List<ClientGroup>? groups,
   }) {
     return CurrentProfileState(
-      profile: profile ?? this.profile,
-      singBox: singBox ?? this.singBox,
-      defaultGroup: defaultGroup ?? this.defaultGroup,
-      groups: groups ?? this.groups,
+      groups: groups,
+      defaultGroup: defaultGroup,
     );
   }
-}
-
-class _ProfileDetail {
-  final Profile profile;
-  final SingBox singBox;
-  final String defaultGroup;
-
-  _ProfileDetail({required this.profile, required this.singBox, required this.defaultGroup});
-}
-
-@riverpod
-Future<_ProfileDetail> _profileDetail(Ref ref) async {
-  debugPrint('_profileDetail build: ---------------------');
-  if (ProfileManager().getProfiles().isEmpty) {
-    throw Exception('No profile selected');
-  }
-  final Profile? profile = ProfileManager().getSelectedProfile();
-  if (profile == null) {
-    throw Exception('No profile selected');
-  }
-  final SingBox? singBox = await profile.singBox;
-  if (singBox == null) {
-    throw Exception('No sing-box selected');
-  }
-  final defaultGroup = singBox.route.routeFinal ?? singBox.outbounds.first.tag;
-  return _ProfileDetail(profile: profile, singBox: singBox, defaultGroup: defaultGroup);
 }
 
 @riverpod
@@ -64,19 +31,18 @@ class CurrentProfileVM extends _$CurrentProfileVM {
   @override
   Future<CurrentProfileState> build() async {
     debugPrint('CurrentProfileVM build: ---------------------');
-    final profileDetail = await ref.watch(_profileDetailProvider.future);
+    final profileDetail = ref.watch(profileDetailVMProvider);
+    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ??  [];
 
-    final List<ClientGroup> allClientGroups = await ref.watch(groupStreamProvider.future);
     final List<ClientGroup> groups = List.empty(growable: true);
-    final defaultClientGroup = allClientGroups.firstWhere((group) => group.tag == profileDetail.defaultGroup);
-    groups.add(defaultClientGroup);
-    _setGroups(groups, allClientGroups);
-
+    final index = allClientGroups.indexWhere((group) => group.tag == profileDetail.defaultGroup);
+    if (index >= 0) {
+      groups.add(allClientGroups[index]);
+      _setGroups(groups, allClientGroups);
+    }
     return CurrentProfileState(
-      profile: profileDetail.profile,
-      singBox: profileDetail.singBox,
-      defaultGroup: profileDetail.defaultGroup,
       groups: groups,
+      defaultGroup: profileDetail.defaultGroup,
     );
   }
 
