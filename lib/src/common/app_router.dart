@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/ui/edit_sub/edit_sub_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
@@ -12,6 +13,7 @@ import 'dropdown_state_service.dart';
 class AppRouter {
   static const String home = '/';
   static const String subs = '/subs';
+  static const String log = '/log';
   static const String settings = '/settings';
   static const String editSub = '/edit_sub/:id';
 
@@ -43,6 +45,16 @@ class AppRouter {
                 path: subs,
                 builder: (BuildContext context, GoRouterState state) {
                   return const SubsPage();
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: log,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const LogPage();
                 },
               ),
             ],
