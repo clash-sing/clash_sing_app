@@ -49,7 +49,7 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
 });
 
 final logStreamProvider = StreamProvider<List<String>>((ref) {
-  ref.keepAlive();
+  // ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
   return singBox.logStream.map((event) {
     for (var element in event) {
