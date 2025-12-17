@@ -15,6 +15,7 @@ class LogPageMobile extends ConsumerStatefulWidget {
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   final List<String> logs = [];
+  final List<String> _logTags = [..._LevelTag.allTags()];
   // 保存取消监听的函数
   ProviderSubscription<AsyncValue<List<String>>>? subscription;
 
@@ -67,10 +68,55 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
                 });
               },
             ),
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            onPressed: () {
+              _showTagFilterDialog(context);
+            },
+          ),
         ],
       ),
       body: _buildLogList(context, appColors),
     );
+  }
+
+  void _showTagFilterDialog(BuildContext context) {
+    final RenderBox button = context.findRenderObject() as RenderBox;
+    final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final RelativeRect position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
+        button.localToGlobal(Offset(button.size.width, 0), ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    );
+    showMenu<void>(
+      context: context,
+      position: position,
+      items: _LevelTag.allTags().map((tag) {
+        return PopupMenuItem<void>(
+          onTap: null,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              return CheckboxListTile(
+                value: _logTags.contains(tag),
+                title: Text(tag),
+                onChanged: (bool? newValue) {
+                  setState(() {
+                    if (newValue == true) {
+                      _logTags.add(tag);
+                    } else {
+                      _logTags.remove(tag);
+                    }
+                  });
+                },
+              );
+            }
+          ),
+        );
+      }).toList(),
+    );
+
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors) {
@@ -138,4 +184,5 @@ class _LevelTag {
   static const String info = 'INFO';
   static const String warn = 'WARN';
   static const String error = 'ERROR';
+  static List<String> allTags() => const [info, warn, error];
 }
