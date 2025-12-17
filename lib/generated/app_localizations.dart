@@ -336,6 +336,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'测试中'**
   String get testing;
+
+  /// No description provided for @logs.
+  ///
+  /// In zh, this message translates to:
+  /// **'日志'**
+  String get logs;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

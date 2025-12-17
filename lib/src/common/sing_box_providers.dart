@@ -51,11 +51,11 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
 final logStreamProvider = StreamProvider<List<String>>((ref) {
   // ref.keepAlive();
   final singBox = ref.watch(flutterSingBoxProvider);
-  return singBox.logStream.map((event) {
-    for (var element in event) {
-      debugPrint('sing_box_providers >> Log: $element');
-    }
-    return event;
-  });
-  // return singBox.logStream;
+  // return singBox.logStream.map((event) {
+  //   for (var element in event) {
+  //     debugPrint('sing_box_providers >> Log: $element');
+  //   }
+  //   return event;
+  // });
+  return singBox.logStream;
 });
