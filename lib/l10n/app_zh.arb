@@ -39,5 +39,6 @@
   "status": "状态",
   "memory": "内存",
   "threads": "线程",
-  "testing": "测试中"
+  "testing": "测试中",
+  "logs": "日志"
 }

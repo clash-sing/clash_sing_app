@@ -128,4 +128,7 @@ class SZh extends S {
 
   @override
   String get testing => '测试中';
+
+  @override
+  String get logs => '日志';
 }

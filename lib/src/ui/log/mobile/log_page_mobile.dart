@@ -1,5 +1,7 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_constants.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,8 +16,6 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   final List<String> logs = [];
   // 保存取消监听的函数
   ProviderSubscription<AsyncValue<List<String>>>? subscription;
-
-  // INFO, ERROR, WARN
 
   @override
   void initState() {
@@ -35,10 +35,14 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    subscription ??= ref.listenManual(logStreamProvider, _listenLogs);
+    final appColors = Theme.of(context).extension<AppColors>()!;
+    if (subscription == null) {
+      subscription = ref.listenManual(logStreamProvider, _listenLogs);
+      subscription?.pause();
+    }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Logs'),
+        title: Text(S.of(context).logs),
         actions: [
           IconButton(
             icon: const Icon(Icons.pause),
@@ -59,17 +63,59 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
           ),
         ],
       ),
-      body: _buildLogList(),
+      body: _buildLogList(context, appColors),
     );
   }
 
-  Widget _buildLogList() {
-    return ListView.builder(
+  Widget _buildLogList(BuildContext context, AppColors appColors) {
+    return ListView.separated(
+      padding: const EdgeInsets.all(8),
+      separatorBuilder: (BuildContext context, int index) => const Divider(),
       itemCount: logs.length,
       itemBuilder: (BuildContext context, int index) {
-        return ListTile(
-          title: Text(logs[index]),
-        );
+        final log = logs[index];
+        String? levelTag;
+        TextSpan? levelSpan;
+        if (log.startsWith(_LevelTag.info)) {
+          levelTag = _LevelTag.info;
+          levelSpan = TextSpan(
+            text: levelTag,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: appColors.logInfo,
+            ),
+          );
+        } else if (log.startsWith(_LevelTag.warn)) {
+          levelTag = _LevelTag.warn;
+          levelSpan = TextSpan(
+            text: levelTag,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: appColors.logWarn,
+            ),
+          );
+        } else if (log.startsWith(_LevelTag.error)) {
+          levelTag = _LevelTag.error;
+          levelSpan = TextSpan(
+            text: levelTag,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: appColors.logError,
+            ),
+          );
+        }
+        return RichText(
+          text: TextSpan(children: [
+              if (levelSpan != null) levelSpan,
+              TextSpan(
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontStyle: levelSpan == null ? FontStyle.italic : null,
+                ),
+                text: log.substring(levelTag?.length ?? 0),
+              ),
+            ],
+          ),);
       },
     );
   }
@@ -80,5 +126,10 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     subscription?.close();
     subscription = null;
   }
+}
 
+class _LevelTag {
+  static const String info = 'INFO';
+  static const String warn = 'WARN';
+  static const String error = 'ERROR';
 }
