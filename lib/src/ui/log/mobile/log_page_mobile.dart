@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class LogPageMobile extends ConsumerStatefulWidget {
   const LogPageMobile({super.key});
@@ -35,8 +36,9 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
 
   @override
   Widget build(BuildContext context) {
+    final ProxyState proxyState = ref.watch(proxyStateStreamProvider).requireValue;
     final appColors = Theme.of(context).extension<AppColors>()!;
-    if (subscription == null) {
+    if (subscription == null || subscription?.closed == true) {
       subscription = ref.listenManual(logStreamProvider, _listenLogs);
       subscription?.pause();
     }
@@ -44,23 +46,27 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       appBar: AppBar(
         title: Text(S.of(context).logs),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.pause),
+          if (logs.isNotEmpty) IconButton(
+            icon: const Icon(Icons.clear_all),
             onPressed: () {
-              // 取消监听
-              subscription?.pause();
               setState(() {
                 logs.clear();
               });
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.play_arrow),
-            onPressed: () {
-              // 取消监听
-              subscription?.resume();
-            },
-          ),
+          if (proxyState == ProxyState.started)
+            IconButton(
+              icon: Icon(subscription?.isPaused == true ? Icons.play_arrow : Icons.pause),
+              onPressed: () {
+                setState(() {
+                  if (subscription?.isPaused == true) {
+                    subscription?.resume();
+                  } else {
+                    subscription?.pause();
+                  }
+                });
+              },
+            ),
         ],
       ),
       body: _buildLogList(context, appColors),
