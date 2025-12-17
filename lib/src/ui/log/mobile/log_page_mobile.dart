@@ -71,7 +71,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
           IconButton(
             icon: const Icon(Icons.filter_list),
             onPressed: () {
-              _showTagFilterDialog(context);
+              _showTagFilterMenu(context);
             },
           ),
         ],
@@ -80,7 +80,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     );
   }
 
-  void _showTagFilterDialog(BuildContext context) {
+  void _showTagFilterMenu(BuildContext context) {
     final RenderBox button = context.findRenderObject() as RenderBox;
     final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final RelativeRect position = RelativeRect.fromRect(
