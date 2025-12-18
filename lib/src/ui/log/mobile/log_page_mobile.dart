@@ -136,53 +136,26 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       itemCount: logs.length,
       itemBuilder: (BuildContext context, int index) {
         final log = logs[index];
-        TextSpan? levelSpan = switch(log.level) {
-          _LevelTag.trace => TextSpan(
-            text: log.level,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          _LevelTag.debug => TextSpan(
-            text: log.level,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: appColors.logDebug,
-            ),
-          ),
-          _LevelTag.info => TextSpan(
-            text: log.level,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: appColors.logInfo,
-            ),
-          ),
-          _LevelTag.warn => TextSpan(
-            text: log.level,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: appColors.logWarn,
-            ),
-          ),
-          _LevelTag.error || _LevelTag.fatal || _LevelTag.panic => TextSpan(
-            text: log.level,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: appColors.logError,
-            ),
-          ),
+        Color? levelColor = switch(log.level) {
+          _LevelTag.trace => Theme.of(context).colorScheme.onSurface,
+          _LevelTag.debug => appColors.logDebug,
+          _LevelTag.info => appColors.logInfo,
+          _LevelTag.warn => appColors.logWarn,
+          _LevelTag.error || _LevelTag.fatal || _LevelTag.panic => appColors.logError,
           _ => null,
         };
         return RichText(
           text: TextSpan(children: [
-              if (levelSpan != null) levelSpan,
+              if (levelColor != null)  TextSpan(
+                text: '${log.level} ',
+                style: TextStyle(fontWeight: FontWeight.bold, color: levelColor,),
+              ),
               TextSpan(
+                text: log.log,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
-                  fontStyle: levelSpan == null ? FontStyle.italic : null,
+                  fontStyle: levelColor == null ? FontStyle.italic : null,
                 ),
-                text: log.log,
               ),
             ],
           ),);
