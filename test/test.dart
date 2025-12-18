@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/common/app_constants.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
