@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,11 +22,20 @@ void main() async {
 }
 
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
+  void _providersAliveCheck(WidgetRef ref) {
+    // 检测 Provider 是否存活
+    ref.read(proxyStateStreamProvider);
+    ref.read(clashModeStreamProvider);
+    ref.read(groupStreamProvider);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    _providersAliveCheck(ref);
+
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
       onGenerateTitle: (context) {
