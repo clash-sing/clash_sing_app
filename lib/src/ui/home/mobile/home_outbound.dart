@@ -99,7 +99,7 @@ class HomeOutbound extends ConsumerWidget {
 
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      initialValue: group.selected.isEmpty ? null : group.selected,
+      initialValue: group.selected.isNotEmpty == true ? group.selected : null,
       items: items,
       decoration: InputDecoration(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
