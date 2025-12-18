@@ -11,6 +11,7 @@ const _lightCustomColors = AppColors(
   latencyError: Colors.red,
   latencyUnknown: Colors.grey,
   logInfo: Colors.green,
+  logDebug: Colors.blue,
   logWarn: Colors.orange,
   logError: Colors.red,
 );

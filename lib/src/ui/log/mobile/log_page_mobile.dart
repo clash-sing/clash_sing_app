@@ -14,7 +14,7 @@ class LogPageMobile extends ConsumerStatefulWidget {
 }
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
-  final List<String> logs = [];
+  final List<_SingBoxLog> logs = [];
   final List<String> _logTags = [..._LevelTag.allTags()];
   // 保存取消监听的函数
   ProviderSubscription<AsyncValue<List<String>>>? subscription;
@@ -25,13 +25,24 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   }
 
   void _listenLogs(AsyncValue<List<String>>? previous, AsyncValue<List<String>> next) {
-    final List<String> newLogs = next.value ??  [];
-    for (final String log in newLogs) {
-      logs.add(log.replaceAll(ansiEscapeRegex, ''));
-    }
-    if (mounted) {
-      setState(() {
-      });
+    final List<String>? newLogs = next.value;
+    if (newLogs?.isNotEmpty == true) {
+      for (final String log in newLogs!) {
+        final replaceAnsiLog = log.replaceAll(ansiEscapeRegex, '');
+        final levelIndex = _LevelTag.allTags().indexWhere((tag) => replaceAnsiLog.startsWith(tag));
+        if (levelIndex >= 0) {
+          final level = _LevelTag.allTags()[levelIndex];
+          if (_logTags.contains(level)) {
+            logs.add(_SingBoxLog(log: replaceAnsiLog.substring(level.length), level: level));
+          }
+        } else {
+          logs.add(_SingBoxLog(log: replaceAnsiLog, level: ''));
+        }
+      }
+      if (mounted) {
+        setState(() {
+        });
+      }
     }
   }
 
@@ -116,7 +127,6 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
         );
       }).toList(),
     );
-
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors) {
@@ -126,36 +136,44 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       itemCount: logs.length,
       itemBuilder: (BuildContext context, int index) {
         final log = logs[index];
-        String? levelTag;
-        TextSpan? levelSpan;
-        if (log.startsWith(_LevelTag.info)) {
-          levelTag = _LevelTag.info;
-          levelSpan = TextSpan(
-            text: levelTag,
+        TextSpan? levelSpan = switch(log.level) {
+          _LevelTag.trace => TextSpan(
+            text: log.level,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          _LevelTag.debug => TextSpan(
+            text: log.level,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: appColors.logDebug,
+            ),
+          ),
+          _LevelTag.info => TextSpan(
+            text: log.level,
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: appColors.logInfo,
             ),
-          );
-        } else if (log.startsWith(_LevelTag.warn)) {
-          levelTag = _LevelTag.warn;
-          levelSpan = TextSpan(
-            text: levelTag,
+          ),
+          _LevelTag.warn => TextSpan(
+            text: log.level,
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: appColors.logWarn,
             ),
-          );
-        } else if (log.startsWith(_LevelTag.error)) {
-          levelTag = _LevelTag.error;
-          levelSpan = TextSpan(
-            text: levelTag,
+          ),
+          _LevelTag.error || _LevelTag.fatal || _LevelTag.panic => TextSpan(
+            text: log.level,
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: appColors.logError,
             ),
-          );
-        }
+          ),
+          _ => null,
+        };
         return RichText(
           text: TextSpan(children: [
               if (levelSpan != null) levelSpan,
@@ -164,7 +182,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
                   color: Theme.of(context).colorScheme.onSurface,
                   fontStyle: levelSpan == null ? FontStyle.italic : null,
                 ),
-                text: log.substring(levelTag?.length ?? 0),
+                text: log.log,
               ),
             ],
           ),);
@@ -178,6 +196,12 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     subscription?.close();
     subscription = null;
   }
+}
+
+class _SingBoxLog {
+  final String log;
+  final String level;
+  const _SingBoxLog({required this.log, required this.level});
 }
 
 class _LevelTag {
