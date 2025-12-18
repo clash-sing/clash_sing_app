@@ -131,36 +131,38 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(8),
-      separatorBuilder: (BuildContext context, int index) => const Divider(),
-      itemCount: logs.length,
-      itemBuilder: (BuildContext context, int index) {
-        final singBoxLog = logs[index];
-        Color? levelColor = switch(singBoxLog.level) {
-          LogLevel.trace => Theme.of(context).colorScheme.onSurface,
-          LogLevel.debug => appColors.logDebug,
-          LogLevel.info => appColors.logInfo,
-          LogLevel.warn => appColors.logWarn,
-          LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
-          _ => null,
-        };
-        return RichText(
-          text: TextSpan(children: [
+    return SelectionArea(
+      child: ListView.separated(
+        padding: const EdgeInsets.all(8),
+        separatorBuilder: (BuildContext context, int index) => const Divider(),
+        itemCount: logs.length,
+        itemBuilder: (BuildContext context, int index) {
+          final singBoxLog = logs[index];
+          Color? levelColor = switch(singBoxLog.level) {
+            LogLevel.trace => Theme.of(context).colorScheme.onSurface,
+            LogLevel.debug => appColors.logDebug,
+            LogLevel.info => appColors.logInfo,
+            LogLevel.warn => appColors.logWarn,
+            LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
+            _ => null,
+          };
+          return Text.rich(
+            TextSpan(children: [
               if (levelColor != null && singBoxLog.level != null)  TextSpan(
                 text: '${singBoxLog.level!.name} ',
                 style: TextStyle(fontWeight: FontWeight.bold, color: levelColor,),
               ),
               TextSpan(
-                text: singBoxLog.log,
+                text: '${singBoxLog.log}\u000D',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                   fontStyle: levelColor == null ? FontStyle.italic : null,
                 ),
               ),
-            ],
-          ),);
-      },
+            ],),
+          );
+        },
+      ),
     );
   }
 
