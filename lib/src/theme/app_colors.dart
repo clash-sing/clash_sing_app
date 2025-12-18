@@ -6,6 +6,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color latencyHigh;
   final Color latencyError;
   final Color latencyUnknown;
+  final Color logDebug;
   final Color logInfo;
   final Color logWarn;
   final Color logError;
@@ -16,6 +17,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.latencyHigh,
     required this.latencyError,
     required this.latencyUnknown,
+    required this.logDebug,
     required this.logInfo,
     required this.logWarn,
     required this.logError,
@@ -28,6 +30,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? latencyHigh,
     Color? latencyError,
     Color? latencyUnknown,
+    Color? logDebug,
     Color? logInfo,
     Color? logWarn,
     Color? logError,
@@ -38,6 +41,7 @@ class AppColors extends ThemeExtension<AppColors> {
       latencyHigh: latencyHigh ?? this.latencyHigh,
       latencyError: latencyError ?? this.latencyError,
       latencyUnknown: latencyUnknown ?? this.latencyUnknown,
+      logDebug: logDebug ?? this.logDebug,
       logInfo: logInfo ?? this.logInfo,
       logWarn: logWarn ?? this.logWarn,
       logError: logError ?? this.logError,
@@ -55,6 +59,7 @@ class AppColors extends ThemeExtension<AppColors> {
       latencyHigh: Color.lerp(latencyHigh, other.latencyHigh, t)!,
       latencyError: Color.lerp(latencyError, other.latencyError, t)!,
       latencyUnknown: Color.lerp(latencyUnknown, other.latencyUnknown, t)!,
+      logDebug: Color.lerp(logDebug, other.logDebug, t)!,
       logInfo: Color.lerp(logInfo, other.logInfo, t)!,
       logWarn: Color.lerp(logWarn, other.logWarn, t)!,
       logError: Color.lerp(logError, other.logError, t)!,
