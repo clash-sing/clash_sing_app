@@ -111,7 +111,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
             builder: (context, setState) {
               return CheckboxListTile(
                 value: _logTags.contains(tag),
-                title: Text(tag),
+                title: Text(' $tag'),
                 onChanged: (bool? newValue) {
                   setState(() {
                     if (newValue == true) {
