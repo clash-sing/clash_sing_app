@@ -15,7 +15,7 @@ class LogPageMobile extends ConsumerStatefulWidget {
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   final List<_SingBoxLog> logs = [];
-  final List<String> _logTags = [..._LevelTag.allTags()];
+  final List<LogLevel> _logTags = [...LogLevel.values];
   // 保存取消监听的函数
   ProviderSubscription<AsyncValue<List<String>>>? subscription;
 
@@ -29,14 +29,14 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     if (newLogs?.isNotEmpty == true) {
       for (final String log in newLogs!) {
         final replaceAnsiLog = log.replaceAll(ansiEscapeRegex, '');
-        final levelIndex = _LevelTag.allTags().indexWhere((tag) => replaceAnsiLog.startsWith(tag));
+        final levelIndex = LogLevel.values.indexWhere((tag) => replaceAnsiLog.startsWith(tag.name));
         if (levelIndex >= 0) {
-          final level = _LevelTag.allTags()[levelIndex];
-          if (_logTags.contains(level)) {
-            logs.add(_SingBoxLog(log: replaceAnsiLog.substring(level.length), level: level));
+          final logLevel = LogLevel.values[levelIndex];
+          if (_logTags.contains(logLevel)) {
+            logs.add(_SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel));
           }
         } else {
-          logs.add(_SingBoxLog(log: replaceAnsiLog, level: ''));
+          logs.add(_SingBoxLog(log: replaceAnsiLog, level: null));
         }
       }
       if (mounted) {
@@ -104,14 +104,14 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     showMenu<void>(
       context: context,
       position: position,
-      items: _LevelTag.allTags().map((tag) {
+      items: LogLevel.values.map((tag) {
         return PopupMenuItem<void>(
           onTap: null,
           child: StatefulBuilder(
             builder: (context, setState) {
               return CheckboxListTile(
                 value: _logTags.contains(tag),
-                title: Text(' $tag'),
+                title: Text(' ${tag.name}'),
                 onChanged: (bool? newValue) {
                   setState(() {
                     if (newValue == true) {
@@ -137,17 +137,17 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       itemBuilder: (BuildContext context, int index) {
         final log = logs[index];
         Color? levelColor = switch(log.level) {
-          _LevelTag.trace => Theme.of(context).colorScheme.onSurface,
-          _LevelTag.debug => appColors.logDebug,
-          _LevelTag.info => appColors.logInfo,
-          _LevelTag.warn => appColors.logWarn,
-          _LevelTag.error || _LevelTag.fatal || _LevelTag.panic => appColors.logError,
+          LogLevel.trace => Theme.of(context).colorScheme.onSurface,
+          LogLevel.debug => appColors.logDebug,
+          LogLevel.info => appColors.logInfo,
+          LogLevel.warn => appColors.logWarn,
+          LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
           _ => null,
         };
         return RichText(
           text: TextSpan(children: [
-              if (levelColor != null)  TextSpan(
-                text: '${log.level} ',
+              if (levelColor != null && log.level != null)  TextSpan(
+                text: '${log.level!.name} ',
                 style: TextStyle(fontWeight: FontWeight.bold, color: levelColor,),
               ),
               TextSpan(
@@ -173,24 +173,27 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
 
 class _SingBoxLog {
   final String log;
-  final String level;
+  final LogLevel? level;
   const _SingBoxLog({required this.log, required this.level});
 }
 
-class _LevelTag {
+enum LogLevel {
   /// 最详细的调试信息：协议握手过程、数据包头解析
-  static const String trace = 'TRACE';
+  trace('TRACE'),
   /// 开发调试信息：连接建立/断开、配置加载过程
-  static const String debug = 'DEBUG';
+  debug('DEBUG'),
   /// 常规运行状态：服务启动成功、端口监听信息
-  static const String info = 'INFO';
+  info('INFO'),
   /// 非致命异常：连接超时重试、配置项弃用警告
-  static const String warn = 'WARN';
+  warn('WARN'),
   /// 功能异常：认证失败、端口占用错误
-  static const String error = 'ERROR';
+  error('ERROR'),
   /// 严重错误：核心模块初始化失败
-  static const String fatal = 'FATAL';
+  fatal('FATAL'),
   /// 系统崩溃：内存溢出、关键资源不可用
-  static const String panic = 'PANIC';
-  static List<String> allTags() => const [trace, debug, info, warn, error, fatal, panic];
+  panic('PANIC');
+
+  final String name;
+  const LogLevel(this.name);
+
 }
