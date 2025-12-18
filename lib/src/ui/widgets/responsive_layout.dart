@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:clash_sing_app/src/common/app_constants.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 
 class ResponsiveLayout extends StatelessWidget {
   final Widget mobileUI;

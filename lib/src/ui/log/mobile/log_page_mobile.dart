@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/app_constants.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
