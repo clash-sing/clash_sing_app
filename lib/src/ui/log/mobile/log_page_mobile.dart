@@ -15,7 +15,7 @@ class LogPageMobile extends ConsumerStatefulWidget {
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   final List<_SingBoxLog> logs = [];
-  final List<LogLevel> _logTags = [...LogLevel.values];
+  final List<LogLevel> _logLevels = [...LogLevel.values];
   // 保存取消监听的函数
   ProviderSubscription<AsyncValue<List<String>>>? subscription;
 
@@ -29,10 +29,10 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     if (newLogs?.isNotEmpty == true) {
       for (final String log in newLogs!) {
         final replaceAnsiLog = log.replaceAll(ansiEscapeRegex, '');
-        final levelIndex = LogLevel.values.indexWhere((tag) => replaceAnsiLog.startsWith(tag.name));
+        final levelIndex = LogLevel.values.indexWhere((logLevel) => replaceAnsiLog.startsWith(logLevel.name));
         if (levelIndex >= 0) {
           final logLevel = LogLevel.values[levelIndex];
-          if (_logTags.contains(logLevel)) {
+          if (_logLevels.contains(logLevel)) {
             logs.add(_SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel));
           }
         } else {
@@ -82,7 +82,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
           IconButton(
             icon: const Icon(Icons.filter_list),
             onPressed: () {
-              _showTagFilterMenu(context);
+              _showLevelFilterMenu(context);
             },
           ),
         ],
@@ -91,7 +91,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     );
   }
 
-  void _showTagFilterMenu(BuildContext context) {
+  void _showLevelFilterMenu(BuildContext context) {
     final RenderBox button = context.findRenderObject() as RenderBox;
     final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final RelativeRect position = RelativeRect.fromRect(
@@ -104,20 +104,20 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     showMenu<void>(
       context: context,
       position: position,
-      items: LogLevel.values.map((tag) {
+      items: LogLevel.values.map((logLevel) {
         return PopupMenuItem<void>(
           onTap: null,
           child: StatefulBuilder(
             builder: (context, setState) {
               return CheckboxListTile(
-                value: _logTags.contains(tag),
-                title: Text(' ${tag.name}'),
+                value: _logLevels.contains(logLevel),
+                title: Text(' ${logLevel.name}'),
                 onChanged: (bool? newValue) {
                   setState(() {
                     if (newValue == true) {
-                      _logTags.add(tag);
+                      _logLevels.add(logLevel);
                     } else {
-                      _logTags.remove(tag);
+                      _logLevels.remove(logLevel);
                     }
                   });
                 },
@@ -135,8 +135,8 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       separatorBuilder: (BuildContext context, int index) => const Divider(),
       itemCount: logs.length,
       itemBuilder: (BuildContext context, int index) {
-        final log = logs[index];
-        Color? levelColor = switch(log.level) {
+        final singBoxLog = logs[index];
+        Color? levelColor = switch(singBoxLog.level) {
           LogLevel.trace => Theme.of(context).colorScheme.onSurface,
           LogLevel.debug => appColors.logDebug,
           LogLevel.info => appColors.logInfo,
@@ -146,12 +146,12 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
         };
         return RichText(
           text: TextSpan(children: [
-              if (levelColor != null && log.level != null)  TextSpan(
-                text: '${log.level!.name} ',
+              if (levelColor != null && singBoxLog.level != null)  TextSpan(
+                text: '${singBoxLog.level!.name} ',
                 style: TextStyle(fontWeight: FontWeight.bold, color: levelColor,),
               ),
               TextSpan(
-                text: log.log,
+                text: singBoxLog.log,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                   fontStyle: levelColor == null ? FontStyle.italic : null,
