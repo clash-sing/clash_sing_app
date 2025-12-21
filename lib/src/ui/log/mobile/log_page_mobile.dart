@@ -1,7 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,19 +29,22 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     if (newLogs?.isNotEmpty == true) {
       for (final String log in newLogs!) {
         final replaceAnsiLog = log.replaceAll(ansiEscapeRegex, '');
-        final levelIndex = LogLevel.values.indexWhere((logLevel) => replaceAnsiLog.startsWith(logLevel.name));
+        final levelIndex = LogLevel.values.indexWhere(
+          (logLevel) => replaceAnsiLog.startsWith(logLevel.name),
+        );
         if (levelIndex >= 0) {
           final logLevel = LogLevel.values[levelIndex];
           if (_logLevels.contains(logLevel)) {
-            logs.add(_SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel));
+            logs.add(
+              _SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel),
+            );
           }
         } else {
           logs.add(_SingBoxLog(log: replaceAnsiLog, level: null));
         }
       }
       if (mounted) {
-        setState(() {
-        });
+        setState(() {});
       }
     }
   }
@@ -59,14 +61,15 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       appBar: AppBar(
         title: Text(S.of(context).logs),
         actions: [
-          if (logs.isNotEmpty) IconButton(
-            icon: const Icon(Icons.clear_all),
-            onPressed: () {
-              setState(() {
-                logs.clear();
-              });
-            },
-          ),
+          if (logs.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear_all),
+              onPressed: () {
+                setState(() {
+                  logs.clear();
+                });
+              },
+            ),
           if (proxyState == ProxyState.started)
             IconButton(
               icon: Icon(subscription?.isPaused == true ? Icons.play_arrow : Icons.pause),
@@ -123,7 +126,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
                   });
                 },
               );
-            }
+            },
           ),
         );
       }).toList(),
@@ -138,7 +141,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
         itemCount: logs.length,
         itemBuilder: (BuildContext context, int index) {
           final singBoxLog = logs[index];
-          Color? levelColor = switch(singBoxLog.level) {
+          Color? levelColor = switch (singBoxLog.level) {
             LogLevel.trace => Theme.of(context).colorScheme.onSurface,
             LogLevel.debug => appColors.logDebug,
             LogLevel.info => appColors.logInfo,
@@ -147,19 +150,22 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
             _ => null,
           };
           return Text.rich(
-            TextSpan(children: [
-              if (levelColor != null && singBoxLog.level != null)  TextSpan(
-                text: '${singBoxLog.level!.name} ',
-                style: TextStyle(fontWeight: FontWeight.bold, color: levelColor,),
-              ),
-              TextSpan(
-                text: '${singBoxLog.log}\u000D',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontStyle: levelColor == null ? FontStyle.italic : null,
+            TextSpan(
+              children: [
+                if (levelColor != null && singBoxLog.level != null)
+                  TextSpan(
+                    text: '${singBoxLog.level!.name} ',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: levelColor),
+                  ),
+                TextSpan(
+                  text: '${singBoxLog.log}\u000D',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontStyle: levelColor == null ? FontStyle.italic : null,
+                  ),
                 ),
-              ),
-            ],),
+              ],
+            ),
           );
         },
       ),
