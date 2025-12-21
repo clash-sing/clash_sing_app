@@ -130,6 +130,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 context.push(AppRouter.subs);
               } else {
                 await _checkNotificationPermission();
+                await UsingConfig.create();
                 await ref.read(flutterSingBoxProvider).startVpn();
               }
             }
