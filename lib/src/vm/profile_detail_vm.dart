@@ -49,6 +49,7 @@ class ProfileDetailVM extends _$ProfileDetailVM {
       singBox: singBox,
       defaultGroup: defaultGroup,
     );
+    await UsingConfig.create();
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       ref.read(flutterSingBoxProvider).serviceReload();
     }
