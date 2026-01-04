@@ -10,11 +10,11 @@ part of 'profile_detail_vm.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(ProfileDetailVM)
-const profileDetailVMProvider = ProfileDetailVMProvider._();
+final profileDetailVMProvider = ProfileDetailVMProvider._();
 
 final class ProfileDetailVMProvider
     extends $NotifierProvider<ProfileDetailVM, ProfileDetailState> {
-  const ProfileDetailVMProvider._()
+  ProfileDetailVMProvider._()
     : super(
         from: null,
         argument: null,
@@ -41,14 +41,13 @@ final class ProfileDetailVMProvider
   }
 }
 
-String _$profileDetailVMHash() => r'a9352b1bd17af9b04e4a5c3ff86d1dd44c78c268';
+String _$profileDetailVMHash() => r'5ce0ff336c684056c6dc0833a009e98424fc5939';
 
 abstract class _$ProfileDetailVM extends $Notifier<ProfileDetailState> {
   ProfileDetailState build();
   @$mustCallSuper
   @override
   void runBuild() {
-    final created = build();
     final ref = this.ref as $Ref<ProfileDetailState, ProfileDetailState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$ProfileDetailVM extends $Notifier<ProfileDetailState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    element.handleCreate(ref, build);
   }
 }

@@ -10,10 +10,10 @@ part of 'group_vm.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(GroupVM)
-const groupVMProvider = GroupVMProvider._();
+final groupVMProvider = GroupVMProvider._();
 
 final class GroupVMProvider extends $NotifierProvider<GroupVM, GroupState> {
-  const GroupVMProvider._()
+  GroupVMProvider._()
     : super(
         from: null,
         argument: null,
@@ -47,7 +47,6 @@ abstract class _$GroupVM extends $Notifier<GroupState> {
   @$mustCallSuper
   @override
   void runBuild() {
-    final created = build();
     final ref = this.ref as $Ref<GroupState, GroupState>;
     final element =
         ref.element
@@ -57,6 +56,6 @@ abstract class _$GroupVM extends $Notifier<GroupState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    element.handleCreate(ref, build);
   }
 }
