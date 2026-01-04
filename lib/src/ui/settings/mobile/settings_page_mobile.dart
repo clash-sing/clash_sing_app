@@ -1,4 +1,5 @@
-import 'package:clash_sing_app/src/vm/theme_notifier.dart'; // Reverted import to theme_notifier.dart
+import 'package:clash_sing_app/src/vm/locale_notifier.dart';
+import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeProvider);
+    final locale = ref.watch(localeProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -47,6 +49,35 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   if (newThemeMode != null) {
                     ref.read(themeProvider.notifier).setThemeMode(newThemeMode);
                   }
+                },
+              ),
+              ListTile(
+                title: const Text("语言"),
+                subtitle: Text(locale?.toString() ?? "System"),
+                onTap: () async {
+                  final newLocale = await showDialog<Locale?>(
+                    context: context,
+                    builder: (context) {
+                      return SimpleDialog(
+                        title: const Text("选择语言"),
+                        children: [
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, null),
+                            child: const Text("System"),
+                          ),
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, const Locale('zh')),
+                            child: const Text("中文"),
+                          ),
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, const Locale('en')),
+                            child: const Text("English"),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                  ref.read(localeProvider.notifier).setLocale(newLocale);
                 },
               )
             ],
