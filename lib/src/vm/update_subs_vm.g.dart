@@ -10,11 +10,11 @@ part of 'update_subs_vm.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(UpdateSubsVM)
-const updateSubsVMProvider = UpdateSubsVMProvider._();
+final updateSubsVMProvider = UpdateSubsVMProvider._();
 
 final class UpdateSubsVMProvider
     extends $NotifierProvider<UpdateSubsVM, UpdateSubsSate> {
-  const UpdateSubsVMProvider._()
+  UpdateSubsVMProvider._()
     : super(
         from: null,
         argument: null,
@@ -48,7 +48,6 @@ abstract class _$UpdateSubsVM extends $Notifier<UpdateSubsSate> {
   @$mustCallSuper
   @override
   void runBuild() {
-    final created = build();
     final ref = this.ref as $Ref<UpdateSubsSate, UpdateSubsSate>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$UpdateSubsVM extends $Notifier<UpdateSubsSate> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    element.handleCreate(ref, build);
   }
 }

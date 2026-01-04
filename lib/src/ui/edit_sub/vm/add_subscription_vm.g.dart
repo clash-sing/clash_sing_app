@@ -10,11 +10,11 @@ part of 'add_subscription_vm.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(AddSubscriptionVM)
-const addSubscriptionVMProvider = AddSubscriptionVMProvider._();
+final addSubscriptionVMProvider = AddSubscriptionVMProvider._();
 
 final class AddSubscriptionVMProvider
     extends $NotifierProvider<AddSubscriptionVM, AddSubscriptionState> {
-  const AddSubscriptionVMProvider._()
+  AddSubscriptionVMProvider._()
     : super(
         from: null,
         argument: null,
@@ -48,7 +48,6 @@ abstract class _$AddSubscriptionVM extends $Notifier<AddSubscriptionState> {
   @$mustCallSuper
   @override
   void runBuild() {
-    final created = build();
     final ref = this.ref as $Ref<AddSubscriptionState, AddSubscriptionState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$AddSubscriptionVM extends $Notifier<AddSubscriptionState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    element.handleCreate(ref, build);
   }
 }

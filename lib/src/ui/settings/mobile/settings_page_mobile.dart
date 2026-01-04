@@ -1,18 +1,131 @@
+import 'package:clash_sing_app/src/vm/theme_notifier.dart'; // Reverted import to theme_notifier.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SettingsPageMobile extends StatefulWidget {
+class SettingsPageMobile extends ConsumerStatefulWidget {
   const SettingsPageMobile({super.key});
 
   @override
-  State<SettingsPageMobile> createState() => _SettingsPageMobileState();
+  ConsumerState<SettingsPageMobile> createState() => _SettingsPageMobileState();
 }
 
-class _SettingsPageMobileState extends State<SettingsPageMobile> {
+class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   @override
   Widget build(BuildContext context) {
+    final themeMode = ref.watch(themeProvider);
+
     return Scaffold(
-      body: Center(
-        child: Text('设置'),
+      appBar: AppBar(
+        title: const Text('设置'),
+      ),
+      body: ListView(
+        children: [
+          _buildGroup(
+            context,
+            header: "主题",
+            children: [
+              ListTile(
+                title: const Text("主题模式"),
+                subtitle: Text(themeMode.toString()),
+                onTap: () async {
+                  final newThemeMode = await showDialog<ThemeMode>(
+                    context: context,
+                    builder: (context) {
+                      return SimpleDialog(
+                        title: const Text("选择主题"),
+                        children: ThemeMode.values
+                            .map(
+                              (e) => SimpleDialogOption(
+                                onPressed: () => Navigator.pop(context, e),
+                                child: Text(e.toString()),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  );
+                  if (newThemeMode != null) {
+                    ref.read(themeProvider.notifier).setThemeMode(newThemeMode);
+                  }
+                },
+              )
+            ],
+          ),
+          _buildGroup(
+            context,
+            header: "sing-box 内核",
+            children: [
+              const ListTile(
+                title: Text("查看内核日志"),
+                // onTap: () => ref.openUrl(logUrl),
+              ),
+              ListTile(
+                title: const Text("重启内核"),
+                onTap: () async {
+                  // await ref.read(singboxProvider.notifier).restart();
+                  // if (context.mounted) {
+                  //   showSnackBar(context, "重启成功");
+                  // }
+                },
+              ),
+            ],
+          ),
+          _buildGroup(
+            context,
+            header: "关于",
+            children: [
+              ListTile(
+                title: const Text("项目地址"),
+                subtitle: const Text(
+                  "https://github.com/hacdias/clash_sing_app",
+                ),
+                onTap: () {
+                  // ref.openUrl("https://github.com/hacdias/clash_sing_app");
+                },
+              ),
+              const ListTile(
+                title: Text("版本"),
+                subtitle: Text("0.0.1"),
+              ),
+            ],
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroup(
+    BuildContext context, {
+    required String header,
+    required List<Widget> children,
+  }) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            header,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListView.separated(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemBuilder: (context, index) => children[index],
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemCount: children.length,
+            ),
+          )
+        ],
       ),
     );
   }

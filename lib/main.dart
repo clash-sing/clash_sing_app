@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -9,7 +10,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +22,6 @@ void main() async {
     child: MyApp(),
   ));
 }
-
 
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
@@ -43,7 +44,7 @@ class MyApp extends ConsumerWidget {
       },
       theme: lightTheme,
       darkTheme: darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(themeProvider), // Changed to themeProvider
       localizationsDelegates: const [
         S.delegate,
         GlobalMaterialLocalizations.delegate,
