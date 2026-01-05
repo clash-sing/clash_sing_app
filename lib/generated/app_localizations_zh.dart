@@ -131,4 +131,37 @@ class SZh extends S {
 
   @override
   String get logs => '日志';
+
+  @override
+  String get theme => '主题';
+
+  @override
+  String get appTheme => '应用主题';
+
+  @override
+  String get chooseTheme => '选择主题';
+
+  @override
+  String get systemDefault => '系统默认';
+
+  @override
+  String get themeLight => '浅色';
+
+  @override
+  String get themeDark => '深色';
+
+  @override
+  String get language => '语言';
+
+  @override
+  String get appLanguage => '应用语言';
+
+  @override
+  String get chooseLanguage => '选择语言';
+
+  @override
+  String get english => 'English';
+
+  @override
+  String get simplifiedChinese => '简体中文';
 }
