@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
@@ -18,23 +19,23 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('设置'),
+        title: Text(S.of(context).settings),
       ),
       body: ListView(
         children: [
           _buildGroup(
             context,
-            header: "主题",
+            header: S.of(context).theme,
             children: [
               ListTile(
-                title: const Text("主题模式"),
+                title: Text(S.of(context).appTheme),
                 subtitle: Text(themeMode.toString()),
                 onTap: () async {
                   final newThemeMode = await showDialog<ThemeMode>(
                     context: context,
                     builder: (context) {
                       return SimpleDialog(
-                        title: const Text("选择主题"),
+                        title: Text(S.of(context).chooseTheme),
                         children: ThemeMode.values
                             .map(
                               (e) => SimpleDialogOption(
@@ -51,27 +52,33 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   }
                 },
               ),
+            ],
+          ),
+          _buildGroup(
+            context,
+            header: S.of(context).language,
+            children: [
               ListTile(
-                title: const Text("语言"),
-                subtitle: Text(locale?.toString() ?? "System"),
+                title: Text(S.of(context).appLanguage),
+                subtitle: Text(locale?.toString() ?? S.of(context).systemDefault),
                 onTap: () async {
                   final newLocale = await showDialog<Locale?>(
                     context: context,
                     builder: (context) {
                       return SimpleDialog(
-                        title: const Text("选择语言"),
+                        title: Text(S.of(context).chooseLanguage),
                         children: [
                           SimpleDialogOption(
                             onPressed: () => Navigator.pop(context, null),
-                            child: const Text("System"),
+                            child: Text(S.of(context).systemDefault),
                           ),
                           SimpleDialogOption(
                             onPressed: () => Navigator.pop(context, const Locale('zh')),
-                            child: const Text("中文"),
+                            child: Text(S.of(context).simplifiedChinese),
                           ),
                           SimpleDialogOption(
                             onPressed: () => Navigator.pop(context, const Locale('en')),
-                            child: const Text("English"),
+                            child: Text(S.of(context).english),
                           ),
                         ],
                       );
@@ -108,10 +115,10 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ListTile(
                 title: const Text("项目地址"),
                 subtitle: const Text(
-                  "https://github.com/hacdias/clash_sing_app",
+                  "https://github.com/clash-sing/clash_sing_app",
                 ),
                 onTap: () {
-                  // ref.openUrl("https://github.com/hacdias/clash_sing_app");
+                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
                 },
               ),
               const ListTile(

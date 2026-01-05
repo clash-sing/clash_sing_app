@@ -342,6 +342,72 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'日志'**
   String get logs;
+
+  /// No description provided for @theme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get theme;
+
+  /// No description provided for @appTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用主题'**
+  String get appTheme;
+
+  /// No description provided for @chooseTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择主题'**
+  String get chooseTheme;
+
+  /// No description provided for @systemDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统默认'**
+  String get systemDefault;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get themeDark;
+
+  /// No description provided for @language.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get language;
+
+  /// No description provided for @appLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用语言'**
+  String get appLanguage;
+
+  /// No description provided for @chooseLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择语言'**
+  String get chooseLanguage;
+
+  /// No description provided for @english.
+  ///
+  /// In zh, this message translates to:
+  /// **'English'**
+  String get english;
+
+  /// No description provided for @simplifiedChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'简体中文'**
+  String get simplifiedChinese;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

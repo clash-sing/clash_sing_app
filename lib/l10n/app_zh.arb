@@ -40,5 +40,16 @@
   "memory": "内存",
   "threads": "线程",
   "testing": "测试中",
-  "logs": "日志"
+  "logs": "日志",
+  "theme": "主题",
+  "appTheme": "应用主题",
+  "chooseTheme": "选择主题",
+  "systemDefault": "系统默认",
+  "themeLight": "浅色",
+  "themeDark": "深色",
+  "language": "语言",
+  "appLanguage": "应用语言",
+  "chooseLanguage": "选择语言",
+  "english": "English",
+  "simplifiedChinese": "简体中文"
 }

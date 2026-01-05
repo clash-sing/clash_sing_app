@@ -21,7 +21,7 @@ class SEn extends S {
   String get settings => 'Settings';
 
   @override
-  String get addSubscription => 'Add Subscription';
+  String get addSubscription => 'Add subscription';
 
   @override
   String get editSubscription => '编辑订阅';
@@ -131,4 +131,37 @@ class SEn extends S {
 
   @override
   String get logs => '日志';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get appTheme => 'App theme';
+
+  @override
+  String get chooseTheme => 'Choose theme';
+
+  @override
+  String get systemDefault => 'System default';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get appLanguage => 'App language';
+
+  @override
+  String get chooseLanguage => 'Choose language';
+
+  @override
+  String get english => 'English';
+
+  @override
+  String get simplifiedChinese => '简体中文';
 }

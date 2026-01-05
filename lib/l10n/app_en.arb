@@ -3,5 +3,14 @@
   "homePage": "Home",
   "subscription": "Subs",
   "settings": "Settings",
-  "addSubscription": "Add Subscription"
+  "addSubscription": "Add subscription",
+  "theme": "Theme",
+  "appTheme": "App theme",
+  "chooseTheme": "Choose theme",
+  "systemDefault": "System default",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "appLanguage": "App language",
+  "chooseLanguage": "Choose language",
 }
