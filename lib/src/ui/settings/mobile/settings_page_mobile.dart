@@ -154,7 +154,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ),
               const ListTile(
                 title: Text("版本"),
-                subtitle: Text("0.0.1"),
+                subtitle: Text("0.1.1"),
               ),
             ],
           )
