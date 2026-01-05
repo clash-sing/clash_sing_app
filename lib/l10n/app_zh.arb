@@ -20,7 +20,7 @@
   "expirationDate": "到期时间",
   "lastUpdatedDate": "最后更新",
   "dataUsed": "已使用",
-  "totalData": "总流量",
+  "totalData": "总量",
   "requestNotificationPermissionError": "请求通知权限出错。",
   "deniedNotificationPermissionTip": "为确保代理服务正常运行，我们需要您的通知权限。",
   "permanentlyDeniedNotificationPermissionTip": "通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。",
@@ -32,7 +32,6 @@
   "speed": "速率",
   "download": "下载",
   "upload": "上传",
-  "totalData": "总量",
   "connections": "连接数",
   "connectionIn": "入站",
   "connectionOut": "出站",
@@ -51,5 +50,6 @@
   "appLanguage": "应用语言",
   "chooseLanguage": "选择语言",
   "english": "English",
-  "simplifiedChinese": "简体中文"
+  "simplifiedChinese": "简体中文",
+  "traditionalChinese": "繁體中文"
 }

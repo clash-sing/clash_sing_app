@@ -50,12 +50,14 @@ class MyApp extends ConsumerWidget {
       localeResolutionCallback: (locale, supportedLocales) {
         if (locale != null) {
           for (var supportedLocale in supportedLocales) {
-            if (supportedLocale.languageCode == locale.languageCode) {
+            if (supportedLocale.languageCode == locale.languageCode
+                && supportedLocale.countryCode == locale.countryCode
+                && supportedLocale.scriptCode == locale.scriptCode) {
               return supportedLocale;
             }
           }
         }
-        return supportedLocales.first;
+        return null;
       },
       localizationsDelegates: const [
         S.delegate,
@@ -64,8 +66,9 @@ class MyApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [
-        Locale('zh'),
         Locale('en'),
+        Locale('zh'),
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
       ],
       routerConfig: AppRouter().router,
     );
