@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:mmkv/mmkv.dart';
 
 class AppSettings {
@@ -11,16 +12,22 @@ class AppSettings {
     return _mmkv!;
   }
 
-  String get themeMode {
-    return mmkv.decodeString(_Keys.themeMode) ?? "system";
+  ThemeMode get themeMode {
+    final String? modeName = mmkv.decodeString(_Keys.themeMode);
+    return ThemeMode.values.firstWhere(
+      (element) => element.name == modeName,
+      orElse: () => ThemeMode.system,
+    );
   }
-  set themeMode(String value) {
-    mmkv.encodeString(_Keys.themeMode, value);
+
+  set themeMode(ThemeMode mode) {
+    mmkv.encodeString(_Keys.themeMode, mode.name);
   }
 
   String get appLanguage {
     return mmkv.decodeString(_Keys.appLanguage) ?? "en";
   }
+
   set appLanguage(String value) {
     mmkv.encodeString(_Keys.appLanguage, value);
   }

@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/data/app_settings.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,18 @@ class SettingsPageMobile extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
+
+  String _getThemeString(ThemeMode themeMode) {
+    switch (themeMode) {
+      case ThemeMode.light:
+        return S.of(context).themeLight;
+      case ThemeMode.dark:
+        return S.of(context).themeDark;
+      case ThemeMode.system:
+        return S.of(context).systemDefault;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeProvider);
@@ -29,7 +42,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).appTheme),
-                subtitle: Text(themeMode.toString()),
+                subtitle: Text(_getThemeString(themeMode)),
                 onTap: () async {
                   final newThemeMode = await showDialog<ThemeMode>(
                     context: context,
@@ -40,7 +53,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                             .map(
                               (e) => SimpleDialogOption(
                                 onPressed: () => Navigator.pop(context, e),
-                                child: Text(e.toString()),
+                                child: Text(_getThemeString(e)),
                               ),
                             )
                             .toList(),
@@ -48,6 +61,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                     },
                   );
                   if (newThemeMode != null) {
+                    AppSettings().themeMode = newThemeMode;
                     ref.read(themeProvider.notifier).setThemeMode(newThemeMode);
                   }
                 },
