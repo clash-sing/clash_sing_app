@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/data/app_settings.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +22,20 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
         return S.of(context).themeDark;
       case ThemeMode.system:
         return S.of(context).systemDefault;
+    }
+  }
+
+  String _getLocaleString(Locale? locale) {
+    if (locale == null) {
+      return S.of(context).systemDefault;
+    } else if (locale.languageCode == 'en') {
+      return S.of(context).english;
+    } else if (locale.languageCode == 'zh' && locale.scriptCode == 'Hant') {
+      return S.of(context).traditionalChinese;
+    } else if (locale.languageCode == 'zh') {
+      return S.of(context).simplifiedChinese;
+    } else {
+      return locale.toLanguageTag();
     }
   }
 
@@ -61,7 +75,6 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                     },
                   );
                   if (newThemeMode != null) {
-                    AppSettings().themeMode = newThemeMode;
                     ref.read(themeProvider.notifier).setThemeMode(newThemeMode);
                   }
                 },
@@ -74,7 +87,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).appLanguage),
-                subtitle: Text(locale?.toString() ?? S.of(context).systemDefault),
+                subtitle: Text(_getLocaleString(locale)),
                 onTap: () async {
                   final newLocale = await showDialog<Locale?>(
                     context: context,
@@ -87,15 +100,15 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                             child: Text(S.of(context).systemDefault),
                           ),
                           SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, const Locale('zh')),
-                            child: Text(S.of(context).simplifiedChinese),
-                          ),
-                          SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, const Locale('en')),
+                            onPressed: () => Navigator.pop(context, appLocales[0]),
                             child: Text(S.of(context).english),
                           ),
                           SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')),
+                            onPressed: () => Navigator.pop(context, appLocales[1]),
+                            child: Text(S.of(context).simplifiedChinese),
+                          ),
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, appLocales[2]),
                             child: Text(S.of(context).traditionalChinese),
                           ),
                         ],
