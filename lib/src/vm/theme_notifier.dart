@@ -12,6 +12,7 @@ class ThemeNotifier extends _$ThemeNotifier {
   }
 
   void setThemeMode(ThemeMode newMode) {
+    AppSettings().themeMode = newMode;
     state = newMode;
   }
 }

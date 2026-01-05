@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:mmkv/mmkv.dart';
 
@@ -24,8 +25,16 @@ class AppSettings {
     mmkv.encodeString(_Keys.themeMode, mode.name);
   }
 
-  String get appLanguage {
-    return mmkv.decodeString(_Keys.appLanguage) ?? "en";
+  Locale? get appLanguage {
+    final languageTag = mmkv.decodeString(_Keys.appLanguage);
+    if (languageTag?.isNotEmpty == true) {
+      for (final locale in appLocales) {
+        if (locale.toLanguageTag() == languageTag) {
+          return locale;
+        }
+      }
+    }
+    return null;
   }
 
   set appLanguage(Locale? locale) {
