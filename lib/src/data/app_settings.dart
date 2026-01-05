@@ -28,8 +28,12 @@ class AppSettings {
     return mmkv.decodeString(_Keys.appLanguage) ?? "en";
   }
 
-  set appLanguage(String value) {
-    mmkv.encodeString(_Keys.appLanguage, value);
+  set appLanguage(Locale? locale) {
+    if (locale == null) {
+      mmkv.removeValue(_Keys.appLanguage);
+    } else {
+      mmkv.encodeString(_Keys.appLanguage, locale.toLanguageTag());
+    }
   }
 }
 
