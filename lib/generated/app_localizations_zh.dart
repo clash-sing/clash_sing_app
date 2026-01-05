@@ -164,4 +164,172 @@ class SZh extends S {
 
   @override
   String get simplifiedChinese => '简体中文';
+
+  @override
+  String get traditionalChinese => '繁體中文';
+}
+
+/// The translations for Chinese, using the Han script (`zh_Hant`).
+class SZhHant extends SZh {
+  SZhHant() : super('zh_Hant');
+
+  @override
+  String get appName => 'ClashSing';
+
+  @override
+  String get homePage => '首頁';
+
+  @override
+  String get subscription => '訂閱';
+
+  @override
+  String get settings => '設定';
+
+  @override
+  String get addSubscription => '新增訂閱';
+
+  @override
+  String get editSubscription => '編輯訂閱';
+
+  @override
+  String get subscriptionName => '訂閱名稱';
+
+  @override
+  String get subscriptionLink => '訂閱連結';
+
+  @override
+  String get updateInterval => '更新週期';
+
+  @override
+  String get pleaseEnterSubscriptionLink => '請輸入訂閱連結';
+
+  @override
+  String get subscriptionLinkError => '訂閱連結錯誤';
+
+  @override
+  String get minutes => '分鐘';
+
+  @override
+  String get updateIntervalError => '至少 15 分鐘';
+
+  @override
+  String get disabled => '已停用';
+
+  @override
+  String get scanQRCode => '掃描二維碼';
+
+  @override
+  String get selectFile => '選取檔案';
+
+  @override
+  String get newSubscription => '新訂閱';
+
+  @override
+  String get addSubscriptionLinkHint => 'http(s):// 或 file://';
+
+  @override
+  String get expirationDate => '到期時間';
+
+  @override
+  String get lastUpdatedDate => '上次更新';
+
+  @override
+  String get dataUsed => '已使用';
+
+  @override
+  String get totalData => '總量';
+
+  @override
+  String get requestNotificationPermissionError => '請求通知權限時發生錯誤。';
+
+  @override
+  String get deniedNotificationPermissionTip => '為確保代理服務正常運作，我們需要您的通知權限。';
+
+  @override
+  String get permanentlyDeniedNotificationPermissionTip =>
+      '通知權限已被永久拒絕。您需要前往手機的：\n\"設定\">\"應用程式\">\"ClashSing\">\"權限\"中手動啟用通知，以便代理服務正常運作。';
+
+  @override
+  String get ok => '確定';
+
+  @override
+  String get clashModeRule => '規則';
+
+  @override
+  String get clashModeDirect => '直連';
+
+  @override
+  String get clashModeGlobal => '全域';
+
+  @override
+  String get clashModeBlock => '阻擋';
+
+  @override
+  String get speed => '速率';
+
+  @override
+  String get download => '下載';
+
+  @override
+  String get upload => '上傳';
+
+  @override
+  String get connections => '連線數';
+
+  @override
+  String get connectionIn => '流入';
+
+  @override
+  String get connectionOut => '流出';
+
+  @override
+  String get status => '狀態';
+
+  @override
+  String get memory => '記憶體';
+
+  @override
+  String get threads => '執行緒';
+
+  @override
+  String get testing => '測試中';
+
+  @override
+  String get logs => '日誌';
+
+  @override
+  String get theme => '主題';
+
+  @override
+  String get appTheme => '應用程式主題';
+
+  @override
+  String get chooseTheme => '選擇主題';
+
+  @override
+  String get systemDefault => '系統預設';
+
+  @override
+  String get themeLight => '淺色';
+
+  @override
+  String get themeDark => '深色';
+
+  @override
+  String get language => '語言';
+
+  @override
+  String get appLanguage => '應用程式語言';
+
+  @override
+  String get chooseLanguage => '選擇語言';
+
+  @override
+  String get english => 'English';
+
+  @override
+  String get simplifiedChinese => '简体中文';
+
+  @override
+  String get traditionalChinese => '繁體中文';
 }

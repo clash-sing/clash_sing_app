@@ -94,6 +94,10 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                             onPressed: () => Navigator.pop(context, const Locale('en')),
                             child: Text(S.of(context).english),
                           ),
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')),
+                            child: Text(S.of(context).traditionalChinese),
+                          ),
                         ],
                       );
                     },

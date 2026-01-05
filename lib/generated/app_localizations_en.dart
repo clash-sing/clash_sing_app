@@ -164,4 +164,7 @@ class SEn extends S {
 
   @override
   String get simplifiedChinese => '简体中文';
+
+  @override
+  String get traditionalChinese => '繁體中文';
 }
