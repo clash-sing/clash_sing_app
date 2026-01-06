@@ -167,4 +167,16 @@ class SEn extends S {
 
   @override
   String get traditionalChinese => '繁體中文';
+
+  @override
+  String get about => '关于';
+
+  @override
+  String get repositoryUrl => '代码仓库';
+
+  @override
+  String get projectHomepage => '项目主页';
+
+  @override
+  String get version => '版本';
 }

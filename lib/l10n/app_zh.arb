@@ -51,5 +51,9 @@
   "chooseLanguage": "选择语言",
   "english": "English",
   "simplifiedChinese": "简体中文",
-  "traditionalChinese": "繁體中文"
+  "traditionalChinese": "繁體中文",
+  "about": "关于",
+  "repositoryUrl": "代码仓库" ,
+  "projectHomepage": "项目主页",
+  "version": "版本"
 }
