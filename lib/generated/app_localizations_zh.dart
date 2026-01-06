@@ -344,4 +344,16 @@ class SZhHant extends SZh {
 
   @override
   String get traditionalChinese => '繁體中文';
+
+  @override
+  String get about => '關於';
+
+  @override
+  String get repositoryUrl => '程式碼儲存庫';
+
+  @override
+  String get projectHomepage => '專案首頁';
+
+  @override
+  String get version => '版本';
 }
