@@ -415,6 +415,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'繁體中文'**
   String get traditionalChinese;
+
+  /// No description provided for @about.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get about;
+
+  /// No description provided for @repositoryUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码仓库'**
+  String get repositoryUrl;
+
+  /// No description provided for @projectHomepage.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目主页'**
+  String get projectHomepage;
+
+  /// No description provided for @version.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本'**
+  String get version;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

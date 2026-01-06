@@ -122,29 +122,38 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
           ),
           _buildGroup(
             context,
-            header: "sing-box 内核",
+            header: "sing-box",
             children: [
-              const ListTile(
-                title: Text("查看内核日志"),
-                // onTap: () => ref.openUrl(logUrl),
+              ListTile(
+                title: Text(S.of(context).projectHomepage),
+                subtitle: const Text(
+                  "https://sing-box.sagernet.org/zh/",
+                ),
+                onTap: () {
+                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
+                },
               ),
               ListTile(
-                title: const Text("重启内核"),
-                onTap: () async {
-                  // await ref.read(singboxProvider.notifier).restart();
-                  // if (context.mounted) {
-                  //   showSnackBar(context, "重启成功");
-                  // }
+                title: Text(S.of(context).repositoryUrl),
+                subtitle: const Text(
+                  "https://github.com/SagerNet/sing-box",
+                ),
+                onTap: () {
+                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
                 },
+              ),
+              ListTile(
+                title: Text(S.of(context).version),
+                subtitle: Text("v1.12.14"),
               ),
             ],
           ),
           _buildGroup(
             context,
-            header: "关于",
+            header: S.of(context).about,
             children: [
               ListTile(
-                title: const Text("项目地址"),
+                title: Text(S.of(context).repositoryUrl),
                 subtitle: const Text(
                   "https://github.com/clash-sing/clash_sing_app",
                 ),
@@ -152,8 +161,8 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
                 },
               ),
-              const ListTile(
-                title: Text("版本"),
+              ListTile(
+                title: Text(S.of(context).version),
                 subtitle: Text("0.1.1"),
               ),
             ],
