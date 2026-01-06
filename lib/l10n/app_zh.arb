@@ -55,5 +55,17 @@
   "about": "关于",
   "repositoryUrl": "代码仓库" ,
   "projectHomepage": "项目主页",
-  "version": "版本"
+  "version": "版本",
+  "confirmDelete": "确认删除",
+  "confirmDeleteMsg": "确定要删除 \"{profileName}\" 吗？",
+  "@confirmDeleteMsg":{
+    "placeholders": {
+      "profileName": {
+        "type": "String",
+        "example": "Profile name"
+      }
+    }
+  },
+  "cancel": "取消",
+  "delete": "删除"
 }

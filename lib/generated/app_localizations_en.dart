@@ -179,4 +179,18 @@ class SEn extends S {
 
   @override
   String get version => '版本';
+
+  @override
+  String get confirmDelete => '确认删除';
+
+  @override
+  String confirmDeleteMsg(String profileName) {
+    return '确定要删除 \"$profileName\" 吗？';
+  }
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get delete => '删除';
 }
