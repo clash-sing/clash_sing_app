@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
@@ -14,6 +15,22 @@ class SettingsPageMobile extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
+  static const singBoxHomepage = "https://sing-box.sagernet.org";
+  static const singBoxRepo = "https://github.com/SagerNet/sing-box";
+  static const singBoxVersion = "1.12.14";
+
+  @override
+  void initState() {
+    super.initState();
+    if (!PubspecReader().isInit) {
+      Future(() async {
+        await PubspecReader().init();
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    }
+  }
 
   String _getThemeString(ThemeMode themeMode) {
     switch (themeMode) {
@@ -127,25 +144,21 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).projectHomepage),
-                subtitle: const Text(
-                  "https://sing-box.sagernet.org",
-                ),
+                subtitle: const Text(singBoxHomepage,),
                 onTap: () {
-                  launchUrl(Uri.parse("https://sing-box.sagernet.org"));
+                  launchUrl(Uri.parse(singBoxHomepage));
                 },
               ),
               ListTile(
                 title: Text(S.of(context).repositoryUrl),
-                subtitle: const Text(
-                  "https://github.com/SagerNet/sing-box",
-                ),
+                subtitle: const Text(singBoxRepo,),
                 onTap: () {
-                  launchUrl(Uri.parse("https://github.com/SagerNet/sing-box"));
+                  launchUrl(Uri.parse(singBoxRepo));
                 },
               ),
               ListTile(
                 title: Text(S.of(context).version),
-                subtitle: Text("v1.12.14"),
+                subtitle: Text(singBoxVersion),
               ),
             ],
           ),
@@ -155,16 +168,16 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).repositoryUrl),
-                subtitle: const Text(
-                  "https://github.com/clash-sing/clash_sing_app",
+                subtitle: Text(
+                  PubspecReader().repository,
                 ),
                 onTap: () {
-                  launchUrl(Uri.parse("https://github.com/clash-sing/clash_sing_app"));
+                  launchUrl(Uri.parse(PubspecReader().repository));
                 },
               ),
               ListTile(
                 title: Text(S.of(context).version),
-                subtitle: Text("0.1.1"),
+                subtitle: Text(PubspecReader().version),
               ),
             ],
           )
