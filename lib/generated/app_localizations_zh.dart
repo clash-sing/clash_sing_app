@@ -370,4 +370,18 @@ class SZhHant extends SZh {
 
   @override
   String get version => '版本';
+
+  @override
+  String get confirmDelete => '確認刪除';
+
+  @override
+  String confirmDeleteMsg(String profileName) {
+    return '確定要刪除 \"$profileName\" 嗎？';
+  }
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get delete => '刪除';
 }
