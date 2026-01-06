@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPageMobile extends ConsumerStatefulWidget {
   const SettingsPageMobile({super.key});
@@ -127,10 +128,10 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ListTile(
                 title: Text(S.of(context).projectHomepage),
                 subtitle: const Text(
-                  "https://sing-box.sagernet.org/zh/",
+                  "https://sing-box.sagernet.org",
                 ),
                 onTap: () {
-                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
+                  launchUrl(Uri.parse("https://sing-box.sagernet.org"));
                 },
               ),
               ListTile(
@@ -139,7 +140,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   "https://github.com/SagerNet/sing-box",
                 ),
                 onTap: () {
-                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
+                  launchUrl(Uri.parse("https://github.com/SagerNet/sing-box"));
                 },
               ),
               ListTile(
@@ -158,7 +159,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   "https://github.com/clash-sing/clash_sing_app",
                 ),
                 onTap: () {
-                  // ref.openUrl("https://github.com/clash-sing/clash_sing_app");
+                  launchUrl(Uri.parse("https://github.com/clash-sing/clash_sing_app"));
                 },
               ),
               ListTile(
