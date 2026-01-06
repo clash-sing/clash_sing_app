@@ -55,5 +55,17 @@
   "about": "關於",
   "repositoryUrl": "程式碼儲存庫",
   "projectHomepage": "專案首頁",
-  "version": "版本"
+  "version": "版本",
+  "confirmDelete": "確認刪除",
+  "confirmDeleteMsg": "確定要刪除 \"{profileName}\" 嗎？",
+  "@confirmDeleteMsg": {
+    "placeholders": {
+      "profileName": {
+        "type": "String",
+        "example": "Profile name"
+      }
+    }
+  },
+  "cancel": "取消",
+  "delete": "刪除"
 }
