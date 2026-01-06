@@ -62,8 +62,29 @@ class SubscriptionItem extends ConsumerWidget {
                     icon: Icon(Icons.edit),
                   ),
                   IconButton(
-                    onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () {
-                      ref.read(subsVMProvider.notifier).delete(profile.id);
+                    onPressed: updateResult?.status == UpdateSubsStatus.loading ? null : () async {
+                      bool? confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (BuildContext context) {
+                          return AlertDialog(
+                            title: Text(S.of(context).confirmDelete),
+                            content: Text(S.of(context).confirmDeleteMsg(profile.name)),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(false),
+                                child: Text(S.of(context).cancel),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(true),
+                                child: Text(S.of(context).delete),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                      if (confirm == true) {
+                        ref.read(subsVMProvider.notifier).delete(profile.id);
+                      }
                     },
                     icon: Icon(Icons.delete),
                   ),

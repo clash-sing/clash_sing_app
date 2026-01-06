@@ -439,6 +439,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'版本'**
   String get version;
+
+  /// No description provided for @confirmDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get confirmDelete;
+
+  /// No description provided for @confirmDeleteMsg.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除 \"{profileName}\" 吗？'**
+  String confirmDeleteMsg(String profileName);
+
+  /// No description provided for @cancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get delete;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
