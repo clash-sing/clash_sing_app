@@ -17,7 +17,7 @@ class SettingsPageMobile extends ConsumerStatefulWidget {
 class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   static const singBoxHomepage = "https://sing-box.sagernet.org";
   static const singBoxRepo = "https://github.com/SagerNet/sing-box";
-  static const singBoxVersion = "1.12.14";
+  static const singBoxVersion = "1.12.15";
 
   @override
   void initState() {
