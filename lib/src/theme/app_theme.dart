@@ -14,6 +14,8 @@ const _lightCustomColors = AppColors(
   logDebug: Colors.blue,
   logWarn: Colors.orange,
   logError: Colors.red,
+  downloadSpeed: Colors.blue,
+  uploadSpeed: Colors.red,
 );
 const _darkCustomColors = _lightCustomColors;
 

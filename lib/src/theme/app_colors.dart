@@ -10,6 +10,8 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color logInfo;
   final Color logWarn;
   final Color logError;
+  final Color downloadSpeed;
+  final Color uploadSpeed;
 
   const AppColors({
     required this.latencyLow,
@@ -21,6 +23,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.logInfo,
     required this.logWarn,
     required this.logError,
+    required this.downloadSpeed,
+    required this.uploadSpeed,
   });
 
   @override
@@ -34,6 +38,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? logInfo,
     Color? logWarn,
     Color? logError,
+    Color? downloadSpeed,
+    Color? uploadSpeed,
   }) {
     return AppColors(
       latencyLow: latencyLow ?? this.latencyLow,
@@ -45,6 +51,8 @@ class AppColors extends ThemeExtension<AppColors> {
       logInfo: logInfo ?? this.logInfo,
       logWarn: logWarn ?? this.logWarn,
       logError: logError ?? this.logError,
+      downloadSpeed: downloadSpeed ?? this.downloadSpeed,
+      uploadSpeed: uploadSpeed ?? this.uploadSpeed,
     );
   }
 
@@ -63,6 +71,8 @@ class AppColors extends ThemeExtension<AppColors> {
       logInfo: Color.lerp(logInfo, other.logInfo, t)!,
       logWarn: Color.lerp(logWarn, other.logWarn, t)!,
       logError: Color.lerp(logError, other.logError, t)!,
+      downloadSpeed: Color.lerp(downloadSpeed, other.downloadSpeed, t)!,
+      uploadSpeed: Color.lerp(uploadSpeed, other.uploadSpeed, t)!,
     );
   }
 
