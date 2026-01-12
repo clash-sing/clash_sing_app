@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class NetworkTrafficChart extends ConsumerStatefulWidget {
 }
 
 class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
+  final int displayedPoints = 300; // 只显示最后300个数据点
   final List<TrafficData> _trafficData = [];
 
   @override
@@ -26,6 +28,7 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
 
   @override
   Widget build(BuildContext context) {
+    final appColors = Theme.of(context).extension<AppColors>()!;
     final asyncProxyState = ref.watch(proxyStateStreamProvider);
     if (asyncProxyState.value != ProxyState.started) {
       _trafficData.clear();
@@ -38,22 +41,35 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
             asyncStatus.value!.uplink.toDouble(),
             asyncStatus.value!.downlink.toDouble()
         ));
-        // if (_trafficData.length > 300) {
-        //   _trafficData.removeRange(0, _trafficData.length - 200);
-        // }
-        return _buildLineChart();
+        if (_trafficData.length > displayedPoints) {
+          _trafficData.removeRange(0, _trafficData.length - displayedPoints);
+        }
+        return _buildLineChart(_trafficData, appColors);
       }
       return const SizedBox.shrink();
     }
   }
 
-  Widget _buildLineChart() {
+
+  Widget _buildLineChart(List<TrafficData> data, AppColors appColors) {
+    final List<FlSpot> upSpots = data.map((entry) {
+      return FlSpot(entry.time.millisecondsSinceEpoch.toDouble(), entry.up);
+    }).toList();
+
+    final List<FlSpot> downSpots = data.map((entry) {
+      return FlSpot(entry.time.millisecondsSinceEpoch.toDouble(), entry.down);
+    }).toList();
+
+    debugPrint('downSpots.first.x: ${downSpots.first.x}');
     return AspectRatio(
       aspectRatio: 2,
       child: LineChart(
-        duration: const Duration(seconds: 1),
+        duration: Duration.zero,
         LineChartData(
           gridData: FlGridData(show: true),
+          minX: downSpots.first.x,
+          maxX: downSpots.last.x,
+          minY: 0,
           titlesData: FlTitlesData(
             topTitles: const AxisTitles(
               sideTitles: SideTitles(
@@ -69,11 +85,13 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (value, meta) {
-                  final index = value.toInt();
-                  if (index < _trafficData.length) {
-                    return Text(_formatTime(_trafficData[index].time), style: TextStyle(fontSize: 10));
-                  }
-                  return const Text('');
+                  DateTime time = DateTime.fromMillisecondsSinceEpoch(value.toInt());
+                  return Text(_formatTime(time), style: TextStyle(fontSize: 10));
+                  // final index = value.toInt();
+                  // if (index < data.length) {
+                  //   return Text(_formatTime(data[index].time), style: TextStyle(fontSize: 10));
+                  // }
+                  // return const Text('');
                 },
               ),
             ),
@@ -95,26 +113,21 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
             ),
           ),
           borderData: FlBorderData(show: true),
-          minY: 0,
           lineBarsData: [
             // 上传流量线
             LineChartBarData(
-              spots: _trafficData.asMap().entries.map((entry) {
-                return FlSpot(entry.key.toDouble(), entry.value.up);
-              }).toList(),
-              dotData: FlDotData(show: false),
+              spots: upSpots,
+              dotData: const FlDotData(show: false),
               isCurved: false,
-              color: Colors.red,
+              color: appColors.uploadSpeed,
               barWidth: 2,
             ),
             // 下载流量线
             LineChartBarData(
-              spots: _trafficData.asMap().entries.map((entry) {
-                return FlSpot(entry.key.toDouble(), entry.value.down);
-              }).toList(),
-              dotData: FlDotData(show: false),
+              spots: downSpots,
+              dotData: const FlDotData(show: false),
               isCurved: false,
-              color: Colors.blue,
+              color: appColors.downloadSpeed,
               barWidth: 2,
             ),
           ],
