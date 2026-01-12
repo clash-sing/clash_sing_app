@@ -66,6 +66,7 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
       child: LineChart(
         duration: Duration.zero,
         LineChartData(
+          lineTouchData: LineTouchData(enabled: false),
           gridData: FlGridData(show: true),
           minX: downSpots.first.x,
           maxX: downSpots.last.x,
