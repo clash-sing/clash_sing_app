@@ -6,16 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class NetworkTrafficChart extends ConsumerStatefulWidget {
-  const NetworkTrafficChart({super.key});
+class NetworkSpeedChart extends ConsumerStatefulWidget {
+  const NetworkSpeedChart({super.key});
 
   @override
-  ConsumerState<NetworkTrafficChart> createState() => _NetworkTrafficChartState();
+  ConsumerState<NetworkSpeedChart> createState() => _NetworkSpeedChartState();
 }
 
-class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
+class _NetworkSpeedChartState extends ConsumerState<NetworkSpeedChart> {
   final int displayedPoints = 300; // 只显示最后300个数据点
-  final List<TrafficData> _trafficData = [];
+  final List<SpeedData> _speedData = [];
 
   @override
   void initState() {
@@ -31,27 +31,27 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
     final appColors = Theme.of(context).extension<AppColors>()!;
     final asyncProxyState = ref.watch(proxyStateStreamProvider);
     if (asyncProxyState.value != ProxyState.started) {
-      _trafficData.clear();
+      _speedData.clear();
       return const SizedBox.shrink();
     } else {
       final asyncStatus = ref.watch(connectedStreamProvider);
       if (asyncStatus.value != null) {
-        _trafficData.add(TrafficData(
+        _speedData.add(SpeedData(
             DateTime.now(),
             asyncStatus.value!.uplink.toDouble(),
             asyncStatus.value!.downlink.toDouble()
         ));
-        if (_trafficData.length > displayedPoints) {
-          _trafficData.removeRange(0, _trafficData.length - displayedPoints);
+        if (_speedData.length > displayedPoints) {
+          _speedData.removeRange(0, _speedData.length - displayedPoints);
         }
-        return _buildLineChart(_trafficData, appColors);
+        return _buildLineChart(_speedData, appColors);
       }
       return const SizedBox.shrink();
     }
   }
 
 
-  Widget _buildLineChart(List<TrafficData> data, AppColors appColors) {
+  Widget _buildLineChart(List<SpeedData> data, AppColors appColors) {
     final List<FlSpot> upSpots = data.map((entry) {
       return FlSpot(entry.time.millisecondsSinceEpoch.toDouble(), entry.up);
     }).toList();
@@ -138,9 +138,9 @@ class _NetworkTrafficChartState extends ConsumerState<NetworkTrafficChart> {
   }
 }
 
-class TrafficData {
+class SpeedData {
   final DateTime time;
   final double up;
   final double down;
-  TrafficData(this.time, this.up, this.down);
+  SpeedData(this.time, this.up, this.down);
 }
