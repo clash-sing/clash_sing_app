@@ -6,7 +6,7 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/network_traffic_chart.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -191,7 +191,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         ConnectedStatus(),
         Padding(
           padding: const EdgeInsets.all(8.0),
-          child: NetworkTrafficChart(),
+          child: NetworkSpeedChart(),
         ),
         Container(
           margin: const EdgeInsets.symmetric(vertical: 32.0),
