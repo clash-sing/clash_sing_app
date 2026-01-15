@@ -91,7 +91,13 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
           ),
         ],
       ),
-      body: _buildLogList(context, appColors),
+      body: IndexedStack(
+        index: (proxyState == ProxyState.started) ? 1 : 0,
+        children: [
+          Center(child: Text(S.of(context).serviceNotRunning)),
+          _buildLogList(context, appColors),
+        ],
+      ),
     );
   }
 
