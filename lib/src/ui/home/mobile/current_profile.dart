@@ -13,26 +13,25 @@ class CurrentProfile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Profile? profile;
     final profileState = ref.watch(profileDetailVMProvider);
     if (profileState.profile == null) {
       return const SizedBox.shrink();
     }
+    profile = profileState.profile;
 
     final UpdateResult? updateResult = ref.watch(
-        updateSubsVMProvider.select((state) => state.updateResults[profileState.profile!.id])
+        updateSubsVMProvider.select((state) => state.updateResults[profile!.id])
     );
     if (updateResult?.status == UpdateSubsStatus.success) {
-      Profile? newProfile = ProfileManager().getProfile(profileState.profile!.id);
+      Profile? newProfile = ProfileManager().getProfile(profile!.id);
       if (newProfile != null) {
-        profileState.profile!.name = newProfile.name;
-        profileState.profile!.userInfo = newProfile.userInfo;
-        profileState.profile!.typed = newProfile.typed;
-        profileState.profile!.order = newProfile.order;
+        profile = newProfile;
       }
     } else if (updateResult?.errorMsg != null) {
       Future(() {
         SnackBarUtil.showError(updateResult!.errorMsg!);
-        ref.read(updateSubsVMProvider.notifier).removeErrorMsg(profileState.profile!.id);
+        ref.read(updateSubsVMProvider.notifier).removeErrorMsg(profile!.id);
       });
     }
 
@@ -45,30 +44,30 @@ class CurrentProfile extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(profileState.profile!.typed.type == ProfileType.local ? Icons.folder : Icons.link),
+                  Icon(profile!.typed.type == ProfileType.local ? Icons.folder : Icons.link),
                   Text('  '),
-                  Expanded(child: Text(profileState.profile!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  _buildSyncButton(context, ref, profileState.profile!, updateResult?.status),
+                  Expanded(child: Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  _buildSyncButton(context, ref, profile, updateResult?.status),
                 ],
               ),
               Row(
                 children: [
                   Text('${S.of(context).expirationDate}: '),
                   Text(
-                    profileState.profile!.userInfo?.expire != null
+                    profile.userInfo?.expire != null
                         ? DateUtil.formatDate(
-                      profileState.profile!.userInfo!.expire!,
+                      profile.userInfo!.expire!,
                       locale: Localizations.localeOf(context),
                     )
                         : '--',
                   ),
                 ],
               ),
-              _buildDataUsage(context, ref, profileState.profile!),
+              _buildDataUsage(context, ref, profile),
               Row(
                 children: [
                   Text('${S.of(context).lastUpdatedDate}: '),
-                  Text(DateUtil.formatDateTime(profileState.profile!.typed.lastUpdated)),
+                  Text(DateUtil.formatDateTime(profile.typed.lastUpdated)),
                 ],
               ),
             ],
@@ -76,6 +75,7 @@ class CurrentProfile extends ConsumerWidget {
         ),
     );
   }
+
   Widget _buildSyncButton(BuildContext context, WidgetRef ref, Profile profile, UpdateSubsStatus? status) {
     if (profile.typed.type == ProfileType.local) {
       return SizedBox.shrink();
