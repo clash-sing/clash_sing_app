@@ -193,4 +193,7 @@ class SEn extends S {
 
   @override
   String get delete => '删除';
+
+  @override
+  String get serviceNotRunning => '服务未运行';
 }

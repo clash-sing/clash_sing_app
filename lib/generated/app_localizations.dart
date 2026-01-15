@@ -463,6 +463,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'删除'**
   String get delete;
+
+  /// No description provided for @serviceNotRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务未运行'**
+  String get serviceNotRunning;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

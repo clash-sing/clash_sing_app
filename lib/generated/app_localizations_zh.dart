@@ -193,6 +193,9 @@ class SZh extends S {
 
   @override
   String get delete => '删除';
+
+  @override
+  String get serviceNotRunning => '服务未运行';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
