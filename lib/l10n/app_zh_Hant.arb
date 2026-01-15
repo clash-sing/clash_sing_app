@@ -23,7 +23,7 @@
   "totalData": "總量",
   "requestNotificationPermissionError": "請求通知權限時發生錯誤。",
   "deniedNotificationPermissionTip": "為確保代理服務正常運作，我們需要您的通知權限。",
-  "permanentlyDeniedNotificationPermissionTip": "通知權限已被永久拒絕。您需要前往手機的：\n\"設定\">\"應用程式\">\"ClashSing\">\"權限\"中手動啟用通知，以便代理服務正常運作。",
+  "permanentlyDeniedNotificationPermissionTip": "通知權限已被永久拒絕。您需要前往手機的：\n「設定」>「應用程式」>「ClashSing」>「權限」中手動啟用通知，以便代理服務正常運作。",
   "ok": "確定",
   "clashModeRule": "規則",
   "clashModeDirect": "直連",
@@ -33,8 +33,8 @@
   "download": "下載",
   "upload": "上傳",
   "connections": "連線數",
-  "connectionIn": "流入",
-  "connectionOut": "流出",
+  "connectionIn": "入站",
+  "connectionOut": "出站",
   "status": "狀態",
   "memory": "記憶體",
   "threads": "執行緒",
@@ -67,5 +67,6 @@
     }
   },
   "cancel": "取消",
-  "delete": "刪除"
+  "delete": "刪除",
+  "serviceNotRunning": "服務未執行"
 }
