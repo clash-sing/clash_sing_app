@@ -276,7 +276,7 @@ class SZhHant extends SZh {
 
   @override
   String get permanentlyDeniedNotificationPermissionTip =>
-      '通知權限已被永久拒絕。您需要前往手機的：\n\"設定\">\"應用程式\">\"ClashSing\">\"權限\"中手動啟用通知，以便代理服務正常運作。';
+      '通知權限已被永久拒絕。您需要前往手機的：\n「設定」>「應用程式」>「ClashSing」>「權限」中手動啟用通知，以便代理服務正常運作。';
 
   @override
   String get ok => '確定';
@@ -306,10 +306,10 @@ class SZhHant extends SZh {
   String get connections => '連線數';
 
   @override
-  String get connectionIn => '流入';
+  String get connectionIn => '入站';
 
   @override
-  String get connectionOut => '流出';
+  String get connectionOut => '出站';
 
   @override
   String get status => '狀態';
@@ -387,4 +387,7 @@ class SZhHant extends SZh {
 
   @override
   String get delete => '刪除';
+
+  @override
+  String get serviceNotRunning => '服務未執行';
 }
