@@ -15,7 +15,7 @@ class SEn extends S {
   String get homePage => 'Home';
 
   @override
-  String get subscription => 'Subs';
+  String get subscription => 'Subscription';
 
   @override
   String get settings => 'Settings';
@@ -24,113 +24,115 @@ class SEn extends S {
   String get addSubscription => 'Add subscription';
 
   @override
-  String get editSubscription => '编辑订阅';
+  String get editSubscription => 'Edit subscription';
 
   @override
-  String get subscriptionName => '订阅名称';
+  String get subscriptionName => 'Subscription name';
 
   @override
-  String get subscriptionLink => '订阅链接';
+  String get subscriptionLink => 'Subscription link';
 
   @override
-  String get updateInterval => '更新周期';
+  String get updateInterval => 'Update interval';
 
   @override
-  String get pleaseEnterSubscriptionLink => '请输入订阅链接';
+  String get pleaseEnterSubscriptionLink => 'Please enter subscription link';
 
   @override
-  String get subscriptionLinkError => '订阅链接错误';
+  String get subscriptionLinkError => 'Invalid subscription link';
 
   @override
-  String get minutes => '分钟';
+  String get minutes => 'minutes';
 
   @override
-  String get updateIntervalError => '至少 15 分钟';
+  String get updateIntervalError => 'At least 15 minutes';
 
   @override
-  String get disabled => '已禁用';
+  String get disabled => 'Disabled';
 
   @override
-  String get scanQRCode => '扫描二维码';
+  String get scanQRCode => 'Scan QR code';
 
   @override
-  String get selectFile => '选择文件';
+  String get selectFile => 'Select file';
 
   @override
-  String get newSubscription => '新订阅';
+  String get newSubscription => 'New subscription';
 
   @override
-  String get addSubscriptionLinkHint => 'http(s):// 或 file://';
+  String get addSubscriptionLinkHint => 'http(s):// or file://';
 
   @override
-  String get expirationDate => '到期时间';
+  String get expirationDate => 'Expiration date';
 
   @override
-  String get lastUpdatedDate => '最后更新';
+  String get lastUpdatedDate => 'Last updated';
 
   @override
-  String get dataUsed => '已使用';
+  String get dataUsed => 'Data used';
 
   @override
-  String get totalData => '总量';
+  String get totalData => 'Total data';
 
   @override
-  String get requestNotificationPermissionError => '请求通知权限出错。';
+  String get requestNotificationPermissionError =>
+      'Error requesting notification permission.';
 
   @override
-  String get deniedNotificationPermissionTip => '为确保代理服务正常运行，我们需要您的通知权限。';
+  String get deniedNotificationPermissionTip =>
+      'To ensure the proxy service runs correctly, we need your notification permission.';
 
   @override
   String get permanentlyDeniedNotificationPermissionTip =>
-      '通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。';
+      'Notification permission has been permanently denied. You need to go to your phone\'s:\n\'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
 
   @override
-  String get ok => '确定';
+  String get ok => 'OK';
 
   @override
-  String get clashModeRule => '规则';
+  String get clashModeRule => 'Rule';
 
   @override
-  String get clashModeDirect => '直连';
+  String get clashModeDirect => 'Direct';
 
   @override
-  String get clashModeGlobal => '全局';
+  String get clashModeGlobal => 'Global';
 
   @override
-  String get clashModeBlock => '阻断';
+  String get clashModeBlock => 'Block';
 
   @override
-  String get speed => '速率';
+  String get speed => 'Speed';
 
   @override
-  String get download => '下载';
+  String get download => 'Download';
 
   @override
-  String get upload => '上传';
+  String get upload => 'Upload';
 
   @override
-  String get connections => '连接数';
+  String get connections => 'Connections';
 
   @override
-  String get connectionIn => '入站';
+  String get connectionIn => 'Inbound';
 
   @override
-  String get connectionOut => '出站';
+  String get connectionOut => 'Outbound';
 
   @override
-  String get status => '状态';
+  String get status => 'Status';
 
   @override
-  String get memory => '内存';
+  String get memory => 'Memory';
 
   @override
-  String get threads => '线程';
+  String get threads => 'Threads';
 
   @override
-  String get testing => '测试中';
+  String get testing => 'Testing';
 
   @override
-  String get logs => '日志';
+  String get logs => 'Logs';
 
   @override
   String get theme => 'Theme';
@@ -163,37 +165,37 @@ class SEn extends S {
   String get english => 'English';
 
   @override
-  String get simplifiedChinese => '简体中文';
+  String get simplifiedChinese => 'Simplified Chinese';
 
   @override
-  String get traditionalChinese => '繁體中文';
+  String get traditionalChinese => 'Traditional Chinese';
 
   @override
-  String get about => '关于';
+  String get about => 'About';
 
   @override
-  String get repositoryUrl => '代码仓库';
+  String get repositoryUrl => 'Repository URL';
 
   @override
-  String get projectHomepage => '项目主页';
+  String get projectHomepage => 'Project homepage';
 
   @override
-  String get version => '版本';
+  String get version => 'Version';
 
   @override
-  String get confirmDelete => '确认删除';
+  String get confirmDelete => 'Confirm delete';
 
   @override
   String confirmDeleteMsg(String profileName) {
-    return '确定要删除 \"$profileName\" 吗？';
+    return 'Are you sure you want to delete \"$profileName\"?';
   }
 
   @override
-  String get cancel => '取消';
+  String get cancel => 'Cancel';
 
   @override
-  String get delete => '删除';
+  String get delete => 'Delete';
 
   @override
-  String get serviceNotRunning => '服务未运行';
+  String get serviceNotRunning => 'Service not running';
 }
