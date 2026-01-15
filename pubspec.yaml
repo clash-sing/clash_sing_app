@@ -3,7 +3,7 @@ description: "A Flutter-based, sing-box powered proxy client with Clash config s
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 repository: https://github.com/clash-sing/clash_sing_app
 
-version: 0.1.16+16
+version: 0.1.17+17
 
 environment:
   sdk: ^3.10.1
