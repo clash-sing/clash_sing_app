@@ -5,10 +5,9 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/current_profile.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
-import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
@@ -107,7 +106,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              _buildProfileDetail(),
+              CurrentProfile(),
               _buildConnectedView(),
             ],
           ),
@@ -164,15 +163,6 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         },
       ),
     );
-  }
-
-  Widget _buildProfileDetail() {
-    final state = ref.watch(profileDetailVMProvider);
-    if (state.profile != null) {
-      return SubscriptionItem(state.profile!);
-    } else {
-      return const SizedBox.shrink();
-    }
   }
 
   Widget _buildConnectedView() {
