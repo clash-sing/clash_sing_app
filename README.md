@@ -6,6 +6,8 @@ A high-performance cross-platform proxy client developed with Flutter and powere
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 
+English | [中文文档](README_CN.md)
+
 ## 🌟 Features
 
 - **High-Performance Kernel**: Powered by `sing-box` for extreme performance and stability.
