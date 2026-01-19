@@ -1,0 +1,116 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Setup Keystore
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: |
+          echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
+          echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
+          echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
+          echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
+
+      - name: Build Universal APK
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: flutter build apk --release
+
+      - name: Build Split APKs
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: flutter build apk --release --split-per-abi
+
+      # Fallback for Unsigned Builds
+      - name: Build Universal APK (Unsigned)
+        if: ${{ env.SIGNING_SECRET == '' }}
+        run: flutter build apk --release --no-codesign
+
+      - name: Build Split APKs (Unsigned)
+        if: ${{ env.SIGNING_SECRET == '' }}
+        run: flutter build apk --release --no-codesign --split-per-abi
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apks
+          path: build/app/outputs/flutter-apk/*.apk
+
+  release:
+    name: Create Release
+    needs: [build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: app-release-apks
+          path: release-files/android
+
+      - name: Rename and Organize APKs
+        run: |
+          cd release-files/android
+          ls -lh
+          
+          # 1. 优先处理 Universal 包 (精确匹配)
+          if [ -f "app-release.apk" ]; then
+            mv "app-release.apk" "ClashSing-Android-${{ github.ref_name }}-universal.apk"
+          fi
+
+          # 2. 循环处理剩余的分包 APK
+          for file in app-*-release.apk; do
+            # 确保文件存在（避免通配符不匹配时报错）
+            [ -e "$file" ] || continue
+            
+            # 提取 ABI 名称 (例如 app-arm64-v8a-release.apk -> arm64-v8a)
+            # 逻辑：去除前缀 'app-' 和后缀 '-release.apk'
+            abi="${file#app-}"
+            abi="${abi%-release.apk}"
+            
+            mv "$file" "ClashSing-Android-${{ github.ref_name }}-$abi.apk"
+          done
+          
+          echo "Renaming complete. Final file list:"
+          ls -lh
+
+      - name: Create Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "release-files/android/*.apk"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          draft: false
+          prerelease: false
+          generateReleaseNotes: true
+          allowUpdates: true
