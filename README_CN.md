@@ -39,7 +39,7 @@
 
 ## 🛠️ 架构概览
 
-- **Core**: 集成 `flutter_sing_box` 插件进行内核通信。
+- **Core**: 集成 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 插件进行内核通信。
 - **Logic**: 使用 `Riverpod` 处理业务逻辑与状态订阅。
 - **Data**: 使用 `MMKV` 存储用户设置和配置文件。
 - **Theme**: 完善的 Material 3 主题支持，包括深色模式和动态色彩适配。
