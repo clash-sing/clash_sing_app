@@ -83,20 +83,26 @@ jobs:
         run: |
           cd release-files/android
           ls -lh
-          for file in *.apk; do
-            # 这里的逻辑是将 app-arm64-v8a-release.apk 转换为 ClashSing-Android-v1.0.0-arm64-v8a.apk
-            # 或者是将 app-release.apk 转换为 ClashSing-Android-v1.0.0-universal.apk
-            if [[ $file == *"release.apk"* ]]; then
-              abi=$(echo $file | sed 's/app-//;s/-release.apk//')
-              
-              # 如果文件名直接是 app-release.apk，sed 结果会变成 release，将其改为 universal
-              if [ "$abi" == "release" ] || [ "$abi" == "app-release.apk" ]; then 
-                 abi="universal"
-              fi
-              
-              mv "$file" "ClashSing-Android-${{ github.ref_name }}-$abi.apk"
-            fi
+          
+          # 1. 优先处理 Universal 包 (精确匹配)
+          if [ -f "app-release.apk" ]; then
+            mv "app-release.apk" "ClashSing-Android-${{ github.ref_name }}-universal.apk"
+          fi
+
+          # 2. 循环处理剩余的分包 APK
+          for file in app-*-release.apk; do
+            # 确保文件存在（避免通配符不匹配时报错）
+            [ -e "$file" ] || continue
+            
+            # 提取 ABI 名称 (例如 app-arm64-v8a-release.apk -> arm64-v8a)
+            # 逻辑：去除前缀 'app-' 和后缀 '-release.apk'
+            abi="${file#app-}"
+            abi="${abi%-release.apk}"
+            
+            mv "$file" "ClashSing-Android-${{ github.ref_name }}-$abi.apk"
           done
+          
+          echo "Renaming complete. Final file list:"
           ls -lh
 
       - name: Create Release
