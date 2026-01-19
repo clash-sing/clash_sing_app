@@ -81,7 +81,7 @@ jobs:
           path: release-files/android
 
       - name: Rename APK
-        run: mv release-files/android/app-release.apk release-files/android/ClashSing-Android.apk
+        run: mv release-files/android/app-release.apk release-files/android/ClashSing-Android-${{ github.ref_name }}.apk
 
       - name: Create Release
         uses: ncipollo/release-action@v1
