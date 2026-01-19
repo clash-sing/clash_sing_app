@@ -1,5 +1,7 @@
 # Clash Sing App
 
+[English](README.md) | 中文文档
+
 一个基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的高性能跨平台代理客户端，支持 Clash 配置格式。
 
 [![Build and Release](https://github.com/clash-sing/clash_sing_app/actions/workflows/release.yml/badge.svg)](https://github.com/clash-sing/clash_sing_app/actions/workflows/release.yml)
