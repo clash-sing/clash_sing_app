@@ -1,0 +1,517 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_zh.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of S
+/// returned by `S.of(context)`.
+///
+/// Applications need to include `S.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: S.localizationsDelegates,
+///   supportedLocales: S.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the S.supportedLocales
+/// property.
+abstract class S {
+  S(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static S of(BuildContext context) {
+    return Localizations.of<S>(context, S)!;
+  }
+
+  static const LocalizationsDelegate<S> delegate = _SDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+  ];
+
+  /// No description provided for @appName.
+  ///
+  /// In zh, this message translates to:
+  /// **'ClashSing'**
+  String get appName;
+
+  /// No description provided for @homePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页'**
+  String get homePage;
+
+  /// No description provided for @subscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅'**
+  String get subscription;
+
+  /// No description provided for @settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get settings;
+
+  /// No description provided for @addSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅'**
+  String get addSubscription;
+
+  /// No description provided for @editSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑订阅'**
+  String get editSubscription;
+
+  /// No description provided for @subscriptionName.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅名称'**
+  String get subscriptionName;
+
+  /// No description provided for @subscriptionLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅链接'**
+  String get subscriptionLink;
+
+  /// No description provided for @updateInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新周期'**
+  String get updateInterval;
+
+  /// No description provided for @pleaseEnterSubscriptionLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入订阅链接'**
+  String get pleaseEnterSubscriptionLink;
+
+  /// No description provided for @subscriptionLinkError.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅链接错误'**
+  String get subscriptionLinkError;
+
+  /// No description provided for @minutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'分钟'**
+  String get minutes;
+
+  /// No description provided for @updateIntervalError.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少 15 分钟'**
+  String get updateIntervalError;
+
+  /// No description provided for @disabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已禁用'**
+  String get disabled;
+
+  /// No description provided for @scanQRCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描二维码'**
+  String get scanQRCode;
+
+  /// No description provided for @selectFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件'**
+  String get selectFile;
+
+  /// No description provided for @newSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'新订阅'**
+  String get newSubscription;
+
+  /// No description provided for @addSubscriptionLinkHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'http(s):// 或 file://'**
+  String get addSubscriptionLinkHint;
+
+  /// No description provided for @expirationDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期时间'**
+  String get expirationDate;
+
+  /// No description provided for @lastUpdatedDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后更新'**
+  String get lastUpdatedDate;
+
+  /// No description provided for @dataUsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已使用'**
+  String get dataUsed;
+
+  /// No description provided for @totalData.
+  ///
+  /// In zh, this message translates to:
+  /// **'总量'**
+  String get totalData;
+
+  /// No description provided for @requestNotificationPermissionError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求通知权限出错。'**
+  String get requestNotificationPermissionError;
+
+  /// No description provided for @deniedNotificationPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'为确保代理服务正常运行，我们需要您的通知权限。'**
+  String get deniedNotificationPermissionTip;
+
+  /// No description provided for @permanentlyDeniedNotificationPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。'**
+  String get permanentlyDeniedNotificationPermissionTip;
+
+  /// No description provided for @ok.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定'**
+  String get ok;
+
+  /// No description provided for @clashModeRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则'**
+  String get clashModeRule;
+
+  /// No description provided for @clashModeDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连'**
+  String get clashModeDirect;
+
+  /// No description provided for @clashModeGlobal.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局'**
+  String get clashModeGlobal;
+
+  /// No description provided for @clashModeBlock.
+  ///
+  /// In zh, this message translates to:
+  /// **'阻断'**
+  String get clashModeBlock;
+
+  /// No description provided for @speed.
+  ///
+  /// In zh, this message translates to:
+  /// **'速率'**
+  String get speed;
+
+  /// No description provided for @download.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get download;
+
+  /// No description provided for @upload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传'**
+  String get upload;
+
+  /// No description provided for @connections.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接数'**
+  String get connections;
+
+  /// No description provided for @connectionIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'入站'**
+  String get connectionIn;
+
+  /// No description provided for @connectionOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'出站'**
+  String get connectionOut;
+
+  /// No description provided for @status.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态'**
+  String get status;
+
+  /// No description provided for @memory.
+  ///
+  /// In zh, this message translates to:
+  /// **'内存'**
+  String get memory;
+
+  /// No description provided for @threads.
+  ///
+  /// In zh, this message translates to:
+  /// **'线程'**
+  String get threads;
+
+  /// No description provided for @testing.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试中'**
+  String get testing;
+
+  /// No description provided for @logs.
+  ///
+  /// In zh, this message translates to:
+  /// **'日志'**
+  String get logs;
+
+  /// No description provided for @theme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get theme;
+
+  /// No description provided for @appTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用主题'**
+  String get appTheme;
+
+  /// No description provided for @chooseTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择主题'**
+  String get chooseTheme;
+
+  /// No description provided for @systemDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统默认'**
+  String get systemDefault;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get themeDark;
+
+  /// No description provided for @language.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get language;
+
+  /// No description provided for @appLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用语言'**
+  String get appLanguage;
+
+  /// No description provided for @chooseLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择语言'**
+  String get chooseLanguage;
+
+  /// No description provided for @english.
+  ///
+  /// In zh, this message translates to:
+  /// **'English'**
+  String get english;
+
+  /// No description provided for @simplifiedChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'简体中文'**
+  String get simplifiedChinese;
+
+  /// No description provided for @traditionalChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'繁體中文'**
+  String get traditionalChinese;
+
+  /// No description provided for @about.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get about;
+
+  /// No description provided for @repositoryUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码仓库'**
+  String get repositoryUrl;
+
+  /// No description provided for @projectHomepage.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目主页'**
+  String get projectHomepage;
+
+  /// No description provided for @version.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本'**
+  String get version;
+
+  /// No description provided for @confirmDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get confirmDelete;
+
+  /// No description provided for @confirmDeleteMsg.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除 \"{profileName}\" 吗？'**
+  String confirmDeleteMsg(String profileName);
+
+  /// No description provided for @cancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get delete;
+
+  /// No description provided for @serviceNotRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务未运行'**
+  String get serviceNotRunning;
+}
+
+class _SDelegate extends LocalizationsDelegate<S> {
+  const _SDelegate();
+
+  @override
+  Future<S> load(Locale locale) {
+    return SynchronousFuture<S>(lookupS(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'zh'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_SDelegate old) => false;
+}
+
+S lookupS(Locale locale) {
+  // Lookup logic when language+script codes are specified.
+  switch (locale.languageCode) {
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hant':
+            return SZhHant();
+        }
+        break;
+      }
+  }
+
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return SEn();
+    case 'zh':
+      return SZh();
+  }
+
+  throw FlutterError(
+    'S.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}
