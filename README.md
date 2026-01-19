@@ -1,6 +1,6 @@
 # Clash Sing App
 
-English | [中文文档](README_CN.md)
+English | [中文简体](README_CN.md)
 
 A high-performance cross-platform proxy client developed with Flutter and powered by the [sing-box](https://github.com/SagerNet/sing-box) kernel, featuring support for Clash configuration formats.
 
