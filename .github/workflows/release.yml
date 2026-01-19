@@ -91,3 +91,4 @@ jobs:
           draft: false
           prerelease: false
           generateReleaseNotes: true
+          allowUpdates: true # 允许更新已存在的 Release
