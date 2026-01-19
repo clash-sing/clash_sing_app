@@ -39,33 +39,32 @@ jobs:
         if: ${{ env.SIGNING_SECRET != '' }}
         run: |
           echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
-          
-          # 显式写入属性，避免追加模式可能导致的问题
           echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
           echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
           echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
-          
-          # 验证文件是否成功创建 (不打印内容以防泄露)
-          if [ -f "android/local.properties" ]; then
-            echo "local.properties created successfully."
-          else
-            echo "Error: local.properties not created!"
-            exit 1
-          fi
 
-      - name: Build APK (Signed)
+      - name: Build Universal APK
         if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release
 
-      - name: Build APK (Unsigned fallback)
+      - name: Build Split APKs
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: flutter build apk --release --split-per-abi
+
+      # Fallback for Unsigned Builds
+      - name: Build Universal APK (Unsigned)
         if: ${{ env.SIGNING_SECRET == '' }}
         run: flutter build apk --release --no-codesign
 
-      - name: Upload APK Artifact
+      - name: Build Split APKs (Unsigned)
+        if: ${{ env.SIGNING_SECRET == '' }}
+        run: flutter build apk --release --no-codesign --split-per-abi
+
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: app-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: app-release-apks
+          path: build/app/outputs/flutter-apk/*.apk
 
   release:
     name: Create Release
@@ -74,14 +73,31 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download APK
+      - name: Download APKs
         uses: actions/download-artifact@v4
         with:
-          name: app-release-apk
+          name: app-release-apks
           path: release-files/android
 
-      - name: Rename APK
-        run: mv release-files/android/app-release.apk release-files/android/ClashSing-Android-${{ github.ref_name }}.apk
+      - name: Rename and Organize APKs
+        run: |
+          cd release-files/android
+          ls -lh
+          for file in *.apk; do
+            # 这里的逻辑是将 app-arm64-v8a-release.apk 转换为 ClashSing-Android-v1.0.0-arm64-v8a.apk
+            # 或者是将 app-release.apk 转换为 ClashSing-Android-v1.0.0-universal.apk
+            if [[ $file == *"release.apk"* ]]; then
+              abi=$(echo $file | sed 's/app-//;s/-release.apk//')
+              
+              # 如果文件名直接是 app-release.apk，sed 结果会变成 release，将其改为 universal
+              if [ "$abi" == "release" ] || [ "$abi" == "app-release.apk" ]; then 
+                 abi="universal"
+              fi
+              
+              mv "$file" "ClashSing-Android-${{ github.ref_name }}-$abi.apk"
+            fi
+          done
+          ls -lh
 
       - name: Create Release
         uses: ncipollo/release-action@v1
@@ -91,4 +107,4 @@ jobs:
           draft: false
           prerelease: false
           generateReleaseNotes: true
-          allowUpdates: true # 允许更新已存在的 Release
+          allowUpdates: true
