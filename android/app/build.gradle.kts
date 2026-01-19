@@ -55,10 +55,6 @@ android {
     }
     buildTypes {
         getByName("release") {
-            ndk {
-                abiFilters.clear()
-                abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
-            }
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
