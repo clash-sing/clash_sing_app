@@ -2,15 +2,18 @@ name: Build and Release
 
 on:
   push:
-    tags: [ "v*" ]
+    tags:
+      - "v*"
 
 jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
     env:
-      # 将 secret 映射到变量，方便在 if 中判断
       SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,17 +35,23 @@ jobs:
       - name: Run Build Runner
         run: dart run build_runner build --delete-conflicting-outputs
 
-      - name: Decode Keystore
+      - name: Setup Keystore
         if: ${{ env.SIGNING_SECRET != '' }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
-
-      - name: Create local.properties
-        if: ${{ env.SIGNING_SECRET != '' }}
-        run: |
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/local.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/local.properties
-          echo "storePassword=${{ secrets.STORE_PASSWORD }}" >> android/local.properties
+          echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
+          
+          # 显式写入属性，避免追加模式可能导致的问题
+          echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
+          echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
+          echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
+          
+          # 验证文件是否成功创建 (不打印内容以防泄露)
+          if [ -f "android/local.properties" ]; then
+            echo "local.properties created successfully."
+          else
+            echo "Error: local.properties not created!"
+            exit 1
+          fi
 
       - name: Build APK (Signed)
         if: ${{ env.SIGNING_SECRET != '' }}
