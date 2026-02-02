@@ -105,6 +105,52 @@ jobs:
           echo "Renaming complete. Final file list:"
           ls -lh
 
+      - name: Sync to External Repository (Tag & Files)
+        if: ${{ secrets.TARGET_REPO_TOKEN != '' }}
+        env:
+          TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          TARGET_REPO: "clash-sing/clash_sing"
+        run: |
+          # 1. 配置 Git 用户信息
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # 2. Clone 目标仓库到临时目录 'target_repo'
+          git clone https://x-access-token:${TARGET_TOKEN}@github.com/${TARGET_REPO}.git target_repo
+          cd target_repo
+          
+          # 3. 清理目标仓库中旧的文件 (保留 .git 和 README.md)
+          # 注意：根据实际情况，你可能还想保留其他文件（如 LICENSE）
+          find . -maxdepth 1 -not -name '.git' -not -name 'README.md' -not -name '.' -exec rm -rf {} +
+          
+          # 4. 复制新的构建产物
+          cp ../release-files/android/*.apk .
+          
+          # 5. 提交更改
+          git add .
+          
+          # 检查是否有变更需要提交
+          if git diff --staged --quiet; then
+            echo "No changes to the file system. Skipping commit."
+          else
+            echo "Committing new version..."
+            git commit -m "Release $TAG_NAME"
+            git push origin main
+          fi
+          
+          # 6. 处理 Tag (强制更新或创建同名 Tag)
+          # 如果 Tag 已存在，先删除本地和远程的旧 Tag (可选，视需求而定，这里假设 Tag 是唯一的)
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+             echo "Tag $TAG_NAME already exists locally. Updating..."
+             git tag -d "$TAG_NAME"
+             git push origin :refs/tags/"$TAG_NAME"
+          fi
+          
+          echo "Creating tag $TAG_NAME..."
+          git tag "$TAG_NAME"
+          git push origin "$TAG_NAME"
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
