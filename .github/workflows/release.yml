@@ -152,11 +152,43 @@ jobs:
              echo "Tag $TAG_NAME already exists locally. Updating..."
              git tag -d "$TAG_NAME"
              git push origin :refs/tags/"$TAG_NAME"
+             
+             # 同时也尝试删除目标仓库已存在的同名 Release (如果存在)，以便重新创建并上传 Assets
+             # 忽略错误（如果 Release 不存在）
+             echo "${TARGET_TOKEN}" | gh auth login --with-token
+             gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes || true
           fi
           
           echo "Creating tag $TAG_NAME..."
           git tag "$TAG_NAME"
           git push origin "$TAG_NAME"
+          
+          # 7. 在目标仓库创建 GitHub Release 并上传 Assets
+          echo "Creating GitHub Release in $TARGET_REPO..."
+          echo "${TARGET_TOKEN}" | gh auth login --with-token
+          
+          gh release create "$TAG_NAME" *.apk \
+            --repo "$TARGET_REPO" \
+            --title "Release $TAG_NAME" \
+            --generate-notes
+
+          # 7. 创建 GitHub Release 并上传附件 (解决 '只有 Source Code' 的问题)
+          echo "Creating GitHub Release with Assets in target repo..."
+          export GH_TOKEN="$TARGET_TOKEN"
+          
+          # 如果 Release 已存在，先删除 (避免冲突，但保留 Git Tag 因为我们刚才已经推送到正确位置了)
+          if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME exists in target repo. Deleting to recreate..."
+            gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes
+          fi
+          
+          # 创建 Release 并上传当前目录下的所有 apk
+          # 注意：此时我们在 'target_repo' 目录，APKs 就在根目录
+          gh release create "$TAG_NAME" \
+            --repo "$TARGET_REPO" \
+            --title "Release $TAG_NAME" \
+            --notes "Auto-sync from clash_sing_app. Contains compiled APKs." \
+            *.apk
 
       - name: Create Release
         uses: ncipollo/release-action@v1
