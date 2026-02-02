@@ -124,14 +124,17 @@ jobs:
           git clone https://x-access-token:${TARGET_TOKEN}@github.com/${TARGET_REPO}.git target_repo
           cd target_repo
           
-          # 3. 清理目标仓库中旧的文件 (保留 .git 和 README.md)
-          # 注意：根据实际情况，你可能还想保留其他文件（如 LICENSE）
-          find . -maxdepth 1 -not -name '.git' -not -name 'README.md' -not -name '.' -exec rm -rf {} +
+          # 3. 初始化 Git LFS (解决大文件上传限制)
+          git lfs install
+          git lfs track "*.apk"
           
-          # 4. 复制新的构建产物
+          # 4. 清理目标仓库中旧的文件 (保留 .git, README.md, LICENSE, .gitattributes)
+          find . -maxdepth 1 -not -name '.git' -not -name 'README.md' -not -name 'LICENSE' -not -name '.gitattributes' -not -name '.' -exec rm -rf {} +
+          
+          # 5. 复制新的构建产物
           cp ../release-files/android/*.apk .
           
-          # 5. 提交更改
+          # 6. 提交更改
           git add .
           
           # 检查是否有变更需要提交
