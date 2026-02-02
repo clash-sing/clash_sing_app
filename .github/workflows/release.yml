@@ -106,12 +106,16 @@ jobs:
           ls -lh
 
       - name: Sync to External Repository (Tag & Files)
-        if: ${{ secrets.TARGET_REPO_TOKEN != '' }}
         env:
           TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
           TARGET_REPO: "clash-sing/clash_sing"
         run: |
+          if [ -z "$TARGET_TOKEN" ]; then
+            echo "TARGET_REPO_TOKEN is not set. Skipping sync step."
+            exit 0
+          fi
+
           # 1. 配置 Git 用户信息
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
