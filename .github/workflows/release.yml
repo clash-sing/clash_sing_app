@@ -146,50 +146,32 @@ jobs:
             git push origin main
           fi
           
-          # 6. 处理 Tag (强制更新或创建同名 Tag)
-          # 如果 Tag 已存在，先删除本地和远程的旧 Tag (可选，视需求而定，这里假设 Tag 是唯一的)
-          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-             echo "Tag $TAG_NAME already exists locally. Updating..."
-             git tag -d "$TAG_NAME"
-             git push origin :refs/tags/"$TAG_NAME"
-             
-             # 同时也尝试删除目标仓库已存在的同名 Release (如果存在)，以便重新创建并上传 Assets
-             # 忽略错误（如果 Release 不存在）
-             echo "${TARGET_TOKEN}" | gh auth login --with-token
-             gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes || true
-          fi
-          
-          echo "Creating tag $TAG_NAME..."
-          git tag "$TAG_NAME"
-          git push origin "$TAG_NAME"
-          
-          # 7. 在目标仓库创建 GitHub Release 并上传 Assets
-          echo "Creating GitHub Release in $TARGET_REPO..."
-          echo "${TARGET_TOKEN}" | gh auth login --with-token
-          
-          gh release create "$TAG_NAME" *.apk \
-            --repo "$TARGET_REPO" \
-            --title "Release $TAG_NAME" \
-            --generate-notes
-
-          # 7. 创建 GitHub Release 并上传附件 (解决 '只有 Source Code' 的问题)
-          echo "Creating GitHub Release with Assets in target repo..."
-          export GH_TOKEN="$TARGET_TOKEN"
-          
-          # 如果 Release 已存在，先删除 (避免冲突，但保留 Git Tag 因为我们刚才已经推送到正确位置了)
-          if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-            echo "Release $TAG_NAME exists in target repo. Deleting to recreate..."
-            gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes
-          fi
-          
-          # 创建 Release 并上传当前目录下的所有 apk
-          # 注意：此时我们在 'target_repo' 目录，APKs 就在根目录
-          gh release create "$TAG_NAME" \
-            --repo "$TARGET_REPO" \
-            --title "Release $TAG_NAME" \
-            --notes "Auto-sync from clash_sing_app. Contains compiled APKs." \
-            *.apk
-
+                    # 6. 处理 Tag 和 Release
+                    # 我们不再手动 git tag/push，而是直接使用 gh release create，它会自动创建 Tag
+                    
+                    # 如果 Release 已存在，先删除 (避免冲突)
+                    # 注意：删除 Release 会将关联的 Tag 变为轻量级 Tag，我们需要确保清理干净
+                    echo "${TARGET_TOKEN}" | gh auth login --with-token
+                    
+                    if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+                       echo "Release $TAG_NAME exists in target repo. Deleting..."
+                       gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes --cleanup-tag
+                    # 如果仅仅是 Tag 存在（没有 Release），也尝试删除它，以免 gh release create 报错
+                    elif git ls-remote --tags origin | grep -q "refs/tags/$TAG_NAME"; then
+                       echo "Tag $TAG_NAME exists in target repo (without release). Deleting..."
+                       git push origin :refs/tags/"$TAG_NAME"
+                    fi
+                    
+                    # 7. 在目标仓库创建 GitHub Release 并上传 Assets
+                    echo "Creating GitHub Release with Assets in $TARGET_REPO..."
+                    
+                    # 使用 gh release create 自动打 Tag 并发布
+                    # --target main: 确保基于我们刚刚推送到 main 的最新代码打 Tag
+                    gh release create "$TAG_NAME" *.apk \
+                      --repo "$TARGET_REPO" \
+                      --target "main" \
+                      --title "Release $TAG_NAME" \
+                      --notes "Auto-sync from clash_sing_app. Contains compiled APKs."
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
