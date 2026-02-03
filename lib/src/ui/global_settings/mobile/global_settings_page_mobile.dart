@@ -13,10 +13,42 @@ class _GlobalSettingsPageMobileState extends ConsumerState<GlobalSettingsPageMob
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context).globalSettings),
+      appBar: AppBar(title: Text(S.of(context).globalSettings)),
+      body: Column(
+        children: [
+          _buildItem(
+            item: ListTile(title: Text(S.of(context).logLevel)),
+            context: context,
+          ),
+          _buildItem(
+            item: ListTile(title: Text(S.of(context).userAgent)),
+            context: context,
+          ),
+          _buildItem(
+            item: ListTile(title: Text(S.of(context).testUrl)),
+            context: context,
+          ),
+          _buildItem(
+            item: ListTile(title: Text(S.of(context).allowLan)),
+            context: context,
+          ),
+          _buildItem(
+            item: ListTile(title: Text(S.of(context).lowMemoryMode)),
+            context: context,
+            hasDivider: false,
+          ),
+        ],
       ),
+    );
+  }
 
+  Widget _buildItem({required Widget item, required BuildContext context, bool hasDivider = true}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        item,
+        if (hasDivider) Divider(height: 1, color: Theme.of(context).dividerColor),
+      ],
     );
   }
 }
