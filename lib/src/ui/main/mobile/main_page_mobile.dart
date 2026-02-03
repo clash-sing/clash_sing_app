@@ -31,7 +31,7 @@ class _MainPageMobileState extends State<MainPageMobile> {
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
-            label: S.of(context).homePage,
+            label: S.of(context).homepage,
           ),
           NavigationDestination(
             icon: Icon(Icons.subscriptions_outlined),

@@ -22,5 +22,8 @@ class PubspecReader {
   String get repository {
     return _pubspec?['repository']?.toString() ?? '';
   }
+  String get homepage {
+    return _pubspec?['homepage']?.toString() ?? '';
+  }
 
 }

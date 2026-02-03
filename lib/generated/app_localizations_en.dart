@@ -12,7 +12,7 @@ class SEn extends S {
   String get appName => 'ClashSing';
 
   @override
-  String get homePage => 'Home';
+  String get homepage => 'Homepage';
 
   @override
   String get subscription => 'Subscription';

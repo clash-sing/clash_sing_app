@@ -104,11 +104,11 @@ abstract class S {
   /// **'ClashSing'**
   String get appName;
 
-  /// No description provided for @homePage.
+  /// No description provided for @homepage.
   ///
   /// In zh, this message translates to:
-  /// **'首页'**
-  String get homePage;
+  /// **'主页'**
+  String get homepage;
 
   /// No description provided for @subscription.
   ///
