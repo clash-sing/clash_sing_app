@@ -17,23 +17,23 @@ class _GlobalSettingsPageMobileState extends ConsumerState<GlobalSettingsPageMob
       body: Column(
         children: [
           _buildItem(
-            item: ListTile(title: Text(S.of(context).logLevel)),
+            item: ListTile(leading: Icon(Icons.info), title: Text(S.of(context).logLevel)),
             context: context,
           ),
           _buildItem(
-            item: ListTile(title: Text(S.of(context).userAgent)),
+            item: ListTile(leading: Icon(Icons.tag), title: Text(S.of(context).userAgent)),
             context: context,
           ),
           _buildItem(
-            item: ListTile(title: Text(S.of(context).testUrl)),
+            item: ListTile(leading: Icon(Icons.link), title: Text(S.of(context).testUrl)),
             context: context,
           ),
           _buildItem(
-            item: ListTile(title: Text(S.of(context).allowLan)),
+            item: ListTile(leading: Icon(Icons.lan),title: Text(S.of(context).allowLan)),
             context: context,
           ),
           _buildItem(
-            item: ListTile(title: Text(S.of(context).lowMemoryMode)),
+            item: ListTile(leading: Icon(Icons.memory),title: Text(S.of(context).lowMemoryMode)),
             context: context,
             hasDivider: false,
           ),
