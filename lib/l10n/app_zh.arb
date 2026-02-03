@@ -68,5 +68,9 @@
   },
   "cancel": "取消",
   "delete": "删除",
-  "serviceNotRunning": "服务未运行"
+  "serviceNotRunning": "服务未运行",
+  "advancedConfiguration": "进阶配置",
+  "globalSettings": "全局设置",
+  "globalRulesDefinition": "全局规则定义",
+  "singBoxOverwrite": "sing-box 覆写"
 }

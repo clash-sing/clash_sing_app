@@ -198,4 +198,16 @@ class SEn extends S {
 
   @override
   String get serviceNotRunning => 'Service not running';
+
+  @override
+  String get advancedConfiguration => '进阶配置';
+
+  @override
+  String get globalSettings => '全局设置';
+
+  @override
+  String get globalRulesDefinition => '全局规则定义';
+
+  @override
+  String get singBoxOverwrite => 'sing-box 覆写';
 }
