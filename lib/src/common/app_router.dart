@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/main.dart';
-import 'package:clash_sing_app/src/ui/edit_sub/edit_sub_page.dart';
+import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
@@ -17,7 +17,7 @@ class AppRouter {
   static const String subs = '/subs';
   static const String log = '/log';
   static const String settings = '/settings';
-  static const String editSub = '/edit_sub/:id';
+  static const String editSub = '/subscription/:id';
   static const String globalSettings = '$settings/global_settings';
   static const String singBoxOverwrite = '$settings/overwrite';
 
@@ -79,7 +79,7 @@ class AppRouter {
         path: editSub,
         builder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-          return AddSubscriptionPage(
+          return SubscriptionPage(
             profileId: id,
           );
         },
