@@ -134,7 +134,13 @@ jobs:
              fi
           fi
           
-          # 2. 创建新的 Release 并上传 APK
+          # 2. 获取源仓库当前 Tag 的 Release Notes
+          echo "Fetching release notes from source repo..."
+          # 注意：这里使用 GITHUB_TOKEN (默认已有权限) 获取源仓库信息
+          # 使用 --json body --template '{{.body}}' 提取纯文本内容
+          SOURCE_NOTES=$(gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
+          
+          # 3. 创建新的 Release 并上传 APK
           # 注意：我们直接上传当前 Runner 路径下的 APK 文件
           # --target main: 在目标仓库的 main 分支最新提交上打 Tag
           echo "Creating Release $TAG_NAME in $TARGET_REPO..."
@@ -143,7 +149,7 @@ jobs:
             --repo "$TARGET_REPO" \
             --target "main" \
             --title "Release $TAG_NAME" \
-            --notes "Auto-sync from clash_sing_app. Contains compiled APKs."
+            --notes "$SOURCE_NOTES"
 
       - name: Create Release
         uses: ncipollo/release-action@v1
