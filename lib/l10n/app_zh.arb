@@ -72,5 +72,10 @@
   "advancedConfiguration": "进阶配置",
   "globalSettings": "全局设置",
   "globalRulesDefinition": "全局规则定义",
-  "singBoxOverwrite": "sing-box 覆写"
+  "singBoxOverwrite": "sing-box 覆写",
+  "logLevel": "日志等级",
+  "userAgent": "User-Agent",
+  "testUrl": "测试 URL",
+  "allowLan": "局域网代理",
+  "lowMemoryMode": "低内存模式"
 }

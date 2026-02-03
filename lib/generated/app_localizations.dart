@@ -493,6 +493,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'sing-box 覆写'**
   String get singBoxOverwrite;
+
+  /// No description provided for @logLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'日志等级'**
+  String get logLevel;
+
+  /// No description provided for @userAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'User-Agent'**
+  String get userAgent;
+
+  /// No description provided for @testUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试 URL'**
+  String get testUrl;
+
+  /// No description provided for @allowLan.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网代理'**
+  String get allowLan;
+
+  /// No description provided for @lowMemoryMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'低内存模式'**
+  String get lowMemoryMode;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

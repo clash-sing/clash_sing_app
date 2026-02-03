@@ -210,4 +210,19 @@ class SEn extends S {
 
   @override
   String get singBoxOverwrite => 'sing-box 覆写';
+
+  @override
+  String get logLevel => '日志等级';
+
+  @override
+  String get userAgent => 'User-Agent';
+
+  @override
+  String get testUrl => '测试 URL';
+
+  @override
+  String get allowLan => '局域网代理';
+
+  @override
+  String get lowMemoryMode => '低内存模式';
 }
