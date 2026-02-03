@@ -169,12 +169,12 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             header: S.of(context).about,
             children: [
               ListTile(
-                title: Text(S.of(context).repositoryUrl),
+                title: Text(S.of(context).homepage),
                 subtitle: Text(
-                  PubspecReader().repository,
+                  PubspecReader().homepage,
                 ),
                 onTap: () {
-                  launchUrl(Uri.parse(PubspecReader().repository));
+                  launchUrl(Uri.parse(PubspecReader().homepage));
                 },
               ),
               ListTile(

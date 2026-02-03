@@ -12,7 +12,7 @@ class SZh extends S {
   String get appName => 'ClashSing';
 
   @override
-  String get homePage => '首页';
+  String get homepage => '主页';
 
   @override
   String get subscription => '订阅';
@@ -206,7 +206,7 @@ class SZhHant extends SZh {
   String get appName => 'ClashSing';
 
   @override
-  String get homePage => '首頁';
+  String get homepage => '首頁';
 
   @override
   String get subscription => '訂閱';
