@@ -9,14 +9,14 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../vm/add_subscription_vm.dart';
 
-class EditSubPageMobile extends ConsumerStatefulWidget {
+class SubscriptionPageMobile extends ConsumerStatefulWidget {
   final int? profileId;
-  const EditSubPageMobile({required this.profileId, super.key});
+  const SubscriptionPageMobile({required this.profileId, super.key});
   @override
-  ConsumerState<EditSubPageMobile> createState() => _EditSubPageMobile();
+  ConsumerState<SubscriptionPageMobile> createState() => _SubscriptionPageMobileState();
 }
 
-class _EditSubPageMobile extends ConsumerState<EditSubPageMobile> {
+class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile> {
   final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
