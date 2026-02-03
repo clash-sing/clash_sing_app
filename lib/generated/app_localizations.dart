@@ -469,6 +469,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'服务未运行'**
   String get serviceNotRunning;
+
+  /// No description provided for @advancedConfiguration.
+  ///
+  /// In zh, this message translates to:
+  /// **'进阶配置'**
+  String get advancedConfiguration;
+
+  /// No description provided for @globalSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局设置'**
+  String get globalSettings;
+
+  /// No description provided for @globalRulesDefinition.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局规则定义'**
+  String get globalRulesDefinition;
+
+  /// No description provided for @singBoxOverwrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'sing-box 覆写'**
+  String get singBoxOverwrite;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

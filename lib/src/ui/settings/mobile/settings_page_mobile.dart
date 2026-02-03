@@ -142,6 +142,28 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
           ),
           _buildGroup(
             context,
+            header: S.of(context).advancedConfiguration,
+            children: [
+              ListTile(
+                title: Text(S.of(context).globalSettings),
+                onTap: () {
+                },
+              ),
+              ListTile(
+                title: Text(S.of(context).globalRulesDefinition),
+                onTap: () {
+                },
+              ),
+              ListTile(
+                title: Text(S.of(context).singBoxOverwrite),
+                onTap: () {
+                },
+              ),
+            ],
+          ),
+
+          _buildGroup(
+            context,
             header: "sing-box",
             children: [
               ListTile(
