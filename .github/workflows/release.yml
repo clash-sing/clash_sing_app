@@ -105,45 +105,47 @@ jobs:
           echo "Renaming complete. Final file list:"
           ls -lh
 
-            - name: Sync to External Repository (Release Only)
-              env:
-                TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
-                TAG_NAME: ${{ github.ref_name }}
-                TARGET_REPO: "clash-sing/clash_sing"
-              run: |
-                if [ -z "$TARGET_TOKEN" ]; then
-                  echo "TARGET_REPO_TOKEN is not set. Skipping sync step."
-                  exit 0
-                fi
-                
-                echo "${TARGET_TOKEN}" | gh auth login --with-token
-      
-                # 1. 检查并清理目标仓库中已存在的 Tag 和 Release
-                echo "Checking for existing release/tag in $TARGET_REPO..."
-                
-                # 如果 Release 存在，删除它 (这也通常会把 Tag 变成 orphan tag，或者我们需要显式删除 Tag)
-                if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-                   echo "Release $TAG_NAME exists. Deleting..."
-                   gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes --cleanup-tag
-                else
-                   # 如果 Release 不存在但 Tag 存在，删除 Tag
-                   # 使用 API 检查 Tag 是否存在
-                   if gh api "repos/$TARGET_REPO/git/ref/tags/$TAG_NAME" >/dev/null 2>&1; then
-                     echo "Tag $TAG_NAME exists (without release). Deleting..."
-                     gh api -X DELETE "repos/$TARGET_REPO/git/refs/tags/$TAG_NAME"
-                   fi
-                fi
-                
-                # 2. 创建新的 Release 并上传 APK
-                # 注意：我们直接上传当前 Runner 路径下的 APK 文件
-                # --target main: 在目标仓库的 main 分支最新提交上打 Tag
-                echo "Creating Release $TAG_NAME in $TARGET_REPO..."
-                
-                gh release create "$TAG_NAME" release-files/android/*.apk \
-                  --repo "$TARGET_REPO" \
-                  --target "main" \
-                  --title "Release $TAG_NAME" \
-                  --notes "Auto-sync from clash_sing_app. Contains compiled APKs."      - name: Create Release
+      - name: Sync to External Repository (Release Only)
+        env:
+          TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          TARGET_REPO: "clash-sing/clash_sing"
+        run: |
+          if [ -z "$TARGET_TOKEN" ]; then
+            echo "TARGET_REPO_TOKEN is not set. Skipping sync step."
+            exit 0
+          fi
+          
+          echo "${TARGET_TOKEN}" | gh auth login --with-token
+
+          # 1. 检查并清理目标仓库中已存在的 Tag 和 Release
+          echo "Checking for existing release/tag in $TARGET_REPO..."
+          
+          # 如果 Release 存在，删除它 (这也通常会把 Tag 变成 orphan tag，或者我们需要显式删除 Tag)
+          if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+             echo "Release $TAG_NAME exists. Deleting..."
+             gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes --cleanup-tag
+          else
+             # 如果 Release 不存在但 Tag 存在，删除 Tag
+             # 使用 API 检查 Tag 是否存在
+             if gh api "repos/$TARGET_REPO/git/ref/tags/$TAG_NAME" >/dev/null 2>&1; then
+               echo "Tag $TAG_NAME exists (without release). Deleting..."
+               gh api -X DELETE "repos/$TARGET_REPO/git/refs/tags/$TAG_NAME"
+             fi
+          fi
+          
+          # 2. 创建新的 Release 并上传 APK
+          # 注意：我们直接上传当前 Runner 路径下的 APK 文件
+          # --target main: 在目标仓库的 main 分支最新提交上打 Tag
+          echo "Creating Release $TAG_NAME in $TARGET_REPO..."
+          
+          gh release create "$TAG_NAME" release-files/android/*.apk \
+            --repo "$TARGET_REPO" \
+            --target "main" \
+            --title "Release $TAG_NAME" \
+            --notes "Auto-sync from clash_sing_app. Contains compiled APKs."
+
+      - name: Create Release
         uses: ncipollo/release-action@v1
         with:
           artifacts: "release-files/android/*.apk"
