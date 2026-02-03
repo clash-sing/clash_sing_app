@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
@@ -6,6 +7,7 @@ import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPageMobile extends ConsumerStatefulWidget {
@@ -147,6 +149,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ListTile(
                 title: Text(S.of(context).globalSettings),
                 onTap: () {
+                  context.push(AppRouter.globalSettings);
                 },
               ),
               ListTile(
@@ -157,6 +160,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ListTile(
                 title: Text(S.of(context).singBoxOverwrite),
                 onTap: () {
+                  context.push(AppRouter.singBoxOverwrite);
                 },
               ),
             ],
