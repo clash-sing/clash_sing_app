@@ -1,7 +1,7 @@
 {
   "appName": "ClashSing",
   "homepage": "主页",
-  "subscription": "订阅",
+  "subscriptions": "订阅",
   "settings": "设置",
   "addSubscription": "添加订阅",
   "editSubscription": "编辑订阅",

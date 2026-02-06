@@ -15,7 +15,7 @@ class SEn extends S {
   String get homepage => 'Homepage';
 
   @override
-  String get subscription => 'Subscription';
+  String get subscriptions => 'Subscriptions';
 
   @override
   String get settings => 'Settings';

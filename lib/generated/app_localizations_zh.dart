@@ -15,7 +15,7 @@ class SZh extends S {
   String get homepage => '主页';
 
   @override
-  String get subscription => '订阅';
+  String get subscriptions => '订阅';
 
   @override
   String get settings => '设置';
@@ -239,7 +239,7 @@ class SZhHant extends SZh {
   String get homepage => '首頁';
 
   @override
-  String get subscription => '訂閱';
+  String get subscriptions => '訂閱';
 
   @override
   String get settings => '設定';
