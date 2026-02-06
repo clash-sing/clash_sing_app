@@ -41,7 +41,7 @@ final class LocaleNotifierProvider
   }
 }
 
-String _$localeNotifierHash() => r'371286edf8401d703516b37f9adfceed66b6b9ee';
+String _$localeNotifierHash() => r'8e77cf6667e7a8ba5f6359169d1be6f2d361f3d7';
 
 abstract class _$LocaleNotifier extends $Notifier<Locale?> {
   Locale? build();

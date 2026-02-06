@@ -1,0 +1,20 @@
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'outbounds_vm.g.dart';
+
+@riverpod
+class OutboundsVm extends _$OutboundsVm {
+  @override
+  OutboundsState build() {
+    final profileDetail = ref.watch(profileDetailVMProvider);
+    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ??  [];
+    return OutboundsState();
+  }
+}
+
+class OutboundsState {
+
+}
