@@ -110,11 +110,11 @@ abstract class S {
   /// **'主页'**
   String get homepage;
 
-  /// No description provided for @subscription.
+  /// No description provided for @subscriptions.
   ///
   /// In zh, this message translates to:
   /// **'订阅'**
-  String get subscription;
+  String get subscriptions;
 
   /// No description provided for @settings.
   ///
