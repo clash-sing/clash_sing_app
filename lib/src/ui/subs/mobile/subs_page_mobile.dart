@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/vm/update_subs_vm.dart';
 import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
@@ -37,6 +38,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
 
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
+      title: Text(S.of(context).subscriptions),
       actions: [
         IconButton(
           icon: const Icon(Icons.sync),
