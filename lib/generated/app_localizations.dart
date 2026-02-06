@@ -523,6 +523,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'低内存模式'**
   String get lowMemoryMode;
+
+  /// No description provided for @outbounds.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点'**
+  String get outbounds;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

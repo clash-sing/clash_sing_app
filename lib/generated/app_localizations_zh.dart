@@ -223,6 +223,9 @@ class SZh extends S {
 
   @override
   String get lowMemoryMode => '低内存模式';
+
+  @override
+  String get outbounds => '节点';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).

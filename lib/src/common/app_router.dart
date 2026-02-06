@@ -10,10 +10,12 @@ import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ui/outbounds/outbounds_page.dart';
 import 'dropdown_state_service.dart';
 
 class AppRouter {
   static const String home = '/';
+  static const String outbounds = '/outbounds';
   static const String subs = '/subs';
   static const String log = '/log';
   static const String settings = '/settings';
@@ -39,6 +41,16 @@ class AppRouter {
                 path: home,
                 builder: (BuildContext context, GoRouterState state) {
                   return const HomePage();
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: outbounds,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const OutboundsPage();
                 },
               ),
             ],
