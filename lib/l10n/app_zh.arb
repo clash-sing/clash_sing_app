@@ -77,5 +77,6 @@
   "userAgent": "User-Agent",
   "testUrl": "测试 URL",
   "allowLan": "局域网代理",
-  "lowMemoryMode": "低内存模式"
+  "lowMemoryMode": "低内存模式",
+  "outbounds": "节点"
 }

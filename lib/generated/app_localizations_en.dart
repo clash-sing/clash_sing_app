@@ -225,4 +225,7 @@ class SEn extends S {
 
   @override
   String get lowMemoryMode => '低内存模式';
+
+  @override
+  String get outbounds => '节点';
 }

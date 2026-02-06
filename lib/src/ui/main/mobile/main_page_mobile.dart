@@ -34,13 +34,18 @@ class _MainPageMobileState extends State<MainPageMobile> {
             label: S.of(context).homepage,
           ),
           NavigationDestination(
+            icon: Icon(Icons.dns_outlined),
+            selectedIcon: Icon(Icons.dns),
+            label: S.of(context).outbounds,
+          ),
+          NavigationDestination(
             icon: Icon(Icons.subscriptions_outlined),
             selectedIcon: Icon(Icons.subscriptions),
             label: S.of(context).subscription,
           ),
           NavigationDestination(
-            icon: Icon(Icons.view_list_outlined),
-            selectedIcon: Icon(Icons.view_list),
+            icon: Icon(Icons.receipt_outlined),
+            selectedIcon: Icon(Icons.receipt),
             label: S.of(context).logs,
           ),
           NavigationDestination(
