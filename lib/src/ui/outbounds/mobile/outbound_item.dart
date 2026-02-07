@@ -13,7 +13,7 @@ class OutboundItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(4.0),
       ),
       child: Padding(
-        padding: EdgeInsets.all(8.0),
+        padding: EdgeInsets.all(4.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
