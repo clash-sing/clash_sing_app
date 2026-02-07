@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 import '../vm/outbounds_vm.dart';
 
@@ -17,19 +17,13 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
   @override
   Widget build(BuildContext context) {
     final OutboundsState outboundsState = ref.watch(outboundsVmProvider);
+    // final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
+    final appColors = Theme.of(context).extension<AppColors>()!;
 
     if (outboundsState.groups.isEmpty) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text(S.of(context).outbounds),
-        ),
-        body: const Center(),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            context.push(AppRouter.editSub);
-          },
-          child: Icon(Icons.add),
-        ),
+        appBar: AppBar(title: Text(S.of(context).outbounds)),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -46,10 +40,30 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
         ),
         body: TabBarView(
           children: outboundsState.groups.map((group) {
-            return Center(child: Text(group.tag));
+            return _buildOutboundList(context, appColors, group, outboundsState.allOutbounds);
           }).toList(),
         ),
       ),
+    );
+  }
+
+  Widget _buildOutboundList(
+    BuildContext context,
+    AppColors appColors,
+    Outbound group,
+    List<Outbound> allOutbounds,
+  ) {
+    if (group.outbounds?.isNotEmpty != true) {
+      return const Center(child: Text('No Outbounds'));
+    }
+
+    return ListView.builder(
+      itemCount: group.outbounds!.length,
+      itemBuilder: (context, index) {
+        final tag = group.outbounds![index];
+        final isSelected = false;
+        return ListTile(selected: isSelected, title: Text(tag));
+      },
     );
   }
 }
