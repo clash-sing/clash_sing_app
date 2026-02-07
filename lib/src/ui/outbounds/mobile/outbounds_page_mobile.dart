@@ -14,10 +14,33 @@ class OutboundsPageMobile extends ConsumerStatefulWidget {
 class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
   @override
   Widget build(BuildContext context) {
-    final outbounds = ref.watch(outboundsVmProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context).outbounds),
+    final OutboundsState outboundsState = ref.watch(outboundsVmProvider);
+
+    if (outboundsState.groups.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(S.of(context).outbounds),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return DefaultTabController(
+      length: outboundsState.groups.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(S.of(context).outbounds),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: outboundsState.groups.map((group) => Tab(text: group.tag)).toList(),
+          ),
+        ),
+        body: TabBarView(
+          children: outboundsState.groups.map((group) {
+            return Center(child: Text(group.tag));
+          }).toList(),
+        ),
       ),
     );
   }

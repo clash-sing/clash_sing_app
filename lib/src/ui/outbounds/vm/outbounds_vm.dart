@@ -6,12 +6,47 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'outbounds_vm.g.dart';
 
+class OutboundsState {
+  final List<Outbound> groups;
+  final String? defaultGroup;
+
+  OutboundsState({
+    this.groups = const [],
+    this.defaultGroup,
+  });
+
+  OutboundsState copyWith({
+    required List<Outbound> groups,
+    String? defaultGroup,
+  }) {
+    return OutboundsState(
+      groups: groups,
+      defaultGroup: defaultGroup,
+    );
+  }
+}
+
 @riverpod
 class OutboundsVm extends _$OutboundsVm {
   @override
-  GroupState build() {
+  OutboundsState build() {
     final profileDetail = ref.watch(profileDetailVMProvider);
-    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ??  [];
-    return GroupState();
+    List<Outbound> groups =
+        profileDetail.singBox?.outbounds
+            .where(
+              (outbound) =>
+                  (outbound.type == OutboundType.selector || outbound.type == OutboundType.urltest),
+            )
+            .toList(growable: false) ??
+        [];
+    for (int i=0; i<groups.length; i++) {
+      groups[i].outbounds?.map((outbound) => ClientGroupItem);
+    }
+    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
+    return OutboundsState(
+      groups: groups,
+    );
   }
 }
+
+
