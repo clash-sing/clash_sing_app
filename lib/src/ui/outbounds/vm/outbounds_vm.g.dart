@@ -13,7 +13,7 @@ part of 'outbounds_vm.dart';
 final outboundsVmProvider = OutboundsVmProvider._();
 
 final class OutboundsVmProvider
-    extends $NotifierProvider<OutboundsVm, GroupState> {
+    extends $NotifierProvider<OutboundsVm, OutboundsState> {
   OutboundsVmProvider._()
     : super(
         from: null,
@@ -33,27 +33,27 @@ final class OutboundsVmProvider
   OutboundsVm create() => OutboundsVm();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(GroupState value) {
+  Override overrideWithValue(OutboundsState value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<GroupState>(value),
+      providerOverride: $SyncValueProvider<OutboundsState>(value),
     );
   }
 }
 
-String _$outboundsVmHash() => r'b5e7662fedec897187eea5a046d00ea9d7788124';
+String _$outboundsVmHash() => r'2546054c1484c40ff45ff3e087e3b79bd252ad3d';
 
-abstract class _$OutboundsVm extends $Notifier<GroupState> {
-  GroupState build();
+abstract class _$OutboundsVm extends $Notifier<OutboundsState> {
+  OutboundsState build();
   @$mustCallSuper
   @override
   void runBuild() {
-    final ref = this.ref as $Ref<GroupState, GroupState>;
+    final ref = this.ref as $Ref<OutboundsState, OutboundsState>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<GroupState, GroupState>,
-              GroupState,
+              AnyNotifier<OutboundsState, OutboundsState>,
+              OutboundsState,
               Object?,
               Object?
             >;
