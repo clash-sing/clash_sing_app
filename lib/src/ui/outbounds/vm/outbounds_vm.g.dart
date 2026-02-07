@@ -41,7 +41,7 @@ final class OutboundsVmProvider
   }
 }
 
-String _$outboundsVmHash() => r'aa036bc919ca6ab3c21e12bca102869249237aa8';
+String _$outboundsVmHash() => r'520cd36c713636244f51c105825f5da3d59b1213';
 
 abstract class _$OutboundsVm extends $Notifier<OutboundsState> {
   OutboundsState build();
