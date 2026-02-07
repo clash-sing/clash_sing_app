@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/utils/latency_color_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -23,12 +26,29 @@ class OutboundItem extends StatelessWidget {
                 Text(outbound.type, style: TextStyle(fontSize: 12)),
                 Expanded(child: Container()),
                 clientGroupItem != null
-                    ? Text(clientGroupItem!.urlTestDelay.toString(), style: TextStyle(fontSize: 12))
+                    ? _buildTestDelay(context, clientGroupItem!)
                     : Container(),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTestDelay(BuildContext context, ClientGroupItem item) {
+    final appColors = Theme.of(context).extension<AppColors>()!;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 4 * 12.0),
+      decoration: BoxDecoration(
+        color: LatencyColorUtil.getColor(item.urlTestDelay, appColors),
+        shape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(4.0),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        item.urlTestDelay == 0 ? '  ${S.of(context).testing}  ': '${item.urlTestDelay}',
+        style: TextStyle(fontSize: 12, color: Colors.white),
       ),
     );
   }
