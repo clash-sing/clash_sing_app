@@ -18,7 +18,6 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
   @override
   Widget build(BuildContext context) {
     final OutboundsState outboundsState = ref.watch(outboundsVmProvider);
-    // final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
     final appColors = Theme.of(context).extension<AppColors>()!;
 
     if (outboundsState.groups.isEmpty) {
@@ -66,7 +65,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
         final tag = group.outbounds![index];
         final outbound = allOutbounds.firstWhere((outbound) => outbound.tag == tag);
         final clientGroupItem = clientGroup?.items?.where((clientGroupItem) => clientGroupItem.tag == tag).firstOrNull;
-        return OutboundItem(outbound: outbound, clientGroupItem: clientGroupItem);
+        return OutboundItem(outbound: outbound, clientGroupItem: clientGroupItem, isSelected: clientGroup?.selected == tag,);
       },
     );
   }
