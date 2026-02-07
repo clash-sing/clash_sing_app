@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 import '../vm/outbounds_vm.dart';
+import 'outbound_item.dart';
 
 class OutboundsPageMobile extends ConsumerStatefulWidget {
   const OutboundsPageMobile({super.key});
@@ -61,8 +62,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
       itemCount: group.outbounds!.length,
       itemBuilder: (context, index) {
         final tag = group.outbounds![index];
-        final isSelected = false;
-        return ListTile(selected: isSelected, title: Text(tag));
+        return OutboundItem(outbound: allOutbounds.firstWhere((outbound) => outbound.tag == tag));
       },
     );
   }

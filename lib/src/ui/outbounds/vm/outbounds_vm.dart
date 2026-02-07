@@ -48,6 +48,7 @@ class OutboundsVm extends _$OutboundsVm {
     final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
     return OutboundsState(
       groups: groups,
+      allOutbounds: profileDetail.singBox?.outbounds ?? [],
     );
   }
 }

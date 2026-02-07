@@ -8,12 +8,21 @@ class OutboundItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(outbound.tag),
-        Text(outbound.type),
-      ],
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4.0),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(8.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(outbound.tag, style: TextStyle(fontSize: 12),),
+            Text(outbound.type, style: TextStyle(fontSize: 12),),
+          ],
+        ),
+      ),
     );
   }
 }
