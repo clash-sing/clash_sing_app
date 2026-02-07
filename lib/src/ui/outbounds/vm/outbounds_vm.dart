@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -8,19 +7,23 @@ part 'outbounds_vm.g.dart';
 
 class OutboundsState {
   final List<Outbound> groups;
+  final List<Outbound> allOutbounds;
   final String? defaultGroup;
 
   OutboundsState({
     this.groups = const [],
+    this.allOutbounds = const [],
     this.defaultGroup,
   });
 
   OutboundsState copyWith({
     required List<Outbound> groups,
+    required List<Outbound> allOutbounds,
     String? defaultGroup,
   }) {
     return OutboundsState(
       groups: groups,
+      allOutbounds: allOutbounds,
       defaultGroup: defaultGroup,
     );
   }
