@@ -8,22 +8,26 @@ part 'outbounds_vm.g.dart';
 class OutboundsState {
   final List<Outbound> groups;
   final List<Outbound> allOutbounds;
+  final List<ClientGroup> clientGroups;
   final String? defaultGroup;
 
   OutboundsState({
     this.groups = const [],
     this.allOutbounds = const [],
+    this.clientGroups = const [],
     this.defaultGroup,
   });
 
   OutboundsState copyWith({
     required List<Outbound> groups,
     required List<Outbound> allOutbounds,
+    required List<ClientGroup> clientGroups,
     String? defaultGroup,
   }) {
     return OutboundsState(
       groups: groups,
       allOutbounds: allOutbounds,
+      clientGroups: clientGroups,
       defaultGroup: defaultGroup,
     );
   }
@@ -42,13 +46,11 @@ class OutboundsVm extends _$OutboundsVm {
             )
             .toList(growable: false) ??
         [];
-    for (int i=0; i<groups.length; i++) {
-      groups[i].outbounds?.map((outbound) => ClientGroupItem);
-    }
-    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
+    final List<ClientGroup> clientGroups = ref.watch(groupStreamProvider).value ?? [];
     return OutboundsState(
       groups: groups,
       allOutbounds: profileDetail.singBox?.outbounds ?? [],
+      clientGroups: clientGroups,
     );
   }
 }
