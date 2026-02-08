@@ -45,7 +45,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
               context,
               group,
               clientGroup,
-              outboundsState.allOutbounds,
+              outboundsState,
             );
           }).toList(),
         ),
@@ -57,7 +57,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
     BuildContext context,
     Outbound group,
     ClientGroup? clientGroup,
-    List<Outbound> allOutbounds,
+    OutboundsState outboundsState,
   ) {
     if (group.outbounds?.isNotEmpty != true) {
       return const Center(child: Text('No Outbounds'));
@@ -67,14 +67,16 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
       itemCount: group.outbounds!.length,
       itemBuilder: (context, index) {
         final tag = group.outbounds![index];
-        final outbound = allOutbounds.firstWhere((outbound) => outbound.tag == tag);
+        final outbound = outboundsState.allOutbounds.firstWhere((outbound) => outbound.tag == tag);
         final clientGroupItem = clientGroup?.items
             ?.where((clientGroupItem) => clientGroupItem.tag == tag)
             .firstOrNull;
+        final relatedGroup = outboundsState.clientGroups.where((clientGroup) => clientGroup.tag == tag).firstOrNull;
         return OutboundItem(
           outbound: outbound,
           clientGroup: clientGroup,
           clientGroupItem: clientGroupItem,
+          relatedOutbound: relatedGroup?.selected,
           isSelected: clientGroup?.selected == tag,
         );
       },
