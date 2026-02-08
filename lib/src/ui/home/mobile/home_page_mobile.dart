@@ -108,6 +108,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
             children: [
               CurrentProfile(),
               _buildConnectedView(),
+              SizedBox(height: 64,),
             ],
           ),
         )
@@ -183,9 +184,6 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           padding: const EdgeInsets.all(8.0),
           child: NetworkSpeedChart(),
         ),
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: 32.0),
-        )
       ],
     );
   }
