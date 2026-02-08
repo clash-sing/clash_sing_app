@@ -14,11 +14,19 @@ class OutboundsPageMobile extends ConsumerStatefulWidget {
   ConsumerState<OutboundsPageMobile> createState() => _OutboundsPageMobileState();
 }
 
-class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
+class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with SingleTickerProviderStateMixin {
+  TabController? _tabController;
+  int _currentIndex = 0;
+
+  @override
+  void dispose() {
+    _tabController?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final OutboundsState outboundsState = ref.watch(outboundsVmProvider);
-    // final appColors = Theme.of(context).extension<AppColors>()!;
     if (outboundsState.groups.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(S.of(context).outbounds)),
@@ -26,18 +34,34 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
       );
     }
 
+    if (outboundsState.groups.isNotEmpty) {
+      if (_tabController == null || _tabController!.length != outboundsState.groups.length) {
+        _tabController?.dispose();
+        _tabController = TabController(length: outboundsState.groups.length, vsync: this);
+        _tabController!.addListener(() {
+          if (!_tabController!.indexIsChanging) {
+            // 记录 tab 索引
+            _currentIndex = _tabController!.index;
+          }
+        });
+      }
+    }
+
+
     return DefaultTabController(
       length: outboundsState.groups.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(S.of(context).outbounds),
           bottom: TabBar(
+            controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: outboundsState.groups.map((group) => Tab(text: group.tag)).toList(),
           ),
         ),
         body: TabBarView(
+          controller: _tabController,
           children: outboundsState.groups.map((group) {
             final clientGroup = outboundsState.clientGroups
                 .where((clientGroup) => clientGroup.tag == group.tag)
@@ -52,7 +76,8 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
         ),
         floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
           onPressed: () {
-            ref.read(groupVMProvider.notifier).testGroup(outboundsState.groups.first.tag);
+            final tag = outboundsState.groups[_currentIndex].tag;
+            ref.read(groupVMProvider.notifier).testGroup(tag);
           },
           child: Icon(Icons.speed,),
         ),
