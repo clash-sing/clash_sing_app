@@ -16,7 +16,6 @@ class OutboundsPageMobile extends ConsumerStatefulWidget {
 
 class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with SingleTickerProviderStateMixin {
   TabController? _tabController;
-  int _currentIndex = 0;
 
   @override
   void dispose() {
@@ -34,53 +33,41 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
       );
     }
 
-    if (outboundsState.groups.isNotEmpty) {
-      if (_tabController == null || _tabController!.length != outboundsState.groups.length) {
-        _tabController?.dispose();
-        _tabController = TabController(length: outboundsState.groups.length, vsync: this);
-        _tabController!.addListener(() {
-          if (!_tabController!.indexIsChanging) {
-            // 记录 tab 索引
-            _currentIndex = _tabController!.index;
-          }
-        });
-      }
+    if (_tabController == null || _tabController!.length != outboundsState.groups.length) {
+      _tabController?.dispose();
+      _tabController = TabController(length: outboundsState.groups.length, vsync: this);
     }
-
-
-    return DefaultTabController(
-      length: outboundsState.groups.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(S.of(context).outbounds),
-          bottom: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: outboundsState.groups.map((group) => Tab(text: group.tag)).toList(),
-          ),
-        ),
-        body: TabBarView(
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(S.of(context).outbounds),
+        bottom: TabBar(
           controller: _tabController,
-          children: outboundsState.groups.map((group) {
-            final clientGroup = outboundsState.clientGroups
-                .where((clientGroup) => clientGroup.tag == group.tag)
-                .firstOrNull;
-            return _buildOutboundList(
-              context,
-              group,
-              clientGroup,
-              outboundsState,
-            );
-          }).toList(),
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: outboundsState.groups.map((group) => Tab(text: group.tag)).toList(),
         ),
-        floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
-          onPressed: () {
-            final tag = outboundsState.groups[_currentIndex].tag;
-            ref.read(groupVMProvider.notifier).testGroup(tag);
-          },
-          child: Icon(Icons.speed,),
-        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: outboundsState.groups.map((group) {
+          final clientGroup = outboundsState.clientGroups
+              .where((clientGroup) => clientGroup.tag == group.tag)
+              .firstOrNull;
+          return _buildOutboundList(
+            context,
+            group,
+            clientGroup,
+            outboundsState,
+          );
+        }).toList(),
+      ),
+      floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
+        onPressed: () {
+          final tabIndex = _tabController?.index ?? 0;
+          final tag = outboundsState.groups[tabIndex].tag;
+          ref.read(groupVMProvider.notifier).testGroup(tag);
+        },
+        child: const Icon(Icons.speed,),
       ),
     );
   }
@@ -97,7 +84,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
 
     return ListView.builder(
       itemCount: group.outbounds!.length,
-      padding: EdgeInsets.only(bottom: 72),
+      padding: const EdgeInsets.only(bottom: 72),
       itemBuilder: (context, index) {
         final tag = group.outbounds![index];
         final outbound = outboundsState.allOutbounds.firstWhere((outbound) => outbound.tag == tag);
