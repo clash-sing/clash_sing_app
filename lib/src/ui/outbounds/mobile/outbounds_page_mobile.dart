@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -18,8 +17,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
   @override
   Widget build(BuildContext context) {
     final OutboundsState outboundsState = ref.watch(outboundsVmProvider);
-    final appColors = Theme.of(context).extension<AppColors>()!;
-
+    // final appColors = Theme.of(context).extension<AppColors>()!;
     if (outboundsState.groups.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(S.of(context).outbounds)),
@@ -45,7 +43,6 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
                 .firstOrNull;
             return _buildOutboundList(
               context,
-              appColors,
               group,
               clientGroup,
               outboundsState.allOutbounds,
@@ -58,7 +55,6 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
 
   Widget _buildOutboundList(
     BuildContext context,
-    AppColors appColors,
     Outbound group,
     ClientGroup? clientGroup,
     List<Outbound> allOutbounds,
