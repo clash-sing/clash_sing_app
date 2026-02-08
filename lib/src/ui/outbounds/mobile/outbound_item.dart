@@ -11,21 +11,37 @@ class OutboundItem extends ConsumerWidget {
   final Outbound outbound;
   final ClientGroup? clientGroup;
   final ClientGroupItem? clientGroupItem;
+  final String? relatedOutbound;
   final bool isSelected;
 
-  const OutboundItem({required this.outbound, this.clientGroup, this.clientGroupItem, this.isSelected = false, super.key});
+  const OutboundItem({
+    required this.outbound,
+    this.clientGroup,
+    this.clientGroupItem,
+    this.relatedOutbound,
+    this.isSelected = false,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    String outboundTag = outbound.tag;
+    if (relatedOutbound?.isNotEmpty == true) {
+      outboundTag = '$outboundTag ($relatedOutbound)';
+    }
     return InkWell(
-      onTap: clientGroup?.selectable == false ? null : () {
-        if (clientGroup == null) {
-          // 服务未运行
-          SnackBarUtil.show(S.of(context).serviceNotRunning);
-        } else if (!isSelected) {
-          ref.read(groupVMProvider.notifier).selectOutbound(clientGroup!.tag, clientGroupItem!.tag);
-        }
-      },
+      onTap: clientGroup?.selectable == false
+          ? null
+          : () {
+              if (clientGroup == null) {
+                // 服务未运行
+                SnackBarUtil.show(S.of(context).serviceNotRunning);
+              } else if (!isSelected) {
+                ref
+                    .read(groupVMProvider.notifier)
+                    .selectOutbound(clientGroup!.tag, clientGroupItem!.tag);
+              }
+            },
       child: Card(
         color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
@@ -35,7 +51,7 @@ class OutboundItem extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(outbound.tag, style: TextStyle(fontSize: 12)),
+              Text(outboundTag, style: TextStyle(fontSize: 12,), maxLines: 1, overflow: TextOverflow.ellipsis,),
               Row(
                 children: [
                   Text(outbound.type, style: TextStyle(fontSize: 12)),
@@ -63,7 +79,7 @@ class OutboundItem extends ConsumerWidget {
       ),
       alignment: Alignment.center,
       child: Text(
-        item.urlTestDelay == 0 ? ' ${S.of(context).testing} ': '${item.urlTestDelay}',
+        item.urlTestDelay == 0 ? ' ${S.of(context).testing} ' : '${item.urlTestDelay}',
         style: TextStyle(fontSize: 12, color: Colors.white),
       ),
     );
