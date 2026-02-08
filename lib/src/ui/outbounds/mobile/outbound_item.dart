@@ -51,7 +51,15 @@ class OutboundItem extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(outboundTag, style: TextStyle(fontSize: 12,), maxLines: 1, overflow: TextOverflow.ellipsis,),
+              Text(
+                outboundTag,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: clientGroup?.selectable == true ? null : Theme.of(context).disabledColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               Row(
                 children: [
                   Text(outbound.type, style: TextStyle(fontSize: 12)),
