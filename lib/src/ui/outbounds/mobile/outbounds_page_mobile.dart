@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -48,6 +49,12 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
               outboundsState,
             );
           }).toList(),
+        ),
+        floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
+          onPressed: () {
+            ref.read(groupVMProvider.notifier).testGroup(outboundsState.groups.first.tag);
+          },
+          child: Icon(Icons.speed,),
         ),
       ),
     );
