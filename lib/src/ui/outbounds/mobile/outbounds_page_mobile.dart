@@ -40,8 +40,16 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
         ),
         body: TabBarView(
           children: outboundsState.groups.map((group) {
-            final clientGroup = outboundsState.clientGroups.where((clientGroup) => clientGroup.tag == group.tag).firstOrNull;
-            return _buildOutboundList(context, appColors, group, clientGroup, outboundsState.allOutbounds);
+            final clientGroup = outboundsState.clientGroups
+                .where((clientGroup) => clientGroup.tag == group.tag)
+                .firstOrNull;
+            return _buildOutboundList(
+              context,
+              appColors,
+              group,
+              clientGroup,
+              outboundsState.allOutbounds,
+            );
           }).toList(),
         ),
       ),
@@ -64,8 +72,15 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
       itemBuilder: (context, index) {
         final tag = group.outbounds![index];
         final outbound = allOutbounds.firstWhere((outbound) => outbound.tag == tag);
-        final clientGroupItem = clientGroup?.items?.where((clientGroupItem) => clientGroupItem.tag == tag).firstOrNull;
-        return OutboundItem(outbound: outbound, clientGroupItem: clientGroupItem, isSelected: clientGroup?.selected == tag,);
+        final clientGroupItem = clientGroup?.items
+            ?.where((clientGroupItem) => clientGroupItem.tag == tag)
+            .firstOrNull;
+        return OutboundItem(
+          outbound: outbound,
+          clientGroup: clientGroup,
+          clientGroupItem: clientGroupItem,
+          isSelected: clientGroup?.selected == tag,
+        );
       },
     );
   }
