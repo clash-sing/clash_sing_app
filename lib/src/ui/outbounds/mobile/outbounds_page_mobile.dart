@@ -72,6 +72,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> {
 
     return ListView.builder(
       itemCount: group.outbounds!.length,
+      padding: EdgeInsets.only(bottom: 72),
       itemBuilder: (context, index) {
         final tag = group.outbounds![index];
         final outbound = outboundsState.allOutbounds.firstWhere((outbound) => outbound.tag == tag);
