@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/ui/custom_rules/custom_rules_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
@@ -17,6 +18,8 @@ class AppRouter {
   static const String home = '/';
   static const String outbounds = '/outbounds';
   static const String subs = '/subs';
+  static const String customRules = '/custom_rules';
+
   static const String log = '/log';
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
@@ -68,6 +71,17 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: customRules,
+                builder: (BuildContext context, GoRouterState state) {
+                  return const CustomRulesPage();
+                },
+              ),
+            ],
+          ),
+/*
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: log,
                 builder: (BuildContext context, GoRouterState state) {
                   return const LogPage();
@@ -75,6 +89,7 @@ class AppRouter {
               ),
             ],
           ),
+*/
           StatefulShellBranch(
             routes: [
               GoRoute(

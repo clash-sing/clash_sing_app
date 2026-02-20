@@ -38,13 +38,13 @@ class ClashModeSwitch extends ConsumerWidget {
     }
     Widget getLabel(String mode) {
       if (mode.toLowerCase() == ClashMode.rule.toLowerCase()) {
-        return Text(S.of(context).clashModeRule);
+        return Text(S.of(context).rule);
       } else if (mode.toLowerCase() == ClashMode.global) {
-        return Text(S.of(context).clashModeGlobal);
+        return Text(S.of(context).global);
       } else if (mode.toLowerCase() == ClashMode.direct) {
-        return Text(S.of(context).clashModeDirect);
+        return Text(S.of(context).direct);
       } else if (mode.toLowerCase() == ClashMode.block) {
-        return Text(S.of(context).clashModeBlock);
+        return Text(S.of(context).block);
       } else {
         return Text(mode);
       }

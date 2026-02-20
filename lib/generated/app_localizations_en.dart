@@ -90,16 +90,16 @@ class SEn extends S {
   String get ok => 'OK';
 
   @override
-  String get clashModeRule => 'Rule';
+  String get rule => '规则';
 
   @override
-  String get clashModeDirect => 'Direct';
+  String get direct => '直连';
 
   @override
-  String get clashModeGlobal => 'Global';
+  String get global => '全局';
 
   @override
-  String get clashModeBlock => 'Block';
+  String get block => '阻断';
 
   @override
   String get speed => 'Speed';
@@ -228,4 +228,7 @@ class SEn extends S {
 
   @override
   String get outbounds => '节点';
+
+  @override
+  String get customRules => '自定义规则';
 }
