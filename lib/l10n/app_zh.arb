@@ -25,10 +25,10 @@
   "deniedNotificationPermissionTip": "为确保代理服务正常运行，我们需要您的通知权限。",
   "permanentlyDeniedNotificationPermissionTip": "通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。",
   "ok": "确定",
-  "clashModeRule": "规则",
-  "clashModeDirect": "直连",
-  "clashModeGlobal": "全局",
-  "clashModeBlock": "阻断",
+  "rule": "规则",
+  "direct": "直连",
+  "global": "全局",
+  "block": "阻断",
   "speed": "速率",
   "download": "下载",
   "upload": "上传",
@@ -78,5 +78,6 @@
   "testUrl": "测试 URL",
   "allowLan": "局域网代理",
   "lowMemoryMode": "低内存模式",
-  "outbounds": "节点"
+  "outbounds": "节点",
+  "customRules": "自定义规则"
 }

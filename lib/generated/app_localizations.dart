@@ -254,29 +254,29 @@ abstract class S {
   /// **'确定'**
   String get ok;
 
-  /// No description provided for @clashModeRule.
+  /// No description provided for @rule.
   ///
   /// In zh, this message translates to:
   /// **'规则'**
-  String get clashModeRule;
+  String get rule;
 
-  /// No description provided for @clashModeDirect.
+  /// No description provided for @direct.
   ///
   /// In zh, this message translates to:
   /// **'直连'**
-  String get clashModeDirect;
+  String get direct;
 
-  /// No description provided for @clashModeGlobal.
+  /// No description provided for @global.
   ///
   /// In zh, this message translates to:
   /// **'全局'**
-  String get clashModeGlobal;
+  String get global;
 
-  /// No description provided for @clashModeBlock.
+  /// No description provided for @block.
   ///
   /// In zh, this message translates to:
   /// **'阻断'**
-  String get clashModeBlock;
+  String get block;
 
   /// No description provided for @speed.
   ///
@@ -529,6 +529,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'节点'**
   String get outbounds;
+
+  /// No description provided for @customRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义规则'**
+  String get customRules;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

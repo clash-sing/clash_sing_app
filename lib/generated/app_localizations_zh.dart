@@ -88,16 +88,16 @@ class SZh extends S {
   String get ok => '确定';
 
   @override
-  String get clashModeRule => '规则';
+  String get rule => '规则';
 
   @override
-  String get clashModeDirect => '直连';
+  String get direct => '直连';
 
   @override
-  String get clashModeGlobal => '全局';
+  String get global => '全局';
 
   @override
-  String get clashModeBlock => '阻断';
+  String get block => '阻断';
 
   @override
   String get speed => '速率';
@@ -226,6 +226,9 @@ class SZh extends S {
 
   @override
   String get outbounds => '节点';
+
+  @override
+  String get customRules => '自定义规则';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -310,18 +313,6 @@ class SZhHant extends SZh {
 
   @override
   String get ok => '確定';
-
-  @override
-  String get clashModeRule => '規則';
-
-  @override
-  String get clashModeDirect => '直連';
-
-  @override
-  String get clashModeGlobal => '全域';
-
-  @override
-  String get clashModeBlock => '阻擋';
 
   @override
   String get speed => '速率';

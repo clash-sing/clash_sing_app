@@ -46,7 +46,7 @@ class _MainPageMobileState extends State<MainPageMobile> {
           NavigationDestination(
             icon: Icon(Icons.receipt_outlined),
             selectedIcon: Icon(Icons.receipt),
-            label: S.of(context).logs,
+            label: S.of(context).rule,
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
