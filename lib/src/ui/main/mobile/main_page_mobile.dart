@@ -44,8 +44,8 @@ class _MainPageMobileState extends State<MainPageMobile> {
             label: S.of(context).subscriptions,
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_outlined),
-            selectedIcon: Icon(Icons.receipt),
+            icon: Icon(Icons.rule_folder_outlined),
+            selectedIcon: Icon(Icons.rule_folder),
             label: S.of(context).rule,
           ),
           NavigationDestination(
