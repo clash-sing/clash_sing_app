@@ -228,7 +228,7 @@ class SZh extends S {
   String get outbounds => '节点';
 
   @override
-  String get customRules => '自定义规则';
+  String get appendedRules => '附加规则';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).

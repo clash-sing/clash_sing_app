@@ -14,7 +14,7 @@ class _CustomRulesPageMobileState extends ConsumerState<CustomRulesPageMobile> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(S.of(context).customRules),
+        title: Text(S.of(context).appendedRules),
       ),
       body: SingleChildScrollView(
         child: Text("Custom Rules"),
