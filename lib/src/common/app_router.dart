@@ -1,9 +1,8 @@
 import 'package:clash_sing_app/main.dart';
-import 'package:clash_sing_app/src/ui/custom_rules/custom_rules_page.dart';
+import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
-import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:clash_sing_app/src/ui/overwrite/overwrite_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
@@ -18,7 +17,7 @@ class AppRouter {
   static const String home = '/';
   static const String outbounds = '/outbounds';
   static const String subs = '/subs';
-  static const String customRules = '/custom_rules';
+  static const String appendRules = '/append_rules';
 
   static const String log = '/log';
   static const String settings = '/settings';
@@ -71,9 +70,9 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: customRules,
+                path: appendRules,
                 builder: (BuildContext context, GoRouterState state) {
-                  return const CustomRulesPage();
+                  return const AppendRulesPage();
                 },
               ),
             ],

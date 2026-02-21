@@ -46,7 +46,7 @@ class _MainPageMobileState extends State<MainPageMobile> {
           NavigationDestination(
             icon: Icon(Icons.rule_folder_outlined),
             selectedIcon: Icon(Icons.rule_folder),
-            label: S.of(context).rule,
+            label: S.of(context).appendRules,
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

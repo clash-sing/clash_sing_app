@@ -530,11 +530,11 @@ abstract class S {
   /// **'节点'**
   String get outbounds;
 
-  /// No description provided for @appendedRules.
+  /// No description provided for @appendRules.
   ///
   /// In zh, this message translates to:
   /// **'附加规则'**
-  String get appendedRules;
+  String get appendRules;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

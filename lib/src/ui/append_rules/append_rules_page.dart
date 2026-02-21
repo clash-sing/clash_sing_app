@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/responsive_layout.dart';
-import 'mobile/custom_rules_page_mobile.dart';
+import 'mobile/append_rules_page_mobile.dart';
 
-class CustomRulesPage extends StatelessWidget {
-  const CustomRulesPage({super.key});
+class AppendRulesPage extends StatelessWidget {
+  const AppendRulesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayout(
-      mobileUI: CustomRulesPageMobile(),
+      mobileUI: AppendRulesPageMobile(),
       desktopUI: null,
     );
   }

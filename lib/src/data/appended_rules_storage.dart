@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:mmkv/mmkv.dart';
 
