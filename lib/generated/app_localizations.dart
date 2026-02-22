@@ -535,6 +535,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'附加规则'**
   String get appendRules;
+
+  /// No description provided for @addRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加规则'**
+  String get addRule;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

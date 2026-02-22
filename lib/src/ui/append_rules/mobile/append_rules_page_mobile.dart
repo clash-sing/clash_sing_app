@@ -21,7 +21,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         actions: [
           IconButton(
             icon: Icon(Icons.add),
-            onPressed: () => _showCancelDialog(context),
+            onPressed: () => _showAddRule(context),
           ),
         ],
       ),
@@ -33,12 +33,12 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
 
 
   /// 可取消的对弹窗
-  Future<bool?> _showCancelDialog(BuildContext context) async {
+  Future<bool?> _showAddRule(BuildContext context) async {
     return showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text('添加规则'),
+          title: Text(S.of(context).addRule),
           content: _buildDialogContent(context),
         );
       },
@@ -79,11 +79,6 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         TextField(
           decoration: InputDecoration(
             labelText: '规则名称',
-          ),
-        ),
-        TextField(
-          decoration: InputDecoration(
-            labelText: '规则内容',
           ),
         ),
       ],
