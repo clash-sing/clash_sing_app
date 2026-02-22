@@ -1,0 +1,48 @@
+import 'package:clash_sing_app/src/common/rule_definition.dart';
+import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'add_rule_vm.g.dart';
+
+class AddRuleState {
+  final AppendRuleTarget? target;
+  final RuleInputConfig? inputConfig;
+  final String? ruleValue;
+  const AddRuleState({
+    this.target,
+    this.inputConfig,
+    this.ruleValue,
+  });
+  AddRuleState copyWith({
+    AppendRuleTarget? target,
+    RuleInputConfig? inputConfig,
+    String? ruleValue,
+  }) {
+    return AddRuleState(
+      target: target ?? this.target,
+      inputConfig: inputConfig ?? this.inputConfig,
+      ruleValue: ruleValue ?? this.ruleValue,
+    );
+  }
+}
+
+@riverpod
+class AddRuleVm extends _$AddRuleVm {
+  @override
+  AddRuleState build() {
+    return AddRuleState(
+      target: AppendRuleTarget.direct,
+      inputConfig: RuleRegistry.rules[RuleRegistry.domain],
+    );
+  }
+
+  void updateTarget(AppendRuleTarget target) {
+    state = state.copyWith(target: target);
+  }
+  void updateInputConfig(RuleInputConfig inputConfig) {
+    state = state.copyWith(inputConfig: inputConfig);
+  }
+  void updateRuleValue(String ruleValue) {
+    state = state.copyWith(ruleValue: ruleValue);
+  }
+}
