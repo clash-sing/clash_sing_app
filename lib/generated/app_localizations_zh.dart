@@ -229,6 +229,9 @@ class SZh extends S {
 
   @override
   String get appendRules => '附加规则';
+
+  @override
+  String get addRule => '添加规则';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
