@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'add_rule_vm.g.dart';
@@ -28,6 +29,8 @@ class AddRuleState {
 
 @riverpod
 class AddRuleVm extends _$AddRuleVm {
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
   @override
   AddRuleState build() {
     return AddRuleState(
@@ -44,5 +47,21 @@ class AddRuleVm extends _$AddRuleVm {
   }
   void updateRuleValue(String ruleValue) {
     state = state.copyWith(ruleValue: ruleValue);
+  }
+
+  String? validateRuleValue(String? value) {
+    if (value == null || value.isEmpty) {
+      return '请输入规则';
+    }
+    return null;
+  }
+
+  bool submit() {
+    if (formKey.currentState?.validate() == true) {
+      formKey.currentState!.save();
+      debugPrint('提交规则：${state.ruleValue}');
+      return true;
+    }
+    return false;
   }
 }
