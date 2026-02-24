@@ -42,8 +42,7 @@ class RuleRegistry {
       type: RuleInputType.number,
       placeholder: "8080",
       description: "The destination port to match against",
-      regex: r'^([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$',
-    ),
+      regex: r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',    ),
     destPortRange: RuleInputConfig(
       id: destPortRange,
       label: "Destination Port Range",

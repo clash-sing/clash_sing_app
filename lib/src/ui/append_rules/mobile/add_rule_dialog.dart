@@ -12,6 +12,7 @@ class AddRuleDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(addRuleVmProvider.notifier);
     final ruleState = ref.watch(addRuleVmProvider);
     final items = RuleRegistry.rules.entries.map(
           (entry) {
@@ -24,34 +25,64 @@ class AddRuleDialog extends ConsumerWidget {
 
     return AlertDialog(
       title: Text(S.of(context).addRule),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DropdownButton<AppendRuleTarget>(
-            value: ruleState.target,
-            items: AppendRuleTarget.values.map((element) => DropdownMenuItem<AppendRuleTarget>(
-              value:  element,
-              child: Text(element.name),
-            )).toList(),
-            onChanged: (value) {
-              ref.read(addRuleVmProvider.notifier).updateTarget(value!);
-            },
-          ),
-          DropdownButton<RuleInputConfig>(
-            value: ruleState.inputConfig,
-            items: items,
-            onChanged: (value) {
-              ref.read(addRuleVmProvider.notifier).updateInputConfig(value!);
-            },
-          ),
-          TextField(
-            decoration: InputDecoration(
-              labelText: '规则名称',
+      content: Form(
+        key: vm.formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<AppendRuleTarget>(
+
+              initialValue: ruleState.target,
+              items: AppendRuleTarget.values.map((element) => DropdownMenuItem<AppendRuleTarget>(
+                value:  element,
+                child: Text(element.name),
+              )).toList(),
+              onChanged: (value) {
+                vm.updateTarget(value!);
+              },
             ),
-          ),
-        ],
+
+            DropdownButtonFormField<RuleInputConfig>(
+              initialValue: ruleState.inputConfig,
+              items: items,
+              onChanged: (RuleInputConfig? value) {
+                vm.updateInputConfig(value!);
+              },
+            ),
+            TextFormField(
+              decoration: InputDecoration(
+                helperText: ruleState.inputConfig?.description,
+                hintText: ruleState.inputConfig?.defaultValue,
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return '请输入规则';
+                }
+                return null;
+              },
+              onSaved: (value)  {
+                vm.updateRuleValue(value!);
+              },
+            ),
+          ],
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+          child: Text(S.of(context).cancel),
+        ),
+        TextButton(
+          onPressed: () {
+            vm.submit();
+            // Navigator.of(context).pop();
+          },
+          child: Text(S.of(context).ok),
+        ),
+      ],
     );
   }
 }
