@@ -6,12 +6,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'add_rule_vm.g.dart';
 
 class AddRuleState {
-  final AppendRuleTarget? target;
-  final RuleConfig? inputConfig;
+  final AppendRuleTarget target;
+  final RuleConfig inputConfig;
   final String? ruleValue;
   const AddRuleState({
-    this.target,
-    this.inputConfig,
+    required this.target,
+    required this.inputConfig,
     this.ruleValue,
   });
   AddRuleState copyWith({
@@ -35,7 +35,7 @@ class AddRuleVm extends _$AddRuleVm {
   AddRuleState build() {
     return AddRuleState(
       target: AppendRuleTarget.direct,
-      inputConfig: RuleRegistry.rules[RuleRegistry.domain],
+      inputConfig: RuleRegistry.rules[RuleRegistry.domain]!,
     );
   }
 
@@ -52,6 +52,11 @@ class AddRuleVm extends _$AddRuleVm {
   String? validateRuleValue(String? value) {
     if (value == null || value.isEmpty) {
       return '请输入规则';
+    }
+    if (state.inputConfig.regex !=  null) {
+      if (!RegExp(state.inputConfig.regex!).hasMatch(value)) {
+        return '规则格式错误';
+      }
     }
     return null;
   }
