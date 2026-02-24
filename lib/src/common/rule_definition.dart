@@ -15,8 +15,7 @@ class RuleRegistry {
       example: "example.com",
       description: "The domain to match against",
       // regex: r'^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$',
-      regex: r'^(?=.{1,253}$)(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z9])\\.)+[a-zA-Z]{2,}|(\\d{1,3}\\.){3}\\d{1,3}$',
-    ),
+      regex: r'^(?=.{1,253}$)(?:([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9])\.)*[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9]\.[a-zA-Z]{2,}$|^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$',    ),
     domainSuffix: RuleConfig(
       name: domainSuffix,
       label: "Domain Suffix",

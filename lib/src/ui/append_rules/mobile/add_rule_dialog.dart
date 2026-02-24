@@ -32,35 +32,24 @@ class AddRuleDialog extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DropdownButtonFormField<AppendRuleTarget>(
-
               initialValue: ruleState.target,
               items: AppendRuleTarget.values.map((element) => DropdownMenuItem<AppendRuleTarget>(
                 value:  element,
                 child: Text(element.name),
               )).toList(),
-              onChanged: (value) {
-                vm.updateTarget(value!);
-              },
+              onChanged: (value) => vm.updateTarget(value!),
             ),
-
             DropdownButtonFormField<RuleConfig>(
               initialValue: ruleState.inputConfig,
               items: items,
-              onChanged: (RuleConfig? value) {
-                vm.updateInputConfig(value!);
-              },
+              onChanged: (value) => vm.updateInputConfig(value!),
             ),
             TextFormField(
               decoration: InputDecoration(
-                helperText: ruleState.inputConfig?.description,
-                hintText: ruleState.inputConfig?.example,
+                helperText: ruleState.inputConfig.description,
+                hintText: ruleState.inputConfig.example,
               ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '请输入规则';
-                }
-                return null;
-              },
+              validator: (value) => vm.validateRuleValue(value),
               onSaved: (value)  {
                 vm.updateRuleValue(value!);
               },
