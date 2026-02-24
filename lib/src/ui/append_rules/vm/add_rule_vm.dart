@@ -7,7 +7,7 @@ part 'add_rule_vm.g.dart';
 
 class AddRuleState {
   final AppendRuleTarget? target;
-  final RuleInputConfig? inputConfig;
+  final RuleConfig? inputConfig;
   final String? ruleValue;
   const AddRuleState({
     this.target,
@@ -16,7 +16,7 @@ class AddRuleState {
   });
   AddRuleState copyWith({
     AppendRuleTarget? target,
-    RuleInputConfig? inputConfig,
+    RuleConfig? inputConfig,
     String? ruleValue,
   }) {
     return AddRuleState(
@@ -42,7 +42,7 @@ class AddRuleVm extends _$AddRuleVm {
   void updateTarget(AppendRuleTarget target) {
     state = state.copyWith(target: target);
   }
-  void updateInputConfig(RuleInputConfig inputConfig) {
+  void updateInputConfig(RuleConfig inputConfig) {
     state = state.copyWith(inputConfig: inputConfig);
   }
   void updateRuleValue(String ruleValue) {
