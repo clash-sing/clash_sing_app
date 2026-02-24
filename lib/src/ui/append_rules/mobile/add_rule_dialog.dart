@@ -16,7 +16,7 @@ class AddRuleDialog extends ConsumerWidget {
     final ruleState = ref.watch(addRuleVmProvider);
     final items = RuleRegistry.rules.entries.map(
           (entry) {
-        return DropdownMenuItem<RuleInputConfig>(
+        return DropdownMenuItem<RuleConfig>(
           value: entry.value,
           child: Text(entry.value.label),
         );
@@ -43,17 +43,17 @@ class AddRuleDialog extends ConsumerWidget {
               },
             ),
 
-            DropdownButtonFormField<RuleInputConfig>(
+            DropdownButtonFormField<RuleConfig>(
               initialValue: ruleState.inputConfig,
               items: items,
-              onChanged: (RuleInputConfig? value) {
+              onChanged: (RuleConfig? value) {
                 vm.updateInputConfig(value!);
               },
             ),
             TextFormField(
               decoration: InputDecoration(
                 helperText: ruleState.inputConfig?.description,
-                hintText: ruleState.inputConfig?.defaultValue,
+                hintText: ruleState.inputConfig?.example,
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
