@@ -7,6 +7,7 @@ part of 'append_rule.dart';
 // **************************************************************************
 
 AppendRule _$AppendRuleFromJson(Map<String, dynamic> json) => AppendRule(
+  index: (json['index'] as num).toInt(),
   name: json['name'] as String,
   value: json['value'] as String,
   target: $enumDecode(_$AppendRuleTargetEnumMap, json['target']),
@@ -14,6 +15,7 @@ AppendRule _$AppendRuleFromJson(Map<String, dynamic> json) => AppendRule(
 
 Map<String, dynamic> _$AppendRuleToJson(AppendRule instance) =>
     <String, dynamic>{
+      'index': instance.index,
       'name': instance.name,
       'value': instance.value,
       'target': _$AppendRuleTargetEnumMap[instance.target]!,
