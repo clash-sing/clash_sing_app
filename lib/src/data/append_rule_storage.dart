@@ -36,7 +36,13 @@ class AppendRuleStorage {
     }
   }
 
-  void saveAppendedRules(List<AppendRule> rules) {
+  void save(AppendRule rule) {
+    final rules = this.rules;
+    rules.insert(0, rule);
+    saveAll(rules);
+  }
+
+  void saveAll(List<AppendRule> rules) {
     final jsonString = jsonEncode(rules.map((e) => e.toJson()).toList());
     mmkv.encodeString(_Keys.rules, jsonString);
   }

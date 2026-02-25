@@ -67,8 +67,10 @@ class AddRuleDialog extends ConsumerWidget {
         ),
         TextButton(
           onPressed: () {
-            vm.submit();
-            // Navigator.of(context).pop();
+            final appendRule = vm.submit();
+            if (appendRule != null) {
+              Navigator.of(context).pop(appendRule);
+            }
           },
           child: Text(S.of(context).ok),
         ),

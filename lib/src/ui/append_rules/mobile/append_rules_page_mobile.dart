@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,16 +21,20 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         actions: [
           IconButton(
             icon: Icon(Icons.add),
-            onPressed: () {
-              showDialog(context: context, builder: (context) => AddRuleDialog());
+            onPressed: () async {
+              final appendRule = await showDialog<AppendRule>(
+                context: context,
+                builder: (context) => AddRuleDialog(),
+              );
+              if (appendRule != null) {
+                // TODO: add rule
+                debugPrint("add rule: ${appendRule.toJson()}");
+              }
             },
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Text("Custom Rules"),
-      ),
+      body: SingleChildScrollView(child: Text("Custom Rules")),
     );
   }
-
 }
