@@ -80,5 +80,6 @@
   "lowMemoryMode": "低内存模式",
   "outbounds": "节点",
   "appendRules": "附加规则",
-  "addRule": "添加规则"
+  "addRule": "添加规则",
+  "confirmDeleteRule": "确认删除已选规则吗？"
 }

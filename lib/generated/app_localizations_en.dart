@@ -234,4 +234,7 @@ class SEn extends S {
 
   @override
   String get addRule => '添加规则';
+
+  @override
+  String get confirmDeleteRule => '确认删除已选规则吗？';
 }

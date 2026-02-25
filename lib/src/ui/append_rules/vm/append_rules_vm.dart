@@ -1,14 +1,20 @@
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'append_rules_vm.g.dart';
+
 class AppendRulesState {
   final List<int> indices;
+  final List<int> selectedIndices;
 
-  const AppendRulesState({required this.indices});
+  const AppendRulesState({required this.indices, required this.selectedIndices});
 
-  AppendRulesState copyWith({List<int>? indices}) {
-    return AppendRulesState(indices: indices ?? this.indices);
+  AppendRulesState copyWith({List<int>? indices, List<int>? selectedIndices}) {
+    return AppendRulesState(
+      indices: indices ?? this.indices,
+      selectedIndices: selectedIndices ?? this.selectedIndices,
+    );
   }
 }
 
@@ -16,7 +22,16 @@ class AppendRulesState {
 class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
-    return AppendRulesState(indices: AppendRuleStorage().allIndices());
+    return AppendRulesState(indices: AppendRuleStorage().allIndices(), selectedIndices: []);
+  }
+
+  void toggle(AppendRule rule) {
+    final newSelectedIndices = [...state.selectedIndices];
+    if (newSelectedIndices.contains(rule.index)) {
+      newSelectedIndices.remove(rule.index);
+    } else {
+      newSelectedIndices.add(rule.index);
+    }
+    state = state.copyWith(selectedIndices: newSelectedIndices);
   }
 }
-

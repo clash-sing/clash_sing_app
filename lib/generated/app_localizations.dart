@@ -541,6 +541,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'添加规则'**
   String get addRule;
+
+  /// No description provided for @confirmDeleteRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除已选规则吗？'**
+  String get confirmDeleteRule;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
