@@ -23,6 +23,18 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         title: Text(S.of(context).appendRules),
         actions: [
           rulesState.selectedIndices.isNotEmpty ? IconButton(
+            icon: Icon(Icons.clear_all),
+            onPressed: () {
+              ref.read(appendRulesVmProvider.notifier).deselectAll();
+            },
+          ) : const SizedBox.shrink(),
+          rulesState.selectedIndices.isNotEmpty ? IconButton(
+            icon: Icon(Icons.select_all),
+            onPressed: () {
+              ref.read(appendRulesVmProvider.notifier).selectAll();
+            },
+          ) : const SizedBox.shrink(),
+          rulesState.selectedIndices.isNotEmpty ? IconButton(
             icon: Icon(Icons.delete),
             onPressed: () {
               _showDeleteDialog(context);

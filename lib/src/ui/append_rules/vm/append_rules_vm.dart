@@ -48,4 +48,12 @@ class AppendRulesVm extends _$AppendRulesVm {
     newSelectedIndices.insert(0, rule.index);
     state = state.copyWith(indices: newSelectedIndices);
   }
+
+  void selectAll() {
+    state = state.copyWith(selectedIndices: state.indices);
+  }
+
+  void deselectAll() {
+    state = state.copyWith(selectedIndices: []);
+  }
 }
