@@ -34,4 +34,18 @@ class AppendRulesVm extends _$AppendRulesVm {
     }
     state = state.copyWith(selectedIndices: newSelectedIndices);
   }
+
+  void deleteSelected() {
+    if (state.selectedIndices.isEmpty) {
+      return;
+    }
+    AppendRuleStorage().delete(state.selectedIndices);
+    state = state.copyWith(indices: AppendRuleStorage().allIndices(), selectedIndices: []);
+  }
+
+  void afterAdd(AppendRule rule) {
+    final newSelectedIndices = [...state.indices];
+    newSelectedIndices.insert(0, rule.index);
+    state = state.copyWith(indices: newSelectedIndices);
+  }
 }
