@@ -22,6 +22,12 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
       appBar: AppBar(
         title: Text(S.of(context).appendRules),
         actions: [
+          rulesState.selectedIndices.isNotEmpty ? IconButton(
+            icon: Icon(Icons.delete),
+            onPressed: () {
+              _showDeleteDialog(context);
+            },
+          ) : const SizedBox.shrink(),
           IconButton(
             icon: Icon(Icons.add),
             onPressed: () async {
@@ -53,15 +59,41 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
           title: Text(rule.value),
           subtitle: Text('${rule.target.name}, ${rule.name}'),
           trailing: Checkbox(
-            value: false,
+            value: rulesState.selectedIndices.contains(rule.index),
             onChanged: (value) {
-              debugPrint("toggle rule: ${rule.toJson()}");
+              ref.read(appendRulesVmProvider.notifier).toggle(rule);
             },
           ),
         );
       }, separatorBuilder: (BuildContext context, int index) {
         return const Divider(height: 1,);
       },
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(S.of(context).confirmDelete),
+          content: Text(S.of(context).confirmDeleteRule),
+          actions: [
+            TextButton(
+              child: Text(S.of(context).cancel),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
+              child: Text(S.of(context).delete),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            )
+          ],
+        );
+      }
     );
   }
 }
