@@ -36,8 +36,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
                 builder: (context) => AddRuleDialog(),
               );
               if (appendRule != null) {
-                // TODO: add rule
-                debugPrint("add rule: ${appendRule.toJson()}");
+                ref.read(appendRulesVmProvider.notifier).afterAdd(appendRule);
               }
             },
           ),
@@ -88,6 +87,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
             TextButton(
               child: Text(S.of(context).delete),
               onPressed: () {
+                ref.read(appendRulesVmProvider.notifier).deleteSelected();
                 Navigator.of(context).pop();
               },
             )

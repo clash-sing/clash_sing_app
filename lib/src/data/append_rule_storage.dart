@@ -17,13 +17,13 @@ class AppendRuleStorage {
   MMKV? _mmkv;
 
   MMKV get mmkv {
-    _mmkv ??= MMKV("appended-rules");
+    _mmkv ??= MMKV("append-rule");
     return _mmkv!;
   }
 
   int _increaseRuleIndex() {
     int index = mmkv.decodeInt(_Keys.ruleIndex);
-    mmkv.encodeInt(_Keys.ruleIndex, index++);
+    mmkv.encodeInt(_Keys.ruleIndex, ++index);
     return index;
   }
 
@@ -61,6 +61,11 @@ class AppendRuleStorage {
     );
     mmkv.encodeString('${_Keys.appendRulePrefix}${rule.index}', jsonEncode(rule.toJson()));
     return rule;
+  }
+
+  void delete(List<int> indices) {
+    final keys = indices.map((index) => '${_Keys.appendRulePrefix}$index').toList();
+    mmkv.removeValues(keys);
   }
 }
 
