@@ -7,14 +7,20 @@ part of 'append_rule.dart';
 // **************************************************************************
 
 AppendRule _$AppendRuleFromJson(Map<String, dynamic> json) => AppendRule(
-  id: json['id'] as String,
+  name: json['name'] as String,
   value: json['value'] as String,
-  mode: json['mode'] as String,
+  target: $enumDecode(_$AppendRuleTargetEnumMap, json['target']),
 );
 
 Map<String, dynamic> _$AppendRuleToJson(AppendRule instance) =>
     <String, dynamic>{
-      'id': instance.id,
+      'name': instance.name,
       'value': instance.value,
-      'mode': instance.mode,
+      'target': _$AppendRuleTargetEnumMap[instance.target]!,
     };
+
+const _$AppendRuleTargetEnumMap = {
+  AppendRuleTarget.direct: 'direct',
+  AppendRuleTarget.reject: 'reject',
+  AppendRuleTarget.match: 'match',
+};

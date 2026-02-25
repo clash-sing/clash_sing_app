@@ -1,5 +1,7 @@
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -61,12 +63,18 @@ class AddRuleVm extends _$AddRuleVm {
     return null;
   }
 
-  bool submit() {
+  AppendRule? submit() {
     if (formKey.currentState?.validate() == true) {
-      formKey.currentState!.save();
+      formKey.currentState?.save();
+      final rule = AppendRule(
+        target: state.target,
+        name: state.inputConfig.name,
+        value: state.ruleValue!.trim(),
+      );
+      AppendRuleStorage().save(rule);
       debugPrint('提交规则：${state.ruleValue}');
-      return true;
+      return rule;
     }
-    return false;
+    return null;
   }
 }
