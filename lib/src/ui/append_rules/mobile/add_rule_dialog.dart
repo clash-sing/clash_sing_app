@@ -27,6 +27,7 @@ class AddRuleDialog extends ConsumerWidget {
       title: Text(S.of(context).addRule),
       content: Form(
         key: vm.formKey,
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,7 +43,7 @@ class AddRuleDialog extends ConsumerWidget {
             DropdownButtonFormField<RuleConfig>(
               initialValue: ruleState.inputConfig,
               items: items,
-              onChanged: (value) => vm.updateInputConfig(value!),
+              onChanged: (value) => vm.updateRuleConfig(value!),
             ),
             TextFormField(
               decoration: InputDecoration(

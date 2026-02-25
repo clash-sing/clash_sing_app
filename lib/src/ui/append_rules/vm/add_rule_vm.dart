@@ -42,7 +42,7 @@ class AddRuleVm extends _$AddRuleVm {
   void updateTarget(AppendRuleTarget target) {
     state = state.copyWith(target: target);
   }
-  void updateInputConfig(RuleConfig inputConfig) {
+  void updateRuleConfig(RuleConfig inputConfig) {
     state = state.copyWith(inputConfig: inputConfig);
   }
   void updateRuleValue(String ruleValue) {
