@@ -41,7 +41,7 @@ final class AddRuleVmProvider
   }
 }
 
-String _$addRuleVmHash() => r'e204ce8b415904953ab81108235ff4a11a55e9c1';
+String _$addRuleVmHash() => r'371187924f0e0b31561945fec78e4b43081e0b7b';
 
 abstract class _$AddRuleVm extends $Notifier<AddRuleState> {
   AddRuleState build();

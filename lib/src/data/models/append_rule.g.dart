@@ -1,18 +1,18 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'appended_rule.dart';
+part of 'append_rule.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
 // **************************************************************************
 
-AppendedRule _$AppendedRuleFromJson(Map<String, dynamic> json) => AppendedRule(
+AppendRule _$AppendRuleFromJson(Map<String, dynamic> json) => AppendRule(
   id: json['id'] as String,
   value: json['value'] as String,
   mode: json['mode'] as String,
 );
 
-Map<String, dynamic> _$AppendedRuleToJson(AppendedRule instance) =>
+Map<String, dynamic> _$AppendRuleToJson(AppendRule instance) =>
     <String, dynamic>{
       'id': instance.id,
       'value': instance.value,

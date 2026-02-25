@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:mmkv/mmkv.dart';
 
-import 'models/appended_rule.dart';
+import 'models/append_rule.dart';
 
-class AppendedRulesStorage {
-  AppendedRulesStorage._();
+class AppendRuleStorage {
+  AppendRuleStorage._();
 
-  static final instance = AppendedRulesStorage._();
+  static final instance = AppendRuleStorage._();
 
-  factory AppendedRulesStorage() => instance;
+  factory AppendRuleStorage() => instance;
 
   MMKV? _mmkv;
 
@@ -19,7 +19,7 @@ class AppendedRulesStorage {
     return _mmkv!;
   }
 
-  List<AppendedRule> get rules {
+  List<AppendRule> get rules {
     final jsonString = mmkv.decodeString(_Keys.rules);
     if (jsonString == null || jsonString.isEmpty) {
       return [];
@@ -28,7 +28,7 @@ class AppendedRulesStorage {
       final List<dynamic> jsonList = jsonDecode(jsonString);
       return jsonList
           .whereType<Map<String, dynamic>>()
-          .map((item) => AppendedRule.fromJson(item))
+          .map((item) => AppendRule.fromJson(item))
           .toList();
     } catch (e) {
       debugPrint('解析 MMKV 数据失败：$e');
@@ -36,7 +36,7 @@ class AppendedRulesStorage {
     }
   }
 
-  void saveAppendedRules(List<AppendedRule> rules) {
+  void saveAppendedRules(List<AppendRule> rules) {
     final jsonString = jsonEncode(rules.map((e) => e.toJson()).toList());
     mmkv.encodeString(_Keys.rules, jsonString);
   }
