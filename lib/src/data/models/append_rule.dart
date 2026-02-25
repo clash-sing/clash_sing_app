@@ -5,11 +5,13 @@ part 'append_rule.g.dart';
 
 @JsonSerializable()
 class AppendRule {
+  int index;
   String name;
   String value;
   AppendRuleTarget target;
 
   AppendRule({
+    required this.index,
     required this.name,
     required this.value,
     required this.target,
