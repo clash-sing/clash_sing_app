@@ -335,10 +335,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_sing_box
-      sha256: "8b1e9ff365a2fb846471353ff86fa355b18c0dd4deb6907301c5af7497bca2ef"
+      sha256: e1b25d3fd77919fbbe07e14774d13d3931131a59964df4061d976bbbcec8f19b
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.5"
+    version: "1.0.6"
   flutter_test:
     dependency: "direct dev"
     description: flutter
