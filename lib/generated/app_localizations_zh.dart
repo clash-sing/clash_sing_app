@@ -235,6 +235,42 @@ class SZh extends S {
 
   @override
   String get confirmDeleteRule => '确认删除已选规则吗？';
+
+  @override
+  String get ruleLabelDomain => '域名';
+
+  @override
+  String get ruleDescDomain => '匹配完整域名。';
+
+  @override
+  String get ruleLabelDomainSuffix => '域名后缀';
+
+  @override
+  String get ruleDescDomainSuffix => '匹配域名后缀。';
+
+  @override
+  String get ruleLabelDomainKeyword => '域名关键字';
+
+  @override
+  String get ruleDescDomainKeyword => '匹配域名关键字。';
+
+  @override
+  String get ruleLabelDomainRegex => '域名正则表达式';
+
+  @override
+  String get ruleDescDomainRegex => '匹配域名正则表达式。';
+
+  @override
+  String get ruleLabelPort => '端口';
+
+  @override
+  String get ruleDescPort => '匹配端口号。';
+
+  @override
+  String get ruleLabelPortRange => '端口范围';
+
+  @override
+  String get ruleDescPortRange => '匹配端口范围。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -468,4 +504,40 @@ class SZhHant extends SZh {
 
   @override
   String get confirmDeleteRule => '確認刪除已選規則嗎？';
+
+  @override
+  String get ruleLabelDomain => '域名';
+
+  @override
+  String get ruleDescDomain => '匹配完整域名。';
+
+  @override
+  String get ruleLabelDomainSuffix => '域名後綴';
+
+  @override
+  String get ruleDescDomainSuffix => '匹配域名後綴。';
+
+  @override
+  String get ruleLabelDomainKeyword => '域名關鍵字';
+
+  @override
+  String get ruleDescDomainKeyword => '匹配域名關鍵字。';
+
+  @override
+  String get ruleLabelDomainRegex => '域名正規表達式';
+
+  @override
+  String get ruleDescDomainRegex => '匹配域名正規表達式。';
+
+  @override
+  String get ruleLabelPort => '連接埠';
+
+  @override
+  String get ruleDescPort => '匹配連接埠。';
+
+  @override
+  String get ruleLabelPortRange => '連接埠範圍';
+
+  @override
+  String get ruleDescPortRange => '匹配連接埠範圍。';
 }

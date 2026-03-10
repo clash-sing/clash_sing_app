@@ -237,4 +237,40 @@ class SEn extends S {
 
   @override
   String get confirmDeleteRule => 'Confirm deletion of selected rule?';
+
+  @override
+  String get ruleLabelDomain => 'Domain';
+
+  @override
+  String get ruleDescDomain => 'Match full domain.';
+
+  @override
+  String get ruleLabelDomainSuffix => 'Domain suffix';
+
+  @override
+  String get ruleDescDomainSuffix => 'Match domain suffix.';
+
+  @override
+  String get ruleLabelDomainKeyword => 'Domain keyword';
+
+  @override
+  String get ruleDescDomainKeyword => 'Match domain using keyword.';
+
+  @override
+  String get ruleLabelDomainRegex => 'Domain regular expression';
+
+  @override
+  String get ruleDescDomainRegex => 'Match domain using regular expression.';
+
+  @override
+  String get ruleLabelPort => 'Port';
+
+  @override
+  String get ruleDescPort => 'Match port.';
+
+  @override
+  String get ruleLabelPortRange => 'Port range';
+
+  @override
+  String get ruleDescPortRange => 'Match port range.';
 }
