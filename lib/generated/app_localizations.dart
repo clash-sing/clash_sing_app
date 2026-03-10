@@ -254,29 +254,29 @@ abstract class S {
   /// **'确定'**
   String get ok;
 
-  /// No description provided for @clashModeRule.
+  /// No description provided for @rule.
   ///
   /// In zh, this message translates to:
   /// **'规则'**
-  String get clashModeRule;
+  String get rule;
 
-  /// No description provided for @clashModeDirect.
+  /// No description provided for @direct.
   ///
   /// In zh, this message translates to:
   /// **'直连'**
-  String get clashModeDirect;
+  String get direct;
 
-  /// No description provided for @clashModeGlobal.
+  /// No description provided for @global.
   ///
   /// In zh, this message translates to:
   /// **'全局'**
-  String get clashModeGlobal;
+  String get global;
 
-  /// No description provided for @clashModeBlock.
+  /// No description provided for @block.
   ///
   /// In zh, this message translates to:
   /// **'阻断'**
-  String get clashModeBlock;
+  String get block;
 
   /// No description provided for @speed.
   ///
@@ -529,6 +529,150 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'节点'**
   String get outbounds;
+
+  /// No description provided for @appendRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加规则'**
+  String get appendRules;
+
+  /// No description provided for @addRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加规则'**
+  String get addRule;
+
+  /// No description provided for @applyAppendRulesToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加规则已生效。'**
+  String get applyAppendRulesToast;
+
+  /// No description provided for @confirmDeleteRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除已选规则吗？'**
+  String get confirmDeleteRule;
+
+  /// No description provided for @ruleLabelDomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名'**
+  String get ruleLabelDomain;
+
+  /// No description provided for @ruleDescDomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配完整域名。'**
+  String get ruleDescDomain;
+
+  /// No description provided for @ruleLabelDomainSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名后缀'**
+  String get ruleLabelDomainSuffix;
+
+  /// No description provided for @ruleDescDomainSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名后缀。'**
+  String get ruleDescDomainSuffix;
+
+  /// No description provided for @ruleLabelDomainKeyword.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名关键字'**
+  String get ruleLabelDomainKeyword;
+
+  /// No description provided for @ruleDescDomainKeyword.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名关键字。'**
+  String get ruleDescDomainKeyword;
+
+  /// No description provided for @ruleLabelDomainRegex.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名正则表达式'**
+  String get ruleLabelDomainRegex;
+
+  /// No description provided for @ruleDescDomainRegex.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名正则表达式。'**
+  String get ruleDescDomainRegex;
+
+  /// No description provided for @ruleLabelIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'IP 地址 / CIDR 网段'**
+  String get ruleLabelIpCidr;
+
+  /// No description provided for @ruleDescIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配目标 IP 地址或 CIDR 网段。'**
+  String get ruleDescIpCidr;
+
+  /// No description provided for @ruleLabelSourceIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'源 IP 地址 / CIDR 网段'**
+  String get ruleLabelSourceIpCidr;
+
+  /// No description provided for @ruleDescSourceIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源 IP 地址或 CIDR 网段。'**
+  String get ruleDescSourceIpCidr;
+
+  /// No description provided for @ruleLabelPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get ruleLabelPort;
+
+  /// No description provided for @ruleDescPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配端口号。'**
+  String get ruleDescPort;
+
+  /// No description provided for @ruleLabelPortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口范围'**
+  String get ruleLabelPortRange;
+
+  /// No description provided for @ruleDescPortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配端口范围。'**
+  String get ruleDescPortRange;
+
+  /// No description provided for @ruleLabelSourcePort.
+  ///
+  /// In zh, this message translates to:
+  /// **'源端口'**
+  String get ruleLabelSourcePort;
+
+  /// No description provided for @ruleDescSourcePort.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源端口号。'**
+  String get ruleDescSourcePort;
+
+  /// No description provided for @ruleLabelSourcePortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'源端口范围'**
+  String get ruleLabelSourcePortRange;
+
+  /// No description provided for @ruleDescSourcePortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源端口范围。'**
+  String get ruleDescSourcePortRange;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

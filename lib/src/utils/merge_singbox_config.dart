@@ -1,0 +1,61 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+
+class MergeSingboxConfig {
+  static Future<void> merge() async {
+    final Profile? profile = ProfileManager().getSelectedProfile();
+    if (profile != null) {
+      final srcFile = File(profile.typed.path);
+      if (await srcFile.exists()) {
+        final content = await srcFile.readAsString();
+        final singBox = SingBox.fromJson(jsonDecode(content));
+        await _getAppendRules(singBox);
+        singBox.log = CustomLog().getCustom();
+        await _writeUsingConfig(singBox);
+      }
+    }
+  }
+
+  static Future<void> _getAppendRules(SingBox singBox) async {
+    final appendRules = AppendRuleStorage().allRules();
+    debugPrint('appendRules: $appendRules');
+    for (final appendRule in appendRules) {
+      Map<String, dynamic>? ruleMap;
+      if (appendRule.target == AppendRuleTarget.direct) {
+        ruleMap = {
+          'outbound': OutboundType.direct,
+          appendRule.name : [appendRule.value],
+        };
+      } else if (appendRule.target == AppendRuleTarget.reject) {
+         ruleMap = {
+          'action': RuleAction.reject,
+          appendRule.name : [appendRule.value],
+        };
+      } else if (appendRule.target == AppendRuleTarget.match) {
+        ruleMap = {
+          'action': RuleAction.route,
+          appendRule.name : [appendRule.value],
+          'outbound': singBox.route.routeFinal ?? singBox.outbounds.where((element) => element.outbounds?.isNotEmpty == true).first.tag,
+        };
+      }
+      if (ruleMap != null) {
+        final routeRule = RouteRule.fromJson(ruleMap);
+        singBox.route.rules.insert(0, routeRule);
+      }
+    }
+  }
+
+  static Future<void> _writeUsingConfig(SingBox singBox) async {
+    final File file = await ProfileManager().getUsingConfig();
+    if (!await file.exists()) {
+      await file.create(recursive: true);
+    }
+    await file.writeAsString(jsonEncode(singBox.toJson()));
+    ProfileManager().setUsingConfig(file.parent.path);
+  }
+}

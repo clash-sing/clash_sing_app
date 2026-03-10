@@ -90,16 +90,16 @@ class SEn extends S {
   String get ok => 'OK';
 
   @override
-  String get clashModeRule => 'Rule';
+  String get rule => 'Rule';
 
   @override
-  String get clashModeDirect => 'Direct';
+  String get direct => 'Direct';
 
   @override
-  String get clashModeGlobal => 'Global';
+  String get global => 'Global';
 
   @override
-  String get clashModeBlock => 'Block';
+  String get block => 'Block';
 
   @override
   String get speed => 'Speed';
@@ -200,32 +200,104 @@ class SEn extends S {
   String get serviceNotRunning => 'Service not running';
 
   @override
-  String get advancedConfiguration => '进阶配置';
+  String get advancedConfiguration => 'Advanced configuration';
 
   @override
-  String get globalSettings => '全局设置';
+  String get globalSettings => 'Global settings';
 
   @override
-  String get globalRulesDefinition => '全局规则定义';
+  String get globalRulesDefinition => 'Global rules definition';
 
   @override
-  String get singBoxOverwrite => 'sing-box 覆写';
+  String get singBoxOverwrite => 'sing-box overwrite';
 
   @override
-  String get logLevel => '日志等级';
+  String get logLevel => 'Log level';
 
   @override
   String get userAgent => 'User-Agent';
 
   @override
-  String get testUrl => '测试 URL';
+  String get testUrl => 'Test URL';
 
   @override
-  String get allowLan => '局域网代理';
+  String get allowLan => 'Allow LAN';
 
   @override
-  String get lowMemoryMode => '低内存模式';
+  String get lowMemoryMode => 'Low memory mode';
 
   @override
-  String get outbounds => '节点';
+  String get outbounds => 'Outbounds';
+
+  @override
+  String get appendRules => 'Append rules';
+
+  @override
+  String get addRule => 'Add rule';
+
+  @override
+  String get applyAppendRulesToast => 'Append rules applied.';
+
+  @override
+  String get confirmDeleteRule => 'Confirm deletion of selected rule?';
+
+  @override
+  String get ruleLabelDomain => 'Domain';
+
+  @override
+  String get ruleDescDomain => 'Match full domain.';
+
+  @override
+  String get ruleLabelDomainSuffix => 'Domain suffix';
+
+  @override
+  String get ruleDescDomainSuffix => 'Match domain suffix.';
+
+  @override
+  String get ruleLabelDomainKeyword => 'Domain keyword';
+
+  @override
+  String get ruleDescDomainKeyword => 'Match domain using keyword.';
+
+  @override
+  String get ruleLabelDomainRegex => 'Domain regular expression';
+
+  @override
+  String get ruleDescDomainRegex => 'Match domain using regular expression.';
+
+  @override
+  String get ruleLabelIpCidr => 'IP Address / CIDR';
+
+  @override
+  String get ruleDescIpCidr => 'Match target IP address or CIDR.';
+
+  @override
+  String get ruleLabelSourceIpCidr => 'Source IP Address / CIDR';
+
+  @override
+  String get ruleDescSourceIpCidr => 'Match source IP address or CIDR.';
+
+  @override
+  String get ruleLabelPort => 'Port';
+
+  @override
+  String get ruleDescPort => 'Match port.';
+
+  @override
+  String get ruleLabelPortRange => 'Port range';
+
+  @override
+  String get ruleDescPortRange => 'Match port range.';
+
+  @override
+  String get ruleLabelSourcePort => 'Source port';
+
+  @override
+  String get ruleDescSourcePort => 'Match source port.';
+
+  @override
+  String get ruleLabelSourcePortRange => 'Source port range';
+
+  @override
+  String get ruleDescSourcePortRange => 'Match source port range.';
 }

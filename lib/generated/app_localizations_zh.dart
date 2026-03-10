@@ -88,16 +88,16 @@ class SZh extends S {
   String get ok => '确定';
 
   @override
-  String get clashModeRule => '规则';
+  String get rule => '规则';
 
   @override
-  String get clashModeDirect => '直连';
+  String get direct => '直连';
 
   @override
-  String get clashModeGlobal => '全局';
+  String get global => '全局';
 
   @override
-  String get clashModeBlock => '阻断';
+  String get block => '阻断';
 
   @override
   String get speed => '速率';
@@ -226,6 +226,78 @@ class SZh extends S {
 
   @override
   String get outbounds => '节点';
+
+  @override
+  String get appendRules => '附加规则';
+
+  @override
+  String get addRule => '添加规则';
+
+  @override
+  String get applyAppendRulesToast => '附加规则已生效。';
+
+  @override
+  String get confirmDeleteRule => '确认删除已选规则吗？';
+
+  @override
+  String get ruleLabelDomain => '域名';
+
+  @override
+  String get ruleDescDomain => '匹配完整域名。';
+
+  @override
+  String get ruleLabelDomainSuffix => '域名后缀';
+
+  @override
+  String get ruleDescDomainSuffix => '匹配域名后缀。';
+
+  @override
+  String get ruleLabelDomainKeyword => '域名关键字';
+
+  @override
+  String get ruleDescDomainKeyword => '匹配域名关键字。';
+
+  @override
+  String get ruleLabelDomainRegex => '域名正则表达式';
+
+  @override
+  String get ruleDescDomainRegex => '匹配域名正则表达式。';
+
+  @override
+  String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
+
+  @override
+  String get ruleDescIpCidr => '匹配目标 IP 地址或 CIDR 网段。';
+
+  @override
+  String get ruleLabelSourceIpCidr => '源 IP 地址 / CIDR 网段';
+
+  @override
+  String get ruleDescSourceIpCidr => '匹配源 IP 地址或 CIDR 网段。';
+
+  @override
+  String get ruleLabelPort => '端口';
+
+  @override
+  String get ruleDescPort => '匹配端口号。';
+
+  @override
+  String get ruleLabelPortRange => '端口范围';
+
+  @override
+  String get ruleDescPortRange => '匹配端口范围。';
+
+  @override
+  String get ruleLabelSourcePort => '源端口';
+
+  @override
+  String get ruleDescSourcePort => '匹配源端口号。';
+
+  @override
+  String get ruleLabelSourcePortRange => '源端口范围';
+
+  @override
+  String get ruleDescSourcePortRange => '匹配源端口范围。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -312,16 +384,16 @@ class SZhHant extends SZh {
   String get ok => '確定';
 
   @override
-  String get clashModeRule => '規則';
+  String get rule => '規則';
 
   @override
-  String get clashModeDirect => '直連';
+  String get direct => '直連';
 
   @override
-  String get clashModeGlobal => '全域';
+  String get global => '全域';
 
   @override
-  String get clashModeBlock => '阻擋';
+  String get block => '阻擋';
 
   @override
   String get speed => '速率';
@@ -420,4 +492,106 @@ class SZhHant extends SZh {
 
   @override
   String get serviceNotRunning => '服務未執行';
+
+  @override
+  String get advancedConfiguration => '進階配置';
+
+  @override
+  String get globalSettings => '全域設定';
+
+  @override
+  String get globalRulesDefinition => '全域規則定義';
+
+  @override
+  String get singBoxOverwrite => 'sing-box 覆寫';
+
+  @override
+  String get logLevel => '日誌等級';
+
+  @override
+  String get userAgent => 'User-Agent';
+
+  @override
+  String get testUrl => '測試 URL';
+
+  @override
+  String get allowLan => '區域網路代理';
+
+  @override
+  String get lowMemoryMode => '低記憶體模式';
+
+  @override
+  String get outbounds => '節點';
+
+  @override
+  String get appendRules => '附加規則';
+
+  @override
+  String get addRule => '新增規則';
+
+  @override
+  String get applyAppendRulesToast => '附加規則已生效。';
+
+  @override
+  String get confirmDeleteRule => '確認刪除已選規則嗎？';
+
+  @override
+  String get ruleLabelDomain => '域名';
+
+  @override
+  String get ruleDescDomain => '匹配完整域名。';
+
+  @override
+  String get ruleLabelDomainSuffix => '域名後綴';
+
+  @override
+  String get ruleDescDomainSuffix => '匹配域名後綴。';
+
+  @override
+  String get ruleLabelDomainKeyword => '域名關鍵字';
+
+  @override
+  String get ruleDescDomainKeyword => '匹配域名關鍵字。';
+
+  @override
+  String get ruleLabelDomainRegex => '域名正規表達式';
+
+  @override
+  String get ruleDescDomainRegex => '匹配域名正規表達式。';
+
+  @override
+  String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
+
+  @override
+  String get ruleDescIpCidr => '匹配目標 IP 位址或 CIDR 網段。';
+
+  @override
+  String get ruleLabelSourceIpCidr => '來源 IP 位址 / CIDR 網段';
+
+  @override
+  String get ruleDescSourceIpCidr => '匹配來源 IP 位址或 CIDR 網段。';
+
+  @override
+  String get ruleLabelPort => '連接埠';
+
+  @override
+  String get ruleDescPort => '匹配連接埠。';
+
+  @override
+  String get ruleLabelPortRange => '連接埠範圍';
+
+  @override
+  String get ruleDescPortRange => '匹配連接埠範圍。';
+
+  @override
+  String get ruleLabelSourcePort => '來源連接埠';
+
+  @override
+  String get ruleDescSourcePort => '匹配來源連接埠號。';
+
+  @override
+  String get ruleLabelSourcePortRange => '來源連接埠範圍';
+
+  @override
+  String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
 }
