@@ -321,6 +321,18 @@ class SZhHant extends SZh {
   String get ok => '確定';
 
   @override
+  String get rule => '規則';
+
+  @override
+  String get direct => '直連';
+
+  @override
+  String get global => '全域';
+
+  @override
+  String get block => '阻擋';
+
+  @override
   String get speed => '速率';
 
   @override
@@ -417,4 +429,43 @@ class SZhHant extends SZh {
 
   @override
   String get serviceNotRunning => '服務未執行';
+
+  @override
+  String get advancedConfiguration => '進階配置';
+
+  @override
+  String get globalSettings => '全域設定';
+
+  @override
+  String get globalRulesDefinition => '全域規則定義';
+
+  @override
+  String get singBoxOverwrite => 'sing-box 覆寫';
+
+  @override
+  String get logLevel => '日誌等級';
+
+  @override
+  String get userAgent => 'User-Agent';
+
+  @override
+  String get testUrl => '測試 URL';
+
+  @override
+  String get allowLan => '區域網路代理';
+
+  @override
+  String get lowMemoryMode => '低記憶體模式';
+
+  @override
+  String get outbounds => '節點';
+
+  @override
+  String get appendRules => '附加規則';
+
+  @override
+  String get addRule => '新增規則';
+
+  @override
+  String get confirmDeleteRule => '確認刪除已選規則嗎？';
 }
