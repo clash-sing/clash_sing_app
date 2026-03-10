@@ -93,5 +93,9 @@
   "ruleLabelPort": "連接埠",
   "ruleDescPort": "匹配連接埠。",
   "ruleLabelPortRange": "連接埠範圍",
-  "ruleDescPortRange": "匹配連接埠範圍。"
+  "ruleDescPortRange": "匹配連接埠範圍。",
+  "ruleLabelSourcePort": "來源連接埠",
+  "ruleDescSourcePort": "匹配來源連接埠號。",
+  "ruleLabelSourcePortRange": "來源連接埠範圍",
+  "ruleDescSourcePortRange": "匹配來源連接埠範圍。"
 }
