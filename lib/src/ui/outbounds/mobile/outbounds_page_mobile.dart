@@ -62,6 +62,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
         }).toList(),
       ),
       floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
+        heroTag: 'outbounds_fab',
         onPressed: () {
           final tabIndex = _tabController?.index ?? 0;
           final tag = outboundsState.groups[tabIndex].tag;
