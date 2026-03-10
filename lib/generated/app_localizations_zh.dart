@@ -267,10 +267,10 @@ class SZh extends S {
   String get ruleDescIpCidr => '匹配目标 IP 地址或 CIDR 网段。';
 
   @override
-  String get ruleLabelSourceIpCidr => '源 IP 地址 / 源 CIDR 网段';
+  String get ruleLabelSourceIpCidr => '源 IP 地址 / CIDR 网段';
 
   @override
-  String get ruleDescSourceIpCidr => '匹配源 IP 地址或源 CIDR 网段。';
+  String get ruleDescSourceIpCidr => '匹配源 IP 地址或 CIDR 网段。';
 
   @override
   String get ruleLabelPort => '端口';
@@ -552,6 +552,18 @@ class SZhHant extends SZh {
 
   @override
   String get ruleDescDomainRegex => '匹配域名正規表達式。';
+
+  @override
+  String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
+
+  @override
+  String get ruleDescIpCidr => '匹配目標 IP 位址或 CIDR 網段。';
+
+  @override
+  String get ruleLabelSourceIpCidr => '來源 IP 位址 / CIDR 網段';
+
+  @override
+  String get ruleDescSourceIpCidr => '匹配來源 IP 位址或 CIDR 網段。';
 
   @override
   String get ruleLabelPort => '連接埠';
