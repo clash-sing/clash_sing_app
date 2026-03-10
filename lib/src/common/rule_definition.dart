@@ -12,33 +12,31 @@ class RuleRegistry {
   static const Map<String, RuleConfig> rules = {
     domain: RuleConfig(
       name: domain,
-      example: "example.com",
-      // regex: r'^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$',
-      regex:
-          r'^(?=.{1,253}$)(?:([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9])\.)*[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9]\.[a-zA-Z]{2,}$|^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$',
+      example: 'www.example.com',
+      regex: r'^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$',
     ),
     domainSuffix: RuleConfig(
       name: domainSuffix,
-      example: ".example.com",
+      example: '.example.com',
     ),
     domainKeyword: RuleConfig(
       name: domainKeyword,
-      example: "example",
+      example: 'example',
     ),
     domainRegex: RuleConfig(
       name: domainRegex,
-      example: "example\\.com",
+      example: '^stun\\..+',
     ),
     port: RuleConfig(
       name: port,
       type: RuleInputType.number,
-      example: "8080",
+      example: '8080',
       regex:
           r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
     ),
     portRange: RuleConfig(
       name: portRange,
-      example: "1000:2000",
+      example: '1000:2000',
     ),
   };
 }
