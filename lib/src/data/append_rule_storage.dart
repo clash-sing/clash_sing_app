@@ -34,6 +34,10 @@ class AppendRuleStorage {
         .toList();
   }
 
+  List<AppendRule> allRules() {
+    return allIndices().map((index) => getRule(index)!).toList();
+  }
+
   AppendRule? getRule(int index) {
     final jsonString = mmkv.decodeString('${_Keys.appendRulePrefix}$index');
     if (jsonString == null || jsonString.isEmpty) {
