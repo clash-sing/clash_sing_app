@@ -55,7 +55,7 @@ class AppendRuleStorage {
   AppendRule save({
     required AppendRuleTarget target,
     required RuleConfig config,
-    required String value,
+    required dynamic value,
   }) {
     final AppendRule rule = AppendRule(
       index: _increaseRuleIndex(),

@@ -75,7 +75,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
           return const SizedBox.shrink();
         }
         return ListTile(
-          title: Text(rule.value),
+          title: Text(rule.value.toString()),
           subtitle: Text('${rule.target.name}, ${rule.name}'),
           trailing: Checkbox(
             value: rulesState.selectedIndices.contains(rule.index),
