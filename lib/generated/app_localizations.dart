@@ -611,13 +611,13 @@ abstract class S {
   /// No description provided for @ruleLabelSourceIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'源 IP 地址 / 源 CIDR 网段'**
+  /// **'源 IP 地址 / CIDR 网段'**
   String get ruleLabelSourceIpCidr;
 
   /// No description provided for @ruleDescSourceIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源 IP 地址或源 CIDR 网段。'**
+  /// **'匹配源 IP 地址或 CIDR 网段。'**
   String get ruleDescSourceIpCidr;
 
   /// No description provided for @ruleLabelPort.
