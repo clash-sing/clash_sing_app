@@ -4,7 +4,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 homepage: https://github.com/clash-sing/clash_sing
 repository: https://github.com/clash-sing/clash_sing_app.git
 
-version: 1.0.6+25
+version: 1.0.7+27
 
 environment:
   sdk: ^3.10.1
