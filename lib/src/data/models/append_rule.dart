@@ -7,7 +7,7 @@ part 'append_rule.g.dart';
 class AppendRule {
   int index;
   String name;
-  String value;
+  dynamic value;
   AppendRuleTarget target;
 
   AppendRule({
