@@ -236,6 +236,9 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String get applyAppendRulesToast => 'Append rules applied.';
+
+  @override
   String get confirmDeleteRule => 'Confirm deletion of selected rule?';
 
   @override

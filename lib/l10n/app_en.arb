@@ -81,6 +81,7 @@
   "outbounds": "Outbounds",
   "appendRules": "Append rules",
   "addRule": "Add rule",
+  "applyAppendRulesToast": "Append rules applied.",
   "confirmDeleteRule": "Confirm deletion of selected rule?",
   "ruleLabelDomain": "Domain",
   "ruleDescDomain": "Match full domain.",

@@ -234,6 +234,9 @@ class SZh extends S {
   String get addRule => '添加规则';
 
   @override
+  String get applyAppendRulesToast => '附加规则已生效。';
+
+  @override
   String get confirmDeleteRule => '确认删除已选规则吗？';
 
   @override
@@ -525,6 +528,9 @@ class SZhHant extends SZh {
 
   @override
   String get addRule => '新增規則';
+
+  @override
+  String get applyAppendRulesToast => '附加規則已生效。';
 
   @override
   String get confirmDeleteRule => '確認刪除已選規則嗎？';

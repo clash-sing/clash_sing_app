@@ -542,6 +542,12 @@ abstract class S {
   /// **'添加规则'**
   String get addRule;
 
+  /// No description provided for @applyAppendRulesToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加规则已生效。'**
+  String get applyAppendRulesToast;
+
   /// No description provided for @confirmDeleteRule.
   ///
   /// In zh, this message translates to:
