@@ -53,7 +53,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
               }
             },
           ) : const SizedBox.shrink(),
-          rulesState.selectedIndices.isEmpty && rulesState.indices.isNotEmpty ? IconButton(
+          rulesState.selectedIndices.isEmpty ? IconButton(
             icon: Icon(Icons.done_all),
             onPressed: () async {
               ref.read(appendRulesVmProvider.notifier).applyAppendRules();
