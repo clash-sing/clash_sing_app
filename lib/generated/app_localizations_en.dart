@@ -90,16 +90,16 @@ class SEn extends S {
   String get ok => 'OK';
 
   @override
-  String get rule => '规则';
+  String get rule => 'Rule';
 
   @override
-  String get direct => '直连';
+  String get direct => 'Direct';
 
   @override
-  String get global => '全局';
+  String get global => 'Global';
 
   @override
-  String get block => '阻断';
+  String get block => 'Block';
 
   @override
   String get speed => 'Speed';
@@ -200,41 +200,41 @@ class SEn extends S {
   String get serviceNotRunning => 'Service not running';
 
   @override
-  String get advancedConfiguration => '进阶配置';
+  String get advancedConfiguration => 'Advanced configuration';
 
   @override
-  String get globalSettings => '全局设置';
+  String get globalSettings => 'Global settings';
 
   @override
-  String get globalRulesDefinition => '全局规则定义';
+  String get globalRulesDefinition => 'Global rules definition';
 
   @override
-  String get singBoxOverwrite => 'sing-box 覆写';
+  String get singBoxOverwrite => 'sing-box overwrite';
 
   @override
-  String get logLevel => '日志等级';
+  String get logLevel => 'Log level';
 
   @override
   String get userAgent => 'User-Agent';
 
   @override
-  String get testUrl => '测试 URL';
+  String get testUrl => 'Test URL';
 
   @override
-  String get allowLan => '局域网代理';
+  String get allowLan => 'Allow LAN';
 
   @override
-  String get lowMemoryMode => '低内存模式';
+  String get lowMemoryMode => 'Low memory mode';
 
   @override
-  String get outbounds => '节点';
+  String get outbounds => 'Outbounds';
 
   @override
-  String get appendRules => '附加规则';
+  String get appendRules => 'Append rules';
 
   @override
-  String get addRule => '添加规则';
+  String get addRule => 'Add rule';
 
   @override
-  String get confirmDeleteRule => '确认删除已选规则吗？';
+  String get confirmDeleteRule => 'Confirm deletion of selected rule?';
 }
