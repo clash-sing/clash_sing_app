@@ -81,5 +81,17 @@
   "outbounds": "节点",
   "appendRules": "附加规则",
   "addRule": "添加规则",
-  "confirmDeleteRule": "确认删除已选规则吗？"
+  "confirmDeleteRule": "确认删除已选规则吗？",
+  "ruleLabelDomain": "域名",
+  "ruleDescDomain": "匹配完整域名。",
+  "ruleLabelDomainSuffix": "域名后缀",
+  "ruleDescDomainSuffix": "匹配域名后缀。",
+  "ruleLabelDomainKeyword": "域名关键字",
+  "ruleDescDomainKeyword": "匹配域名关键字。",
+  "ruleLabelDomainRegex": "域名正则表达式",
+  "ruleDescDomainRegex": "匹配域名正则表达式。",
+  "ruleLabelDomainPort": "端口",
+  "ruleDescDomainPort": "匹配端口号。",
+  "ruleLabelDomainPortRange": "端口范围",
+  "ruleDescDomainPortRange": "匹配端口范围。"
 }
