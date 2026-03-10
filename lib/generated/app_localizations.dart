@@ -547,6 +547,78 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'确认删除已选规则吗？'**
   String get confirmDeleteRule;
+
+  /// No description provided for @ruleLabelDomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名'**
+  String get ruleLabelDomain;
+
+  /// No description provided for @ruleDescDomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配完整域名。'**
+  String get ruleDescDomain;
+
+  /// No description provided for @ruleLabelDomainSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名后缀'**
+  String get ruleLabelDomainSuffix;
+
+  /// No description provided for @ruleDescDomainSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名后缀。'**
+  String get ruleDescDomainSuffix;
+
+  /// No description provided for @ruleLabelDomainKeyword.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名关键字'**
+  String get ruleLabelDomainKeyword;
+
+  /// No description provided for @ruleDescDomainKeyword.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名关键字。'**
+  String get ruleDescDomainKeyword;
+
+  /// No description provided for @ruleLabelDomainRegex.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名正则表达式'**
+  String get ruleLabelDomainRegex;
+
+  /// No description provided for @ruleDescDomainRegex.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配域名正则表达式。'**
+  String get ruleDescDomainRegex;
+
+  /// No description provided for @ruleLabelPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get ruleLabelPort;
+
+  /// No description provided for @ruleDescPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配端口号。'**
+  String get ruleDescPort;
+
+  /// No description provided for @ruleLabelPortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口范围'**
+  String get ruleLabelPortRange;
+
+  /// No description provided for @ruleDescPortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配端口范围。'**
+  String get ruleDescPortRange;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

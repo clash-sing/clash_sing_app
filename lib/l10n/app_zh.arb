@@ -90,8 +90,8 @@
   "ruleDescDomainKeyword": "匹配域名关键字。",
   "ruleLabelDomainRegex": "域名正则表达式",
   "ruleDescDomainRegex": "匹配域名正则表达式。",
-  "ruleLabelDomainPort": "端口",
-  "ruleDescDomainPort": "匹配端口号。",
-  "ruleLabelDomainPortRange": "端口范围",
-  "ruleDescDomainPortRange": "匹配端口范围。"
+  "ruleLabelPort": "端口",
+  "ruleDescPort": "匹配端口号。",
+  "ruleLabelPortRange": "端口范围",
+  "ruleDescPortRange": "匹配端口范围。"
 }

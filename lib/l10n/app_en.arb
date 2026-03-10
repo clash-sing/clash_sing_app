@@ -81,5 +81,17 @@
   "outbounds": "Outbounds",
   "appendRules": "Append rules",
   "addRule": "Add rule",
-  "confirmDeleteRule": "Confirm deletion of selected rule?"
+  "confirmDeleteRule": "Confirm deletion of selected rule?",
+  "ruleLabelDomain": "Domain",
+  "ruleDescDomain": "Match full domain.",
+  "ruleLabelDomainSuffix": "Domain suffix",
+  "ruleDescDomainSuffix": "Match domain suffix.",
+  "ruleLabelDomainKeyword": "Domain keyword",
+  "ruleDescDomainKeyword": "Match domain using keyword.",
+  "ruleLabelDomainRegex": "Domain regular expression",
+  "ruleDescDomainRegex": "Match domain using regular expression.",
+  "ruleLabelPort": "Port",
+  "ruleDescPort": "Match port.",
+  "ruleLabelPortRange": "Port range",
+  "ruleDescPortRange": "Match port range."
 }
