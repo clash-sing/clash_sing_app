@@ -9,7 +9,7 @@ part of 'append_rule.dart';
 AppendRule _$AppendRuleFromJson(Map<String, dynamic> json) => AppendRule(
   index: (json['index'] as num).toInt(),
   name: json['name'] as String,
-  value: json['value'] as String,
+  value: json['value'],
   target: $enumDecode(_$AppendRuleTargetEnumMap, json['target']),
 );
 

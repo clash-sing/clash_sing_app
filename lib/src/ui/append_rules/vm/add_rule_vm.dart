@@ -66,10 +66,16 @@ class AddRuleVm extends _$AddRuleVm {
   AppendRule? submit() {
     if (formKey.currentState?.validate() == true) {
       formKey.currentState?.save();
+      dynamic value = state.ruleValue!.trim();
+      if (state.inputConfig.type == RuleInputType.number) {
+        value = int.parse(state.ruleValue!.trim());
+      } else if (state.inputConfig.type == RuleInputType.boolean) {
+        value = state.ruleValue!.trim() == 'true';
+      }
       return AppendRuleStorage().save(
         target: state.target,
         config: state.inputConfig,
-        value: state.ruleValue!.trim(),
+        value: value,
       );
     }
     return null;
