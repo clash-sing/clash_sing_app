@@ -68,5 +68,18 @@
   },
   "cancel": "Cancel",
   "delete": "Delete",
-  "serviceNotRunning": "Service not running"
+  "serviceNotRunning": "Service not running",
+  "advancedConfiguration": "Advanced configuration",
+  "globalSettings": "Global settings",
+  "globalRulesDefinition": "Global rules definition",
+  "singBoxOverwrite": "sing-box overwrite",
+  "logLevel": "Log level",
+  "userAgent": "User-Agent",
+  "testUrl": "Test URL",
+  "allowLan": "Allow LAN",
+  "lowMemoryMode": "Low memory mode",
+  "outbounds": "Outbounds",
+  "appendRules": "Append rules",
+  "addRule": "Add rule",
+  "confirmDeleteRule": "Confirm deletion of selected rule?"
 }
