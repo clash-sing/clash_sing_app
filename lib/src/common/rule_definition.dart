@@ -8,6 +8,8 @@ class RuleRegistry {
   static const String domainRegex = "domain_regex";
   static const String port = "port";
   static const String portRange = "port_range";
+  static const String sourcePort = "source_port";
+  static const String sourcePortRange = "source_port_range";
 
   static const Map<String, RuleConfig> rules = {
     domain: RuleConfig(
@@ -15,18 +17,9 @@ class RuleRegistry {
       example: 'www.example.com',
       regex: r'^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$',
     ),
-    domainSuffix: RuleConfig(
-      name: domainSuffix,
-      example: '.example.com',
-    ),
-    domainKeyword: RuleConfig(
-      name: domainKeyword,
-      example: 'example',
-    ),
-    domainRegex: RuleConfig(
-      name: domainRegex,
-      example: '^stun\\..+',
-    ),
+    domainSuffix: RuleConfig(name: domainSuffix, example: '.example.com'),
+    domainKeyword: RuleConfig(name: domainKeyword, example: 'example'),
+    domainRegex: RuleConfig(name: domainRegex, example: '^stun\\..+'),
     port: RuleConfig(
       name: port,
       type: RuleInputType.number,
@@ -34,10 +27,15 @@ class RuleRegistry {
       regex:
           r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
     ),
-    portRange: RuleConfig(
-      name: portRange,
-      example: '1000:2000',
+    portRange: RuleConfig(name: portRange, example: '1000:2000'),
+    sourcePort: RuleConfig(
+      name: sourcePort,
+      type: RuleInputType.number,
+      example: '12345',
+      regex:
+          r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
     ),
+    sourcePortRange: RuleConfig(name: sourcePortRange, example: '1000:2000'),
   };
 }
 
@@ -47,12 +45,7 @@ class RuleConfig {
   final String? example;
   final String? regex;
 
-  const RuleConfig({
-    required this.name,
-    this.type = RuleInputType.text,
-    this.example,
-    this.regex,
-  });
+  const RuleConfig({required this.name, this.type = RuleInputType.text, this.example, this.regex});
 
   String getLabel(BuildContext context) {
     switch (name) {
@@ -68,6 +61,10 @@ class RuleConfig {
         return S.of(context).ruleLabelPort;
       case RuleRegistry.portRange:
         return S.of(context).ruleLabelPortRange;
+      case RuleRegistry.sourcePort:
+        return S.of(context).ruleLabelSourcePort;
+      case RuleRegistry.sourcePortRange:
+        return S.of(context).ruleLabelSourcePortRange;
       default:
         return name;
     }
@@ -87,11 +84,14 @@ class RuleConfig {
         return S.of(context).ruleDescPort;
       case RuleRegistry.portRange:
         return S.of(context).ruleDescPortRange;
+      case RuleRegistry.sourcePort:
+        return S.of(context).ruleDescSourcePort;
+      case RuleRegistry.sourcePortRange:
+        return S.of(context).ruleDescSourcePortRange;
       default:
         return '';
     }
   }
-
 }
 
 enum RuleInputType { text, number, boolean }

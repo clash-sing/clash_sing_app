@@ -273,4 +273,16 @@ class SEn extends S {
 
   @override
   String get ruleDescPortRange => 'Match port range.';
+
+  @override
+  String get ruleLabelSourcePort => 'Source port';
+
+  @override
+  String get ruleDescSourcePort => 'Match source port.';
+
+  @override
+  String get ruleLabelSourcePortRange => 'Source port range';
+
+  @override
+  String get ruleDescSourcePortRange => 'Match source port range.';
 }

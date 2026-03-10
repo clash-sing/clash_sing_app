@@ -619,6 +619,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'匹配端口范围。'**
   String get ruleDescPortRange;
+
+  /// No description provided for @ruleLabelSourcePort.
+  ///
+  /// In zh, this message translates to:
+  /// **'源端口'**
+  String get ruleLabelSourcePort;
+
+  /// No description provided for @ruleDescSourcePort.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源端口号。'**
+  String get ruleDescSourcePort;
+
+  /// No description provided for @ruleLabelSourcePortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'源端口范围'**
+  String get ruleLabelSourcePortRange;
+
+  /// No description provided for @ruleDescSourcePortRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源端口范围。'**
+  String get ruleDescSourcePortRange;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
