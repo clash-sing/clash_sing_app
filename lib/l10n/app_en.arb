@@ -93,5 +93,9 @@
   "ruleLabelPort": "Port",
   "ruleDescPort": "Match port.",
   "ruleLabelPortRange": "Port range",
-  "ruleDescPortRange": "Match port range."
+  "ruleDescPortRange": "Match port range.",
+  "ruleLabelSourcePort": "Source port",
+  "ruleDescSourcePort": "Match source port.",
+  "ruleLabelSourcePortRange": "Source port range",
+  "ruleDescSourcePortRange": "Match source port range."
 }

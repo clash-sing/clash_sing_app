@@ -93,5 +93,9 @@
   "ruleLabelPort": "端口",
   "ruleDescPort": "匹配端口号。",
   "ruleLabelPortRange": "端口范围",
-  "ruleDescPortRange": "匹配端口范围。"
+  "ruleDescPortRange": "匹配端口范围。",
+  "ruleLabelSourcePort": "源端口",
+  "ruleDescSourcePort": "匹配源端口号。",
+  "ruleLabelSourcePortRange": "源端口范围",
+  "ruleDescSourcePortRange": "匹配源端口范围。"
 }
