@@ -6,6 +6,8 @@ class RuleRegistry {
   static const String domainSuffix = "domain_suffix";
   static const String domainKeyword = "domain_keyword";
   static const String domainRegex = "domain_regex";
+  static const String ipCidr = "ip_cidr";
+  static const String sourceIpCidr = "source_ip_cidr";
   static const String port = "port";
   static const String portRange = "port_range";
   static const String sourcePort = "source_port";
@@ -20,6 +22,18 @@ class RuleRegistry {
     domainSuffix: RuleConfig(name: domainSuffix, example: '.example.com'),
     domainKeyword: RuleConfig(name: domainKeyword, example: 'example'),
     domainRegex: RuleConfig(name: domainRegex, example: '^stun\\..+'),
+    ipCidr: RuleConfig(
+      name: ipCidr,
+      example: '10.0.0.0/8',
+      regex:
+          r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
+    ),
+    sourceIpCidr: RuleConfig(
+      name: sourceIpCidr,
+      example: '192.168.1.0/24',
+      regex:
+          r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
+    ),
     port: RuleConfig(
       name: port,
       type: RuleInputType.number,
@@ -57,6 +71,10 @@ class RuleConfig {
         return S.of(context).ruleLabelDomainKeyword;
       case RuleRegistry.domainRegex:
         return S.of(context).ruleLabelDomainRegex;
+      case RuleRegistry.ipCidr:
+        return S.of(context).ruleLabelIpCidr;
+      case RuleRegistry.sourceIpCidr:
+        return S.of(context).ruleLabelSourceIpCidr;
       case RuleRegistry.port:
         return S.of(context).ruleLabelPort;
       case RuleRegistry.portRange:
@@ -80,6 +98,10 @@ class RuleConfig {
         return S.of(context).ruleDescDomainKeyword;
       case RuleRegistry.domainRegex:
         return S.of(context).ruleDescDomainRegex;
+      case RuleRegistry.ipCidr:
+        return S.of(context).ruleDescIpCidr;
+      case RuleRegistry.sourceIpCidr:
+        return S.of(context).ruleDescSourceIpCidr;
       case RuleRegistry.port:
         return S.of(context).ruleDescPort;
       case RuleRegistry.portRange:

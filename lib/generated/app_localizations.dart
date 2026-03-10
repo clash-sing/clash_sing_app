@@ -596,6 +596,30 @@ abstract class S {
   /// **'匹配域名正则表达式。'**
   String get ruleDescDomainRegex;
 
+  /// No description provided for @ruleLabelIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'IP 地址 / CIDR 网段'**
+  String get ruleLabelIpCidr;
+
+  /// No description provided for @ruleDescIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配目标 IP 地址或 CIDR 网段。'**
+  String get ruleDescIpCidr;
+
+  /// No description provided for @ruleLabelSourceIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'源 IP 地址 / 源 CIDR 网段'**
+  String get ruleLabelSourceIpCidr;
+
+  /// No description provided for @ruleDescSourceIpCidr.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配源 IP 地址或源 CIDR 网段。'**
+  String get ruleDescSourceIpCidr;
+
   /// No description provided for @ruleLabelPort.
   ///
   /// In zh, this message translates to:

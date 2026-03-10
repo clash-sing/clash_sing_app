@@ -263,6 +263,18 @@ class SEn extends S {
   String get ruleDescDomainRegex => 'Match domain using regular expression.';
 
   @override
+  String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
+
+  @override
+  String get ruleDescIpCidr => '匹配目标 IP 地址或 CIDR 网段。';
+
+  @override
+  String get ruleLabelSourceIpCidr => '源 IP 地址 / 源 CIDR 网段';
+
+  @override
+  String get ruleDescSourceIpCidr => '匹配源 IP 地址或源 CIDR 网段。';
+
+  @override
   String get ruleLabelPort => 'Port';
 
   @override
