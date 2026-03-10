@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,7 +41,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
               _showDeleteDialog(context);
             },
           ) : const SizedBox.shrink(),
-          IconButton(
+          rulesState.selectedIndices.isEmpty ? IconButton(
             icon: Icon(Icons.add),
             onPressed: () async {
               final appendRule = await showDialog<AppendRule>(
@@ -51,7 +52,14 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
                 ref.read(appendRulesVmProvider.notifier).afterAdd(appendRule);
               }
             },
-          ),
+          ) : const SizedBox.shrink(),
+          rulesState.selectedIndices.isEmpty && rulesState.indices.isNotEmpty ? IconButton(
+            icon: Icon(Icons.done_all),
+            onPressed: () async {
+              ref.read(appendRulesVmProvider.notifier).applyAppendRules();
+              SnackBarUtil.show(S.of(context).applyAppendRulesToast);
+            },
+          ) : const SizedBox.shrink(),
         ],
       ),
       body: buildList(rulesState),

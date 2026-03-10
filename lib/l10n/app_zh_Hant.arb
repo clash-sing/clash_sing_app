@@ -81,6 +81,7 @@
   "outbounds": "節點",
   "appendRules": "附加規則",
   "addRule": "新增規則",
+  "applyAppendRulesToast": "附加規則已生效。",
   "confirmDeleteRule": "確認刪除已選規則嗎？",
   "ruleLabelDomain": "域名",
   "ruleDescDomain": "匹配完整域名。",

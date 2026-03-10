@@ -1,5 +1,8 @@
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'append_rules_vm.g.dart';
@@ -55,5 +58,13 @@ class AppendRulesVm extends _$AppendRulesVm {
 
   void deselectAll() {
     state = state.copyWith(selectedIndices: []);
+  }
+
+  Future<void> applyAppendRules() async {
+    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+      ref.read(flutterSingBoxProvider).serviceReload();
+    } else {
+      await MergeSingboxConfig.merge();
+    }
   }
 }
