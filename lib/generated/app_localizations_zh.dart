@@ -552,4 +552,16 @@ class SZhHant extends SZh {
 
   @override
   String get ruleDescPortRange => '匹配連接埠範圍。';
+
+  @override
+  String get ruleLabelSourcePort => '來源連接埠';
+
+  @override
+  String get ruleDescSourcePort => '匹配來源連接埠號。';
+
+  @override
+  String get ruleLabelSourcePortRange => '來源連接埠範圍';
+
+  @override
+  String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
 }
