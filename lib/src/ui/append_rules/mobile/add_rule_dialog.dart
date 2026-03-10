@@ -18,7 +18,7 @@ class AddRuleDialog extends ConsumerWidget {
           (entry) {
         return DropdownMenuItem<RuleConfig>(
           value: entry.value,
-          child: Text(entry.value.label),
+          child: Text(entry.value.getLabel(context)),
         );
       },
     ).toList();
@@ -47,7 +47,7 @@ class AddRuleDialog extends ConsumerWidget {
             ),
             TextFormField(
               decoration: InputDecoration(
-                helperText: ruleState.inputConfig.description,
+                helperText: ruleState.inputConfig.getDesc(context),
                 hintText: ruleState.inputConfig.example,
               ),
               validator: (value) => vm.validateRuleValue(value),
