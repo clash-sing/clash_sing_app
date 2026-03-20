@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ui/app_access_control/access_control_page.dart';
 import '../ui/outbounds/outbounds_page.dart';
 import 'dropdown_state_service.dart';
 
@@ -18,6 +19,7 @@ class AppRouter {
   static const String outbounds = '/outbounds';
   static const String subs = '/subs';
   static const String appendRules = '/append_rules';
+  static const String appAccessControl = '/app_access_control';
 
   static const String log = '/log';
   static const String settings = '/settings';
@@ -120,6 +122,12 @@ class AppRouter {
         path: singBoxOverwrite,
         builder: (BuildContext context, _) {
           return OverwritePage();
+        },
+      ),
+      GoRoute(
+        path: appAccessControl,
+        builder: (BuildContext context, _) {
+          return AccessControlPage();
         },
       ),
     ],
