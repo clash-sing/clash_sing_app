@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/app_access_control/mobile/access_control_page_mobile.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/responsive_layout.dart';
@@ -8,7 +9,7 @@ class AccessControlPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayout(
-      mobileUI: AccessControlPage(),
+      mobileUI: AccessControlPageMobile(),
       desktopUI: null,
     );
   }

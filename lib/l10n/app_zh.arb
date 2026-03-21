@@ -102,5 +102,6 @@
   "ruleLabelSourcePort": "源端口",
   "ruleDescSourcePort": "匹配源端口号。",
   "ruleLabelSourcePortRange": "源端口范围",
-  "ruleDescSourcePortRange": "匹配源端口范围。"
+  "ruleDescSourcePortRange": "匹配源端口范围。",
+  "appAccessControl": "应用访问控制"
 }

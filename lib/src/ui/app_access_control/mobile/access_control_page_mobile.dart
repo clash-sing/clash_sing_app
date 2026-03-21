@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +13,7 @@ class _AccessControlPageMobileState extends ConsumerState<AccessControlPageMobil
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Access Control')),
+      appBar: AppBar(title: Text(S.of(context).appAccessControl)),
       body: Center(
         child: Text('Access Control'),
       ),

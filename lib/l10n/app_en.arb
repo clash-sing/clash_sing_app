@@ -102,5 +102,6 @@
   "ruleLabelSourcePort": "Source port",
   "ruleDescSourcePort": "Match source port.",
   "ruleLabelSourcePortRange": "Source port range",
-  "ruleDescSourcePortRange": "Match source port range."
+  "ruleDescSourcePortRange": "Match source port range.",
+  "appAccessControl": "App access control"
 }
