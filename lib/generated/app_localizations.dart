@@ -673,6 +673,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'匹配源端口范围。'**
   String get ruleDescSourcePortRange;
+
+  /// No description provided for @appAccessControl.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用访问控制'**
+  String get appAccessControl;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

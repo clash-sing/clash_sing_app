@@ -300,4 +300,7 @@ class SEn extends S {
 
   @override
   String get ruleDescSourcePortRange => 'Match source port range.';
+
+  @override
+  String get appAccessControl => 'App access control';
 }
