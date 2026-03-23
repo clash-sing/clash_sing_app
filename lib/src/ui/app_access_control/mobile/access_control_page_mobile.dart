@@ -1,6 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:installed_apps/app_info.dart';
+import 'package:installed_apps/installed_apps.dart';
 
 class AccessControlPageMobile extends ConsumerStatefulWidget {
   const AccessControlPageMobile({super.key});
@@ -10,6 +12,22 @@ class AccessControlPageMobile extends ConsumerStatefulWidget {
 }
 
 class _AccessControlPageMobileState extends ConsumerState<AccessControlPageMobile> {
+  @override
+  void initState() {
+    super.initState();
+    _getAllApps();
+  }
+
+  Future<void> _getAllApps() async {
+    List<AppInfo> apps = await InstalledApps.getInstalledApps(
+      excludeSystemApps: false, // 是否包含系统应用
+      withIcon: false, // 是否包含图标 (如果只需要列表，建议设为 false 以提高速度)
+    );
+
+    for (var app in apps) {
+      debugPrint("应用名称: ${app.name}(${app.packageName})"); // Use debugPrint for debug output
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
