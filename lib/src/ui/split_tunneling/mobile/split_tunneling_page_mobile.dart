@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:installed_apps/app_info.dart';
 import 'package:installed_apps/installed_apps.dart';
 
-class AccessControlPageMobile extends ConsumerStatefulWidget {
-  const AccessControlPageMobile({super.key});
+class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
+  const SplitTunnelingPageMobile({super.key});
 
   @override
-  ConsumerState<AccessControlPageMobile> createState() => _AccessControlPageMobileState();
+  ConsumerState<SplitTunnelingPageMobile> createState() => _AccessControlPageMobileState();
 }
 
-class _AccessControlPageMobileState extends ConsumerState<AccessControlPageMobile> {
+class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobile> {
   @override
   void initState() {
     super.initState();
@@ -34,7 +34,7 @@ class _AccessControlPageMobileState extends ConsumerState<AccessControlPageMobil
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).appAccessControl)),
+      appBar: AppBar(title: Text(S.of(context).splitTunneling)),
       body: Center(
         child: Text('Access Control'),
       ),

@@ -102,5 +102,6 @@
   "ruleLabelSourcePort": "來源連接埠",
   "ruleDescSourcePort": "匹配來源連接埠號。",
   "ruleLabelSourcePortRange": "來源連接埠範圍",
-  "ruleDescSourcePortRange": "匹配來源連接埠範圍。"
+  "ruleDescSourcePortRange": "匹配來源連接埠範圍。",
+  "splitTunneling": "分應用代理"
 }
