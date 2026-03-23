@@ -147,9 +147,9 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             header: S.of(context).advancedConfiguration,
             children: [
               ListTile(
-                title: Text(S.of(context).appAccessControl),
+                title: Text(S.of(context).splitTunneling),
                 onTap: () {
-                  context.push(AppRouter.appAccessControl);
+                  context.push(AppRouter.splitTunneling);
                 },
               ),
               ListTile(

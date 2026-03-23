@@ -674,11 +674,11 @@ abstract class S {
   /// **'匹配源端口范围。'**
   String get ruleDescSourcePortRange;
 
-  /// No description provided for @appAccessControl.
+  /// No description provided for @splitTunneling.
   ///
   /// In zh, this message translates to:
-  /// **'应用访问控制'**
-  String get appAccessControl;
+  /// **'應用程式分流'**
+  String get splitTunneling;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
