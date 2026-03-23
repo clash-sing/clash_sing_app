@@ -19,10 +19,13 @@ class _AccessControlPageMobileState extends ConsumerState<AccessControlPageMobil
   }
 
   Future<void> _getAllApps() async {
+    // 打印系统时间
+    debugPrint("开始时间: ${DateTime.now()}");
     List<AppInfo> apps = await InstalledApps.getInstalledApps(
       excludeSystemApps: false, // 是否包含系统应用
       withIcon: false, // 是否包含图标 (如果只需要列表，建议设为 false 以提高速度)
     );
+    debugPrint("结束时间: ${DateTime.now()}");
 
     for (var app in apps) {
       debugPrint("应用名称: ${app.name}(${app.packageName})"); // Use debugPrint for debug output
