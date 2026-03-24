@@ -3,7 +3,6 @@ import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart'
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:installed_apps/installed_apps.dart';
 
 class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
   const SplitTunnelingPageMobile({super.key});
@@ -29,44 +28,67 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
 
   Widget _buildAppList(SplitTunnelingState state) {
     return ListView.builder(
+      itemExtent: 72, // 列表项固定高度，极大减少布局计算开销
       itemCount: state.allApps.length,
       itemBuilder: (context, index) {
         final appPackage = state.allApps[index];
-        return _buildAppItem(appPackage);
+        return _AppItem(appPackage: appPackage);
       },
     );
   }
+}
 
-  Widget _buildAppItem(AppPackageModel appPackage) {
-    return FutureBuilder(
-      future: InstalledApps.getAppInfo(appPackage.package),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return ListTile(
-            leading: const SizedBox(
+class _AppItem extends StatelessWidget {
+  const _AppItem({required this.appPackage});
+
+  final AppPackageModel appPackage;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: RepaintBoundary(
+        child: _AppIcon(packageName: appPackage.package),
+      ),
+      title: Text(
+        appPackage.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        appPackage.package,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+class _AppIcon extends ConsumerWidget {
+  const _AppIcon({required this.packageName});
+
+  final String packageName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final iconAsync = ref.watch(appIconProvider(packageName));
+
+    return iconAsync.when(
+      data: (icon) => icon != null
+          ? Image.memory(
+              icon,
               width: 40,
               height: 40,
-            ),
-            title: Text(appPackage.name),
-            subtitle: Text(appPackage.package),
-          );
-        }
-
-        final appInfo = snapshot.data;
-        return ListTile(
-          leading: appInfo?.icon != null
-              ? Image.memory(
-                  appInfo!.icon!,
-                  cacheWidth: 40,
-                  cacheHeight: 40,
-                  filterQuality: FilterQuality.low,
-                  gaplessPlayback: true,
-                )
-              : const Icon(Icons.android, size: 40),
-          title: Text(appPackage.name),
-          subtitle: Text(appPackage.package),
-        );
-      },
+              cacheWidth: 80, // 稍微大一点以保证在不同 DPI 下的清晰度
+              cacheHeight: 80,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+            )
+          : const Icon(Icons.android, size: 40),
+      loading: () => const SizedBox(
+        width: 40,
+        height: 40,
+      ),
+      error: (_, _) => const Icon(Icons.error, size: 40),
     );
   }
 }
