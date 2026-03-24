@@ -35,7 +35,7 @@ class MainActivity : FlutterActivity() {
                 val apps = resolveInfoList.map {
                     mapOf(
                         "name" to it.loadLabel(packageManager).toString(),
-                        "packageName" to it.activityInfo.packageName
+                        "package" to it.activityInfo.packageName
                     )
                 }
                 result.success(apps)
