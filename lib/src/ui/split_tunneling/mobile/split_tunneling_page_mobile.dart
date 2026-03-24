@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
   void initState() {
     super.initState();
     // _getAllApps();
-    getApps();
+    // getApps();
   }
   Future<void> getApps() async {
     print("开始时间: ${DateTime.now()}");
@@ -43,6 +44,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
   }
   @override
   Widget build(BuildContext context) {
+    final splitTunnelingVm = ref.watch(splitTunnelingVmProvider);
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).splitTunneling)),
       body: Center(
