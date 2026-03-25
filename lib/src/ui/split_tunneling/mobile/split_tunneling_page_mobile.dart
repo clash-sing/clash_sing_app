@@ -47,15 +47,15 @@ class _AppItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       leading: RepaintBoundary(
-        child: _AppIcon(packageName: appPackage.package),
+        child: _AppIcon(packageName: appPackage.packageName),
       ),
       title: Text(
-        appPackage.name,
+        appPackage.appName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        appPackage.package,
+        appPackage.packageName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

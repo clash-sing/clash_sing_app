@@ -1,6 +1,7 @@
 package com.cs.clash_sing_app
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -41,9 +42,20 @@ class MainActivity : FlutterActivity() {
                             }
 
                             val apps = resolveInfoList.map {
+                                val packageName = it.activityInfo.packageName
+                                val installTime = packageManager.getPackageInfo(
+                                    packageName, 0
+                                ).firstInstallTime
+                                val appInfo = packageManager.getApplicationInfo(packageName, 0)
+                                // 使用位运算检查标志位
+                                val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                                val isUpdatedSystem = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                                val isSystemApp = isSystem || isUpdatedSystem
                                 mapOf(
-                                    "name" to it.loadLabel(packageManager).toString(),
-                                    "package" to it.activityInfo.packageName
+                                    "appName" to it.loadLabel(packageManager).toString(),
+                                    "packageName" to packageName,
+                                    "firstInstallTime" to installTime,
+                                    "isSystemApp" to isSystemApp
                                 )
                             }
                             runOnUiThread { result.success(apps) }
