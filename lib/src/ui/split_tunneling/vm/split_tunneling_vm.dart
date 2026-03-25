@@ -5,13 +5,33 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'split_tunneling_vm.g.dart';
 
+enum SplitTunnelingMode {
+  off,
+  whitelist,
+  blacklist;
+}
+
 class SplitTunnelingState {
   final List<AppPackageModel> allApps;
+  final SplitTunnelingMode mode;
+  final Set<String> selectedPackages;
 
-  const SplitTunnelingState({required this.allApps});
+  const SplitTunnelingState({
+    required this.allApps,
+    this.mode = SplitTunnelingMode.off,
+    this.selectedPackages = const {},
+  });
 
-  SplitTunnelingState copyWith({List<AppPackageModel>? allApps}) =>
-      SplitTunnelingState(allApps: allApps ?? this.allApps);
+  SplitTunnelingState copyWith({
+    List<AppPackageModel>? allApps,
+    SplitTunnelingMode? mode,
+    Set<String>? selectedPackages,
+  }) =>
+      SplitTunnelingState(
+        allApps: allApps ?? this.allApps,
+        mode: mode ?? this.mode,
+        selectedPackages: selectedPackages ?? this.selectedPackages,
+      );
 }
 
 @riverpod
@@ -27,7 +47,24 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
       final map = Map<String, dynamic>.from(e);
       return AppPackageModel.fromJson(map);
     }).toList();
+    // TODO: Load mode and selectedPackages from persistence
     return SplitTunnelingState(allApps: apps);
+  }
+
+  void updateMode(SplitTunnelingMode mode) {
+    state = state.whenData((s) => s.copyWith(mode: mode));
+  }
+
+  void toggleApp(String packageName) {
+    state = state.whenData((s) {
+      final selected = Set<String>.from(s.selectedPackages);
+      if (selected.contains(packageName)) {
+        selected.remove(packageName);
+      } else {
+        selected.add(packageName);
+      }
+      return s.copyWith(selectedPackages: selected);
+    });
   }
 }
 

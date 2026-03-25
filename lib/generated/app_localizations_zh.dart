@@ -300,7 +300,16 @@ class SZh extends S {
   String get ruleDescSourcePortRange => '匹配源端口范围。';
 
   @override
-  String get splitTunneling => '應用程式分流';
+  String get splitTunneling => '分应用代理';
+
+  @override
+  String get off => '关闭';
+
+  @override
+  String get splitTunnelingModeWhitelist => '白名单';
+
+  @override
+  String get splitTunnelingModeBlacklist => '黑名单';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -599,5 +608,5 @@ class SZhHant extends SZh {
   String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
 
   @override
-  String get splitTunneling => '分應用代理';
+  String get splitTunneling => '應用程式分流';
 }

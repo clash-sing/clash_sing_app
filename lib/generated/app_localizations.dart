@@ -677,8 +677,26 @@ abstract class S {
   /// No description provided for @splitTunneling.
   ///
   /// In zh, this message translates to:
-  /// **'應用程式分流'**
+  /// **'分应用代理'**
   String get splitTunneling;
+
+  /// No description provided for @off.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get off;
+
+  /// No description provided for @splitTunnelingModeWhitelist.
+  ///
+  /// In zh, this message translates to:
+  /// **'白名单'**
+  String get splitTunnelingModeWhitelist;
+
+  /// No description provided for @splitTunnelingModeBlacklist.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑名单'**
+  String get splitTunnelingModeBlacklist;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

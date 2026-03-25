@@ -103,5 +103,8 @@
   "ruleDescSourcePort": "Match source port.",
   "ruleLabelSourcePortRange": "Source port range",
   "ruleDescSourcePortRange": "Match source port range.",
-  "splitTunneling": "Split tunneling"
-}
+  "splitTunneling": "Split tunneling",
+  "off": "Off",
+  "splitTunnelingModeWhitelist": "Whitelist",
+  "splitTunnelingModeBlacklist": "Blacklist"
+  }
