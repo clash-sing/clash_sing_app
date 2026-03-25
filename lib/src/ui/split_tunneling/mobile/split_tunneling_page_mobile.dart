@@ -40,7 +40,6 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
 
 class _AppItem extends StatelessWidget {
   const _AppItem({required this.appPackage});
-
   final AppPackageModel appPackage;
 
   @override
@@ -58,6 +57,12 @@ class _AppItem extends StatelessWidget {
         appPackage.packageName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Checkbox(
+        value: false,
+        onChanged: (value) {
+
+        },
       ),
     );
   }
