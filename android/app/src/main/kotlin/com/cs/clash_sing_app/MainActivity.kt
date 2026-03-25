@@ -28,7 +28,7 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getLauncherApps" -> {
-                    getLauncherApps(result)
+                    getAllApps(result)
                     return@setMethodCallHandler
                 }
                 "getAppIcon" -> {
@@ -41,6 +41,46 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun getAllApps(result: MethodChannel.Result) {
+        thread {
+            try {
+//                val packageInfos = packageManager.getInstalledPackages(0)
+                val packageInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(
+                        PackageManager.GET_PERMISSIONS.toLong()
+                    ))
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+                }
+                // 2. 过滤逻辑
+                val filteredApps = packageInfos.filter { packageInfo ->
+                    // 获取该应用声明的所有权限
+                    val requestedPermissions = packageInfo.requestedPermissions
+                    // 检查权限列表中是否包含 INTERNET 权限
+                    requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true
+                }
+                val apps = filteredApps.map {
+                    val appInfo = packageManager.getApplicationInfo(it.packageName, 0)
+                    // 使用位运算检查标志位
+                    val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    val isUpdatedSystem = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                    val isSystemApp = isSystem || isUpdatedSystem
+                    mapOf(
+                        "appName" to appInfo.loadLabel(packageManager).toString(),
+                        "packageName" to it.packageName,
+                        "firstInstallTime" to it.firstInstallTime,
+                        "isSystemApp" to isSystemApp
+                    )
+                }
+                runOnUiThread { result.success(apps) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("ERROR", e.message, null) }
+            }
+        }
+
     }
 
     private fun getLauncherApps(result: MethodChannel.Result) {
