@@ -28,7 +28,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
 
   Widget _buildAppList(SplitTunnelingState state) {
     return ListView.builder(
-      itemExtent: 72, // 列表项固定高度，极大减少布局计算开销
+      itemExtent: 72,
       itemCount: state.allApps.length,
       itemBuilder: (context, index) {
         final appPackage = state.allApps[index];
@@ -83,7 +83,7 @@ class _AppIcon extends ConsumerWidget {
               icon,
               width: 40,
               height: 40,
-              cacheWidth: 80, // 稍微大一点以保证在不同 DPI 下的清晰度
+              cacheWidth: 80,
               cacheHeight: 80,
               filterQuality: FilterQuality.low,
               gaplessPlayback: true,
