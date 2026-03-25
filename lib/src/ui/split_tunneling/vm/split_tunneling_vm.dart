@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -15,11 +16,13 @@ class SplitTunnelingState {
 
 @riverpod
 class SplitTunnelingVm extends _$SplitTunnelingVm {
-  static const platform = MethodChannel('com.cs.clash_sing_app_channel');
+  static const platform = MethodChannel(appMethodChannel);
+  static const methodLauncherApps = 'getLauncherApps';
+  static const methodAllApps = 'getAllApps';
 
   @override
   Future<SplitTunnelingState> build() async {
-    final List<dynamic> result = await platform.invokeMethod('getLauncherApps');
+    final List<dynamic> result = await platform.invokeMethod(methodLauncherApps);
     List<AppPackageModel> apps = result.map((e) {
       final map = Map<String, dynamic>.from(e);
       return AppPackageModel.fromJson(map);
@@ -30,6 +33,8 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
 
 @riverpod
 Future<Uint8List?> appIcon(Ref ref, String packageName) async {
+  const methodAppIcon = 'getAppIcon';
+
   bool cancelled = false;
   ref.onDispose(() => cancelled = true);
 
@@ -38,9 +43,9 @@ Future<Uint8List?> appIcon(Ref ref, String packageName) async {
   
   if (cancelled) return null;
 
-  const platform = MethodChannel('com.cs.clash_sing_app_channel');
+  const platform = MethodChannel(appMethodChannel);
   try {
-    final Uint8List? icon = await platform.invokeMethod('getAppIcon', {'package': packageName});
+    final Uint8List? icon = await platform.invokeMethod(methodAppIcon, {'package': packageName});
     return icon;
   } catch (e) {
     return null;
