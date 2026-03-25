@@ -28,16 +28,16 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getLauncherApps" -> {
+                    getLauncherApps(result)
+                }
+                "getAllApps" -> {
                     getAllApps(result)
-                    return@setMethodCallHandler
                 }
                 "getAppIcon" -> {
                     getAppIcon(call, result)
-                    return@setMethodCallHandler
                 }
                 else -> {
                     result.notImplemented()
-                    return@setMethodCallHandler
                 }
             }
         }

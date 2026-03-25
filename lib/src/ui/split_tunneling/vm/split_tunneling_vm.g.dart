@@ -33,7 +33,7 @@ final class SplitTunnelingVmProvider
   SplitTunnelingVm create() => SplitTunnelingVm();
 }
 
-String _$splitTunnelingVmHash() => r'2a59c26de6d105f9a37a7d1303a40b2573245782';
+String _$splitTunnelingVmHash() => r'13f8e738879ec3ef9d60bd55018f2c0ab9b0d8b6';
 
 abstract class _$SplitTunnelingVm extends $AsyncNotifier<SplitTunnelingState> {
   FutureOr<SplitTunnelingState> build();
@@ -108,7 +108,7 @@ final class AppIconProvider
   }
 }
 
-String _$appIconHash() => r'11ef51a21e2852537ecbed9a1e15ea2a54c97337';
+String _$appIconHash() => r'799ecc6cdffcbb5a9686ff549b2a4193976485d2';
 
 final class AppIconFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Uint8List?>, String> {
