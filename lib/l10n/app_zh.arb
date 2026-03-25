@@ -103,5 +103,8 @@
   "ruleDescSourcePort": "匹配源端口号。",
   "ruleLabelSourcePortRange": "源端口范围",
   "ruleDescSourcePortRange": "匹配源端口范围。",
-  "splitTunneling": "應用程式分流"
+  "splitTunneling": "分应用代理",
+  "off": "关闭",
+  "splitTunnelingModeWhitelist": "白名单",
+  "splitTunnelingModeBlacklist": "黑名单"
 }

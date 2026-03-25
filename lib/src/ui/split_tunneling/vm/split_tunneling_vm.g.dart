@@ -33,7 +33,7 @@ final class SplitTunnelingVmProvider
   SplitTunnelingVm create() => SplitTunnelingVm();
 }
 
-String _$splitTunnelingVmHash() => r'13f8e738879ec3ef9d60bd55018f2c0ab9b0d8b6';
+String _$splitTunnelingVmHash() => r'1da3c255eec86314a9a60bf382c7317d50babc1e';
 
 abstract class _$SplitTunnelingVm extends $AsyncNotifier<SplitTunnelingState> {
   FutureOr<SplitTunnelingState> build();

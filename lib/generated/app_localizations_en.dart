@@ -303,4 +303,13 @@ class SEn extends S {
 
   @override
   String get splitTunneling => 'Split tunneling';
+
+  @override
+  String get off => 'Off';
+
+  @override
+  String get splitTunnelingModeWhitelist => 'Whitelist';
+
+  @override
+  String get splitTunnelingModeBlacklist => 'Blacklist';
 }

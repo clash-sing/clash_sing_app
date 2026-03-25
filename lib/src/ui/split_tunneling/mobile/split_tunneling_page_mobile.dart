@@ -12,7 +12,6 @@ class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
 }
 
 class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobile> {
-
   @override
   Widget build(BuildContext context) {
     final asyncState = ref.watch(splitTunnelingVmProvider);
@@ -21,7 +20,48 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
       body: asyncState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text(error.toString())),
-        data: (apps) => _buildAppList(apps),
+        data: (state) => Column(
+          children: [
+            _buildModeSelector(state),
+            if (state.mode != SplitTunnelingMode.off)
+              Expanded(child: _buildAppList(state)),
+            if (state.mode == SplitTunnelingMode.off)
+              const Expanded(
+                child: Center(
+                  child: Icon(Icons.do_not_disturb_on_outlined,
+                      size: 64, color: Colors.grey),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeSelector(SplitTunnelingState state) {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: SegmentedButton<SplitTunnelingMode>(
+        segments: [
+          ButtonSegment(
+            value: SplitTunnelingMode.off,
+            label: Text(S.of(context).off),
+          ),
+          ButtonSegment(
+            value: SplitTunnelingMode.whitelist,
+            label: Text(S.of(context).splitTunnelingModeWhitelist),
+          ),
+          ButtonSegment(
+            value: SplitTunnelingMode.blacklist,
+            label: Text(S.of(context).splitTunnelingModeBlacklist),
+          ),
+        ],
+        selected: {state.mode},
+        onSelectionChanged: (Set<SplitTunnelingMode> newSelection) {
+          ref
+              .read(splitTunnelingVmProvider.notifier)
+              .updateMode(newSelection.first);
+        },
       ),
     );
   }
@@ -32,15 +72,31 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
       itemCount: state.allApps.length,
       itemBuilder: (context, index) {
         final appPackage = state.allApps[index];
-        return _AppItem(appPackage: appPackage);
+        final isSelected = state.selectedPackages.contains(appPackage.packageName);
+        return _AppItem(
+          appPackage: appPackage,
+          isSelected: isSelected,
+          onChanged: (value) {
+            ref
+                .read(splitTunnelingVmProvider.notifier)
+                .toggleApp(appPackage.packageName);
+          },
+        );
       },
     );
   }
 }
 
 class _AppItem extends StatelessWidget {
-  const _AppItem({required this.appPackage});
+  const _AppItem({
+    required this.appPackage,
+    required this.isSelected,
+    required this.onChanged,
+  });
+
   final AppPackageModel appPackage;
+  final bool isSelected;
+  final ValueChanged<bool?> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -59,11 +115,10 @@ class _AppItem extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Checkbox(
-        value: false,
-        onChanged: (value) {
-
-        },
+        value: isSelected,
+        onChanged: onChanged,
       ),
+      onTap: () => onChanged(!isSelected),
     );
   }
 }
