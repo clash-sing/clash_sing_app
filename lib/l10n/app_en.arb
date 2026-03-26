@@ -81,6 +81,8 @@
   "outbounds": "Outbounds",
   "appendRules": "Append rules",
   "addRule": "Add rule",
+  "pleaseInputRule": "Please input rule",
+  "ruleFormatError": "Rule format error",
   "applyAppendRulesToast": "Append rules applied.",
   "confirmDeleteRule": "Confirm deletion of selected rule?",
   "ruleLabelDomain": "Domain",

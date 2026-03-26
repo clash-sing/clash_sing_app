@@ -236,6 +236,12 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String get pleaseInputRule => 'Please input rule';
+
+  @override
+  String get ruleFormatError => 'Rule format error';
+
+  @override
   String get applyAppendRulesToast => 'Append rules applied.';
 
   @override
