@@ -91,6 +91,8 @@
   "ruleDescDomainKeyword": "Match domain using keyword.",
   "ruleLabelDomainRegex": "Domain regular expression",
   "ruleDescDomainRegex": "Match domain using regular expression.",
+  "ruleLabelPackageName": "Package name",
+  "ruleDescPackageName": "Match Android app package name.",
   "ruleLabelIpCidr": "IP Address / CIDR",
   "ruleDescIpCidr": "Match target IP address or CIDR.",
   "ruleLabelSourceIpCidr": "Source IP Address / CIDR",

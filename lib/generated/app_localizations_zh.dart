@@ -264,6 +264,12 @@ class SZh extends S {
   String get ruleDescDomainRegex => '匹配域名正则表达式。';
 
   @override
+  String get ruleLabelPackageName => '包名';
+
+  @override
+  String get ruleDescPackageName => '匹配 Android 应用包名。';
+
+  @override
   String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
 
   @override
@@ -572,6 +578,12 @@ class SZhHant extends SZh {
   String get ruleDescDomainRegex => '匹配域名正規表達式。';
 
   @override
+  String get ruleLabelPackageName => '報名';
+
+  @override
+  String get ruleDescPackageName => '匹配 Android 應用程式報名。';
+
+  @override
   String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
 
   @override
@@ -609,4 +621,13 @@ class SZhHant extends SZh {
 
   @override
   String get splitTunneling => '應用程式分流';
+
+  @override
+  String get off => '關閉';
+
+  @override
+  String get splitTunnelingModeWhitelist => '白名單';
+
+  @override
+  String get splitTunnelingModeBlacklist => '黑名單';
 }

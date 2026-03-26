@@ -266,6 +266,12 @@ class SEn extends S {
   String get ruleDescDomainRegex => 'Match domain using regular expression.';
 
   @override
+  String get ruleLabelPackageName => 'Package name';
+
+  @override
+  String get ruleDescPackageName => 'Match Android app package name.';
+
+  @override
   String get ruleLabelIpCidr => 'IP Address / CIDR';
 
   @override

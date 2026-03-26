@@ -602,6 +602,18 @@ abstract class S {
   /// **'匹配域名正则表达式。'**
   String get ruleDescDomainRegex;
 
+  /// No description provided for @ruleLabelPackageName.
+  ///
+  /// In zh, this message translates to:
+  /// **'包名'**
+  String get ruleLabelPackageName;
+
+  /// No description provided for @ruleDescPackageName.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配 Android 应用包名。'**
+  String get ruleDescPackageName;
+
   /// No description provided for @ruleLabelIpCidr.
   ///
   /// In zh, this message translates to:
