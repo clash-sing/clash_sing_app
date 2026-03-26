@@ -91,6 +91,8 @@
   "ruleDescDomainKeyword": "匹配域名关键字。",
   "ruleLabelDomainRegex": "域名正则表达式",
   "ruleDescDomainRegex": "匹配域名正则表达式。",
+  "ruleLabelPackageName": "包名",
+  "ruleDescPackageName": "匹配 Android 应用包名。",
   "ruleLabelIpCidr": "IP 地址 / CIDR 网段",
   "ruleDescIpCidr": "匹配目标 IP 地址或 CIDR 网段。",
   "ruleLabelSourceIpCidr": "源 IP 地址 / CIDR 网段",

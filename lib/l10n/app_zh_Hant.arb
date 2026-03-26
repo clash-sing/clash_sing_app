@@ -91,6 +91,8 @@
   "ruleDescDomainKeyword": "匹配域名關鍵字。",
   "ruleLabelDomainRegex": "域名正規表達式",
   "ruleDescDomainRegex": "匹配域名正規表達式。",
+  "ruleLabelPackageName": "報名",
+  "ruleDescPackageName": "匹配 Android 應用程式報名。",
   "ruleLabelIpCidr": "IP 位址 / CIDR 網段",
   "ruleDescIpCidr": "匹配目標 IP 位址或 CIDR 網段。",
   "ruleLabelSourceIpCidr": "來源 IP 位址 / CIDR 網段",
@@ -103,6 +105,8 @@
   "ruleDescSourcePort": "匹配來源連接埠號。",
   "ruleLabelSourcePortRange": "來源連接埠範圍",
   "ruleDescSourcePortRange": "匹配來源連接埠範圍。",
-  "splitTunneling": "應用程式分流"
-
+  "splitTunneling": "應用程式分流",
+  "off": "關閉",
+  "splitTunnelingModeWhitelist": "白名單",
+  "splitTunnelingModeBlacklist": "黑名單"
 }
