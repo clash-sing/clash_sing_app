@@ -234,6 +234,12 @@ class SZh extends S {
   String get addRule => '添加规则';
 
   @override
+  String get pleaseInputRule => '请输入规则';
+
+  @override
+  String get ruleFormatError => '规则格式错误';
+
+  @override
   String get applyAppendRulesToast => '附加规则已生效。';
 
   @override
@@ -546,6 +552,12 @@ class SZhHant extends SZh {
 
   @override
   String get addRule => '新增規則';
+
+  @override
+  String get pleaseInputRule => '請輸入規則';
+
+  @override
+  String get ruleFormatError => '規則格式錯誤';
 
   @override
   String get applyAppendRulesToast => '附加規則已生效。';

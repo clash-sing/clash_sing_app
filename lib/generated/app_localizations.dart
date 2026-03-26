@@ -542,6 +542,18 @@ abstract class S {
   /// **'添加规则'**
   String get addRule;
 
+  /// No description provided for @pleaseInputRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入规则'**
+  String get pleaseInputRule;
+
+  /// No description provided for @ruleFormatError.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则格式错误'**
+  String get ruleFormatError;
+
   /// No description provided for @applyAppendRulesToast.
   ///
   /// In zh, this message translates to:

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
@@ -52,12 +53,12 @@ class AddRuleVm extends _$AddRuleVm {
   }
 
   String? validateRuleValue(String? value) {
-    if (value == null || value.isEmpty) {
-      return '请输入规则';
+    if (value == null || value.trim().isEmpty) {
+      return S.of(formKey.currentContext!).pleaseInputRule;
     }
     if (state.inputConfig.regex !=  null) {
       if (!RegExp(state.inputConfig.regex!).hasMatch(value)) {
-        return '规则格式错误';
+        return S.of(formKey.currentContext!).ruleFormatError;
       }
     }
     return null;

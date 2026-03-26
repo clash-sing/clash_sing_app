@@ -81,6 +81,8 @@
   "outbounds": "节点",
   "appendRules": "附加规则",
   "addRule": "添加规则",
+  "pleaseInputRule": "请输入规则",
+  "ruleFormatError": "规则格式错误",
   "applyAppendRulesToast": "附加规则已生效。",
   "confirmDeleteRule": "确认删除已选规则吗？",
   "ruleLabelDomain": "域名",
