@@ -1,15 +1,12 @@
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'split_tunneling_vm.g.dart';
 
-enum SplitTunnelingMode {
-  off,
-  whitelist,
-  blacklist;
-}
+enum SplitTunnelingMode { off, whitelist, blacklist }
 
 class SplitTunnelingState {
   final List<AppPackageModel> allApps;
@@ -26,12 +23,11 @@ class SplitTunnelingState {
     List<AppPackageModel>? allApps,
     SplitTunnelingMode? mode,
     Set<String>? selectedPackages,
-  }) =>
-      SplitTunnelingState(
-        allApps: allApps ?? this.allApps,
-        mode: mode ?? this.mode,
-        selectedPackages: selectedPackages ?? this.selectedPackages,
-      );
+  }) => SplitTunnelingState(
+    allApps: allApps ?? this.allApps,
+    mode: mode ?? this.mode,
+    selectedPackages: selectedPackages ?? this.selectedPackages,
+  );
 }
 
 @riverpod
@@ -47,12 +43,25 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
       final map = Map<String, dynamic>.from(e);
       return AppPackageModel.fromJson(map);
     }).toList();
-    // TODO: Load mode and selectedPackages from persistence
-    return SplitTunnelingState(allApps: apps);
+    final intMode = CsSettingsManager().getPerAppProxyMode();
+    final SplitTunnelingMode mode = intMode == 1
+        ? SplitTunnelingMode.blacklist
+        : intMode == 2
+        ? SplitTunnelingMode.whitelist
+        : SplitTunnelingMode.off;
+    final appList = intMode == 0 ? <String>[] : CsSettingsManager().getAppList(intMode);
+    return SplitTunnelingState(allApps: apps, mode: mode, selectedPackages: appList.toSet());
   }
 
   void updateMode(SplitTunnelingMode mode) {
-    state = state.whenData((s) => s.copyWith(mode: mode));
+    final intMode = mode == SplitTunnelingMode.blacklist
+        ? 1
+        : mode == SplitTunnelingMode.whitelist
+        ? 2
+        : 0;
+    final appList = CsSettingsManager().getAppList(intMode);
+
+    state = state.whenData((s) => s.copyWith(mode: mode, selectedPackages: appList.toSet()));
   }
 
   void toggleApp(String packageName) {
@@ -66,6 +75,17 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
       return s.copyWith(selectedPackages: selected);
     });
   }
+
+  void save() {
+    state = state.whenData((s) {
+      if (s.mode == SplitTunnelingMode.blacklist) {
+        CsSettingsManager().setAppList(s.selectedPackages, 1);
+      } else if (s.mode == SplitTunnelingMode.whitelist) {
+        CsSettingsManager().setAppList(s.selectedPackages, 2);
+      }
+      return s;
+    });
+  }
 }
 
 @riverpod
@@ -77,7 +97,7 @@ Future<Uint8List?> appIcon(Ref ref, String packageName) async {
 
   // 增加 100ms 延迟，过滤掉快速滑动的瞬间请求
   await Future.delayed(const Duration(milliseconds: 100));
-  
+
   if (cancelled) return null;
 
   const platform = MethodChannel(appMethodChannel);
