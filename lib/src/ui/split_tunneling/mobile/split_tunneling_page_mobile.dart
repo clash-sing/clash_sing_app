@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart'
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
   const SplitTunnelingPageMobile({super.key});
@@ -16,7 +17,17 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
   Widget build(BuildContext context) {
     final asyncState = ref.watch(splitTunnelingVmProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).splitTunneling)),
+      appBar: AppBar(
+        title: Text(S.of(context).splitTunneling),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.save),
+            onPressed: () {
+              ref.read(splitTunnelingVmProvider.notifier).save();
+            },
+          ),
+        ],
+      ),
       body: asyncState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text(error.toString())),
