@@ -51,28 +51,34 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
 
   Widget _buildModeSelector(SplitTunnelingState state) {
     return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: SegmentedButton<SplitTunnelingMode>(
-        segments: [
-          ButtonSegment(
-            value: SplitTunnelingMode.off,
-            label: Text(S.of(context).off),
-          ),
-          ButtonSegment(
-            value: SplitTunnelingMode.whitelist,
-            label: Text(S.of(context).whitelist),
-          ),
-          ButtonSegment(
-            value: SplitTunnelingMode.blacklist,
-            label: Text(S.of(context).blacklist),
+      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+      child: Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<SplitTunnelingMode>(
+              segments: [
+                ButtonSegment(
+                  value: SplitTunnelingMode.off,
+                  label: Text(S.of(context).off),
+                ),
+                ButtonSegment(
+                  value: SplitTunnelingMode.whitelist,
+                  label: Text(S.of(context).whitelist),
+                ),
+                ButtonSegment(
+                  value: SplitTunnelingMode.blacklist,
+                  label: Text(S.of(context).blacklist),
+                ),
+              ],
+              selected: {state.mode},
+              onSelectionChanged: (Set<SplitTunnelingMode> newSelection) {
+                ref
+                    .read(splitTunnelingVmProvider.notifier)
+                    .updateMode(newSelection.first);
+              },
+            ),
           ),
         ],
-        selected: {state.mode},
-        onSelectionChanged: (Set<SplitTunnelingMode> newSelection) {
-          ref
-              .read(splitTunnelingVmProvider.notifier)
-              .updateMode(newSelection.first);
-        },
       ),
     );
   }
