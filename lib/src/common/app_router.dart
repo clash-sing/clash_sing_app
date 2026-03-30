@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
@@ -18,6 +19,7 @@ class AppRouter {
   static const String outbounds = '/outbounds';
   static const String subs = '/subs';
   static const String appendRules = '/append_rules';
+  static const String splitTunneling = '/split_tunneling';
 
   static const String log = '/log';
   static const String settings = '/settings';
@@ -120,6 +122,12 @@ class AppRouter {
         path: singBoxOverwrite,
         builder: (BuildContext context, _) {
           return OverwritePage();
+        },
+      ),
+      GoRoute(
+        path: splitTunneling,
+        builder: (BuildContext context, _) {
+          return SplitTunnelingPage();
         },
       ),
     ],

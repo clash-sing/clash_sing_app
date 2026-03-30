@@ -234,6 +234,12 @@ class SZh extends S {
   String get addRule => '添加规则';
 
   @override
+  String get pleaseInputRule => '请输入规则';
+
+  @override
+  String get ruleFormatError => '规则格式错误';
+
+  @override
   String get applyAppendRulesToast => '附加规则已生效。';
 
   @override
@@ -262,6 +268,12 @@ class SZh extends S {
 
   @override
   String get ruleDescDomainRegex => '匹配域名正则表达式。';
+
+  @override
+  String get ruleLabelPackageName => '包名';
+
+  @override
+  String get ruleDescPackageName => '匹配 Android 应用包名。';
 
   @override
   String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
@@ -298,6 +310,27 @@ class SZh extends S {
 
   @override
   String get ruleDescSourcePortRange => '匹配源端口范围。';
+
+  @override
+  String get splitTunneling => '分应用代理';
+
+  @override
+  String get off => '关闭';
+
+  @override
+  String get whitelist => '白名单';
+
+  @override
+  String get whitelistDesc => '仅所选应用通过代理访问网络';
+
+  @override
+  String get blacklist => '黑名单';
+
+  @override
+  String get blacklistDesc => '所选应用不通过代理访问网络';
+
+  @override
+  String get selected => '已选';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -530,6 +563,12 @@ class SZhHant extends SZh {
   String get addRule => '新增規則';
 
   @override
+  String get pleaseInputRule => '請輸入規則';
+
+  @override
+  String get ruleFormatError => '規則格式錯誤';
+
+  @override
   String get applyAppendRulesToast => '附加規則已生效。';
 
   @override
@@ -558,6 +597,12 @@ class SZhHant extends SZh {
 
   @override
   String get ruleDescDomainRegex => '匹配域名正規表達式。';
+
+  @override
+  String get ruleLabelPackageName => '報名';
+
+  @override
+  String get ruleDescPackageName => '匹配 Android 應用程式報名。';
 
   @override
   String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
@@ -594,4 +639,25 @@ class SZhHant extends SZh {
 
   @override
   String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
+
+  @override
+  String get splitTunneling => '應用程式分流';
+
+  @override
+  String get off => '關閉';
+
+  @override
+  String get whitelist => '白名單';
+
+  @override
+  String get whitelistDesc => '僅所選應用程式透過代理存取網路';
+
+  @override
+  String get blacklist => '黑名單';
+
+  @override
+  String get blacklistDesc => '所選應用程式不透過代理存取網路';
+
+  @override
+  String get selected => '已選';
 }

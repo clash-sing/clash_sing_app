@@ -81,6 +81,8 @@
   "outbounds": "节点",
   "appendRules": "附加规则",
   "addRule": "添加规则",
+  "pleaseInputRule": "请输入规则",
+  "ruleFormatError": "规则格式错误",
   "applyAppendRulesToast": "附加规则已生效。",
   "confirmDeleteRule": "确认删除已选规则吗？",
   "ruleLabelDomain": "域名",
@@ -91,6 +93,8 @@
   "ruleDescDomainKeyword": "匹配域名关键字。",
   "ruleLabelDomainRegex": "域名正则表达式",
   "ruleDescDomainRegex": "匹配域名正则表达式。",
+  "ruleLabelPackageName": "包名",
+  "ruleDescPackageName": "匹配 Android 应用包名。",
   "ruleLabelIpCidr": "IP 地址 / CIDR 网段",
   "ruleDescIpCidr": "匹配目标 IP 地址或 CIDR 网段。",
   "ruleLabelSourceIpCidr": "源 IP 地址 / CIDR 网段",
@@ -102,5 +106,12 @@
   "ruleLabelSourcePort": "源端口",
   "ruleDescSourcePort": "匹配源端口号。",
   "ruleLabelSourcePortRange": "源端口范围",
-  "ruleDescSourcePortRange": "匹配源端口范围。"
+  "ruleDescSourcePortRange": "匹配源端口范围。",
+  "splitTunneling": "分应用代理",
+  "off": "关闭",
+  "whitelist": "白名单",
+  "whitelistDesc": "仅所选应用通过代理访问网络",
+  "blacklist": "黑名单",
+  "blacklistDesc": "所选应用不通过代理访问网络",
+  "selected": "已选"
 }

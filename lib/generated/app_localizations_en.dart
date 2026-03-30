@@ -236,6 +236,12 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String get pleaseInputRule => 'Please input rule';
+
+  @override
+  String get ruleFormatError => 'Rule format error';
+
+  @override
   String get applyAppendRulesToast => 'Append rules applied.';
 
   @override
@@ -264,6 +270,12 @@ class SEn extends S {
 
   @override
   String get ruleDescDomainRegex => 'Match domain using regular expression.';
+
+  @override
+  String get ruleLabelPackageName => 'Package name';
+
+  @override
+  String get ruleDescPackageName => 'Match Android app package name.';
 
   @override
   String get ruleLabelIpCidr => 'IP Address / CIDR';
@@ -300,4 +312,25 @@ class SEn extends S {
 
   @override
   String get ruleDescSourcePortRange => 'Match source port range.';
+
+  @override
+  String get splitTunneling => 'Split tunneling';
+
+  @override
+  String get off => 'Off';
+
+  @override
+  String get whitelist => 'Allowlist';
+
+  @override
+  String get whitelistDesc => 'Only selected apps use proxy';
+
+  @override
+  String get blacklist => 'Blocklist';
+
+  @override
+  String get blacklistDesc => 'Selected apps bypass proxy';
+
+  @override
+  String get selected => 'Selected';
 }

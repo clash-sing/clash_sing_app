@@ -542,6 +542,18 @@ abstract class S {
   /// **'添加规则'**
   String get addRule;
 
+  /// No description provided for @pleaseInputRule.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入规则'**
+  String get pleaseInputRule;
+
+  /// No description provided for @ruleFormatError.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则格式错误'**
+  String get ruleFormatError;
+
   /// No description provided for @applyAppendRulesToast.
   ///
   /// In zh, this message translates to:
@@ -601,6 +613,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'匹配域名正则表达式。'**
   String get ruleDescDomainRegex;
+
+  /// No description provided for @ruleLabelPackageName.
+  ///
+  /// In zh, this message translates to:
+  /// **'包名'**
+  String get ruleLabelPackageName;
+
+  /// No description provided for @ruleDescPackageName.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配 Android 应用包名。'**
+  String get ruleDescPackageName;
 
   /// No description provided for @ruleLabelIpCidr.
   ///
@@ -673,6 +697,48 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'匹配源端口范围。'**
   String get ruleDescSourcePortRange;
+
+  /// No description provided for @splitTunneling.
+  ///
+  /// In zh, this message translates to:
+  /// **'分应用代理'**
+  String get splitTunneling;
+
+  /// No description provided for @off.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get off;
+
+  /// No description provided for @whitelist.
+  ///
+  /// In zh, this message translates to:
+  /// **'白名单'**
+  String get whitelist;
+
+  /// No description provided for @whitelistDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅所选应用通过代理访问网络'**
+  String get whitelistDesc;
+
+  /// No description provided for @blacklist.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑名单'**
+  String get blacklist;
+
+  /// No description provided for @blacklistDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选应用不通过代理访问网络'**
+  String get blacklistDesc;
+
+  /// No description provided for @selected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选'**
+  String get selected;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
