@@ -733,6 +733,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'所选应用不通过代理访问网络'**
   String get blacklistDesc;
+
+  /// No description provided for @selected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选'**
+  String get selected;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

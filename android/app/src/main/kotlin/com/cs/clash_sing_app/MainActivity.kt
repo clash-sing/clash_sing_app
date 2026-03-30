@@ -66,6 +66,8 @@ class MainActivity : FlutterActivity() {
                         // 检查权限列表中是否包含 INTERNET 权限
                         return@filter requestedPermissions.contains(android.Manifest.permission.INTERNET)
                     }
+                }.distinctBy {
+                    it.packageName
                 }
                 val apps = filteredApps.map {
                     val appInfo = packageManager.getApplicationInfo(it.packageName, 0)
@@ -93,7 +95,7 @@ class MainActivity : FlutterActivity() {
             try {
                 val intent = Intent(Intent.ACTION_MAIN, null)
                 intent.addCategory(Intent.CATEGORY_LAUNCHER)
-                val resolveInfoList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                var resolveInfoList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     packageManager.queryIntentActivities(
                         intent,
                         PackageManager.ResolveInfoFlags.of(0L)
@@ -102,10 +104,12 @@ class MainActivity : FlutterActivity() {
                     @Suppress("DEPRECATION")
                     packageManager.queryIntentActivities(intent, 0)
                 }
+                resolveInfoList = resolveInfoList.distinctBy {
+                    it.activityInfo.packageName
+                }
                 resolveInfoList.removeIf {
                     it.activityInfo.packageName == packageName
                 }
-
                 val apps = resolveInfoList.map {
                     val packageName = it.activityInfo.packageName
                     val installTime = packageManager.getPackageInfo(

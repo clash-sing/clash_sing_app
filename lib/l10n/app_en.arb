@@ -112,5 +112,6 @@
   "whitelist": "Allowlist",
   "whitelistDesc": "Only selected apps use proxy",
   "blacklist": "Blocklist",
-  "blacklistDesc": "Selected apps bypass proxy"
+  "blacklistDesc": "Selected apps bypass proxy",
+  "selected": "Selected"
   }

@@ -328,6 +328,9 @@ class SZh extends S {
 
   @override
   String get blacklistDesc => '所选应用不通过代理访问网络';
+
+  @override
+  String get selected => '已选';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -654,4 +657,7 @@ class SZhHant extends SZh {
 
   @override
   String get blacklistDesc => '所選應用程式不透過代理存取網路';
+
+  @override
+  String get selected => '已選';
 }

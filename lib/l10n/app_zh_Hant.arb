@@ -112,5 +112,6 @@
   "whitelist": "白名單",
   "whitelistDesc": "僅所選應用程式透過代理存取網路",
   "blacklist": "黑名單",
-  "blacklistDesc": "所選應用程式不透過代理存取網路"
+  "blacklistDesc": "所選應用程式不透過代理存取網路",
+  "selected": "已選"
 }

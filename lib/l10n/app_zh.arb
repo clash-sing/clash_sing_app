@@ -112,5 +112,6 @@
   "whitelist": "白名单",
   "whitelistDesc": "仅所选应用通过代理访问网络",
   "blacklist": "黑名单",
-  "blacklistDesc": "所选应用不通过代理访问网络"
+  "blacklistDesc": "所选应用不通过代理访问网络",
+  "selected": "已选"
 }
