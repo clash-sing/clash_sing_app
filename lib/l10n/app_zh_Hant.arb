@@ -109,6 +109,8 @@
   "ruleDescSourcePortRange": "匹配來源連接埠範圍。",
   "splitTunneling": "應用程式分流",
   "off": "關閉",
-  "splitTunnelingModeWhitelist": "白名單",
-  "splitTunnelingModeBlacklist": "黑名單"
+  "whitelist": "白名單",
+  "whitelistDesc": "僅所選應用程式透過代理存取網路",
+  "blacklist": "黑名單",
+  "blacklistDesc": "所選應用程式不透過代理存取網路"
 }

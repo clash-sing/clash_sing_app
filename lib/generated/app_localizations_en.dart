@@ -320,8 +320,14 @@ class SEn extends S {
   String get off => 'Off';
 
   @override
-  String get splitTunnelingModeWhitelist => 'Whitelist';
+  String get whitelist => 'Allowlist';
 
   @override
-  String get splitTunnelingModeBlacklist => 'Blacklist';
+  String get whitelistDesc => 'Only selected apps use proxy';
+
+  @override
+  String get blacklist => 'Blocklist';
+
+  @override
+  String get blacklistDesc => 'Selected apps bypass proxy';
 }
