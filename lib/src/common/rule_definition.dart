@@ -6,6 +6,7 @@ class RuleRegistry {
   static const String domainSuffix = "domain_suffix";
   static const String domainKeyword = "domain_keyword";
   static const String domainRegex = "domain_regex";
+  static const String packageName = "package_name";
   static const String ipCidr = "ip_cidr";
   static const String sourceIpCidr = "source_ip_cidr";
   static const String port = "port";
@@ -22,6 +23,7 @@ class RuleRegistry {
     domainSuffix: RuleConfig(name: domainSuffix, example: '.example.com'),
     domainKeyword: RuleConfig(name: domainKeyword, example: 'example'),
     domainRegex: RuleConfig(name: domainRegex, example: '^stun\\..+'),
+    packageName: RuleConfig(name: packageName, example: 'com.android.vending'),
     ipCidr: RuleConfig(
       name: ipCidr,
       example: '10.0.0.0/8',
@@ -71,6 +73,8 @@ class RuleConfig {
         return S.of(context).ruleLabelDomainKeyword;
       case RuleRegistry.domainRegex:
         return S.of(context).ruleLabelDomainRegex;
+      case RuleRegistry.packageName:
+        return S.of(context).ruleLabelPackageName;
       case RuleRegistry.ipCidr:
         return S.of(context).ruleLabelIpCidr;
       case RuleRegistry.sourceIpCidr:
@@ -98,6 +102,8 @@ class RuleConfig {
         return S.of(context).ruleDescDomainKeyword;
       case RuleRegistry.domainRegex:
         return S.of(context).ruleDescDomainRegex;
+      case RuleRegistry.packageName:
+        return S.of(context).ruleDescPackageName;
       case RuleRegistry.ipCidr:
         return S.of(context).ruleDescIpCidr;
       case RuleRegistry.sourceIpCidr:

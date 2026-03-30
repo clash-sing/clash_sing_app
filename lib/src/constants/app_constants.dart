@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+const appMethodChannel = 'com.cs.clash_sing_app_channel';
+
 const appLocales = [
   Locale('en'),
   Locale('zh'),

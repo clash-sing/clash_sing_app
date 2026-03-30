@@ -81,6 +81,8 @@
   "outbounds": "節點",
   "appendRules": "附加規則",
   "addRule": "新增規則",
+  "pleaseInputRule": "請輸入規則",
+  "ruleFormatError": "規則格式錯誤",
   "applyAppendRulesToast": "附加規則已生效。",
   "confirmDeleteRule": "確認刪除已選規則嗎？",
   "ruleLabelDomain": "域名",
@@ -91,6 +93,8 @@
   "ruleDescDomainKeyword": "匹配域名關鍵字。",
   "ruleLabelDomainRegex": "域名正規表達式",
   "ruleDescDomainRegex": "匹配域名正規表達式。",
+  "ruleLabelPackageName": "報名",
+  "ruleDescPackageName": "匹配 Android 應用程式報名。",
   "ruleLabelIpCidr": "IP 位址 / CIDR 網段",
   "ruleDescIpCidr": "匹配目標 IP 位址或 CIDR 網段。",
   "ruleLabelSourceIpCidr": "來源 IP 位址 / CIDR 網段",
@@ -102,5 +106,12 @@
   "ruleLabelSourcePort": "來源連接埠",
   "ruleDescSourcePort": "匹配來源連接埠號。",
   "ruleLabelSourcePortRange": "來源連接埠範圍",
-  "ruleDescSourcePortRange": "匹配來源連接埠範圍。"
+  "ruleDescSourcePortRange": "匹配來源連接埠範圍。",
+  "splitTunneling": "應用程式分流",
+  "off": "關閉",
+  "whitelist": "白名單",
+  "whitelistDesc": "僅所選應用程式透過代理存取網路",
+  "blacklist": "黑名單",
+  "blacklistDesc": "所選應用程式不透過代理存取網路",
+  "selected": "已選"
 }
