@@ -6,25 +6,35 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'split_tunneling_vm.g.dart';
 
-enum SplitTunnelingMode { off, whitelist, blacklist }
+enum SplitTunnelingMode {
+  off(0),
+  whitelist(1),
+  blacklist(2);
+  const SplitTunnelingMode(this.value);
+  final int value;
+
+  static SplitTunnelingMode fromValue(int value) {
+    return SplitTunnelingMode.values.firstWhere((element) => element.value == value);
+  }
+}
 
 class SplitTunnelingState {
-  final List<AppPackageModel> allApps;
+  final List<AppPackageModel> appList;
   final SplitTunnelingMode mode;
   final Set<String> selectedPackages;
 
   const SplitTunnelingState({
-    required this.allApps,
+    required this.appList,
     this.mode = SplitTunnelingMode.off,
     this.selectedPackages = const {},
   });
 
   SplitTunnelingState copyWith({
-    List<AppPackageModel>? allApps,
+    List<AppPackageModel>? appList,
     SplitTunnelingMode? mode,
     Set<String>? selectedPackages,
   }) => SplitTunnelingState(
-    allApps: allApps ?? this.allApps,
+    appList: appList ?? this.appList,
     mode: mode ?? this.mode,
     selectedPackages: selectedPackages ?? this.selectedPackages,
   );
@@ -44,23 +54,13 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
       return AppPackageModel.fromJson(map);
     }).toList();
     final intMode = CsSettingsManager().getPerAppProxyMode();
-    final SplitTunnelingMode mode = intMode == 1
-        ? SplitTunnelingMode.blacklist
-        : intMode == 2
-        ? SplitTunnelingMode.whitelist
-        : SplitTunnelingMode.off;
-    final appList = intMode == 0 ? <String>[] : CsSettingsManager().getAppList(intMode);
-    return SplitTunnelingState(allApps: apps, mode: mode, selectedPackages: appList.toSet());
+    final SplitTunnelingMode mode = SplitTunnelingMode.fromValue(intMode);
+    final appList = CsSettingsManager().getAppList(mode.value);
+    return SplitTunnelingState(appList: apps, mode: mode, selectedPackages: appList.toSet());
   }
 
   void updateMode(SplitTunnelingMode mode) {
-    final intMode = mode == SplitTunnelingMode.blacklist
-        ? 1
-        : mode == SplitTunnelingMode.whitelist
-        ? 2
-        : 0;
-    final appList = CsSettingsManager().getAppList(intMode);
-
+    final appList = CsSettingsManager().getAppList(mode.value);
     state = state.whenData((s) => s.copyWith(mode: mode, selectedPackages: appList.toSet()));
   }
 
@@ -78,11 +78,7 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
 
   void save() {
     state = state.whenData((s) {
-      if (s.mode == SplitTunnelingMode.blacklist) {
-        CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), 1);
-      } else if (s.mode == SplitTunnelingMode.whitelist) {
-        CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), 2);
-      }
+      CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), s.mode.value);
       return s;
     });
   }

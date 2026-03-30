@@ -80,9 +80,9 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
   Widget _buildAppList(SplitTunnelingState state) {
     return ListView.builder(
       itemExtent: 72,
-      itemCount: state.allApps.length,
+      itemCount: state.appList.length,
       itemBuilder: (context, index) {
-        final appPackage = state.allApps[index];
+        final appPackage = state.appList[index];
         final isSelected = state.selectedPackages.contains(appPackage.packageName);
         return _AppItem(
           appPackage: appPackage,
