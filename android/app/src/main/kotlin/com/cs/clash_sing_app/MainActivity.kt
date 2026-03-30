@@ -17,14 +17,14 @@ import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val CHANNEL = "com.cs.clash_sing_app_channel"
+        private const val METHOD_CHANNEL = "com.cs.clash_sing_app_channel"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            CHANNEL
+            METHOD_CHANNEL
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getLauncherApps" -> {
@@ -46,7 +46,6 @@ class MainActivity : FlutterActivity() {
     private fun getAllApps(result: MethodChannel.Result) {
         thread {
             try {
-//                val packageInfos = packageManager.getInstalledPackages(0)
                 val packageInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(
                         PackageManager.GET_PERMISSIONS.toLong()
@@ -59,8 +58,14 @@ class MainActivity : FlutterActivity() {
                 val filteredApps = packageInfos.filter { packageInfo ->
                     // 获取该应用声明的所有权限
                     val requestedPermissions = packageInfo.requestedPermissions
-                    // 检查权限列表中是否包含 INTERNET 权限
-                    requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true
+                    if (packageInfo.packageName == packageName) {
+                        return@filter false
+                    } else if (requestedPermissions.isNullOrEmpty()) {
+                        return@filter true
+                    } else {
+                        // 检查权限列表中是否包含 INTERNET 权限
+                        return@filter requestedPermissions.contains(android.Manifest.permission.INTERNET)
+                    }
                 }
                 val apps = filteredApps.map {
                     val appInfo = packageManager.getApplicationInfo(it.packageName, 0)
@@ -96,6 +101,9 @@ class MainActivity : FlutterActivity() {
                 } else {
                     @Suppress("DEPRECATION")
                     packageManager.queryIntentActivities(intent, 0)
+                }
+                resolveInfoList.removeIf {
+                    it.activityInfo.packageName == packageName
                 }
 
                 val apps = resolveInfoList.map {
