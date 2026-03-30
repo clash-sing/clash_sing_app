@@ -3,7 +3,6 @@ import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart'
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
   const SplitTunnelingPageMobile({super.key});
@@ -27,6 +26,37 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
             },
           ),
         ],
+        bottom: asyncState.when(
+          loading: () => null,
+          error: (error, stack) => null,
+          data: (state) => state.mode == SplitTunnelingMode.off
+              ? null
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(32),
+                  child: Expanded(
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Row(
+                          children: [
+                            Text(
+                              state.mode == SplitTunnelingMode.whitelist
+                                  ? S.of(context).whitelistDesc
+                                  : S.of(context).blacklistDesc,
+                            ),
+                            Expanded(child: Container()),
+                            Text(
+                              '${S.of(context).selected} ${state.selectedPackages.length}',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
       ),
       body: asyncState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -34,13 +64,11 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
         data: (state) => Column(
           children: [
             _buildModeSelector(state),
-            if (state.mode != SplitTunnelingMode.off)
-              Expanded(child: _buildAppList(state)),
+            if (state.mode != SplitTunnelingMode.off) Expanded(child: _buildAppList(state)),
             if (state.mode == SplitTunnelingMode.off)
               const Expanded(
                 child: Center(
-                  child: Icon(Icons.do_not_disturb_on_outlined,
-                      size: 64, color: Colors.grey),
+                  child: Icon(Icons.do_not_disturb_on_outlined, size: 64, color: Colors.grey),
                 ),
               ),
           ],
@@ -57,10 +85,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
           Expanded(
             child: SegmentedButton<SplitTunnelingMode>(
               segments: [
-                ButtonSegment(
-                  value: SplitTunnelingMode.off,
-                  label: Text(S.of(context).off),
-                ),
+                ButtonSegment(value: SplitTunnelingMode.off, label: Text(S.of(context).off)),
                 ButtonSegment(
                   value: SplitTunnelingMode.whitelist,
                   label: Text(S.of(context).whitelist),
@@ -72,9 +97,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
               ],
               selected: {state.mode},
               onSelectionChanged: (Set<SplitTunnelingMode> newSelection) {
-                ref
-                    .read(splitTunnelingVmProvider.notifier)
-                    .updateMode(newSelection.first);
+                ref.read(splitTunnelingVmProvider.notifier).updateMode(newSelection.first);
               },
             ),
           ),
@@ -94,9 +117,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
           appPackage: appPackage,
           isSelected: isSelected,
           onChanged: (value) {
-            ref
-                .read(splitTunnelingVmProvider.notifier)
-                .toggleApp(appPackage.packageName);
+            ref.read(splitTunnelingVmProvider.notifier).toggleApp(appPackage.packageName);
           },
         );
       },
@@ -105,11 +126,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
 }
 
 class _AppItem extends StatelessWidget {
-  const _AppItem({
-    required this.appPackage,
-    required this.isSelected,
-    required this.onChanged,
-  });
+  const _AppItem({required this.appPackage, required this.isSelected, required this.onChanged});
 
   final AppPackageModel appPackage;
   final bool isSelected;
@@ -118,23 +135,10 @@ class _AppItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: RepaintBoundary(
-        child: _AppIcon(packageName: appPackage.packageName),
-      ),
-      title: Text(
-        appPackage.appName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        appPackage.packageName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Checkbox(
-        value: isSelected,
-        onChanged: onChanged,
-      ),
+      leading: RepaintBoundary(child: _AppIcon(packageName: appPackage.packageName)),
+      title: Text(appPackage.appName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(appPackage.packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Checkbox(value: isSelected, onChanged: onChanged),
       onTap: () => onChanged(!isSelected),
     );
   }
@@ -161,10 +165,7 @@ class _AppIcon extends ConsumerWidget {
               gaplessPlayback: true,
             )
           : const Icon(Icons.android, size: 40),
-      loading: () => const SizedBox(
-        width: 40,
-        height: 40,
-      ),
+      loading: () => const SizedBox(width: 40, height: 40),
       error: (_, _) => const Icon(Icons.error, size: 40),
     );
   }

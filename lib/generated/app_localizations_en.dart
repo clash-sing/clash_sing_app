@@ -330,4 +330,7 @@ class SEn extends S {
 
   @override
   String get blacklistDesc => 'Selected apps bypass proxy';
+
+  @override
+  String get selected => 'Selected';
 }
