@@ -79,9 +79,9 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
   void save() {
     state = state.whenData((s) {
       if (s.mode == SplitTunnelingMode.blacklist) {
-        CsSettingsManager().setAppList(s.selectedPackages, 1);
+        CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), 1);
       } else if (s.mode == SplitTunnelingMode.whitelist) {
-        CsSettingsManager().setAppList(s.selectedPackages, 2);
+        CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), 2);
       }
       return s;
     });
