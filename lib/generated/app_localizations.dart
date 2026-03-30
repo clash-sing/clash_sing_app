@@ -710,17 +710,29 @@ abstract class S {
   /// **'关闭'**
   String get off;
 
-  /// No description provided for @splitTunnelingModeWhitelist.
+  /// No description provided for @whitelist.
   ///
   /// In zh, this message translates to:
   /// **'白名单'**
-  String get splitTunnelingModeWhitelist;
+  String get whitelist;
 
-  /// No description provided for @splitTunnelingModeBlacklist.
+  /// No description provided for @whitelistDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅所选应用通过代理访问网络'**
+  String get whitelistDesc;
+
+  /// No description provided for @blacklist.
   ///
   /// In zh, this message translates to:
   /// **'黑名单'**
-  String get splitTunnelingModeBlacklist;
+  String get blacklist;
+
+  /// No description provided for @blacklistDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选应用不通过代理访问网络'**
+  String get blacklistDesc;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

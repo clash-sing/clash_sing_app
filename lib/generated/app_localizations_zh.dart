@@ -318,10 +318,16 @@ class SZh extends S {
   String get off => '关闭';
 
   @override
-  String get splitTunnelingModeWhitelist => '白名单';
+  String get whitelist => '白名单';
 
   @override
-  String get splitTunnelingModeBlacklist => '黑名单';
+  String get whitelistDesc => '仅所选应用通过代理访问网络';
+
+  @override
+  String get blacklist => '黑名单';
+
+  @override
+  String get blacklistDesc => '所选应用不通过代理访问网络';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -638,8 +644,14 @@ class SZhHant extends SZh {
   String get off => '關閉';
 
   @override
-  String get splitTunnelingModeWhitelist => '白名單';
+  String get whitelist => '白名單';
 
   @override
-  String get splitTunnelingModeBlacklist => '黑名單';
+  String get whitelistDesc => '僅所選應用程式透過代理存取網路';
+
+  @override
+  String get blacklist => '黑名單';
+
+  @override
+  String get blacklistDesc => '所選應用程式不透過代理存取網路';
 }

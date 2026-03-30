@@ -109,6 +109,8 @@
   "ruleDescSourcePortRange": "Match source port range.",
   "splitTunneling": "Split tunneling",
   "off": "Off",
-  "splitTunnelingModeWhitelist": "Whitelist",
-  "splitTunnelingModeBlacklist": "Blacklist"
+  "whitelist": "Allowlist",
+  "whitelistDesc": "Only selected apps use proxy",
+  "blacklist": "Blocklist",
+  "blacklistDesc": "Selected apps bypass proxy"
   }

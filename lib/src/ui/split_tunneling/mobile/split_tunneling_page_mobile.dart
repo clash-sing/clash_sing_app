@@ -60,11 +60,11 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
           ),
           ButtonSegment(
             value: SplitTunnelingMode.whitelist,
-            label: Text(S.of(context).splitTunnelingModeWhitelist),
+            label: Text(S.of(context).whitelist),
           ),
           ButtonSegment(
             value: SplitTunnelingMode.blacklist,
-            label: Text(S.of(context).splitTunnelingModeBlacklist),
+            label: Text(S.of(context).blacklist),
           ),
         ],
         selected: {state.mode},
