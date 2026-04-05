@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/current_profile.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -107,7 +108,8 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              CurrentProfile(),
+              // CurrentProfile(),
+              ProfileCard(),
               _buildConnectedView(),
               SizedBox(height: 64,),
             ],
