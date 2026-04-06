@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -111,6 +112,22 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
             padding: const EdgeInsets.all(12.0),
             child: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    children: [
+                      Text('当前订阅', style: Theme.of(context).textTheme.titleMedium),
+                      Expanded(child: Container()),
+                      SquareButton(
+                        icon: Icons.arrow_forward,
+                        onPressed: () {
+
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 16.0),
                 // CurrentProfile(),
                 ProfileCard(),
                 Divider(height: 32.0),
