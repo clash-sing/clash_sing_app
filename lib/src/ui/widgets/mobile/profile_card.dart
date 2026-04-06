@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +13,6 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.all(12.0),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
@@ -113,38 +113,11 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4.0),
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              color: Theme.of(context).disabledColor,
             ),
             child: Text("上次更新：2023-01-01 12:00:00"),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class CircleButton extends StatelessWidget {
-  const CircleButton({super.key, required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: Ink(
-          width: 32.0,
-          height: 32.0,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Theme.of(context).colorScheme.outline, width: 1),
-          ),
-          child: Icon(icon, size: 16.0),
-        ),
       ),
     );
   }

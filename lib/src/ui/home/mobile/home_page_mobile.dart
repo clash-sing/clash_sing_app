@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/current_profile.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
@@ -106,13 +107,23 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
       floatingActionButton: _buildActionButton(),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Column(
-            children: [
-              // CurrentProfile(),
-              ProfileCard(),
-              _buildConnectedView(),
-              SizedBox(height: 64,),
-            ],
+          child: Container(
+            padding: const EdgeInsets.all(12.0),
+            child: Column(
+              children: [
+                // CurrentProfile(),
+                ProfileCard(),
+                SizedBox(height: 12,),
+                Divider(
+                  height: 1.0,
+                  thickness: 1.0,
+                ),
+                SizedBox(height: 12,),
+                HomeProxies(),
+                _buildConnectedView(),
+                SizedBox(height: 64,),
+              ],
+            ),
           ),
         )
       ),
