@@ -18,36 +18,41 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
         _buildTopView(context),
         SizedBox(height: 8.0),
         _buildMiddleView(context),
+        SizedBox(height: 12.0),
+        _buildBottomView(context),
       ],
     );
   }
 
   Widget _buildTopView(BuildContext context) {
-    return Row(
-      children: [
-        Text('节点选择', style: TextStyle(fontWeight: FontWeight.bold)),
-        Expanded(child: Container()),
-        SquareButton(icon: Icons.sync, onPressed: () {}),
-        SizedBox(width: 12.0),
-        SquareButton(icon: Icons.settings, onPressed: () {}),
-        SizedBox(width: 12.0),
-        MaterialButton(
-          height: 32.0,
-          onPressed: () {},
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8.0),
-            side: BorderSide(color: Theme.of(context).colorScheme.onSurface, width: 1),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      child: Row(
+        children: [
+          Text('节点选择', style: TextStyle(fontWeight: FontWeight.bold)),
+          Expanded(child: Container()),
+          SquareButton(icon: Icons.sync, onPressed: () {}),
+          SizedBox(width: 12.0),
+          SquareButton(icon: Icons.settings, onPressed: () {}),
+          SizedBox(width: 12.0),
+          MaterialButton(
+            height: 32.0,
+            onPressed: () {},
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8.0),
+              side: BorderSide(color: Theme.of(context).colorScheme.onSurface, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.list_outlined, size: 16.0),
+                SizedBox(width: 8.0),
+                Text('全部节点', style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.list_outlined, size: 16.0),
-              SizedBox(width: 8.0),
-              Text('全部节点', style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -82,6 +87,64 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
         ),
         trailing: SquareButton(icon: Icons.speed, onPressed: () {},),
       ),
+    );
+  }
+
+  Widget _buildBottomView(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+          child: Row(
+            children: [
+              Text('代理组'),
+              Expanded(child: Container()),
+              SquareButton(icon: Icons.sync, onPressed: () {}),
+            ],
+          ),
+        ),
+        SizedBox(height: 8.0),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 8.0),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8.0),
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
+            child: DropdownButton<String>(
+              isExpanded: true,
+              underline: SizedBox(),
+              value: '全局(Global)(10个节点)',
+              items: [
+                DropdownMenuItem(
+                  value: '全局(Global)(10个节点)',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text('全局(Global)(10个节点)', overflow: TextOverflow.ellipsis,),
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'ChatGPT (7个节点)',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text('ChatGPT (7个节点)', overflow: TextOverflow.ellipsis,),
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: '专线 (4个节点)',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text('专线 (4个节点)', overflow: TextOverflow.ellipsis,),
+                  ),
+                ),
+              ], onChanged: (String? value) {  },
+            ),
+          ),
+        )
+
+      ],
     );
   }
 }
