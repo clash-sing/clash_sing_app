@@ -113,12 +113,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               children: [
                 // CurrentProfile(),
                 ProfileCard(),
-                SizedBox(height: 12,),
-                Divider(
-                  height: 1.0,
-                  thickness: 1.0,
-                ),
-                SizedBox(height: 12,),
+                Divider(height: 32.0),
                 HomeProxies(),
                 _buildConnectedView(),
                 SizedBox(height: 64,),
