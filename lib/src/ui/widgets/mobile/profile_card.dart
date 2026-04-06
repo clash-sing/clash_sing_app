@@ -13,15 +13,16 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildTopView(context),
-            SizedBox(height: 12.0),
+            SizedBox(height: 16.0),
             _buildMiddleView(context),
-            SizedBox(height: 14.0),
+            Divider(height: 32.0),
             _buildBottomView(context),
           ],
         ),
@@ -60,8 +61,8 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
   }
 
   Widget _buildMiddleView(BuildContext context) {
-    return DefaultTextStyle(
-      style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize ?? 12.0),
+    return DefaultTextStyle.merge(
+      style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -92,8 +93,8 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
   }
 
   Widget _buildBottomView(BuildContext context) {
-    return DefaultTextStyle(
-      style: TextStyle(fontSize: 10.0),
+    return DefaultTextStyle.merge(
+      style: TextStyle(fontSize: Theme.of(context).textTheme.labelSmall?.fontSize),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -113,7 +114,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4.0),
-              color: Theme.of(context).disabledColor,
+              color: Theme.of(context).splashColor,
             ),
             child: Text("上次更新：2023-01-01 12:00:00"),
           ),
