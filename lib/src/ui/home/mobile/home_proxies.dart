@@ -80,7 +80,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             Icon(Icons.signal_cellular_alt),
           ],
         ),
-        trailing: Icon(Icons.speed),
+        trailing: SquareButton(icon: Icons.speed, onPressed: () {},),
       ),
     );
   }
