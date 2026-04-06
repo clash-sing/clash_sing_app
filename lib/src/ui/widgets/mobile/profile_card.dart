@@ -13,7 +13,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(

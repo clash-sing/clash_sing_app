@@ -12,7 +12,14 @@ class HomeProxies extends ConsumerStatefulWidget {
 class _HomeProxiesState extends ConsumerState<HomeProxies> {
   @override
   Widget build(BuildContext context) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [_buildTopView(context)]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTopView(context),
+        SizedBox(height: 8.0),
+        _buildMiddleView(context),
+      ],
+    );
   }
 
   Widget _buildTopView(BuildContext context) {
@@ -36,13 +43,45 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             children: [
               Icon(Icons.list_outlined, size: 16.0),
               SizedBox(width: 8.0),
-              Text('全部节点', style: Theme.of(context).textTheme.bodySmall)
-            ]
+              Text('全部节点', style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
         ),
-
       ],
     );
   }
-}
 
+  Widget _buildMiddleView(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(Icons.flag, color: Colors.red),
+        title: Text('香港 01 -Premium'),
+        subtitle: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Center(child: Text('25ms', style: Theme.of(context).textTheme.bodySmall)),
+            ),
+            SizedBox(width: 8.0),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Center(child: Text('TROJAN', style: Theme.of(context).textTheme.bodySmall)),
+            ),
+            SizedBox(width: 8.0),
+            Icon(Icons.signal_cellular_alt),
+          ],
+        ),
+        trailing: Icon(Icons.speed),
+      ),
+    );
+  }
+}
