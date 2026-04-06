@@ -94,7 +94,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
 
   Widget _buildBottomView(BuildContext context) {
     return DefaultTextStyle.merge(
-      style: TextStyle(fontSize: Theme.of(context).textTheme.labelSmall?.fontSize),
+      style: TextStyle(fontSize: (Theme.of(context).textTheme.bodySmall?.fontSize ?? 12.0) - 2.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
