@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/current_profile.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/empty_profile_card.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
@@ -130,6 +131,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 SizedBox(height: 16.0),
                 // CurrentProfile(),
                 ProfileCard(),
+                EmptyProfileCard(),
                 Divider(height: 32.0),
                 HomeProxies(),
                 SizedBox(height: 16.0),
