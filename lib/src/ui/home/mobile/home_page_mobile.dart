@@ -57,7 +57,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           SnackBarUtil.show(
             S.of(context).deniedNotificationPermissionTip,
             action: SnackBarAction(
-              label:  S.of(context).ok,
+              label: S.of(context).ok,
               onPressed: () {
                 _requestNotificationPermission();
               },
@@ -68,7 +68,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           SnackBarUtil.showError(
             S.of(context).permanentlyDeniedNotificationPermissionTip,
             action: SnackBarAction(
-              label:  S.of(context).ok,
+              label: S.of(context).ok,
               onPressed: () {
                 openAppSettings(); // 跳转到应用设置页面
               },
@@ -76,9 +76,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           );
           return false;
         } else {
-          SnackBarUtil.showError(
-            S.of(context).permanentlyDeniedNotificationPermissionTip,
-          );
+          SnackBarUtil.showError(S.of(context).permanentlyDeniedNotificationPermissionTip);
           return false;
         }
       } else if (status.isPermanentlyDenied) {
@@ -86,7 +84,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         SnackBarUtil.showError(
           S.of(context).permanentlyDeniedNotificationPermissionTip,
           action: SnackBarAction(
-            label:  S.of(context).ok,
+            label: S.of(context).ok,
             onPressed: () {
               openAppSettings(); // 跳转到应用设置页面
             },
@@ -102,7 +100,6 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -117,14 +114,15 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   child: Row(
                     children: [
-                      Text('当前订阅', style: Theme.of(context).textTheme.titleMedium),
-                      Expanded(child: Container()),
-                      SquareButton(
-                        icon: Icons.arrow_forward,
-                        onPressed: () {
-
-                        },
+                      Text(
+                        '当前订阅',
+                        style: TextStyle(
+                          fontSize: TextTheme.of(context).bodyLarge?.fontSize,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
+                      Expanded(child: Container()),
+                      SquareButton(icon: Icons.arrow_forward, onPressed: () {}),
                     ],
                   ),
                 ),
@@ -136,11 +134,11 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 HomeProxies(),
                 SizedBox(height: 16.0),
                 // _buildConnectedView(),
-                SizedBox(height: 64,),
+                SizedBox(height: 64),
               ],
             ),
           ),
-        )
+        ),
       ),
     );
   }
@@ -179,7 +177,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
             if (ProfileManager().getProfiles().isEmpty) {
               return const Icon(Icons.add);
             } else if (ProfileManager().getSelectedProfile() == null) {
-                return const Icon(Icons.subscriptions_outlined);
+              return const Icon(Icons.subscriptions_outlined);
             } else {
               return const Icon(Icons.play_arrow);
             }
@@ -211,10 +209,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           child: ClashModeSwitch(),
         ),
         ConnectedStatus(),
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: NetworkSpeedChart(),
-        ),
+        Padding(padding: const EdgeInsets.all(8.0), child: NetworkSpeedChart()),
       ],
     );
   }
