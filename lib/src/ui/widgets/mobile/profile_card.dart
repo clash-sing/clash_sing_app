@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ProfileCard extends ConsumerStatefulWidget {
-  const ProfileCard({super.key});
-
+  const ProfileCard({this.isHomePage = false, super.key});
+  final bool isHomePage;
   @override
   ConsumerState<ProfileCard> createState() => _ProfileCardState();
 }
@@ -56,6 +56,10 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
         CircleButton(icon: Icons.sync, onPressed: () {}),
         SizedBox(width: 12.0),
         CircleButton(icon: Icons.edit_outlined, onPressed: () {}),
+        if (!widget.isHomePage) ...[
+          SizedBox(width: 12.0),
+          CircleButton(icon: Icons.delete_outline, onPressed: () {}),
+        ],
       ],
     );
   }
