@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/empty_profile_card.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
+import 'package:clash_sing_app/src/ui/home/vm/home_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
@@ -102,8 +103,9 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
 
   @override
   Widget build(BuildContext context) {
+    final homeState = ref.watch(homePageVMProvider);
     return Scaffold(
-      floatingActionButton: _buildActionButton(),
+      // floatingActionButton: _buildActionButton(),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Container(
@@ -128,13 +130,19 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 ),
                 SizedBox(height: 16.0),
                 // CurrentProfile(),
-                ProfileCard(),
-                EmptyProfileCard(),
-                Divider(height: 32.0),
-                HomeProxies(),
-                SizedBox(height: 16.0),
-                // _buildConnectedView(),
-                SizedBox(height: 64),
+                if (homeState.profile == null)
+                  ...[
+                    EmptyProfileCard(),
+                  ]
+                 else
+                  ... [
+                    ProfileCard(isHomePage: true, profile: homeState.profile!),
+                    Divider(height: 32.0),
+                    HomeProxies(),
+                    SizedBox(height: 16.0),
+                    // _buildConnectedView(),
+                    SizedBox(height: 64),
+                  ],
               ],
             ),
           ),
