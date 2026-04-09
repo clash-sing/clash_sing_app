@@ -1,10 +1,13 @@
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class ProfileCard extends ConsumerStatefulWidget {
-  const ProfileCard({this.isHomePage = false, super.key});
+  const ProfileCard({this.isHomePage = false, required this.profile, super.key});
   final bool isHomePage;
+  final Profile profile;
+
   @override
   ConsumerState<ProfileCard> createState() => _ProfileCardState();
 }
@@ -38,7 +41,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("狗狗加速.com", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(widget.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
             Row(
               children: [
                 Container(
