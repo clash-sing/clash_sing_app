@@ -33,9 +33,9 @@ dependencies:
   json_annotation: ^4.11.0
   installed_apps: ^2.1.1
 
-#dependency_overrides:
-#  flutter_sing_box:
-#    path: ../flutter_sing_box
+dependency_overrides:
+  flutter_sing_box:
+    path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:

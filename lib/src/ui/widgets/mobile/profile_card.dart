@@ -1,4 +1,6 @@
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -13,8 +15,23 @@ class ProfileCard extends ConsumerStatefulWidget {
 }
 
 class _ProfileCardState extends ConsumerState<ProfileCard> {
+  String _usedData = '--';
+  String _totalData = '--';
+  double _usedRate = 0.0;
+
   @override
   Widget build(BuildContext context) {
+    if (widget.profile.userInfo?.total != null) {
+      _totalData = BytesFormat.format(widget.profile.userInfo!.total!);
+    }
+    final int? upload = widget.profile.userInfo?.upload;
+    final int? download = widget.profile.userInfo?.download;
+    if (upload != null || download != null) {
+      final int numUsed = (upload ?? 0) + (download ?? 0);
+      _usedData = BytesFormat.format(numUsed);
+      _usedRate = numUsed / (widget.profile.userInfo?.total ?? numUsed);
+    }
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -76,21 +93,29 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("52", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                widget.profile.outboundsCount?.toString() ?? '--',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               Text("节点数"),
             ],
           ),
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("150GB/1000GB", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text("$_usedData/$_totalData", style: TextStyle(fontWeight: FontWeight.bold)),
               Text("已用/总流量"),
             ],
           ),
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("2026-11-23", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                widget.profile.userInfo?.expire != null
+                    ? DateUtil.formatDate(widget.profile.userInfo!.expire!, format: DateUtil.yyyyMMdd)
+                    : '--',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               Text("到期时间"),
             ],
           ),
@@ -110,9 +135,9 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LinearProgressIndicator(value: 0.3, minHeight: 4.0, borderRadius: BorderRadius.circular(2.0)),
+                LinearProgressIndicator(value: _usedRate, minHeight: 4.0, borderRadius: BorderRadius.circular(2.0)),
                 SizedBox(height: 2.0),
-                Text("150GB/1000GB"),
+                Text("$_usedData/$_totalData"),
               ],
             ),
           ),
@@ -123,7 +148,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
               borderRadius: BorderRadius.circular(4.0),
               color: Theme.of(context).splashColor,
             ),
-            child: Text("上次更新：2023-01-01 12:00:00"),
+            child: Text("上次更新：${DateUtil.formatDateTime(widget.profile.typed.lastUpdated)}"),
           ),
         ],
       ),
