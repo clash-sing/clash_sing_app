@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_page_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,14 @@ class HomeConnect extends ConsumerWidget {
                 Text('点击链接', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
                 Text('选择节点开始使用'),
               ],
-            )
+            ),
+            ref.watch(homeConnectVMProvider).when(data: (data) {
+              return Text(data?.flag?.toString() ?? '--');
+            }, error: (error, stackTrace) {
+              return Text(error.toString());
+            }, loading: () {
+              return const CircularProgressIndicator();
+            })
           ],
         ),
       ),
