@@ -26,5 +26,13 @@ class IpModel {
 
   factory IpModel.fromJson(Map<String, dynamic> json) => _$IpModelFromJson(json);
 
+  /// 根据 countryCode 生成国旗 emoji
+  String? get flag {
+    if (countryCode == null || countryCode!.length != 2) return null;
+    return countryCode!.toUpperCase().split('').map((char) {
+      return String.fromCharCode(0x1F1E6 + char.codeUnitAt(0) - 0x41);
+    }).join('');
+  }
+
   Map<String, dynamic> toJson() => _$IpModelToJson(this);
 }
