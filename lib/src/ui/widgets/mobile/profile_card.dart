@@ -58,7 +58,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
         CircleButton(icon: Icons.edit_outlined, onPressed: () {}),
         if (!widget.isHomePage) ...[
           SizedBox(width: 12.0),
-          CircleButton(icon: Icons.delete_outline, onPressed: () {}),
+          CircleButton(icon: Icons.delete, onPressed: () {}),
         ],
       ],
     );
