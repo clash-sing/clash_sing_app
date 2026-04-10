@@ -24,4 +24,5 @@ class HomeConnectVM extends _$HomeConnectVM {
       state = AsyncValue.error(e, stackTrace);
     }
   }
+
 }
