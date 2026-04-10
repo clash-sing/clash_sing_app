@@ -31,36 +31,57 @@ class HomeConnect extends ConsumerWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12.0),
-        child: Row(
+        child: Column(
           children: [
-            Container(
-              padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.power_settings_new, size: 36,),
-            ),
-            SizedBox(width: 12,),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+            SizedBox(height: 4,),
+            Visibility(visible: false, maintainSize: true, maintainState: true, maintainAnimation: true, child: _buildIp(context, ref)),
+            Row(
               children: [
-                Text('点击链接', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
-                Text('选择节点开始使用'),
+                Container(
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.power_settings_new, size: 36, color: Theme.of(context).colorScheme.onPrimary,),
+                ),
+                SizedBox(width: 12,),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('点击链接', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      SizedBox(height: 8,),
+                      Text('选择节点开始使用'),
+                    ],
+                  ),
+                ),
               ],
             ),
-            ref.watch(homeConnectVMProvider).when(data: (data) {
-              return Text(data?.flag?.toString() ?? '--');
-            }, error: (error, stackTrace) {
-              return Text(error.toString());
-            }, loading: () {
-              return const CircularProgressIndicator();
-            })
+            SizedBox(height: 4,),
+            _buildIp(context, ref),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildIp(BuildContext context, WidgetRef ref) {
+    return ref.watch(homeConnectVMProvider).when(data: (data) {
+      return Row(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(data?.flag?.toString() ?? '--'),
+          SizedBox(width: 4,),
+          Text(data?.ip ?? '--'),
+        ],
+      );
+    }, error: (error, stackTrace) {
+      return Text(error.toString());
+    }, loading: () {
+      return const CircularProgressIndicator();
+    });
+  }
 }
