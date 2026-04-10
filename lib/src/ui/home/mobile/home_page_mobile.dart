@@ -1,27 +1,13 @@
-import 'dart:io' as io;
-
-import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/connected_status.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/current_profile.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/empty_profile_card.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/home_outbound.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/network_speed_chart.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
-import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
-import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class HomePageMobile extends ConsumerStatefulWidget {
   const HomePageMobile({super.key});
@@ -33,6 +19,7 @@ class HomePageMobile extends ConsumerStatefulWidget {
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
+/*
   Future<bool> _checkNotificationPermission() async {
     if (io.Platform.isAndroid) {
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
@@ -101,6 +88,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
       return false;
     }
   }
+*/
 
   @override
   Widget build(BuildContext context) {
@@ -155,6 +143,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     );
   }
 
+/*
   Widget _buildActionButton() {
     final asyncProxyState = ref.watch(proxyStateStreamProvider);
     return FloatingActionButton(
@@ -225,4 +214,5 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
       ],
     );
   }
+*/
 }
