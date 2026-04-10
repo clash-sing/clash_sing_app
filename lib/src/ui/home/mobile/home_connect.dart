@@ -29,39 +29,45 @@ class HomeConnect extends ConsumerWidget {
 
   Widget _buildStopped(BuildContext context, WidgetRef ref) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          children: [
-            SizedBox(height: 4,),
-            Visibility(visible: false, maintainSize: true, maintainState: true, maintainAnimation: true, child: _buildIp(context, ref)),
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
-                    borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
+      child: InkWell(
+        onTap: () {
+
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            children: [
+              SizedBox(height: 4,),
+              Visibility(visible: false, maintainSize: true, maintainState: true, maintainAnimation: true, child: _buildIp(context, ref)),
+              Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(Icons.power_settings_new, size: 36, color: Theme.of(context).colorScheme.onPrimary,),
                   ),
-                  child: Icon(Icons.power_settings_new, size: 36, color: Theme.of(context).colorScheme.onPrimary,),
-                ),
-                SizedBox(width: 12,),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('点击链接', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
-                      SizedBox(height: 8,),
-                      Text('选择节点开始使用'),
-                    ],
+                  SizedBox(width: 12,),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('点击链接', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+                        SizedBox(height: 8,),
+                        Text('选择节点开始使用'),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            SizedBox(height: 4,),
-            _buildIp(context, ref),
-          ],
+                ],
+              ),
+              SizedBox(height: 4,),
+              _buildIp(context, ref),
+            ],
+          ),
         ),
       ),
     );
