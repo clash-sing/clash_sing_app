@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
+import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +13,10 @@ class HomeProxies extends ConsumerStatefulWidget {
 class _HomeProxiesState extends ConsumerState<HomeProxies> {
   @override
   Widget build(BuildContext context) {
+    final groupState = ref.watch(groupVMProvider);
+    if (groupState.groups.isNotEmpty) {
+      debugPrint(groupState.groups.toString());
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -85,7 +90,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             Icon(Icons.signal_cellular_alt),
           ],
         ),
-        trailing: SquareButton(icon: Icons.speed, onPressed: () {},),
+        trailing: SquareButton(icon: Icons.speed, onPressed: () {}),
       ),
     );
   }
@@ -108,9 +113,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           padding: EdgeInsets.symmetric(horizontal: 8.0),
           child: InputDecorator(
             decoration: InputDecoration(
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-              ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
               contentPadding: EdgeInsets.zero,
             ),
             child: DropdownButton<String>(
@@ -122,28 +125,28 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                   value: '全局(Global)(10个节点)',
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('全局(Global)(10个节点)', overflow: TextOverflow.ellipsis,),
+                    child: Text('全局(Global)(10个节点)', overflow: TextOverflow.ellipsis),
                   ),
                 ),
                 DropdownMenuItem(
                   value: 'ChatGPT (7个节点)',
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('ChatGPT (7个节点)', overflow: TextOverflow.ellipsis,),
+                    child: Text('ChatGPT (7个节点)', overflow: TextOverflow.ellipsis),
                   ),
                 ),
                 DropdownMenuItem(
                   value: '专线 (4个节点)',
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('专线 (4个节点)', overflow: TextOverflow.ellipsis,),
+                    child: Text('专线 (4个节点)', overflow: TextOverflow.ellipsis),
                   ),
                 ),
-              ], onChanged: (String? value) {  },
+              ],
+              onChanged: (String? value) {},
             ),
           ),
-        )
-
+        ),
       ],
     );
   }
