@@ -1,7 +1,10 @@
+import 'package:clash_sing_app/src/ui/home/vm/home_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class HomeProxies extends ConsumerStatefulWidget {
   const HomeProxies({super.key});
@@ -11,12 +14,37 @@ class HomeProxies extends ConsumerStatefulWidget {
 }
 
 class _HomeProxiesState extends ConsumerState<HomeProxies> {
+  ClientGroupItem? _groupItem;
+  ClientGroup? _group;
+
+  void _setClientGroupItem(GroupState groupState) {
+    if (groupState.groups.isNotEmpty) {
+      for (var group in groupState.groups) {
+        final selectedGroupItem = group.items?.firstWhereOrNull(
+          (item) => item.tag == group.selected,
+        );
+        if (selectedGroupItem != null &&
+            selectedGroupItem.type != OutboundType.selector &&
+            selectedGroupItem.type != OutboundType.urltest) {
+          _group = group;
+          _groupItem = selectedGroupItem;
+          return;
+        }
+      }
+      debugPrint(groupState.groups.toString());
+    } else {
+      _group = null;
+      _groupItem = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final groupState = ref.watch(groupVMProvider);
-    if (groupState.groups.isNotEmpty) {
-      debugPrint(groupState.groups.toString());
+    if (groupState.groups.isEmpty) {
+      return SizedBox.shrink();
     }
+    _setClientGroupItem(groupState);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -24,7 +52,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
         SizedBox(height: 8.0),
         _buildMiddleView(context),
         SizedBox(height: 12.0),
-        _buildBottomView(context),
+        _buildBottomView(context, groupState),
       ],
     );
   }
@@ -65,8 +93,12 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        leading: Icon(Icons.flag, color: Colors.red),
-        title: Text('香港 01 -Premium'),
+        // leading: Icon(Icons.flag, color: Colors.red),
+        title: Text(
+          _groupItem?.tag ?? '--',
+          style: Theme.of(context).textTheme.bodyMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: Row(
           children: [
             Container(
@@ -75,7 +107,12 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 color: Theme.of(context).splashColor,
                 borderRadius: BorderRadius.circular(4.0),
               ),
-              child: Center(child: Text('25ms', style: Theme.of(context).textTheme.bodySmall)),
+              child: Center(
+                child: Text(
+                  _groupItem?.urlTestDelay.toString() ?? '--',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             ),
             SizedBox(width: 8.0),
             Container(
@@ -84,18 +121,33 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 color: Theme.of(context).splashColor,
                 borderRadius: BorderRadius.circular(4.0),
               ),
-              child: Center(child: Text('TROJAN', style: Theme.of(context).textTheme.bodySmall)),
+              child: Center(
+                child: Text(
+                  _groupItem?.type.toUpperCase() ?? '--',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             ),
             SizedBox(width: 8.0),
             Icon(Icons.signal_cellular_alt),
           ],
         ),
-        trailing: SquareButton(icon: Icons.speed, onPressed: () {}),
+        trailing: SquareButton(
+          icon: Icons.speed,
+          onPressed: _group == null
+              ? null
+              : () {
+                  ref.read(groupVMProvider.notifier).testGroup(_group!.tag);
+                },
+        ),
       ),
     );
   }
 
-  Widget _buildBottomView(BuildContext context) {
+  Widget _buildBottomView(BuildContext context, GroupState groupState) {
+    ClientGroup defaultGroup = groupState.groups.firstWhere(
+      (group) => group.tag == groupState.defaultGroup,
+    );
     return Column(
       children: [
         Padding(
@@ -119,31 +171,25 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             child: DropdownButton<String>(
               isExpanded: true,
               underline: SizedBox(),
-              value: '全局(Global)(10个节点)',
-              items: [
-                DropdownMenuItem(
-                  value: '全局(Global)(10个节点)',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('全局(Global)(10个节点)', overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-                DropdownMenuItem(
-                  value: 'ChatGPT (7个节点)',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('ChatGPT (7个节点)', overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-                DropdownMenuItem(
-                  value: '专线 (4个节点)',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text('专线 (4个节点)', overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-              ],
-              onChanged: (String? value) {},
+              value: _group?.tag == groupState.defaultGroup ? _group?.selected : _group?.tag,
+              items: defaultGroup.items!
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item.tag,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                        child: Text(item.tag, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (String? value) {
+                if (value != groupState.defaultGroup) {
+                  ref
+                      .read(groupVMProvider.notifier)
+                      .selectOutbound(groupState.defaultGroup!, value!);
+                }
+              },
             ),
           ),
         ),
