@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
@@ -140,7 +141,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
               ),
             ),
             SizedBox(width: 8.0),
-            Icon(Icons.signal_cellular_alt),
+            LatencyIcon(latency: _urlTestDelay),
           ],
         ),
         trailing: SquareButton(
