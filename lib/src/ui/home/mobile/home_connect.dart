@@ -37,6 +37,7 @@ class HomeConnect extends ConsumerWidget {
 
   Widget _buildStopped(BuildContext context, WidgetRef ref) {
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
       child: InkWell(
         onTap: () async {
@@ -92,6 +93,7 @@ class HomeConnect extends ConsumerWidget {
 
   Widget _buildStartingOrStopping(BuildContext context, WidgetRef ref, ProxyState state) {
     return Card(
+      margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.primaryContainer.withAlpha(128),
       clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
       child: InkWell(
@@ -144,6 +146,7 @@ class HomeConnect extends ConsumerWidget {
 
   Widget _buildStarted(BuildContext context, WidgetRef ref) {
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
       child: InkWell(
         onTap: () {

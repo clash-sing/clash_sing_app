@@ -166,7 +166,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+          padding: const EdgeInsets.symmetric(horizontal: 4.0),
           child: Row(
             children: [
               Text('代理组'),
@@ -176,43 +176,40 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           ),
         ),
         SizedBox(height: 8.0),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 8.0),
-          child: InputDecorator(
-            decoration: InputDecoration(
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
-              contentPadding: EdgeInsets.zero,
-            ),
-            child: DropdownButton<String>(
-              isExpanded: true,
-              underline: SizedBox(),
-              value: _group?.tag,
-              items: items
-                  .map(
-                    (item) => DropdownMenuItem(
-                      value: item.tag,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                        child: Text(
-                          '${item.tag}(${item.outbounds?.length})',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+        InputDecorator(
+          decoration: InputDecoration(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
+            contentPadding: EdgeInsets.zero,
+          ),
+          child: DropdownButton<String>(
+            isExpanded: true,
+            underline: SizedBox(),
+            value: _group?.tag,
+            items: items
+                .map(
+                  (item) => DropdownMenuItem(
+                    value: item.tag,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Text(
+                        '${item.tag}(${item.outbounds?.length})',
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  )
-                  .toList(),
-              onChanged: (String? value) {
-                // ref
-                //     .read(groupVMProvider.notifier)
-                //     .selectOutbound(
-                //       value!,
-                //       _groupState.groups
-                //               .firstWhereOrNull((group) => group.tag == value)
-                //               ?.selected ??
-                //           '',
-                //     );
-              },
-            ),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
+              // ref
+              //     .read(groupVMProvider.notifier)
+              //     .selectOutbound(
+              //       value!,
+              //       _groupState.groups
+              //               .firstWhereOrNull((group) => group.tag == value)
+              //               ?.selected ??
+              //           '',
+              //     );
+            },
           ),
         ),
       ],
