@@ -49,13 +49,6 @@ class HomeConnect extends ConsumerWidget {
           child: Column(
             children: [
               SizedBox(height: 4),
-              Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainState: true,
-                maintainAnimation: true,
-                child: _buildIp(context, ref),
-              ),
               Row(
                 children: [
                   Container(
@@ -78,17 +71,18 @@ class HomeConnect extends ConsumerWidget {
                       children: [
                         Text(
                           '点击链接',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
-                        Text('选择节点开始使用'),
+                        _buildIp(context, ref),
                       ],
                     ),
                   ),
                 ],
               ),
               SizedBox(height: 4),
-              _buildIp(context, ref),
             ],
           ),
         ),
@@ -136,7 +130,9 @@ class HomeConnect extends ConsumerWidget {
                       children: [
                         Text(
                           '${state == ProxyState.starting ? '连接中' : '断开中'}...',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
                         Text('请稍后'),
@@ -146,7 +142,6 @@ class HomeConnect extends ConsumerWidget {
                 ],
               ),
               SizedBox(height: 4),
-              _buildIp(context, ref),
             ],
           ),
         ),
@@ -166,18 +161,14 @@ class HomeConnect extends ConsumerWidget {
           child: Column(
             children: [
               SizedBox(height: 4),
-              Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainState: true,
-                maintainAnimation: true,
-                child: _buildIp(context, ref),
-              ),
               Row(
                 children: [
                   Container(
                     padding: EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: Icon(
                       Icons.power_settings_new,
                       size: 36,
@@ -192,17 +183,18 @@ class HomeConnect extends ConsumerWidget {
                       children: [
                         Text(
                           '已连接',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(height: 8),
-                        Text('节点名称xxxx'),
+                        _buildIp(context, ref),
                       ],
                     ),
                   ),
                 ],
               ),
               SizedBox(height: 4),
-              _buildIp(context, ref),
             ],
           ),
         ),
@@ -216,9 +208,11 @@ class HomeConnect extends ConsumerWidget {
         .when(
           data: (data) {
             return Row(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [Text(data?.flag?.toString() ?? '--'), SizedBox(width: 4), Text(data?.ip ?? '--')],
+              children: [
+                Text(data?.flag?.toString() ?? '--'),
+                SizedBox(width: 4),
+                Text(data?.ip ?? '--'),
+              ],
             );
           },
           error: (error, stackTrace) {
@@ -241,7 +235,6 @@ class HomeConnect extends ConsumerWidget {
     }
     return true;
   }
-
 
   Future<bool> _requestNotificationPermission(BuildContext context) async {
     try {
@@ -295,7 +288,9 @@ class HomeConnect extends ConsumerWidget {
       return true;
     } catch (e) {
       if (!context.mounted) return false;
-      SnackBarUtil.showError('${S.of(context).requestNotificationPermissionError}\n${e.toString()}');
+      SnackBarUtil.showError(
+        '${S.of(context).requestNotificationPermissionError}\n${e.toString()}',
+      );
       return false;
     }
   }
