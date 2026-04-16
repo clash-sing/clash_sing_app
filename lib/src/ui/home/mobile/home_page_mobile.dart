@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class HomePageMobile extends ConsumerStatefulWidget {
   const HomePageMobile({super.key});
@@ -19,7 +20,7 @@ class HomePageMobile extends ConsumerStatefulWidget {
 class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
-/*
+  /*
   Future<bool> _checkNotificationPermission() async {
     if (io.Platform.isAndroid) {
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
@@ -119,22 +120,21 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 ),
                 SizedBox(height: 16.0),
                 // CurrentProfile(),
-                if (homeState.profile == null)
-                  ...[
-                    EmptyProfileCard(),
-                  ]
-                 else
-                  ... [
-                    ProfileCard(isHomePage: true, profile: homeState.profile!),
-                    Divider(height: 32.0, thickness: 1.0),
+                if (homeState.profile == null) ...[
+                  EmptyProfileCard(),
+                ] else ...[
+                  ProfileCard(isHomePage: true, profile: homeState.profile!),
+                  Divider(height: 32.0, thickness: 1.0),
+                  if (homeState.proxyState == ProxyState.started) ...[
                     HomeProxies(),
                     SizedBox(height: 16.0),
                     // _buildConnectedView(),
                     // SizedBox(height: 64),
                     ClashModeSwitch(),
                     SizedBox(height: 16.0),
-                    HomeConnect(),
                   ],
+                  HomeConnect(),
+                ],
               ],
             ),
           ),
@@ -143,7 +143,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     );
   }
 
-/*
+  /*
   Widget _buildActionButton() {
     final asyncProxyState = ref.watch(proxyStateStreamProvider);
     return FloatingActionButton(
