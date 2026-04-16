@@ -101,13 +101,6 @@ class HomeConnect extends ConsumerWidget {
           child: Column(
             children: [
               SizedBox(height: 4),
-              Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainState: true,
-                maintainAnimation: true,
-                child: _buildIp(context, ref),
-              ),
               Row(
                 children: [
                   Container(
@@ -219,7 +212,13 @@ class HomeConnect extends ConsumerWidget {
             return Text(error.toString());
           },
           loading: () {
-            return const CircularProgressIndicator();
+            return SizedBox.square(
+              dimension: 14,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                constraints: BoxConstraints(maxWidth: 14, maxHeight: 14),
+              ),
+            );
           },
         );
   }
