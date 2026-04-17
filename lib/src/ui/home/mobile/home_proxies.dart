@@ -1,9 +1,11 @@
+import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -174,7 +176,12 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             children: [
               Text('代理组'),
               Expanded(child: Container()),
-              SquareButton(icon: Icons.sync, onPressed: () {}),
+              SquareButton(
+                icon: Icons.sync,
+                onPressed: () {
+                  ref.read(groupVMProvider.notifier).testGroup(_group!.tag);
+                },
+              ),
             ],
           ),
         ),
@@ -212,4 +219,28 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
       ],
     );
   }
+}
+
+@Preview(name: 'Preview HomeProxies')
+Widget preview() {
+  return Theme(
+    data: ThemeData().copyWith(
+      extensions: [
+        AppColors(
+          latencyLow: Colors.green,
+          latencyMedium: Colors.orange,
+          latencyHigh: Colors.red,
+          latencyError: Colors.redAccent,
+          latencyUnknown: Colors.grey,
+          logDebug: Colors.grey,
+          logInfo: Colors.blue,
+          logWarn: Colors.orange,
+          logError: Colors.red,
+          downloadSpeed: Colors.blue,
+          uploadSpeed: Colors.green,
+        ),
+      ],
+    ),
+    child: const HomeProxies(),
+  );
 }

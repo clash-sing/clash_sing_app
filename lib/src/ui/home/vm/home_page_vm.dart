@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/data/api/ip_api.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -20,16 +19,8 @@ class HomeState {
 class HomePageVM extends _$HomePageVM {
   @override
   HomeState build() {
-    Future.delayed(Duration.zero, () {
-      IpApi().getIpInfo().then((value) {
-        debugPrint('ip == $value');
-      });
-    });
     final proxyState = ref.watch(proxyStateStreamProvider).value ?? ProxyState.stopped;
-
-    debugPrint('proxyState == $proxyState');
     final profileState = ref.watch(profileDetailVMProvider);
-
     return HomeState(proxyState: proxyState, profile: profileState.profile);
   }
 }

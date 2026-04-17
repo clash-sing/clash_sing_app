@@ -1,29 +1,51 @@
+import 'dart:convert';
+
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 export 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 
 class IpApi {
-  IpApi({Dio? dio}) : _dio = dio ?? Dio();
+  IpApi({Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              headers: {
+                'Accept': 'application/json',
+                'User-Agent':
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
+              },
+            ),
+          );
 
   final Dio _dio;
 
   static const _apis = [
-    _ApiConfig(
-      url: 'https://ipinfo.io/json',
-      map: _mapIpInfo,
-    ),
-    _ApiConfig(
-      url: 'https://ipapi.co/json',
-      map: _mapIpApi,
-    ),
+    _ApiConfig(url: 'https://api.ip.sb/geoip', map: _mapIpSb),
+    _ApiConfig(url: 'https://ipinfo.io/json', map: _mapIpInfo),
+    _ApiConfig(url: 'https://ipapi.co/json', map: _mapIpApi),
   ];
 
   Future<IpModel> getIpInfo() async {
     DioException? lastError;
     for (final api in _apis) {
+      debugPrint('[IpApi] ${api.url}');
       try {
-        final response = await _dio.get<Map<String, dynamic>>(api.url);
-        final json = api.map(response.data!);
+        final srcResp = await _dio.get(api.url);
+        Map<String, dynamic> json = {};
+        if (srcResp.statusCode != 200) {
+          continue;
+        } else {
+          if (srcResp.data is Map<String, dynamic>) {
+            json = api.map(srcResp.data);
+          } else {
+            json = api.map(jsonDecode(srcResp.data));
+          }
+        }
+        debugPrint('[IpApi] ${api.url}, ${json.toString()}');
+        // final response = await _dio.get<Map<String, dynamic>>(api.url);
+        // final json = api.map(response.data!);
         final ip = json['ip'] as String;
         return IpModel(
           ip: ip,
@@ -50,6 +72,9 @@ class IpApi {
     'country_code': json['country'],
     'city': json['city'],
   };
+
+  // ipinfo.io 字段与 IpModel 一致，无需转换
+  static Map<String, dynamic> _mapIpSb(Map<String, dynamic> json) => json;
 
   // ipapi.co 的 country 字段名不同，需要转换
   static Map<String, dynamic> _mapIpApi(Map<String, dynamic> json) => json;
