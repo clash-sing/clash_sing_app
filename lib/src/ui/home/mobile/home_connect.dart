@@ -38,54 +38,54 @@ class HomeConnect extends ConsumerWidget {
   Widget _buildStopped(BuildContext context, WidgetRef ref) {
     return Card(
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
-      child: InkWell(
-        onTap: () async {
-          await _checkNotificationPermission(context);
-          await MergeSingboxConfig.merge();
-          ref.read(flutterSingBoxProvider).startVpn();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            children: [
-              SizedBox(height: 4),
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.power_settings_new,
-                      size: 36,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '点击链接',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 8),
-                        _buildIp(context, ref),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            SizedBox(height: 4),
+            Row(
+              children: [
+                Material(
+                  color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
+                  borderRadius: BorderRadius.circular(8),
+                  clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
+                  child: InkWell(
+                    onTap: () async {
+                      await _checkNotificationPermission(context);
+                      await MergeSingboxConfig.merge();
+                      ref.read(flutterSingBoxProvider).startVpn();
+                    },
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Icon(
+                        Icons.power_settings_new,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
                   ),
-                ],
-              ),
-              SizedBox(height: 4),
-            ],
-          ),
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '点击链接',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 8),
+                      _buildIp(context, ref),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 4),
+          ],
         ),
       ),
     );
@@ -95,50 +95,46 @@ class HomeConnect extends ConsumerWidget {
     return Card(
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.primaryContainer.withAlpha(128),
-      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
-      child: InkWell(
-        onTap: null,
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            children: [
-              SizedBox(height: 4),
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.power_settings_new,
-                      size: 36,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            SizedBox(height: 4),
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${state == ProxyState.starting ? '连接中' : '断开中'}...',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 8),
-                        Text('请稍后'),
-                      ],
-                    ),
+                  child: Icon(
+                    Icons.power_settings_new,
+                    size: 36,
+                    color: Theme.of(context).colorScheme.onPrimary,
                   ),
-                ],
-              ),
-              SizedBox(height: 4),
-            ],
-          ),
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${state == ProxyState.starting ? '连接中' : '断开中'}...',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 8),
+                      Text('请稍后'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 4),
+          ],
         ),
       ),
     );
@@ -147,52 +143,52 @@ class HomeConnect extends ConsumerWidget {
   Widget _buildStarted(BuildContext context, WidgetRef ref) {
     return Card(
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
-      child: InkWell(
-        onTap: () {
-          ref.read(flutterSingBoxProvider).stopVpn();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            children: [
-              SizedBox(height: 4),
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.power_settings_new,
-                      size: 36,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '已连接',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 8),
-                        _buildIp(context, ref),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            SizedBox(height: 4),
+            Row(
+              children: [
+                Material(
+                  color: Colors.green,
+                  borderRadius: BorderRadius.circular(8),
+                  clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
+                  child: InkWell(
+                    onTap: () {
+                      ref.read(flutterSingBoxProvider).stopVpn();
+                    },
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Icon(
+                        Icons.power_settings_new,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
                   ),
-                ],
-              ),
-              SizedBox(height: 4),
-            ],
-          ),
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '已连接',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 8),
+                      _buildIp(context, ref),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 4),
+          ],
         ),
       ),
     );
@@ -207,7 +203,14 @@ class HomeConnect extends ConsumerWidget {
               children: [
                 Text(data?.flag?.toString() ?? '--'),
                 SizedBox(width: 4),
-                Text(data?.ip ?? '--'),
+                Flexible(child: Text(data?.ip ?? '---.---.---.---')),
+                SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    ref.read(homeConnectVMProvider.notifier).refresh();
+                  },
+                  child: Icon(Icons.refresh),
+                ),
               ],
             );
           },
