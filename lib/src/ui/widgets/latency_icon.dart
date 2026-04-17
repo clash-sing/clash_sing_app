@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/utils/latency_color_util.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 
 class LatencyIcon extends StatelessWidget {
   const LatencyIcon({required this.latency, this.size = 24, double? padding, super.key})
@@ -75,4 +76,33 @@ class LatencyIcon extends StatelessWidget {
       ),
     );
   }
+}
+
+// @Preview(name: 'My Sample Text')
+// Widget mySampleText() {
+//   return const Text('Hello, World!');
+// }
+
+@Preview(name: 'Preview LatencyIcon')
+Widget buttonPreview() {
+  return Theme(
+    data: ThemeData().copyWith(
+      extensions: [
+        AppColors(
+          latencyLow: Colors.green,
+          latencyMedium: Colors.orange,
+          latencyHigh: Colors.red,
+          latencyError: Colors.redAccent,
+          latencyUnknown: Colors.grey,
+          logDebug: Colors.grey,
+          logInfo: Colors.blue,
+          logWarn: Colors.orange,
+          logError: Colors.red,
+          downloadSpeed: Colors.blue,
+          uploadSpeed: Colors.green,
+        ),
+      ],
+    ),
+    child: const LatencyIcon(latency: 800),
+  );
 }
