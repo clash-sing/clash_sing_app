@@ -159,7 +159,10 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
   Widget _buildBottomView(BuildContext context) {
     final items =
         _profileState.singBox?.outbounds
-            .where((outbound) => outbound.outbounds?.isNotEmpty == true)
+            .where(
+              (outbound) =>
+                  outbound.tag != OutboundType.direct && outbound.tag != _profileState.defaultGroup,
+            )
             .toList() ??
         [];
 
@@ -184,7 +187,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           child: DropdownButton<String>(
             isExpanded: true,
             underline: SizedBox(),
-            value: _group?.tag,
+            value: _group?.tag == _profileState.defaultGroup ? _selectedOutbound?.tag : _group?.tag,
             items: items
                 .map(
                   (item) => DropdownMenuItem(
@@ -192,7 +195,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0),
                       child: Text(
-                        '${item.tag}(${item.outbounds?.length})',
+                        '${item.tag} ${item.outbounds?.isNotEmpty == true ? "(${item.outbounds!.length})" : ""}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -200,15 +203,9 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 )
                 .toList(),
             onChanged: (String? value) {
-              // ref
-              //     .read(groupVMProvider.notifier)
-              //     .selectOutbound(
-              //       value!,
-              //       _groupState.groups
-              //               .firstWhereOrNull((group) => group.tag == value)
-              //               ?.selected ??
-              //           '',
-              //     );
+              ref
+                  .read(groupVMProvider.notifier)
+                  .selectOutbound(_profileState.defaultGroup!, value!);
             },
           ),
         ),
