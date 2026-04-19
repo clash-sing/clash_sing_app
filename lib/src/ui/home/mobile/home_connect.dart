@@ -215,7 +215,18 @@ class HomeConnect extends ConsumerWidget {
             );
           },
           error: (error, stackTrace) {
-            return Text(error.toString());
+            return Row(
+              children: [
+                Text('IP 地址获取失败'),
+                SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    ref.read(homeConnectVMProvider.notifier).refresh();
+                  },
+                  child: Icon(Icons.refresh),
+                ),
+              ],
+            );
           },
           loading: () {
             return SizedBox.square(
