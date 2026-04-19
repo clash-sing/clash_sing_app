@@ -10,8 +10,8 @@ class HomeConnectVM extends _$HomeConnectVM {
     try {
       final ipModel = await IpApi().getIpInfo();
       return ipModel;
-    } catch (e) {
-      return null;
+    } catch (e, stackTrace) {
+      throw AsyncValue.error(e, stackTrace);
     }
   }
 
@@ -24,5 +24,4 @@ class HomeConnectVM extends _$HomeConnectVM {
       state = AsyncValue.error(e, stackTrace);
     }
   }
-
 }

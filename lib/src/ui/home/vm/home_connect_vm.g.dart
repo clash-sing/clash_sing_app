@@ -33,7 +33,7 @@ final class HomeConnectVMProvider
   HomeConnectVM create() => HomeConnectVM();
 }
 
-String _$homeConnectVMHash() => r'c9fbefdd9655f84035df718e726bb481ad4554cf';
+String _$homeConnectVMHash() => r'1ce0f79b45f0afecffd5a5800e2fea63d30dbc54';
 
 abstract class _$HomeConnectVM extends $AsyncNotifier<IpModel?> {
   FutureOr<IpModel?> build();

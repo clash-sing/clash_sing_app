@@ -1,13 +1,11 @@
 import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/ui/home/vm/home_proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class HomeProxies extends ConsumerStatefulWidget {
   const HomeProxies({super.key});
@@ -17,55 +15,23 @@ class HomeProxies extends ConsumerStatefulWidget {
 }
 
 class _HomeProxiesState extends ConsumerState<HomeProxies> {
-  late GroupState _groupState;
-  late ProfileDetailState _profileState;
-  int? _urlTestDelay;
-  Outbound? _selectedOutbound;
-  Outbound? _group;
-
-  void _setClientGroupItem() {
-    for (var group in _groupState.groups) {
-      try {
-        final selectedOutbound = _profileState.singBox?.outbounds.firstWhereOrNull(
-          (outbound) => outbound.tag == group.selected,
-        );
-        if (selectedOutbound == null) {
-          _group = _profileState.singBox?.outbounds.firstWhere(
-            (outbound) => outbound.tag == group.tag,
-          );
-          return;
-        } else if (selectedOutbound.type != OutboundType.selector &&
-            selectedOutbound.type != OutboundType.urltest) {
-          _group = _profileState.singBox?.outbounds.firstWhere(
-            (outbound) => outbound.tag == group.tag,
-          );
-          _selectedOutbound = selectedOutbound;
-          _urlTestDelay = group.items
-              ?.firstWhereOrNull((item) => item.tag == group.selected)
-              ?.urlTestDelay;
-          return;
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-  }
+  late HomeProxiesState _homeProxiesState;
 
   @override
   Widget build(BuildContext context) {
-    _groupState = ref.watch(groupVMProvider);
-    _profileState = ref.watch(profileDetailVMProvider);
-    if (_groupState.groups.isEmpty || _profileState.profile == null) {
+    _homeProxiesState = ref.watch(homeProxiesVMProvider);
+    if (_homeProxiesState.selectedGroupItem == null && _homeProxiesState.outboundGroups.isEmpty) {
       return SizedBox.shrink();
     }
-    _setClientGroupItem();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildTopView(context),
-        SizedBox(height: 8.0),
-        _buildMiddleView(context),
-        SizedBox(height: 12.0),
+        if (_homeProxiesState.selectedGroupItem != null) ...[
+          _buildTopView(context),
+          SizedBox(height: 8.0),
+          _buildMiddleView(context),
+          SizedBox(height: 12.0),
+        ],
         _buildBottomView(context),
       ],
     );
@@ -104,12 +70,12 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
   }
 
   Widget _buildMiddleView(BuildContext context) {
+    String? selectedGroupTag = ref.read(homeProxiesVMProvider.notifier).getSelectedGroup();
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        // leading: Icon(Icons.flag, color: Colors.red),
         title: Text(
-          _selectedOutbound?.tag ?? '--',
+          _homeProxiesState.selectedGroupItem?.tag ?? '--',
           style: Theme.of(context).textTheme.bodyMedium,
           overflow: TextOverflow.ellipsis,
         ),
@@ -123,7 +89,9 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
               ),
               child: Center(
                 child: Text(
-                  _urlTestDelay == null ? ' -- ' : _urlTestDelay.toString(),
+                  _homeProxiesState.selectedGroupItem?.urlTestDelay == null
+                      ? ' -- '
+                      : _homeProxiesState.selectedGroupItem!.urlTestDelay.toString(),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -137,21 +105,21 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
               ),
               child: Center(
                 child: Text(
-                  _selectedOutbound?.type.toUpperCase() ?? ' -- ',
+                  _homeProxiesState.selectedGroupItem?.type.toUpperCase() ?? ' -- ',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ),
             SizedBox(width: 8.0),
-            LatencyIcon(latency: _urlTestDelay),
+            LatencyIcon(latency: _homeProxiesState.selectedGroupItem?.urlTestDelay),
           ],
         ),
         trailing: SquareButton(
           icon: Icons.speed,
-          onPressed: _group == null
+          onPressed: selectedGroupTag?.isNotEmpty != true
               ? null
               : () {
-                  ref.read(groupVMProvider.notifier).testGroup(_group!.tag);
+                  ref.read(groupVMProvider.notifier).testGroup(selectedGroupTag!);
                 },
         ),
       ),
@@ -159,15 +127,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
   }
 
   Widget _buildBottomView(BuildContext context) {
-    final items =
-        _profileState.singBox?.outbounds
-            .where(
-              (outbound) =>
-                  outbound.tag != OutboundType.direct && outbound.tag != _profileState.defaultGroup,
-            )
-            .toList() ??
-        [];
-
+    String? selectedGroupTag = ref.read(homeProxiesVMProvider.notifier).getSelectedGroup();
     return Column(
       children: [
         Padding(
@@ -178,9 +138,11 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
               Expanded(child: Container()),
               SquareButton(
                 icon: Icons.sync,
-                onPressed: () {
-                  ref.read(groupVMProvider.notifier).testGroup(_group!.tag);
-                },
+                onPressed: selectedGroupTag?.isNotEmpty != true
+                    ? null
+                    : () {
+                        ref.read(groupVMProvider.notifier).testGroup(selectedGroupTag!);
+                      },
               ),
             ],
           ),
@@ -194,8 +156,8 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           child: DropdownButton<String>(
             isExpanded: true,
             underline: SizedBox(),
-            value: _group?.tag == _profileState.defaultGroup ? _selectedOutbound?.tag : _group?.tag,
-            items: items
+            value: ref.read(homeProxiesVMProvider.notifier).getSelectedGroupOrOutbound(),
+            items: _homeProxiesState.allOutbounds
                 .map(
                   (item) => DropdownMenuItem(
                     value: item.tag,
@@ -210,9 +172,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 )
                 .toList(),
             onChanged: (String? value) {
-              ref
-                  .read(groupVMProvider.notifier)
-                  .selectOutbound(_profileState.defaultGroup!, value!);
+              ref.read(homeProxiesVMProvider.notifier).changeOutbound(value!);
             },
           ),
         ),

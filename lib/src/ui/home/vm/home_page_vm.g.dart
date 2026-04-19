@@ -41,7 +41,7 @@ final class HomePageVMProvider
   }
 }
 
-String _$homePageVMHash() => r'23c3814210d610266b3fd8cd15f622a3c2482aa2';
+String _$homePageVMHash() => r'8e7564f40fe42bb26be4490044899baf9fbe66c0';
 
 abstract class _$HomePageVM extends $Notifier<HomeState> {
   HomeState build();
