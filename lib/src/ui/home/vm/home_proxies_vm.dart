@@ -2,7 +2,6 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -42,10 +41,7 @@ class HomeProxiesVM extends _$HomeProxiesVM {
   HomeProxiesState build() {
     final profileDetailState = ref.watch(profileDetailVMProvider);
     if (profileDetailState.profile == null) {
-      return HomeProxiesState(
-        outboundGroups: [],
-        allOutbounds: [],
-      );
+      return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
     final groupState = ref.watch(groupVMProvider);
     ClientGroupItem? selectedGroupItem;
@@ -61,7 +57,6 @@ class HomeProxiesVM extends _$HomeProxiesVM {
             (outbound) => outbound.tag == group.selected,
           );
           if (selectedOutbound != null) {
-            debugPrint('HomeProxiesVM >> Adding outbound group: ${selectedOutbound.tag}');
             if (selectedOutbound.outbounds?.isNotEmpty == true) {
               if (outboundGroups
                   .map((element) => element.tag)
@@ -71,23 +66,22 @@ class HomeProxiesVM extends _$HomeProxiesVM {
               }
               outboundGroups.add(selectedOutbound);
             } else {
-              selectedGroupItem = group.items?.firstWhereOrNull( (item) => item.tag == selectedOutbound.tag);
+              selectedGroupItem = group.items?.firstWhereOrNull(
+                (item) => item.tag == selectedOutbound.tag,
+              );
             }
           }
         }
       }
     }
     if (selectedGroupItem == null && outboundGroups.isEmpty) {
-      return HomeProxiesState(
-        outboundGroups: [],
-        allOutbounds: [],
-      );
+      return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
 
     final clashModeStream = ref.watch(clashModeStreamProvider);
     return clashModeStream.when(
       data: (clashMode) {
-        if (clashMode.currentMode == ClashMode.rule) {
+        if (clashMode.currentMode == ClashMode.rule || clashMode.currentMode == ClashMode.global) {
           allOutbounds.addAll(
             profileDetailState.singBox?.outbounds.where(
                   (outbound) =>
@@ -102,36 +96,12 @@ class HomeProxiesVM extends _$HomeProxiesVM {
             outboundGroups: outboundGroups,
             allOutbounds: allOutbounds,
           );
-        } else if (clashMode.currentMode == ClashMode.global) {
-          allOutbounds.addAll(
-            profileDetailState.singBox?.outbounds.where(
-                  (outbound) =>
-                      outbound.type != OutboundType.direct &&
-                      outbound.outbounds?.isNotEmpty == false,
-                ) ??
-                [],
-          );
-          return HomeProxiesState(
-            defaultGroup: profileDetailState.defaultGroup,
-            selectedGroupItem: selectedGroupItem,
-            outboundGroups: outboundGroups,
-            allOutbounds: allOutbounds,
-          );
         } else {
-          return HomeProxiesState(
-            outboundGroups: [],
-            allOutbounds: [],
-          );
+          return HomeProxiesState(outboundGroups: [], allOutbounds: []);
         }
       },
-      loading: () => HomeProxiesState(
-        outboundGroups: [],
-        allOutbounds: [],
-      ),
-      error: (e, st) => HomeProxiesState(
-        outboundGroups: [],
-        allOutbounds: [],
-      ),
+      loading: () => HomeProxiesState(outboundGroups: [], allOutbounds: []),
+      error: (e, st) => HomeProxiesState(outboundGroups: [], allOutbounds: []),
     );
   }
 
