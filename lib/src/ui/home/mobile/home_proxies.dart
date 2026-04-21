@@ -44,8 +44,6 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
         children: [
           Text('节点选择', style: TextStyle(fontWeight: FontWeight.bold)),
           Expanded(child: Container()),
-          SquareButton(icon: Icons.sync, onPressed: () {}),
-          SizedBox(width: 12.0),
           SquareButton(icon: Icons.settings, onPressed: () {}),
           SizedBox(width: 12.0),
           MaterialButton(
