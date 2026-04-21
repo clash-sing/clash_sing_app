@@ -54,7 +54,7 @@ class HomeOutbound extends ConsumerWidget {
               IconButton(
                 padding: EdgeInsets.zero,
                 onPressed: () {
-                  ref.read(groupVMProvider.notifier).testGroup(item.tag);
+                  ref.read(groupVMProvider.notifier).testGroup(groupTag: item.tag);
                 },
                 icon: Icon(Icons.speed),
               ),
