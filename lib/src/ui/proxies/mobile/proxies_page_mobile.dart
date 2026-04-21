@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/proxies/vm/proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:flutter/material.dart';
@@ -12,8 +13,11 @@ class ProxiesPageMobile extends ConsumerStatefulWidget {
 }
 
 class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
+  late ProxiesState _proxiesState;
+
   @override
   Widget build(BuildContext context) {
+    _proxiesState = ref.watch(proxiesViewModelProvider);
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -100,12 +104,9 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           SliverPersistentHeader(
             pinned: true, // 关键：滚动时固定
             delegate: _StickyHeaderDelegate(
-              minHeight: 60,
-              maxHeight: 60,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(children: [Text('🔍 搜索框 / 筛选栏 / Tab 等')]),
-              ),
+              minHeight: 71,
+              maxHeight: 71,
+              child: _buildTopGroupView(),
             ),
           ),
 
@@ -116,6 +117,55 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               childCount: 50,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopGroupView() {
+    final groups =
+        _proxiesState.singBox?.outbounds.takeWhile((item) => item.outbounds?.isNotEmpty == true) ??
+        [];
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: groups
+                  .map(
+                    (e) => Container(
+                      margin: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      child: Material(
+                        shape: CircleBorder(),
+                        clipBehavior: Clip.antiAlias, // 关键：让水波纹不超出圆形
+                        color: Theme.of(context).splashColor,
+
+                        child: InkWell(
+                          onTap: () {
+                            // Handle tap event
+                            print('Tapped ${e.tag}');
+                          },
+                          borderRadius: BorderRadius.circular(50),
+                          child: CircleAvatar(
+                            radius: 25,
+                            backgroundColor: Colors.transparent,
+
+                            child: Text(
+                              e.tag.substring(0, 2),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          Divider(height: 1),
         ],
       ),
     );
