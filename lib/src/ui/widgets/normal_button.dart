@@ -33,10 +33,21 @@ class NormalButton extends StatelessWidget {
               color: onPressed == null
                   ? Theme.of(context).disabledColor
                   : Theme.of(context).colorScheme.onSurface,
-              width: 1.0,
+              width: 0.6,
             ),
           ),
-          child: Padding(padding: padding, child: child),
+          child: Padding(
+            padding: padding,
+            child: IconTheme.merge(
+              data: IconThemeData(
+                color: onPressed == null ? Theme.of(context).disabledColor : null,
+              ),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: onPressed == null ? Theme.of(context).disabledColor : null),
+                child: child,
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -24,7 +24,7 @@ class CircleButton extends StatelessWidget {
               color: onPressed == null
                   ? Theme.of(context).disabledColor
                   : Theme.of(context).colorScheme.onSurface,
-              width: 1.0,
+              width: 0.6,
             ),
           ),
           child: Icon(
