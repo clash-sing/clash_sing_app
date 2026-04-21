@@ -7,6 +7,7 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import '../vm/outbounds_vm.dart';
 import 'outbound_item.dart';
 
+@Deprecated('Use ProxiesPageMobile instead')
 class OutboundsPageMobile extends ConsumerStatefulWidget {
   const OutboundsPageMobile({super.key});
 
@@ -14,7 +15,8 @@ class OutboundsPageMobile extends ConsumerStatefulWidget {
   ConsumerState<OutboundsPageMobile> createState() => _OutboundsPageMobileState();
 }
 
-class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with SingleTickerProviderStateMixin {
+class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile>
+    with SingleTickerProviderStateMixin {
   TabController? _tabController;
 
   @override
@@ -53,23 +55,20 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
           final clientGroup = outboundsState.clientGroups
               .where((clientGroup) => clientGroup.tag == group.tag)
               .firstOrNull;
-          return _buildOutboundList(
-            context,
-            group,
-            clientGroup,
-            outboundsState,
-          );
+          return _buildOutboundList(context, group, clientGroup, outboundsState);
         }).toList(),
       ),
-      floatingActionButton: outboundsState.clientGroups.isEmpty ? null : FloatingActionButton(
-        heroTag: 'outbounds_fab',
-        onPressed: () {
-          final tabIndex = _tabController?.index ?? 0;
-          final tag = outboundsState.groups[tabIndex].tag;
-          ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);
-        },
-        child: const Icon(Icons.speed,),
-      ),
+      floatingActionButton: outboundsState.clientGroups.isEmpty
+          ? null
+          : FloatingActionButton(
+              heroTag: 'outbounds_fab',
+              onPressed: () {
+                final tabIndex = _tabController?.index ?? 0;
+                final tag = outboundsState.groups[tabIndex].tag;
+                ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);
+              },
+              child: const Icon(Icons.speed),
+            ),
     );
   }
 
@@ -92,7 +91,9 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
         final clientGroupItem = clientGroup?.items
             ?.where((clientGroupItem) => clientGroupItem.tag == tag)
             .firstOrNull;
-        final relatedGroup = outboundsState.clientGroups.where((clientGroup) => clientGroup.tag == tag).firstOrNull;
+        final relatedGroup = outboundsState.clientGroups
+            .where((clientGroup) => clientGroup.tag == tag)
+            .firstOrNull;
         return OutboundItem(
           outbound: outbound,
           clientGroup: clientGroup,

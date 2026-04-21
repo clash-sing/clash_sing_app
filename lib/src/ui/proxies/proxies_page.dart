@@ -1,0 +1,16 @@
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
+import 'package:flutter/material.dart';
+
+import '../widgets/responsive_layout.dart';
+
+class ProxiesPage extends StatelessWidget {
+  const ProxiesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ResponsiveLayout(
+      mobileUI: ProxiesPageMobile(),
+      desktopUI: null,
+    );
+  }
+}

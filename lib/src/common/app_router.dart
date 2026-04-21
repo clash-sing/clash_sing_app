@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
@@ -11,12 +12,12 @@ import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-import '../ui/outbounds/outbounds_page.dart';
 import 'dropdown_state_service.dart';
 
 class AppRouter {
   static const String home = '/';
-  static const String outbounds = '/outbounds';
+  static const String proxies = '/proxies';
+  // static const String outbounds = '/outbounds';
   static const String subs = '/subs';
   static const String appendRules = '/append_rules';
   static const String splitTunneling = '/split_tunneling';
@@ -52,9 +53,9 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: outbounds,
+                path: proxies,
                 builder: (BuildContext context, GoRouterState state) {
-                  return const OutboundsPage();
+                  return const ProxiesPage();
                 },
               ),
             ],
