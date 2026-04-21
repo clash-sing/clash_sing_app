@@ -11,7 +11,8 @@ class CircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent,
+      color: onPressed == null ? Colors.transparent : Theme.of(context).splashColor,
+      borderRadius: const BorderRadius.all(Radius.circular(size)),
       child: InkWell(
         onTap: onPressed,
         customBorder: const CircleBorder(),

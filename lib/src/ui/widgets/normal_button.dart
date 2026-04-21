@@ -19,7 +19,8 @@ class NormalButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent,
+      color: onPressed == null ? Colors.transparent : Theme.of(context).splashColor,
+      borderRadius: BorderRadius.all(Radius.circular(radius)),
       child: InkWell(
         onTap: onPressed,
         customBorder: RoundedRectangleBorder(
@@ -28,7 +29,7 @@ class NormalButton extends StatelessWidget {
         child: Ink(
           decoration: BoxDecoration(
             shape: BoxShape.rectangle,
-            borderRadius: BorderRadius.circular(radius),
+            borderRadius: BorderRadius.all(Radius.circular(radius)),
             border: Border.all(
               color: onPressed == null
                   ? Theme.of(context).disabledColor
