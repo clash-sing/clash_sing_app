@@ -1,5 +1,8 @@
+import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
+import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class ProxiesPageMobile extends ConsumerStatefulWidget {
   const ProxiesPageMobile({super.key});
@@ -11,6 +14,118 @@ class ProxiesPageMobile extends ConsumerStatefulWidget {
 class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold();
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          // 顶部 AppBar（固定）
+          SliverAppBar(
+            pinned: true, // 关键：滚动时固定在顶部
+            title: Text('节点管理'),
+            actions: [CircleButton(icon: Icons.sync, onPressed: () {})],
+          ),
+          SliverToBoxAdapter(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '规则组',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          NormalButton(
+                            child: Row(
+                              children: [
+                                Icon(Symbols.expand_content, size: 16),
+                                SizedBox(width: 4),
+                                Text('全部展开', style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                            onPressed: () {},
+                          ),
+                          NormalButton(
+                            child: Row(
+                              children: [
+                                Icon(Symbols.collapse_content, size: 16),
+                                SizedBox(width: 4),
+                                Text('全部收起', style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                            onPressed: () {},
+                          ),
+                          NormalButton(
+                            child: Row(
+                              children: [
+                                Icon(Symbols.my_location, size: 16),
+                                SizedBox(width: 4),
+                                Text('定位当前', style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                            onPressed: () {},
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ), // AppBar 和 StickyHeader 之间的间距
+          // 固定在 AppBar 下方的视图
+          SliverPersistentHeader(
+            pinned: true, // 关键：滚动时固定
+            delegate: _StickyHeaderDelegate(
+              minHeight: 60,
+              maxHeight: 60,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(children: [Text('🔍 搜索框 / 筛选栏 / Tab 等')]),
+              ),
+            ),
+          ),
+
+          // 可滚动的内容列表
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => ListTile(title: Text('Item $index')),
+              childCount: 50,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double minHeight;
+  final double maxHeight;
+  final Widget child;
+
+  _StickyHeaderDelegate({required this.minHeight, required this.maxHeight, required this.child});
+
+  @override
+  double get minExtent => minHeight;
+
+  @override
+  double get maxExtent => maxHeight;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return SizedBox.expand(child: child);
+  }
+
+  @override
+  bool shouldRebuild(_StickyHeaderDelegate oldDelegate) {
+    return maxHeight != oldDelegate.maxHeight ||
+        minHeight != oldDelegate.minHeight ||
+        child != oldDelegate.child;
   }
 }
