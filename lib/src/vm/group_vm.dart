@@ -71,7 +71,7 @@ class GroupVM extends _$GroupVM {
     }
   }
 
-  void testGroup(String groupTag) {
-    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag);
+  void testGroup({String? groupTag}) {
+    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag ?? state.defaultGroup!);
   }
 }

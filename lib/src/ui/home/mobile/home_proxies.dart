@@ -119,7 +119,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           onPressed: selectedGroupTag?.isNotEmpty != true
               ? null
               : () {
-                  ref.read(groupVMProvider.notifier).testGroup(selectedGroupTag!);
+                  ref.read(groupVMProvider.notifier).testGroup(groupTag: selectedGroupTag);
                 },
         ),
       ),
@@ -141,7 +141,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 onPressed: selectedGroupTag?.isNotEmpty != true
                     ? null
                     : () {
-                        ref.read(groupVMProvider.notifier).testGroup(selectedGroupTag!);
+                        ref.read(groupVMProvider.notifier).testGroup();
                       },
               ),
             ],

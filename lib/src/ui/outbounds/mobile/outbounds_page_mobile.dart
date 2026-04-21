@@ -66,7 +66,7 @@ class _OutboundsPageMobileState extends ConsumerState<OutboundsPageMobile> with 
         onPressed: () {
           final tabIndex = _tabController?.index ?? 0;
           final tag = outboundsState.groups[tabIndex].tag;
-          ref.read(groupVMProvider.notifier).testGroup(tag);
+          ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);
         },
         child: const Icon(Icons.speed,),
       ),
