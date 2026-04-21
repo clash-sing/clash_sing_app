@@ -33,6 +33,7 @@ dependencies:
   json_annotation: ^4.11.0
   installed_apps: ^2.1.1
   collection: ^1.19.1
+  material_symbols_icons: ^4.2928.1
   
 dependency_overrides:
   flutter_sing_box:
