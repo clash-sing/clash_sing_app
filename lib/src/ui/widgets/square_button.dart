@@ -15,7 +15,9 @@ class SquareButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        customBorder: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(radius))),
+        customBorder: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(radius)),
+        ),
         child: Ink(
           width: size,
           height: size,
@@ -26,7 +28,7 @@ class SquareButton extends StatelessWidget {
               color: onPressed == null
                   ? Theme.of(context).disabledColor
                   : Theme.of(context).colorScheme.onSurface,
-              width: 1.0,
+              width: 0.6,
             ),
           ),
           child: Icon(

@@ -27,53 +27,71 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      '规则组',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          NormalButton(
-                            child: Row(
-                              children: [
-                                Icon(Symbols.expand_content, size: 16),
-                                SizedBox(width: 4),
-                                Text('全部展开', style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                            onPressed: () {},
-                          ),
-                          NormalButton(
-                            child: Row(
-                              children: [
-                                Icon(Symbols.collapse_content, size: 16),
-                                SizedBox(width: 4),
-                                Text('全部收起', style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                            onPressed: () {},
-                          ),
-                          NormalButton(
-                            child: Row(
-                              children: [
-                                Icon(Symbols.my_location, size: 16),
-                                SizedBox(width: 4),
-                                Text('定位当前', style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                            onPressed: () {},
-                          ),
-                        ],
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Row(
+                    children: [
+                      Text(
+                        '规则组',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                    ),
-                  ],
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            NormalButton(
+                              onPressed: () {},
+                              child: Row(
+                                children: [
+                                  Icon(Symbols.expand_content, size: 16),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    '全部展开',
+                                    style: TextStyle(
+                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            NormalButton(
+                              onPressed: null,
+                              child: Row(
+                                children: [
+                                  Icon(Symbols.collapse_content, size: 16),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    '全部收起',
+                                    style: TextStyle(
+                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            NormalButton(
+                              onPressed: null,
+                              child: Row(
+                                children: [
+                                  Icon(Symbols.my_location, size: 16),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    '定位当前',
+                                    style: TextStyle(
+                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
