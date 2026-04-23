@@ -59,6 +59,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
       selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
     }
     return ExpansionTile(
+      initiallyExpanded: group.isExpand,    
       title: Row(
         children: [
           Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
