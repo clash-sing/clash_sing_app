@@ -27,79 +27,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             title: Text('节点管理'),
             actions: [CircleButton(icon: Icons.sync, onPressed: () {})],
           ),
-          SliverToBoxAdapter(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Row(
-                    children: [
-                      Text(
-                        '规则组',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            NormalButton(
-                              onPressed: () {},
-                              child: Row(
-                                children: [
-                                  Icon(Symbols.expand_content, size: 16),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '全部展开',
-                                    style: TextStyle(
-                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            NormalButton(
-                              onPressed: null,
-                              child: Row(
-                                children: [
-                                  Icon(Symbols.collapse_content, size: 16),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '全部收起',
-                                    style: TextStyle(
-                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            NormalButton(
-                              onPressed: null,
-                              child: Row(
-                                children: [
-                                  Icon(Symbols.my_location, size: 16),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '定位当前',
-                                    style: TextStyle(
-                                      fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ), // AppBar 和 StickyHeader 之间的间距
+          SliverToBoxAdapter(child: _buildGoupControlView(context)), // AppBar 和 StickyHeader 之间的间距
           // 固定在 AppBar 下方的视图
           SliverPersistentHeader(
             pinned: true, // 关键：滚动时固定
@@ -119,6 +47,80 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildGoupControlView(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            children: [
+              Text(
+                '规则组',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    NormalButton(
+                      onPressed: () {},
+                      child: Row(
+                        children: [
+                          Icon(Symbols.expand_content, size: 16),
+                          SizedBox(width: 4),
+                          Text(
+                            '全部展开',
+                            style: TextStyle(
+                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    NormalButton(
+                      onPressed: () {},
+                      child: Row(
+                        children: [
+                          Icon(Symbols.collapse_content, size: 16),
+                          SizedBox(width: 4),
+                          Text(
+                            '全部收起',
+                            style: TextStyle(
+                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    NormalButton(
+                      onPressed: () {},
+                      child: Row(
+                        children: [
+                          Icon(Symbols.my_location, size: 16),
+                          SizedBox(width: 4),
+                          Text(
+                            '定位当前',
+                            style: TextStyle(
+                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
