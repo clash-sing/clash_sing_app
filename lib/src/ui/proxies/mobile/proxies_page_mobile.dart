@@ -1,8 +1,10 @@
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class ProxiesPageMobile extends ConsumerStatefulWidget {
@@ -41,12 +43,73 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           // 可滚动的内容列表
           SliverList(
             delegate: SliverChildBuilderDelegate(
-              (context, index) => ListTile(title: Text('Item $index')),
-              childCount: 50,
+              (context, index) => _buildListItemView(index),
+              childCount: _proxiesPageState.groups.length,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildListItemView(int index) {
+    final group = _proxiesPageState.groups[index];
+    ClientGroupItem? selectedItem;
+    if (group.selected.isNotEmpty) {
+      selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
+    }
+    return ExpansionTile(
+      title: Row(
+        children: [
+          Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).splashColor,
+              borderRadius: BorderRadius.circular(4.0),
+            ),
+            child: Text(group.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+          ),
+          const SizedBox(width: 4),
+          Text('(${group.items?.length ?? 0})'),
+        ],
+      ),
+      subtitle: selectedItem == null
+          ? null
+          : Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).splashColor,
+                    borderRadius: BorderRadius.circular(4.0),
+                  ),
+                  child: Center(
+                    child: Text(
+                      selectedItem.urlTestTime == 0 ? ' -- ' : selectedItem.urlTestDelay.toString(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).splashColor,
+                    borderRadius: BorderRadius.circular(4.0),
+                  ),
+                  child: Text(selectedItem.type.toUpperCase()),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+      children:
+          group.items?.map((e) => ListTile(title: Text(e.tag), subtitle: Text(e.type))).toList() ??
+          [],
     );
   }
 
@@ -126,7 +189,9 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
 
   Widget _buildTopGroupView() {
     final groups =
-        _proxiesPageState.singBox?.outbounds.takeWhile((item) => item.outbounds?.isNotEmpty == true) ??
+        _proxiesPageState.singBox?.outbounds.takeWhile(
+          (item) => item.outbounds?.isNotEmpty == true,
+        ) ??
         [];
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
