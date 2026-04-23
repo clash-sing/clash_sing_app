@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/ui/proxies/vm/proxies_vm.dart';
+import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:flutter/material.dart';
@@ -13,11 +13,11 @@ class ProxiesPageMobile extends ConsumerStatefulWidget {
 }
 
 class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
-  late ProxiesState _proxiesState;
+  late ProxiesPageState _proxiesPageState;
 
   @override
   Widget build(BuildContext context) {
-    _proxiesState = ref.watch(proxiesViewModelProvider);
+    _proxiesPageState = ref.watch(proxiesPageViewModelProvider);
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -126,7 +126,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
 
   Widget _buildTopGroupView() {
     final groups =
-        _proxiesState.singBox?.outbounds.takeWhile((item) => item.outbounds?.isNotEmpty == true) ??
+        _proxiesPageState.singBox?.outbounds.takeWhile((item) => item.outbounds?.isNotEmpty == true) ??
         [];
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
