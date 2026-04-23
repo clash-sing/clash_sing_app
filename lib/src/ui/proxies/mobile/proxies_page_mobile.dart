@@ -99,7 +99,10 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                     color: Theme.of(context).splashColor,
                     borderRadius: BorderRadius.circular(4.0),
                   ),
-                  child: Text(selectedItem.type.toUpperCase()),
+                  child: Text(
+                    selectedItem.type.toUpperCase(),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -107,9 +110,39 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                 ),
               ],
             ),
-      children:
-          group.items?.map((e) => ListTile(title: Text(e.tag), subtitle: Text(e.type))).toList() ??
-          [],
+      children: group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? [],
+    );
+  }
+
+  Widget _buildItemOfGroupView(ClientGroupItem item) {
+    return ListTile(
+      title: Row(
+        children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+      ),
+      subtitle: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).splashColor,
+              borderRadius: BorderRadius.circular(4.0),
+            ),
+            child: Text(
+              item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).splashColor,
+              borderRadius: BorderRadius.circular(4.0),
+            ),
+            child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
     );
   }
 
