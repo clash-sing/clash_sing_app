@@ -42,7 +42,7 @@ final class ProxiesPageViewModelProvider
 }
 
 String _$proxiesPageViewModelHash() =>
-    r'14bfeb46b8e690084f02d452797a11dba40fefd3';
+    r'3a1a505aeb2d77dfa84d1587bbc4cf92a8e16afd';
 
 abstract class _$ProxiesPageViewModel extends $Notifier<ProxiesPageState> {
   ProxiesPageState build();
