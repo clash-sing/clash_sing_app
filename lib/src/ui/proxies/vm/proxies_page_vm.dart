@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
@@ -87,5 +88,11 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
       }
     }
     return items;
+  }
+
+  void setGroupExpand({required String groupTag, required bool isExpanded}) {
+    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+      ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: isExpanded);
+    }
   }
 }
