@@ -81,6 +81,9 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
         collapsedBackgroundColor: Theme.of(context).splashColor.withAlpha(32),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        onExpansionChanged: (value) => ref
+            .read(proxiesPageViewModelProvider.notifier)
+            .setGroupExpand(groupTag: group.tag, isExpanded: value),
         title: Row(
           children: [
             Container(
