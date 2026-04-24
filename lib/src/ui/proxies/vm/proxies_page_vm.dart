@@ -95,4 +95,10 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
       ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: isExpanded);
     }
   }
+
+  void selectProxy({required String groupTag, required String outboundTag}) {
+    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+      ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
+    }
+  }
 }
