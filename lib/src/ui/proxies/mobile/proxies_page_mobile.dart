@@ -28,35 +28,40 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
       _groupKeys.putIfAbsent(group.tag, () => GlobalKey());
       _expansionControllers.putIfAbsent(group.tag, () => ExpansibleController());
     }
-    return Scaffold(
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          // 顶部 AppBar（固定）
-          SliverAppBar(
-            pinned: true, // 关键：滚动时固定在顶部
-            title: Text('节点管理'),
-            actions: [CircleButton(icon: Icons.sync, onPressed: () {})],
-          ),
-          SliverToBoxAdapter(child: _buildGoupControlView(context)), // AppBar 和 StickyHeader 之间的间距
-          // 固定在 AppBar 下方的视图
-          SliverPersistentHeader(
-            pinned: true, // 关键：滚动时固定
-            delegate: _StickyHeaderDelegate(
-              minHeight: 71,
-              maxHeight: 71,
-              child: _buildTopGroupView(),
+    return SafeArea(
+      child: Scaffold(
+        body: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            // 顶部 AppBar（固定）
+            SliverAppBar(
+              // pinned: true, // 关键：滚动时固定在顶部
+              floating: true,
+              title: Text('节点管理'),
+              actions: [CircleButton(icon: Icons.sync, onPressed: () {})],
             ),
-          ),
+            SliverToBoxAdapter(
+              child: _buildGoupControlView(context),
+            ), // AppBar 和 StickyHeader 之间的间距
+            // 固定在 AppBar 下方的视图
+            SliverPersistentHeader(
+              pinned: true, // 关键：滚动时固定
+              delegate: _StickyHeaderDelegate(
+                minHeight: 71,
+                maxHeight: 71,
+                child: _buildTopGroupView(),
+              ),
+            ),
 
-          // 可滚动的内容列表
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => _buildListItemView(index),
-              childCount: _proxiesPageState.groups.length,
+            // 可滚动的内容列表
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildListItemView(index),
+                childCount: _proxiesPageState.groups.length,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -78,7 +83,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
         key: _groupKeys[group.tag],
         controller: _expansionControllers[group.tag],
         initiallyExpanded: group.isExpand,
-        backgroundColor: Theme.of(context).splashColor,
+        backgroundColor: Theme.of(context).splashColor.withAlpha(32),
         collapsedBackgroundColor: Theme.of(context).splashColor.withAlpha(32),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -146,14 +151,14 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             indent: 12,
             endIndent: 12,
           ),
-          ...(group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? []),
+          ...(group.items?.map((e) => _buildItemOfGroupView(group, e)).toList() ?? []),
         ],
       ),
     );
   }
 
   /// 构建代理组列表项中的每个代理节点视图
-  Widget _buildItemOfGroupView(ClientGroupItem item) {
+  Widget _buildItemOfGroupView(ClientGroup group, ClientGroupItem item) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       decoration: BoxDecoration(
@@ -189,6 +194,14 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             ),
           ],
         ),
+        onTap: group.selectable
+            ? () => ref
+                  .read(proxiesPageViewModelProvider.notifier)
+                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
+            : null,
+        trailing: group.selected == item.tag
+            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+            : null,
       ),
     );
   }
