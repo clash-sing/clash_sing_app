@@ -16,12 +16,19 @@ class ProxiesPageMobile extends ConsumerStatefulWidget {
 
 class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   late ProxiesPageState _proxiesPageState;
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _groupKeys = {};
 
   @override
   Widget build(BuildContext context) {
     _proxiesPageState = ref.watch(proxiesPageViewModelProvider);
+    // 预先为所有组创建 GlobalKey，避免未构建的组无 key 可用
+    for (final group in _proxiesPageState.groups) {
+      _groupKeys.putIfAbsent(group.tag, () => GlobalKey());
+    }
     return Scaffold(
       body: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           // 顶部 AppBar（固定）
           SliverAppBar(
@@ -59,7 +66,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
       selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
     }
     return ExpansionTile(
-      initiallyExpanded: group.isExpand,    
+      key: _groupKeys[group.tag],
+      initiallyExpanded: group.isExpand,
       title: Row(
         children: [
           Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -221,6 +229,32 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     );
   }
 
+  Future<void> _scrollToGroup(String tag) async {
+    final key = _groupKeys[tag];
+
+    if (key?.currentContext != null) {
+      Scrollable.ensureVisible(
+        key!.currentContext!,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+      return;
+    }
+    // 目标未构建（在视口外），先跳到底部触发构建
+    _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+
+    await WidgetsBinding.instance.endOfFrame;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (key?.currentContext != null) {
+        Scrollable.ensureVisible(
+          key!.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
+
   Widget _buildTopGroupView() {
     final groups =
         _proxiesPageState.singBox?.outbounds.takeWhile(
@@ -243,12 +277,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                         shape: CircleBorder(),
                         clipBehavior: Clip.antiAlias, // 关键：让水波纹不超出圆形
                         color: Theme.of(context).splashColor,
-
                         child: InkWell(
-                          onTap: () {
-                            // Handle tap event
-                            print('Tapped ${e.tag}');
-                          },
+                          onTap: () => _scrollToGroup(e.tag),
                           borderRadius: BorderRadius.circular(50),
                           child: CircleAvatar(
                             radius: 25,
