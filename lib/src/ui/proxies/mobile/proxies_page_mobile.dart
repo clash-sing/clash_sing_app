@@ -61,6 +61,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     );
   }
 
+  /// 构建代理组列表项
   Widget _buildListItemView(int index) {
     final group = _proxiesPageState.groups[index];
     ClientGroupItem? selectedItem;
@@ -137,39 +138,57 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                   ),
                 ],
               ),
-        children: group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? [],
+        children: [
+          Divider(
+            height: 8,
+            color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
+            thickness: 1,
+            indent: 12,
+            endIndent: 12,
+          ),
+          ...(group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? []),
+        ],
       ),
     );
   }
 
+  /// 构建代理组列表项中的每个代理节点视图
   Widget _buildItemOfGroupView(ClientGroupItem item) {
-    return ListTile(
-      title: Row(
-        children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+        borderRadius: BorderRadius.circular(12),
       ),
-      subtitle: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            decoration: BoxDecoration(
-              color: Theme.of(context).splashColor,
-              borderRadius: BorderRadius.circular(4.0),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(
+          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+        ),
+        subtitle: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(
+                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-            child: Text(
-              item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
             ),
-          ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            decoration: BoxDecoration(
-              color: Theme.of(context).splashColor,
-              borderRadius: BorderRadius.circular(4.0),
-            ),
-            child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
