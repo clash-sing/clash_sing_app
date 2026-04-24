@@ -18,6 +18,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   late ProxiesPageState _proxiesPageState;
   final ScrollController _scrollController = ScrollController();
   final Map<String, GlobalKey> _groupKeys = {};
+  final Map<String, ExpansibleController> _expansionControllers = {};
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +26,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     // 预先为所有组创建 GlobalKey，避免未构建的组无 key 可用
     for (final group in _proxiesPageState.groups) {
       _groupKeys.putIfAbsent(group.tag, () => GlobalKey());
+      _expansionControllers.putIfAbsent(group.tag, () => ExpansibleController());
     }
     return Scaffold(
       body: CustomScrollView(
@@ -67,6 +69,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     }
     return ExpansionTile(
       key: _groupKeys[group.tag],
+      controller: _expansionControllers[group.tag],
       initiallyExpanded: group.isExpand,
       title: Row(
         children: [
@@ -229,9 +232,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     );
   }
 
-  Future<void> _scrollToGroup(String tag) async {
+  void _scrollToGroup(String tag) {
     final key = _groupKeys[tag];
-
     if (key?.currentContext != null) {
       Scrollable.ensureVisible(
         key!.currentContext!,
@@ -240,18 +242,26 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
       );
       return;
     }
-    // 目标未构建（在视口外），先跳到底部触发构建
-    _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
 
-    await WidgetsBinding.instance.endOfFrame;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (key?.currentContext != null) {
-        Scrollable.ensureVisible(
-          key!.currentContext!,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
+    // 收起所有已构建的分组，减小内容高度使目标分组进入视口
+    for (final entry in _expansionControllers.entries) {
+      final groupKey = _groupKeys[entry.key];
+      if (groupKey?.currentContext != null) {
+        entry.value.collapse();
       }
+    }
+
+    // 等待收起动画完成后再精确定位
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (key?.currentContext != null) {
+          Scrollable.ensureVisible(
+            key!.currentContext!,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+          );
+        }
+      });
     });
   }
 
