@@ -232,7 +232,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     );
   }
 
-  void _scrollToGroup(String tag) {
+  Future<void> _scrollToGroup(String tag) async {
     final key = _groupKeys[tag];
     if (key?.currentContext != null) {
       Scrollable.ensureVisible(
@@ -252,17 +252,17 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     }
 
     // 等待收起动画完成后再精确定位
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (key?.currentContext != null) {
-          Scrollable.ensureVisible(
-            key!.currentContext!,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-          );
-        }
-      });
-    });
+    // 第一次等收起的布局生效
+    await WidgetsBinding.instance.endOfFrame;
+    // 第二次等 SliverChildBuilderDelegate 根据新的内容高度构建目标分组
+    await WidgetsBinding.instance.endOfFrame;
+    if (key?.currentContext != null) {
+      Scrollable.ensureVisible(
+        key!.currentContext!,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   Widget _buildTopGroupView() {
