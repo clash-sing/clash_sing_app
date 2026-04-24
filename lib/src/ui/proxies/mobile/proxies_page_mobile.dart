@@ -83,8 +83,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
         collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
           children: [
-            Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            const SizedBox(width: 4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
               decoration: BoxDecoration(
@@ -93,6 +91,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               ),
               child: Text(group.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
             ),
+            const SizedBox(width: 4),
+            Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 4),
             Text('(${group.items?.length ?? 0})'),
           ],
