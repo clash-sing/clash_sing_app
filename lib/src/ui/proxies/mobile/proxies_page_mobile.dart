@@ -67,62 +67,75 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     if (group.selected.isNotEmpty) {
       selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
     }
-    return ExpansionTile(
-      key: _groupKeys[group.tag],
-      controller: _expansionControllers[group.tag],
-      initiallyExpanded: group.isExpand,
-      title: Row(
-        children: [
-          Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            decoration: BoxDecoration(
-              color: Theme.of(context).splashColor,
-              borderRadius: BorderRadius.circular(4.0),
-            ),
-            child: Text(group.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-          ),
-          const SizedBox(width: 4),
-          Text('(${group.items?.length ?? 0})'),
-        ],
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+        borderRadius: BorderRadius.circular(12),
       ),
-      subtitle: selectedItem == null
-          ? null
-          : Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).splashColor,
-                    borderRadius: BorderRadius.circular(4.0),
+      child: ExpansionTile(
+        key: _groupKeys[group.tag],
+        controller: _expansionControllers[group.tag],
+        initiallyExpanded: group.isExpand,
+        backgroundColor: Theme.of(context).splashColor,
+        collapsedBackgroundColor: Theme.of(context).splashColor.withAlpha(32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(
+          children: [
+            Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(group.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+            ),
+            const SizedBox(width: 4),
+            Text('(${group.items?.length ?? 0})'),
+          ],
+        ),
+        subtitle: selectedItem == null
+            ? null
+            : Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).splashColor,
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                    child: Center(
+                      child: Text(
+                        selectedItem.urlTestTime == 0
+                            ? ' -- '
+                            : selectedItem.urlTestDelay.toString(),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   ),
-                  child: Center(
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).splashColor,
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
                     child: Text(
-                      selectedItem.urlTestTime == 0 ? ' -- ' : selectedItem.urlTestDelay.toString(),
+                      selectedItem.type.toUpperCase(),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).splashColor,
-                    borderRadius: BorderRadius.circular(4.0),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
-                  child: Text(
-                    selectedItem.type.toUpperCase(),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-      children: group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? [],
+                ],
+              ),
+        children: group.items?.map((e) => _buildItemOfGroupView(e)).toList() ?? [],
+      ),
     );
   }
 
