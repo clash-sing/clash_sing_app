@@ -229,10 +229,14 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               SizedBox(width: 8),
               Expanded(
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     NormalButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        for (final entry in _expansionControllers.entries) {
+                          entry.value.expand();
+                        }
+                      },
                       child: Row(
                         children: [
                           Icon(Symbols.expand_content, size: 16),
@@ -246,8 +250,13 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                         ],
                       ),
                     ),
+                    SizedBox(width: 8),
                     NormalButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        for (final entry in _expansionControllers.entries) {
+                          entry.value.collapse();
+                        }
+                      },
                       child: Row(
                         children: [
                           Icon(Symbols.collapse_content, size: 16),
@@ -261,21 +270,21 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                         ],
                       ),
                     ),
-                    NormalButton(
-                      onPressed: () {},
-                      child: Row(
-                        children: [
-                          Icon(Symbols.my_location, size: 16),
-                          SizedBox(width: 4),
-                          Text(
-                            '定位当前',
-                            style: TextStyle(
-                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    // NormalButton(
+                    //   onPressed: () {},
+                    //   child: Row(
+                    //     children: [
+                    //       Icon(Symbols.my_location, size: 16),
+                    //       SizedBox(width: 4),
+                    //       Text(
+                    //         '定位当前',
+                    //         style: TextStyle(
+                    //           fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
+                    //         ),
+                    //       ),
+                    //     ],
+                    //   ),
+                    // ),
                   ],
                 ),
               ),
