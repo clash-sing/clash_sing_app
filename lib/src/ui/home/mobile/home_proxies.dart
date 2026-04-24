@@ -1,11 +1,14 @@
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
+import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeProxies extends ConsumerStatefulWidget {
   const HomeProxies({super.key});
@@ -44,22 +47,13 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
         children: [
           Text('节点选择', style: TextStyle(fontWeight: FontWeight.bold)),
           Expanded(child: Container()),
-          SquareButton(icon: Icons.settings, onPressed: () {}),
+          // SquareButton(icon: Icons.settings, onPressed: () {}),
           SizedBox(width: 12.0),
-          MaterialButton(
-            height: 32.0,
-            onPressed: () {},
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8.0),
-              side: BorderSide(color: Theme.of(context).colorScheme.onSurface, width: 1),
-            ),
+          NormalButton(
+            onPressed: () => context.go(AppRouter.proxies),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.list_outlined, size: 16.0),
-                SizedBox(width: 8.0),
-                Text('全部节点', style: Theme.of(context).textTheme.bodySmall),
-              ],
+              children: [Icon(Icons.list_outlined), SizedBox(width: 8.0), Text('全部节点')],
             ),
           ),
         ],

@@ -104,4 +104,15 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
       SnackBarUtil.show('请先启动代理服务');
     }
   }
+
+  void testGroup({String? groupTag}) {
+    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+      final tag = groupTag ?? state.singBox?.defaultGroup;
+      if (tag?.isNotEmpty == true) {
+        ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);
+      }
+    } else {
+      SnackBarUtil.show('请先启动代理服务');
+    }
+  }
 }
