@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:collection/collection.dart';
@@ -99,6 +100,8 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   void selectProxy({required String groupTag, required String outboundTag}) {
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
+    } else {
+      SnackBarUtil.show('请先启动代理服务');
     }
   }
 }
