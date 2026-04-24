@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:collection/collection.dart';
@@ -86,12 +87,12 @@ class HomeProxiesVM extends _$HomeProxiesVM {
             profileDetailState.singBox?.outbounds.where(
                   (outbound) =>
                       outbound.type != OutboundType.direct &&
-                      outbound.tag != profileDetailState.defaultGroup,
+                      outbound.tag != profileDetailState.singBox?.defaultGroup,
                 ) ??
                 [],
           );
           return HomeProxiesState(
-            defaultGroup: profileDetailState.defaultGroup,
+            defaultGroup: profileDetailState.singBox?.defaultGroup,
             selectedGroupItem: selectedGroupItem,
             outboundGroups: outboundGroups,
             allOutbounds: allOutbounds,

@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -25,12 +26,12 @@ class GroupVM extends _$GroupVM {
     final profileDetail = ref.watch(profileDetailVMProvider);
     final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
     final List<ClientGroup> groups = List.empty(growable: true);
-    final index = allClientGroups.indexWhere((group) => group.tag == profileDetail.defaultGroup);
+    final index = allClientGroups.indexWhere((group) => group.tag == profileDetail.singBox?.defaultGroup);
     if (index >= 0) {
       groups.add(allClientGroups[index]);
       _setGroups(groups, allClientGroups);
     }
-    return GroupState(groups: groups, defaultGroup: profileDetail.defaultGroup);
+    return GroupState(groups: groups, defaultGroup: profileDetail.singBox?.defaultGroup);
   }
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {

@@ -11,21 +11,17 @@ class ProfileDetailState {
   ProfileDetailState({
     this.profile,
     this.singBox,
-    this.defaultGroup,
   });
   final Profile? profile;
   final SingBox? singBox;
-  final String? defaultGroup;
 
   ProfileDetailState _copyWith({
     Profile? profile,
     SingBox? singBox,
-    String? defaultGroup,
   }) {
     return ProfileDetailState(
       profile: profile,
       singBox: singBox,
-      defaultGroup: defaultGroup,
     );
   }
 
@@ -44,11 +40,9 @@ class ProfileDetailVM extends _$ProfileDetailVM {
     }
     final Profile? profile = ProfileManager().getSelectedProfile();
     final SingBox? singBox = await profile?.singBox;
-    final defaultGroup = singBox?.route.routeFinal ?? singBox?.outbounds.first.tag;
     state = state._copyWith(
       profile: profile,
       singBox: singBox,
-      defaultGroup: defaultGroup,
     );
     // await UsingConfig.create();
     await MergeSingboxConfig.merge();
