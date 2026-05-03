@@ -101,9 +101,15 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
             ],
           ),
         ),
-        CircleButton(icon: Icons.sync, onPressed: () {
-          ref.read(subscriptionItemVMProvider(widget.profileId).notifier).syncSubscription();
-        }),
+        if (itemState.syncStatus == SyncStatus.loading)
+          SizedBox(width: 32, height: 32, child: const CircularProgressIndicator())
+        else
+          CircleButton(
+            icon: itemState.syncStatus == SyncStatus.error ? Icons.sync_problem : Icons.sync,
+            onPressed: () {
+              ref.read(subscriptionItemVMProvider(widget.profileId).notifier).syncSubscription();
+            },
+          ),
         SizedBox(width: 12.0),
         CircleButton(
           icon: Icons.edit_outlined,
