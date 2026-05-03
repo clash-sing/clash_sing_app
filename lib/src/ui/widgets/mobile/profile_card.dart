@@ -1,9 +1,11 @@
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ProfileCard extends ConsumerStatefulWidget {
@@ -90,7 +92,12 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
         ),
         CircleButton(icon: Icons.sync, onPressed: () {}),
         SizedBox(width: 12.0),
-        CircleButton(icon: Icons.edit_outlined, onPressed: () {}),
+        CircleButton(
+          icon: Icons.edit_outlined,
+          onPressed: () {
+            context.push(AppRouter.editSub.replaceFirst(':id', widget.profile.id.toString()));
+          },
+        ),
         if (!widget.isHomePage) ...[
           SizedBox(width: 12.0),
           CircleButton(icon: Icons.delete, onPressed: () {}),
