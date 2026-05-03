@@ -1,8 +1,9 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -32,14 +33,21 @@ class ProxiesPageState {
 class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   @override
   ProxiesPageState build() {
-    final profileDetail = ref.watch(profileDetailVMProvider);
-    if (profileDetail.singBox == null) {
+    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    if (stateWrapper.profileId == null) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }
-    final allGroupItems = _buildGroupItems(profileDetail.singBox!);
+    final subscriptionItemState = ref
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId!))
+        .value;
+    if (subscriptionItemState == null) {
+      return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
+    }
+
+    final allGroupItems = _buildGroupItems(subscriptionItemState.singBox);
 
     final List<ClientGroup> allGroups = [];
-    for (final outboundGroup in profileDetail.singBox!.groups) {
+    for (final outboundGroup in subscriptionItemState.singBox.groups) {
       final itmes = outboundGroup.outbounds
           ?.map((tag) => allGroupItems.firstWhere((item) => item.tag == tag))
           .toList();
@@ -73,7 +81,7 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
     }
 
     return ProxiesPageState(
-      singBox: profileDetail.singBox,
+      singBox: subscriptionItemState.singBox,
       groups: allGroups,
       groupItems: allGroupItems.toSet(),
     );

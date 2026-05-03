@@ -40,7 +40,7 @@ final class SubsVMProvider extends $NotifierProvider<SubsVM, SubsState> {
   }
 }
 
-String _$subsVMHash() => r'574f1febdc0ed37a14599331a831370e50a6d273';
+String _$subsVMHash() => r'8a4068c61ec46b17cbcbab325d8d4aea0e67eb99';
 
 abstract class _$SubsVM extends $Notifier<SubsState> {
   SubsState build();

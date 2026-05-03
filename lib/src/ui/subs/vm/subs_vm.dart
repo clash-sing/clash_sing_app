@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -5,18 +6,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'subs_vm.g.dart';
 
 class SubsState {
-  final List<Profile> profiles;
+  final List<int> profileIds;
 
-  SubsState({
-    this.profiles = const [],
-  });
+  SubsState({this.profileIds = const []});
 
-  SubsState copyWith({
-    List<Profile>? profiles,
-  }) {
-    return SubsState(
-      profiles: profiles ?? this.profiles,
-    );
+  SubsState copyWith({List<int>? profileIds}) {
+    return SubsState(profileIds: profileIds ?? this.profileIds);
   }
 }
 
@@ -24,12 +19,18 @@ class SubsState {
 class SubsVM extends _$SubsVM {
   @override
   SubsState build() {
-    return SubsState();
+    return SubsState(profileIds: ProfileManager().getProfileIds());
   }
 
   void refresh() {
-    final profiles = ProfileManager().getProfiles();
-    state = state.copyWith(profiles: profiles);
+    final profileIds = ProfileManager().getProfileIds();
+    state = state.copyWith(profileIds: profileIds);
+  }
+
+  void syncAll() {
+    for (var profileId in state.profileIds) {
+      ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();
+    }
   }
 
   void delete(int profileId) {
