@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ProfileCard extends ConsumerStatefulWidget {
   const ProfileCard({this.isHomePage = false, required this.profile, super.key});
@@ -52,27 +53,41 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
 
   Widget _buildTopView(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
-            Row(
-              children: [
-                Container(
-                  width: 6.0,
-                  height: 6.0,
-                  decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle),
-                ),
-                SizedBox(width: 4.0),
-                Text("正常  -  优先级: 高", style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ],
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
+              Row(
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  if (widget.profile.typed.webPageUrl != null) ...[
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          launchUrl(Uri.parse(widget.profile.typed.webPageUrl!));
+                        },
+                        child: Text(
+                          widget.profile.typed.webPageUrl!,
+                          style: TextStyle(
+                            color: Colors.blue,
+                            fontSize: Theme.of(context).textTheme.bodyMedium?.fontSize,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.0),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
-        Expanded(child: Container()),
         CircleButton(icon: Icons.sync, onPressed: () {}),
         SizedBox(width: 12.0),
         CircleButton(icon: Icons.edit_outlined, onPressed: () {}),
@@ -112,7 +127,10 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             children: [
               Text(
                 widget.profile.userInfo?.expire != null
-                    ? DateUtil.formatDate(widget.profile.userInfo!.expire!, format: DateUtil.yyyyMMdd)
+                    ? DateUtil.formatDate(
+                        widget.profile.userInfo!.expire!,
+                        format: DateUtil.yyyyMMdd,
+                      )
                     : '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
@@ -135,7 +153,11 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LinearProgressIndicator(value: _usedRate, minHeight: 4.0, borderRadius: BorderRadius.circular(2.0)),
+                LinearProgressIndicator(
+                  value: _usedRate,
+                  minHeight: 4.0,
+                  borderRadius: BorderRadius.circular(2.0),
+                ),
                 SizedBox(height: 2.0),
                 Text("$_usedData/$_totalData"),
               ],
