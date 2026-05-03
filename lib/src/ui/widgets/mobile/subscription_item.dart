@@ -1,56 +1,67 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class ProfileCard extends ConsumerStatefulWidget {
-  const ProfileCard({this.isHomePage = false, required this.profile, super.key});
+class SubscriptionItem extends ConsumerStatefulWidget {
+  const SubscriptionItem({this.isHomePage = false, required this.profileId, super.key});
   final bool isHomePage;
-  final Profile profile;
+  final int profileId;
 
   @override
-  ConsumerState<ProfileCard> createState() => _ProfileCardState();
+  ConsumerState<SubscriptionItem> createState() => _SubscriptionItemState();
 }
 
-class _ProfileCardState extends ConsumerState<ProfileCard> {
-  String _usedData = '--';
-  String _totalData = '--';
-  double _usedRate = 0.0;
+class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
+  late SubscriptionItemState itemState;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.profile.userInfo?.total != null) {
-      _totalData = BytesFormat.format(widget.profile.userInfo!.total!);
-    }
-    final int? upload = widget.profile.userInfo?.upload;
-    final int? download = widget.profile.userInfo?.download;
-    if (upload != null || download != null) {
-      final int numUsed = (upload ?? 0) + (download ?? 0);
-      _usedData = BytesFormat.format(numUsed);
-      _usedRate = numUsed / (widget.profile.userInfo?.total ?? numUsed);
-    }
+    return ref
+        .watch(subscriptionItemVMProvider(widget.profileId))
+        .when(
+          data: (data) {
+            itemState = data;
+            return Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildTopView(context),
+                    SizedBox(height: 16.0),
+                    _buildMiddleView(context),
+                    Divider(height: 32.0),
+                    _buildBottomView(context),
+                  ],
+                ),
+              ),
+            );
+          },
+          error: (e, st) {
+            return const SizedBox.shrink();
+          },
+          loading: () {
+            return const SizedBox.shrink();
+          },
+        );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildTopView(context),
-            SizedBox(height: 16.0),
-            _buildMiddleView(context),
-            Divider(height: 32.0),
-            _buildBottomView(context),
-          ],
-        ),
-      ),
-    );
+    // if (widget.profile.userInfo?.total != null) {
+    //   _totalData = BytesFormat.format(widget.profile.userInfo!.total!);
+    // }
+    // final int? upload = widget.profile.userInfo?.upload;
+    // final int? download = widget.profile.userInfo?.download;
+    // if (upload != null || download != null) {
+    //   final int numUsed = (upload ?? 0) + (download ?? 0);
+    //   _usedData = BytesFormat.format(numUsed);
+    //   _usedRate = numUsed / (widget.profile.userInfo?.total ?? numUsed);
+    // }
   }
 
   Widget _buildTopView(BuildContext context) {
@@ -63,18 +74,18 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(itemState.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
               Row(
                 mainAxisSize: MainAxisSize.max,
                 children: [
-                  if (widget.profile.typed.webPageUrl != null) ...[
+                  if (itemState.profile.typed.webPageUrl != null) ...[
                     Expanded(
                       child: GestureDetector(
                         onTap: () {
-                          launchUrl(Uri.parse(widget.profile.typed.webPageUrl!));
+                          launchUrl(Uri.parse(itemState.profile.typed.webPageUrl!));
                         },
                         child: Text(
-                          widget.profile.typed.webPageUrl!,
+                          itemState.profile.typed.webPageUrl!,
                           style: TextStyle(
                             color: Colors.blue,
                             fontSize: Theme.of(context).textTheme.bodyMedium?.fontSize,
@@ -90,12 +101,14 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             ],
           ),
         ),
-        CircleButton(icon: Icons.sync, onPressed: () {}),
+        CircleButton(icon: Icons.sync, onPressed: () {
+          ref.read(subscriptionItemVMProvider(widget.profileId).notifier).syncSubscription();
+        }),
         SizedBox(width: 12.0),
         CircleButton(
           icon: Icons.edit_outlined,
           onPressed: () {
-            context.push(AppRouter.editSub.replaceFirst(':id', widget.profile.id.toString()));
+            context.push(AppRouter.editSub.replaceFirst(':id', widget.profileId.toString()));
           },
         ),
         if (!widget.isHomePage) ...[
@@ -116,7 +129,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.profile.outboundsCount?.toString() ?? '--',
+                itemState.profile.outboundsCount?.toString() ?? '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text("节点数"),
@@ -125,7 +138,21 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("$_usedData/$_totalData", style: TextStyle(fontWeight: FontWeight.bold)),
+              DefaultTextStyle.merge(
+                style: TextStyle(fontWeight: FontWeight.bold),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      itemState.usedData == null ? '--' : BytesFormat.format(itemState.usedData!),
+                    ),
+                    Text('/'),
+                    Text(
+                      itemState.totalData == null ? '--' : BytesFormat.format(itemState.totalData!),
+                    ),
+                  ],
+                ),
+              ),
               Text("已用/总流量"),
             ],
           ),
@@ -133,9 +160,9 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.profile.userInfo?.expire != null
+                itemState.profile.userInfo?.expire != null
                     ? DateUtil.formatDate(
-                        widget.profile.userInfo!.expire!,
+                        itemState.profile.userInfo!.expire!,
                         format: DateUtil.yyyyMMdd,
                       )
                     : '--',
@@ -161,12 +188,23 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 LinearProgressIndicator(
-                  value: _usedRate,
+                  value: itemState.usedRate,
                   minHeight: 4.0,
                   borderRadius: BorderRadius.circular(2.0),
                 ),
                 SizedBox(height: 2.0),
-                Text("$_usedData/$_totalData"),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      itemState.usedData == null ? '--' : BytesFormat.format(itemState.usedData!),
+                    ),
+                    Text(' / '),
+                    Text(
+                      itemState.totalData == null ? '--' : BytesFormat.format(itemState.totalData!),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -177,7 +215,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
               borderRadius: BorderRadius.circular(4.0),
               color: Theme.of(context).splashColor,
             ),
-            child: Text("上次更新：${DateUtil.formatDateTime(widget.profile.typed.lastUpdated)}"),
+            child: Text("上次更新：${DateUtil.formatDateTime(itemState.profile.typed.lastUpdated)}"),
           ),
         ],
       ),

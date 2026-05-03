@@ -4,7 +4,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/empty_profile_card.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_page_vm.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/profile_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
@@ -59,7 +59,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 if (homeState.profile == null) ...[
                   EmptyProfileCard(),
                 ] else ...[
-                  ProfileCard(isHomePage: true, profile: homeState.profile!),
+                  SubscriptionItem(isHomePage: true, profileId: homeState.profile!.id),
                   Divider(height: 32.0, thickness: 1.0),
                   if (homeState.proxyState == ProxyState.started) ...[
                     HomeProxies(),
