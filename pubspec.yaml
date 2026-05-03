@@ -34,6 +34,7 @@ dependencies:
   installed_apps: ^2.1.1
   collection: ^1.19.1
   material_symbols_icons: ^4.2928.1
+  flutter_svg: ^2.2.4
   
 dependency_overrides:
   flutter_sing_box:
@@ -55,3 +56,4 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - pubspec.yaml
+    - assets/icons/

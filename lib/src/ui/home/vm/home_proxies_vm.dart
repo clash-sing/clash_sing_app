@@ -1,7 +1,8 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -40,38 +41,41 @@ class HomeProxiesState {
 class HomeProxiesVM extends _$HomeProxiesVM {
   @override
   HomeProxiesState build() {
-    final profileDetailState = ref.watch(profileDetailVMProvider);
-    if (profileDetailState.profile == null) {
+    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    if (stateWrapper.state != ProxyState.started || stateWrapper.profileId == null) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
+    final subscriptionItemState = ref
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId!))
+        .value;
+    if (subscriptionItemState == null) {
+      return HomeProxiesState(outboundGroups: [], allOutbounds: []);
+    }
+
     final groupState = ref.watch(groupVMProvider);
     ClientGroupItem? selectedGroupItem;
     final List<Outbound> outboundGroups = [];
     final List<Outbound> allOutbounds = [];
     for (var group in groupState.groups) {
-      final outboundGroup = profileDetailState.singBox?.outbounds.firstWhere(
-        (outbound) => outbound.tag == group.tag,
-      );
-      if (outboundGroup != null) {
-        if (group.selected.isNotEmpty) {
-          final selectedOutbound = profileDetailState.singBox?.outbounds.firstWhere(
-            (outbound) => outbound.tag == group.selected,
-          );
-          if (selectedOutbound != null) {
-            if (selectedOutbound.outbounds?.isNotEmpty == true) {
-              if (outboundGroups
-                  .map((element) => element.tag)
-                  .toList()
-                  .contains(selectedOutbound.tag)) {
-                continue;
-              }
-              outboundGroups.add(selectedOutbound);
-            } else {
-              selectedGroupItem = group.items?.firstWhereOrNull(
-                (item) => item.tag == selectedOutbound.tag,
-              );
-            }
+      // final outboundGroup = subscriptionItemState.singBox.outbounds.firstWhere(
+      //   (outbound) => outbound.tag == group.tag,
+      // );
+      if (group.selected.isNotEmpty) {
+        final selectedOutbound = subscriptionItemState.singBox.outbounds.firstWhere(
+          (outbound) => outbound.tag == group.selected,
+        );
+        if (selectedOutbound.outbounds?.isNotEmpty == true) {
+          if (outboundGroups
+              .map((element) => element.tag)
+              .toList()
+              .contains(selectedOutbound.tag)) {
+            continue;
           }
+          outboundGroups.add(selectedOutbound);
+        } else {
+          selectedGroupItem = group.items?.firstWhereOrNull(
+            (item) => item.tag == selectedOutbound.tag,
+          );
         }
       }
     }
@@ -84,15 +88,14 @@ class HomeProxiesVM extends _$HomeProxiesVM {
       data: (clashMode) {
         if (clashMode.currentMode == ClashMode.rule || clashMode.currentMode == ClashMode.global) {
           allOutbounds.addAll(
-            profileDetailState.singBox?.outbounds.where(
+            subscriptionItemState.singBox.outbounds.where(
                   (outbound) =>
                       outbound.type != OutboundType.direct &&
-                      outbound.tag != profileDetailState.singBox?.defaultGroup,
-                ) ??
-                [],
+                      outbound.tag != subscriptionItemState.singBox.defaultGroup,
+                ),
           );
           return HomeProxiesState(
-            defaultGroup: profileDetailState.singBox?.defaultGroup,
+            defaultGroup: subscriptionItemState.singBox.defaultGroup,
             selectedGroupItem: selectedGroupItem,
             outboundGroups: outboundGroups,
             allOutbounds: allOutbounds,

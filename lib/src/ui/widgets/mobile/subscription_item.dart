@@ -51,17 +51,6 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
             return const SizedBox.shrink();
           },
         );
-
-    // if (widget.profile.userInfo?.total != null) {
-    //   _totalData = BytesFormat.format(widget.profile.userInfo!.total!);
-    // }
-    // final int? upload = widget.profile.userInfo?.upload;
-    // final int? download = widget.profile.userInfo?.download;
-    // if (upload != null || download != null) {
-    //   final int numUsed = (upload ?? 0) + (download ?? 0);
-    //   _usedData = BytesFormat.format(numUsed);
-    //   _usedRate = numUsed / (widget.profile.userInfo?.total ?? numUsed);
-    // }
   }
 
   Widget _buildTopView(BuildContext context) {

@@ -8,6 +8,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'profile_detail_vm.g.dart';
 
+@Deprecated('Use StateWrapperVM instead')
 class ProfileDetailState {
   ProfileDetailState({this.profile, this.singBox});
   final Profile? profile;
@@ -18,6 +19,7 @@ class ProfileDetailState {
   }
 }
 
+@Deprecated('Use StateWrapperVM instead')
 @riverpod
 class ProfileDetailVM extends _$ProfileDetailVM {
   @override
