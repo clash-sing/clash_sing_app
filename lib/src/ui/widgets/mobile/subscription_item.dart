@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -108,7 +109,12 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
         ),
         if (!widget.isHomePage) ...[
           SizedBox(width: 12.0),
-          CircleButton(icon: Icons.delete, onPressed: () {}),
+          CircleButton(
+            icon: Icons.delete,
+            onPressed: () {
+              ref.read(subsVMProvider.notifier).delete(widget.profileId);
+            },
+          ),
         ],
       ],
     );

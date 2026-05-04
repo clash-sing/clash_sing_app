@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -33,8 +34,25 @@ class StateWrapperVM extends _$StateWrapperVM {
     );
   }
 
-  void switchedSubscription() {
+  Future<void> onSelectSubscription(int profileId) async {
+    state = state.copyWith(profileId: profileId);
+    await MergeSingboxConfig.merge();
+    if (state.state == ProxyState.started) {
+      ref.read(flutterSingBoxProvider).serviceReload();
+    }
+  }
+
+  Future<void> onDeleteSubscription() async {
     final profile = ProfileManager().getSelectedProfile();
-    state = state.copyWith(profileId: profile?.id);
+    if (profile != null) {
+      await MergeSingboxConfig.merge();
+      if (state.state == ProxyState.started) {
+        ref.read(flutterSingBoxProvider).serviceReload();
+      }
+      state = state.copyWith(profileId: profile.id);
+    } else {
+      ref.read(flutterSingBoxProvider).stopVpn();
+      state = state.copyWith(state: ProxyState.stopped, profileId: null);
+    }
   }
 }
