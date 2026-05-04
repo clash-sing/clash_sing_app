@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/empty_profile_card.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
@@ -56,7 +55,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 ),
                 SizedBox(height: 16.0),
                 if (stateWrapper.profileId == null) ...[
-                  EmptyProfileCard(),
+                  _buildEmptyView(),
                 ] else ...[
                   SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId!),
                   if (stateWrapper.state == ProxyState.started) ...[
@@ -68,6 +67,34 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   SizedBox(height: 16.0),
                   HomeConnect(),
                 ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyView() {
+    return SizedBox(
+      width: double.infinity,
+      child: Card(
+        clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: () {
+            context.push(AppRouter.editSub);
+          },
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.file_open, size: 48.0),
+                SizedBox(height: 8.0),
+                Text('暂无订阅', style: TextStyle(fontWeight: FontWeight.bold)),
+                SizedBox(height: 8.0),
+                Text('点击导入订阅以开始使用', style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
