@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
