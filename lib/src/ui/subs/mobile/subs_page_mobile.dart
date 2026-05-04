@@ -27,7 +27,10 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
       body: Container(
         padding: const EdgeInsets.all(12.0),
         child: ListView.separated(
-          itemBuilder: (context, index) => SubscriptionItem(profileId: state.profileIds[index]),
+          itemBuilder: (context, index) => SubscriptionItem(
+            profileId: state.profileIds[index],
+            onTap: () => ref.read(subsVMProvider.notifier).select(state.profileIds[index]),
+          ),
           separatorBuilder: (context, index) => const SizedBox(height: 12),
           itemCount: state.profileIds.length,
         ),

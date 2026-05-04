@@ -10,9 +10,10 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SubscriptionItem extends ConsumerStatefulWidget {
-  const SubscriptionItem({this.isHomePage = false, required this.profileId, super.key});
+  const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
   final bool isHomePage;
   final int profileId;
+  final VoidCallback? onTap;
 
   @override
   ConsumerState<SubscriptionItem> createState() => _SubscriptionItemState();
@@ -29,18 +30,22 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
           data: (data) {
             itemState = data;
             return Card(
+              clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
               margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTopView(context),
-                    SizedBox(height: 16.0),
-                    _buildMiddleView(context),
-                    Divider(height: 32.0),
-                    _buildBottomView(context),
-                  ],
+              child: InkWell(
+                onTap: widget.onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildTopView(context),
+                      SizedBox(height: 16.0),
+                      _buildMiddleView(context),
+                      Divider(height: 32.0),
+                      _buildBottomView(context),
+                    ],
+                  ),
                 ),
               ),
             );
