@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -22,6 +23,7 @@ class SubsVM extends _$SubsVM {
     return SubsState(profileIds: ProfileManager().getProfileIds());
   }
 
+  @Deprecated('Use onDeleteSubscription instead')
   void refresh() {
     final profileIds = ProfileManager().getProfileIds();
     state = state.copyWith(profileIds: profileIds);
@@ -33,15 +35,23 @@ class SubsVM extends _$SubsVM {
     }
   }
 
+  void select(int profileId) {
+    if (ref.read(stateWrapperVMProvider).profileId == profileId) {
+      return;
+    }
+    ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profileId);
+    state = state.copyWith(profileIds: state.profileIds);
+  }
+
   void delete(int profileId) {
     bool needUpdate = false;
-    if (ProfileManager().getSelectedProfile()?.id == profileId) {
+    if (ref.read(stateWrapperVMProvider).profileId == profileId) {
       needUpdate = true;
     }
     ProfileManager().deleteProfile(profileId);
     if (needUpdate) {
-      ref.read(profileDetailVMProvider.notifier).update();
+      ref.read(stateWrapperVMProvider.notifier).onDeleteSubscription();
     }
-    refresh();
+    state = state.copyWith(profileIds: state.profileIds..remove(profileId));
   }
 }
