@@ -2,7 +2,7 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -65,7 +65,7 @@ class AppendRulesVm extends _$AppendRulesVm {
     if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
       final profile = ProfileManager().getSelectedProfile();
       if (profile != null) {
-        ref.read(profileDetailVMProvider.notifier).tryReload(profile.id);
+        ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
       }
     } else {
       await MergeSingboxConfig.merge();
