@@ -117,7 +117,23 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
           CircleButton(
             icon: Icons.delete,
             onPressed: () {
-              ref.read(subsVMProvider.notifier).delete(widget.profileId);
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('确认删除'),
+                  content: Text('确定要删除订阅「${itemState.profile.name}」吗？此操作不可撤销。'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context), child: Text('取消')),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        ref.read(subsVMProvider.notifier).delete(widget.profileId);
+                      },
+                      child: Text('删除'),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ],
