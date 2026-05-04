@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -99,6 +100,9 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
           singBox: updatedSingBox,
         ),
       );
+      if (profile.id == ref.read(stateWrapperVMProvider).profileId) {
+        ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
+      }
     } catch (e) {
       state = state.whenData((state) => state.copyWith(syncStatus: SyncStatus.error));
       SnackBarUtil.showError(e.toString());
