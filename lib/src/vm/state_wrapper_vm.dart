@@ -10,8 +10,13 @@ class StateWrapper {
   ProxyState state;
   int? profileId;
 
-  StateWrapper copyWith({ProxyState? state, int? profileId}) {
-    return StateWrapper(state: state ?? this.state, profileId: profileId ?? this.profileId);
+  static const _undefined = Object();
+
+  StateWrapper copyWith({ProxyState? state, Object? profileId = _undefined}) {
+    return StateWrapper(
+      state: state ?? this.state,
+      profileId: identical(profileId, _undefined) ? this.profileId : profileId as int?,
+    );
   }
 }
 
@@ -51,7 +56,9 @@ class StateWrapperVM extends _$StateWrapperVM {
       }
       state = state.copyWith(profileId: profile.id);
     } else {
-      ref.read(flutterSingBoxProvider).stopVpn();
+      if (state.state == ProxyState.started) {
+        ref.read(flutterSingBoxProvider).stopVpn();
+      }
       state = state.copyWith(state: ProxyState.stopped, profileId: null);
     }
   }
