@@ -23,11 +23,11 @@ class GroupVM extends _$GroupVM {
   @override
   GroupState build() {
     final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (stateWrapper.state != ProxyState.started || stateWrapper.profileId == null) {
+    if (stateWrapper.state != ProxyState.started || !stateWrapper.hasProfile) {
       return GroupState(groups: [], defaultGroup: null);
     }
     final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(stateWrapper.profileId!))
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
         .value;
     if (subscriptionItemState == null) {
       return GroupState(groups: [], defaultGroup: null);

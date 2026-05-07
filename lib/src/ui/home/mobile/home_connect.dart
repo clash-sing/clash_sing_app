@@ -18,7 +18,7 @@ class HomeConnect extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (stateWrapper.profileId == null) {
+    if (!stateWrapper.hasProfile) {
       return SizedBox.shrink();
     } else {
       switch (stateWrapper.state) {

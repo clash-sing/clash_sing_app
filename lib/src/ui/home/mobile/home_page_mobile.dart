@@ -54,10 +54,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   ),
                 ),
                 SizedBox(height: 16.0),
-                if (stateWrapper.profileId == null) ...[
+                if (!stateWrapper.hasProfile) ...[
                   _buildEmptyView(),
                 ] else ...[
-                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId!),
+                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId),
                   if (stateWrapper.state == ProxyState.started) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),

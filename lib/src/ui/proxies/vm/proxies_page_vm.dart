@@ -34,11 +34,11 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   @override
   ProxiesPageState build() {
     final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (stateWrapper.profileId == null) {
+    if (!stateWrapper.hasProfile) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }
     final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(stateWrapper.profileId!))
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
         .value;
     if (subscriptionItemState == null) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
