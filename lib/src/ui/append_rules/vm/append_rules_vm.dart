@@ -23,6 +23,7 @@ class AppendRulesState {
 class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
+    // ref.watch(stateWrapperVMProvider);
     return AppendRulesState(indices: AppendRuleStorage().allIndices(), selectedIndices: []);
   }
 
@@ -60,7 +61,7 @@ class AppendRulesVm extends _$AppendRulesVm {
 
   Future<void> applyAppendRules() async {
     final profileId = ref.read(stateWrapperVMProvider).profileId;
-    if (profileId != null) {
+    if (profileId > 0) {
       ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profileId);
     }
   }

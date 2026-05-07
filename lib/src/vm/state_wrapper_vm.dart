@@ -8,16 +8,24 @@ part 'state_wrapper_vm.g.dart';
 class StateWrapper {
   StateWrapper({required this.state, required this.profileId});
   ProxyState state;
-  int? profileId;
+  int profileId;
 
-  static const _undefined = Object();
+  bool get hasProfile => profileId > 0;
 
-  StateWrapper copyWith({ProxyState? state, Object? profileId = _undefined}) {
+  StateWrapper copyWith({ProxyState? state, int? profileId}) {
     return StateWrapper(
       state: state ?? this.state,
-      profileId: identical(profileId, _undefined) ? this.profileId : profileId as int?,
+      profileId: profileId ?? this.profileId,
     );
   }
+
+  // static const _undefined = Object();
+  // StateWrapper copyWith({ProxyState? state, Object? profileId = _undefined}) {
+  //   return StateWrapper(
+  //     state: state ?? this.state,
+  //     profileId: identical(profileId, _undefined) ? this.profileId : profileId as int?,
+  //   );
+  // }
 }
 
 @riverpod
@@ -28,13 +36,13 @@ class StateWrapperVM extends _$StateWrapperVM {
     final asyncData = ref.watch(proxyStateStreamProvider);
     return asyncData.when(
       data: (data) {
-        return StateWrapper(state: data, profileId: profile?.id);
+        return StateWrapper(state: data, profileId: profile?.id ?? 0);
       },
       loading: () {
-        return StateWrapper(state: ProxyState.stopped, profileId: profile?.id);
+        return StateWrapper(state: ProxyState.stopped, profileId: profile?.id ?? 0);
       },
       error: (error, stack) {
-        return StateWrapper(state: ProxyState.unknown, profileId: profile?.id);
+        return StateWrapper(state: ProxyState.unknown, profileId: profile?.id ?? 0);
       },
     );
   }

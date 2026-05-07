@@ -42,11 +42,11 @@ class HomeProxiesVM extends _$HomeProxiesVM {
   @override
   HomeProxiesState build() {
     final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (stateWrapper.state != ProxyState.started || stateWrapper.profileId == null) {
+    if (stateWrapper.state != ProxyState.started || !stateWrapper.hasProfile) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
     final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(stateWrapper.profileId!))
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
         .value;
     if (subscriptionItemState == null) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);

@@ -102,7 +102,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdateInterval: state.interval,
       );
       ref.read(subsVMProvider.notifier).refresh();
-      if (ref.read(stateWrapperVMProvider).profileId == null) {
+    if (!ref.read(stateWrapperVMProvider).hasProfile) {
         ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
       }
       return SaveResult(isSuccess: true);
