@@ -67,9 +67,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
     final locale = ref.watch(localeProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context).settings),
-      ),
+      appBar: AppBar(title: Text(S.of(context).settings)),
       body: ListView(
         children: [
           _buildGroup(
@@ -139,7 +137,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   );
                   ref.read(localeProvider.notifier).setLocale(newLocale);
                 },
-              )
+              ),
             ],
           ),
           _buildGroup(
@@ -158,17 +156,6 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   context.push(AppRouter.globalSettings);
                 },
               ),
-              ListTile(
-                title: Text(S.of(context).globalRulesDefinition),
-                onTap: () {
-                },
-              ),
-              ListTile(
-                title: Text(S.of(context).singBoxOverwrite),
-                onTap: () {
-                  context.push(AppRouter.singBoxOverwrite);
-                },
-              ),
             ],
           ),
 
@@ -178,22 +165,19 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).projectHomepage),
-                subtitle: const Text(singBoxHomepage,),
+                subtitle: const Text(singBoxHomepage),
                 onTap: () {
                   launchUrl(Uri.parse(singBoxHomepage));
                 },
               ),
               ListTile(
                 title: Text(S.of(context).repositoryUrl),
-                subtitle: const Text(singBoxRepo,),
+                subtitle: const Text(singBoxRepo),
                 onTap: () {
                   launchUrl(Uri.parse(singBoxRepo));
                 },
               ),
-              ListTile(
-                title: Text(S.of(context).version),
-                subtitle: Text(singBoxVersion),
-              ),
+              ListTile(title: Text(S.of(context).version), subtitle: Text(singBoxVersion)),
             ],
           ),
           _buildGroup(
@@ -202,19 +186,14 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).homepage),
-                subtitle: Text(
-                  PubspecReader().homepage,
-                ),
+                subtitle: Text(PubspecReader().homepage),
                 onTap: () {
                   launchUrl(Uri.parse(PubspecReader().homepage));
                 },
               ),
-              ListTile(
-                title: Text(S.of(context).version),
-                subtitle: Text(PubspecReader().version),
-              ),
+              ListTile(title: Text(S.of(context).version), subtitle: Text(PubspecReader().version)),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -250,7 +229,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               separatorBuilder: (context, index) => const Divider(height: 1),
               itemCount: children.length,
             ),
-          )
+          ),
         ],
       ),
     );
