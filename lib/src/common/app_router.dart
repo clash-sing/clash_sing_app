@@ -6,7 +6,6 @@ import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
-import 'package:clash_sing_app/src/ui/overwrite/overwrite_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
@@ -26,7 +25,6 @@ class AppRouter {
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
   static const String globalSettings = '$settings/global_settings';
-  static const String singBoxOverwrite = '$settings/overwrite';
 
   AppRouter._internal();
   static final AppRouter _instance = AppRouter._internal();
@@ -117,12 +115,6 @@ class AppRouter {
         path: globalSettings,
         builder: (BuildContext context, _) {
           return GlobalSettingsPage();
-        },
-      ),
-      GoRoute(
-        path: singBoxOverwrite,
-        builder: (BuildContext context, _) {
-          return OverwritePage();
         },
       ),
       GoRoute(
