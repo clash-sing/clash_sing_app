@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/data/app_settings.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,11 +8,11 @@ part 'locale_notifier.g.dart';
 class LocaleNotifier extends _$LocaleNotifier {
   @override
   Locale? build() {
-    return AppSettings().appLanguage; // Initial locale
+    return SettingsStorage().appLanguage; // Initial locale
   }
 
   void setLocale(Locale? newLocale) {
-    AppSettings().appLanguage = newLocale;
+    SettingsStorage().appLanguage = newLocale;
     state = newLocale;
   }
 }
