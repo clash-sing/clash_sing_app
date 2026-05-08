@@ -42,7 +42,7 @@ class LogVM extends _$LogVM {
     subscription = ref.listen(logStreamProvider, _listenLogs);
     subscription?.pause();
     final logLevel = SettingsStorage().logLevel;
-    final logLevels = LogLevel.values;
+    final logLevels = LogLevel.values.toList();
     if (logLevel == null || logLevel == LogLevel.off) {
       logLevels.removeWhere((element) => element == LogLevel.off);
     } else {
@@ -84,6 +84,10 @@ class LogVM extends _$LogVM {
         }
       }
     }
+  }
+
+  void clearLogs() {
+    state = state.copyWith(logs: []);
   }
 
   void beginListening() {
