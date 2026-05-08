@@ -16,11 +16,8 @@ class LogPageMobile extends ConsumerStatefulWidget {
 }
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
-  ProviderContainer? _container;
-
   @override
   Widget build(BuildContext context) {
-    _container = ProviderScope.containerOf(context, listen: false);
     final logState = ref.watch(logVMProvider);
     final appColors = Theme.of(context).extension<AppColors>()!;
     return Scaffold(
@@ -139,9 +136,4 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     );
   }
 
-  @override
-  void dispose() {
-    _container?.invalidate(logVMProvider);
-    super.dispose();
-  }
 }
