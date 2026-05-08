@@ -40,7 +40,7 @@ final class GroupVMProvider extends $NotifierProvider<GroupVM, GroupState> {
   }
 }
 
-String _$groupVMHash() => r'8c481e7c1fccd0548d10767463430bb8dd28868f';
+String _$groupVMHash() => r'59fa30ee16584583d785d55f54bf25f89ca10632';
 
 abstract class _$GroupVM extends $Notifier<GroupState> {
   GroupState build();

@@ -41,7 +41,7 @@ final class HomeProxiesVMProvider
   }
 }
 
-String _$homeProxiesVMHash() => r'c686123ead8deca7747bf8548ad4a1cbe6f98ad0';
+String _$homeProxiesVMHash() => r'bb233b6d5d3c0aa9750c560909211fdf37eb6f66';
 
 abstract class _$HomeProxiesVM extends $Notifier<HomeProxiesState> {
   HomeProxiesState build();
