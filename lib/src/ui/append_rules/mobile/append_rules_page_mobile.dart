@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/data/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -115,86 +116,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         SliverList.separated(
           itemCount: rulesState.rules.length,
           itemBuilder: (context, index) {
-            final routeRule = rulesState.rules[index];
-            final List<Widget> children = [];
-            if (routeRule.domain?.isNotEmpty == true) {
-              children.add(
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(routeRule.domain!.join(', ')),
-                    Row(
-                      children: [
-                        Text(
-                          'Domain'.toUpperCase(),
-                          style: TextStyle(color: Theme.of(context).disabledColor),
-                        ),
-                        SizedBox(width: 8),
-                        Text(routeRule.outbound!),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }
-            if (routeRule.ipIsPrivate != null) {
-              children.add(
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(routeRule.ipIsPrivate.toString()),
-                    Row(
-                      children: [
-                        Text(
-                          'ip_is_private'.toUpperCase(),
-                          style: TextStyle(color: Theme.of(context).disabledColor),
-                        ),
-                        SizedBox(width: 8),
-                        Text(routeRule.outbound!),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }
-            if (routeRule.ruleSet?.isNotEmpty == true) {
-              children.add(
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(routeRule.ruleSet!.join(', ')),
-                    Row(
-                      children: [
-                        Text(
-                          'rule_set'.toUpperCase(),
-                          style: TextStyle(color: Theme.of(context).disabledColor),
-                        ),
-                        SizedBox(width: 8),
-                        Text(routeRule.outbound!),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }
-            if (children.isEmpty) {
-              return const SizedBox.shrink();
-            } else {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: children,
-                ),
-              );
-            }
+            return OriginalRuleItem(routeRule: rulesState.rules[index]);
           },
           separatorBuilder: (BuildContext context, int index) {
             return const Divider(height: 1);
@@ -202,27 +124,6 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
         ),
       ],
     );
-    // return ListView.separated(
-    //   itemCount: rulesState.indices.length,
-    //   itemBuilder: (context, index) {
-    //     AppendRule? rule = AppendRuleStorage().getRule(rulesState.indices[index]);
-    //     if (rule == null) {
-    //       return const SizedBox.shrink();
-    //     }
-    //     return ListTile(
-    //       title: Text(rule.value.toString()),
-    //       subtitle: Text('${rule.target.name}, ${rule.name}'),
-    //       trailing: Checkbox(
-    //         value: rulesState.selectedIndices.contains(rule.index),
-    //         onChanged: (value) {
-    //           ref.read(appendRulesVmProvider.notifier).toggle(rule);
-    //         },
-    //       ),
-    //     );
-    //   }, separatorBuilder: (BuildContext context, int index) {
-    //     return const Divider(height: 1,);
-    //   },
-    // );
   }
 
   void _showDeleteDialog(BuildContext context) {
