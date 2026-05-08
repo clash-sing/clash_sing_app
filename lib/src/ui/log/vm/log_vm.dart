@@ -39,8 +39,12 @@ class LogVM extends _$LogVM {
 
   @override
   LogState build() {
-    subscription = ref.listen(logStreamProvider, _listenLogs);
-    subscription?.pause();
+    ref.onDispose(() {
+      subscription?.close();
+      subscription = null;
+    });
+    // subscription = ref.listen(logStreamProvider, _listenLogs);
+    // subscription?.pause();
     final logLevel = SettingsStorage().logLevel;
     final logLevels = LogLevel.values.toList();
     if (logLevel == null || logLevel == LogLevel.off) {
@@ -91,6 +95,9 @@ class LogVM extends _$LogVM {
   }
 
   void beginListening() {
+    if (subscription == null || subscription?.closed == true) {
+      subscription = ref.listen(logStreamProvider, _listenLogs);
+    }
     subscription?.resume();
     state = state.copyWith(isListening: true);
   }
