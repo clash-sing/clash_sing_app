@@ -2,33 +2,33 @@ import 'dart:convert';
 
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:clash_sing_app/src/storage/in_memory_storage.dart';
+import 'package:clash_sing_app/src/storage/key_value_storage.dart';
+import 'package:clash_sing_app/src/storage/mmkv_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:mmkv/mmkv.dart';
 
-import 'models/append_rule.dart';
+import '../data/models/append_rule.dart';
 
 class AppendRuleStorage {
   AppendRuleStorage._();
+  static final _instance = AppendRuleStorage._();
+  static AppendRuleStorage get instance => _instance;
+  factory AppendRuleStorage() => _instance;
 
-  static final instance = AppendRuleStorage._();
+  /// 仅用于单元测试, 用 [InMemoryStorage] 代替默认的 [MmkvStorage]
+  static void mockInit() => _storage = InMemoryStorage();
 
-  factory AppendRuleStorage() => instance;
-
-  MMKV? _mmkv;
-
-  MMKV get mmkv {
-    _mmkv ??= MMKV("append-rule");
-    return _mmkv!;
-  }
+  static KeyValueStorage? _storage;
+  static KeyValueStorage get storage => _storage ??= MmkvStorage('append-rule');
 
   int _increaseRuleIndex() {
-    int index = mmkv.decodeInt(_Keys.ruleIndex);
-    mmkv.encodeInt(_Keys.ruleIndex, ++index);
+    int index = storage.getInt(_Keys.ruleIndex);
+    storage.setInt(_Keys.ruleIndex, ++index);
     return index;
   }
 
   List<int> allIndices() {
-    return mmkv.allKeys
+    return storage.allKeys
         .where((element) => element.startsWith(_Keys.appendRulePrefix))
         .map((element) => int.parse(element.replaceFirst(_Keys.appendRulePrefix, '')))
         .toList();
@@ -39,7 +39,7 @@ class AppendRuleStorage {
   }
 
   AppendRule? getRule(int index) {
-    final jsonString = mmkv.decodeString('${_Keys.appendRulePrefix}$index');
+    final jsonString = storage.getString('${_Keys.appendRulePrefix}$index');
     if (jsonString == null || jsonString.isEmpty) {
       return null;
     }
@@ -63,13 +63,13 @@ class AppendRuleStorage {
       value: value,
       target: target,
     );
-    mmkv.encodeString('${_Keys.appendRulePrefix}${rule.index}', jsonEncode(rule.toJson()));
+    storage.setString('${_Keys.appendRulePrefix}${rule.index}', jsonEncode(rule.toJson()));
     return rule;
   }
 
   void delete(List<int> indices) {
     final keys = indices.map((index) => '${_Keys.appendRulePrefix}$index').toList();
-    mmkv.removeValues(keys);
+    storage.removeValues(keys);
   }
 }
 

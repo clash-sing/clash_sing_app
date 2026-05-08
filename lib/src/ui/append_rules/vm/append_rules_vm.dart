@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';

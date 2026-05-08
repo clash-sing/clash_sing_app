@@ -35,5 +35,13 @@ class InMemoryStorage implements KeyValueStorage {
   void removeValue(String key) => _data.remove(key);
 
   @override
+  void removeValues(List<String> keys) {
+    _data.removeWhere((key, value) => keys.contains(key));
+  }
+
+  @override
+  List<String> get allKeys => _data.keys.toList();
+
+  @override
   void clearAll() => _data.clear();
 }

@@ -33,5 +33,13 @@ class MmkvStorage implements KeyValueStorage {
   void removeValue(String key) => _mmkv.removeValue(key);
 
   @override
+  void removeValues(List<String> keys) {
+    _mmkv.removeValues(keys);
+  }
+
+  @override
+  List<String> get allKeys => _mmkv.allKeys;
+
+  @override
   void clearAll() => _mmkv.clearAll();
 }
