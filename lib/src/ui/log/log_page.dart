@@ -8,9 +8,6 @@ class LogPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsiveLayout(
-      mobileUI: LogPageMobile(),
-      desktopUI: null,
-    );
+    return ResponsiveLayout(mobileUI: LogPageMobile(), desktopUI: null);
   }
 }
