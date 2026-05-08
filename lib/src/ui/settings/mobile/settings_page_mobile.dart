@@ -188,15 +188,12 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                         }
                         setState(() {});
                       },
-                      // disabledHint: Text(SettingsStorage().logLevel.toString().split('.').last),
                     ),
                   ],
                 ),
-                onTap: SettingsStorage().logLevel == LogLevel.off
-                    ? null
-                    : () {
-                        context.push(AppRouter.log);
-                      },
+                onTap: () {
+                  context.push(AppRouter.log);
+                },
               ),
             ],
           ),
