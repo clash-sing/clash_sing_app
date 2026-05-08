@@ -11,5 +11,9 @@ abstract class KeyValueStorage {
 
   void removeValue(String key);
 
+  void removeValues(List<String> keys);
+
+  List<String> get allKeys;
+
   void clearAll();
 }
