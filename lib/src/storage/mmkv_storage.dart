@@ -7,7 +7,7 @@ class MmkvStorage implements KeyValueStorage {
   final MMKV _mmkv;
 
   MmkvStorage(String id, {MMKVMode mode = MMKVMode.MULTI_PROCESS_MODE})
-      : _mmkv = MMKV(id, mode: mode);
+    : _mmkv = MMKV(id, mode: mode);
 
   @override
   String? getString(String key) => _mmkv.decodeString(key);
@@ -28,6 +28,9 @@ class MmkvStorage implements KeyValueStorage {
 
   @override
   bool setBool(String key, bool value) => _mmkv.encodeBool(key, value);
+
+  @override
+  void removeValue(String key) => _mmkv.removeValue(key);
 
   @override
   void clearAll() => _mmkv.clearAll();

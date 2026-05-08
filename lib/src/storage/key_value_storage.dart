@@ -9,5 +9,7 @@ abstract class KeyValueStorage {
   bool getBool(String key, {bool defaultValue = false});
   bool setBool(String key, bool value);
 
+  void removeValue(String key);
+
   void clearAll();
 }
