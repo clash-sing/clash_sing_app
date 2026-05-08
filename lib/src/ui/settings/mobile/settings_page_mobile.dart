@@ -2,7 +2,10 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -161,6 +164,45 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
 
           _buildGroup(
             context,
+            header: '日志',
+            children: [
+              ListTile(
+                title: Row(children: [Text('代理日志')]),
+                subtitle: Row(
+                  children: [
+                    Text('级别:'),
+                    const SizedBox(width: 8),
+                    DropdownButton<LogLevel>(
+                      underline: SizedBox.shrink(),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      value: SettingsStorage().logLevel,
+                      items: LogLevel.values.toList().map((e) {
+                        return DropdownMenuItem(value: e, child: Text(e.name));
+                      }).toList()..insert(0, DropdownMenuItem(value: null, child: Text('默认'))),
+                      onChanged: (logLevel) {
+                        SettingsStorage().logLevel = logLevel;
+                        if (ref.read(stateWrapperVMProvider).hasProfile) {
+                          ref
+                              .read(stateWrapperVMProvider.notifier)
+                              .onSelectSubscription(ref.read(stateWrapperVMProvider).profileId);
+                        }
+                        setState(() {});
+                      },
+                      // disabledHint: Text(SettingsStorage().logLevel.toString().split('.').last),
+                    ),
+                  ],
+                ),
+                onTap: SettingsStorage().logLevel == LogLevel.off
+                    ? null
+                    : () {
+                        context.push(AppRouter.log);
+                      },
+              ),
+            ],
+          ),
+
+          _buildGroup(
+            context,
             header: "sing-box",
             children: [
               ListTile(
@@ -220,6 +262,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
           ),
           const SizedBox(height: 8),
           Card(
+            clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
             margin: EdgeInsets.zero,
             child: ListView.separated(
               padding: EdgeInsets.zero,

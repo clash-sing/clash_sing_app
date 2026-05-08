@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
@@ -35,7 +36,7 @@ class AppRouter {
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return MainPage(navigationShell: navigationShell,);
+          return MainPage(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
@@ -78,18 +79,6 @@ class AppRouter {
               ),
             ],
           ),
-/*
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: log,
-                builder: (BuildContext context, GoRouterState state) {
-                  return const LogPage();
-                },
-              ),
-            ],
-          ),
-*/
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -106,9 +95,7 @@ class AppRouter {
         path: editSub,
         builder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-          return SubscriptionPage(
-            profileId: id,
-          );
+          return SubscriptionPage(profileId: id);
         },
       ),
       GoRoute(
@@ -121,6 +108,12 @@ class AppRouter {
         path: splitTunneling,
         builder: (BuildContext context, _) {
           return SplitTunnelingPage();
+        },
+      ),
+      GoRoute(
+        path: log,
+        builder: (BuildContext context, _) {
+          return LogPage();
         },
       ),
     ],
