@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/in_memory_storage.dart';
 import 'package:clash_sing_app/src/storage/key_value_storage.dart';
 import 'package:clash_sing_app/src/storage/mmkv_storage.dart';
@@ -47,9 +48,25 @@ class SettingsStorage {
       storage.setString(_Keys.appLanguage, locale.toLanguageTag());
     }
   }
+
+  LogLevel? get logLevel {
+    final String? level = storage.getString(_Keys.logLevel);
+    return LogLevel.fromString(level);
+  }
+
+  set logLevel(LogLevel? level) {
+    if (level == null) {
+      storage.removeValue(_Keys.logLevel);
+    } else {
+      storage.setString(_Keys.logLevel, level.level);
+    }
+  }
+
+
 }
 
 class _Keys {
   static const String themeMode = "theme_mode";
   static const String appLanguage = "app_language";
+  static const String logLevel = "proxy_log";
 }
