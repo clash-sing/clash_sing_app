@@ -52,7 +52,6 @@ class HomeConnect extends ConsumerWidget {
                   child: InkWell(
                     onTap: () async {
                       await _checkNotificationPermission(context);
-                      await MergeSingboxConfig.merge();
                       ref.read(flutterSingBoxProvider).startVpn();
                     },
                     child: Padding(

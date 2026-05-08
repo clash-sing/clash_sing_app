@@ -67,7 +67,7 @@ class StateWrapperVM extends _$StateWrapperVM {
       if (state.state == ProxyState.started) {
         ref.read(flutterSingBoxProvider).stopVpn();
       }
-      state = state.copyWith(state: ProxyState.stopped, profileId: null);
+      state = state.copyWith(state: ProxyState.stopped, profileId: 0);
     }
   }
 }
