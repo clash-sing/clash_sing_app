@@ -13,10 +13,7 @@ class StateWrapper {
   bool get hasProfile => profileId > 0;
 
   StateWrapper copyWith({ProxyState? state, int? profileId}) {
-    return StateWrapper(
-      state: state ?? this.state,
-      profileId: profileId ?? this.profileId,
-    );
+    return StateWrapper(state: state ?? this.state, profileId: profileId ?? this.profileId);
   }
 
   // static const _undefined = Object();
@@ -32,7 +29,7 @@ class StateWrapper {
 class StateWrapperVM extends _$StateWrapperVM {
   @override
   StateWrapper build() {
-    final profile = ProfileManager().getSelectedProfile();
+    final profile = ProfileStorage().getSelectedProfile();
     final asyncData = ref.watch(proxyStateStreamProvider);
     return asyncData.when(
       data: (data) {
@@ -56,7 +53,7 @@ class StateWrapperVM extends _$StateWrapperVM {
   }
 
   Future<void> onDeleteSubscription() async {
-    final profile = ProfileManager().getSelectedProfile();
+    final profile = ProfileStorage().getSelectedProfile();
     if (profile != null) {
       await MergeSingboxConfig.merge();
       if (state.state == ProxyState.started) {

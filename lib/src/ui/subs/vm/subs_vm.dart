@@ -19,12 +19,12 @@ class SubsState {
 class SubsVM extends _$SubsVM {
   @override
   SubsState build() {
-    return SubsState(profileIds: ProfileManager().getProfileIds());
+    return SubsState(profileIds: ProfileStorage().getProfileIds());
   }
 
   @Deprecated('Use onDeleteSubscription instead')
   void refresh() {
-    final profileIds = ProfileManager().getProfileIds();
+    final profileIds = ProfileStorage().getProfileIds();
     state = state.copyWith(profileIds: profileIds);
   }
 
@@ -47,7 +47,7 @@ class SubsVM extends _$SubsVM {
     if (ref.read(stateWrapperVMProvider).profileId == profileId) {
       needUpdate = true;
     }
-    ProfileManager().deleteProfile(profileId);
+    ProfileStorage().deleteProfile(profileId);
     if (needUpdate) {
       ref.read(stateWrapperVMProvider.notifier).onDeleteSubscription();
     }

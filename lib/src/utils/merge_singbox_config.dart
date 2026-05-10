@@ -10,7 +10,7 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class MergeSingboxConfig {
   static Future<void> merge() async {
-    final Profile? profile = ProfileManager().getSelectedProfile();
+    final Profile? profile = ProfileStorage().getSelectedProfile();
     if (profile != null) {
       final srcFile = File(profile.typed.path);
       if (await srcFile.exists()) {
@@ -66,11 +66,11 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _writeUsingConfig(SingBox singBox) async {
-    final File file = await ProfileManager().getUsingConfig();
+    final File file = await ProfileStorage().getUsingConfig();
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
     await file.writeAsString(jsonEncode(singBox.toJson()));
-    ProfileManager().setUsingConfig(file.parent.path);
+    ProfileStorage().setUsingConfig(file.parent.path);
   }
 }

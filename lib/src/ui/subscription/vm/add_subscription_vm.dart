@@ -102,7 +102,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdateInterval: state.interval,
       );
       ref.read(subsVMProvider.notifier).refresh();
-    if (!ref.read(stateWrapperVMProvider).hasProfile) {
+      if (!ref.read(stateWrapperVMProvider).hasProfile) {
         ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
       }
       return SaveResult(isSuccess: true);
@@ -134,7 +134,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       name: state.name,
       typed: profile.typed.copyWith(subscribeUrl: state.link, autoUpdateInterval: state.interval),
     );
-    ProfileManager().updateProfile(newProfile);
+    ProfileStorage().updateProfile(newProfile);
     ref.read(subsVMProvider.notifier).refresh();
     if (ref.read(stateWrapperVMProvider).profileId == profile.id) {
       ref.read(subscriptionItemVMProvider(profile.id).notifier).syncSubscription();
