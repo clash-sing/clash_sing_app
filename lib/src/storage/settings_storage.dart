@@ -1,9 +1,7 @@
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
-import 'package:clash_sing_app/src/storage/in_memory_storage.dart';
-import 'package:clash_sing_app/src/storage/key_value_storage.dart';
-import 'package:clash_sing_app/src/storage/mmkv_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class SettingsStorage {
   SettingsStorage._();
@@ -11,8 +9,8 @@ class SettingsStorage {
   static SettingsStorage get instance => _instance;
   factory SettingsStorage() => _instance;
 
-  /// 仅用于单元测试, 用 [InMemoryStorage] 代替默认的 [MmkvStorage]
-  static void mockInit() => _storage = InMemoryStorage();
+  /// 仅用于单元测试, 用 [MemoryStorage] 代替默认的 [MmkvStorage]
+  static void mockInit() => _storage = MemoryStorage();
 
   static KeyValueStorage? _storage;
   static KeyValueStorage get storage => _storage ??= MmkvStorage('app-settings');
@@ -61,8 +59,6 @@ class SettingsStorage {
       storage.setString(_Keys.logLevel, level.level);
     }
   }
-
-
 }
 
 class _Keys {

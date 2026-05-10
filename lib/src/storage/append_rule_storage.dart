@@ -2,10 +2,8 @@ import 'dart:convert';
 
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
-import 'package:clash_sing_app/src/storage/in_memory_storage.dart';
-import 'package:clash_sing_app/src/storage/key_value_storage.dart';
-import 'package:clash_sing_app/src/storage/mmkv_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 import '../data/models/append_rule.dart';
 
@@ -15,8 +13,8 @@ class AppendRuleStorage {
   static AppendRuleStorage get instance => _instance;
   factory AppendRuleStorage() => _instance;
 
-  /// 仅用于单元测试, 用 [InMemoryStorage] 代替默认的 [MmkvStorage]
-  static void mockInit() => _storage = InMemoryStorage();
+  /// 仅用于单元测试, 用 [MemoryStorage] 代替默认的 [MmkvStorage]
+  static void mockInit() => _storage = MemoryStorage();
 
   static KeyValueStorage? _storage;
   static KeyValueStorage get storage => _storage ??= MmkvStorage('append-rule');
