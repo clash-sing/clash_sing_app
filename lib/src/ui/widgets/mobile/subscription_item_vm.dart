@@ -51,7 +51,7 @@ enum SyncStatus { loading, success, error }
 class SubscriptionItemVM extends _$SubscriptionItemVM {
   @override
   Future<SubscriptionItemState> build(int profileId) async {
-    final profile = ProfileManager().getProfile(profileId);
+    final profile = ProfileStorage().getProfile(profileId);
     if (profile == null) {
       throw Exception('Profile $profileId 不存在');
     }

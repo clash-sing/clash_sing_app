@@ -29,7 +29,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
   void initState() {
     super.initState();
     if (widget.profileId != null) {
-      _profile = ProfileManager().getProfile(widget.profileId!);
+      _profile = ProfileStorage().getProfile(widget.profileId!);
     }
     if (_profile != null) {
       _controllerName.text = _profile!.name;
