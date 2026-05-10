@@ -9,34 +9,32 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'subscription_item_vm.g.dart';
 
 class SubscriptionItemState {
-  SubscriptionItemState({
-    required this.profile,
-    required this.singBox,
-    required this.syncStatus,
-    this.totalData,
-    this.usedData,
-  });
+  SubscriptionItemState({required this.profile, required this.singBox, required this.syncStatus});
 
   final Profile profile;
   final SingBox singBox;
   final SyncStatus syncStatus;
-  final int? totalData;
-  final int? usedData;
 
-  SubscriptionItemState copyWith({
-    Profile? profile,
-    SingBox? singBox,
-    SyncStatus? syncStatus,
-    int? totalData,
-    int? usedData,
-  }) {
+  SubscriptionItemState copyWith({Profile? profile, SingBox? singBox, SyncStatus? syncStatus}) {
     return SubscriptionItemState(
       profile: profile ?? this.profile,
       singBox: singBox ?? this.singBox,
       syncStatus: syncStatus ?? this.syncStatus,
-      totalData: totalData ?? this.totalData,
-      usedData: usedData ?? this.usedData,
     );
+  }
+
+  int? get totalData {
+    return profile.userInfo?.total;
+  }
+
+  int? get usedData {
+    final int? upload = profile.userInfo?.upload;
+    final int? download = profile.userInfo?.download;
+    if (upload != null || download != null) {
+      return (upload ?? 0) + (download ?? 0);
+    } else {
+      return null;
+    }
   }
 
   double get usedRate {
@@ -62,18 +60,10 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
       throw Exception('Profile $profileId 无法读取订阅文件');
     }
 
-    final int? upload = profile.userInfo?.upload;
-    final int? download = profile.userInfo?.download;
-    int? usedData;
-    if (upload != null || download != null) {
-      usedData = (upload ?? 0) + (download ?? 0);
-    }
     return SubscriptionItemState(
       profile: profile,
       singBox: singBox,
       syncStatus: SyncStatus.success,
-      totalData: profile.userInfo?.total,
-      usedData: usedData,
     );
   }
 
