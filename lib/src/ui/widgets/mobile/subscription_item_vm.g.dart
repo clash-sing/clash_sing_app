@@ -51,7 +51,7 @@ final class SubscriptionItemVMProvider
 }
 
 String _$subscriptionItemVMHash() =>
-    r'ba42889c08b8f403cbd314f735608a248c669c05';
+    r'1e54ff4383d853924f3e66673290e7ca2012f3e5';
 
 final class SubscriptionItemVMFamily extends $Family
     with
