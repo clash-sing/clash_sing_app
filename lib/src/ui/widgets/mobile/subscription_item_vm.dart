@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -81,7 +82,10 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
   Future<void> syncSubscription() async {
     state = state.whenData((state) => state.copyWith(syncStatus: SyncStatus.loading));
     try {
-      final profile = await ProfileService().importProfile(id: state.requireValue.profile.id);
+      final profile = await ProfileService().importProfile(
+        id: state.requireValue.profile.id,
+        userAgent: SettingsStorage().userAgent,
+      );
       final updatedSingBox = await _getSingBox(profile);
       state = state.whenData(
         (state) => state.copyWith(
