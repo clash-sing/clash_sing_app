@@ -18,6 +18,7 @@ class MergeSingboxConfig {
         final singBox = SingBox.fromJson(jsonDecode(content));
         await _mergeRules(singBox);
         await _mergeLog(singBox);
+        await _mergeGlobalSettings(singBox);
         await _writeUsingConfig(singBox);
       }
     }
@@ -62,6 +63,15 @@ class MergeSingboxConfig {
         final routeRule = RouteRule.fromJson(ruleMap);
         singBox.route.rules.insert(0, routeRule);
       }
+    }
+  }
+
+  static Future<void> _mergeGlobalSettings(SingBox singBox) async {
+    final List<Outbound> outbounds = singBox.outbounds
+        .where((outbound) => outbound.type == OutboundType.urltest)
+        .toList();
+    for (var outbound in outbounds) {
+      outbound.url = SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl;
     }
   }
 
