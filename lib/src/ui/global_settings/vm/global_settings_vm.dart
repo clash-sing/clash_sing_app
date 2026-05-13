@@ -5,10 +5,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'global_settings_vm.g.dart';
 
 class GlobalSettingsState {
-  GlobalSettingsState({required this.userAgent});
+  GlobalSettingsState({required this.userAgent, required this.defaultUserAgent});
   final String userAgent;
-  GlobalSettingsState copyWith({String? userAgent}) {
-    return GlobalSettingsState(userAgent: userAgent ?? this.userAgent);
+  final String defaultUserAgent;
+  GlobalSettingsState copyWith({String? userAgent, String? defaultUserAgent}) {
+    return GlobalSettingsState(
+      userAgent: userAgent ?? this.userAgent,
+      defaultUserAgent: defaultUserAgent ?? this.defaultUserAgent,
+    );
   }
 }
 
@@ -16,7 +20,14 @@ class GlobalSettingsState {
 class GlobalSettingsVM extends _$GlobalSettingsVM {
   @override
   Future<GlobalSettingsState> build() async {
-    final userAgent = SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent();
-    return GlobalSettingsState(userAgent: userAgent);
+    return GlobalSettingsState(
+      userAgent: SettingsStorage().userAgent ?? '',
+      defaultUserAgent: await UserAgentUtil.getDefaultUserAgent(),
+    );
+  }
+
+  void updateUserAgent(String userAgent) {
+    SettingsStorage().userAgent = userAgent;
+    state = AsyncData(state.value!.copyWith(userAgent: userAgent.trim()));
   }
 }

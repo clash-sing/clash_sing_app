@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
@@ -100,7 +101,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         subscribeLink: Uri.parse(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
-        userAgent: 'clash-verge/2.4.7',
+        userAgent: SettingsStorage().userAgent,
       );
       ref.read(subsVMProvider.notifier).refresh();
       if (!ref.read(stateWrapperVMProvider).hasProfile) {
