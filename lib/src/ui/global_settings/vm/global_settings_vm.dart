@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -49,6 +50,7 @@ class GlobalSettingsVM extends _$GlobalSettingsVM {
 
   void updateTestUrl(String testUrl) {
     SettingsStorage().testUrl = testUrl;
+    MergeSingboxConfig.merge();
     state = AsyncData(state.value!.copyWith(testUrl: testUrl.trim()));
   }
 }
