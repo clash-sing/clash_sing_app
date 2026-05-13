@@ -12,17 +12,14 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final rootDir = await MMKV.initialize();
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await FlutterSingBox().init();
-  runApp(const ProviderScope(
-    child: MyApp(),
-  ));
+  runApp(const ProviderScope(child: MyApp()));
 }
 
 class MyApp extends ConsumerWidget {
@@ -37,7 +34,7 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    _providersAliveCheck(ref);
+    // _providersAliveCheck(ref);
 
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
@@ -51,9 +48,9 @@ class MyApp extends ConsumerWidget {
       localeResolutionCallback: (locale, supportedLocales) {
         if (locale != null) {
           for (var supportedLocale in supportedLocales) {
-            if (supportedLocale.languageCode == locale.languageCode
-                && supportedLocale.countryCode == locale.countryCode
-                && supportedLocale.scriptCode == locale.scriptCode) {
+            if (supportedLocale.languageCode == locale.languageCode &&
+                supportedLocale.countryCode == locale.countryCode &&
+                supportedLocale.scriptCode == locale.scriptCode) {
               return supportedLocale;
             }
           }
