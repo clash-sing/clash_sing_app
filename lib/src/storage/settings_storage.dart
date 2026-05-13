@@ -59,10 +59,21 @@ class SettingsStorage {
       storage.setString(_Keys.logLevel, level.level);
     }
   }
+
+  String? get userAgent => storage.getString(_Keys.userAgent);
+
+  set userAgent(String? userAgent) {
+    if (userAgent == null || userAgent.trim().isEmpty) {
+      storage.removeValue(_Keys.userAgent);
+    } else {
+      storage.setString(_Keys.userAgent, userAgent.trim());
+    }
+  }
 }
 
 class _Keys {
-  static const String themeMode = "theme_mode";
-  static const String appLanguage = "app_language";
-  static const String logLevel = "proxy_log";
+  static const String themeMode = 'theme_mode';
+  static const String appLanguage = 'app_language';
+  static const String logLevel = 'proxy_log';
+  static const String userAgent = 'user_agent';
 }

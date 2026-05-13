@@ -40,7 +40,7 @@ final class LogVMProvider extends $NotifierProvider<LogVM, LogState> {
   }
 }
 
-String _$logVMHash() => r'69fb9b5cd4baf7855b349cd3802eca0df80f8f5b';
+String _$logVMHash() => r'b30fe7d7cab2cd49898ce165665fe4264a10e19f';
 
 abstract class _$LogVM extends $Notifier<LogState> {
   LogState build();

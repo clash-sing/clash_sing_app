@@ -100,6 +100,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         subscribeLink: Uri.parse(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
+        userAgent: 'clash-verge/2.4.7',
       );
       ref.read(subsVMProvider.notifier).refresh();
       if (!ref.read(stateWrapperVMProvider).hasProfile) {
