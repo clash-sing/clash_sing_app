@@ -22,7 +22,6 @@ class SettingsStorage {
       orElse: () => ThemeMode.system,
     );
   }
-
   set themeMode(ThemeMode mode) {
     storage.setString(_Keys.themeMode, mode.name);
   }
@@ -38,7 +37,6 @@ class SettingsStorage {
     }
     return null;
   }
-
   set appLanguage(Locale? locale) {
     if (locale == null) {
       storage.removeValue(_Keys.appLanguage);
@@ -51,7 +49,6 @@ class SettingsStorage {
     final String? level = storage.getString(_Keys.logLevel);
     return LogLevel.fromString(level);
   }
-
   set logLevel(LogLevel? level) {
     if (level == null) {
       storage.removeValue(_Keys.logLevel);
@@ -61,12 +58,20 @@ class SettingsStorage {
   }
 
   String? get userAgent => storage.getString(_Keys.userAgent);
-
   set userAgent(String? userAgent) {
     if (userAgent == null || userAgent.trim().isEmpty) {
       storage.removeValue(_Keys.userAgent);
     } else {
       storage.setString(_Keys.userAgent, userAgent.trim());
+    }
+  }
+
+  String? get testUrl => storage.getString(_Keys.testUrl);
+  set testUrl(String? testUrl) {
+    if (testUrl == null || testUrl.trim().isEmpty) {
+      storage.removeValue(_Keys.testUrl);
+    } else {
+      storage.setString(_Keys.testUrl, testUrl.trim());
     }
   }
 }
@@ -76,4 +81,5 @@ class _Keys {
   static const String appLanguage = 'app_language';
   static const String logLevel = 'proxy_log';
   static const String userAgent = 'user_agent';
+  static const String testUrl = 'test_url';
 }
