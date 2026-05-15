@@ -22,6 +22,7 @@ class SettingsStorage {
       orElse: () => ThemeMode.system,
     );
   }
+
   set themeMode(ThemeMode mode) {
     storage.setString(_Keys.themeMode, mode.name);
   }
@@ -37,6 +38,7 @@ class SettingsStorage {
     }
     return null;
   }
+
   set appLanguage(Locale? locale) {
     if (locale == null) {
       storage.removeValue(_Keys.appLanguage);
@@ -49,6 +51,7 @@ class SettingsStorage {
     final String? level = storage.getString(_Keys.logLevel);
     return LogLevel.fromString(level);
   }
+
   set logLevel(LogLevel? level) {
     if (level == null) {
       storage.removeValue(_Keys.logLevel);

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -84,7 +85,7 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
     try {
       final profile = await ProfileService().importProfile(
         id: state.requireValue.profile.id,
-        userAgent: SettingsStorage().userAgent,
+        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
       );
       final updatedSingBox = await _getSingBox(profile);
       state = state.whenData(

@@ -31,7 +31,6 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
     if (!PubspecReader().isInit) {
       Future(() async {
         singBoxVersion = await FlutterSingBox().getSingBoxVersion();
-        await PubspecReader().init();
         if (mounted) {
           setState(() {});
         }

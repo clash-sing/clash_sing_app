@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +102,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         subscribeLink: Uri.parse(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
-        userAgent: SettingsStorage().userAgent,
+        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
       );
       ref.read(subsVMProvider.notifier).refresh();
       if (!ref.read(stateWrapperVMProvider).hasProfile) {

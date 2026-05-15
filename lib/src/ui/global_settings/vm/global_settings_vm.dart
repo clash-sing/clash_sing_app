@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
+import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -37,7 +38,7 @@ class GlobalSettingsVM extends _$GlobalSettingsVM {
   Future<GlobalSettingsState> build() async {
     return GlobalSettingsState(
       userAgent: SettingsStorage().userAgent ?? '',
-      defaultUserAgent: await UserAgentUtil.getDefaultUserAgent(),
+      defaultUserAgent: await UserAgentUtil.getCoresInUserAgent(),
       testUrl: SettingsStorage().testUrl ?? '',
       defaultTestUrl: FlutterSingBoxConstants.defaultTestUrl,
     );
