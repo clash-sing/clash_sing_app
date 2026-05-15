@@ -28,6 +28,7 @@ class UserAgentUtil {
     } else if (io.Platform.isLinux) {
       deviceInfo = '; Linux';
     }
-    return 'SFA/$appVersion (sing-box $_cachedSingBoxVersion$deviceInfo) $cores';
+    // TODO: 临时去掉了 ClashSing/$appVersion
+    return '(sing-box $_cachedSingBoxVersion$deviceInfo) $cores';
   }
 }
