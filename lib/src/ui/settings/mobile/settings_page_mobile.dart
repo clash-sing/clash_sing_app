@@ -28,14 +28,12 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   @override
   void initState() {
     super.initState();
-    if (!PubspecReader().isInit) {
-      Future(() async {
-        singBoxVersion = await FlutterSingBox().getSingBoxVersion();
-        if (mounted) {
-          setState(() {});
-        }
-      });
-    }
+    Future(() async {
+      singBoxVersion = await FlutterSingBox().getSingBoxVersion();
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   String _getThemeString(ThemeMode themeMode) {
