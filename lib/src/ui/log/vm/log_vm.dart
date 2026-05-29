@@ -66,16 +66,16 @@ class LogVM extends _$LogVM {
     if (newLogs?.isNotEmpty == true) {
       for (final ClientLog log in newLogs!) {
         final replaceAnsiLog = log.message.replaceAll(ansiEscapeRegex, '');
-        final levelIndex = LogLevel.values.indexWhere(
-          (logLevel) => replaceAnsiLog.startsWith(logLevel.name),
-        );
-        if (levelIndex >= 0) {
-          final logLevel = LogLevel.values[7-levelIndex];
+        // final levelIndex = LogLevel.values.indexWhere(
+        //   (logLevel) => replaceAnsiLog.startsWith(logLevel.name),
+        // );
+        if (log.level >= 0) {
+          final logLevel = LogLevel.values[7-log.level];
           if (state.levelFilters[logLevel] == true) {
             state = state.copyWith(
               logs: [
                 ...state.logs,
-                SingBoxLog(log: replaceAnsiLog, level: logLevel),
+                SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel),
               ],
             );
           }
