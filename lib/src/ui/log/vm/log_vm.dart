@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'log_vm.g.dart';
@@ -35,7 +36,7 @@ class SingBoxLog {
 @riverpod
 class LogVM extends _$LogVM {
   // 保存取消监听的函数
-  ProviderSubscription<AsyncValue<List<String>>>? subscription;
+  ProviderSubscription<AsyncValue<List<ClientLog>>>? subscription;
 
   @override
   LogState build() {
@@ -60,21 +61,21 @@ class LogVM extends _$LogVM {
     );
   }
 
-  void _listenLogs(AsyncValue<List<String>>? previous, AsyncValue<List<String>> next) {
-    final List<String>? newLogs = next.value;
+  void _listenLogs(AsyncValue<List<ClientLog>>? previous, AsyncValue<List<ClientLog>> next) {
+    final List<ClientLog>? newLogs = next.value;
     if (newLogs?.isNotEmpty == true) {
-      for (final String log in newLogs!) {
-        final replaceAnsiLog = log.replaceAll(ansiEscapeRegex, '');
+      for (final ClientLog log in newLogs!) {
+        final replaceAnsiLog = log.message.replaceAll(ansiEscapeRegex, '');
         final levelIndex = LogLevel.values.indexWhere(
           (logLevel) => replaceAnsiLog.startsWith(logLevel.name),
         );
         if (levelIndex >= 0) {
-          final logLevel = LogLevel.values[levelIndex];
+          final logLevel = LogLevel.values[7-levelIndex];
           if (state.levelFilters[logLevel] == true) {
             state = state.copyWith(
               logs: [
                 ...state.logs,
-                SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel),
+                SingBoxLog(log: replaceAnsiLog, level: logLevel),
               ],
             );
           }
