@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:collection/collection.dart';
@@ -38,6 +39,19 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               floating: true,
               title: Text('节点管理'),
               actions: [
+                IconButton(
+                  icon: SettingsStorage().proxiesViewMode == 0
+                      ? Icon(Symbols.list)
+                      : Icon(Symbols.grid_view),
+                  onPressed: () {
+                    if (SettingsStorage().proxiesViewMode == 0) {
+                      SettingsStorage().proxiesViewMode = 1;
+                    } else {
+                      SettingsStorage().proxiesViewMode = 0;
+                    }
+                    setState(() {}); // 更新 UI
+                  },
+                ),
                 IconButton(
                   icon: Icon(Symbols.speed),
                   onPressed: () {
@@ -157,13 +171,30 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             indent: 12,
             endIndent: 12,
           ),
-          ListView.builder(
-            shrinkWrap: true,
-            physics: NeverScrollableScrollPhysics(),
-            itemCount: group.items?.length ?? 0,
-            itemBuilder: (context, index) =>
-                LineItemOfGroup(context: context, ref: ref, group: group, item: group.items![index]),
-          ),
+          SettingsStorage().proxiesViewMode == 0
+              ? ListView.builder(
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  itemCount: group.items?.length ?? 0,
+                  itemBuilder: (context, index) => ProxyItemOfList(
+                    context: context,
+                    ref: ref,
+                    group: group,
+                    item: group.items![index],
+                  ),
+                )
+              : GridView.builder(
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2),
+                  itemCount: group.items?.length ?? 0,
+                  itemBuilder: (context, index) => ProxyItemOfGrid(
+                    context: context,
+                    ref: ref,
+                    group: group,
+                    item: group.items![index],
+                  ),
+                ),
         ],
       ),
     );
@@ -307,8 +338,72 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   }
 }
 
-class LineItemOfGroup extends StatelessWidget {
-  const LineItemOfGroup({
+class ProxyItemOfList extends StatelessWidget {
+  const ProxyItemOfList({
+    super.key,
+    required this.context,
+    required this.ref,
+    required this.group,
+    required this.item,
+  });
+
+  final BuildContext context;
+  final WidgetRef ref;
+  final ClientGroup group;
+  final ClientGroupItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(
+          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+        ),
+        subtitle: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(
+                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
+        ),
+        onTap: group.selectable
+            ? () => ref
+                  .read(proxiesPageViewModelProvider.notifier)
+                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
+            : null,
+        trailing: group.selected == item.tag
+            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+            : null,
+      ),
+    );
+  }
+}
+
+class ProxyItemOfGrid extends StatelessWidget {
+  const ProxyItemOfGrid({
     super.key,
     required this.context,
     required this.ref,
