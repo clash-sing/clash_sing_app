@@ -80,7 +80,7 @@ class SettingsStorage {
 
   int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode);
   set proxiesViewMode(int viewMode) {
-    assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: list, 1: grid
+    assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: grid, 1: list
     storage.setInt(_Keys.proxiesViewMode, viewMode);
   }
 }

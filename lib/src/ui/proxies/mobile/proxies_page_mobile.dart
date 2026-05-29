@@ -41,8 +41,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               actions: [
                 IconButton(
                   icon: SettingsStorage().proxiesViewMode == 0
-                      ? Icon(Symbols.list)
-                      : Icon(Symbols.grid_view),
+                      ? Icon(Symbols.grid_view)
+                      : Icon(Symbols.list),
                   onPressed: () {
                     if (SettingsStorage().proxiesViewMode == 0) {
                       SettingsStorage().proxiesViewMode = 1;
@@ -172,18 +172,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             endIndent: 12,
           ),
           SettingsStorage().proxiesViewMode == 0
-              ? ListView.builder(
-                  shrinkWrap: true,
-                  physics: NeverScrollableScrollPhysics(),
-                  itemCount: group.items?.length ?? 0,
-                  itemBuilder: (context, index) => ProxyItemOfList(
-                    context: context,
-                    ref: ref,
-                    group: group,
-                    item: group.items![index],
-                  ),
-                )
-              : GridView.builder(
+              ? GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -194,6 +183,17 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                   ),
                   itemCount: group.items?.length ?? 0,
                   itemBuilder: (context, index) => ProxyItemOfGrid(
+                    context: context,
+                    ref: ref,
+                    group: group,
+                    item: group.items![index],
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  itemCount: group.items?.length ?? 0,
+                  itemBuilder: (context, index) => ProxyItemOfList(
                     context: context,
                     ref: ref,
                     group: group,
@@ -423,89 +423,65 @@ class ProxyItemOfGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+    return Material(
+      color: group.selected == item.tag
+          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        color: group.selected == item.tag
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+        onTap: group.selectable
+            ? () => ref
+                  .read(proxiesPageViewModelProvider.notifier)
+                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
             : null,
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            item.tag,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+            borderRadius: BorderRadius.circular(12),
           ),
-          Row(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).splashColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4.0),
-                ),
-                child: Text(
-                  item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              Text(
+                item.tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).splashColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4.0),
-                ),
-                child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).splashColor.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                    child: Text(
+                      item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).splashColor.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                    child: Text(
+                      item.type.toUpperCase(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
-      // child: ListTile(
-      //   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      //   title: Row(
-      //     children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
-      //   ),
-      //   subtitle: Row(
-      //     children: [
-      //       Container(
-      //         padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-      //         decoration: BoxDecoration(
-      //           color: Theme.of(context).splashColor,
-      //           borderRadius: BorderRadius.circular(4.0),
-      //         ),
-      //         child: Text(
-      //           item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-      //           style: Theme.of(context).textTheme.bodySmall,
-      //         ),
-      //       ),
-      //       const SizedBox(width: 4),
-      //       Container(
-      //         padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-      //         decoration: BoxDecoration(
-      //           color: Theme.of(context).splashColor,
-      //           borderRadius: BorderRadius.circular(4.0),
-      //         ),
-      //         child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-      //       ),
-      //     ],
-      //   ),
-      //   onTap: group.selectable
-      //       ? () => ref
-      //             .read(proxiesPageViewModelProvider.notifier)
-      //             .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-      //       : null,
-      //   trailing: group.selected == item.tag
-      //       ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
-      //       : null,
-      // ),
     );
   }
 }
