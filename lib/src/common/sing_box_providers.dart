@@ -44,7 +44,7 @@ final groupStreamProvider = StreamProvider<List<ClientGroup>>((ref) {
   // });
 });
 
-final logStreamProvider = StreamProvider<List<String>>((ref) {
+final logStreamProvider = StreamProvider<List<ClientLog>>((ref) {
   // ref.keepAlive();
   return ref.watch(flutterSingBoxProvider.select((s) => s.logStream));
   // return singBox.logStream.map((event) {
