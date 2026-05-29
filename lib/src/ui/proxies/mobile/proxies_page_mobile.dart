@@ -157,57 +157,14 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             indent: 12,
             endIndent: 12,
           ),
-          ...(group.items?.map((e) => _buildItemOfGroupView(group, e)).toList() ?? []),
+          ListView.builder(
+            shrinkWrap: true,
+            physics: NeverScrollableScrollPhysics(),
+            itemCount: group.items?.length ?? 0,
+            itemBuilder: (context, index) =>
+                LineItemOfGroup(context: context, ref: ref, group: group, item: group.items![index]),
+          ),
         ],
-      ),
-    );
-  }
-
-  /// 构建代理组列表项中的每个代理节点视图
-  Widget _buildItemOfGroupView(ClientGroup group, ClientGroupItem item) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
-        ),
-        subtitle: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(
-                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-            ),
-          ],
-        ),
-        onTap: group.selectable
-            ? () => ref
-                  .read(proxiesPageViewModelProvider.notifier)
-                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-            : null,
-        trailing: group.selected == item.tag
-            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
-            : null,
       ),
     );
   }
@@ -345,6 +302,70 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           ),
           Divider(height: 1),
         ],
+      ),
+    );
+  }
+}
+
+class LineItemOfGroup extends StatelessWidget {
+  const LineItemOfGroup({
+    super.key,
+    required this.context,
+    required this.ref,
+    required this.group,
+    required this.item,
+  });
+
+  final BuildContext context;
+  final WidgetRef ref;
+  final ClientGroup group;
+  final ClientGroupItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(
+          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+        ),
+        subtitle: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(
+                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).splashColor,
+                borderRadius: BorderRadius.circular(4.0),
+              ),
+              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
+        ),
+        onTap: group.selectable
+            ? () => ref
+                  .read(proxiesPageViewModelProvider.notifier)
+                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
+            : null,
+        trailing: group.selected == item.tag
+            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+            : null,
       ),
     );
   }
