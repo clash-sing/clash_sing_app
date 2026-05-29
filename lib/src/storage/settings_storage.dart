@@ -77,6 +77,12 @@ class SettingsStorage {
       storage.setString(_Keys.testUrl, testUrl.trim());
     }
   }
+
+  int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode);
+  set proxiesViewMode(int viewMode) {
+    assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: list, 1: grid
+    storage.setInt(_Keys.proxiesViewMode, viewMode);
+  }
 }
 
 class _Keys {
@@ -85,4 +91,5 @@ class _Keys {
   static const String logLevel = 'proxy_log';
   static const String userAgent = 'user_agent';
   static const String testUrl = 'test_url';
+  static const String proxiesViewMode = 'proxies_view_mode';
 }
