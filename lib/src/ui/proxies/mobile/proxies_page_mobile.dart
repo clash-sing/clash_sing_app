@@ -329,11 +329,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   }
 
   Widget _buildTopGroupView() {
-    final groups =
-        _proxiesPageState.singBox?.outbounds.takeWhile(
-          (item) => item.outbounds?.isNotEmpty == true,
-        ) ??
-        [];
+    final groups = _proxiesPageState.groups;
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
