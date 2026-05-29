@@ -186,7 +186,12 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
               : GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 315,
+                    childAspectRatio: 2.5,
+                    crossAxisSpacing: 4,
+                    mainAxisSpacing: 4,
+                  ),
                   itemCount: group.items?.length ?? 0,
                   itemBuilder: (context, index) => ProxyItemOfGrid(
                     context: context,
@@ -419,49 +424,88 @@ class ProxyItemOfGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
         borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
-        ),
-        subtitle: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(
-                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-            ),
-          ],
-        ),
-        onTap: group.selectable
-            ? () => ref
-                  .read(proxiesPageViewModelProvider.notifier)
-                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-            : null,
-        trailing: group.selected == item.tag
-            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+        color: group.selected == item.tag
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
             : null,
       ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.tag,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).splashColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(4.0),
+                ),
+                child: Text(
+                  item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).splashColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(4.0),
+                ),
+                child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // child: ListTile(
+      //   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      //   title: Row(
+      //     children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
+      //   ),
+      //   subtitle: Row(
+      //     children: [
+      //       Container(
+      //         padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+      //         decoration: BoxDecoration(
+      //           color: Theme.of(context).splashColor,
+      //           borderRadius: BorderRadius.circular(4.0),
+      //         ),
+      //         child: Text(
+      //           item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+      //           style: Theme.of(context).textTheme.bodySmall,
+      //         ),
+      //       ),
+      //       const SizedBox(width: 4),
+      //       Container(
+      //         padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+      //         decoration: BoxDecoration(
+      //           color: Theme.of(context).splashColor,
+      //           borderRadius: BorderRadius.circular(4.0),
+      //         ),
+      //         child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
+      //       ),
+      //     ],
+      //   ),
+      //   onTap: group.selectable
+      //       ? () => ref
+      //             .read(proxiesPageViewModelProvider.notifier)
+      //             .selectProxy(groupTag: group.tag, outboundTag: item.tag)
+      //       : null,
+      //   trailing: group.selected == item.tag
+      //       ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+      //       : null,
+      // ),
     );
   }
 }
