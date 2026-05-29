@@ -220,13 +220,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           padding: const EdgeInsets.all(8.0),
           child: Row(
             children: [
-              Text(
-                '规则组',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              SizedBox(width: 8),
               Expanded(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -270,21 +263,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                         ],
                       ),
                     ),
-                    // NormalButton(
-                    //   onPressed: () {},
-                    //   child: Row(
-                    //     children: [
-                    //       Icon(Symbols.my_location, size: 16),
-                    //       SizedBox(width: 4),
-                    //       Text(
-                    //         '定位当前',
-                    //         style: TextStyle(
-                    //           fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                    //         ),
-                    //       ),
-                    //     ],
-                    //   ),
-                    // ),
                   ],
                 ),
               ),
