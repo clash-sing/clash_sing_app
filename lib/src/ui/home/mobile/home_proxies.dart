@@ -83,7 +83,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 child: Text(
                   _homeProxiesState.selectedGroupItem?.urlTestDelay == null
                       ? ' -- '
-                      : _homeProxiesState.selectedGroupItem!.urlTestDelay.toString(),
+                      : '${_homeProxiesState.selectedGroupItem!.urlTestDelay}ms',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
