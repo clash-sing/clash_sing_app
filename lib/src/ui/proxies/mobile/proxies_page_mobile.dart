@@ -131,22 +131,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             : Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).splashColor,
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
-                    child: Center(
-                      child: Text(
-                        selectedItem.urlTestTime == 0
-                            ? ' -- '
-                            : selectedItem.urlTestDelay.toString(),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
                     padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
                     decoration: BoxDecoration(
                       color: Theme.of(context).splashColor,
@@ -161,15 +145,32 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                   Flexible(
                     child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).splashColor,
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
+                    child: Center(
+                      child: Text(
+                        selectedItem.urlTestTime == 0 ? ' -- ' : '${selectedItem.urlTestDelay}ms',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
                 ],
               ),
         children: [
-          Divider(
-            height: 8,
-            color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
-            thickness: 1,
-            indent: 12,
-            endIndent: 12,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8.0),
+            child: Divider(
+              height: 1,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
+              thickness: 1,
+              indent: 8,
+              endIndent: 8,
+            ),
           ),
           SettingsStorage().proxiesViewMode == 0
               ? GridView.builder(
@@ -380,7 +381,7 @@ class ProxyItemOfList extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4.0),
               ),
               child: Text(
-                item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                item.urlTestTime == 0 ? ' -- ' : '${item.urlTestDelay}ms',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -438,10 +439,6 @@ class ProxyItemOfGrid extends StatelessWidget {
             : null,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-          // decoration: BoxDecoration(
-          //   border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
-          //   borderRadius: BorderRadius.circular(12),
-          // ),
           child: Row(
             children: [
               Expanded(
@@ -459,51 +456,12 @@ class ProxyItemOfGrid extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4.0),
                 ),
                 child: Text(
-                  item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
+                  item.urlTestTime == 0 ? ' -- ' : '${item.urlTestDelay}ms',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ],
           ),
-          // child: Column(
-          //   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          //   crossAxisAlignment: CrossAxisAlignment.start,
-          //   children: [
-          //     Text(
-          //       item.tag,
-          //       maxLines: 1,
-          //       overflow: TextOverflow.ellipsis,
-          //       style: Theme.of(context).textTheme.bodySmall,
-          //     ),
-          //     Row(
-          //       children: [
-          //         Container(
-          //           padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-          //           decoration: BoxDecoration(
-          //             color: Theme.of(context).splashColor.withValues(alpha: 0.2),
-          //             borderRadius: BorderRadius.circular(4.0),
-          //           ),
-          //           child: Text(
-          //             item.urlTestTime == 0 ? ' -- ' : item.urlTestDelay.toString(),
-          //             style: Theme.of(context).textTheme.bodySmall,
-          //           ),
-          //         ),
-          //         const SizedBox(width: 4),
-          //         Container(
-          //           padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-          //           decoration: BoxDecoration(
-          //             color: Theme.of(context).splashColor.withValues(alpha: 0.2),
-          //             borderRadius: BorderRadius.circular(4.0),
-          //           ),
-          //           child: Text(
-          //             item.type.toUpperCase(),
-          //             style: Theme.of(context).textTheme.bodySmall,
-          //           ),
-          //         ),
-          //       ],
-          //     ),
-          //   ],
-          // ),
         ),
       ),
     );
