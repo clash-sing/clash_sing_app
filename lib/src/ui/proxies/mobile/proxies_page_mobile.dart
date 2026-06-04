@@ -174,8 +174,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
           ),
           SettingsStorage().proxiesViewMode == 0
               ? GridView.builder(
-                  padding: EdgeInsets.symmetric(horizontal: 8.0),
                   shrinkWrap: true,
+                  padding: EdgeInsets.symmetric(horizontal: 8.0),
                   physics: NeverScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 315,
@@ -184,23 +184,26 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                     mainAxisSpacing: 4,
                   ),
                   itemCount: group.items?.length ?? 0,
-                  itemBuilder: (context, index) => ProxyItemOfGrid(
+                  itemBuilder: (context, index) => _ProxyItem(
                     context: context,
                     ref: ref,
                     group: group,
                     item: group.items![index],
                   ),
                 )
-              : ListView.builder(
+              : ListView.separated(
                   shrinkWrap: true,
+                  padding: EdgeInsets.symmetric(horizontal: 8.0),
                   physics: NeverScrollableScrollPhysics(),
                   itemCount: group.items?.length ?? 0,
-                  itemBuilder: (context, index) => ProxyItemOfList(
+                  itemBuilder: (context, index) => _ProxyItem(
                     context: context,
                     ref: ref,
                     group: group,
                     item: group.items![index],
+                    padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
                   ),
+                  separatorBuilder: (context, index) => const SizedBox(height: 4),
                 ),
         ],
       ),
@@ -345,83 +348,20 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
   }
 }
 
-class ProxyItemOfList extends StatelessWidget {
-  const ProxyItemOfList({
-    super.key,
+class _ProxyItem extends StatelessWidget {
+  const _ProxyItem({
     required this.context,
     required this.ref,
     required this.group,
     required this.item,
-  });
+    EdgeInsets? padding,
+  }) : padding = padding ?? const EdgeInsets.symmetric(horizontal: 8.0);
 
   final BuildContext context;
   final WidgetRef ref;
   final ClientGroup group;
   final ClientGroupItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [Expanded(child: Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis))],
-        ),
-        subtitle: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(
-                item.urlTestTime == 0 ? ' -- ' : '${item.urlTestDelay}ms',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(item.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-            ),
-          ],
-        ),
-        onTap: group.selectable
-            ? () => ref
-                  .read(proxiesPageViewModelProvider.notifier)
-                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-            : null,
-        trailing: group.selected == item.tag
-            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
-            : null,
-      ),
-    );
-  }
-}
-
-class ProxyItemOfGrid extends StatelessWidget {
-  const ProxyItemOfGrid({
-    super.key,
-    required this.context,
-    required this.ref,
-    required this.group,
-    required this.item,
-  });
-
-  final BuildContext context;
-  final WidgetRef ref;
-  final ClientGroup group;
-  final ClientGroupItem item;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -429,16 +369,16 @@ class ProxyItemOfGrid extends StatelessWidget {
       color: group.selected == item.tag
           ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 1)
           : Theme.of(context).colorScheme.surfaceBright,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         onTap: group.selectable
             ? () => ref
                   .read(proxiesPageViewModelProvider.notifier)
                   .selectProxy(groupTag: group.tag, outboundTag: item.tag)
             : null,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          padding: padding,
           child: Row(
             children: [
               Expanded(
