@@ -222,7 +222,10 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    NormalButton(
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
+                      ),
                       onPressed: () {
                         for (final entry in _expansionControllers.entries) {
                           entry.value.expand();
@@ -230,7 +233,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                       },
                       child: Row(
                         children: [
-                          Icon(Symbols.expand_content, size: 16),
+                          Icon(Symbols.expand_content),
                           SizedBox(width: 4),
                           Text(
                             '全部展开',
@@ -242,7 +245,10 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                       ),
                     ),
                     SizedBox(width: 8),
-                    NormalButton(
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
+                      ),
                       onPressed: () {
                         for (final entry in _expansionControllers.entries) {
                           entry.value.collapse();
@@ -250,7 +256,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                       },
                       child: Row(
                         children: [
-                          Icon(Symbols.collapse_content, size: 16),
+                          Icon(Symbols.collapse_content),
                           SizedBox(width: 4),
                           Text(
                             '全部收起',
