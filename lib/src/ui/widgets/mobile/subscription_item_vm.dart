@@ -85,6 +85,7 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
     try {
       final profile = await ProfileService().importProfile(
         id: state.requireValue.profile.id,
+        name: ProfileStorage().getProfile(state.requireValue.profile.id)?.name,
         userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
       );
       final updatedSingBox = await _getSingBox(profile);
