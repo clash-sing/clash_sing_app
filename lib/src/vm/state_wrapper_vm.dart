@@ -45,6 +45,7 @@ class StateWrapperVM extends _$StateWrapperVM {
   }
 
   Future<void> onSelectSubscription(int profileId) async {
+    ProfileStorage().setSelectedProfile(profileId);
     state = state.copyWith(profileId: profileId);
     await MergeSingboxConfig.merge();
     if (state.state == ProxyState.started) {
