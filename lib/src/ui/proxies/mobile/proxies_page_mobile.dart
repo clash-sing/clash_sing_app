@@ -95,10 +95,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
     }
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withAlpha(128)),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
       child: ExpansionTile(
         key: _groupKeys[group.tag],
         controller: _expansionControllers[group.tag],
