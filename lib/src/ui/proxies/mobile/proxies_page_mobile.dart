@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
-import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
