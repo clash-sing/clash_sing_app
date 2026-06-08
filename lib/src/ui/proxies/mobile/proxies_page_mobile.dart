@@ -222,7 +222,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    ElevatedButton(
+                    ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
                       ),
@@ -231,21 +231,14 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                           entry.value.expand();
                         }
                       },
-                      child: Row(
-                        children: [
-                          Icon(Symbols.expand_content),
-                          SizedBox(width: 4),
-                          Text(
-                            '全部展开',
-                            style: TextStyle(
-                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                            ),
-                          ),
-                        ],
+                      icon: Icon(Symbols.expand_content),
+                      label: Text(
+                        '全部展开',
+                        style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
                       ),
                     ),
                     SizedBox(width: 8),
-                    ElevatedButton(
+                    ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
                       ),
@@ -254,17 +247,10 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                           entry.value.collapse();
                         }
                       },
-                      child: Row(
-                        children: [
-                          Icon(Symbols.collapse_content),
-                          SizedBox(width: 4),
-                          Text(
-                            '全部收起',
-                            style: TextStyle(
-                              fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
-                            ),
-                          ),
-                        ],
+                      icon: Icon(Symbols.collapse_content),
+                      label: Text(
+                        '全部收起',
+                        style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
                       ),
                     ),
                   ],
