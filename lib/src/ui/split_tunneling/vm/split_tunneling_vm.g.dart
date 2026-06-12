@@ -39,7 +39,7 @@ abstract class _$SplitTunnelingVm extends $AsyncNotifier<SplitTunnelingState> {
   FutureOr<SplitTunnelingState> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref as $Ref<AsyncValue<SplitTunnelingState>, SplitTunnelingState>;
     final element =
@@ -50,7 +50,7 @@ abstract class _$SplitTunnelingVm extends $AsyncNotifier<SplitTunnelingState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 

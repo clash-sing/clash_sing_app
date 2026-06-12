@@ -41,13 +41,13 @@ final class StateWrapperVMProvider
   }
 }
 
-String _$stateWrapperVMHash() => r'a6e5d3de8defeee6297c9629ecb11068ccd573a7';
+String _$stateWrapperVMHash() => r'773048e4fb7e533ef908d4dadcadc00d4677a71b';
 
 abstract class _$StateWrapperVM extends $Notifier<StateWrapper> {
   StateWrapper build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<StateWrapper, StateWrapper>;
     final element =
         ref.element
@@ -57,6 +57,6 @@ abstract class _$StateWrapperVM extends $Notifier<StateWrapper> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

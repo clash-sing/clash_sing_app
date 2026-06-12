@@ -47,7 +47,7 @@ abstract class _$AppendRulesVm extends $Notifier<AppendRulesState> {
   AppendRulesState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AppendRulesState, AppendRulesState>;
     final element =
         ref.element
@@ -57,6 +57,6 @@ abstract class _$AppendRulesVm extends $Notifier<AppendRulesState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
