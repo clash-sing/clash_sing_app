@@ -33,13 +33,13 @@ final class GlobalSettingsVMProvider
   GlobalSettingsVM create() => GlobalSettingsVM();
 }
 
-String _$globalSettingsVMHash() => r'941d33e22e793cf8a4540f8fd5590802c15e18d1';
+String _$globalSettingsVMHash() => r'5fbae6d491d70ea3f8fde092ff2d773827b715d2';
 
 abstract class _$GlobalSettingsVM extends $AsyncNotifier<GlobalSettingsState> {
   FutureOr<GlobalSettingsState> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref as $Ref<AsyncValue<GlobalSettingsState>, GlobalSettingsState>;
     final element =
@@ -50,6 +50,6 @@ abstract class _$GlobalSettingsVM extends $AsyncNotifier<GlobalSettingsState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

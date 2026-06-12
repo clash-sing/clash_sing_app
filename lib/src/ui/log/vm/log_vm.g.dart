@@ -40,13 +40,13 @@ final class LogVMProvider extends $NotifierProvider<LogVM, LogState> {
   }
 }
 
-String _$logVMHash() => r'b30fe7d7cab2cd49898ce165665fe4264a10e19f';
+String _$logVMHash() => r'a590809e23ae86a80f77cb055aa7f927fcbbdbd7';
 
 abstract class _$LogVM extends $Notifier<LogState> {
   LogState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<LogState, LogState>;
     final element =
         ref.element
@@ -56,6 +56,6 @@ abstract class _$LogVM extends $Notifier<LogState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

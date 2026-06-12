@@ -51,7 +51,7 @@ final class SubscriptionItemVMProvider
 }
 
 String _$subscriptionItemVMHash() =>
-    r'1e54ff4383d853924f3e66673290e7ca2012f3e5';
+    r'bef95fd544c76659aa4899b6390b089e8c4d2733';
 
 final class SubscriptionItemVMFamily extends $Family
     with
@@ -86,7 +86,7 @@ abstract class _$SubscriptionItemVM
   FutureOr<SubscriptionItemState> build(int profileId);
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref
             as $Ref<AsyncValue<SubscriptionItemState>, SubscriptionItemState>;
@@ -101,6 +101,6 @@ abstract class _$SubscriptionItemVM
               Object?,
               Object?
             >;
-    element.handleCreate(ref, () => build(_$args));
+    return element.handleCreate(ref, () => build(_$args));
   }
 }
