@@ -40,13 +40,13 @@ final class SubsVMProvider extends $NotifierProvider<SubsVM, SubsState> {
   }
 }
 
-String _$subsVMHash() => r'574f1febdc0ed37a14599331a831370e50a6d273';
+String _$subsVMHash() => r'40d5fce2e79b08878d1c9fb2c43188920ba57058';
 
 abstract class _$SubsVM extends $Notifier<SubsState> {
   SubsState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<SubsState, SubsState>;
     final element =
         ref.element
@@ -56,6 +56,6 @@ abstract class _$SubsVM extends $Notifier<SubsState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

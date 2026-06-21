@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
-import 'package:flutter/material.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -10,19 +11,10 @@ class GroupState {
   final List<ClientGroup> groups;
   final String? defaultGroup;
 
-  GroupState({
-    this.groups = const [],
-    this.defaultGroup,
-  });
+  GroupState({this.groups = const [], this.defaultGroup});
 
-  GroupState copyWith({
-    required List<ClientGroup> groups,
-    String? defaultGroup,
-  }) {
-    return GroupState(
-      groups: groups,
-      defaultGroup: defaultGroup,
-    );
+  GroupState copyWith({required List<ClientGroup> groups, String? defaultGroup}) {
+    return GroupState(groups: groups, defaultGroup: defaultGroup);
   }
 }
 
@@ -30,19 +22,26 @@ class GroupState {
 class GroupVM extends _$GroupVM {
   @override
   GroupState build() {
-    debugPrint('GroupVM build: ---------------------');
-    final profileDetail = ref.watch(profileDetailVMProvider);
-    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ??  [];
+    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    if (stateWrapper.state != ProxyState.started || !stateWrapper.hasProfile) {
+      return GroupState(groups: [], defaultGroup: null);
+    }
+    final subscriptionItemState = ref
+        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
+        .value;
+    if (subscriptionItemState == null) {
+      return GroupState(groups: [], defaultGroup: null);
+    }
+    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
     final List<ClientGroup> groups = List.empty(growable: true);
-    final index = allClientGroups.indexWhere((group) => group.tag == profileDetail.defaultGroup);
+    final index = allClientGroups.indexWhere(
+      (group) => group.tag == subscriptionItemState.singBox.defaultGroup,
+    );
     if (index >= 0) {
       groups.add(allClientGroups[index]);
       _setGroups(groups, allClientGroups);
     }
-    return GroupState(
-      groups: groups,
-      defaultGroup: profileDetail.defaultGroup,
-    );
+    return GroupState(groups: groups, defaultGroup: subscriptionItemState.singBox.defaultGroup);
   }
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
@@ -50,7 +49,8 @@ class GroupVM extends _$GroupVM {
     final index = groups.last.items?.indexWhere((item) => item.tag == selectedTag) ?? -1;
     if (index >= 0) {
       final selectedItem = groups.last.items?[index];
-      if (selectedItem?.type == OutboundType.selector || selectedItem?.type == OutboundType.urltest) {
+      if (selectedItem?.type == OutboundType.selector ||
+          selectedItem?.type == OutboundType.urltest) {
         final selectedGroup = allGroups.firstWhere((group) => group.tag == selectedItem!.tag);
         groups.add(selectedGroup);
         // recursive call
@@ -66,19 +66,23 @@ class GroupVM extends _$GroupVM {
       final item = state.groups[index].items?.firstWhere((item) => item.tag == outboundTag);
       if (item?.type == OutboundType.selector || item?.type == OutboundType.urltest) {
         if (state.groups.last.tag != outboundTag) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
+          ref
+              .read(flutterSingBoxProvider)
+              .setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
           ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: outboundTag, isExpand: true);
         }
       } else {
         if (state.groups.last.tag != groupTag) {
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
+          ref
+              .read(flutterSingBoxProvider)
+              .setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
           ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: true);
         }
       }
     }
   }
 
-  void testGroup(String groupTag) {
-    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag);
+  void testGroup({String? groupTag}) {
+    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag ?? state.defaultGroup!);
   }
 }

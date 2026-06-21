@@ -9,19 +9,21 @@ import '../vm/add_rule_vm.dart';
 class AddRuleDialog extends ConsumerWidget {
   const AddRuleDialog({super.key});
 
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final vm = ref.read(addRuleVmProvider.notifier);
     final ruleState = ref.watch(addRuleVmProvider);
-    final items = RuleRegistry.rules.entries.map(
-          (entry) {
-        return DropdownMenuItem<RuleConfig>(
-          value: entry.value,
-          child: Text(entry.value.getLabel(context)),
-        );
-      },
-    ).toList();
+    final items = RuleRegistry.rules.entries.map((entry) {
+      return DropdownMenuItem<RuleConfig>(
+        value: entry.value,
+        child: Text(
+          '${entry.key.toUpperCase()} (${entry.value.getLabel(context)})',
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }).toList();
 
     return AlertDialog(
       title: Text(S.of(context).addRule),
@@ -34,13 +36,18 @@ class AddRuleDialog extends ConsumerWidget {
           children: [
             DropdownButtonFormField<AppendRuleTarget>(
               initialValue: ruleState.target,
-              items: AppendRuleTarget.values.map((element) => DropdownMenuItem<AppendRuleTarget>(
-                value:  element,
-                child: Text(element.name),
-              )).toList(),
+              items: AppendRuleTarget.values
+                  .map(
+                    (element) => DropdownMenuItem<AppendRuleTarget>(
+                      value: element,
+                      child: Text(element.name, style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                  )
+                  .toList(),
               onChanged: (value) => vm.updateTarget(value!),
             ),
             DropdownButtonFormField<RuleConfig>(
+              isExpanded: true,
               initialValue: ruleState.inputConfig,
               items: items,
               onChanged: (value) => vm.updateRuleConfig(value!),
@@ -51,7 +58,7 @@ class AddRuleDialog extends ConsumerWidget {
                 hintText: ruleState.inputConfig.example,
               ),
               validator: (value) => vm.validateRuleValue(value),
-              onSaved: (value)  {
+              onSaved: (value) {
                 vm.updateRuleValue(value!);
               },
             ),

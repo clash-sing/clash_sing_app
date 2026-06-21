@@ -1,22 +1,17 @@
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'subs_vm.g.dart';
 
 class SubsState {
-  final List<Profile> profiles;
+  final List<int> profileIds;
 
-  SubsState({
-    this.profiles = const [],
-  });
+  SubsState({this.profileIds = const []});
 
-  SubsState copyWith({
-    List<Profile>? profiles,
-  }) {
-    return SubsState(
-      profiles: profiles ?? this.profiles,
-    );
+  SubsState copyWith({List<int>? profileIds}) {
+    return SubsState(profileIds: profileIds ?? this.profileIds);
   }
 }
 
@@ -24,23 +19,38 @@ class SubsState {
 class SubsVM extends _$SubsVM {
   @override
   SubsState build() {
-    return SubsState();
+    return SubsState(profileIds: ProfileStorage().getProfileIds());
   }
 
+  @Deprecated('Use onDeleteSubscription instead')
   void refresh() {
-    final profiles = ProfileManager().getProfiles();
-    state = state.copyWith(profiles: profiles);
+    final profileIds = ProfileStorage().getProfileIds();
+    state = state.copyWith(profileIds: profileIds);
+  }
+
+  void syncAll() {
+    for (var profileId in state.profileIds) {
+      ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();
+    }
+  }
+
+  void select(int profileId) {
+    if (ref.read(stateWrapperVMProvider).profileId == profileId) {
+      return;
+    }
+    ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profileId);
+    state = state.copyWith(profileIds: state.profileIds);
   }
 
   void delete(int profileId) {
     bool needUpdate = false;
-    if (ProfileManager().getSelectedProfile()?.id == profileId) {
+    if (ref.read(stateWrapperVMProvider).profileId == profileId) {
       needUpdate = true;
     }
-    ProfileManager().deleteProfile(profileId);
+    ProfileStorage().deleteProfile(profileId);
     if (needUpdate) {
-      ref.read(profileDetailVMProvider.notifier).update();
+      ref.read(stateWrapperVMProvider.notifier).onDeleteSubscription();
     }
-    refresh();
+    state = state.copyWith(profileIds: state.profileIds..remove(profileId));
   }
 }

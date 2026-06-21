@@ -1,22 +1,23 @@
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/src/ui/global_settings/global_settings_page.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
-import 'package:clash_sing_app/src/ui/overwrite/overwrite_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-import '../ui/outbounds/outbounds_page.dart';
 import 'dropdown_state_service.dart';
 
 class AppRouter {
   static const String home = '/';
-  static const String outbounds = '/outbounds';
+  static const String proxies = '/proxies';
+  // static const String outbounds = '/outbounds';
   static const String subs = '/subs';
   static const String appendRules = '/append_rules';
   static const String splitTunneling = '/split_tunneling';
@@ -25,7 +26,6 @@ class AppRouter {
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
   static const String globalSettings = '$settings/global_settings';
-  static const String singBoxOverwrite = '$settings/overwrite';
 
   AppRouter._internal();
   static final AppRouter _instance = AppRouter._internal();
@@ -36,7 +36,7 @@ class AppRouter {
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return MainPage(navigationShell: navigationShell,);
+          return MainPage(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
@@ -52,9 +52,9 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: outbounds,
+                path: proxies,
                 builder: (BuildContext context, GoRouterState state) {
-                  return const OutboundsPage();
+                  return const ProxiesPage();
                 },
               ),
             ],
@@ -79,18 +79,6 @@ class AppRouter {
               ),
             ],
           ),
-/*
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: log,
-                builder: (BuildContext context, GoRouterState state) {
-                  return const LogPage();
-                },
-              ),
-            ],
-          ),
-*/
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -107,9 +95,7 @@ class AppRouter {
         path: editSub,
         builder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-          return SubscriptionPage(
-            profileId: id,
-          );
+          return SubscriptionPage(profileId: id);
         },
       ),
       GoRoute(
@@ -119,15 +105,15 @@ class AppRouter {
         },
       ),
       GoRoute(
-        path: singBoxOverwrite,
-        builder: (BuildContext context, _) {
-          return OverwritePage();
-        },
-      ),
-      GoRoute(
         path: splitTunneling,
         builder: (BuildContext context, _) {
           return SplitTunnelingPage();
+        },
+      ),
+      GoRoute(
+        path: log,
+        builder: (BuildContext context, _) {
+          return LogPage();
         },
       ),
     ],

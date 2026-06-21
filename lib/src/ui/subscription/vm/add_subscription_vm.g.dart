@@ -41,13 +41,13 @@ final class AddSubscriptionVMProvider
   }
 }
 
-String _$addSubscriptionVMHash() => r'5b6d929f2decce2500aa250ce589f96abbf460db';
+String _$addSubscriptionVMHash() => r'de2992984491989d54c31f608249009763c73f69';
 
 abstract class _$AddSubscriptionVM extends $Notifier<AddSubscriptionState> {
   AddSubscriptionState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AddSubscriptionState, AddSubscriptionState>;
     final element =
         ref.element
@@ -57,6 +57,6 @@ abstract class _$AddSubscriptionVM extends $Notifier<AddSubscriptionState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

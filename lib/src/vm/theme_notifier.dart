@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/data/app_settings.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,11 +8,11 @@ part 'theme_notifier.g.dart';
 class ThemeNotifier extends _$ThemeNotifier {
   @override
   ThemeMode build() {
-    return AppSettings().themeMode; // Initial theme mode
+    return SettingsStorage().themeMode; // Initial theme mode
   }
 
   void setThemeMode(ThemeMode newMode) {
-    AppSettings().themeMode = newMode;
+    SettingsStorage().themeMode = newMode;
     state = newMode;
   }
 }

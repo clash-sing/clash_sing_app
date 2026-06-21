@@ -14,18 +14,18 @@ class ClashModeSwitch extends ConsumerWidget {
     if (clientClashMode == null) {
       return const SizedBox.shrink();
     } else {
-      return Row(
-        spacing: 16.0,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: _buildChildren(context, clientClashMode, ref),
-      );
+      return Row(spacing: 16.0, children: _buildChildren(context, clientClashMode, ref));
     }
   }
 
-  List<Widget> _buildChildren(BuildContext context, ClientClashMode clientClashMode, WidgetRef ref) {
+  List<Widget> _buildChildren(
+    BuildContext context,
+    ClientClashMode clientClashMode,
+    WidgetRef ref,
+  ) {
     Widget getIcon(String mode) {
       if (mode == ClashMode.rule) {
-        return Icon(Icons.rule,);
+        return Icon(Icons.rule);
       } else if (mode == ClashMode.global) {
         return Icon(Icons.public);
       } else if (mode == ClashMode.direct) {
@@ -36,6 +36,7 @@ class ClashModeSwitch extends ConsumerWidget {
         return Icon(Icons.auto_awesome);
       }
     }
+
     Widget getLabel(String mode) {
       if (mode.toLowerCase() == ClashMode.rule.toLowerCase()) {
         return Text(S.of(context).rule);
@@ -49,29 +50,28 @@ class ClashModeSwitch extends ConsumerWidget {
         return Text(mode);
       }
     }
+
     return clientClashMode.modes.map((mode) {
       return Expanded(
         child: InkWell(
-          onTap: mode == clientClashMode.currentMode ? null : () {
-            ref.read(flutterSingBoxProvider).setClashMode(mode);
-          },
+          onTap: mode == clientClashMode.currentMode
+              ? null
+              : () {
+                  ref.read(flutterSingBoxProvider).setClashMode(mode);
+                },
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8.0),
             decoration: BoxDecoration(
-              color: mode == clientClashMode.currentMode ? Theme.of(context).colorScheme.inversePrimary : Colors.transparent,
-              border: Border.all(
-                color: Theme.of(context).colorScheme.primary,
-                width: 1,
-              ),
+              color: mode == clientClashMode.currentMode
+                  ? Theme.of(context).splashColor
+                  : Colors.transparent,
+              border: Border.all(color: Theme.of(context).dividerColor, width: 1),
               borderRadius: BorderRadius.circular(4.0),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                getIcon(mode),
-                getLabel(mode),
-              ],
+              children: [getIcon(mode), getLabel(mode)],
             ),
           ),
         ),
@@ -79,4 +79,3 @@ class ClashModeSwitch extends ConsumerWidget {
     }).toList();
   }
 }
-

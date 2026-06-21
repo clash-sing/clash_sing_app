@@ -1,8 +1,8 @@
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
-import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -11,13 +11,23 @@ part 'append_rules_vm.g.dart';
 class AppendRulesState {
   final List<int> indices;
   final List<int> selectedIndices;
+  final List<RouteRule> rules;
 
-  const AppendRulesState({required this.indices, required this.selectedIndices});
+  const AppendRulesState({
+    required this.indices,
+    required this.selectedIndices,
+    required this.rules,
+  });
 
-  AppendRulesState copyWith({List<int>? indices, List<int>? selectedIndices}) {
+  AppendRulesState copyWith({
+    List<int>? indices,
+    List<int>? selectedIndices,
+    List<RouteRule>? rules,
+  }) {
     return AppendRulesState(
       indices: indices ?? this.indices,
       selectedIndices: selectedIndices ?? this.selectedIndices,
+      rules: rules ?? this.rules,
     );
   }
 }
@@ -26,7 +36,25 @@ class AppendRulesState {
 class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
-    return AppendRulesState(indices: AppendRuleStorage().allIndices(), selectedIndices: []);
+    final List<RouteRule> rules = [];
+    final profileId = ref.watch(stateWrapperVMProvider.select((s) => s.profileId));
+    if (profileId > 0) {
+      final subscriptionItemState = ref.watch(subscriptionItemVMProvider(profileId)).value;
+      if (subscriptionItemState == null) {
+        rules.clear();
+      } else {
+        rules.addAll(
+          subscriptionItemState.singBox.route.rules.where((rule) => rule.outbound != null),
+        );
+      }
+    } else {
+      rules.clear();
+    }
+    return AppendRulesState(
+      indices: AppendRuleStorage().allIndices(),
+      selectedIndices: [],
+      rules: rules,
+    );
   }
 
   void toggle(AppendRule rule) {
@@ -62,13 +90,9 @@ class AppendRulesVm extends _$AppendRulesVm {
   }
 
   Future<void> applyAppendRules() async {
-    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
-      final profile = ProfileManager().getSelectedProfile();
-      if (profile != null) {
-        ref.read(profileDetailVMProvider.notifier).tryReload(profile.id);
-      }
-    } else {
-      await MergeSingboxConfig.merge();
+    final profileId = ref.read(stateWrapperVMProvider).profileId;
+    if (profileId > 0) {
+      ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profileId);
     }
   }
 }

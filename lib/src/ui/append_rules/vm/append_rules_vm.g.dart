@@ -41,13 +41,13 @@ final class AppendRulesVmProvider
   }
 }
 
-String _$appendRulesVmHash() => r'5749dacf550d2f519eea013d01eba12f7097bb66';
+String _$appendRulesVmHash() => r'f669dc7a26b608d5da6b84256bb9da29cbec2850';
 
 abstract class _$AppendRulesVm extends $Notifier<AppendRulesState> {
   AppendRulesState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AppendRulesState, AppendRulesState>;
     final element =
         ref.element
@@ -57,6 +57,6 @@ abstract class _$AppendRulesVm extends $Notifier<AppendRulesState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
