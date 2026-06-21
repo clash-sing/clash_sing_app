@@ -20,6 +20,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
   final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
+
   /// 是否显示扫码标 UI
   bool showScanner = false;
   Profile? _profile;
@@ -28,7 +29,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
   void initState() {
     super.initState();
     if (widget.profileId != null) {
-      _profile = ProfileManager().getProfile(widget.profileId!);
+      _profile = ProfileStorage().getProfile(widget.profileId!);
     }
     if (_profile != null) {
       _controllerName.text = _profile!.name;
@@ -96,7 +97,9 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
             : Text(S.of(context).editSubscription),
         actions: [
           IconButton(
-            icon: widget.profileId == null ? const Icon(Icons.save) : const Icon(Icons.edit_note),
+            icon: widget.profileId == null
+                ? const Icon(Icons.file_download)
+                : const Icon(Icons.save),
             onPressed: state.isLoading
                 ? null
                 : () async {
@@ -181,15 +184,16 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                   onPressed: widget.profileId != null
                       ? null
                       : () async {
-                          FilePickerResult? result = await FilePicker.platform.pickFiles(
-                            allowMultiple: false,
+                          PlatformFile? result = await FilePicker.pickFile(
                             type: FileType.custom,
-                            allowedExtensions: FlutterSingBoxConstants.localSubscriptionFileExtensions,
+                            allowedExtensions:
+                                FlutterSingBoxConstants.localSubscriptionFileExtensions,
                           );
                           if (result != null) {
-                            final path = result.files.single.path!;
+                            final path = result.path!;
                             _controllerInterval.text = '';
-                            _controllerSubscriptionLink.text = '${FlutterSingBoxConstants.localFilePrefix}$path';
+                            _controllerSubscriptionLink.text =
+                                '${FlutterSingBoxConstants.localFilePrefix}$path';
                           }
                         },
                   child: Row(
@@ -205,11 +209,13 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                   style: ElevatedButton.styleFrom(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   ),
-                  onPressed: _profile?.typed.type == ProfileType.local ? null : () {
-                    setState(() {
-                      showScanner = true;
-                    });
-                  },
+                  onPressed: _profile?.typed.type == ProfileType.local
+                      ? null
+                      : () {
+                          setState(() {
+                            showScanner = true;
+                          });
+                        },
                   child: Row(
                     children: [
                       Icon(Icons.qr_code),

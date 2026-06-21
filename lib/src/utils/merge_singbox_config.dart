@@ -2,26 +2,40 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
-import 'package:clash_sing_app/src/data/append_rule_storage.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class MergeSingboxConfig {
   static Future<void> merge() async {
-    final Profile? profile = ProfileManager().getSelectedProfile();
+    final Profile? profile = ProfileStorage().getSelectedProfile();
     if (profile != null) {
       final srcFile = File(profile.typed.path);
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final singBox = SingBox.fromJson(jsonDecode(content));
-        await _getAppendRules(singBox);
-        singBox.log = CustomLog().getCustom();
+        await _mergeRules(singBox);
+        await _mergeLog(singBox);
+        await _mergeGlobalSettings(singBox);
         await _writeUsingConfig(singBox);
       }
     }
   }
 
-  static Future<void> _getAppendRules(SingBox singBox) async {
+  static Future<void> _mergeLog(SingBox singBox) async {
+    final logLevel = SettingsStorage().logLevel;
+    if (logLevel != null) {
+      Log log = switch (logLevel) {
+        LogLevel.off => Log(disabled: true, level: LogLevel.error.level, timestamp: true),
+        _ => Log(disabled: false, level: logLevel.level, timestamp: true),
+      };
+      singBox.log = log;
+    }
+  }
+
+  static Future<void> _mergeRules(SingBox singBox) async {
     final appendRules = AppendRuleStorage().allRules();
     debugPrint('appendRules: $appendRules');
     for (final appendRule in appendRules) {
@@ -29,18 +43,20 @@ class MergeSingboxConfig {
       if (appendRule.target == AppendRuleTarget.direct) {
         ruleMap = {
           'outbound': OutboundType.direct,
-          appendRule.name : [appendRule.value],
+          appendRule.name: [appendRule.value],
         };
       } else if (appendRule.target == AppendRuleTarget.reject) {
-         ruleMap = {
+        ruleMap = {
           'action': RuleAction.reject,
-          appendRule.name : [appendRule.value],
+          appendRule.name: [appendRule.value],
         };
       } else if (appendRule.target == AppendRuleTarget.match) {
         ruleMap = {
           'action': RuleAction.route,
-          appendRule.name : [appendRule.value],
-          'outbound': singBox.route.routeFinal ?? singBox.outbounds.where((element) => element.outbounds?.isNotEmpty == true).first.tag,
+          appendRule.name: [appendRule.value],
+          'outbound':
+              singBox.route.routeFinal ??
+              singBox.outbounds.where((element) => element.outbounds?.isNotEmpty == true).first.tag,
         };
       }
       if (ruleMap != null) {
@@ -50,12 +66,21 @@ class MergeSingboxConfig {
     }
   }
 
+  static Future<void> _mergeGlobalSettings(SingBox singBox) async {
+    final List<Outbound> outbounds = singBox.outbounds
+        .where((outbound) => outbound.type == OutboundType.urltest)
+        .toList();
+    for (var outbound in outbounds) {
+      outbound.url = SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl;
+    }
+  }
+
   static Future<void> _writeUsingConfig(SingBox singBox) async {
-    final File file = await ProfileManager().getUsingConfig();
+    final File file = await ProfileStorage().getUsingConfig();
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
     await file.writeAsString(jsonEncode(singBox.toJson()));
-    ProfileManager().setUsingConfig(file.parent.path);
+    ProfileStorage().setUsingConfig(file.parent.path);
   }
 }

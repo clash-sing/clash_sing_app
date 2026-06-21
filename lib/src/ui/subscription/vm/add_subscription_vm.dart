@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/vm/profile_detail_vm.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/utils/user_agent_util.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -17,14 +20,7 @@ class AddSubscriptionState {
   final String? error;
   final bool isLoading; // 加载状态
 
-  AddSubscriptionState({
-    this.name,
-    this.link,
-    this.interval,
-    this.error,
-    this.isLoading = false,
-  });
-
+  AddSubscriptionState({this.name, this.link, this.interval, this.error, this.isLoading = false});
 
   // copyWith 用于更新不可变对象
   AddSubscriptionState copyWith({
@@ -65,6 +61,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
   set subscriptionLink(String value) {
     state = state.copyWith(link: value.trim());
   }
+
   set updateInterval(int? value) {
     state = state.copyWith(interval: value);
   }
@@ -80,6 +77,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     }
     return null;
   }
+
   // 校验 更新间隔
   String? validateInterval(String? value, String errorMsg) {
     if (value?.isNotEmpty == true) {
@@ -100,14 +98,15 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     formKey.currentState?.save();
     state = state.copyWith(isLoading: true);
     try {
-      await ProfileService().importProfile(
+      final profile = await ProfileService().importProfile(
         subscribeLink: Uri.parse(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
+        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
       );
       ref.read(subsVMProvider.notifier).refresh();
-      if (ref.read(profileDetailVMProvider).profile?.id == null) {
-        ref.read(profileDetailVMProvider.notifier).update();
+      if (!ref.read(stateWrapperVMProvider).hasProfile) {
+        ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
       }
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
@@ -136,20 +135,16 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     formKey.currentState?.save();
     final newProfile = profile.copyWith(
       name: state.name,
-      typed: profile.typed.copyWith(
-        subscribeUrl: state.link,
-        autoUpdateInterval: state.interval,
-      ),
+      typed: profile.typed.copyWith(subscribeUrl: state.link, autoUpdateInterval: state.interval),
     );
-    ProfileManager().updateProfile(newProfile);
+    ProfileStorage().updateProfile(newProfile);
     ref.read(subsVMProvider.notifier).refresh();
-    if (ref.read(profileDetailVMProvider).profile?.id == profile.id) {
-      ref.read(profileDetailVMProvider.notifier).update();
+    if (ref.read(stateWrapperVMProvider).profileId == profile.id) {
+      ref.read(subscriptionItemVMProvider(profile.id).notifier).syncSubscription();
     }
 
     return SaveResult(isSuccess: true);
   }
-
 }
 
 class SaveResult {

@@ -3,6 +3,7 @@
     package="com.cs.clash_sing_app">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <!-- 查询所有拥有“主界面/启动器”入口的应用 -->
         <intent>
@@ -15,7 +16,6 @@
             <data android:mimeType="text/plain"/>
         </intent>
     </queries>
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
         android:label="ClashSing"

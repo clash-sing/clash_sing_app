@@ -1,5 +1,5 @@
-
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/utils/context_extensions.dart';
 import 'package:flutter/material.dart';
 
 // 1. 定义一个全局的 GlobalKey
@@ -8,40 +8,52 @@ import 'package:flutter/material.dart';
 class SnackBarUtil {
   static const Duration defaultDuration = Duration(seconds: 4);
 
-  /// 显示一个标准的 SnackBar
-  static void show(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
-    scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: duration,
-        action: action,
-      ),
-    );
+  static void show(
+    String message, {
+    BuildContext? context,
+    Duration duration = defaultDuration,
+    SnackBarAction? action,
+  }) {
+    final snackBar = SnackBar(content: Text(message), duration: duration, action: action);
+    _showSnackBar(context, snackBar);
   }
 
-  /// 显示一个表示错误的 SnackBar
-  static void showError(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
-    scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(message, style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.red.shade700, // 使用醒目的错误颜色
-        duration: duration,
-        action: action,
-      ),
+  static void showError(
+    String message, {
+    BuildContext? context,
+    Duration duration = defaultDuration,
+    SnackBarAction? action,
+  }) {
+    final themeContext = context ?? scaffoldMessengerKey.currentContext;
+    final snackBar = SnackBar(
+      content: Text(message, style: TextStyle(color: themeContext?.colorScheme.onErrorContainer)),
+      backgroundColor: themeContext?.colorScheme.errorContainer,
+      duration: duration,
+      action: action,
     );
+    _showSnackBar(context, snackBar);
   }
 
-  /// 显示一个表示成功的 SnackBar
-  static void showSuccess(String message, {Duration duration = defaultDuration, SnackBarAction? action}) {
-    scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(message, style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.green.shade700, // 使用醒目的成功颜色
-        duration: duration,
-        action: action,
-      ),
+  static void showSuccess(
+    String message, {
+    BuildContext? context,
+    Duration duration = defaultDuration,
+    SnackBarAction? action,
+  }) {
+    final snackBar = SnackBar(
+      content: Text(message, style: TextStyle(color: Colors.white)),
+      backgroundColor: Colors.green.shade700,
+      duration: duration,
+      action: action,
     );
+    _showSnackBar(context, snackBar);
   }
 
+  static void _showSnackBar(BuildContext? context, SnackBar snackBar) {
+    if (context != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(snackBar);
+    } else {
+      scaffoldMessengerKey.currentState?.showSnackBar(snackBar);
+    }
+  }
 }
-

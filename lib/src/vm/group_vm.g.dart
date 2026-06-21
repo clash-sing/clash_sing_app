@@ -40,13 +40,13 @@ final class GroupVMProvider extends $NotifierProvider<GroupVM, GroupState> {
   }
 }
 
-String _$groupVMHash() => r'994adfe8a467fe1b4a7c7053c8a21181a6e604ee';
+String _$groupVMHash() => r'59fa30ee16584583d785d55f54bf25f89ca10632';
 
 abstract class _$GroupVM extends $Notifier<GroupState> {
   GroupState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<GroupState, GroupState>;
     final element =
         ref.element
@@ -56,6 +56,6 @@ abstract class _$GroupVM extends $Notifier<GroupState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

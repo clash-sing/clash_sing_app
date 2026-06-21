@@ -10,6 +10,7 @@ enum SplitTunnelingMode {
   off(0),
   whitelist(1),
   blacklist(2);
+
   const SplitTunnelingMode(this.value);
   final int value;
 
@@ -53,14 +54,14 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
       final map = Map<String, dynamic>.from(e);
       return AppPackageModel.fromJson(map);
     }).toList();
-    final intMode = CsSettingsManager().getPerAppProxyMode();
+    final intMode = CsSettingsStorage().getPerAppProxyMode();
     final SplitTunnelingMode mode = SplitTunnelingMode.fromValue(intMode);
-    final appList = CsSettingsManager().getAppList(mode.value);
+    final appList = CsSettingsStorage().getAppList(mode.value);
     return SplitTunnelingState(appList: apps, mode: mode, selectedPackages: appList.toSet());
   }
 
   void updateMode(SplitTunnelingMode mode) {
-    final appList = CsSettingsManager().getAppList(mode.value);
+    final appList = CsSettingsStorage().getAppList(mode.value);
     state = state.whenData((s) => s.copyWith(mode: mode, selectedPackages: appList.toSet()));
   }
 
@@ -78,7 +79,7 @@ class SplitTunnelingVm extends _$SplitTunnelingVm {
 
   void save() {
     state = state.whenData((s) {
-      CsSettingsManager().setAppList(s.selectedPackages.toList(growable: false), s.mode.value);
+      CsSettingsStorage().setAppList(s.selectedPackages.toList(growable: false), s.mode.value);
       return s;
     });
   }

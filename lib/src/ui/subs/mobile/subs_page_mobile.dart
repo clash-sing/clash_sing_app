@@ -1,9 +1,8 @@
-import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/vm/update_subs_vm.dart';
-import 'package:clash_sing_app/src/ui/subs/mobile/subscription_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../vm/subs_vm.dart';
@@ -16,59 +15,52 @@ class SubsPageMobile extends ConsumerStatefulWidget {
 }
 
 class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
-  bool _isRefreshing = false;
-  @override
-  void initState() {
-    super.initState();
-    // 在组件初始化完成后触发刷新
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(subsVMProvider.notifier).refresh();
-    });
-  }
-
+  late SubsState state;
   @override
   Widget build(BuildContext context) {
+    state = ref.watch(subsVMProvider);
     return Scaffold(
       appBar: _buildAppBar(context),
-      body: SingleChildScrollView(
-        child: _buildSubs(),
+      // body: SingleChildScrollView(
+      //   child: Container(padding: const EdgeInsets.all(12.0), child: _buildSubs()),
+      // ),
+      body: Container(
+        padding: const EdgeInsets.all(12.0),
+        child: ListView.separated(
+          itemBuilder: (context, index) => SubscriptionItem(
+            profileId: state.profileIds[index],
+            onTap: () => ref.read(subsVMProvider.notifier).select(state.profileIds[index]),
+          ),
+          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          itemCount: state.profileIds.length,
+        ),
       ),
     );
   }
 
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
-      title: Text(S.of(context).subscriptions),
+      title: Text('订阅管理'),
       actions: [
         IconButton(
-          icon: const Icon(Icons.sync),
-          onPressed: _isRefreshing ? null : () async {
-            setState(() {
-              _isRefreshing = true;
-            });
-            await ref.read(updateSubsVMProvider.notifier).updateAllSubscribes();
-            setState(() {
-              _isRefreshing = false;
-            });
-          },
+          icon: SvgPicture.asset(
+            'assets/icons/synchronization.svg',
+            width: 24,
+            colorFilter: ColorFilter.mode(Theme.of(context).iconTheme.color!, BlendMode.srcIn),
+          ),
+          onPressed: state.profileIds.isEmpty
+              ? null
+              : () {
+                  ref.read(subsVMProvider.notifier).syncAll();
+                },
         ),
         IconButton(
-          icon: const Icon(Icons.add),
+          icon: Icon(Icons.add, fontWeight: FontWeight.bold),
           onPressed: () {
             context.push(AppRouter.editSub);
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildSubs() {
-    final state = ref.watch(subsVMProvider);
-    final children = state.profiles.map((profile) {
-      return SubscriptionItem(profile, key: ValueKey(profile.id),);
-    }).toList();
-    return Column(
-      children: children,
     );
   }
 }

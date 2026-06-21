@@ -1,0 +1,95 @@
+import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+
+class SettingsStorage {
+  SettingsStorage._();
+  static final _instance = SettingsStorage._();
+  static SettingsStorage get instance => _instance;
+  factory SettingsStorage() => _instance;
+
+  /// 仅用于单元测试, 用 [MemoryStorage] 代替默认的 [MmkvStorage]
+  static void mockInit() => _storage = MemoryStorage();
+
+  static KeyValueStorage? _storage;
+  static KeyValueStorage get storage => _storage ??= MmkvStorage('app-settings');
+
+  ThemeMode get themeMode {
+    final String? modeName = storage.getString(_Keys.themeMode);
+    return ThemeMode.values.firstWhere(
+      (element) => element.name == modeName,
+      orElse: () => ThemeMode.system,
+    );
+  }
+
+  set themeMode(ThemeMode mode) {
+    storage.setString(_Keys.themeMode, mode.name);
+  }
+
+  Locale? get appLanguage {
+    final languageTag = storage.getString(_Keys.appLanguage);
+    if (languageTag?.isNotEmpty == true) {
+      for (final locale in appLocales) {
+        if (locale.toLanguageTag() == languageTag) {
+          return locale;
+        }
+      }
+    }
+    return null;
+  }
+
+  set appLanguage(Locale? locale) {
+    if (locale == null) {
+      storage.removeValue(_Keys.appLanguage);
+    } else {
+      storage.setString(_Keys.appLanguage, locale.toLanguageTag());
+    }
+  }
+
+  LogLevel? get logLevel {
+    final String? level = storage.getString(_Keys.logLevel);
+    return LogLevel.fromString(level);
+  }
+
+  set logLevel(LogLevel? level) {
+    if (level == null) {
+      storage.removeValue(_Keys.logLevel);
+    } else {
+      storage.setString(_Keys.logLevel, level.level);
+    }
+  }
+
+  String? get userAgent => storage.getString(_Keys.userAgent);
+  set userAgent(String? userAgent) {
+    if (userAgent == null || userAgent.trim().isEmpty) {
+      storage.removeValue(_Keys.userAgent);
+    } else {
+      storage.setString(_Keys.userAgent, userAgent.trim());
+    }
+  }
+
+  String? get testUrl => storage.getString(_Keys.testUrl);
+  set testUrl(String? testUrl) {
+    if (testUrl == null || testUrl.trim().isEmpty) {
+      storage.removeValue(_Keys.testUrl);
+    } else {
+      storage.setString(_Keys.testUrl, testUrl.trim());
+    }
+  }
+
+  int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode);
+  set proxiesViewMode(int viewMode) {
+    assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: grid, 1: list
+    storage.setInt(_Keys.proxiesViewMode, viewMode);
+  }
+}
+
+class _Keys {
+  static const String themeMode = 'theme_mode';
+  static const String appLanguage = 'app_language';
+  static const String logLevel = 'proxy_log';
+  static const String userAgent = 'user_agent';
+  static const String testUrl = 'test_url';
+  static const String proxiesViewMode = 'proxies_view_mode';
+}

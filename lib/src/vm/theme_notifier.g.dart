@@ -41,13 +41,13 @@ final class ThemeNotifierProvider
   }
 }
 
-String _$themeNotifierHash() => r'952fd88fb866edf548d30dad19d4e305b16ba948';
+String _$themeNotifierHash() => r'c5eeb4bbba237d3f2aaa406283ac790eeecaedd5';
 
 abstract class _$ThemeNotifier extends $Notifier<ThemeMode> {
   ThemeMode build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<ThemeMode, ThemeMode>;
     final element =
         ref.element
@@ -57,6 +57,6 @@ abstract class _$ThemeNotifier extends $Notifier<ThemeMode> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

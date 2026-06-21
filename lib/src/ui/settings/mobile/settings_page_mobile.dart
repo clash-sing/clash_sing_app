@@ -2,7 +2,10 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,15 +28,12 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   @override
   void initState() {
     super.initState();
-    if (!PubspecReader().isInit) {
-      Future(() async {
-        singBoxVersion = await FlutterSingBox().getSingBoxVersion();
-        await PubspecReader().init();
-        if (mounted) {
-          setState(() {});
-        }
-      });
-    }
+    Future(() async {
+      singBoxVersion = await FlutterSingBox().getSingBoxVersion();
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   String _getThemeString(ThemeMode themeMode) {
@@ -67,9 +67,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
     final locale = ref.watch(localeProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context).settings),
-      ),
+      appBar: AppBar(title: Text(S.of(context).settings)),
       body: ListView(
         children: [
           _buildGroup(
@@ -139,7 +137,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   );
                   ref.read(localeProvider.notifier).setLocale(newLocale);
                 },
-              )
+              ),
             ],
           ),
           _buildGroup(
@@ -158,15 +156,40 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   context.push(AppRouter.globalSettings);
                 },
               ),
+            ],
+          ),
+
+          _buildGroup(
+            context,
+            header: '日志',
+            children: [
               ListTile(
-                title: Text(S.of(context).globalRulesDefinition),
+                title: Row(children: [Text('代理日志')]),
+                subtitle: Row(
+                  children: [
+                    Text('级别:'),
+                    const SizedBox(width: 8),
+                    DropdownButton<LogLevel>(
+                      underline: SizedBox.shrink(),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      value: SettingsStorage().logLevel,
+                      items: LogLevel.values.toList().map((e) {
+                        return DropdownMenuItem(value: e, child: Text(e.name));
+                      }).toList()..insert(0, DropdownMenuItem(value: null, child: Text('默认'))),
+                      onChanged: (logLevel) {
+                        SettingsStorage().logLevel = logLevel;
+                        if (ref.read(stateWrapperVMProvider).hasProfile) {
+                          ref
+                              .read(stateWrapperVMProvider.notifier)
+                              .onSelectSubscription(ref.read(stateWrapperVMProvider).profileId);
+                        }
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
                 onTap: () {
-                },
-              ),
-              ListTile(
-                title: Text(S.of(context).singBoxOverwrite),
-                onTap: () {
-                  context.push(AppRouter.singBoxOverwrite);
+                  context.push(AppRouter.log);
                 },
               ),
             ],
@@ -178,22 +201,19 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).projectHomepage),
-                subtitle: const Text(singBoxHomepage,),
+                subtitle: const Text(singBoxHomepage),
                 onTap: () {
                   launchUrl(Uri.parse(singBoxHomepage));
                 },
               ),
               ListTile(
                 title: Text(S.of(context).repositoryUrl),
-                subtitle: const Text(singBoxRepo,),
+                subtitle: const Text(singBoxRepo),
                 onTap: () {
                   launchUrl(Uri.parse(singBoxRepo));
                 },
               ),
-              ListTile(
-                title: Text(S.of(context).version),
-                subtitle: Text(singBoxVersion),
-              ),
+              ListTile(title: Text(S.of(context).version), subtitle: Text(singBoxVersion)),
             ],
           ),
           _buildGroup(
@@ -202,19 +222,14 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
             children: [
               ListTile(
                 title: Text(S.of(context).homepage),
-                subtitle: Text(
-                  PubspecReader().homepage,
-                ),
+                subtitle: Text(PubspecReader().homepage),
                 onTap: () {
                   launchUrl(Uri.parse(PubspecReader().homepage));
                 },
               ),
-              ListTile(
-                title: Text(S.of(context).version),
-                subtitle: Text(PubspecReader().version),
-              ),
+              ListTile(title: Text(S.of(context).version), subtitle: Text(PubspecReader().version)),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -241,6 +256,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
           ),
           const SizedBox(height: 8),
           Card(
+            clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
             margin: EdgeInsets.zero,
             child: ListView.separated(
               padding: EdgeInsets.zero,
@@ -250,7 +266,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               separatorBuilder: (context, index) => const Divider(height: 1),
               itemCount: children.length,
             ),
-          )
+          ),
         ],
       ),
     );
