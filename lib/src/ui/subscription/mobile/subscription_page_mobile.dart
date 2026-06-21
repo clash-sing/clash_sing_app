@@ -184,14 +184,13 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                   onPressed: widget.profileId != null
                       ? null
                       : () async {
-                          FilePickerResult? result = await FilePicker.platform.pickFiles(
-                            allowMultiple: false,
+                          PlatformFile? result = await FilePicker.pickFile(
                             type: FileType.custom,
                             allowedExtensions:
                                 FlutterSingBoxConstants.localSubscriptionFileExtensions,
                           );
                           if (result != null) {
-                            final path = result.files.single.path!;
+                            final path = result.path!;
                             _controllerInterval.text = '';
                             _controllerSubscriptionLink.text =
                                 '${FlutterSingBoxConstants.localFilePrefix}$path';
