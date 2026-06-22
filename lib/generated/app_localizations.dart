@@ -98,11 +98,11 @@ abstract class S {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
-  /// No description provided for @appName.
+  /// No description provided for @appTitle.
   ///
   /// In zh, this message translates to:
-  /// **'ClashSing'**
-  String get appName;
+  /// **'Clash Sing'**
+  String get appTitle;
 
   /// No description provided for @homepage.
   ///
