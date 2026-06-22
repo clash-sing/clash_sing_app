@@ -354,10 +354,22 @@ class SZh extends S {
   String get connecting => '连接中';
 
   @override
+  String get connected => '已连接';
+
+  @override
   String get disconnecting => '断开连接';
 
   @override
   String get pleaseWait => '请稍候...';
+
+  @override
+  String get selectedProxy => '当前节点';
+
+  @override
+  String get allProxies => '全部节点';
+
+  @override
+  String get proxyGroup => '代理组';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).

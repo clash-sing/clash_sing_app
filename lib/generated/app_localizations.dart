@@ -782,6 +782,12 @@ abstract class S {
   /// **'连接中'**
   String get connecting;
 
+  /// No description provided for @connected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接'**
+  String get connected;
+
   /// No description provided for @disconnecting.
   ///
   /// In zh, this message translates to:
@@ -793,6 +799,24 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'请稍候...'**
   String get pleaseWait;
+
+  /// No description provided for @selectedProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前节点'**
+  String get selectedProxy;
+
+  /// No description provided for @allProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部节点'**
+  String get allProxies;
+
+  /// No description provided for @proxyGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理组'**
+  String get proxyGroup;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

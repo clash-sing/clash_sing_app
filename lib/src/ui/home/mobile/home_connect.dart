@@ -175,7 +175,7 @@ class HomeConnect extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '已连接',
+                        S.of(context).connected,
                         style: Theme.of(
                           context,
                         ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),

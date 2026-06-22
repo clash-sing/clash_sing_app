@@ -123,6 +123,10 @@
   "lastUpdated": "最后更新",
   "tapToConnect": "点击连接",
   "connecting": "连接中",
+  "connected": "已连接",
   "disconnecting": "断开连接",
-  "pleaseWait": "请稍候..."
+  "pleaseWait": "请稍候...",
+  "selectedProxy": "当前节点",
+  "allProxies": "全部节点",
+  "proxyGroup": "代理组"
 }
