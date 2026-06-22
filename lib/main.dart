@@ -1,11 +1,9 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
-import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -38,24 +36,17 @@ class MyApp extends ConsumerWidget {
       themeMode: ref.watch(themeProvider), // Changed to themeProvider
       locale: ref.watch(localeProvider),
       localeResolutionCallback: (locale, supportedLocales) {
-        if (locale != null) {
-          for (var supportedLocale in supportedLocales) {
-            if (supportedLocale.languageCode == locale.languageCode &&
-                supportedLocale.countryCode == locale.countryCode &&
-                supportedLocale.scriptCode == locale.scriptCode) {
-              return supportedLocale;
-            }
+        if (locale == null) return S.supportedLocales.first;
+        // 匹配支持的语言，匹配不到回退
+        for (final supported in supportedLocales) {
+          if (supported.languageCode == locale.languageCode) {
+            return supported;
           }
         }
-        return null;
+        return S.supportedLocales.first; // 默认回退
       },
-      localizationsDelegates: const [
-        S.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: appLocales,
+      localizationsDelegates: S.localizationsDelegates,
+      supportedLocales: S.supportedLocales,
       routerConfig: AppRouter().router,
     );
   }
