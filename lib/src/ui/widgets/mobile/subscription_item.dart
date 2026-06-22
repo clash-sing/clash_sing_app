@@ -191,7 +191,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                     : '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text(S.of(context).expirationDate),
+              Text(S.of(context).expiryTime),
             ],
           ),
         ],

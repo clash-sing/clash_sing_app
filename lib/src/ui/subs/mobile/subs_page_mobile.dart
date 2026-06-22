@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +41,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
 
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
-      title: Text('订阅管理'),
+      title: Text(S.of(context).subscriptionManagement),
       actions: [
         IconButton(
           icon: SvgPicture.asset(

@@ -22,7 +22,7 @@ class _CustomRulesPageMobileState extends ConsumerState<AppendRulesPageMobile> {
     final rulesState = ref.watch(appendRulesVmProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(S.of(context).appendRules),
+        title: Text(S.of(context).ruleManagement),
         actions: [
           rulesState.selectedIndices.isNotEmpty
               ? IconButton(

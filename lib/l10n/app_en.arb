@@ -1,4 +1,5 @@
 {
+  "@@locale": "en",
   "appName": "ClashSing",
   "homepage": "Homepage",
   "subscriptions": "Subscriptions",
@@ -113,5 +114,27 @@
   "whitelistDesc": "Only selected apps use proxy",
   "blacklist": "Blocklist",
   "blacklistDesc": "Selected apps bypass proxy",
-  "selected": "Selected"
-  }
+  "selected": "Selected",
+
+  "activeSubscription": "Active Subscription",
+  "proxyCount": "Proxy Count",
+  "used": "Used",
+  "total": "Total",
+  "expiryTime": "Expiry Time",
+  "lastUpdated": "Last Updated",
+  "tapToConnect": "Tap to Connect",
+  "connecting": "Connecting",
+  "connected": "Connected",
+  "disconnecting": "Disconnecting",
+  "pleaseWait": "Please wait...",
+  "selectedProxy": "Selected Proxy",
+  "allProxies": "All Proxies",
+  "proxyGroup": "Proxy Group",
+  "proxyManagement": "Proxy Management",
+  "expandAll": "Expand All",
+  "collapseAll": "Collapse All",
+  "subscriptionManagement": "Subscription Management",
+  "ruleManagement":"Rule Management",
+  "proxyLogs": "Proxy Logs",
+  "defaultValue": "Default"
+}
