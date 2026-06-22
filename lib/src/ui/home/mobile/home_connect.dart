@@ -70,7 +70,7 @@ class HomeConnect extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '点击链接',
+                        S.of(context).tapToConnect,
                         style: Theme.of(
                           context,
                         ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
@@ -119,13 +119,15 @@ class HomeConnect extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${state == ProxyState.starting ? '连接中' : '断开中'}...',
+                        state == ProxyState.starting
+                            ? S.of(context).connecting
+                            : S.of(context).disconnecting,
                         style: Theme.of(
                           context,
                         ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
-                      Text('请稍后'),
+                      Text(S.of(context).pleaseWait),
                     ],
                   ),
                 ),

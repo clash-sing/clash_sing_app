@@ -739,6 +739,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'已选'**
   String get selected;
+
+  /// No description provided for @activeSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前订阅'**
+  String get activeSubscription;
+
+  /// No description provided for @proxyCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点数'**
+  String get proxyCount;
+
+  /// No description provided for @used.
+  ///
+  /// In zh, this message translates to:
+  /// **'已用'**
+  String get used;
+
+  /// No description provided for @total.
+  ///
+  /// In zh, this message translates to:
+  /// **'总量'**
+  String get total;
+
+  /// No description provided for @lastUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后更新'**
+  String get lastUpdated;
+
+  /// No description provided for @tapToConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击连接'**
+  String get tapToConnect;
+
+  /// No description provided for @connecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接中'**
+  String get connecting;
+
+  /// No description provided for @disconnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开连接'**
+  String get disconnecting;
+
+  /// No description provided for @pleaseWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'请稍候...'**
+  String get pleaseWait;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

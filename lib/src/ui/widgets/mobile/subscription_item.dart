@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
@@ -154,7 +155,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                 itemState.profile.outboundsCount?.toString() ?? '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text("节点数"),
+              Text(S.of(context).proxyCount),
             ],
           ),
           Column(
@@ -175,7 +176,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                   ],
                 ),
               ),
-              Text("已用/总流量"),
+              Text("${S.of(context).used}/${S.of(context).total}"),
             ],
           ),
           Column(
@@ -190,7 +191,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                     : '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text("到期时间"),
+              Text(S.of(context).expirationDate),
             ],
           ),
         ],
@@ -237,7 +238,9 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
               borderRadius: BorderRadius.circular(4.0),
               color: Theme.of(context).splashColor,
             ),
-            child: Text("上次更新：${DateUtil.formatDateTime(itemState.profile.typed.lastUpdated)}"),
+            child: Text(
+              '${S.of(context).lastUpdated}：${DateUtil.formatDateTime(itemState.profile.typed.lastUpdated)}',
+            ),
           ),
         ],
       ),

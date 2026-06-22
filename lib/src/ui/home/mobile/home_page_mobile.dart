@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -37,7 +38,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   child: Row(
                     children: [
                       Text(
-                        '当前订阅',
+                        S.of(context).activeSubscription,
                         style: TextStyle(
                           fontSize: TextTheme.of(context).bodyLarge?.fontSize,
                           fontWeight: FontWeight.bold,

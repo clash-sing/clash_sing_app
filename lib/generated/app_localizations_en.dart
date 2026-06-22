@@ -333,4 +333,31 @@ class SEn extends S {
 
   @override
   String get selected => 'Selected';
+
+  @override
+  String get activeSubscription => '当前订阅';
+
+  @override
+  String get proxyCount => '节点数';
+
+  @override
+  String get used => '已用';
+
+  @override
+  String get total => '总量';
+
+  @override
+  String get lastUpdated => '最后更新';
+
+  @override
+  String get tapToConnect => '点击连接';
+
+  @override
+  String get connecting => '连接中';
+
+  @override
+  String get disconnecting => '断开连接';
+
+  @override
+  String get pleaseWait => '请稍候...';
 }
