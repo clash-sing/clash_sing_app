@@ -764,10 +764,16 @@ abstract class S {
   /// **'总量'**
   String get total;
 
+  /// No description provided for @expiryTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期时间'**
+  String get expiryTime;
+
   /// No description provided for @lastUpdated.
   ///
   /// In zh, this message translates to:
-  /// **'最后更新'**
+  /// **'上次更新'**
   String get lastUpdated;
 
   /// No description provided for @tapToConnect.
@@ -817,6 +823,48 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'代理组'**
   String get proxyGroup;
+
+  /// No description provided for @proxyManagement.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点管理'**
+  String get proxyManagement;
+
+  /// No description provided for @expandAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部展开'**
+  String get expandAll;
+
+  /// No description provided for @collapseAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部折叠'**
+  String get collapseAll;
+
+  /// No description provided for @subscriptionManagement.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅管理'**
+  String get subscriptionManagement;
+
+  /// No description provided for @ruleManagement.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则管理'**
+  String get ruleManagement;
+
+  /// No description provided for @proxyLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理日志'**
+  String get proxyLogs;
+
+  /// No description provided for @defaultValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get defaultValue;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

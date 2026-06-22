@@ -335,41 +335,65 @@ class SEn extends S {
   String get selected => 'Selected';
 
   @override
-  String get activeSubscription => '当前订阅';
+  String get activeSubscription => 'Active Subscription';
 
   @override
-  String get proxyCount => '节点数';
+  String get proxyCount => 'Proxy Count';
 
   @override
-  String get used => '已用';
+  String get used => 'Used';
 
   @override
-  String get total => '总量';
+  String get total => 'Total';
 
   @override
-  String get lastUpdated => '最后更新';
+  String get expiryTime => 'Expiry Time';
 
   @override
-  String get tapToConnect => '点击连接';
+  String get lastUpdated => 'Last Updated';
 
   @override
-  String get connecting => '连接中';
+  String get tapToConnect => 'Tap to Connect';
 
   @override
-  String get connected => '已连接';
+  String get connecting => 'Connecting';
 
   @override
-  String get disconnecting => '断开连接';
+  String get connected => 'Connected';
 
   @override
-  String get pleaseWait => '请稍候...';
+  String get disconnecting => 'Disconnecting';
 
   @override
-  String get selectedProxy => '当前节点';
+  String get pleaseWait => 'Please wait...';
 
   @override
-  String get allProxies => '全部节点';
+  String get selectedProxy => 'Selected Proxy';
 
   @override
-  String get proxyGroup => '代理组';
+  String get allProxies => 'All Proxies';
+
+  @override
+  String get proxyGroup => 'Proxy Group';
+
+  @override
+  String get proxyManagement => 'Proxy Management';
+
+  @override
+  String get expandAll => 'Expand All';
+
+  @override
+  String get collapseAll => 'Collapse All';
+
+  @override
+  String get subscriptionManagement => 'Subscription Management';
+
+  @override
+  String get ruleManagement => 'Rule Management';
+
+  @override
+  String get proxyLogs => 'Proxy Logs';
+
+  @override
+  String get defaultValue => 'Default';
 }

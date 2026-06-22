@@ -120,7 +120,8 @@
   "proxyCount": "节点数",
   "used": "已用",
   "total": "总量",
-  "lastUpdated": "最后更新",
+  "expiryTime": "到期时间",
+  "lastUpdated": "上次更新",
   "tapToConnect": "点击连接",
   "connecting": "连接中",
   "connected": "已连接",
@@ -128,5 +129,12 @@
   "pleaseWait": "请稍候...",
   "selectedProxy": "当前节点",
   "allProxies": "全部节点",
-  "proxyGroup": "代理组"
+  "proxyGroup": "代理组",
+  "proxyManagement": "节点管理",
+  "expandAll": "全部展开",
+  "collapseAll": "全部折叠",
+  "subscriptionManagement": "订阅管理",
+  "ruleManagement":"规则管理",
+  "proxyLogs": "代理日志",
+  "defaultValue": "默认"
 }

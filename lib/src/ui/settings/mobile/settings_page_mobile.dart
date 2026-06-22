@@ -161,21 +161,25 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
 
           _buildGroup(
             context,
-            header: '日志',
+            header: S.of(context).logs,
             children: [
               ListTile(
-                title: Row(children: [Text('代理日志')]),
+                title: Row(children: [Text(S.of(context).proxyLogs)]),
                 subtitle: Row(
                   children: [
-                    Text('级别:'),
+                    Text('${S.of(context).logLevel}:'),
                     const SizedBox(width: 8),
                     DropdownButton<LogLevel>(
                       underline: SizedBox.shrink(),
                       style: Theme.of(context).textTheme.bodyMedium,
                       value: SettingsStorage().logLevel,
-                      items: LogLevel.values.toList().map((e) {
-                        return DropdownMenuItem(value: e, child: Text(e.name));
-                      }).toList()..insert(0, DropdownMenuItem(value: null, child: Text('默认'))),
+                      items:
+                          LogLevel.values.toList().map((e) {
+                            return DropdownMenuItem(value: e, child: Text(e.name));
+                          }).toList()..insert(
+                            0,
+                            DropdownMenuItem(value: null, child: Text(S.of(context).defaultValue)),
+                          ),
                       onChanged: (logLevel) {
                         SettingsStorage().logLevel = logLevel;
                         if (ref.read(stateWrapperVMProvider).hasProfile) {

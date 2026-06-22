@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:collection/collection.dart';
@@ -36,7 +37,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
             SliverAppBar(
               // pinned: true, // 关键：滚动时固定在顶部
               floating: true,
-              title: Text('节点管理'),
+              title: Text(S.of(context).proxyManagement),
               actions: [
                 IconButton(
                   icon: SettingsStorage().proxiesViewMode == 0
@@ -229,7 +230,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                       },
                       icon: Icon(Symbols.expand_content),
                       label: Text(
-                        '全部展开',
+                        S.of(context).expandAll,
                         style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
                       ),
                     ),
@@ -245,7 +246,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
                       },
                       icon: Icon(Symbols.collapse_content),
                       label: Text(
-                        '全部收起',
+                        S.of(context).collapseAll,
                         style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
                       ),
                     ),

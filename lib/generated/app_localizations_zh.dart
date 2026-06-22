@@ -345,7 +345,10 @@ class SZh extends S {
   String get total => '总量';
 
   @override
-  String get lastUpdated => '最后更新';
+  String get expiryTime => '到期时间';
+
+  @override
+  String get lastUpdated => '上次更新';
 
   @override
   String get tapToConnect => '点击连接';
@@ -370,6 +373,27 @@ class SZh extends S {
 
   @override
   String get proxyGroup => '代理组';
+
+  @override
+  String get proxyManagement => '节点管理';
+
+  @override
+  String get expandAll => '全部展开';
+
+  @override
+  String get collapseAll => '全部折叠';
+
+  @override
+  String get subscriptionManagement => '订阅管理';
+
+  @override
+  String get ruleManagement => '规则管理';
+
+  @override
+  String get proxyLogs => '代理日志';
+
+  @override
+  String get defaultValue => '默认';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
