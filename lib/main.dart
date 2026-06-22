@@ -35,16 +35,6 @@ class MyApp extends ConsumerWidget {
       darkTheme: darkTheme,
       themeMode: ref.watch(themeProvider), // Changed to themeProvider
       locale: ref.watch(localeProvider),
-      localeResolutionCallback: (locale, supportedLocales) {
-        if (locale == null) return S.supportedLocales.first;
-        // 匹配支持的语言，匹配不到回退
-        for (final supported in supportedLocales) {
-          if (supported.languageCode == locale.languageCode) {
-            return supported;
-          }
-        }
-        return S.supportedLocales.first; // 默认回退
-      },
       localizationsDelegates: S.localizationsDelegates,
       supportedLocales: S.supportedLocales,
       routerConfig: AppRouter().router,
