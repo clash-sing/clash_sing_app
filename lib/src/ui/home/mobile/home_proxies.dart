@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
@@ -45,7 +46,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: Row(
         children: [
-          Text('节点选择', style: TextStyle(fontWeight: FontWeight.bold)),
+          Text(S.of(context).selectedProxy, style: TextStyle(fontWeight: FontWeight.bold)),
           Expanded(child: Container()),
           // SquareButton(icon: Icons.settings, onPressed: () {}),
           SizedBox(width: 12.0),
@@ -53,7 +54,11 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
             onPressed: () => context.go(AppRouter.proxies),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: [Icon(Icons.list_outlined), SizedBox(width: 8.0), Text('全部节点')],
+              children: [
+                Icon(Icons.list_outlined),
+                SizedBox(width: 8.0),
+                Text(S.of(context).allProxies),
+              ],
             ),
           ),
         ],
@@ -126,7 +131,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           padding: const EdgeInsets.symmetric(horizontal: 4.0),
           child: Row(
             children: [
-              Text('代理组'),
+              Text(S.of(context).proxyGroup),
               Expanded(child: Container()),
               SquareButton(
                 icon: Icons.sync,
