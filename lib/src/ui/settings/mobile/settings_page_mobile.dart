@@ -1,7 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
-import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
@@ -119,18 +118,12 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                             onPressed: () => Navigator.pop(context, null),
                             child: Text(S.of(context).systemDefault),
                           ),
-                          SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, appLocales[0]),
-                            child: Text(S.of(context).english),
-                          ),
-                          SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, appLocales[1]),
-                            child: Text(S.of(context).simplifiedChinese),
-                          ),
-                          SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, appLocales[2]),
-                            child: Text(S.of(context).traditionalChinese),
-                          ),
+                          ...S.supportedLocales.map((e) {
+                            return SimpleDialogOption(
+                              onPressed: () => Navigator.pop(context, e),
+                              child: Text(e.toLanguageTag()),
+                            );
+                          }),
                         ],
                       );
                     },

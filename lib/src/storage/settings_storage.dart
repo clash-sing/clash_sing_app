@@ -1,4 +1,4 @@
-import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -30,7 +30,7 @@ class SettingsStorage {
   Locale? get appLanguage {
     final languageTag = storage.getString(_Keys.appLanguage);
     if (languageTag?.isNotEmpty == true) {
-      for (final locale in appLocales) {
+      for (final locale in S.supportedLocales) {
         if (locale.toLanguageTag() == languageTag) {
           return locale;
         }
