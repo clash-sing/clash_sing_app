@@ -9,7 +9,7 @@ class SZh extends S {
   SZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appName => 'ClashSing';
+  String get appTitle => 'Clash Sing';
 
   @override
   String get homepage => '主页';
@@ -353,7 +353,7 @@ class SZhHant extends SZh {
   SZhHant() : super('zh_Hant');
 
   @override
-  String get appName => 'ClashSing';
+  String get appTitle => 'Clash Sing';
 
   @override
   String get homepage => '首頁';

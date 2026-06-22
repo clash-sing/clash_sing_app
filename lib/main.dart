@@ -28,9 +28,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
-      onGenerateTitle: (context) {
-        return S.of(context).appName;
-      },
+      onGenerateTitle: (context) => S.of(context).appTitle,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: ref.watch(themeProvider), // Changed to themeProvider

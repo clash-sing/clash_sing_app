@@ -9,7 +9,7 @@ class SEn extends S {
   SEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'ClashSing';
+  String get appTitle => 'Clash Sing';
 
   @override
   String get homepage => 'Homepage';
