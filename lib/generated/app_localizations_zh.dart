@@ -63,18 +63,6 @@ class SZh extends S {
   String get addSubscriptionLinkHint => 'http(s):// 或 file://';
 
   @override
-  String get expirationDate => '到期时间';
-
-  @override
-  String get lastUpdatedDate => '最后更新';
-
-  @override
-  String get dataUsed => '已使用';
-
-  @override
-  String get totalData => '总量';
-
-  @override
   String get requestNotificationPermissionError => '请求通知权限出错。';
 
   @override
@@ -100,34 +88,10 @@ class SZh extends S {
   String get block => '阻断';
 
   @override
-  String get speed => '速率';
-
-  @override
   String get download => '下载';
 
   @override
   String get upload => '上传';
-
-  @override
-  String get connections => '连接数';
-
-  @override
-  String get connectionIn => '入站';
-
-  @override
-  String get connectionOut => '出站';
-
-  @override
-  String get status => '状态';
-
-  @override
-  String get memory => '内存';
-
-  @override
-  String get threads => '线程';
-
-  @override
-  String get testing => '测试中';
 
   @override
   String get logs => '日志';
@@ -185,7 +149,7 @@ class SZh extends S {
 
   @override
   String confirmDeleteMsg(String profileName) {
-    return '确定要删除 \"$profileName\" 吗？';
+    return '确定要删除订阅 \"$profileName\" 吗？此操作不可撤销。';
   }
 
   @override
@@ -204,12 +168,6 @@ class SZh extends S {
   String get globalSettings => '全局设置';
 
   @override
-  String get globalRulesDefinition => '全局规则定义';
-
-  @override
-  String get singBoxOverwrite => 'sing-box 覆写';
-
-  @override
   String get logLevel => '日志等级';
 
   @override
@@ -217,12 +175,6 @@ class SZh extends S {
 
   @override
   String get testUrl => '测试 URL';
-
-  @override
-  String get allowLan => '局域网代理';
-
-  @override
-  String get lowMemoryMode => '低内存模式';
 
   @override
   String get outbounds => '节点';
@@ -455,18 +407,6 @@ class SZhHant extends SZh {
   String get addSubscriptionLinkHint => 'http(s):// 或 file://';
 
   @override
-  String get expirationDate => '到期時間';
-
-  @override
-  String get lastUpdatedDate => '上次更新';
-
-  @override
-  String get dataUsed => '已使用';
-
-  @override
-  String get totalData => '總量';
-
-  @override
   String get requestNotificationPermissionError => '請求通知權限時發生錯誤。';
 
   @override
@@ -492,34 +432,10 @@ class SZhHant extends SZh {
   String get block => '阻擋';
 
   @override
-  String get speed => '速率';
-
-  @override
   String get download => '下載';
 
   @override
   String get upload => '上傳';
-
-  @override
-  String get connections => '連線數';
-
-  @override
-  String get connectionIn => '入站';
-
-  @override
-  String get connectionOut => '出站';
-
-  @override
-  String get status => '狀態';
-
-  @override
-  String get memory => '記憶體';
-
-  @override
-  String get threads => '執行緒';
-
-  @override
-  String get testing => '測試中';
 
   @override
   String get logs => '日誌';
@@ -577,7 +493,7 @@ class SZhHant extends SZh {
 
   @override
   String confirmDeleteMsg(String profileName) {
-    return '確定要刪除 \"$profileName\" 嗎？';
+    return '確定要刪除訂閱 \"$profileName\" 嗎？此操作不可撤銷。';
   }
 
   @override
@@ -596,12 +512,6 @@ class SZhHant extends SZh {
   String get globalSettings => '全域設定';
 
   @override
-  String get globalRulesDefinition => '全域規則定義';
-
-  @override
-  String get singBoxOverwrite => 'sing-box 覆寫';
-
-  @override
   String get logLevel => '日誌等級';
 
   @override
@@ -609,12 +519,6 @@ class SZhHant extends SZh {
 
   @override
   String get testUrl => '測試 URL';
-
-  @override
-  String get allowLan => '區域網路代理';
-
-  @override
-  String get lowMemoryMode => '低記憶體模式';
 
   @override
   String get outbounds => '節點';
@@ -723,4 +627,67 @@ class SZhHant extends SZh {
 
   @override
   String get selected => '已選';
+
+  @override
+  String get activeSubscription => '目前訂閱';
+
+  @override
+  String get proxyCount => '節點數';
+
+  @override
+  String get used => '已用';
+
+  @override
+  String get total => '總量';
+
+  @override
+  String get expiryTime => '到期時間';
+
+  @override
+  String get lastUpdated => '上次更新';
+
+  @override
+  String get tapToConnect => '點擊連線';
+
+  @override
+  String get connecting => '連線中';
+
+  @override
+  String get connected => '已連線';
+
+  @override
+  String get disconnecting => '中斷連線';
+
+  @override
+  String get pleaseWait => '請稍候...';
+
+  @override
+  String get selectedProxy => '目前節點';
+
+  @override
+  String get allProxies => '全部節點';
+
+  @override
+  String get proxyGroup => '代理群組';
+
+  @override
+  String get proxyManagement => '節點管理';
+
+  @override
+  String get expandAll => '全部展開';
+
+  @override
+  String get collapseAll => '全部摺疊';
+
+  @override
+  String get subscriptionManagement => '訂閱管理';
+
+  @override
+  String get ruleManagement => '規則管理';
+
+  @override
+  String get proxyLogs => '代理日誌';
+
+  @override
+  String get defaultValue => '預設';
 }

@@ -63,18 +63,6 @@ class SEn extends S {
   String get addSubscriptionLinkHint => 'http(s):// or file://';
 
   @override
-  String get expirationDate => 'Expiration date';
-
-  @override
-  String get lastUpdatedDate => 'Last updated';
-
-  @override
-  String get dataUsed => 'Data used';
-
-  @override
-  String get totalData => 'Total data';
-
-  @override
   String get requestNotificationPermissionError =>
       'Error requesting notification permission.';
 
@@ -102,34 +90,10 @@ class SEn extends S {
   String get block => 'Block';
 
   @override
-  String get speed => 'Speed';
-
-  @override
   String get download => 'Download';
 
   @override
   String get upload => 'Upload';
-
-  @override
-  String get connections => 'Connections';
-
-  @override
-  String get connectionIn => 'Inbound';
-
-  @override
-  String get connectionOut => 'Outbound';
-
-  @override
-  String get status => 'Status';
-
-  @override
-  String get memory => 'Memory';
-
-  @override
-  String get threads => 'Threads';
-
-  @override
-  String get testing => 'Testing';
 
   @override
   String get logs => 'Logs';
@@ -187,7 +151,7 @@ class SEn extends S {
 
   @override
   String confirmDeleteMsg(String profileName) {
-    return 'Are you sure you want to delete \"$profileName\"?';
+    return 'Are you sure you want to delete \"$profileName\"? This action cannot be undone.';
   }
 
   @override
@@ -206,12 +170,6 @@ class SEn extends S {
   String get globalSettings => 'Global settings';
 
   @override
-  String get globalRulesDefinition => 'Global rules definition';
-
-  @override
-  String get singBoxOverwrite => 'sing-box overwrite';
-
-  @override
   String get logLevel => 'Log level';
 
   @override
@@ -219,12 +177,6 @@ class SEn extends S {
 
   @override
   String get testUrl => 'Test URL';
-
-  @override
-  String get allowLan => 'Allow LAN';
-
-  @override
-  String get lowMemoryMode => 'Low memory mode';
 
   @override
   String get outbounds => 'Outbounds';

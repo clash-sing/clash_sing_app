@@ -206,30 +206,6 @@ abstract class S {
   /// **'http(s):// 或 file://'**
   String get addSubscriptionLinkHint;
 
-  /// No description provided for @expirationDate.
-  ///
-  /// In zh, this message translates to:
-  /// **'到期时间'**
-  String get expirationDate;
-
-  /// No description provided for @lastUpdatedDate.
-  ///
-  /// In zh, this message translates to:
-  /// **'最后更新'**
-  String get lastUpdatedDate;
-
-  /// No description provided for @dataUsed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已使用'**
-  String get dataUsed;
-
-  /// No description provided for @totalData.
-  ///
-  /// In zh, this message translates to:
-  /// **'总量'**
-  String get totalData;
-
   /// No description provided for @requestNotificationPermissionError.
   ///
   /// In zh, this message translates to:
@@ -278,12 +254,6 @@ abstract class S {
   /// **'阻断'**
   String get block;
 
-  /// No description provided for @speed.
-  ///
-  /// In zh, this message translates to:
-  /// **'速率'**
-  String get speed;
-
   /// No description provided for @download.
   ///
   /// In zh, this message translates to:
@@ -295,48 +265,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'上传'**
   String get upload;
-
-  /// No description provided for @connections.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接数'**
-  String get connections;
-
-  /// No description provided for @connectionIn.
-  ///
-  /// In zh, this message translates to:
-  /// **'入站'**
-  String get connectionIn;
-
-  /// No description provided for @connectionOut.
-  ///
-  /// In zh, this message translates to:
-  /// **'出站'**
-  String get connectionOut;
-
-  /// No description provided for @status.
-  ///
-  /// In zh, this message translates to:
-  /// **'状态'**
-  String get status;
-
-  /// No description provided for @memory.
-  ///
-  /// In zh, this message translates to:
-  /// **'内存'**
-  String get memory;
-
-  /// No description provided for @threads.
-  ///
-  /// In zh, this message translates to:
-  /// **'线程'**
-  String get threads;
-
-  /// No description provided for @testing.
-  ///
-  /// In zh, this message translates to:
-  /// **'测试中'**
-  String get testing;
 
   /// No description provided for @logs.
   ///
@@ -449,7 +377,7 @@ abstract class S {
   /// No description provided for @confirmDeleteMsg.
   ///
   /// In zh, this message translates to:
-  /// **'确定要删除 \"{profileName}\" 吗？'**
+  /// **'确定要删除订阅 \"{profileName}\" 吗？此操作不可撤销。'**
   String confirmDeleteMsg(String profileName);
 
   /// No description provided for @cancel.
@@ -482,18 +410,6 @@ abstract class S {
   /// **'全局设置'**
   String get globalSettings;
 
-  /// No description provided for @globalRulesDefinition.
-  ///
-  /// In zh, this message translates to:
-  /// **'全局规则定义'**
-  String get globalRulesDefinition;
-
-  /// No description provided for @singBoxOverwrite.
-  ///
-  /// In zh, this message translates to:
-  /// **'sing-box 覆写'**
-  String get singBoxOverwrite;
-
   /// No description provided for @logLevel.
   ///
   /// In zh, this message translates to:
@@ -511,18 +427,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'测试 URL'**
   String get testUrl;
-
-  /// No description provided for @allowLan.
-  ///
-  /// In zh, this message translates to:
-  /// **'局域网代理'**
-  String get allowLan;
-
-  /// No description provided for @lowMemoryMode.
-  ///
-  /// In zh, this message translates to:
-  /// **'低内存模式'**
-  String get lowMemoryMode;
 
   /// No description provided for @outbounds.
   ///
