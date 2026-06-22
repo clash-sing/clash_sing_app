@@ -115,7 +115,6 @@
   "blacklist": "Blocklist",
   "blacklistDesc": "Selected apps bypass proxy",
   "selected": "Selected",
-
   "activeSubscription": "Active Subscription",
   "proxyCount": "Proxy Count",
   "used": "Used",
