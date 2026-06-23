@@ -346,6 +346,12 @@ class SZh extends S {
 
   @override
   String get defaultValue => '默认';
+
+  @override
+  String get noSubscriptions => '暂无订阅';
+
+  @override
+  String get importSubscriptionTip => '点击导入订阅以开始使用';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -690,4 +696,10 @@ class SZhHant extends SZh {
 
   @override
   String get defaultValue => '預設';
+
+  @override
+  String get noSubscriptions => '暫無訂閱';
+
+  @override
+  String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
 }

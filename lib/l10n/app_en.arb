@@ -119,5 +119,7 @@
   "subscriptionManagement": "Subscription Management",
   "ruleManagement":"Rule Management",
   "proxyLogs": "Proxy Logs",
-  "defaultValue": "Default"
+  "defaultValue": "Default",
+  "noSubscriptions": "No Subscriptions",
+  "importSubscriptionTip": "Tap to import subscription to get started."
 }

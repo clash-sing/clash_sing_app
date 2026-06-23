@@ -119,5 +119,7 @@
   "subscriptionManagement": "訂閱管理",
   "ruleManagement": "規則管理",
   "proxyLogs": "代理日誌",
-  "defaultValue": "預設"
+  "defaultValue": "預設",
+  "noSubscriptions": "暫無訂閱",
+  "importSubscriptionTip": "點擊匯入訂閱以開始使用"
 }

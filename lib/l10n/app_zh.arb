@@ -119,5 +119,8 @@
   "subscriptionManagement": "订阅管理",
   "ruleManagement":"规则管理",
   "proxyLogs": "代理日志",
-  "defaultValue": "默认"
+  "defaultValue": "默认",
+  "noSubscriptions": "暂无订阅",
+  "importSubscriptionTip": "点击导入订阅以开始使用"
+
 }

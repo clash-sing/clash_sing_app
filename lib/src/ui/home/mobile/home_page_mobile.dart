@@ -93,9 +93,12 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               children: [
                 Icon(Icons.file_open, size: 48.0),
                 SizedBox(height: 8.0),
-                Text('暂无订阅', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(S.of(context).noSubscriptions, style: TextStyle(fontWeight: FontWeight.bold)),
                 SizedBox(height: 8.0),
-                Text('点击导入订阅以开始使用', style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  S.of(context).importSubscriptionTip,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ],
             ),
           ),

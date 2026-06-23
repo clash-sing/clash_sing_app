@@ -348,4 +348,11 @@ class SEn extends S {
 
   @override
   String get defaultValue => 'Default';
+
+  @override
+  String get noSubscriptions => 'No Subscriptions';
+
+  @override
+  String get importSubscriptionTip =>
+      'Tap to import subscription to get started.';
 }
