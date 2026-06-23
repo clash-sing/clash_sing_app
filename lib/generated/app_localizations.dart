@@ -769,6 +769,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'默认'**
   String get defaultValue;
+
+  /// No description provided for @noSubscriptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无订阅'**
+  String get noSubscriptions;
+
+  /// No description provided for @importSubscriptionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击导入订阅以开始使用'**
+  String get importSubscriptionTip;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
