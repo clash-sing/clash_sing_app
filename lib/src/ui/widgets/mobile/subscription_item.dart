@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,12 +26,16 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
 
   @override
   Widget build(BuildContext context) {
+    final selectedProfileId = ref.watch(stateWrapperVMProvider).profileId;
     return ref
         .watch(subscriptionItemVMProvider(widget.profileId))
         .when(
           data: (data) {
             itemState = data;
             return Card(
+              color: selectedProfileId == widget.profileId
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null, // ⭐ 关键：让 Card 背景颜色与 Card 一致
               clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
               margin: EdgeInsets.zero,
               child: InkWell(
