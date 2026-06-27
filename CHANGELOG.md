@@ -5,6 +5,26 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本管理遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.2.11] - 2026-06-27
+
+本次更新聚焦于**订阅管理体验优化**，并补全首页遗漏的国际化文案，同时将内核切换为正式发布版本。
+
+### ✨ 新功能
+
+- **高亮显示当前选中的订阅项**：读取全局状态中的当前 `profileId`，与订阅卡片比对，为选中项设置高亮背景色（`surfaceContainerHighest`），让用户在订阅列表中一眼定位当前使用的配置。
+
+### 🐛 问题修复
+
+- 提取移动端首页的硬编码中文文本为国际化字符串，新增 `noSubscriptions` 和 `importSubscriptionTip` 多语言键值，覆盖简体中文、繁体中文、英文。
+
+### 📦 内核与依赖
+- `flutter_sing_box` 内核升级至 **v1.1.4**。
+- 升级 `device_info_plus`、`package_info_plus` 等依赖版本。
+
+### 🔗 完整变更日志
+
+[v1.2.10...v1.2.11](https://github.com/clash-sing/clash_sing_app/compare/v1.2.10...v1.2.11)
+
 ## [1.2.10] - 2026-06-23
 
 本次更新聚焦于**多语言（国际化）体系的完善与重构**，覆盖简体中文、英文、繁体中文三种语言，让更多用户获得原生语言体验。
