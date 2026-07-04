@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(flutter pub get)",
+      "PowerShell(flutter build apk --debug --target-platform android-arm64 2>&1)",
+      "PowerShell($bat = \\(Get-Command flutter\\).Source; $sdk = Split-Path $bat; Write-Output \"SDK: $sdk\"; $f = \"$sdk\\\\packages\\\\flutter_tools\\\\lib\\\\src\\\\windows\\\\plugins.dart\"; if \\(Test-Path $f\\) { Write-Output \"FOUND plugins.dart: $f\" } else { Get-ChildItem -Path \"$sdk\\\\packages\\\\flutter_tools\" -Recurse -Filter \"plugins.dart\" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName })"
+    ]
+  }
+}
