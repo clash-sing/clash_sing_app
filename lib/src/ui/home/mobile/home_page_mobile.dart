@@ -48,7 +48,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         });
       },
     );
-    
+
     return Scaffold(
       // floatingActionButton: _buildActionButton(),
       body: SafeArea(
@@ -82,7 +82,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 if (!stateWrapper.hasProfile) ...[
                   _buildEmptyView(),
                 ] else ...[
-                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId),
+                  SubscriptionItem(
+                    isHomePage: true,
+                    profileId: stateWrapper.profileId,
+                  ),
                   if (stateWrapper.state == ProxyState.started) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),
@@ -139,7 +142,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               children: [
                 Icon(Icons.file_open, size: 48.0),
                 SizedBox(height: 8.0),
-                Text(S.of(context).noSubscriptions, style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  S.of(context).noSubscriptions,
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 SizedBox(height: 8.0),
                 Text(
                   S.of(context).importSubscriptionTip,
