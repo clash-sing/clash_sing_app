@@ -121,5 +121,7 @@
   "proxyLogs": "Proxy Logs",
   "defaultValue": "Default",
   "noSubscriptions": "No Subscriptions",
-  "importSubscriptionTip": "Tap to import subscription to get started."
+  "importSubscriptionTip": "Tap to import subscription to get started.",
+  "serviceNotInstalledTitle": "System service not detected",
+  "serviceNotInstalledMessage": "The clash_sing_service that proxy depends on is not installed."
 }
