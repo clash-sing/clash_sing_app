@@ -781,6 +781,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'点击导入订阅以开始使用'**
   String get importSubscriptionTip;
+
+  /// No description provided for @serviceNotInstalledTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到系统服务'**
+  String get serviceNotInstalledTitle;
+
+  /// No description provided for @serviceNotInstalledMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
+  String get serviceNotInstalledMessage;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

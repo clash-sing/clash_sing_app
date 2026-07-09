@@ -352,6 +352,12 @@ class SZh extends S {
 
   @override
   String get importSubscriptionTip => '点击导入订阅以开始使用';
+
+  @override
+  String get serviceNotInstalledTitle => '未检测到系统服务';
+
+  @override
+  String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -702,4 +708,10 @@ class SZhHant extends SZh {
 
   @override
   String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
+
+  @override
+  String get serviceNotInstalledTitle => '未偵測到系統服務';
+
+  @override
+  String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
 }

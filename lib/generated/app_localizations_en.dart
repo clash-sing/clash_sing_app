@@ -355,4 +355,11 @@ class SEn extends S {
   @override
   String get importSubscriptionTip =>
       'Tap to import subscription to get started.';
+
+  @override
+  String get serviceNotInstalledTitle => 'System service not detected';
+
+  @override
+  String get serviceNotInstalledMessage =>
+      'The clash_sing_service that proxy depends on is not installed.';
 }

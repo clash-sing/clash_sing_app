@@ -121,5 +121,7 @@
   "proxyLogs": "代理日誌",
   "defaultValue": "預設",
   "noSubscriptions": "暫無訂閱",
-  "importSubscriptionTip": "點擊匯入訂閱以開始使用"
+  "importSubscriptionTip": "點擊匯入訂閱以開始使用",
+  "serviceNotInstalledTitle": "未偵測到系統服務",
+  "serviceNotInstalledMessage": "代理功能依賴的 clash_sing_service 尚未安裝。"
 }
