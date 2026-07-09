@@ -361,5 +361,5 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'The clash_sing_service that proxy depends on is not installed.';
+      'The clash_sing_service that the proxy feature depends on is not installed.';
 }
