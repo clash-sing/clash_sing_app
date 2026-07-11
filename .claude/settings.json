@@ -51,7 +51,8 @@
       "Read(//c/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/requesting-code-review/**)",
       "Bash(dart format *)",
       "Bash(git -C d:/projs_dg/clash_sing_app diff --stat lib/src/ui/home/mobile/home_page_mobile.dart)",
-      "Bash(git -C d:/projs_dg/clash_sing_app diff lib/src/ui/home/mobile/home_page_mobile.dart)"
+      "Bash(git -C d:/projs_dg/clash_sing_app diff lib/src/ui/home/mobile/home_page_mobile.dart)",
+      "Bash(grep -nP ' +$' lib/src/ui/home/mobile/home_page_mobile.dart)"
     ]
   }
 }

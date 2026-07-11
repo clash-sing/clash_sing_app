@@ -37,7 +37,6 @@ dependencies:
   # flutter_sing_box: ^1.1.4
   flutter_sing_box:
     path: ../flutter_sing_box
-  
 
 dev_dependencies:
   flutter_test:
