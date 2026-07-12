@@ -52,7 +52,24 @@
       "Bash(dart format *)",
       "Bash(git -C d:/projs_dg/clash_sing_app diff --stat lib/src/ui/home/mobile/home_page_mobile.dart)",
       "Bash(git -C d:/projs_dg/clash_sing_app diff lib/src/ui/home/mobile/home_page_mobile.dart)",
-      "Bash(grep -nP ' +$' lib/src/ui/home/mobile/home_page_mobile.dart)"
+      "Bash(grep -nP ' +$' lib/src/ui/home/mobile/home_page_mobile.dart)",
+      "Bash(ls \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/\" 2>&1; echo \"---LEDGER---\"; cat \"$\\(git rev-parse --show-toplevel\\)/.superpowers/sdd/progress.md\" 2>/dev/null || echo \"NO_LEDGER\"; echo \"---BASE---\"; git rev-parse HEAD; echo \"---BRANCH---\"; git branch --show-current)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/task-brief\" \"docs/superpowers/plans/2026-07-12-windows-service-vm.md\" 1)",
+      "Bash(dart run *)",
+      "Bash(git -C d:/projs_dg/clash_sing_app show --stat 8c79a05)",
+      "Bash(git -C d:/projs_dg/flutter_sing_box status --short)",
+      "Bash(git -C d:/projs_dg/flutter_sing_box diff -- lib/src/data/models/index.dart)",
+      "Bash(git -C d:/projs_dg/flutter_sing_box diff --stat -- lib/flutter_sing_box.dart lib/flutter_sing_box_method_channel.dart lib/flutter_sing_box_platform_interface.dart lib/flutter_sing_box_windows.dart test/flutter_sing_box_test.dart test/windows_service_test.dart)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package\" 914b6aa 8c79a05)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/task-brief\" \"docs/superpowers/plans/2026-07-12-windows-service-vm.md\" 2)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package\" 9b87376 ffc4ba2)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/task-brief\" \"docs/superpowers/plans/2026-07-12-windows-service-vm.md\" 3)",
+      "PowerShell(flutter analyze lib/)",
+      "PowerShell(flutter analyze)",
+      "PowerShell(git add -A lib/src/common/windows_service_providers.dart)",
+      "PowerShell(git commit -m \"refactor\\(windows\\): �Ƴ��ѷ����� windows_service_providers.dart\")",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package\" ffc4ba2 15ed2c8)",
+      "Bash(bash \"C:/Users/haoco/.claude/plugins/cache/claude-plugins-official/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package\" 914b6aa HEAD)"
     ]
   }
 }

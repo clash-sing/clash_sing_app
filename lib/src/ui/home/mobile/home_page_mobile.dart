@@ -35,19 +35,17 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
 
     // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
     // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
-    ref.listen<AsyncValue<WindowsServiceStatus>>(
-      windowsServiceVMProvider,
-      (previous, next) {
-        next.whenData((status) {
-          if (!_windowsServicePromptShown &&
-              status == WindowsServiceStatus.notInstalled) {
-            _windowsServicePromptShown = true;
-            if (!mounted) return;
-            _showNotInstalledDialog(status);
-          }
-        });
-      },
-    );
+    ref.listen<AsyncValue<WindowsServiceStatus>>(windowsServiceVMProvider, (previous, next) {
+      next.whenData((status) {
+        if (!_windowsServicePromptShown &&
+            (status == WindowsServiceStatus.notInstalled ||
+                status == WindowsServiceStatus.unknown)) {
+          _windowsServicePromptShown = true;
+          if (!mounted) return;
+          _showNotInstalledDialog(status);
+        }
+      });
+    });
 
     return Scaffold(
       // floatingActionButton: _buildActionButton(),
@@ -82,10 +80,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                 if (!stateWrapper.hasProfile) ...[
                   _buildEmptyView(),
                 ] else ...[
-                  SubscriptionItem(
-                    isHomePage: true,
-                    profileId: stateWrapper.profileId,
-                  ),
+                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId),
                   if (stateWrapper.state == ProxyState.started) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),
@@ -117,7 +112,10 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              ref.read(windowsServiceVMProvider.notifier).install();
+              Navigator.of(dialogContext).pop();
+            },
             child: Text(S.of(context).ok),
           ),
         ],
@@ -142,10 +140,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
               children: [
                 Icon(Icons.file_open, size: 48.0),
                 SizedBox(height: 8.0),
-                Text(
-                  S.of(context).noSubscriptions,
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                Text(S.of(context).noSubscriptions, style: TextStyle(fontWeight: FontWeight.bold)),
                 SizedBox(height: 8.0),
                 Text(
                   S.of(context).importSubscriptionTip,
