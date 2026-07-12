@@ -42,9 +42,8 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   ///
   /// 返回插件层 [FlutterSingBox.installService] 的结果（true 表示安装流程跑通）。
   Future<bool> install() async {
-    final ok = await ref
-        .read(flutterSingBoxProvider)
-        .installService(_buildHelperConfig());
+    final io.Directory dir = await ProfileStorage().getStorageDirectory();
+    final ok = await ref.read(flutterSingBoxProvider).installService(_buildHelperConfig(dir));
     if (ok) {
       await refresh();
     }
@@ -52,18 +51,14 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   }
 
   /// 构造安装服务所需的 [HelperConfig]，路径基于可执行文件同目录。
-  HelperConfig _buildHelperConfig() {
+  HelperConfig _buildHelperConfig(io.Directory dir) {
     return HelperConfig(
       helperServiceName: windowsServiceName,
       helperServiceDisplayName: windowsServiceDisplayName,
       helperServiceDescription: windowsServiceDescription,
-      singBoxExecute: p.join(_workingDir, 'sing-box.exe'),
-      singBoxConfig: p.join(_workingDir, 'sing-box-config.json'),
-      singBoxPort: 8890,
+      singBoxExecute: p.join(dir.path, 'sing-box.exe'),
+      singBoxConfig: p.join(dir.path, 'using_config.json'),
+      singBoxPort: 0,
     );
   }
 }
-
-/// 可执行文件同目录（helper.exe / sing-box.exe 所在路径）；非 Windows 返回空串。
-String get _workingDir =>
-    io.Platform.isWindows ? p.dirname(io.Platform.resolvedExecutable) : '';
