@@ -19,6 +19,7 @@ class MergeSingboxConfig {
         await _mergeRules(singBox);
         await _mergeLog(singBox);
         await _mergeGlobalSettings(singBox);
+        await _mergeExperimental(singBox);
         await _writeUsingConfig(singBox);
       }
     }
@@ -82,5 +83,19 @@ class MergeSingboxConfig {
     }
     await file.writeAsString(jsonEncode(singBox.toJson()));
     ProfileStorage().setUsingConfig(file.parent.path);
+  }
+
+  static Future<void> _mergeExperimental(SingBox singBox) async {
+    ClashApi clashApi = ClashApi(
+      externalController: '127.0.0.1:9090',
+      externalUi: 'ui',
+      externalUiDownloadUrl: 'https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip',
+    );
+    if (singBox.experimental != null) {
+      singBox.experimental!.clashApi = clashApi;
+    } else {
+      final experimental = Experimental(clashApi: clashApi);
+      singBox.experimental = experimental;
+    }
   }
 }

@@ -8,13 +8,20 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
+import 'dart:io' as io;
+import 'package:path/path.dart' as p;
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final rootDir = await MMKV.initialize();
+  io.Directory? mmkvDir;
+  if (io.Platform.isWindows) {
+    final storageDir = await ProfileStorage().getStorageDirectory();
+    mmkvDir = io.Directory(p.join(storageDir.path, 'mmkv'));
+  }
+  final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
   await FlutterSingBox().init();
