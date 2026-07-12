@@ -12,7 +12,7 @@ part 'windows_service_vm.g.dart';
 ///
 /// - 非 Windows 平台 [build] 短路返回 [WindowsServiceStatus.unsupported]，不调用 helper。
 /// - `keepAlive: true`：状态常驻，多处 watch 共享同一次结果
-///   （与原 common 手写 `FutureProvider` 的非常驻销毁语义一致）。
+///   （与原 common 手写 `FutureProvider` 的常驻语义一致）。
 /// - 主动重测用 [refresh]；安装服务用 [install]。
 @Riverpod(keepAlive: true)
 class WindowsServiceVM extends _$WindowsServiceVM {
@@ -27,7 +27,13 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   }
 
   /// 主动刷新服务状态：重置为 loading 再重新查询。
+  ///
+  /// 非 Windows 平台直接置为 [WindowsServiceStatus.unsupported]，与 [build] 守卫一致。
   Future<void> refresh() async {
+    if (!io.Platform.isWindows) {
+      state = const AsyncData(WindowsServiceStatus.unsupported);
+      return;
+    }
     state = const AsyncLoading();
     state = await AsyncValue.guard(_query);
   }
