@@ -1,6 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/windows_service_providers.dart';
+import 'package:clash_sing_app/src/vm/windows_service_vm.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
@@ -36,7 +36,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
     // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
     ref.listen<AsyncValue<WindowsServiceStatus>>(
-      windowsServiceStatusProvider,
+      windowsServiceVMProvider,
       (previous, next) {
         next.whenData((status) {
           if (!_windowsServicePromptShown &&
