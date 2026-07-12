@@ -59,7 +59,7 @@ class WindowsServiceVM extends _$WindowsServiceVM {
       helperServiceDescription: windowsServiceDescription,
       singBoxExecute: p.join(_workingDir, 'sing-box.exe'),
       singBoxConfig: p.join(_workingDir, 'sing-box-config.json'),
-      singBoxPort: 0,
+      singBoxPort: 8890,
     );
   }
 }
