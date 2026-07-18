@@ -1,7 +1,6 @@
 import 'dart:io' as io;
 
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
@@ -42,23 +41,16 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   ///
   /// 返回插件层 [FlutterSingBox.installService] 的结果（true 表示安装流程跑通）。
   Future<bool> install() async {
-    final io.Directory dir = await ProfileStorage().getStorageDirectory();
-    final ok = await ref.read(flutterSingBoxProvider).installService(_buildHelperConfig(dir));
+    final ok = await ref
+        .read(flutterSingBoxProvider)
+        .installService(
+          serviceName: windowsServiceName,
+          displayName: windowsServiceDisplayName,
+          description: windowsServiceDescription,
+        );
     if (ok) {
       await refresh();
     }
     return ok;
-  }
-
-  /// 构造安装服务所需的 [HelperConfig]，路径基于可执行文件同目录。
-  HelperConfig _buildHelperConfig(io.Directory dir) {
-    return HelperConfig(
-      helperServiceName: windowsServiceName,
-      helperServiceDisplayName: windowsServiceDisplayName,
-      helperServiceDescription: windowsServiceDescription,
-      singBoxExecute: p.join(dir.path, 'sing-box.exe'),
-      singBoxConfig: p.join(dir.path, 'using_config.json'),
-      singBoxPort: 0,
-    );
   }
 }

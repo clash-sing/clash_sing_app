@@ -35,7 +35,9 @@ dependencies:
   material_symbols_icons: ^4.2928.1
   flutter_svg: ^2.2.4
   path: ^1.9.1
-  # flutter_sing_box: ^1.1.4
+  flutter_sing_box: ^1.1.4
+
+dependency_overrides:
   flutter_sing_box:
     path: ../flutter_sing_box
 
