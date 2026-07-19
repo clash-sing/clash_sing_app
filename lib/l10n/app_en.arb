@@ -123,5 +123,10 @@
   "noSubscriptions": "No Subscriptions",
   "importSubscriptionTip": "Tap to import subscription to get started.",
   "serviceNotInstalledTitle": "System service not detected",
-  "serviceNotInstalledMessage": "The clash_sing_service that the proxy feature depends on is not installed."
+  "serviceNotInstalledMessage": "The clash_sing_service that the proxy feature depends on is not installed.",
+  "desktopSection": "Desktop",
+  "minimizeToTrayTitle": "Minimize to tray on close",
+  "minimizeToTraySubtitle": "Hide to system tray on close; keep running in background",
+  "trayShowWindow": "Show main window",
+  "trayExit": "Exit"
 }

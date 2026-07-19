@@ -358,6 +358,21 @@ class SZh extends S {
 
   @override
   String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
+
+  @override
+  String get desktopSection => '桌面';
+
+  @override
+  String get minimizeToTrayTitle => '关闭时最小化到托盘';
+
+  @override
+  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
+
+  @override
+  String get trayShowWindow => '显示主窗口';
+
+  @override
+  String get trayExit => '退出';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -714,4 +729,19 @@ class SZhHant extends SZh {
 
   @override
   String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
+
+  @override
+  String get desktopSection => '桌面';
+
+  @override
+  String get minimizeToTrayTitle => '關閉時最小化到系統匣';
+
+  @override
+  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
+
+  @override
+  String get trayShowWindow => '顯示主視窗';
+
+  @override
+  String get trayExit => '結束';
 }

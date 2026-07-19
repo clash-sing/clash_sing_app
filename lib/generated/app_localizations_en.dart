@@ -362,4 +362,20 @@ class SEn extends S {
   @override
   String get serviceNotInstalledMessage =>
       'The clash_sing_service that the proxy feature depends on is not installed.';
+
+  @override
+  String get desktopSection => 'Desktop';
+
+  @override
+  String get minimizeToTrayTitle => 'Minimize to tray on close';
+
+  @override
+  String get minimizeToTraySubtitle =>
+      'Hide to system tray on close; keep running in background';
+
+  @override
+  String get trayShowWindow => 'Show main window';
+
+  @override
+  String get trayExit => 'Exit';
 }
