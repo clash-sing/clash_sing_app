@@ -123,5 +123,10 @@
   "noSubscriptions": "暫無訂閱",
   "importSubscriptionTip": "點擊匯入訂閱以開始使用",
   "serviceNotInstalledTitle": "未偵測到系統服務",
-  "serviceNotInstalledMessage": "代理功能依賴的 clash_sing_service 尚未安裝。"
+  "serviceNotInstalledMessage": "代理功能依賴的 clash_sing_service 尚未安裝。",
+  "desktopSection": "桌面",
+  "minimizeToTrayTitle": "關閉時最小化到系統匣",
+  "minimizeToTraySubtitle": "關閉視窗時隱藏到系統匣,背景繼續執行",
+  "trayShowWindow": "顯示主視窗",
+  "trayExit": "結束"
 }

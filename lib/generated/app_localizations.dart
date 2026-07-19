@@ -793,6 +793,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
   String get serviceNotInstalledMessage;
+
+  /// No description provided for @desktopSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面'**
+  String get desktopSection;
+
+  /// No description provided for @minimizeToTrayTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭时最小化到托盘'**
+  String get minimizeToTrayTitle;
+
+  /// No description provided for @minimizeToTraySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭窗口时隐藏到系统托盘,后台继续运行'**
+  String get minimizeToTraySubtitle;
+
+  /// No description provided for @trayShowWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示主窗口'**
+  String get trayShowWindow;
+
+  /// No description provided for @trayExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get trayExit;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
