@@ -120,6 +120,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           ),
         ],
       ),
+      barrierDismissible: false,
     );
   }
 
