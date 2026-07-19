@@ -1,10 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -12,7 +13,7 @@ class MergeSingboxConfig {
   static Future<void> merge() async {
     final Profile? profile = ProfileStorage().getSelectedProfile();
     if (profile != null) {
-      final srcFile = File(profile.typed.path);
+      final srcFile = io.File(profile.typed.path);
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final singBox = SingBox.fromJson(jsonDecode(content));
@@ -20,6 +21,9 @@ class MergeSingboxConfig {
         await _mergeLog(singBox);
         await _mergeGlobalSettings(singBox);
         await _mergeExperimental(singBox);
+        await _mergeInbounds(singBox);
+
+        // 写入到配置文件
         await _writeUsingConfig(singBox);
       }
     }
@@ -77,7 +81,7 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _writeUsingConfig(SingBox singBox) async {
-    final File file = await ProfileStorage().getUsingConfig();
+    final io.File file = await ProfileStorage().getUsingConfig();
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
@@ -96,6 +100,15 @@ class MergeSingboxConfig {
     } else {
       final experimental = Experimental(clashApi: clashApi);
       singBox.experimental = experimental;
+    }
+  }
+
+  static Future<void> _mergeInbounds(SingBox singBox) async {
+    final Inbound? inbound = singBox.inbounds.firstWhereOrNull(
+      (inbound) => inbound.type == InboundType.tun,
+    );
+    if (inbound != null && (io.Platform.isWindows || io.Platform.isLinux)) {
+      inbound.interfaceName = 'Clash-Sing-Tun';
     }
   }
 }
