@@ -77,7 +77,8 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
   @override
   void onWindowClose() async {
     // 每次现读设置,切换开关无需重启即生效。
-    if (SettingsStorage().minimizeToTray) {
+    // 托盘未就绪时不能隐藏(否则窗口消失后无托盘可恢复),走直接退出降级。
+    if (SettingsStorage().minimizeToTray && TrayService.instance.isReady) {
       await TrayService.instance.hideWindow();
     } else {
       await TrayService.instance.quit();
