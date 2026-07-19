@@ -10,12 +10,14 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
 import 'dart:io' as io;
 import 'package:path/path.dart' as p;
+import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _initDesktopWindow();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
     final storageDir = await ProfileStorage().getStorageDirectory();
@@ -26,6 +28,21 @@ void main() async {
   await PubspecReader().init();
   await FlutterSingBox().init();
   runApp(const ProviderScope(child: MyApp()));
+}
+
+/// 桌面端窗口初始化 — 设置初始大小并允许调整
+Future<void> _initDesktopWindow() async {
+  if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
+  await windowManager.ensureInitialized();
+  const options = WindowOptions(
+    size: Size(500, 1000),
+    minimumSize: Size(300, 600),
+    titleBarStyle: TitleBarStyle.normal,
+  );
+  await windowManager.waitUntilReadyToShow(options, () async {
+    await windowManager.show();
+    await windowManager.focus();
+  });
 }
 
 class MyApp extends ConsumerWidget {
