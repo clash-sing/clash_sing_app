@@ -14,8 +14,8 @@
 #define MyAppExeName   "clash_sing_app.exe"
 
 [Setup]
-; 固定 AppId（升级时识别同一应用的关键）；沿用项目原有 GUID
-AppId={{551cb33b-e666-5f0e-97cc-656f576e8141}
+; 固定 AppId（升级识别同一应用的关键）
+AppId={{ACFC5703-1448-4E23-8B9B-EBFA8342D267}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
@@ -72,8 +72,29 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 Filename: "{sys}\sc.exe"; Parameters: "stop clash_sing_service";   Flags: runhidden; RunOnceId: "StopSvc"
 Filename: "{sys}\sc.exe"; Parameters: "delete clash_sing_service"; Flags: runhidden; RunOnceId: "DeleteSvc"
 
-[UninstallDelete]
-; 清理 App 运行时释放到 LocalAppData 的二进制与缓存。
-; 注意：{localappdata} 指向「执行卸载的 Windows 账户」目录 —— 单用户场景有效；
-;       若多账户共用本机，其他账户的残留需手动清理。
-Type: filesandordirs; Name: "{localappdata}\com.cs"
+[Code]
+// 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.cs。
+// 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
+// 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  UsersDir, Target: String;
+  FindRec: TFindRec;
+begin
+  if CurUninstallStep <> usPostUninstall then Exit;
+  UsersDir := GetEnv('SystemDrive') + '\Users\';
+  if FindFirst(UsersDir + '*', FindRec) then
+  try
+    repeat
+      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and
+         (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+      begin
+        Target := UsersDir + FindRec.Name + '\AppData\Local\com.cs';
+        if DirExists(Target) then
+          DelTree(Target, True, True, True);
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
