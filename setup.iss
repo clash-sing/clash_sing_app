@@ -9,7 +9,7 @@
 
 #define MyAppName      "Clash Sing"
 #define MyAppVersion   "1.3.0"   ; 与 pubspec.yaml 的 version 保持同步
-#define MyAppPublisher "com.cs"
+#define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing"
 #define MyAppExeName   "clash_sing_app.exe"
 
@@ -52,7 +52,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; 主程序及其依赖。
 ; 三个运行时二进制(sing-box.exe / libcronet.dll / clash_sing_helper.exe) 是 Flutter asset，
-; App 首次启动时由 flutter_sing_box 释放到 %LocalAppData%\com.cs\...，安装器无需也无法触及
+; App 首次启动时由 flutter_sing_box 释放到 %LocalAppData%\com.clashsing\...，安装器无需也无法触及
 ; （安装目录 Program Files 在运行时只读）。
 Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
 
@@ -73,7 +73,7 @@ Filename: "{sys}\sc.exe"; Parameters: "stop clash_sing_service";   Flags: runhid
 Filename: "{sys}\sc.exe"; Parameters: "delete clash_sing_service"; Flags: runhidden; RunOnceId: "DeleteSvc"
 
 [Code]
-// 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.cs。
+// 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing。
 // 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
 // 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -89,7 +89,7 @@ begin
       if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and
          (FindRec.Name <> '.') and (FindRec.Name <> '..') then
       begin
-        Target := UsersDir + FindRec.Name + '\AppData\Local\com.cs';
+        Target := UsersDir + FindRec.Name + '\AppData\Local\com.clashsing';
         if DirExists(Target) then
           DelTree(Target, True, True, True);
       end;
