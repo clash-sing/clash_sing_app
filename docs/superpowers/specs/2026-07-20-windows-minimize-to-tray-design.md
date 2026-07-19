@@ -273,3 +273,15 @@ set minimizeToTray(bool v) => storage.setBool(_Keys.minimizeToTray, v);
 - `lib/l10n/app_zh.arb` / `app_en.arb` / `app_zh_Hant.arb` — 5 个新 key + `flutter gen-l10n`。
 
 > 注意:`path_provider` 是否已在 `flutter_sing_box` 间接可用,需在实现时确认;若已是传递依赖也建议在 `pubspec.yaml` 显式声明。
+
+---
+
+## 16. 退出语义（2026-07-20 用户确认）
+
+**「退出」操作（托盘菜单「退出」、或设置开关关闭后点 X）仅结束 Flutter 应用本身**——`TrayService.quit()` 销毁托盘 + 窗口,**不停止 sing-box**。
+
+sing-box 托管在独立的 `clash_sing_service` 系统服务进程(见 workspace CLAUDE.md 的桌面端 helper 二进制传递链),与 Flutter 应用进程解耦;Flutter 应用退出后,sing-box 继续以系统服务(LocalSystem 提权)方式运行,**代理流量不中断**。
+
+这是**有意的产品设计**(用户 2026-07-20 明确确认:「关闭 Flutter 应用,保持 sing-box 的运行状态」),非缺陷或遗漏。终审时曾被标记为 spec gap,经用户决策确认为期望语义。
+
+> 若未来需要「退出即停止代理」,需在 `TrayService.quit()` 中调用 `windows_helper_service` 的 `/stop` HTTP 接口(跨工程集成),应另行立项,不在本设计范围。
