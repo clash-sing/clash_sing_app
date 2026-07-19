@@ -1,5 +1,7 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/desktop/tray_service.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
@@ -18,6 +20,7 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _initDesktopWindow();
+  await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
     final storageDir = await ProfileStorage().getStorageDirectory();
@@ -45,21 +48,62 @@ Future<void> _initDesktopWindow() async {
   });
 }
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends ConsumerState<MyApp> with WindowListener {
+  @override
+  void initState() {
+    super.initState();
+    // 仅桌面平台启用窗口关闭拦截;移动端无窗口关闭事件。
+    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
+      windowManager.addListener(this);
+      windowManager.setPreventClose(true);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
+      windowManager.removeListener(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void onWindowClose() async {
+    // 每次现读设置,切换开关无需重启即生效。
+    if (SettingsStorage().minimizeToTray) {
+      await TrayService.instance.hideWindow();
+    } else {
+      await TrayService.instance.quit();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
       onGenerateTitle: (context) => S.of(context).appTitle,
       theme: lightTheme,
       darkTheme: darkTheme,
-      themeMode: ref.watch(themeProvider), // Changed to themeProvider
+      themeMode: ref.watch(themeProvider),
       locale: ref.watch(localeProvider),
       localizationsDelegates: S.localizationsDelegates,
       supportedLocales: S.supportedLocales,
       routerConfig: AppRouter().router,
+      builder: (context, child) {
+        // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
+        // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          TrayService.instance.localize(S.of(context));
+        });
+        return child!;
+      },
     );
   }
 }
