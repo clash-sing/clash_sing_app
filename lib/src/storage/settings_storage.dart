@@ -83,6 +83,12 @@ class SettingsStorage {
     assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: grid, 1: list
     storage.setInt(_Keys.proxiesViewMode, viewMode);
   }
+
+  /// 关闭窗口时是否最小化到系统托盘(默认开启)。仅桌面端生效。
+  bool get minimizeToTray =>
+      storage.getBool(_Keys.minimizeToTray, defaultValue: true);
+  set minimizeToTray(bool value) =>
+      storage.setBool(_Keys.minimizeToTray, value);
 }
 
 class _Keys {
@@ -92,4 +98,5 @@ class _Keys {
   static const String userAgent = 'user_agent';
   static const String testUrl = 'test_url';
   static const String proxiesViewMode = 'proxies_view_mode';
+  static const String minimizeToTray = 'minimize_to_tray';
 }
