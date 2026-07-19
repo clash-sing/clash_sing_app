@@ -1,3 +1,7 @@
+// 注意：flutter_sing_box 也导出了一个同名 Platform 类（inbound.dart），
+// 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
+import 'dart:io' as io show Platform;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
@@ -134,6 +138,23 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ),
             ],
           ),
+          // 「桌面」分组：仅在桌面平台（Windows/Linux/macOS）显示
+          if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS)
+            _buildGroup(
+              context,
+              header: S.of(context).desktopSection,
+              children: [
+                SwitchListTile(
+                  title: Text(S.of(context).minimizeToTrayTitle),
+                  subtitle: Text(S.of(context).minimizeToTraySubtitle),
+                  value: SettingsStorage().minimizeToTray,
+                  onChanged: (value) {
+                    SettingsStorage().minimizeToTray = value;
+                    setState(() {});
+                  },
+                ),
+              ],
+            ),
           _buildGroup(
             context,
             header: S.of(context).advancedConfiguration,
