@@ -25,6 +25,10 @@ class TrayService with TrayListener {
 
   bool _initialized = false;
 
+  /// 托盘是否已成功初始化。未就绪时,关闭窗口应直接退出而非隐藏
+  /// (否则窗口隐藏后无托盘图标可恢复,用户被锁在运行中的应用之外)。
+  bool get isReady => _initialized;
+
   /// 初始化托盘(图标/tooltip/菜单)并注册事件监听。失败时降级,不抛异常。
   Future<void> init() async {
     if (_initialized) return;
