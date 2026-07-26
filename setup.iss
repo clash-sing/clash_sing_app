@@ -8,7 +8,7 @@
 ; ============================================================================
 
 #define MyAppName      "Clash Sing"
-#define MyAppVersion   "1.3.2"   ; 与 pubspec.yaml 的 version 保持同步
+#define MyAppVersion   "1.3.3"   ; 与 pubspec.yaml 的 version 保持同步
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing"
 #define MyAppExeName   "clash_sing_app.exe"
