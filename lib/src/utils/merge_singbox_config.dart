@@ -91,7 +91,7 @@ class MergeSingboxConfig {
 
   static Future<void> _mergeExperimental(SingBox singBox) async {
     ClashApi clashApi = ClashApi(
-      externalController: '127.0.0.1:9090',
+      externalController: '127.0.0.1:${CsSettingsStorage().getClashApiPort()}',
       externalUi: 'ui',
       externalUiDownloadUrl: 'https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip',
     );
