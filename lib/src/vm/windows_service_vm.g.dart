@@ -12,7 +12,7 @@ part of 'windows_service_vm.dart';
 ///
 /// - 非 Windows 平台 [build] 短路返回 [WindowsServiceStatus.unsupported]，不调用 helper。
 /// - `keepAlive: true`：状态常驻，多处 watch 共享同一次结果
-///   （与原 common 手写 `FutureProvider` 的非常驻销毁语义一致）。
+///   （与原 common 手写 `FutureProvider` 的常驻语义一致）。
 /// - 主动重测用 [refresh]；安装服务用 [install]。
 
 @ProviderFor(WindowsServiceVM)
@@ -22,7 +22,7 @@ final windowsServiceVMProvider = WindowsServiceVMProvider._();
 ///
 /// - 非 Windows 平台 [build] 短路返回 [WindowsServiceStatus.unsupported]，不调用 helper。
 /// - `keepAlive: true`：状态常驻，多处 watch 共享同一次结果
-///   （与原 common 手写 `FutureProvider` 的非常驻销毁语义一致）。
+///   （与原 common 手写 `FutureProvider` 的常驻语义一致）。
 /// - 主动重测用 [refresh]；安装服务用 [install]。
 final class WindowsServiceVMProvider
     extends $AsyncNotifierProvider<WindowsServiceVM, WindowsServiceStatus> {
@@ -30,7 +30,7 @@ final class WindowsServiceVMProvider
   ///
   /// - 非 Windows 平台 [build] 短路返回 [WindowsServiceStatus.unsupported]，不调用 helper。
   /// - `keepAlive: true`：状态常驻，多处 watch 共享同一次结果
-  ///   （与原 common 手写 `FutureProvider` 的非常驻销毁语义一致）。
+  ///   （与原 common 手写 `FutureProvider` 的常驻语义一致）。
   /// - 主动重测用 [refresh]；安装服务用 [install]。
   WindowsServiceVMProvider._()
     : super(
@@ -51,13 +51,13 @@ final class WindowsServiceVMProvider
   WindowsServiceVM create() => WindowsServiceVM();
 }
 
-String _$windowsServiceVMHash() => r'fd23dbc97c2c0e3df9522c00824bcb3270920231';
+String _$windowsServiceVMHash() => r'ceee2e3a5be4f9eb373f06274e44d6c1904f7e7b';
 
 /// Windows 端 `clash_sing_service` 系统服务的状态查询与生命周期管理。
 ///
 /// - 非 Windows 平台 [build] 短路返回 [WindowsServiceStatus.unsupported]，不调用 helper。
 /// - `keepAlive: true`：状态常驻，多处 watch 共享同一次结果
-///   （与原 common 手写 `FutureProvider` 的非常驻销毁语义一致）。
+///   （与原 common 手写 `FutureProvider` 的常驻语义一致）。
 /// - 主动重测用 [refresh]；安装服务用 [install]。
 
 abstract class _$WindowsServiceVM extends $AsyncNotifier<WindowsServiceStatus> {
