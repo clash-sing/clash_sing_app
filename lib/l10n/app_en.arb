@@ -128,5 +128,7 @@
   "minimizeToTrayTitle": "Minimize to tray on close",
   "minimizeToTraySubtitle": "Hide to system tray on close; keep running in background",
   "trayShowWindow": "Show main window",
-  "trayExit": "Exit"
+  "trayExit": "Exit",
+  "optionalInput": "(Optional)"
+
 }

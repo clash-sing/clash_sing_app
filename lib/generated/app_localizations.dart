@@ -823,6 +823,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'退出'**
   String get trayExit;
+
+  /// No description provided for @optionalInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'（选填）'**
+  String get optionalInput;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

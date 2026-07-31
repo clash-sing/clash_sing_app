@@ -129,17 +129,6 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
               spacing: 16.0,
               children: [
                 TextFormField(
-                  // subscription name
-                  controller: _controllerName,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(),
-                    floatingLabelBehavior: FloatingLabelBehavior.always,
-                    labelText: S.of(context).subscriptionName,
-                    hintText: S.of(context).newSubscription,
-                  ),
-                  onSaved: (value) => vm.subscriptionName = value,
-                ),
-                TextFormField(
                   // subscription link
                   controller: _controllerSubscriptionLink,
                   enabled: _profile?.typed.type != ProfileType.local,
@@ -155,6 +144,17 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                     S.of(context).pleaseEnterSubscriptionLink,
                     S.of(context).subscriptionLinkError,
                   ),
+                ),
+                TextFormField(
+                  // subscription name
+                  controller: _controllerName,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    labelText: S.of(context).subscriptionName,
+                    hintText: S.of(context).optionalInput,
+                  ),
+                  onSaved: (value) => vm.subscriptionName = value,
                 ),
                 TextFormField(
                   // update interval
