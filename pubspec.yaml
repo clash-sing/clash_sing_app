@@ -43,6 +43,17 @@ dependencies:
 dependency_overrides:
   flutter_sing_box:
     path: ../flutter_sing_box
+  # 锁定 mmkv 2.4.0：2.4.1 新增的 Core/cbridge 模块在 MSVC 下无法编译
+  # （MMKV_EXPORT 宏硬编码 GCC 专有的 __attribute__((visibility)) 语法，
+  # 未做平台判断；MMKVPath_t 在 Windows UNICODE 下还有 wstring/string 不匹配）。
+  # 上游 master 分支截至 2026-08 仍未修复。app 与 flutter_sing_box 均未使用
+  # 2.4.1 才有的 MMKVHandler/MMKVConfig 新 API，2.4.0 完全覆盖，故降级规避。
+  # 待上游修复后移除此 override 即可恢复跟随升级。
+  mmkv: 2.4.0
+  # 仅锁定 mmkv 主包不够：mmkv_win32 是其 transitive 依赖（Windows 原生实现，
+  # 其 CMakeLists 用 FetchContent 拉 MMKV C++ 源码），约束 >=2.4.0 <2.5.0 仍会
+  # 被解析到 2.4.1，从而拉取带 cbridge 缺陷的 v2.4.1 源码，故必须一并锁定。
+  mmkv_win32: 2.4.0
 
 dev_dependencies:
   flutter_test:
