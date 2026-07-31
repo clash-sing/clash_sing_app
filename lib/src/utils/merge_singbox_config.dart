@@ -103,12 +103,39 @@ class MergeSingboxConfig {
     }
   }
 
-  static Future<void> _mergeInbounds(SingBox singBox) async {
-    final Inbound? inbound = singBox.inbounds.firstWhereOrNull(
-      (inbound) => inbound.type == InboundType.tun,
-    );
-    if (inbound != null && (io.Platform.isWindows || io.Platform.isLinux)) {
-      inbound.interfaceName = 'Clash-Sing-Tun';
+  /// 根据代理模式调整 inbounds。`@visibleForTesting` 便于单测。
+  @visibleForTesting
+  static List<Inbound> applyModeToInbounds(
+    List<Inbound> inbounds,
+    ProxyMode mode,
+    int port, {
+    required bool isDesktop,
+  }) {
+    final result = [...inbounds];
+    // mixed 端口统一从设置注入
+    for (final ib in result) {
+      if (ib.type == InboundType.mixed) {
+        ib.listenPort = port;
+      }
     }
+    if (mode == ProxyMode.systemProxy && isDesktop) {
+      // 系统代理模式: 移除 tun,避免 auto_route 接管全部流量使系统代理失效
+      result.removeWhere((ib) => ib.type == InboundType.tun);
+    } else {
+      final tun = result.firstWhereOrNull((ib) => ib.type == InboundType.tun);
+      if (tun != null && isDesktop) {
+        tun.interfaceName = 'Clash-Sing-Tun';
+      }
+    }
+    return result;
+  }
+
+  static Future<void> _mergeInbounds(SingBox singBox) async {
+    singBox.inbounds = applyModeToInbounds(
+      singBox.inbounds,
+      CsSettingsStorage().proxyMode,
+      CsSettingsStorage().mixedPort,
+      isDesktop: io.Platform.isWindows || io.Platform.isLinux,
+    );
   }
 }
