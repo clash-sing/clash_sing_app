@@ -129,5 +129,15 @@
   "minimizeToTraySubtitle": "關閉視窗時隱藏到系統匣,背景繼續執行",
   "trayShowWindow": "顯示主視窗",
   "trayExit": "結束",
-  "optionalInput": "（選填）"
+  "optionalInput": "（選填）",
+  "proxyMode": "代理模式",
+  "@proxyMode": {},
+  "proxyModeTun": "Tun 模式",
+  "@proxyModeTun": {},
+  "proxyModeSystemProxy": "系統代理",
+  "@proxyModeSystemProxy": {},
+  "systemProxyPort": "系統代理連接埠",
+  "@systemProxyPort": {},
+  "systemProxyModeTip": "系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。",
+  "@systemProxyModeTip": {}
 }

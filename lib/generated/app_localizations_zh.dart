@@ -376,6 +376,22 @@ class SZh extends S {
 
   @override
   String get optionalInput => '（选填）';
+
+  @override
+  String get proxyMode => '代理模式';
+
+  @override
+  String get proxyModeTun => 'Tun 模式';
+
+  @override
+  String get proxyModeSystemProxy => '系统代理';
+
+  @override
+  String get systemProxyPort => '系统代理端口';
+
+  @override
+  String get systemProxyModeTip =>
+      '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -750,4 +766,20 @@ class SZhHant extends SZh {
 
   @override
   String get optionalInput => '（選填）';
+
+  @override
+  String get proxyMode => '代理模式';
+
+  @override
+  String get proxyModeTun => 'Tun 模式';
+
+  @override
+  String get proxyModeSystemProxy => '系統代理';
+
+  @override
+  String get systemProxyPort => '系統代理連接埠';
+
+  @override
+  String get systemProxyModeTip =>
+      '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
 }
