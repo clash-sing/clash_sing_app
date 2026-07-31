@@ -166,6 +166,14 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                     groupValue: selected,
                     onChanged: (v) => setState(() => selected = v!),
                   ),
+                  // 告知用户系统代理覆盖范围小于 Tun（CLI/UWP 应用不走）。
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Text(
+                      S.of(context).systemProxyModeTip,
+                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+                    ),
+                  ),
                 ],
               ),
               actions: [

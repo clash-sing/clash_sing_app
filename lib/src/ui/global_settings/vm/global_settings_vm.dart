@@ -66,20 +66,22 @@ class GlobalSettingsVM extends _$GlobalSettingsVM {
     state = AsyncData(state.value!.copyWith(testUrl: testUrl.trim()));
   }
 
-  /// 切换代理模式: 写设置 → 重生成配置 → 若已连接则重启 sing-box 让新 inbounds 生效。
-  void updateProxyMode(ProxyMode mode) {
+  /// 切换代理模式: 写设置 → 更新 UI state → 重生成配置 → 若已连接则重启
+  /// sing-box 让新 inbounds 生效。state 在 merge 前更新以保 UI 响应；
+  /// merge / reload 串行 await，避免 reload 先于配置写完读到旧 inbounds。
+  Future<void> updateProxyMode(ProxyMode mode) async {
     CsSettingsStorage().proxyMode = mode;
-    MergeSingboxConfig.merge();
-    _maybeReload();
     state = AsyncData(state.value!.copyWith(proxyMode: mode));
+    await MergeSingboxConfig.merge();
+    await _maybeReload();
   }
 
   /// 修改 mixed 端口: 流程同模式切换。
-  void updateMixedPort(int port) {
+  Future<void> updateMixedPort(int port) async {
     CsSettingsStorage().mixedPort = port;
-    MergeSingboxConfig.merge();
-    _maybeReload();
     state = AsyncData(state.value!.copyWith(mixedPort: port));
+    await MergeSingboxConfig.merge();
+    await _maybeReload();
   }
 
   Future<void> _maybeReload() async {
