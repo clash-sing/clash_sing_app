@@ -128,5 +128,6 @@
   "minimizeToTrayTitle": "關閉時最小化到系統匣",
   "minimizeToTraySubtitle": "關閉視窗時隱藏到系統匣,背景繼續執行",
   "trayShowWindow": "顯示主視窗",
-  "trayExit": "結束"
+  "trayExit": "結束",
+  "optionalInput": "（選填）"
 }

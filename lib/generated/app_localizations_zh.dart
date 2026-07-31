@@ -373,6 +373,9 @@ class SZh extends S {
 
   @override
   String get trayExit => '退出';
+
+  @override
+  String get optionalInput => '（选填）';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -744,4 +747,7 @@ class SZhHant extends SZh {
 
   @override
   String get trayExit => '結束';
+
+  @override
+  String get optionalInput => '（選填）';
 }

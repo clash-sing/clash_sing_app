@@ -378,4 +378,7 @@ class SEn extends S {
 
   @override
   String get trayExit => 'Exit';
+
+  @override
+  String get optionalInput => '(Optional)';
 }

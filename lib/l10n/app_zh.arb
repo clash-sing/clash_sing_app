@@ -128,6 +128,6 @@
   "minimizeToTrayTitle": "关闭时最小化到托盘",
   "minimizeToTraySubtitle": "关闭窗口时隐藏到系统托盘,后台继续运行",
   "trayShowWindow": "显示主窗口",
-  "trayExit": "退出"
-
+  "trayExit": "退出",
+  "optionalInput": "（选填）"
 }
