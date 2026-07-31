@@ -129,5 +129,15 @@
   "minimizeToTraySubtitle": "关闭窗口时隐藏到系统托盘,后台继续运行",
   "trayShowWindow": "显示主窗口",
   "trayExit": "退出",
-  "optionalInput": "（选填）"
+  "optionalInput": "（选填）",
+  "proxyMode": "代理模式",
+  "@proxyMode": {},
+  "proxyModeTun": "Tun 模式",
+  "@proxyModeTun": {},
+  "proxyModeSystemProxy": "系统代理",
+  "@proxyModeSystemProxy": {},
+  "systemProxyPort": "系统代理端口",
+  "@systemProxyPort": {},
+  "systemProxyModeTip": "系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。",
+  "@systemProxyModeTip": {}
 }

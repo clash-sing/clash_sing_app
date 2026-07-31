@@ -381,4 +381,20 @@ class SEn extends S {
 
   @override
   String get optionalInput => '(Optional)';
+
+  @override
+  String get proxyMode => 'Proxy Mode';
+
+  @override
+  String get proxyModeTun => 'Tun Mode';
+
+  @override
+  String get proxyModeSystemProxy => 'System Proxy';
+
+  @override
+  String get systemProxyPort => 'System Proxy Port';
+
+  @override
+  String get systemProxyModeTip =>
+      'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
 }

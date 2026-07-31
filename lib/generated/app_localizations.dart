@@ -829,6 +829,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'（选填）'**
   String get optionalInput;
+
+  /// No description provided for @proxyMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理模式'**
+  String get proxyMode;
+
+  /// No description provided for @proxyModeTun.
+  ///
+  /// In zh, this message translates to:
+  /// **'Tun 模式'**
+  String get proxyModeTun;
+
+  /// No description provided for @proxyModeSystemProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理'**
+  String get proxyModeSystemProxy;
+
+  /// No description provided for @systemProxyPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理端口'**
+  String get systemProxyPort;
+
+  /// No description provided for @systemProxyModeTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。'**
+  String get systemProxyModeTip;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

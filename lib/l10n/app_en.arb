@@ -129,6 +129,15 @@
   "minimizeToTraySubtitle": "Hide to system tray on close; keep running in background",
   "trayShowWindow": "Show main window",
   "trayExit": "Exit",
-  "optionalInput": "(Optional)"
-
+  "optionalInput": "(Optional)",
+  "proxyMode": "Proxy Mode",
+  "@proxyMode": {},
+  "proxyModeTun": "Tun Mode",
+  "@proxyModeTun": {},
+  "proxyModeSystemProxy": "System Proxy",
+  "@proxyModeSystemProxy": {},
+  "systemProxyPort": "System Proxy Port",
+  "@systemProxyPort": {},
+  "systemProxyModeTip": "System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.",
+  "@systemProxyModeTip": {}
 }
