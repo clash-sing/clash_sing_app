@@ -46,3 +46,4 @@ app.*.map.json
 /GEMINI.md
 .gitnexus
 /.claude/settings.local.json
+/doc/
