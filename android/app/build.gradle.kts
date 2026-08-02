@@ -2,8 +2,9 @@ import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
+    id("base")
     id("com.android.application")
-    id("kotlin-android")
+//    id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -38,10 +39,6 @@ android {
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        setProperty(
-            "archivesBaseName",
-            "ClashSing-${flutter.versionName}"
-        )
     }
 
     val jksFile = file("release.keystore")
@@ -88,6 +85,11 @@ android {
         }
     }
 
+}
+
+// Gradle 9 移除了 Project 的 archivesBaseName 属性，改用 base 扩展的 archivesName 自定义 APK 输出文件名
+base {
+    archivesName = "ClashSing-${flutter.versionName}"
 }
 
 flutter {
