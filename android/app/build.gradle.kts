@@ -25,10 +25,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlin {
-        jvmToolchain(17)
-    }
-
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.cs.clash_sing_app"
@@ -72,7 +68,7 @@ android {
 
     dependencies {
         coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-        implementation("androidx.core:core-ktx:1.15.0")
+//        implementation("androidx.core:core-ktx:1.15.0")
         implementation("com.tencent:mmkv:2.4.0")
         modules {
             module("com.tencent:mmkv-static") {
@@ -86,9 +82,14 @@ android {
 
 }
 
-// Gradle 9 移除了 Project 的 archivesBaseName 属性，改用 base 扩展的 archivesName 自定义 APK 输出文件名
 base {
     archivesName = "ClashSing-${flutter.versionName}"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 flutter {
