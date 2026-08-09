@@ -374,6 +374,13 @@ class SEn extends S {
       'Hide to system tray on close; keep running in background';
 
   @override
+  String get launchAtLoginTitle => 'Launch at Startup';
+
+  @override
+  String get launchAtLoginSubtitle =>
+      'Launch this app automatically when you sign in to Windows';
+
+  @override
   String get trayShowWindow => 'Show main window';
 
   @override

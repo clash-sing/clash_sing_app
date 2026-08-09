@@ -127,6 +127,8 @@
   "desktopSection": "Desktop",
   "minimizeToTrayTitle": "Minimize to tray on close",
   "minimizeToTraySubtitle": "Hide to system tray on close; keep running in background",
+  "launchAtLoginTitle": "Launch at Startup",
+  "launchAtLoginSubtitle": "Launch this app automatically when you sign in to Windows",
   "trayShowWindow": "Show main window",
   "trayExit": "Exit",
   "optionalInput": "(Optional)",

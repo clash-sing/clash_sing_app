@@ -369,6 +369,12 @@ class SZh extends S {
   String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
 
   @override
+  String get launchAtLoginTitle => '开机自启';
+
+  @override
+  String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -757,6 +763,12 @@ class SZhHant extends SZh {
 
   @override
   String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
+
+  @override
+  String get launchAtLoginTitle => '開機自啟';
+
+  @override
+  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
 
   @override
   String get trayShowWindow => '顯示主視窗';

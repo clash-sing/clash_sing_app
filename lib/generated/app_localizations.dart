@@ -812,6 +812,18 @@ abstract class S {
   /// **'关闭窗口时隐藏到系统托盘,后台继续运行'**
   String get minimizeToTraySubtitle;
 
+  /// No description provided for @launchAtLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开机自启'**
+  String get launchAtLoginTitle;
+
+  /// No description provided for @launchAtLoginSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 Windows 时自动启动本应用'**
+  String get launchAtLoginSubtitle;
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:
