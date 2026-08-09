@@ -6,6 +6,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
@@ -153,6 +154,18 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                     setState(() {});
                   },
                 ),
+                if (io.Platform.isWindows)
+                  SwitchListTile(
+                    title: Text(S.of(context).launchAtLoginTitle),
+                    subtitle: Text(S.of(context).launchAtLoginSubtitle),
+                    value: AutoStartService.instance.isEnabled,
+                    onChanged: (value) async {
+                      await (value
+                          ? AutoStartService.instance.enable()
+                          : AutoStartService.instance.disable());
+                      setState(() {});
+                    },
+                  ),
               ],
             ),
           _buildGroup(
