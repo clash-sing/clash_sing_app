@@ -163,7 +163,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                       await (value
                           ? AutoStartService.instance.enable()
                           : AutoStartService.instance.disable());
-                      setState(() {});
+                      if (mounted) setState(() {});
                     },
                   ),
               ],

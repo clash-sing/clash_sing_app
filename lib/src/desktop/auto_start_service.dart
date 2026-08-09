@@ -78,7 +78,7 @@ class AutoStartService {
 /// `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` 下的 `ClashSing` 值。
 ///
 /// FFI 写法对照 `flutter_sing_box/lib/src/windows/system_proxy_service.dart`
-/// 已验证用法；签名以 `win32` 6.3.0 为准。
+/// 已验证用法；签名以 `win32` 6.x 为准。
 class _WindowsAutoStartApplier implements AutoStartApplier {
   static const _runKey =
       'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run';
@@ -100,8 +100,8 @@ class _WindowsAutoStartApplier implements AutoStartApplier {
         final lenPtr = arena<Uint32>()..value = 0;
         // 先以 lpData=null 询问，返回码判存在性：
         // ERROR_SUCCESS=存在；ERROR_FILE_NOT_FOUND(2) 等其它均视为不存在。
-        // 注：win32 6.4.0 起包装器内部已固定 lpReserved=nullptr，签名由 6 参
-        // 变为 5 参（hKey, lpValueName, lpType, lpData, lpcbData）。
+        // 注：win32 包装器内部已固定 lpReserved=nullptr，故公开签名为
+        // 5 参（hKey, lpValueName, lpType, lpData, lpcbData）。
         final ret = RegQueryValueEx(hKey, name, typePtr, nullptr, lenPtr);
         return ret == ERROR_SUCCESS;
       } finally {
