@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:flutter/material.dart'; // Flutter 3.44+ 已不再导出 MenuItem,无需 hide
+import 'package:material_ui/material_ui.dart'; // Flutter 3.44+ 已不再导出 MenuItem,无需 hide
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../widgets/responsive_layout.dart';
 import 'mobile/subscription_page_mobile.dart';

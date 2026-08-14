@@ -12,7 +12,7 @@ import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';

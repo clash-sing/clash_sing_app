@@ -5,7 +5,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -94,7 +94,7 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
       darkTheme: darkTheme,
       themeMode: ref.watch(themeProvider),
       locale: ref.watch(localeProvider),
-      localizationsDelegates: S.localizationsDelegates,
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
       routerConfig: AppRouter().router,
       builder: (context, child) {
