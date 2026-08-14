@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../vm/add_rule_vm.dart';

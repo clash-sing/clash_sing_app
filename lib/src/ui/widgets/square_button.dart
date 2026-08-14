@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SquareButton extends StatelessWidget {
   const SquareButton({super.key, required this.icon, this.onPressed});

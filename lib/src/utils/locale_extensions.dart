@@ -1,5 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension LocaleExtensions on Locale {
   String getLanguageLabel(BuildContext context) {

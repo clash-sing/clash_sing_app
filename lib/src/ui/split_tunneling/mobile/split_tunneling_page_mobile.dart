@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
