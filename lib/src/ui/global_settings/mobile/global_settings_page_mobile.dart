@@ -151,30 +151,31 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
           builder: (ctx) => StatefulBuilder(
             builder: (ctx, setState) => AlertDialog(
               title: Text(S.of(context).proxyMode),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<ProxyMode>(
-                    title: Text(S.of(context).proxyModeTun),
-                    value: ProxyMode.tun,
-                    groupValue: selected,
-                    onChanged: (v) => setState(() => selected = v!),
-                  ),
-                  RadioListTile<ProxyMode>(
-                    title: Text(S.of(context).proxyModeSystemProxy),
-                    value: ProxyMode.systemProxy,
-                    groupValue: selected,
-                    onChanged: (v) => setState(() => selected = v!),
-                  ),
-                  // 告知用户系统代理覆盖范围小于 Tun（CLI/UWP 应用不走）。
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(
-                      S.of(context).systemProxyModeTip,
-                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+              // RadioGroup 统一管理单选值，RadioListTile 从祖先继承选中态与回调。
+              content: RadioGroup<ProxyMode>(
+                groupValue: selected,
+                onChanged: (v) => setState(() => selected = v!),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<ProxyMode>(
+                      title: Text(S.of(context).proxyModeTun),
+                      value: ProxyMode.tun,
                     ),
-                  ),
-                ],
+                    RadioListTile<ProxyMode>(
+                      title: Text(S.of(context).proxyModeSystemProxy),
+                      value: ProxyMode.systemProxy,
+                    ),
+                    // 告知用户系统代理覆盖范围小于 Tun（CLI/UWP 应用不走）。
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: Text(
+                        S.of(context).systemProxyModeTip,
+                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
