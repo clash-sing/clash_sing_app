@@ -76,6 +76,33 @@ Filename: "{sys}\sc.exe"; Parameters: "stop clash_sing_service";   Flags: runhid
 Filename: "{sys}\sc.exe"; Parameters: "delete clash_sing_service"; Flags: runhidden; RunOnceId: "DeleteSvc"
 
 [Code]
+
+// 安装前关闭正在运行的应用:先温和请求,再强制结束。
+// 应用开启「最小化到托盘」时会把安装器发出的 WM_CLOSE 拦截为隐藏窗口而非退出,
+// Inno 的 Restart Manager 同样关不掉它,必须强制结束才能释放被占用的安装文件。
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  Exec(ExpandConstant('{cmd}'), '/C taskkill /IM "{#MyAppExeName}"', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // 等待应用自行退出(含托盘图标清理)
+  Sleep(2000);
+  Exec(ExpandConstant('{cmd}'), '/C taskkill /F /IM "{#MyAppExeName}"', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// 卸载前强制结束正在运行的应用(含托盘隐藏状态),避免文件被占用导致卸载失败
+function InitializeUninstall: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/C taskkill /F /IM "{#MyAppExeName}"', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := True;
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing。
 // 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
 // 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
