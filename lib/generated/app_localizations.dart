@@ -812,6 +812,24 @@ abstract class S {
   /// **'关闭窗口时隐藏到系统托盘,后台继续运行'**
   String get minimizeToTraySubtitle;
 
+  /// No description provided for @allowInsecureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许不安全连接'**
+  String get allowInsecureTitle;
+
+  /// No description provided for @allowInsecureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险'**
+  String get allowInsecureSubtitle;
+
+  /// No description provided for @errCertVerifyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{host} 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」'**
+  String errCertVerifyFailed(String host);
+
   /// No description provided for @launchAtLoginTitle.
   ///
   /// In zh, this message translates to:

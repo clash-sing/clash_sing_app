@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -101,7 +103,10 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
       }
     } catch (e) {
       state = state.whenData((state) => state.copyWith(syncStatus: SyncStatus.error));
-      SnackBarUtil.showError(e.toString());
+      // DioException 统一翻译为用户可读提示(如证书校验失败)
+      SnackBarUtil.showError(
+        e is DioException ? translateSubscriptionError(e) : e.toString(),
+      );
     }
   }
 }
