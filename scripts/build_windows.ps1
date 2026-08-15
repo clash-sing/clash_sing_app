@@ -68,9 +68,17 @@ if (-not (Test-Path "$releaseDir\clash_sing_app.exe")) {
 
 # 2. Inno Setup 编译安装包
 Write-Host '== Inno Setup 编译安装包 ==' -ForegroundColor Cyan
+# 从 pubspec.yaml 解析版本号（剥离 +build 后缀），经 ISCC /D 注入 setup.iss，
+# 统一版本号来源，避免 setup.iss 与 pubspec.yaml 双写漂移。
+if (-not (Test-Path 'pubspec.yaml')) { throw '未找到 pubspec.yaml' }
+if ((Get-Content 'pubspec.yaml' -Raw) -notmatch '(?m)^version:\s*([^\s#]+)') {
+  throw '未能从 pubspec.yaml 解析 version 字段'
+}
+$appVersion = ($Matches[1] -split '\+')[0]
 $iscc = Find-ISCC
 Write-Host ("  ISCC:  {0}" -f $iscc)
-& $iscc $issFile
+Write-Host ("  版本:  {0}" -f $appVersion)
+& $iscc "/DMyAppVersion=$appVersion" $issFile
 if ($LASTEXITCODE -ne 0) { throw "ISCC 编译失败 (exit code $LASTEXITCODE)" }
 
 # 3. 报告产物
