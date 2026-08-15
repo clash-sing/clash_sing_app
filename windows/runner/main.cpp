@@ -11,13 +11,57 @@ namespace {
 // 多用户/远程桌面会话互不干扰。
 constexpr wchar_t kSingleInstanceMutex[] = L"clash_sing_app.single_instance";
 
-// 主窗口类名,需与下方 window.Create() 的第一参数保持一致,
-// 第二实例据此通过 FindWindowW 定位已有窗口。
-constexpr wchar_t kMainWindowClass[] = L"clash_sing_app";
+// 判断窗口是否属于本应用的另一实例:窗口所属进程的可执行文件路径与
+// 当前进程一致。不依赖窗口类名(Flutter 模板给所有应用注册同一个类名)
+// 或标题(可能被 window_manager 动态修改),避免误唤醒其他应用。
+bool IsOwnedBySameExe(HWND hwnd) {
+  DWORD pid = 0;
+  ::GetWindowThreadProcessId(hwnd, &pid);
+  wchar_t window_exe[MAX_PATH] = {0};
+  HANDLE process =
+      ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process == nullptr) {
+    return false;
+  }
+  DWORD size = MAX_PATH;
+  BOOL ok = ::QueryFullProcessImageNameW(process, 0, window_exe, &size);
+  ::CloseHandle(process);
+  if (!ok) {
+    return false;
+  }
+  wchar_t self_exe[MAX_PATH] = {0};
+  ::GetModuleFileNameW(nullptr, self_exe, MAX_PATH);
+  return ::CompareStringOrdinal(window_exe, -1, self_exe, -1, TRUE) ==
+         CSTR_EQUAL;
+}
+
+struct FindMainWindowContext {
+  HWND visible = nullptr;
+  HWND hidden = nullptr;
+};
+
+// 枚举回调:记录属于本应用的窗口,优先可见窗口(主窗口隐藏到托盘时
+// 会落入 hidden 兜底)。
+BOOL CALLBACK FindMainWindowProc(HWND hwnd, LPARAM lparam) {
+  auto* ctx = reinterpret_cast<FindMainWindowContext*>(lparam);
+  if (!IsOwnedBySameExe(hwnd)) {
+    return TRUE;
+  }
+  if (::IsWindowVisible(hwnd)) {
+    ctx->visible = hwnd;
+    return FALSE;
+  }
+  if (ctx->hidden == nullptr) {
+    ctx->hidden = hwnd;
+  }
+  return TRUE;
+}
 
 // 唤醒已有实例的主窗口:恢复最小化/托盘隐藏状态并拉到前台。
 void ActivateExistingWindow() {
-  HWND existing = ::FindWindowW(kMainWindowClass, nullptr);
+  FindMainWindowContext ctx;
+  ::EnumWindows(FindMainWindowProc, reinterpret_cast<LPARAM>(&ctx));
+  HWND existing = ctx.visible != nullptr ? ctx.visible : ctx.hidden;
   if (existing == nullptr) {
     return;
   }
