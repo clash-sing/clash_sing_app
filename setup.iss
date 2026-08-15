@@ -8,7 +8,12 @@
 ; ============================================================================
 
 #define MyAppName      "Clash Sing"
-#define MyAppVersion   "1.3.10"   ; 与 pubspec.yaml 的 version 保持同步
+; 版本号由 build_windows.ps1 从 pubspec.yaml 读取后经 ISCC /D 注入；
+; #ifndef 兜底：手动 ISCC 编译 setup.iss 时仍可编译，但产物版本可能与 App 不一致，
+; 正式打包务必走 .\scripts\build_windows.ps1。
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
+#endif
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing"
 #define MyAppExeName   "clash_sing_app.exe"
@@ -38,7 +43,8 @@ SetupIconFile=windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+; dynamic：跟随 Windows 深浅色设置自动切换向导外观（Inno Setup 6.6.0+）
+WizardStyle=modern dynamic
 
 [Languages]
 ; 向导使用官方简体中文语言文件：Inno Setup 7.0.2 起官方自带 ChineseSimplified.isl
