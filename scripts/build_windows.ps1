@@ -69,6 +69,7 @@ if (-not (Test-Path "$releaseDir\clash_sing_app.exe")) {
 # 2. Inno Setup 编译安装包
 Write-Host '== Inno Setup 编译安装包 ==' -ForegroundColor Cyan
 $iscc = Find-ISCC
+Write-Host ("  ISCC:  {0}" -f $iscc)
 & $iscc $issFile
 if ($LASTEXITCODE -ne 0) { throw "ISCC 编译失败 (exit code $LASTEXITCODE)" }
 

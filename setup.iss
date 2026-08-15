@@ -1,5 +1,5 @@
 ; ============================================================================
-;  Clash Sing — Windows 安装脚本 (Inno Setup 6.4+)
+;  Clash Sing — Windows 安装脚本 (Inno Setup 6.3+)
 ;
 ;  前置：flutter build windows --release（产物在 build\windows\x64\runner\Release）
 ;  编译：ISCC setup.iss  →  产物 build\installer\ClashSing-Setup-<ver>.exe
@@ -8,7 +8,7 @@
 ; ============================================================================
 
 #define MyAppName      "Clash Sing"
-#define MyAppVersion   "1.3.9"   ; 与 pubspec.yaml 的 version 保持同步
+#define MyAppVersion   "1.3.10"   ; 与 pubspec.yaml 的 version 保持同步
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing"
 #define MyAppExeName   "clash_sing_app.exe"
@@ -41,13 +41,10 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Languages]
-; Inno Setup 的英文默认语言是根目录的 Default.isl（Languages\ 子目录放其他语言）。
-; 官方安装包不含中文 .isl（中文为社区维护的 Unofficial 语言），故默认英文向导。
-; App 本身是中文，向导语言影响很小。
-; 若要中文向导：从 https://github.com/jrsoftware/issrc 的 Files/Languages/Unofficial/
-; 下载 ChineseSimplified.isl 放到 installer\languages\，并改用
-; MessagesFile: "compiler:Default.isl; installer\languages\ChineseSimplified.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+; 向导使用官方简体中文语言文件：Inno Setup 7.0.2 起官方自带 ChineseSimplified.isl
+; （位于编译器 Languages\ 目录；此前中文为社区维护的 Unofficial 语言，需自行下载）。
+; App 本身是中文，向导语言与其保持一致；单一语言不会弹出语言选择框。
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
 ; 主程序及其依赖。
