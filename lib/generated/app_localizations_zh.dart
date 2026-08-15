@@ -369,6 +369,18 @@ class SZh extends S {
   String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
 
   @override
+  String get allowInsecureTitle => '允许不安全连接';
+
+  @override
+  String get allowInsecureSubtitle =>
+      '下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return '$host 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」';
+  }
+
+  @override
   String get launchAtLoginTitle => '开机自启';
 
   @override
@@ -763,6 +775,18 @@ class SZhHant extends SZh {
 
   @override
   String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
+
+  @override
+  String get allowInsecureTitle => '允許不安全連線';
+
+  @override
+  String get allowInsecureSubtitle =>
+      '下載訂閱時跳過 HTTPS 憑證校驗。僅當訂閱站點憑證異常時臨時開啟,存在被竊聽風險';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return '$host 的憑證校驗失敗:站點憑證鏈可能不完整或不受信任。若確認可信,可在 設定 → 進階配置 中開啟「允許不安全連線」';
+  }
 
   @override
   String get launchAtLoginTitle => '開機自啟';

@@ -30,6 +30,9 @@ void main() async {
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
   await FlutterSingBox().init();
+  // 将「允许不安全连接」设置同步给网络层(设置页切换时会再次同步,
+  // badCertificateCallback 每次握手时读取,两处写入均即时生效)
+  DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
   runApp(const ProviderScope(child: MyApp()));
 }
 

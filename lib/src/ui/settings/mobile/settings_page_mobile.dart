@@ -184,6 +184,17 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                   context.push(AppRouter.globalSettings);
                 },
               ),
+              SwitchListTile(
+                title: Text(S.of(context).allowInsecureTitle),
+                subtitle: Text(S.of(context).allowInsecureSubtitle),
+                value: SettingsStorage().allowInsecureConnections,
+                onChanged: (value) {
+                  SettingsStorage().allowInsecureConnections = value;
+                  // 同步到网络层:badCertificateCallback 每次握手时读取,即时生效
+                  DioClient().allowBadCertificates = value;
+                  setState(() {});
+                },
+              ),
             ],
           ),
 

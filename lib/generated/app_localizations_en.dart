@@ -374,6 +374,18 @@ class SEn extends S {
       'Hide to system tray on close; keep running in background';
 
   @override
+  String get allowInsecureTitle => 'Allow insecure connections';
+
+  @override
+  String get allowInsecureSubtitle =>
+      'Skip HTTPS certificate validation when downloading subscriptions. Enable only temporarily for sites with certificate issues; traffic could be intercepted';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.';
+  }
+
+  @override
   String get launchAtLoginTitle => 'Launch at Startup';
 
   @override

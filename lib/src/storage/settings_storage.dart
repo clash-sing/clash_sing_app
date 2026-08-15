@@ -89,6 +89,14 @@ class SettingsStorage {
       storage.getBool(_Keys.minimizeToTray, defaultValue: true);
   set minimizeToTray(bool value) =>
       storage.setBool(_Keys.minimizeToTray, value);
+
+  /// 下载订阅时是否跳过 HTTPS 证书校验(默认关闭)。
+  /// 用于兜底订阅站点证书链不完整等场景,开启后流量可被窃听,
+  /// 仅建议用户在确认站点可信时临时开启。
+  bool get allowInsecureConnections =>
+      storage.getBool(_Keys.allowInsecureConnections);
+  set allowInsecureConnections(bool value) =>
+      storage.setBool(_Keys.allowInsecureConnections, value);
 }
 
 class _Keys {
@@ -99,4 +107,5 @@ class _Keys {
   static const String testUrl = 'test_url';
   static const String proxiesViewMode = 'proxies_view_mode';
   static const String minimizeToTray = 'minimize_to_tray';
+  static const String allowInsecureConnections = 'allow_insecure_connections';
 }
