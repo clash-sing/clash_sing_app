@@ -17,6 +17,22 @@ class LogPageMobile extends ConsumerStatefulWidget {
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   @override
+  void initState() {
+    super.initState();
+    // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
+    // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
+    // 故延迟到第一帧渲染完成后再开始监听
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(stateWrapperVMProvider).state == ProxyState.started) {
+        if (!ref.read(logVMProvider).isListening) {
+          ref.read(logVMProvider.notifier).beginListening();
+        }
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final logState = ref.watch(logVMProvider);
     final appColors = Theme.of(context).extension<AppColors>()!;
@@ -28,22 +44,18 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
             IconButton(
               icon: const Icon(Icons.clear_all),
               onPressed: () {
-                setState(() {
-                  ref.read(logVMProvider.notifier).clearLogs();
-                });
+                ref.read(logVMProvider.notifier).clearLogs();
               },
             ),
           if (ref.watch(stateWrapperVMProvider).state == ProxyState.started)
             IconButton(
               icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
               onPressed: () {
-                setState(() {
-                  if (logState.isListening) {
-                    ref.read(logVMProvider.notifier).pauseListening();
-                  } else {
-                    ref.read(logVMProvider.notifier).beginListening();
-                  }
-                });
+                if (logState.isListening) {
+                  ref.read(logVMProvider.notifier).pauseListening();
+                } else {
+                  ref.read(logVMProvider.notifier).beginListening();
+                }
               },
             ),
           IconButton(
@@ -135,5 +147,4 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       ),
     );
   }
-
 }
