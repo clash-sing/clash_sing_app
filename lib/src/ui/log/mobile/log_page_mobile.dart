@@ -6,7 +6,6 @@ import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:go_router/go_router.dart';
 
 class LogPageMobile extends ConsumerStatefulWidget {
   const LogPageMobile({super.key});
@@ -92,14 +91,18 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       items: logState.levelFilters.keys.map((logLevel) {
         return PopupMenuItem<void>(
           onTap: null,
-          child: StatefulBuilder(
-            builder: (context, setState) {
+          child: Consumer(
+            // 菜单内容位于 overlay 路由中,不会随页面重建;
+            // 需自订阅 provider 才能在不关闭菜单的情况下即时刷新复选框
+            builder: (context, ref, _) {
+              final bool? checked =
+                  ref.watch(logVMProvider.select((state) => state.levelFilters[logLevel]));
               return CheckboxListTile(
-                value: logState.levelFilters[logLevel],
+                value: checked,
                 title: Text(' ${logLevel.name}'),
+                // 切换后不关闭菜单,过滤立即生效;点击菜单外部即可关闭
                 onChanged: (bool? newValue) {
                   ref.read(logVMProvider.notifier).onFilterChanged(logLevel, newValue!);
-                  context.pop();
                 },
               );
             },
