@@ -13,7 +13,8 @@ Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/
 flutter pub get
 
 # 代码生成（修改了 freezed/riverpod_annotation 注解后必须执行）
-dart run build_runner build --delete-conflicting-outputs
+# 注：新版 build_runner 默认删除冲突输出，旧参数 --delete-conflicting-outputs 已被移除，传入会警告并忽略
+dart run build_runner build
 
 # 运行（Android）
 flutter run
