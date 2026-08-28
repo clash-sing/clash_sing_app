@@ -656,10 +656,10 @@ packages:
     dependency: "direct main"
     description:
       name: mmkv
-      sha256: "42fb1a6be1b00051612b4060e343eb28ade355ef6b845b07351696b2c6d2b256"
+      sha256: "35ac6a8a82c478ad27da0a80f1a13b4294a43d44190e07cd90cfae5701da8cce"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.0"
+    version: "2.4.2"
   mmkv_android:
     dependency: transitive
     description:
@@ -701,13 +701,13 @@ packages:
     source: hosted
     version: "2.4.0"
   mmkv_win32:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       name: mmkv_win32
-      sha256: "34b8b8a4596a23bc375f4ea811fc7d81674a15a4961d58dd9b126b50168d41a8"
+      sha256: "544f708d6e8821eb4ba10c07a23a049d7d6155eb81f89edfedbda1b0f4647447"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.0"
+    version: "2.4.2"
   mobile_scanner:
     dependency: "direct main"
     description:
