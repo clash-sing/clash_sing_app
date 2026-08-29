@@ -416,4 +416,16 @@ class SEn extends S {
   @override
   String get systemProxyModeTip =>
       'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
+
+  @override
+  String get sortBy => 'Sort';
+
+  @override
+  String get sortDefault => 'Default';
+
+  @override
+  String get sortByName => 'Name';
+
+  @override
+  String get sortByDelay => 'Latency';
 }

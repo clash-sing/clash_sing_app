@@ -1,6 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
+import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,6 +59,29 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
                     .read(proxiesPageViewModelProvider.notifier)
                     .testGroup(groupTag: state.groups[index].tag);
               },
+            ),
+            PopupMenuButton<ProxiesSortMode>(
+              icon: Icon(Symbols.sort),
+              tooltip: S.of(context).sortBy,
+              initialValue: SettingsStorage().proxiesSortMode,
+              onSelected: (mode) {
+                SettingsStorage().proxiesSortMode = mode;
+                setState(() {}); // 更新列表排序
+              },
+              itemBuilder: (context) => [
+                CheckedPopupMenuItem(
+                  value: ProxiesSortMode.def,
+                  child: Text(S.of(context).sortDefault),
+                ),
+                CheckedPopupMenuItem(
+                  value: ProxiesSortMode.name,
+                  child: Text(S.of(context).sortByName),
+                ),
+                CheckedPopupMenuItem(
+                  value: ProxiesSortMode.delay,
+                  child: Text(S.of(context).sortByDelay),
+                ),
+              ],
             ),
           ],
           bottom: controller == null
@@ -151,8 +176,11 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
     );
   }
 
-  /// 分组内节点列表，按视图模式显示网格或列表
+  /// 分组内节点列表，按排序规则和视图模式显示网格或列表
   Widget _buildGroupItemsView(ClientGroup group) {
+    // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
+    final sortedItems =
+        sortGroupItems(group.items, SettingsStorage().proxiesSortMode);
     if (SettingsStorage().proxiesViewMode == 0) {
       return GridView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
@@ -162,19 +190,19 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
           crossAxisSpacing: 4,
           mainAxisSpacing: 4,
         ),
-        itemCount: group.items?.length ?? 0,
+        itemCount: sortedItems.length,
         itemBuilder: (context, index) =>
-            _ProxyItem(context: context, ref: ref, group: group, item: group.items![index]),
+            _ProxyItem(context: context, ref: ref, group: group, item: sortedItems[index]),
       );
     }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      itemCount: group.items?.length ?? 0,
+      itemCount: sortedItems.length,
       itemBuilder: (context, index) => _ProxyItem(
         context: context,
         ref: ref,
         group: group,
-        item: group.items![index],
+        item: sortedItems[index],
         padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
       ),
       separatorBuilder: (context, index) => const SizedBox(height: 4),

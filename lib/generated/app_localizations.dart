@@ -889,6 +889,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。'**
   String get systemProxyModeTip;
+
+  /// No description provided for @sortBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'排序'**
+  String get sortBy;
+
+  /// No description provided for @sortDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get sortDefault;
+
+  /// No description provided for @sortByName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get sortByName;
+
+  /// No description provided for @sortByDelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'延迟'**
+  String get sortByDelay;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
