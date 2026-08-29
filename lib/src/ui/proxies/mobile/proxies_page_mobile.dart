@@ -67,20 +67,10 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
                 SettingsStorage().proxiesSortMode = mode;
                 setState(() {}); // 更新列表排序
               },
-              itemBuilder: (context) => [
-                CheckedPopupMenuItem(
-                  value: ProxiesSortMode.def,
-                  child: Text(S.of(context).sortDefault),
-                ),
-                CheckedPopupMenuItem(
-                  value: ProxiesSortMode.name,
-                  child: Text(S.of(context).sortByName),
-                ),
-                CheckedPopupMenuItem(
-                  value: ProxiesSortMode.delay,
-                  child: Text(S.of(context).sortByDelay),
-                ),
-              ],
+              itemBuilder: (context) => buildProxiesSortMenuItems(
+                context: context,
+                currentMode: SettingsStorage().proxiesSortMode,
+              ),
             ),
           ],
           bottom: controller == null
@@ -206,6 +196,52 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
       separatorBuilder: (context, index) => const SizedBox(height: 4),
     );
   }
+}
+
+/// 排序菜单项的标签文案
+String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
+  ProxiesSortMode.def => S.of(context).sortDefault,
+  ProxiesSortMode.name => S.of(context).sortByName,
+  ProxiesSortMode.delay => S.of(context).sortByDelay,
+};
+
+/// 排序菜单项行尾的提示图标
+IconData _sortHintIcon(ProxiesSortMode mode) => switch (mode) {
+  ProxiesSortMode.def => Icons.reorder,
+  ProxiesSortMode.name => Icons.sort_by_alpha,
+  ProxiesSortMode.delay => Icons.speed,
+};
+
+/// 构建排序菜单项列表：内容水平居中，[currentMode] 对应项行首显示勾选图标。
+///
+/// 不使用 [CheckedPopupMenuItem]：它的勾选图标放在 ListTile.leading 槽位，
+/// 未选中时仅透明不移除，常驻的 24x24 占位会把 child 挤向右侧导致无法居中。
+/// 这里改用 [PopupMenuItem] 自行排布：Center 在菜单项的宽松约束下撑满整行实现居中，
+/// 行首勾选图标配等宽占位（18px），保证三项文字列对齐。
+List<PopupMenuEntry<ProxiesSortMode>> buildProxiesSortMenuItems({
+  required BuildContext context,
+  required ProxiesSortMode currentMode,
+}) {
+  return [
+    for (final mode in ProxiesSortMode.values)
+      PopupMenuItem<ProxiesSortMode>(
+        key: ValueKey('sort-item-${mode.mode}'),
+        padding: EdgeInsets.zero,
+        value: mode,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (mode == currentMode) const Icon(Icons.done, size: 18) else const SizedBox(width: 18),
+              const SizedBox(width: 8),
+              Text(_sortLabel(context, mode)),
+              const SizedBox(width: 8),
+              Icon(_sortHintIcon(mode), size: 16, color: Theme.of(context).hintColor),
+            ],
+          ),
+        ),
+      ),
+  ];
 }
 
 class _ProxyItem extends StatelessWidget {
