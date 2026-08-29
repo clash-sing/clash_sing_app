@@ -7,7 +7,6 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 class ProxiesPageMobile extends ConsumerStatefulWidget {
   const ProxiesPageMobile({super.key});
@@ -38,8 +37,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
           actions: [
             IconButton(
               icon: SettingsStorage().proxiesViewMode == 0
-                  ? Icon(Symbols.grid_view)
-                  : Icon(Symbols.list),
+                  ? Icon(Icons.grid_view)
+                  : Icon(Icons.list),
               onPressed: () {
                 if (SettingsStorage().proxiesViewMode == 0) {
                   SettingsStorage().proxiesViewMode = 1;
@@ -50,7 +49,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
               },
             ),
             IconButton(
-              icon: Icon(Symbols.speed),
+              icon: Icon(Icons.speed),
               // 对当前 Tab 对应的分组测速
               onPressed: () {
                 if (controller == null) return;
@@ -61,7 +60,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
               },
             ),
             PopupMenuButton<ProxiesSortMode>(
-              icon: Icon(Symbols.sort),
+              icon: Icon(Icons.sort),
               tooltip: S.of(context).sortBy,
               initialValue: SettingsStorage().proxiesSortMode,
               onSelected: (mode) {
@@ -179,8 +178,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
   /// 分组内节点列表，按排序规则和视图模式显示网格或列表
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final sortedItems =
-        sortGroupItems(group.items, SettingsStorage().proxiesSortMode);
+    final sortedItems = sortGroupItems(group.items, SettingsStorage().proxiesSortMode);
     if (SettingsStorage().proxiesViewMode == 0) {
       return GridView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),

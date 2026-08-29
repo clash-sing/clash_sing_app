@@ -32,7 +32,6 @@ dependencies:
   json_annotation: ^4.12.0
   installed_apps: ^2.1.1
   collection: ^1.19.1
-  material_symbols_icons: ^4.2928.1
   flutter_svg: ^2.2.4
   path: ^1.9.1
   window_manager: ^0.5.2
