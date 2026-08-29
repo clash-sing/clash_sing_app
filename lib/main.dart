@@ -41,8 +41,8 @@ Future<void> _initDesktopWindow() async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
   await windowManager.ensureInitialized();
   const options = WindowOptions(
-    size: Size(500, 1000),
-    minimumSize: Size(300, 600),
+    size: Size(1024, 768),
+    minimumSize: Size(400, 600),
     titleBarStyle: TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
