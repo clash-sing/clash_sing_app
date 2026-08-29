@@ -72,7 +72,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
             ? const SizedBox.shrink()
             : TabBarView(
                 controller: controller,
-                children: [for (final group in state.groups) _buildGroupPage(group)],
+                children: [for (final group in state.groups) _buildGroupPage(state, group)],
               ),
       ),
     );
@@ -95,20 +95,30 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
   }
 
   /// 构建单个分组页：选中信息栏 + 节点列表
-  Widget _buildGroupPage(ClientGroup group) {
+  Widget _buildGroupPage(ProxiesPageState state, ClientGroup group) {
     return Column(
       children: [
-        _buildSelectedInfoView(context, group),
+        _buildSelectedInfoView(context, state, group),
         Expanded(child: _buildGroupItemsView(group)),
       ],
     );
   }
 
+  /// 递归解析选中节点：若该节点本身是分组，则继续向下取分组中选中的节点
+  ClientGroupItem? _resolveSelectedItem(ProxiesPageState state, String tag, Set<String> visited) {
+    final nestedGroup = state.groups.firstWhereOrNull((g) => g.tag == tag);
+    // 非分组 / 分组未选中 / 出现环（如 A→B→A）：返回 tag 对应的节点自身
+    if (nestedGroup == null || nestedGroup.selected.isEmpty || !visited.add(tag)) {
+      return state.groupItems.firstWhereOrNull((item) => item.tag == tag);
+    }
+    return _resolveSelectedItem(state, nestedGroup.selected, visited);
+  }
+
   /// 当前选中节点的紧凑信息栏（类型 + 名称 + 延迟）
-  Widget _buildSelectedInfoView(BuildContext context, ClientGroup group) {
+  Widget _buildSelectedInfoView(BuildContext context, ProxiesPageState state, ClientGroup group) {
     ClientGroupItem? selectedItem;
     if (group.selected.isNotEmpty) {
-      selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
+      selectedItem = _resolveSelectedItem(state, group.selected, {});
     }
     if (selectedItem == null) return const SizedBox.shrink();
     return Padding(
