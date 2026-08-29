@@ -14,325 +14,170 @@ class ProxiesPageMobile extends ConsumerStatefulWidget {
   ConsumerState<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
 }
 
-class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile> {
-  late ProxiesPageState _proxiesPageState;
-  final ScrollController _scrollController = ScrollController();
-  final Map<String, GlobalKey> _groupKeys = {};
-  final Map<String, ExpansibleController> _expansionControllers = {};
+class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
+    with TickerProviderStateMixin {
+  TabController? _tabController;
+
+  @override
+  void dispose() {
+    _tabController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    _proxiesPageState = ref.watch(proxiesPageViewModelProvider);
-    // 预先为所有组创建 GlobalKey，避免未构建的组无 key 可用
-    for (final group in _proxiesPageState.groups) {
-      _groupKeys.putIfAbsent(group.tag, () => GlobalKey());
-      _expansionControllers.putIfAbsent(group.tag, () => ExpansibleController());
-    }
+    final state = ref.watch(proxiesPageViewModelProvider);
+    _syncTabController(state.groups.length);
+    final controller = _tabController;
     return SafeArea(
       child: Scaffold(
-        body: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            // 顶部 AppBar（固定）
-            SliverAppBar(
-              // pinned: true, // 关键：滚动时固定在顶部
-              floating: true,
-              title: Text(S.of(context).proxyManagement),
-              actions: [
-                IconButton(
-                  icon: SettingsStorage().proxiesViewMode == 0
-                      ? Icon(Symbols.grid_view)
-                      : Icon(Symbols.list),
-                  onPressed: () {
-                    if (SettingsStorage().proxiesViewMode == 0) {
-                      SettingsStorage().proxiesViewMode = 1;
-                    } else {
-                      SettingsStorage().proxiesViewMode = 0;
-                    }
-                    setState(() {}); // 更新 UI
-                  },
-                ),
-                IconButton(
-                  icon: Icon(Symbols.speed),
-                  onPressed: () {
-                    ref.read(proxiesPageViewModelProvider.notifier).testGroup();
-                  },
-                ),
-              ],
+        appBar: AppBar(
+          title: Text(S.of(context).proxyManagement),
+          actions: [
+            IconButton(
+              icon: SettingsStorage().proxiesViewMode == 0
+                  ? Icon(Symbols.grid_view)
+                  : Icon(Symbols.list),
+              onPressed: () {
+                if (SettingsStorage().proxiesViewMode == 0) {
+                  SettingsStorage().proxiesViewMode = 1;
+                } else {
+                  SettingsStorage().proxiesViewMode = 0;
+                }
+                setState(() {}); // 更新 UI
+              },
             ),
-            SliverToBoxAdapter(
-              child: _buildGoupControlView(context),
-            ), // AppBar 和 StickyHeader 之间的间距
-            // 固定在 AppBar 下方的视图
-            SliverPersistentHeader(
-              pinned: true, // 关键：滚动时固定
-              delegate: _StickyHeaderDelegate(
-                minHeight: 71,
-                maxHeight: 71,
-                child: _buildTopGroupView(),
-              ),
-            ),
-
-            // 可滚动的内容列表
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _buildListItemView(index),
-                childCount: _proxiesPageState.groups.length,
-              ),
+            IconButton(
+              icon: Icon(Symbols.speed),
+              // 对当前 Tab 对应的分组测速
+              onPressed: () {
+                if (controller == null) return;
+                final index = controller.index < state.groups.length ? controller.index : 0;
+                ref
+                    .read(proxiesPageViewModelProvider.notifier)
+                    .testGroup(groupTag: state.groups[index].tag);
+              },
             ),
           ],
+          bottom: controller == null
+              ? null
+              : TabBar(
+                  controller: controller,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [for (final group in state.groups) Tab(text: group.tag)],
+                ),
         ),
+        body: controller == null
+            ? const SizedBox.shrink()
+            : TabBarView(
+                controller: controller,
+                children: [for (final group in state.groups) _buildGroupPage(group)],
+              ),
       ),
     );
   }
 
-  /// 构建代理组列表项
-  Widget _buildListItemView(int index) {
-    final group = _proxiesPageState.groups[index];
-    ClientGroupItem? selectedItem;
-    if (group.selected.isNotEmpty) {
-      selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
+  /// 分组数量随订阅动态变化，DefaultTabController 无法处理 length 变化，手动同步
+  void _syncTabController(int length) {
+    if (length <= 0) {
+      _tabController?.dispose();
+      _tabController = null;
+      return;
     }
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-      child: ExpansionTile(
-        key: _groupKeys[group.tag],
-        controller: _expansionControllers[group.tag],
-        initiallyExpanded: group.isExpand,
-        backgroundColor: Theme.of(context).splashColor.withAlpha(32),
-        collapsedBackgroundColor: Theme.of(context).splashColor.withAlpha(32),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onExpansionChanged: (value) => ref
-            .read(proxiesPageViewModelProvider.notifier)
-            .setGroupExpand(groupTag: group.tag, isExpanded: value),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).splashColor,
-                borderRadius: BorderRadius.circular(4.0),
-              ),
-              child: Text(group.type.toUpperCase(), style: Theme.of(context).textTheme.bodySmall),
-            ),
-            const SizedBox(width: 4),
-            Flexible(child: Text(group.tag, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            const SizedBox(width: 4),
-            Text('(${group.items?.length ?? 0})'),
-          ],
-        ),
-        subtitle: selectedItem == null
-            ? null
-            : Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).splashColor,
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
-                    child: Text(
-                      selectedItem.type.toUpperCase(),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).splashColor,
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
-                    child: Center(
-                      child: Text(
-                        selectedItem.urlTestTime == 0 ? ' -- ' : '${selectedItem.urlTestDelay}ms',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: Divider(
-              height: 1,
-              color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
-              thickness: 1,
-              indent: 8,
-              endIndent: 8,
-            ),
-          ),
-          SettingsStorage().proxiesViewMode == 0
-              ? GridView.builder(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.symmetric(horizontal: 8.0),
-                  physics: NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 315,
-                    childAspectRatio: 4,
-                    crossAxisSpacing: 4,
-                    mainAxisSpacing: 4,
-                  ),
-                  itemCount: group.items?.length ?? 0,
-                  itemBuilder: (context, index) => _ProxyItem(
-                    context: context,
-                    ref: ref,
-                    group: group,
-                    item: group.items![index],
-                  ),
-                )
-              : ListView.separated(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.symmetric(horizontal: 8.0),
-                  physics: NeverScrollableScrollPhysics(),
-                  itemCount: group.items?.length ?? 0,
-                  itemBuilder: (context, index) => _ProxyItem(
-                    context: context,
-                    ref: ref,
-                    group: group,
-                    item: group.items![index],
-                    padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
-                  ),
-                  separatorBuilder: (context, index) => const SizedBox(height: 4),
-                ),
-        ],
-      ),
-    );
+    if (_tabController?.length == length) return;
+    // 重建时尽量保留当前停留在的 Tab
+    final preservedIndex = _tabController == null
+        ? 0
+        : _tabController!.index.clamp(0, length - 1);
+    _tabController?.dispose();
+    _tabController = TabController(length: length, vsync: this, initialIndex: preservedIndex);
   }
 
-  Widget _buildGoupControlView(BuildContext context) {
+  /// 构建单个分组页：选中信息栏 + 节点列表
+  Widget _buildGroupPage(ClientGroup group) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
-                      ),
-                      onPressed: () {
-                        for (final entry in _expansionControllers.entries) {
-                          entry.value.expand();
-                        }
-                      },
-                      icon: Icon(Symbols.expand_content),
-                      label: Text(
-                        S.of(context).expandAll,
-                        style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
-                      ),
-                    ),
-                    SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0),
-                      ),
-                      onPressed: () {
-                        for (final entry in _expansionControllers.entries) {
-                          entry.value.collapse();
-                        }
-                      },
-                      icon: Icon(Symbols.collapse_content),
-                      label: Text(
-                        S.of(context).collapseAll,
-                        style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildSelectedInfoView(context, group),
+        Expanded(child: _buildGroupItemsView(group)),
       ],
     );
   }
 
-  Future<void> _scrollToGroup(String tag) async {
-    final key = _groupKeys[tag];
-    if (key?.currentContext != null) {
-      Scrollable.ensureVisible(
-        key!.currentContext!,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-      return;
+  /// 当前选中节点的紧凑信息栏（类型 + 名称 + 延迟）
+  Widget _buildSelectedInfoView(BuildContext context, ClientGroup group) {
+    ClientGroupItem? selectedItem;
+    if (group.selected.isNotEmpty) {
+      selectedItem = group.items?.firstWhereOrNull((item) => item.tag == group.selected);
     }
-
-    // 收起所有已构建的分组，减小内容高度使目标分组进入视口
-    for (final entry in _expansionControllers.entries) {
-      final groupKey = _groupKeys[entry.key];
-      if (groupKey?.currentContext != null) {
-        entry.value.collapse();
-      }
-    }
-
-    // 等待收起动画完成后再精确定位
-    // 第一次等收起的布局生效
-    await WidgetsBinding.instance.endOfFrame;
-    // 第二次等 SliverChildBuilderDelegate 根据新的内容高度构建目标分组
-    await WidgetsBinding.instance.endOfFrame;
-    if (key?.currentContext != null) {
-      Scrollable.ensureVisible(
-        key!.currentContext!,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    }
-  }
-
-  Widget _buildTopGroupView() {
-    final groups = _proxiesPageState.groups;
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    if (selectedItem == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+      child: Row(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: groups
-                  .map(
-                    (e) => Container(
-                      margin: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                      child: Material(
-                        shape: CircleBorder(),
-                        clipBehavior: Clip.antiAlias, // 关键：让水波纹不超出圆形
-                        color: Theme.of(context).splashColor,
-                        child: InkWell(
-                          onTap: () => _scrollToGroup(e.tag),
-                          borderRadius: BorderRadius.circular(50),
-                          child: CircleAvatar(
-                            radius: 25,
-                            backgroundColor: Colors.transparent,
-
-                            child: Text(
-                              e.tag.substring(0, 2),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).splashColor,
+              borderRadius: BorderRadius.circular(4.0),
+            ),
+            child: Text(
+              selectedItem.type.toUpperCase(),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          Divider(height: 1),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).splashColor,
+              borderRadius: BorderRadius.circular(4.0),
+            ),
+            child: Text(
+              selectedItem.urlTestTime == 0 ? ' -- ' : '${selectedItem.urlTestDelay}ms',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  /// 分组内节点列表，按视图模式显示网格或列表
+  Widget _buildGroupItemsView(ClientGroup group) {
+    if (SettingsStorage().proxiesViewMode == 0) {
+      return GridView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 315,
+          childAspectRatio: 4,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        itemCount: group.items?.length ?? 0,
+        itemBuilder: (context, index) => _ProxyItem(
+          context: context,
+          ref: ref,
+          group: group,
+          item: group.items![index],
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      itemCount: group.items?.length ?? 0,
+      itemBuilder: (context, index) => _ProxyItem(
+        context: context,
+        ref: ref,
+        group: group,
+        item: group.items![index],
+        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
+      ),
+      separatorBuilder: (context, index) => const SizedBox(height: 4),
     );
   }
 }
@@ -394,31 +239,5 @@ class _ProxyItem extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final double minHeight;
-  final double maxHeight;
-  final Widget child;
-
-  _StickyHeaderDelegate({required this.minHeight, required this.maxHeight, required this.child});
-
-  @override
-  double get minExtent => minHeight;
-
-  @override
-  double get maxExtent => maxHeight;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SizedBox.expand(child: child);
-  }
-
-  @override
-  bool shouldRebuild(_StickyHeaderDelegate oldDelegate) {
-    return maxHeight != oldDelegate.maxHeight ||
-        minHeight != oldDelegate.minHeight ||
-        child != oldDelegate.child;
   }
 }
