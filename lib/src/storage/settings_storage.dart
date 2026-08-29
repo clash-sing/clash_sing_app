@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -84,6 +85,13 @@ class SettingsStorage {
     storage.setInt(_Keys.proxiesViewMode, viewMode);
   }
 
+  /// 代理分组内节点的排序方式,默认保持订阅配置的原始顺序
+  ProxiesSortMode get proxiesSortMode =>
+      ProxiesSortMode.fromString(storage.getString(_Keys.proxiesSortMode));
+  set proxiesSortMode(ProxiesSortMode sortMode) {
+    storage.setString(_Keys.proxiesSortMode, sortMode.mode);
+  }
+
   /// 关闭窗口时是否最小化到系统托盘(默认开启)。仅桌面端生效。
   bool get minimizeToTray =>
       storage.getBool(_Keys.minimizeToTray, defaultValue: true);
@@ -106,6 +114,7 @@ class _Keys {
   static const String userAgent = 'user_agent';
   static const String testUrl = 'test_url';
   static const String proxiesViewMode = 'proxies_view_mode';
+  static const String proxiesSortMode = 'proxies_sort_mode';
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
 }

@@ -410,6 +410,18 @@ class SZh extends S {
   @override
   String get systemProxyModeTip =>
       '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
+
+  @override
+  String get sortBy => '排序';
+
+  @override
+  String get sortDefault => '默认';
+
+  @override
+  String get sortByName => '名称';
+
+  @override
+  String get sortByDelay => '延迟';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -818,4 +830,16 @@ class SZhHant extends SZh {
   @override
   String get systemProxyModeTip =>
       '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
+
+  @override
+  String get sortBy => '排序';
+
+  @override
+  String get sortDefault => '預設';
+
+  @override
+  String get sortByName => '名稱';
+
+  @override
+  String get sortByDelay => '延遲';
 }

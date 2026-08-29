@@ -144,5 +144,13 @@
   "systemProxyPort": "系統代理連接埠",
   "@systemProxyPort": {},
   "systemProxyModeTip": "系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。",
-  "@systemProxyModeTip": {}
+  "@systemProxyModeTip": {},
+  "sortBy": "排序",
+  "@sortBy": {},
+  "sortDefault": "預設",
+  "@sortDefault": {},
+  "sortByName": "名稱",
+  "@sortByName": {},
+  "sortByDelay": "延遲",
+  "@sortByDelay": {}
 }

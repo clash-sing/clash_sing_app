@@ -152,5 +152,13 @@
   "systemProxyPort": "系统代理端口",
   "@systemProxyPort": {},
   "systemProxyModeTip": "系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。",
-  "@systemProxyModeTip": {}
+  "@systemProxyModeTip": {},
+  "sortBy": "排序",
+  "@sortBy": {},
+  "sortDefault": "默认",
+  "@sortDefault": {},
+  "sortByName": "名称",
+  "@sortByName": {},
+  "sortByDelay": "延迟",
+  "@sortByDelay": {}
 }
