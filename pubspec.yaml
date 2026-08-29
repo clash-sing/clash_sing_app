@@ -63,4 +63,5 @@ flutter:
   assets:
     - pubspec.yaml
     - assets/icons/
+    - assets/images/
     - assets/desktop/
