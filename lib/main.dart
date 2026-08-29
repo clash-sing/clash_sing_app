@@ -43,6 +43,7 @@ Future<void> _initDesktopWindow() async {
   const options = WindowOptions(
     size: Size(1024, 768),
     minimumSize: Size(400, 600),
+    title: 'Clash Sing',
     titleBarStyle: TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
