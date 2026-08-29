@@ -87,9 +87,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
     }
     if (_tabController?.length == length) return;
     // 重建时尽量保留当前停留在的 Tab
-    final preservedIndex = _tabController == null
-        ? 0
-        : _tabController!.index.clamp(0, length - 1);
+    final preservedIndex = _tabController == null ? 0 : _tabController!.index.clamp(0, length - 1);
     _tabController?.dispose();
     _tabController = TabController(length: length, vsync: this, initialIndex: preservedIndex);
   }
@@ -104,41 +102,37 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
     );
   }
 
-  /// 递归解析选中节点：若该节点本身是分组，则继续向下取分组中选中的节点
-  ClientGroupItem? _resolveSelectedItem(ProxiesPageState state, String tag, Set<String> visited) {
+  /// 递归解析选中链：若该节点本身是分组，则继续向下取分组中选中的节点。
+  /// 返回 (tag 链, 最终节点)，链末位为实际节点的 tag，前面是途经的嵌套分组 tag
+  (List<String>, ClientGroupItem?) _resolveSelectedItem(
+    ProxiesPageState state,
+    String tag,
+    Set<String> visited,
+  ) {
     final nestedGroup = state.groups.firstWhereOrNull((g) => g.tag == tag);
-    // 非分组 / 分组未选中 / 出现环（如 A→B→A）：返回 tag 对应的节点自身
+    // 非分组 / 分组未选中 / 出现环（如 A→B→A）：到达链末端
     if (nestedGroup == null || nestedGroup.selected.isEmpty || !visited.add(tag)) {
-      return state.groupItems.firstWhereOrNull((item) => item.tag == tag);
+      final item = state.groupItems.firstWhereOrNull((item) => item.tag == tag);
+      return ([tag], item);
     }
-    return _resolveSelectedItem(state, nestedGroup.selected, visited);
+    final (subTags, subItem) = _resolveSelectedItem(state, nestedGroup.selected, visited);
+    return ([tag, ...subTags], subItem);
   }
 
-  /// 当前选中节点的紧凑信息栏（类型 + 名称 + 延迟）
+  /// 当前选中节点的紧凑信息栏（类型 + 链路 + 延迟）
   Widget _buildSelectedInfoView(BuildContext context, ProxiesPageState state, ClientGroup group) {
-    ClientGroupItem? selectedItem;
-    if (group.selected.isNotEmpty) {
-      selectedItem = _resolveSelectedItem(state, group.selected, {});
-    }
+    final (tags, selectedItem) = group.selected.isNotEmpty
+        ? _resolveSelectedItem(state, group.selected, {})
+        : (const <String>[], null);
     if (selectedItem == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            decoration: BoxDecoration(
-              color: Theme.of(context).splashColor,
-              borderRadius: BorderRadius.circular(4.0),
-            ),
-            child: Text(
-              selectedItem.type.toUpperCase(),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(selectedItem.tag, maxLines: 1, overflow: TextOverflow.ellipsis),
+            // 嵌套分组场景显示链路：途经分组 tag / 最终节点 tag
+            child: Text(tags.join(' / '), maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: 4),
           Container(
@@ -169,12 +163,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
           mainAxisSpacing: 4,
         ),
         itemCount: group.items?.length ?? 0,
-        itemBuilder: (context, index) => _ProxyItem(
-          context: context,
-          ref: ref,
-          group: group,
-          item: group.items![index],
-        ),
+        itemBuilder: (context, index) =>
+            _ProxyItem(context: context, ref: ref, group: group, item: group.items![index]),
       );
     }
     return ListView.separated(
