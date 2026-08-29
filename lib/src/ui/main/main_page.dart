@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/responsive_layout.dart';
+import 'destop/main_page_desktop.dart';
 import 'mobile/main_page_mobile.dart';
 
 class MainPage extends StatelessWidget {
@@ -13,7 +14,7 @@ class MainPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ResponsiveLayout(
       mobileUI: MainPageMobile(navigationShell: navigationShell),
-      desktopUI: null,
+      desktopUI: MainPageDesktop(navigationShell: navigationShell),
     );
   }
 }
