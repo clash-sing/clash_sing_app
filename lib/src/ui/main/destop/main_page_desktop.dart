@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 class MainPageDesktop extends StatefulWidget {
@@ -22,7 +23,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
               padding: const EdgeInsets.only(top: 8.0),
               child: Row(
                 children: [
-                  Image.asset('assets/images/logo.png', width: 40, height: 40),
+                  SvgPicture.asset('assets/images/logo.svg', width: 40, height: 40),
                   const SizedBox(width: 8),
                   Text(
                     S.of(context).appTitle,
