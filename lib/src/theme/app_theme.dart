@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-const _seedColor = Colors.deepPurple;
+const _seedColor = Color(0xFF051A48);
 
 const _lightCustomColors = AppColors(
   latencyLow: Colors.green,
@@ -19,15 +19,9 @@ const _lightCustomColors = AppColors(
 );
 const _darkCustomColors = _lightCustomColors;
 
-final _lightColorScheme = ColorScheme.fromSeed(
-  seedColor: _seedColor,
-  brightness: Brightness.light,
-);
+final _lightColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness: Brightness.light);
 
-final _darkColorScheme = ColorScheme.fromSeed(
-  seedColor: _seedColor,
-  brightness: Brightness.dark,
-);
+final _darkColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness: Brightness.dark);
 
 final _lightTextTheme = ThemeData(brightness: Brightness.light).textTheme;
 
@@ -41,9 +35,7 @@ final ThemeData lightTheme = ThemeData(
     foregroundColor: _lightColorScheme.onSurface,
   ),
   useMaterial3: true,
-  extensions: const <ThemeExtension<dynamic>>[
-    _lightCustomColors,
-  ],
+  extensions: const <ThemeExtension<dynamic>>[_lightCustomColors],
 );
 
 final ThemeData darkTheme = ThemeData(
@@ -54,7 +46,5 @@ final ThemeData darkTheme = ThemeData(
     foregroundColor: _darkColorScheme.onSurface,
   ),
   useMaterial3: true,
-  extensions: const <ThemeExtension<dynamic>>[
-    _darkCustomColors,
-  ],
+  extensions: const <ThemeExtension<dynamic>>[_darkCustomColors],
 );
