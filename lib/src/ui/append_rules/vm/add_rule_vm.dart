@@ -3,7 +3,7 @@ import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'add_rule_vm.g.dart';

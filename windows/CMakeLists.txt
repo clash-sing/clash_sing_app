@@ -43,6 +43,11 @@ function(APPLY_STANDARD_SETTINGS TARGET)
   target_compile_options(${TARGET} PRIVATE /EHsc)
   target_compile_definitions(${TARGET} PRIVATE "_HAS_EXCEPTIONS=0")
   target_compile_definitions(${TARGET} PRIVATE "$<$<CONFIG:Debug>:_DEBUG>")
+  # MSVC 14.51 (VS18) 把 <experimental/coroutine> 标为编译错误（STL1011）。
+  # permission_handler_windows 仍用 /await 开关，其 cppwinrt 头会在该开关下
+  # 拉入 <experimental/coroutine> 而触发 STL1011。此宏压制该错误。
+  # 待上游去掉 /await（改用 std::coroutine）后可移除。
+  target_compile_definitions(${TARGET} PRIVATE "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS")
 endfunction()
 
 # Flutter library and tool build rules.

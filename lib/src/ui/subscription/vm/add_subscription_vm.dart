@@ -1,12 +1,11 @@
-import 'dart:io';
-
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -110,16 +109,8 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       }
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
-      late String errorMsg;
-      if (e.error.runtimeType == ArgumentError) {
-        errorMsg = (e.error as ArgumentError).message.toString();
-      } else if (e.error.runtimeType == HttpException) {
-        errorMsg = (e.error as HttpException).message.toString();
-      } else if (e.error.runtimeType == SocketException) {
-        errorMsg = (e.error as SocketException).message.toString();
-      } else {
-        errorMsg = e.toString();
-      }
+      // 统一翻译为用户可读提示(证书校验失败、网络不可达等)
+      final errorMsg = translateSubscriptionError(e);
       state = state.copyWith(isLoading: false);
       return SaveResult(isSuccess: false, errorMsg: errorMsg);
     } catch (e) {

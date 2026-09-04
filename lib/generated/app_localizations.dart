@@ -781,6 +781,138 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'点击导入订阅以开始使用'**
   String get importSubscriptionTip;
+
+  /// No description provided for @serviceNotInstalledTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到系统服务'**
+  String get serviceNotInstalledTitle;
+
+  /// No description provided for @serviceNotInstalledMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
+  String get serviceNotInstalledMessage;
+
+  /// No description provided for @desktopSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面'**
+  String get desktopSection;
+
+  /// No description provided for @minimizeToTrayTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭时最小化到托盘'**
+  String get minimizeToTrayTitle;
+
+  /// No description provided for @minimizeToTraySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭窗口时隐藏到系统托盘,后台继续运行'**
+  String get minimizeToTraySubtitle;
+
+  /// No description provided for @allowInsecureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许不安全连接'**
+  String get allowInsecureTitle;
+
+  /// No description provided for @allowInsecureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险'**
+  String get allowInsecureSubtitle;
+
+  /// No description provided for @errCertVerifyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{host} 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」'**
+  String errCertVerifyFailed(String host);
+
+  /// No description provided for @launchAtLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开机自启'**
+  String get launchAtLoginTitle;
+
+  /// No description provided for @launchAtLoginSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 Windows 时自动启动本应用'**
+  String get launchAtLoginSubtitle;
+
+  /// No description provided for @trayShowWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示主窗口'**
+  String get trayShowWindow;
+
+  /// No description provided for @trayExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get trayExit;
+
+  /// No description provided for @optionalInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'（选填）'**
+  String get optionalInput;
+
+  /// No description provided for @proxyMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理模式'**
+  String get proxyMode;
+
+  /// No description provided for @proxyModeTun.
+  ///
+  /// In zh, this message translates to:
+  /// **'Tun 模式'**
+  String get proxyModeTun;
+
+  /// No description provided for @proxyModeSystemProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理'**
+  String get proxyModeSystemProxy;
+
+  /// No description provided for @systemProxyPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理端口'**
+  String get systemProxyPort;
+
+  /// No description provided for @systemProxyModeTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。'**
+  String get systemProxyModeTip;
+
+  /// No description provided for @sortBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'排序'**
+  String get sortBy;
+
+  /// No description provided for @sortDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get sortDefault;
+
+  /// No description provided for @sortByName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get sortByName;
+
+  /// No description provided for @sortByDelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'延迟'**
+  String get sortByDelay;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

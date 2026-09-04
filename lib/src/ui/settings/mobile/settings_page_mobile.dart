@@ -1,13 +1,18 @@
+// 注意：flutter_sing_box 也导出了一个同名 Platform 类（inbound.dart），
+// 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
+import 'dart:io' as io show Platform;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
@@ -134,6 +139,35 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
               ),
             ],
           ),
+          // 「桌面」分组：仅在桌面平台（Windows/Linux/macOS）显示
+          if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS)
+            _buildGroup(
+              context,
+              header: S.of(context).desktopSection,
+              children: [
+                SwitchListTile(
+                  title: Text(S.of(context).minimizeToTrayTitle),
+                  subtitle: Text(S.of(context).minimizeToTraySubtitle),
+                  value: SettingsStorage().minimizeToTray,
+                  onChanged: (value) {
+                    SettingsStorage().minimizeToTray = value;
+                    setState(() {});
+                  },
+                ),
+                if (io.Platform.isWindows)
+                  SwitchListTile(
+                    title: Text(S.of(context).launchAtLoginTitle),
+                    subtitle: Text(S.of(context).launchAtLoginSubtitle),
+                    value: AutoStartService.instance.isEnabled,
+                    onChanged: (value) async {
+                      await (value
+                          ? AutoStartService.instance.enable()
+                          : AutoStartService.instance.disable());
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ],
+            ),
           _buildGroup(
             context,
             header: S.of(context).advancedConfiguration,
@@ -148,6 +182,17 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                 title: Text(S.of(context).globalSettings),
                 onTap: () {
                   context.push(AppRouter.globalSettings);
+                },
+              ),
+              SwitchListTile(
+                title: Text(S.of(context).allowInsecureTitle),
+                subtitle: Text(S.of(context).allowInsecureSubtitle),
+                value: SettingsStorage().allowInsecureConnections,
+                onChanged: (value) {
+                  SettingsStorage().allowInsecureConnections = value;
+                  // 同步到网络层:badCertificateCallback 每次握手时读取,即时生效
+                  DioClient().allowBadCertificates = value;
+                  setState(() {});
                 },
               ),
             ],

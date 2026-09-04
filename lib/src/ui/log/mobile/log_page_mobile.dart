@@ -3,10 +3,9 @@ import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:go_router/go_router.dart';
 
 class LogPageMobile extends ConsumerStatefulWidget {
   const LogPageMobile({super.key});
@@ -16,6 +15,22 @@ class LogPageMobile extends ConsumerStatefulWidget {
 }
 
 class _LogPageMobileState extends ConsumerState<LogPageMobile> {
+  @override
+  void initState() {
+    super.initState();
+    // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
+    // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
+    // 故延迟到第一帧渲染完成后再开始监听
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(stateWrapperVMProvider).state == ProxyState.started) {
+        if (!ref.read(logVMProvider).isListening) {
+          ref.read(logVMProvider.notifier).beginListening();
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final logState = ref.watch(logVMProvider);
@@ -28,22 +43,18 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
             IconButton(
               icon: const Icon(Icons.clear_all),
               onPressed: () {
-                setState(() {
-                  ref.read(logVMProvider.notifier).clearLogs();
-                });
+                ref.read(logVMProvider.notifier).clearLogs();
               },
             ),
           if (ref.watch(stateWrapperVMProvider).state == ProxyState.started)
             IconButton(
               icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
               onPressed: () {
-                setState(() {
-                  if (logState.isListening) {
-                    ref.read(logVMProvider.notifier).pauseListening();
-                  } else {
-                    ref.read(logVMProvider.notifier).beginListening();
-                  }
-                });
+                if (logState.isListening) {
+                  ref.read(logVMProvider.notifier).pauseListening();
+                } else {
+                  ref.read(logVMProvider.notifier).beginListening();
+                }
               },
             ),
           IconButton(
@@ -80,14 +91,18 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       items: logState.levelFilters.keys.map((logLevel) {
         return PopupMenuItem<void>(
           onTap: null,
-          child: StatefulBuilder(
-            builder: (context, setState) {
+          child: Consumer(
+            // 菜单内容位于 overlay 路由中,不会随页面重建;
+            // 需自订阅 provider 才能在不关闭菜单的情况下即时刷新复选框
+            builder: (context, ref, _) {
+              final bool? checked =
+                  ref.watch(logVMProvider.select((state) => state.levelFilters[logLevel]));
               return CheckboxListTile(
-                value: logState.levelFilters[logLevel],
+                value: checked,
                 title: Text(' ${logLevel.name}'),
+                // 切换后不关闭菜单,过滤立即生效;点击菜单外部即可关闭
                 onChanged: (bool? newValue) {
                   ref.read(logVMProvider.notifier).onFilterChanged(logLevel, newValue!);
-                  context.pop();
                 },
               );
             },
@@ -135,5 +150,4 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       ),
     );
   }
-
 }

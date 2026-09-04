@@ -355,4 +355,77 @@ class SEn extends S {
   @override
   String get importSubscriptionTip =>
       'Tap to import subscription to get started.';
+
+  @override
+  String get serviceNotInstalledTitle => 'System service not detected';
+
+  @override
+  String get serviceNotInstalledMessage =>
+      'The clash_sing_service that the proxy feature depends on is not installed.';
+
+  @override
+  String get desktopSection => 'Desktop';
+
+  @override
+  String get minimizeToTrayTitle => 'Minimize to tray on close';
+
+  @override
+  String get minimizeToTraySubtitle =>
+      'Hide to system tray on close; keep running in background';
+
+  @override
+  String get allowInsecureTitle => 'Allow insecure connections';
+
+  @override
+  String get allowInsecureSubtitle =>
+      'Skip HTTPS certificate validation when downloading subscriptions. Enable only temporarily for sites with certificate issues; traffic could be intercepted';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.';
+  }
+
+  @override
+  String get launchAtLoginTitle => 'Launch at Startup';
+
+  @override
+  String get launchAtLoginSubtitle =>
+      'Launch this app automatically when you sign in to Windows';
+
+  @override
+  String get trayShowWindow => 'Show main window';
+
+  @override
+  String get trayExit => 'Exit';
+
+  @override
+  String get optionalInput => '(Optional)';
+
+  @override
+  String get proxyMode => 'Proxy Mode';
+
+  @override
+  String get proxyModeTun => 'Tun Mode';
+
+  @override
+  String get proxyModeSystemProxy => 'System Proxy';
+
+  @override
+  String get systemProxyPort => 'System Proxy Port';
+
+  @override
+  String get systemProxyModeTip =>
+      'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
+
+  @override
+  String get sortBy => 'Sort';
+
+  @override
+  String get sortDefault => 'Default';
+
+  @override
+  String get sortByName => 'Name';
+
+  @override
+  String get sortByDelay => 'Latency';
 }

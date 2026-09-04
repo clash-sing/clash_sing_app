@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/vm/windows_service_vm.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
@@ -7,10 +8,16 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
+
+/// 本次 App 运行是否已弹过"服务未安装"提示。
+///
+/// top-level 可变状态：与 widget 生命周期解耦，切 tab / rebuild / 热重载都不会重弹；
+/// 只有冷启动 App 才重置。属验证性临时代码。
+bool _windowsServicePromptShown = false;
 
 class HomePageMobile extends ConsumerStatefulWidget {
   const HomePageMobile({super.key});
@@ -25,6 +32,21 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
   @override
   Widget build(BuildContext context) {
     final stateWrapper = ref.watch(stateWrapperVMProvider);
+
+    // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
+    // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
+    ref.listen<AsyncValue<WindowsServiceStatus>>(windowsServiceVMProvider, (previous, next) {
+      next.whenData((status) {
+        if (!_windowsServicePromptShown &&
+            (status == WindowsServiceStatus.notInstalled ||
+                status == WindowsServiceStatus.unknown)) {
+          _windowsServicePromptShown = true;
+          if (!mounted) return;
+          _showNotInstalledDialog(status);
+        }
+      });
+    });
+
     return Scaffold(
       // floatingActionButton: _buildActionButton(),
       body: SafeArea(
@@ -73,6 +95,32 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
           ),
         ),
       ),
+    );
+  }
+
+  /// 弹出"系统服务未安装"提示对话框（验证检测链路用）。
+  ///
+  /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
+  void _showNotInstalledDialog(WindowsServiceStatus status) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.of(context).serviceNotInstalledTitle),
+        content: Text(
+          '${S.of(context).serviceNotInstalledMessage}\n'
+          '检测状态：${status.name}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              ref.read(windowsServiceVMProvider.notifier).install();
+              Navigator.of(dialogContext).pop();
+            },
+            child: Text(S.of(context).ok),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
     );
   }
 
