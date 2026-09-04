@@ -1,41 +1,114 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/desktop/tray_service.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
+import 'dart:io' as io;
+import 'package:path/path.dart' as p;
+import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final rootDir = await MMKV.initialize();
+  await _initDesktopWindow();
+  await TrayService.instance.init();
+  io.Directory? mmkvDir;
+  if (io.Platform.isWindows) {
+    final storageDir = await ProfileStorage().getStorageDirectory();
+    mmkvDir = io.Directory(p.join(storageDir.path, 'mmkv'));
+  }
+  final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
   await FlutterSingBox().init();
+  // 将「允许不安全连接」设置同步给网络层(设置页切换时会再次同步,
+  // badCertificateCallback 每次握手时读取,两处写入均即时生效)
+  DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
   runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends ConsumerWidget {
+/// 桌面端窗口初始化 — 设置初始大小并允许调整
+Future<void> _initDesktopWindow() async {
+  if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
+  await windowManager.ensureInitialized();
+  const options = WindowOptions(
+    size: Size(1024, 768),
+    minimumSize: Size(400, 600),
+    title: 'Clash Sing',
+    titleBarStyle: TitleBarStyle.normal,
+  );
+  await windowManager.waitUntilReadyToShow(options, () async {
+    await windowManager.show();
+    await windowManager.focus();
+  });
+}
+
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends ConsumerState<MyApp> with WindowListener {
+  @override
+  void initState() {
+    super.initState();
+    // 仅桌面平台启用窗口关闭拦截;移动端无窗口关闭事件。
+    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
+      windowManager.addListener(this);
+      windowManager.setPreventClose(true);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
+      windowManager.removeListener(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void onWindowClose() async {
+    // 每次现读设置,切换开关无需重启即生效。
+    // 托盘未就绪时不能隐藏(否则窗口消失后无托盘可恢复),走直接退出降级。
+    if (SettingsStorage().minimizeToTray && TrayService.instance.isReady) {
+      await TrayService.instance.hideWindow();
+    } else {
+      await TrayService.instance.quit();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
       onGenerateTitle: (context) => S.of(context).appTitle,
       theme: lightTheme,
       darkTheme: darkTheme,
-      themeMode: ref.watch(themeProvider), // Changed to themeProvider
+      themeMode: ref.watch(themeProvider),
       locale: ref.watch(localeProvider),
-      localizationsDelegates: S.localizationsDelegates,
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
       routerConfig: AppRouter().router,
+      builder: (context, child) {
+        // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
+        // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          TrayService.instance.localize(S.of(context));
+        });
+        return child!;
+      },
     );
   }
 }

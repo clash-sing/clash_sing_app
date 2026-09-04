@@ -3,7 +3,7 @@ import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../vm/append_rules_vm.dart';

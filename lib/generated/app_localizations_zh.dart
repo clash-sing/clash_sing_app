@@ -352,6 +352,76 @@ class SZh extends S {
 
   @override
   String get importSubscriptionTip => '点击导入订阅以开始使用';
+
+  @override
+  String get serviceNotInstalledTitle => '未检测到系统服务';
+
+  @override
+  String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
+
+  @override
+  String get desktopSection => '桌面';
+
+  @override
+  String get minimizeToTrayTitle => '关闭时最小化到托盘';
+
+  @override
+  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
+
+  @override
+  String get allowInsecureTitle => '允许不安全连接';
+
+  @override
+  String get allowInsecureSubtitle =>
+      '下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return '$host 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」';
+  }
+
+  @override
+  String get launchAtLoginTitle => '开机自启';
+
+  @override
+  String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
+
+  @override
+  String get trayShowWindow => '显示主窗口';
+
+  @override
+  String get trayExit => '退出';
+
+  @override
+  String get optionalInput => '（选填）';
+
+  @override
+  String get proxyMode => '代理模式';
+
+  @override
+  String get proxyModeTun => 'Tun 模式';
+
+  @override
+  String get proxyModeSystemProxy => '系统代理';
+
+  @override
+  String get systemProxyPort => '系统代理端口';
+
+  @override
+  String get systemProxyModeTip =>
+      '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
+
+  @override
+  String get sortBy => '排序';
+
+  @override
+  String get sortDefault => '默认';
+
+  @override
+  String get sortByName => '名称';
+
+  @override
+  String get sortByDelay => '延迟';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -702,4 +772,74 @@ class SZhHant extends SZh {
 
   @override
   String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
+
+  @override
+  String get serviceNotInstalledTitle => '未偵測到系統服務';
+
+  @override
+  String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
+
+  @override
+  String get desktopSection => '桌面';
+
+  @override
+  String get minimizeToTrayTitle => '關閉時最小化到系統匣';
+
+  @override
+  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
+
+  @override
+  String get allowInsecureTitle => '允許不安全連線';
+
+  @override
+  String get allowInsecureSubtitle =>
+      '下載訂閱時跳過 HTTPS 憑證校驗。僅當訂閱站點憑證異常時臨時開啟,存在被竊聽風險';
+
+  @override
+  String errCertVerifyFailed(String host) {
+    return '$host 的憑證校驗失敗:站點憑證鏈可能不完整或不受信任。若確認可信,可在 設定 → 進階配置 中開啟「允許不安全連線」';
+  }
+
+  @override
+  String get launchAtLoginTitle => '開機自啟';
+
+  @override
+  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
+
+  @override
+  String get trayShowWindow => '顯示主視窗';
+
+  @override
+  String get trayExit => '結束';
+
+  @override
+  String get optionalInput => '（選填）';
+
+  @override
+  String get proxyMode => '代理模式';
+
+  @override
+  String get proxyModeTun => 'Tun 模式';
+
+  @override
+  String get proxyModeSystemProxy => '系統代理';
+
+  @override
+  String get systemProxyPort => '系統代理連接埠';
+
+  @override
+  String get systemProxyModeTip =>
+      '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
+
+  @override
+  String get sortBy => '排序';
+
+  @override
+  String get sortDefault => '預設';
+
+  @override
+  String get sortByName => '名稱';
+
+  @override
+  String get sortByDelay => '延遲';
 }

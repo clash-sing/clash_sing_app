@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:io' as io;
 
 part 'log_vm.g.dart';
 
@@ -65,17 +66,24 @@ class LogVM extends _$LogVM {
     final List<ClientLog>? newLogs = next.value;
     if (newLogs?.isNotEmpty == true) {
       for (final ClientLog log in newLogs!) {
-        final replaceAnsiLog = log.message.replaceAll(ansiEscapeRegex, '');
+        final replaceAnsiLog = (io.Platform.isAndroid || io.Platform.isIOS)
+            ? log.message.replaceAll(ansiEscapeRegex, '')
+            : log.message;
         // final levelIndex = LogLevel.values.indexWhere(
         //   (logLevel) => replaceAnsiLog.startsWith(logLevel.name),
         // );
         if (log.level >= 0) {
-          final logLevel = LogLevel.values[7-log.level];
+          final logLevel = LogLevel.values[7 - log.level];
           if (state.levelFilters[logLevel] == true) {
             state = state.copyWith(
               logs: [
                 ...state.logs,
-                SingBoxLog(log: replaceAnsiLog.substring(logLevel.name.length), level: logLevel),
+                SingBoxLog(
+                  log: (io.Platform.isAndroid || io.Platform.isIOS)
+                      ? replaceAnsiLog.substring(logLevel.name.length)
+                      : replaceAnsiLog,
+                  level: logLevel,
+                ),
               ],
             );
           }

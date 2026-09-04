@@ -33,7 +33,7 @@ final class GlobalSettingsVMProvider
   GlobalSettingsVM create() => GlobalSettingsVM();
 }
 
-String _$globalSettingsVMHash() => r'5fbae6d491d70ea3f8fde092ff2d773827b715d2';
+String _$globalSettingsVMHash() => r'5684eff58a266b82a4574f538c3620c3d9be991c';
 
 abstract class _$GlobalSettingsVM extends $AsyncNotifier<GlobalSettingsState> {
   FutureOr<GlobalSettingsState> build();
