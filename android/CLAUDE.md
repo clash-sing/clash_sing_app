@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+> 本目录是 Flutter 工程 `clash_sing_app` 的 **Android 平台目录**，不是独立仓库。`flutter` / `dart` 构建与测试命令一律在仓库根目录执行（见根目录 CLAUDE.md）；本文件只补充 Android 平台特有的构建细节，避免在 Gradle 配置里踩坑。
+
+## 构建配置速览
+
+| 项 | 值 | 出处 |
+|---|---|---|
+| Gradle wrapper | 9.6.1 | `gradle/wrapper/gradle-wrapper.properties` |
+| AGP | 9.3.1 | `settings.gradle.kts` |
+| Kotlin | 2.4.10 | `settings.gradle.kts` |
+| compileSdk / targetSdk | 37 | `app/build.gradle.kts` |
+| minSdk | 26 | `app/build.gradle.kts` |
+| Java / JVM target | 17 | `app/build.gradle.kts` |
+| applicationId / namespace | `com.cs.clash_sing_app` | `app/build.gradle.kts` |
+
+## 构建产物重定向
+
+根级 `android/build.gradle.kts`（非 `app/` 下那份）把 rootProject 的 buildDirectory 指到 `../../build`，子项目再各自落到 `build/<子项目名>`。因此 Gradle 产物（含 APK）全部在**仓库根**的 `build/` 下（如 `build/app/outputs/apk/...`），不存在 `android/app/build/`——排查产物或手动清缓存时别找错目录；`flutter clean` 清的正是仓库根 `build/`。
+
+## 原生代码
+
+`app/src/main/kotlin/com/cs/clash_sing_app/` 只有两个类，但都承担跨层职责：
+
+- **MyApplication**：`onCreate()` 里调用 `MMKV.initialize(this)`——MMKV 原生初始化发生在 Flutter 引擎启动之前，Dart 侧 `mmkv` 插件随后复用同一默认 rootDir（Flutter 侧存储封装见根 CLAUDE.md 的 `src/storage/`）。
+- **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` 三个方法，是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/ui/split_tunneling/vm/split_tunneling_vm.dart`。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
+
+## 签名（本地与 CI 两条路径）
+
+`app/build.gradle.kts` 从 `android/local.properties` 读取 `keyAlias` / `keyPassword` / `storePassword`，keystore 固定为 `app/release.keystore`（已被 `.gitignore` 忽略，不入库）：
+
+- **本地构建**：把 keystore 放到 `app/release.keystore`，并在 `android/local.properties` 写入上述三个键。
+- **CI 构建**：release workflow 从 GitHub secrets 注入（机制见根 CLAUDE.md「发布」）。
+
+## mmkv 依赖替换规则（升级必看）
+
+Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.kts` 用 Gradle module replacement 把 `mmkv-static` / `mmkv-shared` 统一替换为 `com.tencent:mmkv`（手工声明版本，当前 2.4.2）。**升级 pubspec 的 mmkv 插件时，必须同步这里的版本**，否则会出现多份 MMKV 原生库并存。
+
+## R8 与 ABI splits
+
+- release 构建：`isMinifyEnabled` + `isShrinkResources`，keep 规则在 `app/proguard-rules.pro`（Flutter、MMKV、coroutines）。
+- ABI splits：`armeabi-v7a` / `arm64-v8a` / `x86_64` + universal APK，产物名 `ClashSing-<versionName>`（`base.archivesName`），对应根 CLAUDE.md 的 `flutter build apk --split-per-abi`。
+- 启用 coreLibraryDesugaring（`desugar_jdk_libs` 2.1.5）。
+
+## Manifest 说明
+
+- VPN Service 相关权限/服务声明**不在本 manifest**，由 `flutter_sing_box` 插件的 manifest 在构建时合并进来——找 VPN 入口要去插件工程，别在这里加。
+- `QUERY_ALL_PACKAGES` + `<queries>` launcher 过滤：为分应用代理枚举已安装应用（`installed_apps` 插件与 MainActivity 自有 channel 都依赖它，见「原生代码」）。
+
+## 不要动的东西
+
+- `gradle.properties` 的 `android.builtInKotlin=false` / `android.newDsl=false` 是 Flutter migrator 自动写入的兼容开关。
+- `gradle.properties` 的 `-Xmx8G` 等大堆参数为构建性能调优（已入库）；本机内存不足可临时调低，勿提交。
+- `settings.gradle.kts` 从 `local.properties` 读 `flutter.sdk` 并 `includeBuild` Flutter Gradle 插件——直接跑 `gradlew` 前需确保该文件存在（正常由 Flutter 工具链维护）。
+- `gradlew` / `gradlew.bat` / `gradle-wrapper.jar` 被 `.gitignore` 忽略（新版 Flutter 模板做法，由 Flutter 工具链按需注入）：fresh clone 后这些文件可能不存在，直接 `./gradlew` 会失败，需先跑一次 `flutter build` / `flutter run` 补齐。

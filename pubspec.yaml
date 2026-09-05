@@ -42,9 +42,9 @@ dependencies:
   material_ui: ^1.1.1
   flutter_sing_box: ^1.2.0
 
-# dependency_overrides:
-#   flutter_sing_box:
-#     path: ../flutter_sing_box
+dependency_overrides:
+  flutter_sing_box:
+    path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
