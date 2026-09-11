@@ -45,7 +45,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 默认依赖 pub.dev 的 `flutter_sing_box`（CI 构建走此路径）。与 `../flutter_sing_box` 源码联调时，取消注释 `dependency_overrides` 段并重新 `flutter pub get`：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^1.3.0`（CI 构建走此路径）。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -53,7 +53,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-此 override 是本地开发开关，仓库默认提交状态为注释掉；提交代码前注意还原，避免 CI 找不到本地路径。
+> **注意当前状态**：develop 分支上该 override 处于**启用且已提交**的状态——正在联调 flutter_sing_box 2.0.0 本地源码，App 代码已适配其 ProxyState 密封类 API，但 pubspec 版本声明仍是 `^1.3.0`。CI（release.yml）不会拉取上级目录的插件源码，override 启用时构建必然失败；合并到 main 或推 release tag 前，必须注释还原 override、同步版本声明并重新 `flutter pub get`。
 
 ### 分支
 
@@ -99,11 +99,12 @@ lib/
 
 **UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，平台实现放 `mobile/` 子目录（桌面端实现在 `lib/src/ui/main/destop/`——目录名即此拼写，不是 desktop）；feature 自己的 ViewModel 就近放 `ui/<feature>/vm/`，跨 feature 的全局 VM 才进 `src/vm/`。
 
-**入口初始化链**（main.dart）：桌面窗口（window_manager，关闭时按设置最小化到托盘或退出）→ TrayService → MMKV 初始化（Windows 下根目录在 ProfileStorage 的 mmkv 子目录）→ PubspecReader → `FlutterSingBox().init()` → 同步「允许不安全连接」到 DioClient → runApp。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ 桌面窗口（window_manager，关闭时按设置最小化到托盘或退出）→ TrayService → MMKV 初始化（Windows 下根目录在 ProfileStorage 的 mmkv 子目录）→ PubspecReader → `FlutterSingBox().init()` → 同步「允许不安全连接」到 DioClient → runApp。
 
 ## Key Patterns
 
-- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。`sing_box_providers.dart` 暴露 Stream providers（proxyState、clashMode、group、log），整个 App 通过 `ref.watch` 消费。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。
+- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。`sing_box_providers.dart` 暴露 Stream providers（proxyState、clashMode、group、log），整个 App 通过 `ref.watch` 消费。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
+- **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **持久化**：全部使用 MMKV，不使用 SharedPreferences。封装在 `src/storage/`（`SettingsStorage` / `AppendRuleStorage`）。
 - **状态管理**：Riverpod 3.0 + `riverpod_generator` 代码生成，`@riverpod` 注解，`.g.dart` 生成。
 - **路由**：GoRouter，底部导航使用 `StatefulShellRoute.indexedStack` 保持各 tab 状态。独立页面（subscription 编辑、全局设置等）作为顶层路由。
@@ -123,7 +124,7 @@ lib/
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **clash_sing_app** (1674 symbols, 2800 relationships, 56 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **clash_sing_app** (2492 symbols, 4158 relationships, 79 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > Index stale? Run `node .gitnexus/run.cjs analyze` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? `npx gitnexus analyze` (npm 11 crash → `npm i -g gitnexus`; #1939).
 
