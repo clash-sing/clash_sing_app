@@ -21,12 +21,12 @@ class HomeConnect extends ConsumerWidget {
       return SizedBox.shrink();
     } else {
       switch (stateWrapper.state) {
-        case ProxyState.stopped:
+        case ProxyStopped():
           return _buildStopped(context, ref);
-        case ProxyState.starting:
-        case ProxyState.stopping:
+        case ProxyStarting():
+        case ProxyStopping():
           return _buildStartingOrStopping(context, ref, stateWrapper.state);
-        case ProxyState.started:
+        case ProxyStarted():
           return _buildStarted(context, ref);
       }
     }
