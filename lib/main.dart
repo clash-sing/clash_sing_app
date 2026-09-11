@@ -1,10 +1,15 @@
+import 'dart:ui';
+
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +24,21 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 捕获 Dart 层未处理的异步异常
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.e('Unhandled $error', error: error, stackTrace: stack);
+    SnackBarUtil.showError('Unhandled $error');
+    return true;
+  };
+  // 全局 Flutter 错误，捕获 framework 层错误（布局溢出、渲染异常等）
+  FlutterError.onError = (details) {
+    // FlutterError.presentError(details);
+    AppLogger.e(
+      'Unhandled ${details.exception}',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
+  };
   await _initDesktopWindow();
   await TrayService.instance.init();
   io.Directory? mmkvDir;
