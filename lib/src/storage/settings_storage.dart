@@ -93,18 +93,25 @@ class SettingsStorage {
   }
 
   /// 关闭窗口时是否最小化到系统托盘(默认开启)。仅桌面端生效。
-  bool get minimizeToTray =>
-      storage.getBool(_Keys.minimizeToTray, defaultValue: true);
-  set minimizeToTray(bool value) =>
-      storage.setBool(_Keys.minimizeToTray, value);
+  bool get minimizeToTray => storage.getBool(_Keys.minimizeToTray, defaultValue: true);
+  set minimizeToTray(bool value) => storage.setBool(_Keys.minimizeToTray, value);
 
   /// 下载订阅时是否跳过 HTTPS 证书校验(默认关闭)。
   /// 用于兜底订阅站点证书链不完整等场景,开启后流量可被窃听,
   /// 仅建议用户在确认站点可信时临时开启。
-  bool get allowInsecureConnections =>
-      storage.getBool(_Keys.allowInsecureConnections);
+  bool get allowInsecureConnections => storage.getBool(_Keys.allowInsecureConnections);
   set allowInsecureConnections(bool value) =>
       storage.setBool(_Keys.allowInsecureConnections, value);
+
+  /// 应用版本号
+  // String? get appVersion => storage.getString(_Keys.appVersion);
+  // set appVersion(String? version) {
+  //   if (version == null || version.trim().isEmpty) {
+  //     storage.removeValue(_Keys.appVersion);
+  //   } else {
+  //     storage.setString(_Keys.appVersion, version.trim());
+  //   }
+  // }
 }
 
 class _Keys {
@@ -117,4 +124,5 @@ class _Keys {
   static const String proxiesSortMode = 'proxies_sort_mode';
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
+  // static const String appVersion = 'app_version';
 }
