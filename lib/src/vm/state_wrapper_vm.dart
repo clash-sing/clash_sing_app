@@ -39,7 +39,7 @@ class StateWrapperVM extends _$StateWrapperVM {
         return StateWrapper(state: ProxyState.stopped, profileId: profile?.id ?? 0);
       },
       error: (error, stack) {
-        return StateWrapper(state: ProxyState.unknown, profileId: profile?.id ?? 0);
+        return StateWrapper(state: ProxyState.stopped, profileId: profile?.id ?? 0);
       },
     );
   }

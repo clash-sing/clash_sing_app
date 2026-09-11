@@ -28,8 +28,6 @@ class HomeConnect extends ConsumerWidget {
           return _buildStartingOrStopping(context, ref, stateWrapper.state);
         case ProxyState.started:
           return _buildStarted(context, ref);
-        case ProxyState.unknown:
-          return Text('unknown');
       }
     }
   }
