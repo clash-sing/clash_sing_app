@@ -44,9 +44,9 @@ dependencies:
   logger: ^2.8.0
   flutter_sing_box: ^2.0.0
 
-dependency_overrides:
-  flutter_sing_box:
-    path: ../flutter_sing_box
+# dependency_overrides:
+#   flutter_sing_box:
+#     path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
