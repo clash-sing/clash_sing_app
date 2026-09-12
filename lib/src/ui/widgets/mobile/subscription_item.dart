@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,7 +104,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
           ),
         ),
         if (itemState.syncStatus == SyncStatus.loading)
-          SizedBox(width: 32, height: 32, child: const CircularProgressIndicator())
+          const CupertinoActivityIndicator(radius: 14)
         else
           CircleButton(
             icon: itemState.syncStatus == SyncStatus.error ? Icons.sync_problem : Icons.sync,
