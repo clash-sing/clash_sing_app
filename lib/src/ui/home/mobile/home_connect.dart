@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,13 +228,7 @@ class HomeConnect extends ConsumerWidget {
             );
           },
           loading: () {
-            return SizedBox.square(
-              dimension: 14,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                constraints: BoxConstraints(maxWidth: 14, maxHeight: 14),
-              ),
-            );
+            return SizedBox.square(dimension: 14, child: const CupertinoActivityIndicator());
           },
         );
   }
