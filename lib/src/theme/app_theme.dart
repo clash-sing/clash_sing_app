@@ -1,8 +1,18 @@
+import 'dart:io' as io;
+
+import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
 const _seedColor = Color(0xFF051A48);
+
+// NotoColorEmoji 由 EmojiFontLoader 在启动时注册，
+// Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
+// Android/iOS/macOS 系统自带 emoji 回退，无需处理。
+final List<String> _emojiFallback = io.Platform.isWindows
+    ? const [EmojiFontLoader.fontFamily, 'Segoe UI Emoji']
+    : const <String>[];
 
 const _lightCustomColors = AppColors(
   latencyLow: Colors.green,
@@ -23,13 +33,18 @@ final _lightColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness
 
 final _darkColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness: Brightness.dark);
 
-final _lightTextTheme = ThemeData(brightness: Brightness.light).textTheme;
+final _lightTextTheme = ThemeData(
+  brightness: Brightness.light,
+).textTheme.apply(fontFamilyFallback: _emojiFallback);
 
-final _darkTextTheme = ThemeData(brightness: Brightness.dark).textTheme;
+final _darkTextTheme = ThemeData(
+  brightness: Brightness.dark,
+).textTheme.apply(fontFamilyFallback: _emojiFallback);
 
 final ThemeData lightTheme = ThemeData(
   colorScheme: _lightColorScheme,
   textTheme: _lightTextTheme,
+  primaryTextTheme: _lightTextTheme,
   appBarTheme: AppBarTheme(
     backgroundColor: _lightColorScheme.surfaceContainer,
     foregroundColor: _lightColorScheme.onSurface,
@@ -41,6 +56,7 @@ final ThemeData lightTheme = ThemeData(
 final ThemeData darkTheme = ThemeData(
   colorScheme: _darkColorScheme,
   textTheme: _darkTextTheme,
+  primaryTextTheme: _darkTextTheme,
   appBarTheme: AppBarTheme(
     backgroundColor: _darkColorScheme.surfaceContainer,
     foregroundColor: _darkColorScheme.onSurface,

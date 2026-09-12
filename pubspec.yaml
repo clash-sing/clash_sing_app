@@ -67,3 +67,6 @@ flutter:
     - assets/icons/
     - assets/images/
     - assets/desktop/
+    - path: assets/fonts/
+      platforms:
+        - windows
