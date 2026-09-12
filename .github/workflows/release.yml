@@ -33,7 +33,8 @@ jobs:
         run: flutter pub get
 
       - name: Run Build Runner
-        run: dart run build_runner build --delete-conflicting-outputs
+        # 注：新版 build_runner 默认删除冲突输出，旧参数 --delete-conflicting-outputs 已被移除
+        run: dart run build_runner build
 
       - name: Setup Keystore
         if: ${{ env.SIGNING_SECRET != '' }}
@@ -51,14 +52,15 @@ jobs:
         if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release --split-per-abi
 
-      # Fallback for Unsigned Builds
-      - name: Build Universal APK (Unsigned)
+      # 签名 secrets 缺失时明确失败：
+      # gradle 的 release buildType 无条件绑定签名配置（android/app/build.gradle.kts），
+      # 缺 keystore/密码时本就会在签名阶段报错，不存在"未签名降级"路径（--no-codesign
+      # 也不是 flutter build apk 的有效选项），与其让构建晦涩地挂掉不如提前给出清晰原因。
+      - name: Verify Signing Secrets
         if: ${{ env.SIGNING_SECRET == '' }}
-        run: flutter build apk --release --no-codesign
-
-      - name: Build Split APKs (Unsigned)
-        if: ${{ env.SIGNING_SECRET == '' }}
-        run: flutter build apk --release --no-codesign --split-per-abi
+        run: |
+          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
+          exit 1
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v7
@@ -105,14 +107,28 @@ jobs:
           echo "Renaming complete. Final file list:"
           ls -lh
 
+      - name: Create Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "release-files/android/*.apk"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          draft: false
+          prerelease: false
+          generateReleaseNotes: true
+          allowUpdates: true
+
       - name: Sync to External Repository (Release Only)
         env:
           TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+          # 源仓库（本仓库，私有）的读取凭证：TARGET_TOKEN 未必有私有仓库权限，
+          # 读取源仓库 Release Notes 时用它限定对应命令（gh 优先读 GH_TOKEN 环境变量）
+          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
           TARGET_REPO: "clash-sing/clash_sing"
         run: |
+          # fork 或未配置同步 token 的环境：跳过对外发布（仅保留本仓库内部 Release）
           if [ -z "$TARGET_TOKEN" ]; then
-            echo "TARGET_REPO_TOKEN is not set. Skipping sync step."
+            echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash_sing repo will NOT get this release."
             exit 0
           fi
           
@@ -135,10 +151,9 @@ jobs:
           fi
           
           # 2. 获取源仓库当前 Tag 的 Release Notes
-          echo "Fetching release notes from source repo..."
-          # 注意：这里使用 GITHUB_TOKEN (默认已有权限) 获取源仓库信息
-          # 使用 --json body --template '{{.body}}' 提取纯文本内容
-          SOURCE_NOTES=$(gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
+          # 注意：上一步 Create Release 已在源仓库创建 Release（generateReleaseNotes 生成笔记），
+          # 这里把笔记原样带到外仓；显式用 GITHUB_TOKEN 读取（私有仓库，TARGET_TOKEN 未必可读）
+          SOURCE_NOTES=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
           
           # 3. 创建新的 Release 并上传 APK
           # 注意：我们直接上传当前 Runner 路径下的 APK 文件
@@ -150,13 +165,3 @@ jobs:
             --target "main" \
             --title "Release $TAG_NAME" \
             --notes "$SOURCE_NOTES"
-
-      - name: Create Release
-        uses: ncipollo/release-action@v1
-        with:
-          artifacts: "release-files/android/*.apk"
-          token: ${{ secrets.GITHUB_TOKEN }}
-          draft: false
-          prerelease: false
-          generateReleaseNotes: true
-          allowUpdates: true
