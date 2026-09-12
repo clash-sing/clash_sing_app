@@ -45,7 +45,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^1.3.0`（CI 构建走此路径）。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^2.0.0`（v2.0.0 已发布，CI 构建走此路径）。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -53,7 +53,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **注意当前状态**：develop 分支上该 override 处于**启用且已提交**的状态——正在联调 flutter_sing_box 2.0.0 本地源码，App 代码已适配其 ProxyState 密封类 API，但 pubspec 版本声明仍是 `^1.3.0`。CI（release.yml）不会拉取上级目录的插件源码，override 启用时构建必然失败；合并到 main 或推 release tag 前，必须注释还原 override、同步版本声明并重新 `flutter pub get`。
+> **注意当前状态**：develop 分支上该 override 处于**启用且已提交**的状态——App 代码已适配 flutter_sing_box 2.0.0 的 ProxyState 密封类 API，pubspec 版本声明也已同步为 `^2.0.0`。CI（release.yml）不会拉取上级目录的插件源码，override 启用时构建必然失败；合并到 main 或推 release tag 前，必须注释还原 override 并重新 `flutter pub get`。
 
 ### 分支
 
@@ -61,7 +61,7 @@ dependency_overrides:
 
 ### 发布
 
-推送 `v*` tag 触发 `.github/workflows/release.yml`：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK → 创建 GitHub Release 并同步产物到外仓 `clash-sing/clash_sing`。
+推送 `v*` tag 触发 `.github/workflows/release.yml`：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK → 同步产物到外仓 `clash-sing/clash_sing` 的 GitHub Release 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash_sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
 
 ### Windows 打包
 
