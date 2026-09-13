@@ -1,9 +1,5 @@
 # Changelog
 
-本项目所有显著变更均会记录在此文件中。
-
-格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
-版本管理遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
 ## [2.0.0] - 2026-09-14
 
@@ -42,6 +38,7 @@
 ### 📦 内核
 
 - sing-box 内核升级至 v1.14.0
+- sing-box 内核封装：[flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.0.1**
 
 ### 🔗 完整变更日志
 
@@ -88,10 +85,6 @@
 - 移除手动语言解析回调，新增 `locale_extensions.dart` 工具，优化语言选项展示
 - 将应用标题字段 `appName` 重命名为 `appTitle`，规范命名
 - 清理未使用的国际化字符串，优化订阅删除提示文案
-
-### 📦 内核与依赖
-
-- 将 `flutter_sing_box` 依赖切换为本地路径（`dependency_overrides`），便于开发调试
 
 ### 🔗 完整变更日志
 
