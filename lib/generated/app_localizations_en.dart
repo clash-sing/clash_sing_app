@@ -393,6 +393,13 @@ class SEn extends S {
       'Launch this app automatically when you sign in to Windows';
 
   @override
+  String get keepProxyOnExitTitle => 'Keep Proxy On When Exiting';
+
+  @override
+  String get keepProxyOnExitSubtitle =>
+      'When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy';
+
+  @override
   String get trayShowWindow => 'Show main window';
 
   @override

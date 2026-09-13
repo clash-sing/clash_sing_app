@@ -132,6 +132,8 @@
   "errCertVerifyFailed": "Certificate verification failed for {host}: the site's certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.",
   "launchAtLoginTitle": "Launch at Startup",
   "launchAtLoginSubtitle": "Launch this app automatically when you sign in to Windows",
+  "keepProxyOnExitTitle": "Keep Proxy On When Exiting",
+  "keepProxyOnExitSubtitle": "When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy",
   "trayShowWindow": "Show main window",
   "trayExit": "Exit",
   "optionalInput": "(Optional)",

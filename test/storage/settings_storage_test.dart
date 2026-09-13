@@ -22,6 +22,23 @@ void main() {
     });
   });
 
+  group('keepProxyOnExit', () {
+    test('未设置时默认为 false', () {
+      expect(SettingsStorage().keepProxyOnExit, isFalse);
+    });
+
+    test('设为 true 后读取为 true', () {
+      SettingsStorage().keepProxyOnExit = true;
+      expect(SettingsStorage().keepProxyOnExit, isTrue);
+    });
+
+    test('从 true 再设回 false 读取为 false', () {
+      SettingsStorage().keepProxyOnExit = true;
+      SettingsStorage().keepProxyOnExit = false;
+      expect(SettingsStorage().keepProxyOnExit, isFalse);
+    });
+  });
+
   group('proxiesSortMode', () {
     test('未设置时默认为 def', () {
       expect(SettingsStorage().proxiesSortMode, ProxiesSortMode.def);

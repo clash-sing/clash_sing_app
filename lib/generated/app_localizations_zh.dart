@@ -387,6 +387,12 @@ class SZh extends S {
   String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
 
   @override
+  String get keepProxyOnExitTitle => '退出程序时保持代理开启';
+
+  @override
+  String get keepProxyOnExitSubtitle => '开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理';
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -834,6 +840,12 @@ class SZhHant extends SZh {
 
   @override
   String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
+
+  @override
+  String get keepProxyOnExitTitle => '結束程式時保持代理開啟';
+
+  @override
+  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式時代理繼續在背景執行；預設關閉，結束時會一併停止代理';
 
   @override
   String get trayShowWindow => '顯示主視窗';

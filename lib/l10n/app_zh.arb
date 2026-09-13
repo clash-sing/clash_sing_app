@@ -140,6 +140,8 @@
   },
   "launchAtLoginTitle": "开机自启",
   "launchAtLoginSubtitle": "登录 Windows 时自动启动本应用",
+  "keepProxyOnExitTitle": "退出程序时保持代理开启",
+  "keepProxyOnExitSubtitle": "开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理",
   "trayShowWindow": "显示主窗口",
   "trayExit": "退出",
   "optionalInput": "（选填）",

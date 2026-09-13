@@ -180,6 +180,16 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                       if (mounted) setState(() {});
                     },
                   ),
+                if (io.Platform.isWindows)
+                  SwitchListTile(
+                    title: Text(S.of(context).keepProxyOnExitTitle),
+                    subtitle: Text(S.of(context).keepProxyOnExitSubtitle),
+                    value: SettingsStorage().keepProxyOnExit,
+                    onChanged: (value) {
+                      SettingsStorage().keepProxyOnExit = value;
+                      setState(() {});
+                    },
+                  ),
               ],
             ),
           _buildGroup(
