@@ -103,6 +103,12 @@ class SettingsStorage {
   set allowInsecureConnections(bool value) =>
       storage.setBool(_Keys.allowInsecureConnections, value);
 
+  /// 退出程序时是否保持代理开启(默认关闭,即退出时停止代理)。
+  /// 仅 Windows 生效:代理由 clash_sing_service 系统服务托管,
+  /// 退出 App 默认会一并停止;开启后退出时保留后台运行。
+  bool get keepProxyOnExit => storage.getBool(_Keys.keepProxyOnExit);
+  set keepProxyOnExit(bool value) => storage.setBool(_Keys.keepProxyOnExit, value);
+
   /// 启动时是否自动检查新版本(默认开启)。
   /// 仅在发现新版本时弹窗提醒,检查失败完全静默。
   bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
@@ -130,5 +136,6 @@ class _Keys {
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
+  static const String keepProxyOnExit = 'keep_proxy_on_exit';
   // static const String appVersion = 'app_version';
 }

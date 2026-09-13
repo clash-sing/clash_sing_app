@@ -842,6 +842,18 @@ abstract class S {
   /// **'登录 Windows 时自动启动本应用'**
   String get launchAtLoginSubtitle;
 
+  /// No description provided for @keepProxyOnExitTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出程序时保持代理开启'**
+  String get keepProxyOnExitTitle;
+
+  /// No description provided for @keepProxyOnExitSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理'**
+  String get keepProxyOnExitSubtitle;
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:

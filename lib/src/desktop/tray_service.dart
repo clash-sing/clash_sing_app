@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:material_ui/material_ui.dart'; // Flutter 3.44+ 已不再导出 MenuItem,无需 hide
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -98,8 +99,10 @@ class TrayService with TrayListener {
     await windowManager.focus();
   }
 
-  /// 真正退出:先销毁托盘(避免图标残留),再销毁窗口。
+  /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
+  /// 再销毁托盘(避免图标残留),最后销毁窗口。
   Future<void> quit() async {
+    await ExitProxyService.instance.stopIfConfigured();
     if (_initialized) {
       try {
         await trayManager.destroy();
