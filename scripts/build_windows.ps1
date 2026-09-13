@@ -23,21 +23,40 @@ Set-Location $repoRoot
 
 $issFile = 'setup.iss'
 
-# Inno Setup 专用探测：注册表优先（per-user / per-machine 安装均记录于此），
-# 文件系统通配符兜底。注册表最可靠，不怕安装路径或版本号变化。
+# Inno Setup 专用探测：注册表（per-user / per-machine 安装均记录于此）与文件系统
+# 通配符两个来源收集全部候选，取版本最高者。多版本并存时"命中即返回"会依赖枚举
+# 顺序（CI runner 预装 6.x + 新装 7.x 时曾因此选中 6.x 导致编译 setup.iss 失败），
+# 版本号解析自注册表 DisplayName（如 "Inno Setup 7.1.0"）或目录名（如 "Inno Setup 6"）；
+# 不用 ISCC.exe 的 VersionInfo——实测 7.1.0 未填版本资源（读出 0.0.0.0）。
 function Find-ISCC {
+  # 从文本（DisplayName 或安装路径）中解析 "Inno Setup <版本>" 的版本号
+  function Get-InnoVersion([string]$Text) {
+    if ($Text -match 'Inno Setup (\d+(?:\.\d+)*)') {
+      $v = $Matches[1]
+      # [version] 不接受单段（如路径目录名里只有主版本 "7"），补 .0 对齐
+      if ($v -notmatch '\.') { $v = "$v.0" }
+      try { return [version]$v } catch { return [version]'0.0' }
+    }
+    return [version]'0.0'
+  }
+
+  $candidates = New-Object System.Collections.Generic.List[object]
   $regBases = @(
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
     'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
   )
   foreach ($b in $regBases) {
-    $entry = Get-ChildItem "$b\Inno Setup*_is1" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($entry) {
-      $loc = (Get-ItemProperty $entry.PSPath -ErrorAction SilentlyContinue).InstallLocation
-      if ($loc) {
-        $cand = Join-Path $loc 'ISCC.exe'
-        if (Test-Path $cand) { return $cand }
+    foreach ($entry in (Get-ChildItem "$b\Inno Setup*_is1" -ErrorAction SilentlyContinue)) {
+      $prop = Get-ItemProperty $entry.PSPath -ErrorAction SilentlyContinue
+      if ($prop -and $prop.InstallLocation) {
+        $cand = Join-Path $prop.InstallLocation 'ISCC.exe'
+        if (Test-Path $cand) {
+          $candidates.Add([pscustomobject]@{
+            Path    = $cand
+            Version = (Get-InnoVersion "$($prop.DisplayName) $($prop.InstallLocation)")
+          })
+        }
       }
     }
   }
@@ -47,10 +66,17 @@ function Find-ISCC {
     'C:\Program Files\Inno Setup*\ISCC.exe'
   )
   foreach ($p in $patterns) {
-    $hits = Get-ChildItem -Path $p -ErrorAction SilentlyContinue
-    if ($hits) { return ($hits | Sort-Object FullName -Descending | Select-Object -First 1).FullName }
+    foreach ($hit in (Get-ChildItem -Path $p -ErrorAction SilentlyContinue)) {
+      $candidates.Add([pscustomobject]@{
+        Path    = $hit.FullName
+        Version = (Get-InnoVersion $hit.FullName)
+      })
+    }
   }
-  throw '未找到 Inno Setup (ISCC.exe)，请确认已安装'
+
+  $best = $candidates | Sort-Object -Property Version -Descending | Select-Object -First 1
+  if (-not $best) { throw '未找到 Inno Setup (ISCC.exe)，请确认已安装' }
+  return $best.Path
 }
 
 # 1. Flutter build windows (release)
