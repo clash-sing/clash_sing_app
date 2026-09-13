@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
+import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:clash_sing_app/src/vm/theme_notifier.dart';
@@ -29,6 +30,19 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
   static const singBoxHomepage = "https://sing-box.sagernet.org";
   static const singBoxRepo = "https://github.com/SagerNet/sing-box";
   var singBoxVersion = "unknown";
+
+  /// 「检查更新」进行中标记:置位后菜单项禁用并显示进度圈
+  var _checkingUpdate = false;
+
+  /// 手动触发检查更新,期间显示加载状态
+  Future<void> _onCheckUpdate() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      await checkForUpdatesAndNotify(context, userTriggered: true);
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
 
   @override
   void initState() {
@@ -268,6 +282,28 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                 subtitle: Text(PubspecReader().homepage),
                 onTap: () {
                   launchUrl(Uri.parse(PubspecReader().homepage));
+                },
+              ),
+              ListTile(
+                title: Text(S.of(context).checkUpdate),
+                subtitle:
+                    _checkingUpdate ? Text(S.of(context).checkingUpdate) : null,
+                trailing: _checkingUpdate
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+                onTap: _checkingUpdate ? null : _onCheckUpdate,
+              ),
+              SwitchListTile(
+                title: Text(S.of(context).autoCheckUpdateTitle),
+                subtitle: Text(S.of(context).autoCheckUpdateSubtitle),
+                value: SettingsStorage().autoCheckUpdate,
+                onChanged: (value) {
+                  SettingsStorage().autoCheckUpdate = value;
+                  setState(() {});
                 },
               ),
               ListTile(title: Text(S.of(context).version), subtitle: Text(PubspecReader().version)),

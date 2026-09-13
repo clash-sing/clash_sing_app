@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
@@ -92,6 +93,18 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
       windowManager.addListener(this);
       windowManager.setPreventClose(true);
     }
+    // 首帧渲染完成后再触发启动时的自动更新检查,不与初始化链抢资源。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoCheckUpdate());
+  }
+
+  /// 启动时按设置静默检查新版本:仅在发现新版本时弹窗提醒,
+  /// 检查失败完全静默(仅记日志)。延迟数秒避开启动高峰。
+  Future<void> _autoCheckUpdate() async {
+    if (!SettingsStorage().autoCheckUpdate) return;
+    await Future<void>.delayed(const Duration(seconds: 3));
+    final context = navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await checkForUpdatesAndNotify(context, userTriggered: false);
   }
 
   @override

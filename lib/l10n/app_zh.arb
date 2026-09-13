@@ -160,5 +160,34 @@
   "sortByName": "名称",
   "@sortByName": {},
   "sortByDelay": "延迟",
-  "@sortByDelay": {}
+  "@sortByDelay": {},
+  "checkUpdate": "检查更新",
+  "@checkUpdate": {},
+  "autoCheckUpdateTitle": "自动检查更新",
+  "@autoCheckUpdateTitle": {},
+  "autoCheckUpdateSubtitle": "启动时检查新版本，有更新时提醒",
+  "@autoCheckUpdateSubtitle": {},
+  "checkingUpdate": "正在检查更新…",
+  "@checkingUpdate": {},
+  "updateAvailableTitle": "发现新版本",
+  "@updateAvailableTitle": {},
+  "updateAvailableMessage": "最新版本 {latest}，当前版本 {current}",
+  "@updateAvailableMessage": {
+    "placeholders": {
+      "latest": {
+        "type": "String",
+        "example": "v1.5.0"
+      },
+      "current": {
+        "type": "String",
+        "example": "1.4.1"
+      }
+    }
+  },
+  "alreadyLatest": "已是最新版本",
+  "@alreadyLatest": {},
+  "checkUpdateFailed": "检查更新失败，请稍后重试",
+  "@checkUpdateFailed": {},
+  "goToDownload": "前往下载",
+  "@goToDownload": {}
 }

@@ -152,5 +152,34 @@
   "sortByName": "名稱",
   "@sortByName": {},
   "sortByDelay": "延遲",
-  "@sortByDelay": {}
+  "@sortByDelay": {},
+  "checkUpdate": "檢查更新",
+  "@checkUpdate": {},
+  "autoCheckUpdateTitle": "自動檢查更新",
+  "@autoCheckUpdateTitle": {},
+  "autoCheckUpdateSubtitle": "啟動時檢查新版本，有更新時提醒",
+  "@autoCheckUpdateSubtitle": {},
+  "checkingUpdate": "正在檢查更新…",
+  "@checkingUpdate": {},
+  "updateAvailableTitle": "發現新版本",
+  "@updateAvailableTitle": {},
+  "updateAvailableMessage": "最新版本 {latest}，目前版本 {current}",
+  "@updateAvailableMessage": {
+    "placeholders": {
+      "latest": {
+        "type": "String",
+        "example": "v1.5.0"
+      },
+      "current": {
+        "type": "String",
+        "example": "1.4.1"
+      }
+    }
+  },
+  "alreadyLatest": "已是最新版本",
+  "@alreadyLatest": {},
+  "checkUpdateFailed": "檢查更新失敗，請稍後重試",
+  "@checkUpdateFailed": {},
+  "goToDownload": "前往下載",
+  "@goToDownload": {}
 }

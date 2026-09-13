@@ -422,6 +422,35 @@ class SZh extends S {
 
   @override
   String get sortByDelay => '延迟';
+
+  @override
+  String get checkUpdate => '检查更新';
+
+  @override
+  String get autoCheckUpdateTitle => '自动检查更新';
+
+  @override
+  String get autoCheckUpdateSubtitle => '启动时检查新版本，有更新时提醒';
+
+  @override
+  String get checkingUpdate => '正在检查更新…';
+
+  @override
+  String get updateAvailableTitle => '发现新版本';
+
+  @override
+  String updateAvailableMessage(String latest, String current) {
+    return '最新版本 $latest，当前版本 $current';
+  }
+
+  @override
+  String get alreadyLatest => '已是最新版本';
+
+  @override
+  String get checkUpdateFailed => '检查更新失败，请稍后重试';
+
+  @override
+  String get goToDownload => '前往下载';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -842,4 +871,33 @@ class SZhHant extends SZh {
 
   @override
   String get sortByDelay => '延遲';
+
+  @override
+  String get checkUpdate => '檢查更新';
+
+  @override
+  String get autoCheckUpdateTitle => '自動檢查更新';
+
+  @override
+  String get autoCheckUpdateSubtitle => '啟動時檢查新版本，有更新時提醒';
+
+  @override
+  String get checkingUpdate => '正在檢查更新…';
+
+  @override
+  String get updateAvailableTitle => '發現新版本';
+
+  @override
+  String updateAvailableMessage(String latest, String current) {
+    return '最新版本 $latest，目前版本 $current';
+  }
+
+  @override
+  String get alreadyLatest => '已是最新版本';
+
+  @override
+  String get checkUpdateFailed => '檢查更新失敗，請稍後重試';
+
+  @override
+  String get goToDownload => '前往下載';
 }
