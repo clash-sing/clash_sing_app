@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - "v*"
+  # 手动触发入口：只跑构建 job 做链路验证（release job 带 if 条件，非 tag 触发时自动跳过），
+  # 用于推正式 tag 前——尤其 Windows CI 首跑调试——零副作用地验证构建
+  workflow_dispatch:
 
 jobs:
   build-android:
@@ -70,9 +73,53 @@ jobs:
           name: app-release-apks
           path: build/app/outputs/flutter-apk/*.apk
 
+  build-windows:
+    name: Build Windows Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      # setup.iss 依赖官方 ChineseSimplified.isl（7.0.2 起自带）与 dynamic WizardStyle（6.6.0+），
+      # choco 社区包 innosetup 滞留在 6.x 不满足要求，故从官方 GitHub Release 静默安装并锁定 7.1.0
+      - name: Setup Inno Setup
+        run: |
+          $dst = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.0-x64.exe'
+          curl.exe -L -o $dst "https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 安装器下载失败 (exit code $LASTEXITCODE)" }
+          Start-Process -FilePath $dst -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          # 安装校验：64 位版默认装到 C:\Program Files\Inno Setup 7
+          $iscc = 'C:\Program Files\Inno Setup 7\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "Inno Setup 安装失败：未找到 $iscc" }
+          Write-Host "ISCC 就绪: $iscc ($((Get-Item $iscc).VersionInfo.ProductVersion))"
+
+      - name: Build Windows Installer
+        # 复用本地打包脚本（单一来源）：flutter build windows --release → 从 pubspec 解析版本注入 → ISCC 编译 setup.iss；
+        # 脚本的 Find-ISCC 注册表探测可命中上面的安装位置
+        run: .\scripts\build_windows.ps1
+
+      - name: Upload Installer Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-windows
+          path: build/installer/ClashSing-Setup-*.exe
+
   release:
     name: Create Release
-    needs: [build-android]
+    # 仅 tag 触发时发布；workflow_dispatch 手动触发只跑构建验证，产物留在 artifact 供检查
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-android, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,6 +129,12 @@ jobs:
         with:
           name: app-release-apks
           path: release-files/android
+
+      - name: Download Windows Installer
+        uses: actions/download-artifact@v8
+        with:
+          name: app-release-windows
+          path: release-files/windows
 
       - name: Rename and Organize APKs
         run: |
@@ -109,10 +162,24 @@ jobs:
           echo "Renaming complete. Final file list:"
           ls -lh
 
+      - name: Rename Windows Installer
+        # ClashSing-Setup-<pubspec版本>-x64.exe → ClashSing-Windows-<tag>-x64.exe，
+        # 与 Android 产物命名（ClashSing-Android-<tag>-<abi>.apk）风格统一；
+        # 文件名不影响 Inno AppId 的升级识别，安装包内部版本仍来自 pubspec
+        run: |
+          cd release-files/windows
+          installer=$(ls ClashSing-Setup-*-x64.exe 2>/dev/null | head -n 1)
+          if [ -z "$installer" ]; then
+            echo "::error::未找到 Windows 安装包 (ClashSing-Setup-*-x64.exe)"
+            exit 1
+          fi
+          mv "$installer" "ClashSing-Windows-${{ github.ref_name }}-x64.exe"
+          ls -lh
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
-          artifacts: "release-files/android/*.apk"
+          artifacts: "release-files/android/*.apk,release-files/windows/*.exe"
           token: ${{ secrets.GITHUB_TOKEN }}
           draft: false
           prerelease: false
@@ -162,7 +229,7 @@ jobs:
           # --target main: 在目标仓库的 main 分支最新提交上打 Tag
           echo "Creating Release $TAG_NAME in $TARGET_REPO..."
           
-          gh release create "$TAG_NAME" release-files/android/*.apk \
+          gh release create "$TAG_NAME" release-files/android/*.apk release-files/windows/*.exe \
             --repo "$TARGET_REPO" \
             --target "main" \
             --title "Release $TAG_NAME" \
