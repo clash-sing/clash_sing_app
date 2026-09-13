@@ -72,26 +72,35 @@ void main() {
     });
   });
 
-  group('parseLatestTagName', () {
-    test('解析正常响应的 tag_name', () {
-      expect(parseLatestTagName({'tag_name': 'v1.4.1'}), 'v1.4.1');
+  group('parseTagFromReleaseRedirect', () {
+    test('解析完整重定向 URL 中的 tag', () {
+      expect(
+        parseTagFromReleaseRedirect(
+          'https://github.com/clash-sing/clash-sing/releases/tag/v1.4.1',
+        ),
+        'v1.4.1',
+      );
     });
 
-    test('缺失 tag_name 返回 null', () {
-      expect(parseLatestTagName({}), isNull);
+    test('解析相对路径形式的 Location', () {
+      expect(parseTagFromReleaseRedirect('/releases/tag/v1.4.1'), 'v1.4.1');
     });
 
-    test('tag_name 为空串返回 null', () {
-      expect(parseLatestTagName({'tag_name': ''}), isNull);
-      expect(parseLatestTagName({'tag_name': '  '}), isNull);
-    });
-
-    test('tag_name 非字符串返回 null', () {
-      expect(parseLatestTagName({'tag_name': 123}), isNull);
+    test('保留 tag 中的预发布后缀', () {
+      expect(
+        parseTagFromReleaseRedirect(
+          'https://github.com/clash-sing/clash-sing/releases/tag/v1.5.0-beta.1',
+        ),
+        'v1.5.0-beta.1',
+      );
     });
 
     test('null 输入返回 null', () {
-      expect(parseLatestTagName(null), isNull);
+      expect(parseTagFromReleaseRedirect(null), isNull);
+    });
+
+    test('无关路径返回 null', () {
+      expect(parseTagFromReleaseRedirect('https://github.com/x/y'), isNull);
     });
   });
 }

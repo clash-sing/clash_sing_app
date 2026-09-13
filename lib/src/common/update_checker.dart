@@ -6,9 +6,10 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 /// 「检查更新」引导用户跳转到此页面下载新版本安装包。
 const String kReleasesPageUrl = 'https://github.com/clash-sing/clash-sing/releases';
 
-/// GitHub API:最新一个 Release 的元数据(tag_name、assets 等)。
-const String _latestReleaseApiUrl =
-    'https://api.github.com/repos/clash-sing/clash-sing/releases/latest';
+/// releases/latest 网页端点:GitHub 会将其 302 重定向到
+/// /releases/tag/版本号,从 Location 头即可解析最新 tag。
+const String _latestReleasePageUrl =
+    'https://github.com/clash-sing/clash-sing/releases/latest';
 
 /// App 更新检查服务:拉取公开仓库的最新 Release tag,与本地版本比较。
 class UpdateChecker {
@@ -27,12 +28,24 @@ class UpdateChecker {
 
   /// 拉取最新 Release 的原始 tag(形如 "v1.4.1")。
   ///
-  /// 网络失败、限流或响应缺少 tag_name 时抛出异常,由调用方决定提示方式。
+  /// 不走 GitHub API:其未认证限额仅 60 次/小时/IP,共享出口 IP 极易
+  /// 触发 403 rate limit exceeded。改为请求 releases/latest 页面并读取
+  /// 302 重定向的 Location 头,网页端点无 API 限额。
+  /// 网络失败或无法解析时抛出异常,由调用方决定提示方式。
   Future<String> fetchLatestTagName() async {
-    final resp = await _dio.get<Map<String, dynamic>>(_latestReleaseApiUrl);
-    final tag = parseLatestTagName(resp.data);
+    final resp = await _dio.get<dynamic>(
+      _latestReleasePageUrl,
+      options: Options(
+        // 不跟随重定向,直接读 302 的 Location 头解析 tag
+        followRedirects: false,
+        // Dio 默认把 3xx 当错误抛出,放行 2xx/3xx
+        validateStatus: (status) => status != null && status >= 200 && status < 400,
+      ),
+    );
+    final tag = parseTagFromReleaseRedirect(resp.headers.value('location'));
     if (tag == null) {
-      throw const FormatException('release 响应中缺少有效的 tag_name');
+      throw FormatException('无法从 releases/latest 重定向解析 tag: '
+          '${resp.headers.value('location')}');
     }
     return tag;
   }
@@ -44,13 +57,12 @@ class UpdateChecker {
   }
 }
 
-/// 从 GitHub releases/latest 的 JSON 响应中解析 tag_name,无效时返回 null。
-String? parseLatestTagName(Map<String, dynamic>? json) {
-  final tag = json?['tag_name'];
-  if (tag is! String || tag.trim().isEmpty) {
-    return null;
-  }
-  return tag;
+/// 从 releases/latest 的 302 Location 头解析 tag。
+/// 接受完整 URL 或相对路径(形如 .../releases/tag/v1.4.1),无法解析返回 null。
+String? parseTagFromReleaseRedirect(String? location) {
+  if (location == null) return null;
+  final match = RegExp(r'/releases/tag/([^/?#]+)').firstMatch(location);
+  return match?.group(1);
 }
 
 /// 去掉 tag 的 v/V 前缀("v1.4.1" → "1.4.1")。
