@@ -2,13 +2,13 @@ import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-/// 对外发布门户(GitHub 公开仓库 clash-sing/clash_sing)的 Release 地址,
+/// 对外发布门户(GitHub 公开仓库 clash-sing/clash-sing)的 Release 地址,
 /// 「检查更新」引导用户跳转到此页面下载新版本安装包。
-const String kReleasesPageUrl = 'https://github.com/clash-sing/clash_sing/releases';
+const String kReleasesPageUrl = 'https://github.com/clash-sing/clash-sing/releases';
 
 /// GitHub API:最新一个 Release 的元数据(tag_name、assets 等)。
 const String _latestReleaseApiUrl =
-    'https://api.github.com/repos/clash-sing/clash_sing/releases/latest';
+    'https://api.github.com/repos/clash-sing/clash-sing/releases/latest';
 
 /// App 更新检查服务:拉取公开仓库的最新 Release tag,与本地版本比较。
 class UpdateChecker {
