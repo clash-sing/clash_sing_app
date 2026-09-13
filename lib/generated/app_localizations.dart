@@ -913,6 +913,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'延迟'**
   String get sortByDelay;
+
+  /// No description provided for @checkUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新'**
+  String get checkUpdate;
+
+  /// No description provided for @autoCheckUpdateTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动检查更新'**
+  String get autoCheckUpdateTitle;
+
+  /// No description provided for @autoCheckUpdateSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动时检查新版本，有更新时提醒'**
+  String get autoCheckUpdateSubtitle;
+
+  /// No description provided for @checkingUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查更新…'**
+  String get checkingUpdate;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现新版本'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateAvailableMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新版本 {latest}，当前版本 {current}'**
+  String updateAvailableMessage(String latest, String current);
+
+  /// No description provided for @alreadyLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新版本'**
+  String get alreadyLatest;
+
+  /// No description provided for @checkUpdateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新失败，请稍后重试'**
+  String get checkUpdateFailed;
+
+  /// No description provided for @goToDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往下载'**
+  String get goToDownload;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

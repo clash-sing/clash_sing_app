@@ -428,4 +428,35 @@ class SEn extends S {
 
   @override
   String get sortByDelay => 'Latency';
+
+  @override
+  String get checkUpdate => 'Check for Updates';
+
+  @override
+  String get autoCheckUpdateTitle => 'Auto-check for Updates';
+
+  @override
+  String get autoCheckUpdateSubtitle =>
+      'Check for new versions at startup and get notified when one is available';
+
+  @override
+  String get checkingUpdate => 'Checking for updates…';
+
+  @override
+  String get updateAvailableTitle => 'Update Available';
+
+  @override
+  String updateAvailableMessage(String latest, String current) {
+    return 'Latest version $latest, current version $current';
+  }
+
+  @override
+  String get alreadyLatest => 'You\'re on the latest version';
+
+  @override
+  String get checkUpdateFailed =>
+      'Failed to check for updates. Please try again later';
+
+  @override
+  String get goToDownload => 'Download';
 }

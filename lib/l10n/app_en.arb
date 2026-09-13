@@ -152,5 +152,34 @@
   "sortByName": "Name",
   "@sortByName": {},
   "sortByDelay": "Latency",
-  "@sortByDelay": {}
+  "@sortByDelay": {},
+  "checkUpdate": "Check for Updates",
+  "@checkUpdate": {},
+  "autoCheckUpdateTitle": "Auto-check for Updates",
+  "@autoCheckUpdateTitle": {},
+  "autoCheckUpdateSubtitle": "Check for new versions at startup and get notified when one is available",
+  "@autoCheckUpdateSubtitle": {},
+  "checkingUpdate": "Checking for updates…",
+  "@checkingUpdate": {},
+  "updateAvailableTitle": "Update Available",
+  "@updateAvailableTitle": {},
+  "updateAvailableMessage": "Latest version {latest}, current version {current}",
+  "@updateAvailableMessage": {
+    "placeholders": {
+      "latest": {
+        "type": "String",
+        "example": "v1.5.0"
+      },
+      "current": {
+        "type": "String",
+        "example": "1.4.1"
+      }
+    }
+  },
+  "alreadyLatest": "You're on the latest version",
+  "@alreadyLatest": {},
+  "checkUpdateFailed": "Failed to check for updates. Please try again later",
+  "@checkUpdateFailed": {},
+  "goToDownload": "Download",
+  "@goToDownload": {}
 }

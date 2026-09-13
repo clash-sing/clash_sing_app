@@ -103,6 +103,11 @@ class SettingsStorage {
   set allowInsecureConnections(bool value) =>
       storage.setBool(_Keys.allowInsecureConnections, value);
 
+  /// 启动时是否自动检查新版本(默认开启)。
+  /// 仅在发现新版本时弹窗提醒,检查失败完全静默。
+  bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
+  set autoCheckUpdate(bool value) => storage.setBool(_Keys.autoCheckUpdate, value);
+
   /// 应用版本号
   // String? get appVersion => storage.getString(_Keys.appVersion);
   // set appVersion(String? version) {
@@ -124,5 +129,6 @@ class _Keys {
   static const String proxiesSortMode = 'proxies_sort_mode';
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
+  static const String autoCheckUpdate = 'auto_check_update';
   // static const String appVersion = 'app_version';
 }
