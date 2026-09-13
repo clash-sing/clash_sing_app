@@ -2,14 +2,25 @@ import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-/// 对外发布门户(GitHub 公开仓库 clash-sing/clash-sing)的 Release 地址,
-/// 「检查更新」引导用户跳转到此页面下载新版本安装包。
-const String kReleasesPageUrl = 'https://github.com/clash-sing/clash-sing/releases';
+/// 从 pubspec 的 repository 字段推导发布门户的仓库基址。
+///
+/// repository 形如 "https://github.com/clash-sing/clash-sing.git",
+/// 剥掉 .git 后缀与尾部斜杠后拼接 releases 路径。仓库地址以
+/// pubspec.yaml 为单一事实来源,仓库改名只需改 repository 一处。
+///
+/// 注意隐含契约:repository 必须指向**对外发布 Release 的公开仓库**,
+/// 而非本 App 的私有源码仓库。
+String get _repoBaseUrl => PubspecReader()
+    .repository
+    .replaceFirst(RegExp(r'\.git$'), '')
+    .replaceFirst(RegExp(r'/+$'), '');
+
+/// 对外发布门户的 Release 页面,「检查更新」引导用户跳转到此页面下载新版本安装包。
+String get releasesPageUrl => '$_repoBaseUrl/releases';
 
 /// releases/latest 网页端点:GitHub 会将其 302 重定向到
 /// /releases/tag/版本号,从 Location 头即可解析最新 tag。
-const String _latestReleasePageUrl =
-    'https://github.com/clash-sing/clash-sing/releases/latest';
+String get _latestReleasePageUrl => '$_repoBaseUrl/releases/latest';
 
 /// App 更新检查服务:拉取公开仓库的最新 Release tag,与本地版本比较。
 class UpdateChecker {

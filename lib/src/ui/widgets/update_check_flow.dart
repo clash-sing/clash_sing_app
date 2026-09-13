@@ -46,7 +46,7 @@ Future<void> checkForUpdatesAndNotify(
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
-                launchUrl(Uri.parse(kReleasesPageUrl));
+                launchUrl(Uri.parse(releasesPageUrl));
               },
               child: Text(l10n.goToDownload),
             ),
