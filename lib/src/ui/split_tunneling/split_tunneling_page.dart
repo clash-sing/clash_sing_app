@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/split_tunneling/desktop/split_tunneling_page_desktop.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/responsive_layout.dart';
@@ -10,7 +11,7 @@ class SplitTunnelingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ResponsiveLayout(
       mobileUI: SplitTunnelingPageMobile(),
-      desktopUI: null,
+      desktopUI: SplitTunnelingPageDesktop(),
     );
   }
 }
