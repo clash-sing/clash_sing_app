@@ -1,5 +1,5 @@
 ; ============================================================================
-;  Clash Sing — Windows 安装脚本 (Inno Setup 6.3+)
+;  Clash Sing — Windows 安装脚本 (Inno Setup 7.0.2+，依赖官方 ChineseSimplified.isl)
 ;
 ;  前置：flutter build windows --release（产物在 build\windows\x64\runner\Release）
 ;  编译：ISCC setup.iss  →  产物 build\installer\ClashSing-Setup-<ver>.exe
