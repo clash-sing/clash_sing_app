@@ -61,17 +61,24 @@ dependency_overrides:
 
 ### 发布
 
-推送 `v*` tag 触发 `.github/workflows/release.yml`：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK → 同步产物到外仓 `clash-sing/clash_sing` 的 GitHub Release 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash_sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
+推送 `v*` tag 触发 `.github/workflows/release.yml`，两端并行构建后统一发布（任一端构建失败则整体不发布）：
+
+- **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK。
+- **build-windows**（windows）：build_runner → 静默安装 Inno Setup 7.1.0 → 复用 `.\scripts\build_windows.ps1` 打安装包。
+- **release**：汇总两端产物（`ClashSing-Android-<tag>-<abi>.apk` / `ClashSing-Windows-<tag>-x64.exe`）创建 GitHub Release，并同步到外仓 `clash-sing/clash_sing` 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash_sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
+
+另支持 workflow_dispatch 手动触发（Actions 页面 → Run workflow）：只跑两个构建 job、release job 被条件跳过，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件（含 `workflow_dispatch`）存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
 
 ### Windows 打包
 
-正式打包务必走脚本（版本号由脚本从 pubspec.yaml 读取并经 ISCC `/D` 注入）：
+正式发布已由 CI（release.yml 的 build-windows job）完成，该 job 直接复用本地脚本；日常调试打包仍走脚本（版本号由脚本从 pubspec.yaml 读取并经 ISCC `/D` 注入）：
 
 ```powershell
 .\scripts\build_windows.ps1    # flutter build windows --release → ISCC 编译 setup.iss
 ```
 
-- 安装包脚本为根目录 `setup.iss`（需 Inno Setup 6.3+），产物 `build\installer\ClashSing-Setup-<版本>.exe`；其中 AppId 固定不变，是升级识别同一应用的关键，勿改。
+- 安装包脚本为根目录 `setup.iss`，产物 `build\installer\ClashSing-Setup-<版本>-x64.exe`；其中 AppId 固定不变，是升级识别同一应用的关键，勿改。
+- 依赖 Inno Setup ≥ 7.0.2（官方 `ChineseSimplified.isl`）。CI 从官方 GitHub Release 静默安装并锁定 7.1.0——choco 社区包滞留 6.x 不可用。脚本内 `Find-ISCC` 在多版本并存时自动选版本最高者（windows-latest runner 预装 6.x，"命中即返回"会误选旧版导致编译失败）。
 - 直接 `ISCC setup.iss` 也能编译，但版本号会兜底为 `0.0.0` 与 App 不一致——仅限调试安装包脚本本身时使用。
 - `scripts/app_icon.ps1`：从 logo 资源生成各平台图标。
 - Android 平台目录另有 `android/CLAUDE.md`，记录签名、mmkv 模块替换、ABI splits 等平台细节。
