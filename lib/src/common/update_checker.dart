@@ -10,10 +10,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 ///
 /// 注意隐含契约:repository 必须指向**对外发布 Release 的公开仓库**,
 /// 而非本 App 的私有源码仓库。
-String get _repoBaseUrl => PubspecReader()
-    .repository
-    .replaceFirst(RegExp(r'\.git$'), '')
-    .replaceFirst(RegExp(r'/+$'), '');
+String get _repoBaseUrl =>
+    PubspecReader().repository.replaceFirst(RegExp(r'\.git$'), '').replaceFirst(RegExp(r'/+$'), '');
 
 /// 对外发布门户的 Release 页面,「检查更新」引导用户跳转到此页面下载新版本安装包。
 String get releasesPageUrl => '$_repoBaseUrl/releases';
@@ -47,6 +45,11 @@ class UpdateChecker {
     final resp = await _dio.get<dynamic>(
       _latestReleasePageUrl,
       options: Options(
+        // 国内访问 GitHub 不稳定,设置明确超时上限避免无限挂起:
+        // connectTimeout 只管 TCP 建连,TLS/响应挂起由 receiveTimeout 兜底
+        // (BaseOptions 的 receiveTimeout 未配置,不设则此处也无上限)
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
         // 不跟随重定向,直接读 302 的 Location 头解析 tag
         followRedirects: false,
         // Dio 默认把 3xx 当错误抛出,放行 2xx/3xx
@@ -55,8 +58,10 @@ class UpdateChecker {
     );
     final tag = parseTagFromReleaseRedirect(resp.headers.value('location'));
     if (tag == null) {
-      throw FormatException('无法从 releases/latest 重定向解析 tag: '
-          '${resp.headers.value('location')}');
+      throw FormatException(
+        '无法从 releases/latest 重定向解析 tag: '
+        '${resp.headers.value('location')}',
+      );
     }
     return tag;
   }
