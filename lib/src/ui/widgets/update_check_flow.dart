@@ -12,17 +12,13 @@ import 'package:url_launcher/url_launcher.dart';
 /// - 静默模式(启动自动检查)失败:仅记日志,不打扰用户。
 ///
 /// 供设置页「检查更新」与启动时自动检查两个入口共用。
-Future<void> checkForUpdatesAndNotify(
-  BuildContext context, {
-  required bool userTriggered,
-}) async {
+Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
   // l10n 与错误文案在 await 之前取好,避免跨 async gap 使用 context
   final l10n = S.of(context);
   final checker = UpdateChecker.instance;
   try {
     final tag = await checker.fetchLatestTagName();
-    final hasUpdate =
-        compareVersions(stripTagPrefix(tag), checker.currentVersion) > 0;
+    final hasUpdate = compareVersions(stripTagPrefix(tag), checker.currentVersion) > 0;
     if (!hasUpdate) {
       if (userTriggered) {
         SnackBarUtil.showSuccess(l10n.alreadyLatest);
@@ -35,9 +31,7 @@ Future<void> checkForUpdatesAndNotify(
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(l10n.updateAvailableTitle),
-          content: Text(
-            l10n.updateAvailableMessage(tag, checker.currentVersion),
-          ),
+          content: Text(l10n.updateAvailableMessage(tag, checker.currentVersion)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -56,7 +50,7 @@ Future<void> checkForUpdatesAndNotify(
     );
   } catch (e) {
     if (userTriggered) {
-      SnackBarUtil.showError(l10n.checkUpdateFailed);
+      SnackBarUtil.showError('${l10n.checkUpdateFailed}: \n$e');
     } else {
       AppLogger.w('自动检查更新失败', error: e);
     }
