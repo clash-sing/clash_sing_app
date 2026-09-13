@@ -65,7 +65,7 @@ dependency_overrides:
 
 - **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK。
 - **build-windows**（windows）：build_runner → 静默安装 Inno Setup 7.1.0 → 复用 `.\scripts\build_windows.ps1` 打安装包。
-- **release**：汇总两端产物（`ClashSing-Android-<tag>-<abi>.apk` / `ClashSing-Windows-<tag>-x64.exe`）创建 GitHub Release，并同步到外仓 `clash-sing/clash_sing` 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash_sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
+- **release**：汇总两端产物（`ClashSing-Android-<tag>-<abi>.apk` / `ClashSing-Windows-<tag>-x64.exe`）创建 GitHub Release，并同步到外仓 `clash-sing/clash-sing` 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash-sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
 
 另支持 workflow_dispatch 手动触发（Actions 页面 → Run workflow）：只跑两个构建 job、release job 被条件跳过，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件（含 `workflow_dispatch`）存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
 
