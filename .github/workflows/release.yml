@@ -193,11 +193,11 @@ jobs:
           # 读取源仓库 Release Notes 时用它限定对应命令（gh 优先读 GH_TOKEN 环境变量）
           SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
-          TARGET_REPO: "clash-sing/clash_sing"
+          TARGET_REPO: "clash-sing/clash-sing"
         run: |
           # fork 或未配置同步 token 的环境：跳过对外发布（仅保留本仓库内部 Release）
           if [ -z "$TARGET_TOKEN" ]; then
-            echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash_sing repo will NOT get this release."
+            echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash-sing repo will NOT get this release."
             exit 0
           fi
           

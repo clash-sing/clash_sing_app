@@ -15,7 +15,7 @@
   #define MyAppVersion "0.0.0"
 #endif
 #define MyAppPublisher "com.clashsing"
-#define MyAppURL       "https://github.com/clash-sing/clash_sing"
+#define MyAppURL       "https://github.com/clash-sing/clash-sing"
 #define MyAppExeName   "clash_sing_app.exe"
 
 [Setup]
