@@ -17,7 +17,7 @@
 ### 📦 内核与依赖
 
 - sing-box 内核升级至 v1.14.1
-- sing-box 内核封装：[flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.0.3**
+- sing-box 内核封装：[flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.0.4**
 - 升级 `file_picker` 至 13.0.0、`mobile_scanner` 至 7.4.2
 
 ### 🔗 完整变更日志
