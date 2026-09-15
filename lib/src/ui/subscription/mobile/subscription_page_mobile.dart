@@ -1,3 +1,5 @@
+import 'dart:io' as io;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -161,9 +163,9 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                   controller: _controllerInterval,
                   keyboardType: TextInputType.number,
                   inputFormatters: [DigitOnlyFormatter()],
-                  readOnly: _controllerSubscriptionLink.text.toLowerCase().startsWith(
-                    FlutterSingBoxConstants.localFilePrefix,
-                  ),
+                  readOnly: ProfileService.parseSubscribeLink(
+                    _controllerSubscriptionLink.text,
+                  ).isScheme('file'),
                   enabled: _profile?.typed.type != ProfileType.local,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
@@ -192,8 +194,8 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                           if (result != null) {
                             final path = result.path!;
                             _controllerInterval.text = '';
-                            _controllerSubscriptionLink.text =
-                                '${FlutterSingBoxConstants.localFilePrefix}$path';
+                            // 归一化为规范 file URI，正确编码 # / 空格 / 中文等字符
+                            _controllerSubscriptionLink.text = Uri.file(path).toString();
                           }
                         },
                   child: Row(
@@ -204,26 +206,27 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                     ],
                   ),
                 ),
-                ElevatedButton(
-                  // scan qr code
-                  style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
+                if (io.Platform.isAndroid || io.Platform.isIOS)
+                  ElevatedButton(
+                    // scan qr code
+                    style: ElevatedButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
+                    ),
+                    onPressed: _profile?.typed.type == ProfileType.local
+                        ? null
+                        : () {
+                            setState(() {
+                              showScanner = true;
+                            });
+                          },
+                    child: Row(
+                      children: [
+                        Icon(Icons.qr_code),
+                        SizedBox(width: 8.0),
+                        Text(S.of(context).scanQRCode),
+                      ],
+                    ),
                   ),
-                  onPressed: _profile?.typed.type == ProfileType.local
-                      ? null
-                      : () {
-                          setState(() {
-                            showScanner = true;
-                          });
-                        },
-                  child: Row(
-                    children: [
-                      Icon(Icons.qr_code),
-                      SizedBox(width: 8.0),
-                      Text(S.of(context).scanQRCode),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

@@ -98,7 +98,8 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     state = state.copyWith(isLoading: true);
     try {
       final profile = await ProfileService().importProfile(
-        subscribeLink: Uri.parse(state.link!),
+        // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
+        subscribeLink: ProfileService.parseSubscribeLink(state.link!),
         name: state.name,
         autoUpdateInterval: state.interval,
         userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
