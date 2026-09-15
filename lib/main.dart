@@ -66,7 +66,7 @@ Future<void> _initDesktopWindow() async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
   await windowManager.ensureInitialized();
   const options = WindowOptions(
-    size: Size(1024, 768),
+    size: Size(856, 640),
     minimumSize: Size(400, 600),
     title: 'Clash Sing',
     titleBarStyle: TitleBarStyle.normal,
