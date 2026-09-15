@@ -81,7 +81,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                 mainAxisSize: MainAxisSize.max,
                 children: [
                   if (itemState.profile.typed.webPageUrl != null) ...[
-                    Expanded(
+                    Flexible(
                       child: GestureDetector(
                         onTap: () {
                           launchUrl(Uri.parse(itemState.profile.typed.webPageUrl!));
