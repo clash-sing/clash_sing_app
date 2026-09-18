@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -52,6 +53,8 @@ void main() async {
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
   await FlutterSingBox().init();
+  // TV 设备形态检测（详见 src/tv/tv_detect.dart）
+  await TvDetectService.instance.init();
   // 注册 Windows 彩色 emoji 字体
   await EmojiFontLoader.load();
 
