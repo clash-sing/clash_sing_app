@@ -28,6 +28,11 @@ class SubsVM extends _$SubsVM {
     state = state.copyWith(profileIds: profileIds);
   }
 
+  /// 重新读取本地 profile 列表（Web 导入等外部添加后刷新 UI）
+  void reload() {
+    state = state.copyWith(profileIds: ProfileStorage().getProfileIds());
+  }
+
   void syncAll() {
     for (var profileId in state.profileIds) {
       ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();

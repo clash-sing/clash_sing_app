@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
+import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,6 +24,8 @@ class AppRouter {
   static const String splitTunneling = '/split_tunneling';
 
   static const String log = '/log';
+  // TV 端局域网 Web 导入全屏页（手机端无入口，不可达）
+  static const String tvWebImport = '/tv-web-import';
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
   static const String globalSettings = '$settings/global_settings';
@@ -114,6 +117,12 @@ class AppRouter {
         path: log,
         builder: (BuildContext context, _) {
           return LogPage();
+        },
+      ),
+      GoRoute(
+        path: tvWebImport,
+        builder: (BuildContext context, GoRouterState state) {
+          return const WebImportPageTv();
         },
       ),
     ],
