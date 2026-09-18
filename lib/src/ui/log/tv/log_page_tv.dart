@@ -1,0 +1,176 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（自动滚底，
+/// 焦点不进列表——日志条目为纯 Text 不可聚焦）。过滤用 AlertDialog
+/// （showMenu 在 D-pad 下焦点体验不稳）。
+class LogPageTv extends ConsumerStatefulWidget {
+  const LogPageTv({super.key});
+
+  @override
+  ConsumerState<LogPageTv> createState() => _LogPageTvState();
+}
+
+class _LogPageTvState extends ConsumerState<LogPageTv> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // 与 mobile 版一致：页面经 ResponsiveLayout 在 layout 阶段挂载，
+    // 同步修改 provider 会触发 Riverpod "building 时修改" 断言，
+    // 故延迟到第一帧渲染完成后再启动监听
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(stateWrapperVMProvider).state is ProxyStarted) {
+        if (!ref.read(logVMProvider).isListening) {
+          ref.read(logVMProvider.notifier).beginListening();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final logState = ref.watch(logVMProvider);
+    // ProxyState 密封类，用 is 判断代替存量 == 常量比较
+    final running = ref.watch(stateWrapperVMProvider).state is ProxyStarted;
+    // 新日志到达且内核运行中 → 滚到底
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !running) return;
+      if (_controller.hasClients) {
+        _controller.jumpTo(_controller.position.maxScrollExtent);
+      }
+    });
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(S.of(context).logs),
+        actions: [
+          // 清空：无日志时禁用
+          IconButton(
+            key: const ValueKey('tv-log-clear'),
+            iconSize: 28,
+            padding: const EdgeInsets.all(12),
+            icon: const Icon(Icons.clear_all),
+            onPressed: logState.logs.isEmpty
+                ? null
+                : () => ref.read(logVMProvider.notifier).clearLogs(),
+          ),
+          // 播放/暂停监听：内核未运行时禁用
+          IconButton(
+            key: const ValueKey('tv-log-toggle'),
+            iconSize: 28,
+            padding: const EdgeInsets.all(12),
+            icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
+            onPressed: running
+                ? () => logState.isListening
+                      ? ref.read(logVMProvider.notifier).pauseListening()
+                      : ref.read(logVMProvider.notifier).beginListening()
+                : null,
+          ),
+          IconButton(
+            key: const ValueKey('tv-log-filter'),
+            iconSize: 28,
+            padding: const EdgeInsets.all(12),
+            icon: const Icon(Icons.filter_list),
+            onPressed: () => _showFilterDialog(context, logState),
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: running ? 1 : 0,
+        children: [
+          Center(child: Text(S.of(context).serviceNotRunning)),
+          ListView.builder(
+            controller: _controller,
+            padding: const EdgeInsets.all(16),
+            itemCount: logState.logs.length,
+            itemBuilder: (context, index) =>
+                _buildLogLine(context, logState.logs[index]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 单条日志渲染：级别前缀按 AppColors 着色 + 正文，字号 bodyLarge。
+  /// 与 mobile 版差异：无 SelectionArea（TV 无文本选择场景）。
+  Widget _buildLogLine(BuildContext context, SingBoxLog singBoxLog) {
+    final appColors = Theme.of(context).extension<AppColors>()!;
+    // 级别色 switch 照抄 mobile 版（log_page_mobile.dart）
+    final Color? levelColor = switch (singBoxLog.level) {
+      LogLevel.trace => Theme.of(context).colorScheme.onSurface,
+      LogLevel.debug => appColors.logDebug,
+      LogLevel.info => appColors.logInfo,
+      LogLevel.warn => appColors.logWarn,
+      LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
+      _ => null,
+    };
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (levelColor != null && singBoxLog.level != null)
+            TextSpan(
+              text: '${singBoxLog.level!.name} ',
+              style: TextStyle(fontWeight: FontWeight.bold, color: levelColor),
+            ),
+          TextSpan(
+            text: '${singBoxLog.log}\\u000D',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontStyle: levelColor == null ? FontStyle.italic : null,
+            ),
+          ),
+        ],
+      ),
+      // TV 远距可读：整体字号抬到 bodyLarge，span 未指定的字号继承此处
+      style: Theme.of(context).textTheme.bodyLarge,
+    );
+  }
+
+  /// 级别过滤对话框：逐级复选，勾选即时写入过滤表、不关闭对话框
+  /// （mobile 版同款即时生效语义）。
+  void _showFilterDialog(BuildContext context, LogState logState) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.of(context).logs),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final level in LogLevel.values)
+                CheckboxListTile(
+                  // map 缺 key 时兜底 true，避免 value 传 null 触发组件断言
+                  value: logState.levelFilters[level] ?? true,
+                  title: Text(level.name),
+                  onChanged: (v) => ref
+                      .read(logVMProvider.notifier)
+                      .onFilterChanged(level, v!),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(S.of(context).ok),
+          ),
+        ],
+      ),
+    );
+  }
+}
