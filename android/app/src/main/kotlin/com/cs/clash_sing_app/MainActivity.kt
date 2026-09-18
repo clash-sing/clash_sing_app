@@ -3,6 +3,7 @@ package com.cs.clash_sing_app
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
@@ -35,6 +36,13 @@ class MainActivity : FlutterActivity() {
                 }
                 "getAppIcon" -> {
                     getAppIcon(call, result)
+                }
+                "isTv" -> {
+                    // 双重检测：uiMode 为 TV，或设备声明 leanback 特性（部分盒子 uiMode 返回 NORMAL）
+                    val uiMode = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+                    val isTv = uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                    result.success(isTv)
                 }
                 else -> {
                     result.notImplemented()

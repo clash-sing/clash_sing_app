@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Android TV 支持：不强制要求 leanback（required=false 不影响手机侧载安装） -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- TV 无触摸屏：不声明 required 会被部分 TV 环境拒绝安装 -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
         <!-- 查询所有拥有“主界面/启动器”入口的应用 -->
         <intent>
