@@ -9,6 +9,7 @@ import '../../vm/state_wrapper_vm.dart';
 import '../widgets/responsive_layout.dart';
 import 'destop/main_page_desktop.dart';
 import 'mobile/main_page_mobile.dart';
+import 'tv/main_page_tv.dart';
 
 class MainPage extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -25,6 +26,7 @@ class MainPage extends ConsumerWidget {
     return ResponsiveLayout(
       mobileUI: MainPageMobile(navigationShell: navigationShell),
       desktopUI: MainPageDesktop(navigationShell: navigationShell),
+      tvUI: MainPageTv(navigationShell: navigationShell),
     );
   }
 }
