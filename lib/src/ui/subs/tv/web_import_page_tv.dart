@@ -81,13 +81,19 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     // 刷出的 200 成功页（手机端会看到 connection reset）。先离开等待态，
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     if (mounted) setState(() => _phase = _ImportPhase.success);
+    // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
+    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError；SubsVM 为
+    // keepAlive，捕获的 notifier 属于全局 container，页面销毁后仍可安全
+    // 刷新列表（用户返回列表页即可看到新导入的订阅）
+    final subsNotifier = ref.read(subsVMProvider.notifier);
     try {
       await ProfileService().importProfile(
         subscribeLink: link,
         name: name,
         userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
       );
-      ref.read(subsVMProvider.notifier).reload();
+      subsNotifier.reload();
+      if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
       // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
       await WebImportService.instance.stop();
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -102,6 +108,9 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
       SnackBarUtil.showError(
         e is DioException ? translateSubscriptionError(e) : e.toString(),
       );
+      // 对齐成功路径的 flush 边距：importProfile 瞬时失败（如 file:// 目标
+      // 缺失）时 force close 同样会截断手机端尚未刷出的 200 成功页
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       await WebImportService.instance.stop();
     }
   }
