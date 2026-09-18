@@ -251,8 +251,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      const ProviderScope(
-        child: ResponsiveLayout(
+      ProviderScope(
+        overrides: [isTvProvider.overrideWith((ref) => true)],
+        child: const ResponsiveLayout(
           mobileUI: ColoredBox(color: Colors.red, child: Text('mobile')),
           desktopUI: ColoredBox(color: Colors.blue, child: Text('desktop')),
         ),
