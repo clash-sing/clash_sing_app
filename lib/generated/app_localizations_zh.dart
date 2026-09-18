@@ -457,6 +457,33 @@ class SZh extends S {
 
   @override
   String get goToDownload => '前往下载';
+
+  @override
+  String get webImport => 'Web 导入';
+
+  @override
+  String get webImportTip => '在手机浏览器打开以下地址，粘贴订阅链接发送到 TV';
+
+  @override
+  String get webImportWaiting => '等待手机提交…';
+
+  @override
+  String get webImportSuccess => '导入成功';
+
+  @override
+  String get webImportFailed => '导入失败';
+
+  @override
+  String get webImportTimeout => '等待超时，请重试';
+
+  @override
+  String get setAsCurrent => '设为当前订阅';
+
+  @override
+  String get syncSubscription => '更新订阅';
+
+  @override
+  String get deleteSubscription => '删除订阅';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -912,4 +939,31 @@ class SZhHant extends SZh {
 
   @override
   String get goToDownload => '前往下載';
+
+  @override
+  String get webImport => 'Web 匯入';
+
+  @override
+  String get webImportTip => '在手機瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV';
+
+  @override
+  String get webImportWaiting => '等待手機提交…';
+
+  @override
+  String get webImportSuccess => '匯入成功';
+
+  @override
+  String get webImportFailed => '匯入失敗';
+
+  @override
+  String get webImportTimeout => '等待逾時，請重試';
+
+  @override
+  String get setAsCurrent => '設為目前訂閱';
+
+  @override
+  String get syncSubscription => '更新訂閱';
+
+  @override
+  String get deleteSubscription => '刪除訂閱';
 }

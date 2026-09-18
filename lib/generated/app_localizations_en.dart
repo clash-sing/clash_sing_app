@@ -466,4 +466,32 @@ class SEn extends S {
 
   @override
   String get goToDownload => 'Download';
+
+  @override
+  String get webImport => 'Web Import';
+
+  @override
+  String get webImportTip =>
+      'Open the address below in your phone browser and send the subscription link to the TV';
+
+  @override
+  String get webImportWaiting => 'Waiting for phone…';
+
+  @override
+  String get webImportSuccess => 'Imported';
+
+  @override
+  String get webImportFailed => 'Import failed';
+
+  @override
+  String get webImportTimeout => 'Timed out, please retry';
+
+  @override
+  String get setAsCurrent => 'Set as current';
+
+  @override
+  String get syncSubscription => 'Update subscription';
+
+  @override
+  String get deleteSubscription => 'Delete subscription';
 }

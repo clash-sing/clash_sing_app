@@ -979,6 +979,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'前往下载'**
   String get goToDownload;
+
+  /// No description provided for @webImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'Web 导入'**
+  String get webImport;
+
+  /// No description provided for @webImportTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'在手机浏览器打开以下地址，粘贴订阅链接发送到 TV'**
+  String get webImportTip;
+
+  /// No description provided for @webImportWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待手机提交…'**
+  String get webImportWaiting;
+
+  /// No description provided for @webImportSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入成功'**
+  String get webImportSuccess;
+
+  /// No description provided for @webImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败'**
+  String get webImportFailed;
+
+  /// No description provided for @webImportTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待超时，请重试'**
+  String get webImportTimeout;
+
+  /// No description provided for @setAsCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为当前订阅'**
+  String get setAsCurrent;
+
+  /// No description provided for @syncSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新订阅'**
+  String get syncSubscription;
+
+  /// No description provided for @deleteSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除订阅'**
+  String get deleteSubscription;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

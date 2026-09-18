@@ -1,0 +1,182 @@
+import 'dart:async';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/tv/web_import_service.dart';
+import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/utils/network_error_util.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/user_agent_util.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务并展示地址，
+/// 等待手机浏览器提交订阅链接后导入。
+///
+/// 状态机：idle（服务启动中）→ waiting（展示 URL）→ success / failed / timeout。
+/// 服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
+class WebImportPageTv extends ConsumerStatefulWidget {
+  const WebImportPageTv({super.key});
+
+  @override
+  ConsumerState<WebImportPageTv> createState() => _WebImportPageTvState();
+}
+
+/// 导入流程阶段
+enum _ImportPhase { idle, waiting, success, failed, timeout }
+
+class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
+  /// 与 WebImportService.start 默认超时一致
+  static const Duration _timeout = Duration(minutes: 5);
+
+  _ImportPhase _phase = _ImportPhase.idle;
+  Uri? _url;
+
+  /// 兜底超时计时（service 内部 stop 无回调，页面到点自行转 timeout）
+  Timer? _deadline;
+
+  /// 成功态停留计时（4 秒后返回列表页）
+  Timer? _popTimer;
+
+  /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈
+  bool _submitHandled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // start() 前先记录兜底计时（与 service 同 5 分钟）
+    _deadline = Timer(_timeout, () {
+      if (!mounted) return;
+      if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
+        WebImportService.instance.stop();
+        setState(() => _phase = _ImportPhase.timeout);
+      }
+    });
+    _start();
+  }
+
+  Future<void> _start() async {
+    // bind 失败 3 次或无局域网 IP 时返回 null → 直接失败态
+    final url = await WebImportService.instance.start(onSubmit: _onSubmitted);
+    if (!mounted) return;
+    if (url == null) {
+      _deadline?.cancel();
+      setState(() => _phase = _ImportPhase.failed);
+      return;
+    }
+    setState(() {
+      _url = url;
+      _phase = _ImportPhase.waiting;
+    });
+  }
+
+  Future<void> _onSubmitted(Uri link, String? name) async {
+    // 幂等防护：首个有效提交后忽略后续（手机重复提交）
+    if (_submitHandled) return;
+    _submitHandled = true;
+    _deadline?.cancel();
+    // 移交裁定：回调内不可先 stop()——stop 的 close(force:true) 会截断尚未
+    // 刷出的 200 成功页（手机端会看到 connection reset）。先离开等待态，
+    // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
+    if (mounted) setState(() => _phase = _ImportPhase.success);
+    try {
+      await ProfileService().importProfile(
+        subscribeLink: link,
+        name: name,
+        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
+      );
+      ref.read(subsVMProvider.notifier).reload();
+      // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
+      await WebImportService.instance.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      // 成功态停留 4 秒后返回列表页
+      _popTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) Navigator.of(context).pop();
+      });
+    } catch (e) {
+      if (mounted) setState(() => _phase = _ImportPhase.failed);
+      // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
+      SnackBarUtil.showError(
+        e is DioException ? translateSubscriptionError(e) : e.toString(),
+      );
+      await WebImportService.instance.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _deadline?.cancel();
+    _popTimer?.cancel();
+    // 页面退出兜底关停服务（stop 幂等，已关停时无副作用）
+    WebImportService.instance.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(S.of(context).webImport)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: switch (_phase) {
+            _ImportPhase.idle => const CircularProgressIndicator(),
+            _ImportPhase.waiting => _buildWaiting(context),
+            _ImportPhase.success => _buildResult(
+                context, Icons.check_circle, S.of(context).webImportSuccess),
+            _ImportPhase.failed => _buildResult(
+                context, Icons.error_outline, S.of(context).webImportFailed),
+            _ImportPhase.timeout => _buildResult(
+                context, Icons.schedule, S.of(context).webImportTimeout),
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 等待态：提示文案 + 大号地址（可选中复制）+ 等待指示
+  Widget _buildWaiting(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          S.of(context).webImportTip,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+        const SizedBox(height: 32),
+        // 局域网地址（IP:端口）较短；SelectableText 便于极端情况下选中查看
+        SelectableText(
+          _url.toString(),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 32),
+        const CircularProgressIndicator(),
+        const SizedBox(height: 16),
+        Text(S.of(context).webImportWaiting, style: Theme.of(context).textTheme.titleMedium),
+      ],
+    );
+  }
+
+  /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）
+  Widget _buildResult(BuildContext context, IconData icon, String label) {
+    final color = _phase == _ImportPhase.success
+        ? Colors.green
+        : Theme.of(context).colorScheme.error;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 96, color: color),
+        const SizedBox(height: 24),
+        Text(label, style: Theme.of(context).textTheme.headlineMedium),
+      ],
+    );
+  }
+}
