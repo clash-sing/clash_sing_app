@@ -1,10 +1,13 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 /// TV 主框架：左侧导航 rail + 内容区，复用手机的 StatefulNavigationShell。
 ///
 /// rail 入口与 shell branch 的映射：appendRules（branch 3）在 TV 上无入口。
+/// 内容区包 [TvFocusScope]：进入页面自动聚焦首个可聚焦项，焦点丢失后
+/// 按方向键自动恢复（rail 自身焦点不受影响）。
 class MainPageTv extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageTv({required this.navigationShell, super.key});
@@ -53,7 +56,7 @@ class MainPageTv extends StatelessWidget {
             ],
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: navigationShell),
+          Expanded(child: TvFocusScope(child: navigationShell)),
         ],
       ),
     );
