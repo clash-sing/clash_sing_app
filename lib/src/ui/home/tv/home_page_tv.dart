@@ -1,0 +1,203 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// TV 首页：居中大开关 + 状态 + 当前订阅摘要。
+///
+/// 与手机版差异：不请求通知权限（TV 通知价值低，前台服务不受影响），
+/// VPN 授权对话框由 TV 系统 D-pad 确认。
+class HomePageTv extends ConsumerWidget {
+  const HomePageTv({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    if (!stateWrapper.hasProfile) {
+      // 无订阅：引导卡片，OK 键跳转订阅页
+      return Center(
+        child: TvCard(
+          leading: const Icon(Icons.add_circle_outline, size: 40),
+          onActivate: () => context.go(AppRouter.subs),
+          child: Text(S.of(context).noSubscriptions),
+        ),
+      );
+    }
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 状态文案（ProxyState 密封类，switch 模式匹配穷尽四态）
+            Text(
+              _stateText(context, stateWrapper.state),
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 32),
+            // 大开关：直径 200 的圆形按钮（复用 TvCard 的聚焦交互语义，自绘圆形）
+            _PowerButton(state: stateWrapper.state),
+            const SizedBox(height: 32),
+            _SubSummary(profileId: stateWrapper.profileId),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _stateText(BuildContext context, ProxyState state) => switch (state) {
+        ProxyStopped() => S.of(context).tapToConnect,
+        ProxyStarting() => S.of(context).connecting,
+        ProxyStopping() => S.of(context).disconnecting,
+        ProxyStarted() => S.of(context).connected,
+      };
+}
+
+/// 大开关：直径 200 的圆形按钮。
+///
+/// stopped → `startVpn()`、started → `stopVpn()`，过渡态（starting/stopping）
+/// 禁用（不可聚焦、不响应）；运行中绿色底，停止态半透明底；聚焦时外圈
+/// primary 描边 + 放大（视觉规范见 [TvStyle]）。
+class _PowerButton extends ConsumerStatefulWidget {
+  const _PowerButton({required this.state});
+
+  final ProxyState state;
+
+  @override
+  ConsumerState<_PowerButton> createState() => _PowerButtonState();
+}
+
+class _PowerButtonState extends ConsumerState<_PowerButton> {
+  final FocusNode _node = FocusNode();
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// 过渡态（正在启动/停止）不可操作，方向遍历跳过
+  bool get _interactive => switch (widget.state) {
+        ProxyStopped() || ProxyStarted() => true,
+        ProxyStarting() || ProxyStopping() => false,
+      };
+
+  void _activate() {
+    switch (widget.state) {
+      case ProxyStopped():
+        ref.read(flutterSingBoxProvider).startVpn();
+      case ProxyStarted():
+        ref.read(flutterSingBoxProvider).stopVpn();
+      case ProxyStarting() || ProxyStopping():
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final focused = _node.hasFocus;
+    final running = widget.state is ProxyStarted;
+    // 过渡态用半透明 primaryContainer 提示「进行中」（同手机版连接中卡片）
+    final Color background = running
+        ? Colors.green
+        : widget.state is ProxyStopped
+            ? scheme.onSurface.withAlpha(128)
+            : scheme.primaryContainer.withAlpha(128);
+    return FocusableActionDetector(
+      focusNode: _node,
+      enabled: _interactive,
+      // 焦点变化需手动重建子树，驱动放大/描边视觉刷新（同 TvCard）
+      onFocusChange: (_) => setState(() {}),
+      // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => _activate(),
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // 点击时顺带聚焦，与遥控器路径共享同一套聚焦视觉
+        onTap: _interactive
+            ? () {
+                _node.requestFocus();
+                _activate();
+              }
+            : null,
+        child: AnimatedScale(
+          scale: focused ? TvStyle.focusScale : 1.0,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            key: const ValueKey('tv-power-button'),
+            duration: const Duration(milliseconds: 120),
+            width: 200,
+            height: 200,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: background,
+              border: focused
+                  ? Border.all(
+                      color: scheme.primary,
+                      width: TvStyle.focusBorderWidth,
+                    )
+                  : Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      width: 1,
+                    ),
+            ),
+            child: Icon(Icons.power_settings_new, size: 80, color: scheme.onPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 当前订阅摘要：订阅名 + 已用/总量。
+///
+/// provider 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading
+/// 一律渲染占位 '--'，不得让错误冒泡（TV 首页始终可用）。
+class _SubSummary extends ConsumerWidget {
+  const _SubSummary({required this.profileId});
+
+  final int profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(subscriptionItemVMProvider(profileId)).when(
+          data: (data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                data.profile.name,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${data.usedData == null ? '--' : BytesFormat.format(data.usedData!)}'
+                ' / '
+                '${data.totalData == null ? '--' : BytesFormat.format(data.totalData!)}',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+          error: (e, st) => const Text('--'),
+          loading: () => const Text('--'),
+        );
+  }
+}
