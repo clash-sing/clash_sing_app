@@ -85,7 +85,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
             iconSize: 28,
             padding: const EdgeInsets.all(12),
             icon: const Icon(Icons.filter_list),
-            onPressed: () => _showFilterDialog(context, logState),
+            onPressed: () => _showFilterDialog(context),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
               style: TextStyle(fontWeight: FontWeight.bold, color: levelColor),
             ),
           TextSpan(
-            text: '${singBoxLog.log}\\u000D',
+            text: '${singBoxLog.log}\r',
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurface,
               fontStyle: levelColor == null ? FontStyle.italic : null,
@@ -142,7 +142,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
 
   /// 级别过滤对话框：逐级复选，勾选即时写入过滤表、不关闭对话框
   /// （mobile 版同款即时生效语义）。
-  void _showFilterDialog(BuildContext context, LogState logState) {
+  void _showFilterDialog(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -156,13 +156,28 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final level in LogLevel.values)
-                  CheckboxListTile(
-                    // map 缺 key 时兜底 true，避免 value 传 null 触发组件断言
-                    value: logState.levelFilters[level] ?? true,
-                    title: Text(level.name),
-                    onChanged: (v) => ref
-                        .read(logVMProvider.notifier)
-                        .onFilterChanged(level, v!),
+                  // 对话框位于 overlay 路由中，不随页面重建；
+                  // 须自订阅 provider 才能在勾选后即时刷新复选框
+                  // （照抄 mobile 版菜单项的 Consumer 模式）
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final bool? checked = ref.watch(
+                        logVMProvider.select(
+                          (state) => state.levelFilters[level],
+                        ),
+                      );
+                      return CheckboxListTile(
+                        // VM 语义：levelFilters[level]==true 才显示，缺 key 视为未勾选；
+                        // 兜底 false 同时满足非 tristate 的非 null 断言
+                        value: checked ?? false,
+                        title: Text(level.name),
+                        onChanged: (bool? newValue) {
+                          ref
+                              .read(logVMProvider.notifier)
+                              .onFilterChanged(level, newValue!);
+                        },
+                      );
+                    },
                   ),
               ],
             ),

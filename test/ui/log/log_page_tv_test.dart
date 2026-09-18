@@ -102,9 +102,14 @@ void main() {
       findsNWidgets(LogLevel.values.length),
     );
 
-    // 勾选即时写入过滤表、不关闭对话框（mobile 版同款即时生效语义）
+    // 空 map 缺 key → 未勾选（VM 语义：==true 才显示，缺 key 视为隐藏）
+    final infoTile = find.widgetWithText(CheckboxListTile, 'INFO');
+    expect(tester.widget<CheckboxListTile>(infoTile).value, isFalse);
+
+    // 勾选即时写入过滤表且对话框内即时刷新（Consumer 自订阅 provider）、不关闭
     await tester.tap(find.text('INFO'));
     await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(infoTile).value, isTrue);
     expect(
       find.byType(CheckboxListTile),
       findsNWidgets(LogLevel.values.length),
