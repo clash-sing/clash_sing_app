@@ -126,8 +126,10 @@ class TvDetectService {
 }
 
 @riverpod
-bool isTv(TvDetectRef ref) => TvDetectService.instance.isTv;
+bool isTv(Ref ref) => TvDetectService.instance.isTv;
 ```
+
+（注：本工程 riverpod_annotation 4.0.7 不再生成 `<Fn>Ref` 专用类型，统一用 `Ref`——参照 `split_tunneling_vm.dart` 的既有模式。）
 
 - [ ] **Step 4: 生成 provider 代码并跑测试**
 
