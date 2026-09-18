@@ -149,19 +149,23 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
         title: Text(S.of(context).logs),
         content: SizedBox(
           width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final level in LogLevel.values)
-                CheckboxListTile(
-                  // map 缺 key 时兜底 true，避免 value 传 null 触发组件断言
-                  value: logState.levelFilters[level] ?? true,
-                  title: Text(level.name),
-                  onChanged: (v) => ref
-                      .read(logVMProvider.notifier)
-                      .onFilterChanged(level, v!),
-                ),
-            ],
+          // 级别共 9 项，小屏/大字号下可能超高，纵向滚动
+          // （同 settings_page_tv 选项对话框的处理）
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final level in LogLevel.values)
+                  CheckboxListTile(
+                    // map 缺 key 时兜底 true，避免 value 传 null 触发组件断言
+                    value: logState.levelFilters[level] ?? true,
+                    title: Text(level.name),
+                    onChanged: (v) => ref
+                        .read(logVMProvider.notifier)
+                        .onFilterChanged(level, v!),
+                  ),
+              ],
+            ),
           ),
         ),
         actions: [
