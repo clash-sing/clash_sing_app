@@ -60,6 +60,17 @@ if (-not (Test-Path $logoIco)) { throw 'logo.ico 生成失败' }
 Copy-Item $logoIco $appIco -Force
 
 Write-Host ''
+Write-Host '== 生成 Android TV banner ==' -ForegroundColor Cyan
+# ---- Android TV banner（320x180 xhdpi，Android TV 桌面横幅）----
+$tvBannerDir = 'android\app\src\main\res\drawable-xhdpi'
+New-Item -ItemType Directory -Force $tvBannerDir | Out-Null
+& $magick -size 320x180 xc:"#1E6B52" `
+  (Resolve-Path $LogoSrc) -resize 120x120 -gravity center -composite `
+  "$tvBannerDir\tv_banner.png"
+Write-Host "已生成 $tvBannerDir\tv_banner.png"
+
+Write-Host ''
 Write-Host '== 完成 ==' -ForegroundColor Green
 Write-Host "  安装器图标: $logoIco"
 Write-Host "  应用图标  : $appIco"
+Write-Host "  TV banner : $tvBannerDir\tv_banner.png"
