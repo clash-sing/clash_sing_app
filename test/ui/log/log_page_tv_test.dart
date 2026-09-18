@@ -1,0 +1,147 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// LogPage 的 TV 分支测试：
+/// 1. 运行中渲染日志列表与清空/过滤按钮，postFrame 自动启动监听；
+/// 2. 未运行时 IndexedStack 切到占位文案，不渲染日志、不启动监听；
+/// 3. 过滤按钮弹出 AlertDialog 级别复选列表（showMenu 在 D-pad 下焦点体验不稳）。
+/// 空日志初态（levelFilters 空表）
+LogState _emptyState() => LogState(
+  isListening: false,
+  logs: const [],
+  levelFilters: const {},
+);
+
+/// 两条不同级别的日志
+LogState _twoLogsState() => LogState(
+  isListening: false,
+  logs: const [
+    SingBoxLog(log: 'info 日志内容一', level: LogLevel.info),
+    SingBoxLog(log: 'error 日志内容二', level: LogLevel.error),
+  ],
+  levelFilters: const {},
+);
+
+void main() {
+  /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
+  Future<void> pumpLog(
+    WidgetTester tester, {
+    required ProxyState proxyState,
+    _FakeLogVM? logVM,
+  }) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(overrides: [
+      isTvProvider.overrideWith((ref) => true),
+      stateWrapperVMProvider.overrideWith(
+        () => _FakeStateWrapperVM(proxyState),
+      ),
+      logVMProvider.overrideWith(() => logVM ?? _FakeLogVM(_emptyState())),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
+          theme: lightTheme,
+          home: const LogPage(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+  }
+
+  testWidgets('运行中渲染日志列表与清空/过滤按钮', (tester) async {
+    final vm = _FakeLogVM(_twoLogsState());
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: vm);
+
+    expect(find.byKey(const ValueKey('tv-log-clear')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-log-filter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-log-toggle')), findsOneWidget);
+    expect(find.textContaining('日志内容'), findsWidgets);
+    // 与 mobile 版同款时机：首帧渲染完成后自动启动日志监听
+    expect(vm.beginCalled, isTrue);
+  });
+
+  testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
+    final vm = _FakeLogVM(_twoLogsState());
+    await pumpLog(tester, proxyState: const ProxyStopped(), logVM: vm);
+
+    final context = tester.element(find.byType(LogPage));
+    expect(find.text(S.of(context).serviceNotRunning), findsOneWidget);
+    // IndexedStack 切到未运行分支，日志列表不在可视树（skipOffstage 默认跳过）
+    expect(find.textContaining('日志内容'), findsNothing);
+    expect(vm.beginCalled, isFalse);
+  });
+
+  testWidgets('过滤按钮弹出级别复选对话框', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+
+    // 9 个级别（off..panic）各一行复选
+    expect(
+      find.byType(CheckboxListTile),
+      findsNWidgets(LogLevel.values.length),
+    );
+
+    // 勾选即时写入过滤表、不关闭对话框（mobile 版同款即时生效语义）
+    await tester.tap(find.text('INFO'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(CheckboxListTile),
+      findsNWidgets(LogLevel.values.length),
+    );
+
+    // 确定按钮关闭对话框
+    final context = tester.element(find.byType(LogPage));
+    await tester.tap(find.text(S.of(context).ok));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+}
+
+/// 手工构造 LogState，绕过真实 build 中的 MMKV 依赖；
+/// beginListening 覆写为仅记录调用，避免 ref.listen 激活真实 logStreamProvider
+class _FakeLogVM extends LogVM {
+  _FakeLogVM(this.initial);
+
+  final LogState initial;
+  bool beginCalled = false;
+
+  @override
+  LogState build() => initial;
+
+  @override
+  void beginListening() {
+    beginCalled = true;
+    state = state.copyWith(isListening: true);
+  }
+}
+
+/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
+class _FakeStateWrapperVM extends StateWrapperVM {
+  _FakeStateWrapperVM(this.proxyState);
+
+  final ProxyState proxyState;
+
+  @override
+  StateWrapper build() => StateWrapper(state: proxyState, profileId: 1);
+}
