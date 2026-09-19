@@ -989,7 +989,7 @@ abstract class S {
   /// No description provided for @webImportTip.
   ///
   /// In zh, this message translates to:
-  /// **'在手机浏览器打开以下地址，粘贴订阅链接发送到 TV'**
+  /// **'用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV'**
   String get webImportTip;
 
   /// No description provided for @webImportWaiting.

@@ -186,7 +186,7 @@
   "@goToDownload": {},
   "webImport": "Web Import",
   "@webImport": {},
-  "webImportTip": "Open the address below in your phone browser and send the subscription link to the TV",
+  "webImportTip": "Scan the QR code below with your phone camera, or open the address below in a browser and send the subscription link to the TV",
   "@webImportTip": {},
   "webImportWaiting": "Waiting for phone…",
   "@webImportWaiting": {},

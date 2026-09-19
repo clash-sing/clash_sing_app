@@ -472,7 +472,7 @@ class SEn extends S {
 
   @override
   String get webImportTip =>
-      'Open the address below in your phone browser and send the subscription link to the TV';
+      'Scan the QR code below with your phone camera, or open the address below in a browser and send the subscription link to the TV';
 
   @override
   String get webImportWaiting => 'Waiting for phone…';

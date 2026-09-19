@@ -462,7 +462,7 @@ class SZh extends S {
   String get webImport => 'Web 导入';
 
   @override
-  String get webImportTip => '在手机浏览器打开以下地址，粘贴订阅链接发送到 TV';
+  String get webImportTip => '用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV';
 
   @override
   String get webImportWaiting => '等待手机提交…';
@@ -950,7 +950,7 @@ class SZhHant extends SZh {
   String get webImport => 'Web 匯入';
 
   @override
-  String get webImportTip => '在手機瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV';
+  String get webImportTip => '用手機相機掃描下方二維碼，或在瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV';
 
   @override
   String get webImportWaiting => '等待手機提交…';
