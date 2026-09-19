@@ -139,4 +139,73 @@ void main() {
       reason: '聚焦节点被移除后按方向键应恢复首焦',
     );
   });
+
+  testWidgets('对话框遮挡期间方向键不把焦点恢复进不可见内容区', (tester) async {
+    // 首页：TvFocusScope 内容区（卡片 a）+ 打开对话框的卡片。
+    // 用对话框而非 opaque 路由遮挡：opaque 路由会整体卸载下层子树
+    // （TvFocusScope 钩子随之注销），对话框（非 opaque）下页面仍在树中、
+    // 钩子仍活跃，是 T11 守卫的真实触发场景
+    await tester.pumpWidget(
+      boilerplate(
+        TvFocusScope(
+          child: Column(
+            children: [
+              TvCard(
+                key: const ValueKey('a'),
+                onActivate: () {},
+                child: const Text('a'),
+              ),
+              Builder(
+                builder: (ctx) => TvCard(
+                  onActivate: () => showDialog<void>(
+                    context: ctx,
+                    builder: (_) => const AlertDialog(content: Text('dialog')),
+                  ),
+                  child: const Text('open-dialog'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.text('a'))).hasFocus, isTrue);
+
+    // 打开对话框遮挡页面
+    await tester.tap(find.text('open-dialog'));
+    await tester.pumpAndSettle();
+    expect(find.text('dialog'), findsOneWidget);
+
+    // 逐层 unfocus 直至焦点落在根 scope：根 scope 是本 scope 的祖先，
+    // 无守卫时方向键会走兜底二把焦点恢复进对话框背后的内容区
+    var primary = FocusManager.instance.primaryFocus;
+    while (primary != null) {
+      final before = primary;
+      primary.unfocus();
+      await tester.pumpAndSettle();
+      primary = FocusManager.instance.primaryFocus;
+      if (identical(primary, before)) break;
+    }
+
+    // 按方向键：页面被对话框遮挡，不允许把焦点恢复进不可见内容区
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      Focus.of(tester.element(find.text('a'))).hasFocus,
+      isFalse,
+      reason: '对话框遮挡期间方向键不应把焦点恢复进不可见内容区',
+    );
+
+    // 关闭对话框后（路由重新置顶）恢复机制应重新生效
+    Navigator.of(tester.element(find.text('dialog'))).pop();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      Focus.of(tester.element(find.text('a'))).hasFocus,
+      isTrue,
+      reason: '对话框关闭后方向键应恢复首焦',
+    );
+  });
 }
