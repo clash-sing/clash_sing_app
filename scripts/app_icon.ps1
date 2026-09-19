@@ -20,6 +20,12 @@
 .NOTES
   首次运行若被 PowerShell 执行策略拦截：
     powershell -ExecutionPolicy Bypass -File scripts\app_icon.ps1
+
+  TV banner 段依赖 ImageMagick 合成；本仓库入库的 tv_banner.png 为
+  System.Drawing 兜底产物，两者渲染可能存在字节差异（重新生成后 git
+  diff 出现变化属预期）。
+  $LogoSrc 默认值指向的文件在多数机器上不存在（历史遗留），实际使用
+  需显式传参 -LogoSrc；默认路径问题暂不修正以免影响 ico 段行为。
 #>
 param(
   [string]$LogoSrc = 'D:\projs_dg\docs\logo.png'
@@ -63,11 +69,16 @@ Write-Host ''
 Write-Host '== 生成 Android TV banner ==' -ForegroundColor Cyan
 # ---- Android TV banner（320x180 xhdpi，Android TV 桌面横幅）----
 $tvBannerDir = 'android\app\src\main\res\drawable-xhdpi'
+$tvBannerPath = "$tvBannerDir\tv_banner.png"
+# 已入库的 banner 会被重新生成覆盖（可能与入库版本存在字节差异），提前警告
+if (Test-Path $tvBannerPath) {
+  Write-Warning "tv_banner.png 已存在，将被重新生成覆盖（源：$LogoSrc）"
+}
 New-Item -ItemType Directory -Force $tvBannerDir | Out-Null
 & $magick -size 320x180 xc:"#1E6B52" `
   (Resolve-Path $LogoSrc) -resize 120x120 -gravity center -composite `
-  "$tvBannerDir\tv_banner.png"
-Write-Host "已生成 $tvBannerDir\tv_banner.png"
+  $tvBannerPath
+Write-Host "已生成 $tvBannerPath"
 
 Write-Host ''
 Write-Host '== 完成 ==' -ForegroundColor Green

@@ -20,6 +20,10 @@ class LogPageTv extends ConsumerStatefulWidget {
 class _LogPageTvState extends ConsumerState<LogPageTv> {
   final ScrollController _controller = ScrollController();
 
+  /// 上次 build 时的日志条数：仅日志增长才跳底，避免 toggle/过滤等
+  /// 无关 rebuild 把用户上翻的位置拽回底部
+  int _lastLogCount = 0;
+
   @override
   void initState() {
     super.initState();
@@ -47,12 +51,16 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
     final logState = ref.watch(logVMProvider);
     // ProxyState 密封类，用 is 判断代替存量 == 常量比较
     final running = ref.watch(stateWrapperVMProvider).state is ProxyStarted;
-    // 新日志到达且内核运行中 → 滚到底
+    // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
+    // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !running) return;
-      if (_controller.hasClients) {
+      if (logState.logs.length > _lastLogCount &&
+          mounted &&
+          running &&
+          _controller.hasClients) {
         _controller.jumpTo(_controller.position.maxScrollExtent);
       }
+      _lastLogCount = logState.logs.length;
     });
     return Scaffold(
       appBar: AppBar(

@@ -70,6 +70,15 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     return event is KeyDownEvent && _arrowKeys.contains(event.logicalKey);
   }
 
+  /// 当前路由置顶守卫（T11）：scope 所在页面被顶层路由（log / Web 导入页）
+  /// 或对话框遮挡时不做焦点恢复，避免方向键把焦点送进不可见内容区、
+  /// 后续 OK 键误激活不可见项。不在任何 ModalRoute 内时视为可见，
+  /// 保持原有恢复行为。
+  bool _scopeRouteCovered() {
+    final route = ModalRoute.of(context);
+    return route != null && !route.isCurrent;
+  }
+
   /// 兜底一：primaryFocus 为 null 的完全丢失态。
   ///
   /// 框架随后会因 primaryFocus 仍为 null（requestFocus 仅标记、微任务后才生效）
@@ -78,6 +87,7 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     if (!_isRestoreArrowDown(event)) return false;
     if (!mounted) return false;
     if (FocusManager.instance.primaryFocus != null) return false;
+    if (_scopeRouteCovered()) return false;
     _focusFirst();
     return true;
   }
@@ -94,6 +104,9 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     if (primary == null || !_scopeNode.ancestors.contains(primary)) {
       return KeyEventResult.ignored;
     }
+    // 与兜底一同因：焦点回退到根 scope 时同样可能发生在页面被遮挡期间，
+    // 恢复动作同样不允许把焦点送进不可见内容区
+    if (_scopeRouteCovered()) return KeyEventResult.ignored;
     _focusFirst();
     return KeyEventResult.handled;
   }
