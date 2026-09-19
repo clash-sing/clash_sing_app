@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/user_agent_util.dart';
+import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -17,8 +18,17 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 状态机：idle（服务启动中）→ waiting（展示 URL）→ success / failed / timeout。
 /// 服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
+///
+/// [service] 与 [importProfile] 为可选注入点，仅供测试替换
+/// （默认使用全局单例服务与真实 ProfileService 导入，生产行为不变）。
 class WebImportPageTv extends ConsumerStatefulWidget {
-  const WebImportPageTv({super.key});
+  const WebImportPageTv({super.key, this.service, this.importProfile});
+
+  /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
+  final WebImportService? service;
+
+  /// 导入实现（订阅链接 + 名称 → 导入结果）；null 时走真实 ProfileService
+  final Future<Profile?> Function(Uri link, String? name)? importProfile;
 
   @override
   ConsumerState<WebImportPageTv> createState() => _WebImportPageTvState();
@@ -43,6 +53,23 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
   /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈
   bool _submitHandled = false;
 
+  /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
+  WebImportService get _service => widget.service ?? WebImportService.instance;
+
+  /// 实际使用的导入实现：测试注入 mock，默认走真实 ProfileService
+  Future<Profile?> Function(Uri link, String? name) get _importProfileImpl =>
+      widget.importProfile ?? _importProfileReal;
+
+  /// 默认导入实现（原内联调用抽为方法，供缺省注入时复用）
+  static Future<Profile?> _importProfileReal(Uri link, String? name) async {
+    return ProfileService().importProfile(
+      subscribeLink: link,
+      name: name,
+      userAgent:
+          SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +77,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     _deadline = Timer(_timeout, () {
       if (!mounted) return;
       if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
-        WebImportService.instance.stop();
+        _service.stop();
         setState(() => _phase = _ImportPhase.timeout);
       }
     });
@@ -59,7 +86,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
 
   Future<void> _start() async {
     // bind 失败 3 次或无局域网 IP 时返回 null → 直接失败态
-    final url = await WebImportService.instance.start(onSubmit: _onSubmitted);
+    final url = await _service.start(onSubmit: _onSubmitted);
     if (!mounted) return;
     if (url == null) {
       _deadline?.cancel();
@@ -82,20 +109,26 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     if (mounted) setState(() => _phase = _ImportPhase.success);
     // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
-    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError；SubsVM 为
-    // keepAlive，捕获的 notifier 属于全局 container，页面销毁后仍可安全
-    // 刷新列表（用户返回列表页即可看到新导入的订阅）
+    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。两个 provider
+    // 实为 autoDispose（各自 .g.dart 的 isAutoDispose 均为 true），捕获的
+    // notifier 在导入期间仍有效依赖常驻监听保活：subsVMProvider 由
+    // SubsPageTv 常驻 watch 保活，stateWrapperVMProvider 由 MainPage 的
+    // ref.listen 保活；riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose
+    // 销毁，故页面销毁后仍可安全刷新列表与更新当前订阅。
     final subsNotifier = ref.read(subsVMProvider.notifier);
+    final stateWrapperNotifier = ref.read(stateWrapperVMProvider.notifier);
+    // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
+    // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
+    final hadProfile = ref.read(stateWrapperVMProvider).hasProfile;
     try {
-      await ProfileService().importProfile(
-        subscribeLink: link,
-        name: name,
-        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
-      );
+      final profile = await _importProfileImpl(link, name);
       subsNotifier.reload();
+      if (!hadProfile && profile != null) {
+        await stateWrapperNotifier.onSelectSubscription(profile.id);
+      }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
       // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
-      await WebImportService.instance.stop();
+      await _service.stop();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       if (!mounted) return;
       // 成功态停留 4 秒后返回列表页
@@ -111,7 +144,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
       // 对齐成功路径的 flush 边距：importProfile 瞬时失败（如 file:// 目标
       // 缺失）时 force close 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      await WebImportService.instance.stop();
+      await _service.stop();
     }
   }
 
@@ -120,7 +153,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     _deadline?.cancel();
     _popTimer?.cancel();
     // 页面退出兜底关停服务（stop 幂等，已关停时无副作用）
-    WebImportService.instance.stop();
+    _service.stop();
     super.dispose();
   }
 

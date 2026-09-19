@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
@@ -13,7 +14,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 精简设置页：主题/语言/允许不安全连接/日志级别+入口/版本信息。
+/// TV 精简设置页：主题/语言/允许不安全连接/Clash 模式/端口显示/日志级别+
+/// 入口/版本信息。Clash 模式 TV 首页未做入口，仅此页可达（终审裁定补实现）。
 /// 分应用代理、全局设置、追加规则不进 TV 入口（见设计文档）。
 class SettingsPageTv extends ConsumerStatefulWidget {
   const SettingsPageTv({super.key});
@@ -152,6 +154,36 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
     setState(() {});
   }
 
+  /// Clash 模式显示名（照抄 mobile 版 clash_mode_switch 的 getLabel：
+  /// rule/global/direct/block 复用现有 l10n 文案，未知模式原样展示）
+  String _clashModeLabel(BuildContext context, String mode) {
+    final m = mode.toLowerCase();
+    if (m == ClashMode.rule.toLowerCase()) return S.of(context).rule;
+    if (m == ClashMode.global.toLowerCase()) return S.of(context).global;
+    if (m == ClashMode.direct.toLowerCase()) return S.of(context).direct;
+    if (m == ClashMode.block.toLowerCase()) return S.of(context).block;
+    return mode;
+  }
+
+  /// Clash 模式选择：弹窗选项来自内核返回的模式列表（照抄 mobile 版
+  /// clash_mode_switch 遍历 clientClashMode.modes 的逻辑），选中调
+  /// setClashMode，当前模式经 clashModeStream 回推自动刷新副标题
+  void _pickClashMode(BuildContext context, ClientClashMode clashMode) {
+    _showOptionsDialog<String>(
+      context,
+      title: S.of(context).clashMode,
+      options: [
+        for (final mode in clashMode.modes) (_clashModeLabel(context, mode), mode),
+      ],
+      onPick: (mode) {
+        // 与 mobile 版一致：当前模式不重复下发
+        if (mode != clashMode.currentMode) {
+          ref.read(flutterSingBoxProvider).setClashMode(mode);
+        }
+      },
+    );
+  }
+
   /// 切换允许不安全连接：写存储并同步网络层（同 mobile 版逻辑）
   void _toggleInsecure() {
     final value = !SettingsStorage().allowInsecureConnections;
@@ -165,6 +197,8 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(localeProvider);
+    // 内核运行中时才有值（clash API 连接后才回推模式列表）
+    final clashMode = ref.watch(clashModeStreamProvider).value;
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).settings)),
       body: ListView(
@@ -201,6 +235,28 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
                 ),
               ),
               onActivate: _toggleInsecure,
+            ),
+            // Clash 模式：TV 首页未做切换入口，该功能仅此处可达。
+            // 可用性与 mobile 版一致——仅内核运行时可切换（内核未运行时
+            // clashMode stream 无数据，副标题提示服务未运行且条目不可聚焦）
+            TvSettingTile(
+              key: const ValueKey('tv-setting-clash-mode'),
+              title: S.of(context).clashMode,
+              subtitle: clashMode == null
+                  ? S.of(context).serviceNotRunning
+                  : _clashModeLabel(context, clashMode.currentMode),
+              trailing: clashMode == null ? null : const Icon(Icons.chevron_right),
+              onActivate: clashMode == null
+                  ? null
+                  : () => _pickClashMode(context, clashMode),
+            ),
+            // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
+            // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
+            // inbound），TV 端无修改入口故仅展示
+            TvSettingTile(
+              key: const ValueKey('tv-setting-ports'),
+              title: S.of(context).port,
+              subtitle: '${CsSettingsStorage().mixedPort}',
             ),
           ]),
           _group(context, S.of(context).logs, [

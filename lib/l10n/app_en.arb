@@ -201,5 +201,9 @@
   "syncSubscription": "Update subscription",
   "@syncSubscription": {},
   "deleteSubscription": "Delete subscription",
-  "@deleteSubscription": {}
+  "@deleteSubscription": {},
+  "clashMode": "Clash Mode",
+  "@clashMode": {},
+  "port": "Port",
+  "@port": {}
 }
