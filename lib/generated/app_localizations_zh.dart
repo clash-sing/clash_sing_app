@@ -484,6 +484,12 @@ class SZh extends S {
 
   @override
   String get deleteSubscription => '删除订阅';
+
+  @override
+  String get clashMode => 'Clash 模式';
+
+  @override
+  String get port => '端口';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -966,4 +972,10 @@ class SZhHant extends SZh {
 
   @override
   String get deleteSubscription => '刪除訂閱';
+
+  @override
+  String get clashMode => 'Clash 模式';
+
+  @override
+  String get port => '連接埠';
 }

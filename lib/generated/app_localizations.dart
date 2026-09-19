@@ -1033,6 +1033,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'删除订阅'**
   String get deleteSubscription;
+
+  /// No description provided for @clashMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash 模式'**
+  String get clashMode;
+
+  /// No description provided for @port.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get port;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

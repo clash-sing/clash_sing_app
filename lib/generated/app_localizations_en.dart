@@ -494,4 +494,10 @@ class SEn extends S {
 
   @override
   String get deleteSubscription => 'Delete subscription';
+
+  @override
+  String get clashMode => 'Clash Mode';
+
+  @override
+  String get port => 'Port';
 }

@@ -209,5 +209,9 @@
   "syncSubscription": "更新订阅",
   "@syncSubscription": {},
   "deleteSubscription": "删除订阅",
-  "@deleteSubscription": {}
+  "@deleteSubscription": {},
+  "clashMode": "Clash 模式",
+  "@clashMode": {},
+  "port": "端口",
+  "@port": {}
 }
