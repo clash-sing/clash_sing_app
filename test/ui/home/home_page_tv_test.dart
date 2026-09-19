@@ -1,6 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -15,7 +17,14 @@ import 'package:material_ui/material_ui.dart';
 /// 会 AsyncError，这正是要验证的容忍路径（订阅摘要渲染占位而非抛错）。
 void main() {
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
-  Future<void> pumpHome(WidgetTester tester, StateWrapper state) async {
+  /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
+  /// 「先检查权限、再启动内核」的调用顺序。
+  Future<void> pumpHome(
+    WidgetTester tester,
+    StateWrapper state, {
+    Future<bool> Function(BuildContext)? permissionChecker,
+    FlutterSingBox? singBox,
+  }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -24,6 +33,9 @@ void main() {
     final container = ProviderContainer(overrides: [
       isTvProvider.overrideWith((ref) => true),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
+      if (permissionChecker != null)
+        notificationPermissionProvider.overrideWithValue(permissionChecker),
+      if (singBox != null) flutterSingBoxProvider.overrideWithValue(singBox),
     ]);
     addTearDown(container.dispose);
 
@@ -56,6 +68,60 @@ void main() {
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
   });
+
+  testWidgets('停止态激活开关：先请求通知权限，再启动内核', (tester) async {
+    // 断言的是调用顺序——「先检查、后启动」正是 TV 与手机端对齐的那一点
+    final calls = <String>[];
+    await pumpHome(
+      tester,
+      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      permissionChecker: (context) async {
+        calls.add('check');
+        return true;
+      },
+      singBox: _RecordingSingBox(calls),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('tv-power-button')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(calls, ['check', 'startVpn']);
+  });
+
+  testWidgets('权限被拒不阻断启动：检查返回 false 仍要 startVpn', (tester) async {
+    // 与手机端一致，返回值是 best-effort——不把权限当作启动前置条件
+    final calls = <String>[];
+    await pumpHome(
+      tester,
+      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      permissionChecker: (context) async {
+        calls.add('check');
+        return false;
+      },
+      singBox: _RecordingSingBox(calls),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('tv-power-button')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(calls, ['check', 'startVpn']);
+  });
+}
+
+/// 只记录调用、不触碰平台通道的插件替身。
+///
+/// [FlutterSingBox] 的裸构造不触发任何平台调用，override 掉 startVpn/stopVpn
+/// 后 `FlutterSingBoxPlatform.instance` 全程不会被访问。
+class _RecordingSingBox extends FlutterSingBox {
+  _RecordingSingBox(this.calls);
+
+  final List<String> calls;
+
+  @override
+  Future<void> startVpn() async => calls.add('startVpn');
+
+  @override
+  Future<void> stopVpn() async => calls.add('stopVpn');
 }
 
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制

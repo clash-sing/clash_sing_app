@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +15,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// TV 首页：居中大开关 + 状态 + 当前订阅摘要。
 ///
-/// 与手机版差异：不请求通知权限（TV 通知价值低，前台服务不受影响），
-/// VPN 授权对话框由 TV 系统 D-pad 确认。
+/// 与手机版一致：启动前先请求通知权限（best-effort，被拒不阻断启动）。
+/// VPN 授权对话框由系统在 startVpn 时弹出，D-pad 确认。
 class HomePageTv extends ConsumerWidget {
   const HomePageTv({super.key});
 
@@ -90,9 +91,12 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
         ProxyStarting() || ProxyStopping() => false,
       };
 
-  void _activate() {
+  Future<void> _activate() async {
     switch (widget.state) {
       case ProxyStopped():
+        // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
+        await ref.read(notificationPermissionProvider)(context);
+        if (!mounted) return;
         ref.read(flutterSingBoxProvider).startVpn();
       case ProxyStarted():
         ref.read(flutterSingBoxProvider).stopVpn();
