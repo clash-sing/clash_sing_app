@@ -1,16 +1,12 @@
-import 'dart:io' as io;
-
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
-import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class HomeConnect extends ConsumerWidget {
   const HomeConnect({super.key});
@@ -49,7 +45,7 @@ class HomeConnect extends ConsumerWidget {
                   clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
                   child: InkWell(
                     onTap: () async {
-                      await _checkNotificationPermission(context);
+                      await ref.read(notificationPermissionProvider)(context);
                       ref.read(flutterSingBoxProvider).startVpn();
                     },
                     child: Padding(
@@ -231,76 +227,5 @@ class HomeConnect extends ConsumerWidget {
             return SizedBox.square(dimension: 14, child: const CupertinoActivityIndicator());
           },
         );
-  }
-
-  Future<bool> _checkNotificationPermission(BuildContext context) async {
-    if (io.Platform.isAndroid) {
-      AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
-      if (androidInfo.version.sdkInt >= 33 && context.mounted) {
-        return await _requestNotificationPermission(context);
-      }
-    } else if (io.Platform.isIOS) {
-      return await _requestNotificationPermission(context);
-    }
-    return true;
-  }
-
-  Future<bool> _requestNotificationPermission(BuildContext context) async {
-    try {
-      var status = await Permission.notification.status;
-      if (status.isGranted) {
-        return true;
-      } else if (status.isDenied) {
-        var status = await Permission.notification.request();
-        if (!context.mounted) return false;
-        if (status.isGranted) {
-          return true;
-        } else if (status.isDenied) {
-          SnackBarUtil.show(
-            S.of(context).deniedNotificationPermissionTip,
-            action: SnackBarAction(
-              label: S.of(context).ok,
-              onPressed: () {
-                _requestNotificationPermission(context);
-              },
-            ),
-          );
-          return false;
-        } else if (status.isPermanentlyDenied) {
-          SnackBarUtil.showError(
-            S.of(context).permanentlyDeniedNotificationPermissionTip,
-            action: SnackBarAction(
-              label: S.of(context).ok,
-              onPressed: () {
-                openAppSettings(); // 跳转到应用设置页面
-              },
-            ),
-          );
-          return false;
-        } else {
-          SnackBarUtil.showError(S.of(context).permanentlyDeniedNotificationPermissionTip);
-          return false;
-        }
-      } else if (status.isPermanentlyDenied) {
-        if (!context.mounted) return false;
-        SnackBarUtil.showError(
-          S.of(context).permanentlyDeniedNotificationPermissionTip,
-          action: SnackBarAction(
-            label: S.of(context).ok,
-            onPressed: () {
-              openAppSettings(); // 跳转到应用设置页面
-            },
-          ),
-        );
-        return false;
-      }
-      return true;
-    } catch (e) {
-      if (!context.mounted) return false;
-      SnackBarUtil.showError(
-        '${S.of(context).requestNotificationPermissionError}\n${e.toString()}',
-      );
-      return false;
-    }
   }
 }
