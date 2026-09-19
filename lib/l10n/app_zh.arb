@@ -194,7 +194,7 @@
   "@goToDownload": {},
   "webImport": "Web 导入",
   "@webImport": {},
-  "webImportTip": "在手机浏览器打开以下地址，粘贴订阅链接发送到 TV",
+  "webImportTip": "用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV",
   "@webImportTip": {},
   "webImportWaiting": "等待手机提交…",
   "@webImportWaiting": {},

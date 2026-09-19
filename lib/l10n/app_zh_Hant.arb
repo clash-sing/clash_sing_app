@@ -186,7 +186,7 @@
   "@goToDownload": {},
   "webImport": "Web 匯入",
   "@webImport": {},
-  "webImportTip": "在手機瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV",
+  "webImportTip": "用手機相機掃描下方二維碼，或在瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV",
   "@webImportTip": {},
   "webImportWaiting": "等待手機提交…",
   "@webImportWaiting": {},

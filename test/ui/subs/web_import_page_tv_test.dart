@@ -6,6 +6,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -87,6 +88,11 @@ void main() {
     final urlText = tester.widget<SelectableText>(find.byType(SelectableText)).data;
     expect(urlText, isNotNull);
     expect(urlText, startsWith('http://'));
+
+    // 二维码必须编码同一个地址：两者不一致会让手机扫出别的地址（静默失效），
+    // 比不显示二维码更糟——这是加二维码这件事唯一的失效模式
+    final qr = tester.widget<QrCodeView>(find.byType(QrCodeView));
+    expect(qr.data, urlText);
 
     // 推进 5 分钟:页面兜底计时到点（service 内部 stop 无回调）→ timeout 态
     await tester.pump(const Duration(minutes: 5));

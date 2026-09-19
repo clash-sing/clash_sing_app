@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
@@ -13,8 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务并展示地址，
-/// 等待手机浏览器提交订阅链接后导入。
+/// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务，展示二维码与地址，
+/// 等待手机扫码打开页面提交订阅链接后导入。
 ///
 /// 状态机：idle（服务启动中）→ waiting（展示 URL）→ success / failed / timeout。
 /// 服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
@@ -179,31 +180,43 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     );
   }
 
-  /// 等待态：提示文案 + 大号地址（可选中复制）+ 等待指示
+  /// 等待态：提示文案 + 二维码 + 大号地址（可选中复制）+ 等待指示
   Widget _buildWaiting(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          S.of(context).webImportTip,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-        const SizedBox(height: 32),
-        // 局域网地址（IP:端口）较短；SelectableText 便于极端情况下选中查看
-        SelectableText(
-          _url.toString(),
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 32),
-        const CircularProgressIndicator(),
-        const SizedBox(height: 16),
-        Text(S.of(context).webImportWaiting, style: Theme.of(context).textTheme.titleMedium),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 二维码边长按可用高度取比例再夹逼，不能写死：TV 的逻辑分辨率差别很大
+        // （1080p 在 DPR 1.0 下高 1080、DPR 2.0 下只有 540），按比例才能在
+        // 大屏上够大、又不把小屏的 Column 撑到 RenderFlex 溢出
+        final qrSize = (constraints.maxHeight * 0.40).clamp(140.0, 420.0);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              S.of(context).webImportTip,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 24),
+            // 纯白方块在深色主题上是刻意的高对比：二维码必须白底黑模块，
+            // 跟随主题配色会直接扫不出（详见 QrCodeView 的说明）
+            QrCodeView(data: _url.toString(), size: qrSize),
+            const SizedBox(height: 24),
+            // 局域网地址（IP:端口）较短；SelectableText 作为扫码失败时的手动兜底
+            SelectableText(
+              _url.toString(),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(S.of(context).webImportWaiting, style: Theme.of(context).textTheme.titleMedium),
+          ],
+        );
+      },
     );
   }
 
