@@ -64,7 +64,8 @@ dependency_overrides:
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，两端并行构建后统一发布（任一端构建失败则整体不发布）：
 
-- **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK。
+- **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）。
+- **build-android-32**（ubuntu）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`）。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/CLAUDE.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
 - **build-windows**（windows）：build_runner → 静默安装 Inno Setup 7.1.0 → 复用 `.\scripts\build_windows.ps1` 打安装包。
 - **release**：汇总两端产物（`ClashSing-Android-<tag>-<abi>.apk` / `ClashSing-Windows-<tag>-x64.exe`）创建 GitHub Release，并同步到外仓 `clash-sing/clash-sing` 对外发布。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash-sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
 

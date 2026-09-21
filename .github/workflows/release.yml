@@ -51,11 +51,11 @@ jobs:
 
       - name: Build Universal APK
         if: ${{ env.SIGNING_SECRET != '' }}
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64,android-x64
 
       - name: Build Split APKs
         if: ${{ env.SIGNING_SECRET != '' }}
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64
 
       # 签名 secrets 缺失时明确失败：
       # gradle 的 release buildType 无条件绑定签名配置（android/app/build.gradle.kts），
@@ -71,6 +71,70 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-release-apks
+          path: build/app/outputs/flutter-apk/*.apk
+
+  build-android-32:
+    name: Build Android 32-bit APK (armeabi-v7a)
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          # 与 build-android 保持一致：AGP 9.x lint 需 Java 21
+          java-version: '21'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      # 32 位车道：临时把 mmkv 降级到 1.3.x（MMKV 2.x 不支持 32 位 Android）。
+      # flutter_sing_box >=2.0.5 的 mmkv 约束已放宽为 >=1.3.17 <3.0.0，
+      # 因此 sed 这一行即可解析；gradle 侧自动配对同版原生 AAR（mmkvVersion）。
+      # CI 工作区一次性，无需还原。
+      - name: Downgrade mmkv for 32-bit lane
+        # 注：sed 表达式内的 "mmkv: " 含冒号+空格，YAML plain scalar 不允许，
+        # 必须整体加双引号（命令本身不变），否则 workflow 语法解析直接失败
+        run: "sed -i 's/^  mmkv: .*/  mmkv: 1.3.17/' pubspec.yaml"
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        # 注：新版 build_runner 默认删除冲突输出，旧参数 --delete-conflicting-outputs 已被移除
+        run: dart run build_runner build
+
+      - name: Setup Keystore
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: |
+          echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
+          echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
+          echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
+          echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
+
+      - name: Verify Signing Secrets
+        if: ${{ env.SIGNING_SECRET == '' }}
+        run: |
+          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
+          exit 1
+
+      - name: Build 32-bit APK
+        if: ${{ env.SIGNING_SECRET != '' }}
+        run: flutter build apk --release --target-platform android-arm
+
+      - name: Upload 32-bit APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-apk-v7a
           path: build/app/outputs/flutter-apk/*.apk
 
   build-windows:
@@ -119,7 +183,7 @@ jobs:
     name: Create Release
     # 仅 tag 触发时发布；workflow_dispatch 手动触发只跑构建验证，产物留在 artifact 供检查
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-android, build-windows]
+    needs: [build-android, build-windows, build-android-32]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -161,6 +225,24 @@ jobs:
           
           echo "Renaming complete. Final file list:"
           ls -lh
+
+      - name: Download 32-bit APK
+        uses: actions/download-artifact@v8
+        with:
+          name: app-release-apk-v7a
+          path: release-files/android-v7a
+
+      - name: Rename 32-bit APK
+        # 单目标平台构建只产一个 APK（文件名随 archivesName 变化），取目录内唯一 apk 统一命名；
+        # 落位后即被 Create Release 与外仓同步的 release-files/android/*.apk glob 覆盖
+        run: |
+          src=$(ls release-files/android-v7a/*.apk | head -n 1)
+          if [ -z "$src" ]; then
+            echo "::error::未找到 32 位 APK 产物"
+            exit 1
+          fi
+          mv "$src" "release-files/android/ClashSing-Android-${{ github.ref_name }}-armeabi-v7a.apk"
+          ls -lh release-files/android
 
       - name: Rename Windows Installer
         # ClashSing-Setup-<pubspec版本>-x64.exe → ClashSing-Windows-<tag>-x64.exe，
