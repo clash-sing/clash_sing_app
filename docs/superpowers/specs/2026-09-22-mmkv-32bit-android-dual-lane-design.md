@@ -13,7 +13,7 @@
 ## 决策：双车道
 
 - **主干车道**（常态）：pubspec `mmkv: ^2.4.2`，产出 universal / arm64-v8a / x86_64 APK 与 Windows 安装包。存量 64 位用户原地不动，升级零数据格式交叉。
-- **32 位车道**（CI 内临时翻转）：单独 job 把 pubspec 改为 `mmkv: 1.3.17` 后构建 armeabi-v7a APK。1.3.17 × v7a 是官方推荐配对；32 位设备从未被服务过（旧 v7a 包在任何设备均启动即崩、未写过数据），无历史包袱。
+- **32 位车道**（CI 内临时翻转）：单独 job 把 pubspec 改为 `mmkv: ^1.3.17` 后构建 armeabi-v7a APK（车道每次构建取当时最新的 1.3.x——用户裁定的浮动约束，换取自动跟进 LTS 修复）。1.3.x × v7a 是官方推荐配对；32 位设备从未被服务过（旧 v7a 包在任何设备均启动即崩、未写过数据），无历史包袱。
 - 版本覆盖原则：**每个 mmkv 版本只覆盖它不得不覆盖的人群**，避免全量切换造成存量用户 2.4.2→1.3.17 的跨版本数据迁移。
 
 ## 机制设计
@@ -67,7 +67,7 @@ fun mmkvVersion(): String {
 ### 新增 build-android-32 job
 
 - 复用 build-android 的环境/签名步骤，差异仅在构建前：
-  1. `sed` 把 pubspec.yaml 的 `mmkv: ^2.4.2` 改为 `mmkv: 1.3.17`；
+  1. `sed` 把 pubspec.yaml 的 `mmkv: ^2.4.2` 改为 `mmkv: ^1.3.17`；
   2. `flutter pub get` + build_runner（lock 重新解析为 1.3.17，gradle 自动配 1.3.17 AAR）；
   3. `flutter build apk --release --target-platform android-arm`；
   4. 上传独立 artifact（如 `app-release-apk-v7a`）。

@@ -38,7 +38,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.kts` 用 Gradle module replacement 把 `mmkv-static` / `mmkv-shared` 统一替换为 `com.tencent:mmkv`。版本号**不再手工维护**：构建时 `mmkvVersion()` 从 `pubspec.lock` 读取实际解析的 mmkv 版本并配对同版 AAR（Dart 与原生 cbridge 签名跨大版本不兼容，必须同版），升级 pubspec 的 mmkv 后 `flutter pub get` 即自动同步。排查用：`cd android && ./gradlew -q :app:printMmkvVersion`。
 
-**32 位 Android（armeabi-v7a）车道**：pubspec 临时改为 `mmkv: 1.3.17`（或经 `dependency_overrides` 压制）+ `flutter pub get` 后构建即可，原生侧自动配 1.3.17 AAR；CI 侧见 release.yml 的 build-android-32 job，机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
+**32 位 Android（armeabi-v7a）车道**：pubspec 临时改为 `mmkv: ^1.3.17`（或经 `dependency_overrides` 压制）+ `flutter pub get` 后构建即可，原生侧自动配对同版 AAR（车道每次构建取当时最新的 1.3.x）；CI 侧见 release.yml 的 build-android-32 job，机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
 
 ## R8 与 ABI splits
 

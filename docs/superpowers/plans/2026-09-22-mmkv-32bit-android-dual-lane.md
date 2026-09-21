@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Dart `mmkv` 与 `com.tencent:mmkv` AAR **必须同版**（cbridge 签名跨大版本不兼容，错配即启动崩溃）。
-- 主干 pubspec：`mmkv: ^2.4.2`；32 位车道：`mmkv: 1.3.17`（CI sed 临时翻转，不还原——工作区一次性）。
+- 主干 pubspec：`mmkv: ^2.4.2`；32 位车道：`mmkv: ^1.3.17`（CI sed 临时翻转，不还原——工作区一次性；车道每次构建取当时最新 1.3.x，用户裁定采用浮动约束）。
 - 插件 `flutter_sing_box` 版本 bump 到 **2.0.5**，mmkv 约束放宽为 `>=1.3.17 <3.0.0`（这是「CI 只改 pubspec 一行」成立的前提）。
 - ABI splits 动态化缺省值 `android-arm,android-arm64,android-x64`（直接跑 gradlew 保持旧行为）。
 - 代码注释与 Git commit 消息用简体中文。
@@ -399,7 +399,7 @@ git commit -m "feat(android): mmkv 原生依赖随 pubspec.lock 自动配对 + A
       # CI 工作区一次性，无需还原。
       - name: Downgrade mmkv for 32-bit lane
         # 注意 run 值必须整体加引号：sed 表达式含「冒号+空格」，作为 plain scalar 会被 YAML 拒绝
-        run: "sed -i 's/^  mmkv: .*/  mmkv: 1.3.17/' pubspec.yaml"
+        run: "sed -i 's/^  mmkv: .*/  mmkv: ^1.3.17/' pubspec.yaml"
 
       - name: Get Dependencies
         run: flutter pub get
