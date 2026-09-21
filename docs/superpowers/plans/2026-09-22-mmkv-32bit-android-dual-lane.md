@@ -44,7 +44,7 @@ fun mmkvVersion(): String {
     val lock = rootProject.file("../pubspec.lock")
     if (!lock.exists()) return "2.4.2"
     return Regex("""name:\s*mmkv\s*\n(?:.*\n)*?\s*version:\s*"?(\d+\.\d+\.\d+)""")
-        .find(lock.readText())?.groupValues?.get(1) ?: "2.4.2"
+        .find(lock.readText().replace("\r\n", "\n"))?.groupValues?.get(1) ?: "2.4.2"
 }
 
 // 排查/验证用：./gradlew -q printMmkvVersion（宿主 app 构建时为 :flutter_sing_box:printMmkvVersion）
@@ -224,7 +224,7 @@ fun mmkvVersion(): String {
     val lock = rootProject.file("../pubspec.lock")
     if (!lock.exists()) return "2.4.2"
     return Regex("""name:\s*mmkv\s*\n(?:.*\n)*?\s*version:\s*"?(\d+\.\d+\.\d+)""")
-        .find(lock.readText())?.groupValues?.get(1) ?: "2.4.2"
+        .find(lock.readText().replace("\r\n", "\n"))?.groupValues?.get(1) ?: "2.4.2"
 }
 
 // 排查/验证用：cd android && ./gradlew -q :app:printMmkvVersion
