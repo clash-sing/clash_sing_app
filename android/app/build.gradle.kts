@@ -14,6 +14,24 @@ if (localPropsFile.exists()) {
     localProps.load(FileInputStream(localPropsFile))
 }
 
+// mmkv Dart 包与原生 com.tencent:mmkv AAR 必须同版（cbridge 签名跨大版本不兼容），
+// 以 pubspec.lock 实际解析的 mmkv 版本为单一事实源自动配对；
+// 无 lock 场景（本模块脱离宿主 app 独立构建）兜底主干版本。
+// 注意正则须锚定整名 mmkv + 换行：lock 中存在 mmkv_android / mmkv_ios 等前缀撞名条目。
+fun mmkvVersion(): String {
+    val lock = rootProject.file("../pubspec.lock")
+    if (!lock.exists()) return "2.4.2"
+    // pub 在 Windows 上写入 CRLF 行尾，而正则的 `.` 不匹配 \r，
+    // 先归一化为 LF 再匹配，否则换行锚定失配、永远落到兜底版本。
+    return Regex("""name:\s*mmkv\s*\n(?:.*\n)*?\s*version:\s*"?(\d+\.\d+\.\d+)""")
+        .find(lock.readText().replace("\r\n", "\n"))?.groupValues?.get(1) ?: "2.4.2"
+}
+
+// 排查/验证用：cd android && ./gradlew -q :app:printMmkvVersion
+tasks.register("printMmkvVersion") {
+    doLast { println("mmkv(AAR) = ${mmkvVersion()}") }
+}
+
 android {
     namespace = "com.cs.clash_sing_app"
     compileSdk = 37
@@ -61,14 +79,29 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            // 按本次构建的 target-platform 动态圈定 ABI（静态 include 会无视 flutter 的
+            // --target-platform 限制，导致主干车道仍产出启动即崩的 v7a 分包）：
+            // 主干车道传 android-arm64,android-x64 → 不出 v7a；32 位车道传 android-arm → 只出 v7a。
+            // 直接跑 gradlew 时缺省全 ABI，保持旧行为。
+            val targetPlatforms =
+                (project.findProperty("target-platform") as? String)
+                    ?: "android-arm,android-arm64,android-x64"
+            val abis = targetPlatforms.split(",").mapNotNull { p ->
+                when (p.trim()) {
+                    "android-arm" -> "armeabi-v7a"
+                    "android-arm64" -> "arm64-v8a"
+                    "android-x64" -> "x86_64"
+                    else -> null
+                }
+            }
+            include(*abis.toTypedArray())
             isUniversalApk = true
         }
     }
 
     dependencies {
         coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-        implementation("com.tencent:mmkv:2.4.2")
+        implementation("com.tencent:mmkv:${mmkvVersion()}")
         modules {
             module("com.tencent:mmkv-static") {
                 replacedBy("com.tencent:mmkv", "Using mmkv for flutter")
