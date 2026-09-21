@@ -398,7 +398,8 @@ git commit -m "feat(android): mmkv 原生依赖随 pubspec.lock 自动配对 + A
       # 因此 sed 这一行即可解析；gradle 侧自动配对同版原生 AAR（mmkvVersion）。
       # CI 工作区一次性，无需还原。
       - name: Downgrade mmkv for 32-bit lane
-        run: sed -i 's/^  mmkv: .*/  mmkv: 1.3.17/' pubspec.yaml
+        # 注意 run 值必须整体加引号：sed 表达式含「冒号+空格」，作为 plain scalar 会被 YAML 拒绝
+        run: "sed -i 's/^  mmkv: .*/  mmkv: 1.3.17/' pubspec.yaml"
 
       - name: Get Dependencies
         run: flutter pub get
