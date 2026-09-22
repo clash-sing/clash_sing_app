@@ -311,7 +311,8 @@ jobs:
       contents: write
     steps:
       # 等价原 ncipollo/release-action 的 generateReleaseNotes + 正式发布：
-      # 从提交生成发行说明写入 release，再把 draft 转为正式发布。
+      # gh 无 generate-notes 子命令，用 REST API 生成（该端点只返回内容不落盘），
+      # 再经 release edit 写入 body 并把 draft 转为正式发布。
       # 本 job 无 checkout（无需源码），gh 命令显式 --repo 指定仓库
       - name: Generate Notes and Publish
         env:
@@ -319,8 +320,8 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          gh release generate-notes "$TAG" --repo "$REPO"
-          gh release edit "$TAG" --repo "$REPO" --draft=false
+          gh api --method POST "repos/$REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          gh release edit "$TAG" --repo "$REPO" --draft=false --notes-file notes.md
 
       - name: Sync to External Repository (Release Only)
         env:
