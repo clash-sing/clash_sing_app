@@ -4,14 +4,46 @@ on:
   push:
     tags:
       - "v*"
-  # 手动触发入口：只跑构建 job 做链路验证（release job 带 if 条件，非 tag 触发时自动跳过），
+  # 手动触发入口：只跑构建 job 做链路验证（release 相关 job 带 if 条件，非 tag 触发时自动跳过），
   # 用于推正式 tag 前——尤其 Windows CI 首跑调试——零副作用地验证构建
   workflow_dispatch:
 
 jobs:
+  # tag 发布车道的前置：幂等创建 draft release，供三个构建车道直传产物，
+  # 彻底绕开 actions/upload-artifact——私有仓库的 Actions 存储配额曾被其
+  # 耗尽（默认 90 天保留累积 2.16GB，且月度用量判定下删光存量仍被拒上传），
+  # 而 release 资产不占 Actions 存储配额。
+  # workflow_dispatch 验证模式无 tag，本 job 跳过；skipped 不阻塞下游（见各构建 job 的 if）。
+  prepare-release:
+    name: Prepare Draft Release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # 幂等：重跑场景下 release 可能已存在（draft 或已发布），复用而非重建，
+      # 资产由各构建车道的 --clobber 覆盖更新
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，复用"
+          else
+            gh release create "$TAG" --draft --title "Release $TAG" --notes ""
+          fi
+
   build-android:
     name: Build Android APK
+    needs: prepare-release
+    # prepare-release 仅 tag 触发才跑；workflow_dispatch 时它被跳过（skipped），
+    # 不能因此连带跳过构建——仅当 prepare 真失败（或整个 run 被取消）时才不跑
+    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
     runs-on: ubuntu-latest
+    permissions:
+      # tag 模式需向 draft release 上传资产
+      contents: write
     env:
       SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -67,18 +99,52 @@ jobs:
           echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
           exit 1
 
-      - name: Upload APK Artifacts
+      # tag 发布：改名后直传 draft release，不经 artifact（绕开 Actions 存储配额，
+      # 改名规则与原 release job 一致，外仓同步与 Release 页看到的即规范文件名）
+      - name: Upload APKs to Draft Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd build/app/outputs/flutter-apk
+          ls -lh
+
+          # 1. 优先处理 Universal 包 (精确匹配)
+          if [ -f "app-release.apk" ]; then
+            mv "app-release.apk" "ClashSing-Android-${TAG}-universal.apk"
+          fi
+
+          # 2. 循环处理剩余的分包 APK：提取 ABI 名称
+          # (例如 app-arm64-v8a-release.apk -> arm64-v8a，去除前缀 'app-' 和后缀 '-release.apk')
+          for file in app-*-release.apk; do
+            [ -e "$file" ] || continue
+            abi="${file#app-}"
+            abi="${abi%-release.apk}"
+            mv "$file" "ClashSing-Android-${TAG}-${abi}.apk"
+          done
+
+          echo "Renamed. Final file list:"
+          ls -lh
+          gh release upload "$TAG" ClashSing-Android-*.apk --clobber
+
+      # workflow_dispatch 验证模式：无 release 可传，产物留 artifact 一天供检查
+      - name: Upload APK Artifacts (manual only)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v7
         with:
           name: app-release-apks
           path: build/app/outputs/flutter-apk/*.apk
-          # artifact 只是 build → release job 的传递通道，正式产物在 GitHub Release 上；
-          # 默认 90 天保留会累积吃满私有仓库的 Actions 存储配额（v2.0.2 曾因此发布失败），1 天足够
           retention-days: 1
 
   build-android-32:
     name: Build Android 32-bit APK (armeabi-v7a)
+    needs: prepare-release
+    # 同 build-android：prepare-release 被跳过不影响验证模式构建
+    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -134,17 +200,41 @@ jobs:
         if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release --target-platform android-arm
 
-      - name: Upload 32-bit APK Artifact
+      # tag 发布：单目标平台构建只产一个 APK（文件名随 archivesName 变化），
+      # 取目录内唯一 apk 统一命名后直传 draft release
+      - name: Upload 32-bit APK to Draft Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd build/app/outputs/flutter-apk
+          src=$(ls *.apk | head -n 1)
+          if [ -z "$src" ]; then
+            echo "::error::未找到 32 位 APK 产物"
+            exit 1
+          fi
+          mv "$src" "ClashSing-Android-${TAG}-armeabi-v7a.apk"
+          ls -lh
+          gh release upload "$TAG" "ClashSing-Android-${TAG}-armeabi-v7a.apk" --clobber
+
+      # workflow_dispatch 验证模式：产物留 artifact 一天供检查
+      - name: Upload 32-bit APK Artifact (manual only)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v7
         with:
           name: app-release-apk-v7a
           path: build/app/outputs/flutter-apk/*.apk
-          # 同上：防 Actions 存储配额累积
           retention-days: 1
 
   build-windows:
     name: Build Windows Installer
+    needs: prepare-release
+    # 同 build-android：prepare-release 被跳过不影响验证模式构建
+    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6
 
@@ -178,108 +268,58 @@ jobs:
         # 脚本的 Find-ISCC 注册表探测可命中上面的安装位置
         run: .\scripts\build_windows.ps1
 
-      - name: Upload Installer Artifact
+      # tag 发布：统一命名后直传 draft release。
+      # ClashSing-Setup-<pubspec版本>-x64.exe → ClashSing-Windows-<tag>-x64.exe，
+      # 与 Android 产物命名（ClashSing-Android-<tag>-<abi>.apk）风格统一；
+      # 文件名不影响 Inno AppId 的升级识别，安装包内部版本仍来自 pubspec
+      - name: Upload Installer to Draft Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $hit = Get-ChildItem 'build/installer/ClashSing-Setup-*-x64.exe' | Select-Object -First 1
+          if (-not $hit) { Write-Host "::error::未找到 Windows 安装包 (ClashSing-Setup-*-x64.exe)"; exit 1 }
+          $dst = "ClashSing-Windows-${env:TAG}-x64.exe"
+          Move-Item $hit.FullName "build/installer/$dst"
+          Write-Host "Renamed: $dst"
+          gh release upload $env:TAG "build/installer/$dst" --clobber
+
+      # workflow_dispatch 验证模式：产物留 artifact 一天供检查
+      - name: Upload Installer Artifact (manual only)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v7
         with:
           name: app-release-windows
           path: build/installer/ClashSing-Setup-*.exe
-          # 同上：防 Actions 存储配额累积
           retention-days: 1
 
   release:
-    name: Create Release
-    # 仅 tag 触发时发布；workflow_dispatch 手动触发只跑构建验证，产物留在 artifact 供检查
+    name: Finalize Release
+    # 仅 tag 触发时发布；产物已由各构建车道改名后上传到 draft release，
+    # 任一构建 job 失败则本 job 不执行（draft 保持未发布状态，整体不发布）
     if: startsWith(github.ref, 'refs/tags/')
     needs: [build-android, build-windows, build-android-32]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download APKs
-        uses: actions/download-artifact@v8
-        with:
-          name: app-release-apks
-          path: release-files/android
-
-      - name: Download Windows Installer
-        uses: actions/download-artifact@v8
-        with:
-          name: app-release-windows
-          path: release-files/windows
-
-      - name: Rename and Organize APKs
+      # 等价原 ncipollo/release-action 的 generateReleaseNotes + 正式发布：
+      # 从提交生成发行说明写入 release，再把 draft 转为正式发布
+      - name: Generate Notes and Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          cd release-files/android
-          ls -lh
-          
-          # 1. 优先处理 Universal 包 (精确匹配)
-          if [ -f "app-release.apk" ]; then
-            mv "app-release.apk" "ClashSing-Android-${{ github.ref_name }}-universal.apk"
-          fi
-
-          # 2. 循环处理剩余的分包 APK
-          for file in app-*-release.apk; do
-            # 确保文件存在（避免通配符不匹配时报错）
-            [ -e "$file" ] || continue
-            
-            # 提取 ABI 名称 (例如 app-arm64-v8a-release.apk -> arm64-v8a)
-            # 逻辑：去除前缀 'app-' 和后缀 '-release.apk'
-            abi="${file#app-}"
-            abi="${abi%-release.apk}"
-            
-            mv "$file" "ClashSing-Android-${{ github.ref_name }}-$abi.apk"
-          done
-          
-          echo "Renaming complete. Final file list:"
-          ls -lh
-
-      - name: Download 32-bit APK
-        uses: actions/download-artifact@v8
-        with:
-          name: app-release-apk-v7a
-          path: release-files/android-v7a
-
-      - name: Rename 32-bit APK
-        # 单目标平台构建只产一个 APK（文件名随 archivesName 变化），取目录内唯一 apk 统一命名；
-        # 落位后即被 Create Release 与外仓同步的 release-files/android/*.apk glob 覆盖
-        run: |
-          src=$(ls release-files/android-v7a/*.apk | head -n 1)
-          if [ -z "$src" ]; then
-            echo "::error::未找到 32 位 APK 产物"
-            exit 1
-          fi
-          mv "$src" "release-files/android/ClashSing-Android-${{ github.ref_name }}-armeabi-v7a.apk"
-          ls -lh release-files/android
-
-      - name: Rename Windows Installer
-        # ClashSing-Setup-<pubspec版本>-x64.exe → ClashSing-Windows-<tag>-x64.exe，
-        # 与 Android 产物命名（ClashSing-Android-<tag>-<abi>.apk）风格统一；
-        # 文件名不影响 Inno AppId 的升级识别，安装包内部版本仍来自 pubspec
-        run: |
-          cd release-files/windows
-          installer=$(ls ClashSing-Setup-*-x64.exe 2>/dev/null | head -n 1)
-          if [ -z "$installer" ]; then
-            echo "::error::未找到 Windows 安装包 (ClashSing-Setup-*-x64.exe)"
-            exit 1
-          fi
-          mv "$installer" "ClashSing-Windows-${{ github.ref_name }}-x64.exe"
-          ls -lh
-
-      - name: Create Release
-        uses: ncipollo/release-action@v1
-        with:
-          artifacts: "release-files/android/*.apk,release-files/windows/*.exe"
-          token: ${{ secrets.GITHUB_TOKEN }}
-          draft: false
-          prerelease: false
-          generateReleaseNotes: true
-          allowUpdates: true
+          gh release generate-notes "$TAG"
+          gh release edit "$TAG" --draft=false
 
       - name: Sync to External Repository (Release Only)
         env:
           TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
           # 源仓库（本仓库，私有）的读取凭证：TARGET_TOKEN 未必有私有仓库权限，
-          # 读取源仓库 Release Notes 时用它限定对应命令（gh 优先读 GH_TOKEN 环境变量）
+          # 读取源仓库 Release（notes / 产物下载）时用它限定对应命令
+          # （gh 优先读 GH_TOKEN 环境变量）
           SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
           TARGET_REPO: "clash-sing/clash-sing"
@@ -289,12 +329,12 @@ jobs:
             echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash-sing repo will NOT get this release."
             exit 0
           fi
-          
+
           echo "${TARGET_TOKEN}" | gh auth login --with-token
 
           # 1. 检查并清理目标仓库中已存在的 Tag 和 Release
           echo "Checking for existing release/tag in $TARGET_REPO..."
-          
+
           # 如果 Release 存在，删除它 (这也通常会把 Tag 变成 orphan tag，或者我们需要显式删除 Tag)
           if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
              echo "Release $TAG_NAME exists. Deleting..."
@@ -307,18 +347,22 @@ jobs:
                gh api -X DELETE "repos/$TARGET_REPO/git/refs/tags/$TAG_NAME"
              fi
           fi
-          
+
           # 2. 获取源仓库当前 Tag 的 Release Notes
-          # 注意：上一步 Create Release 已在源仓库创建 Release（generateReleaseNotes 生成笔记），
-          # 这里把笔记原样带到外仓；显式用 GITHUB_TOKEN 读取（私有仓库，TARGET_TOKEN 未必可读）
+          # 注意：上一步 Generate Notes and Publish 已生成正式 Release 与笔记，
+          # 这里把笔记原样带到外仓；显式用 SOURCE_TOKEN 读取（私有仓库，TARGET_TOKEN 未必可读）
           SOURCE_NOTES=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
-          
-          # 3. 创建新的 Release 并上传 APK
-          # 注意：我们直接上传当前 Runner 路径下的 APK 文件
-          # --target main: 在目标仓库的 main 分支最新提交上打 Tag
+
+          # 3. 下载源仓库本 Tag 的全部产物（构建车道已改为规范文件名）
+          rm -rf release-files && mkdir -p release-files
+          GH_TOKEN="$SOURCE_TOKEN" gh release download "$TAG_NAME" --repo "${{ github.repository }}" --dir release-files
+          ls -lh release-files
+
+          # 4. 创建外仓 Release 并上传产物
+          #    --target main: 在目标仓库的 main 分支最新提交上打 Tag
           echo "Creating Release $TAG_NAME in $TARGET_REPO..."
-          
-          gh release create "$TAG_NAME" release-files/android/*.apk release-files/windows/*.exe \
+
+          gh release create "$TAG_NAME" release-files/* \
             --repo "$TARGET_REPO" \
             --target "main" \
             --title "Release $TAG_NAME" \
