@@ -42,7 +42,7 @@ dependencies:
   material_ui: ^1.2.0
   cupertino_ui: ^1.0.2
   logger: ^2.8.0
-  flutter_sing_box: ^2.0.5
+  flutter_sing_box: ^2.1.0
   qr: ^4.0.0
 
 # dependency_overrides:

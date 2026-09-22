@@ -2,7 +2,7 @@
 
 ## [2.0.2] - 2026-09-22
 
-本次版本新增 **Android TV 支持（Beta 预览版）**——手机与 Android TV 共用同一 APK，运行时自动识别设备形态切换 TV 界面；同时修复 **32 位 Android（armeabi-v7a）** 安装包在 32 位设备上的启动闪退问题，旧款 32 位设备与电视盒子可正常安装使用。
+本次版本新增 **Android TV 支持（Beta 预览版）**——手机与 Android TV 共用同一 APK，运行时自动识别设备形态切换 TV 界面；同时修复 **32 位 Android（armeabi-v7a）** 安装包在 32 位设备上的启动闪退问题，旧款 32 位设备与电视盒子可正常安装使用；并新增 **Windows ARM64 设备支持**——单一 `x64` 安装包通吃 amd64 与 arm64 设备，ARM64 设备上内核原生运行。
 
 ### ✨ 新功能
 
@@ -22,13 +22,19 @@
 - 修复旧版 `armeabi-v7a`（32 位）安装包在 32 位设备上启动即闪退的问题：mmkv 2.x 仅提供 64 位原生库，32 位设备加载失败导致崩溃；32 位构建车道现自动降级使用 mmkv 1.3.17，原生依赖随 `pubspec.lock` 自动配对同版本 AAR
 - `universal` 安装包调整为仅包含 64 位架构（arm64/x86_64），32 位设备请下载 `armeabi-v7a` 版本
 
+#### 💻 Windows ARM64 支持
+
+- Windows 二进制改为 **amd64 / arm64 双架构**打包：单一 `x64` 安装包同时支持两种架构设备，无需单独下载
+- ARM64 设备（如骁龙笔记本）上：应用 UI 由 Windows 内置 x64 模拟层运行，sing-box 内核与系统服务以**原生 arm64** 运行，兼顾兼容与性能
+- amd64 设备行为不变；老用户覆盖安装即自动完成内核升级（同名文件校验替换）
+
 ### ♻️ 优化
 
 - 通知权限申请改为 best-effort：权限被拒绝或申请失败不再阻断主流程
 
 ### 📦 内核与依赖
 
-- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.0.5**：放宽 mmkv 版本约束以支持降级至 1.3.x（32 位 Android）；Android 原生 mmkv 依赖随 `pubspec.lock` 自动配对同版本 AAR，规避版本错配风险
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.1.0**：Windows 端二进制改为 amd64/arm64 双架构打包（见上文「Windows ARM64 支持」）；并包含 v2.0.5 的 mmkv 版本约束放宽（支持降级至 1.3.x，32 位 Android）与 Android 原生 mmkv 依赖随 `pubspec.lock` 自动配对同版本 AAR
 - 升级相关依赖版本并调整 SDK 约束
 
 ### 🔗 完整变更日志
