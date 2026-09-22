@@ -22,16 +22,19 @@ jobs:
       contents: write
     steps:
       # 幂等：重跑场景下 release 可能已存在（draft 或已发布），复用而非重建，
-      # 资产由各构建车道的 --clobber 覆盖更新
+      # 资产由各构建车道的 --clobber 覆盖更新。
+      # 本 job 无 checkout（无需源码），gh 命令必须显式 --repo 指定仓库，
+      # 否则 gh 会尝试从当前目录 git remote 推断而失败（not a git repository）
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，复用"
           else
-            gh release create "$TAG" --draft --title "Release $TAG" --notes ""
+            gh release create "$TAG" --repo "$REPO" --draft --title "Release $TAG" --notes ""
           fi
 
   build-android:
@@ -106,6 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           cd build/app/outputs/flutter-apk
           ls -lh
@@ -126,7 +130,7 @@ jobs:
 
           echo "Renamed. Final file list:"
           ls -lh
-          gh release upload "$TAG" ClashSing-Android-*.apk --clobber
+          gh release upload "$TAG" ClashSing-Android-*.apk --repo "$REPO" --clobber
 
       # workflow_dispatch 验证模式：无 release 可传，产物留 artifact 一天供检查
       - name: Upload APK Artifacts (manual only)
@@ -207,6 +211,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           cd build/app/outputs/flutter-apk
           src=$(ls *.apk | head -n 1)
@@ -216,7 +221,7 @@ jobs:
           fi
           mv "$src" "ClashSing-Android-${TAG}-armeabi-v7a.apk"
           ls -lh
-          gh release upload "$TAG" "ClashSing-Android-${TAG}-armeabi-v7a.apk" --clobber
+          gh release upload "$TAG" "ClashSing-Android-${TAG}-armeabi-v7a.apk" --repo "$REPO" --clobber
 
       # workflow_dispatch 验证模式：产物留 artifact 一天供检查
       - name: Upload 32-bit APK Artifact (manual only)
@@ -277,13 +282,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           $hit = Get-ChildItem 'build/installer/ClashSing-Setup-*-x64.exe' | Select-Object -First 1
           if (-not $hit) { Write-Host "::error::未找到 Windows 安装包 (ClashSing-Setup-*-x64.exe)"; exit 1 }
           $dst = "ClashSing-Windows-${env:TAG}-x64.exe"
           Move-Item $hit.FullName "build/installer/$dst"
           Write-Host "Renamed: $dst"
-          gh release upload $env:TAG "build/installer/$dst" --clobber
+          gh release upload $env:TAG "build/installer/$dst" --repo $env:REPO --clobber
 
       # workflow_dispatch 验证模式：产物留 artifact 一天供检查
       - name: Upload Installer Artifact (manual only)
@@ -305,14 +311,16 @@ jobs:
       contents: write
     steps:
       # 等价原 ncipollo/release-action 的 generateReleaseNotes + 正式发布：
-      # 从提交生成发行说明写入 release，再把 draft 转为正式发布
+      # 从提交生成发行说明写入 release，再把 draft 转为正式发布。
+      # 本 job 无 checkout（无需源码），gh 命令显式 --repo 指定仓库
       - name: Generate Notes and Publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          gh release generate-notes "$TAG"
-          gh release edit "$TAG" --draft=false
+          gh release generate-notes "$TAG" --repo "$REPO"
+          gh release edit "$TAG" --repo "$REPO" --draft=false
 
       - name: Sync to External Repository (Release Only)
         env:
