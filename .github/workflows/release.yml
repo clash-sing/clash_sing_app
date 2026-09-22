@@ -72,6 +72,9 @@ jobs:
         with:
           name: app-release-apks
           path: build/app/outputs/flutter-apk/*.apk
+          # artifact 只是 build → release job 的传递通道，正式产物在 GitHub Release 上；
+          # 默认 90 天保留会累积吃满私有仓库的 Actions 存储配额（v2.0.2 曾因此发布失败），1 天足够
+          retention-days: 1
 
   build-android-32:
     name: Build Android 32-bit APK (armeabi-v7a)
@@ -136,6 +139,8 @@ jobs:
         with:
           name: app-release-apk-v7a
           path: build/app/outputs/flutter-apk/*.apk
+          # 同上：防 Actions 存储配额累积
+          retention-days: 1
 
   build-windows:
     name: Build Windows Installer
@@ -178,6 +183,8 @@ jobs:
         with:
           name: app-release-windows
           path: build/installer/ClashSing-Setup-*.exe
+          # 同上：防 Actions 存储配额累积
+          retention-days: 1
 
   release:
     name: Create Release
