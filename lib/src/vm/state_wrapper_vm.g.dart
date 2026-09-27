@@ -41,7 +41,7 @@ final class StateWrapperVMProvider
   }
 }
 
-String _$stateWrapperVMHash() => r'773048e4fb7e533ef908d4dadcadc00d4677a71b';
+String _$stateWrapperVMHash() => r'68a2069a5b76b55ff6d4d6f89409e113296faaf1';
 
 abstract class _$StateWrapperVM extends $Notifier<StateWrapper> {
   StateWrapper build();
