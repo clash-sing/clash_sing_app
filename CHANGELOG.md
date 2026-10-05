@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.0.3] - 2026-10-06
+
+本次版本聚焦**订阅协议支持扩展**：分享链接（Base64）与 Clash 订阅的解析转换覆盖更多协议与参数，订阅 DNS 配置得到正确转换，并在导入时新增配置校验；同时 sing-box 内核升级至 v1.14.2，Windows 托盘稳定性与资源管理得到优化。
+
+### ✨ 新功能
+
+#### 🔗 分享链接（Base64 订阅）支持更多协议
+
+- 新增 `ss://`、`vless://`、`vmess://` 分享链接解析（与已有的 hysteria / hysteria2 / anytls / trojan 汇合）
+- `ss://` 链接支持 SIP003 `plugin` 插件参数
+- 链接参数支持：`sni` / `peer`、`servername` 与逗号分隔 `alpn`；hysteria / hysteria2 的 `mport` 多端口语法映射为 sing-box `server_ports`
+
+#### 🔄 Clash 订阅转换覆盖更多协议
+
+- Clash 代理转换为 sing-box 出站新增支持：vmess、vless（含 Reality 与 `flow`）、Shadowsocks（含插件选项）、hysteria2 与 Realm（`realm` / `realm_opts` 端口映射）
+- 传输层处理扩展至 `ws` / `grpc` / `httpupgrade` / `http` 及裸 TCP
+
+#### 🌐 Clash DNS 配置转换
+
+- Clash `dns.nameserver-policy` 现已正确转换为 sing-box DNS 服务器及对应的解析规则链，命中策略域名的出站自动分配 `domain_resolver`
+- 订阅携带的 DNS 规则改为**优先插入**生成规则列表（原先追加在末尾），确保优先于模板默认规则生效
+
+#### ✅ 订阅导入配置校验
+
+- 导入订阅时对生成的 sing-box 配置进行 JSON Schema 校验（三种源格式统一收敛于此检查点）
+- 校验仅作诊断：失败时记录带路径标注的错误详情，**不阻断导入**——避免 schema 严格校验误伤内核本身容忍的新版本或服务商自定义字段
+
+### ♻️ 优化
+
+- Windows 托盘服务迁移至 tray_manager 0.7+ 原生 API：托盘图标直接从应用资源加载，退出时显式反注册并释放原生资源，避免残留；托盘初始化失败时降级处理，不再阻塞应用启动
+- 桌面端默认窗口尺寸调整为 856×700（原 856×640）
+- 清理不再使用的依赖（material_ui、path、path_provider 等）
+
+### 📦 内核与依赖
+
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v2.1.1**：sing-box 内核升级至 **v1.14.2**（Windows amd64 / arm64 双架构二进制同步更新），并包含上述分享链接解析、Clash 转换与 DNS 转换增强（详见上文各节）
+- 升级相关依赖版本
+
+
 ## [2.0.2] - 2026-09-22
 
 本次版本新增 **Android TV 支持（Beta 预览版）**——手机与 Android TV 共用同一 APK，运行时自动识别设备形态切换 TV 界面；同时修复 **32 位 Android（armeabi-v7a）** 安装包在 32 位设备上的启动闪退问题，旧款 32 位设备与电视盒子可正常安装使用；并新增 **Windows ARM64 设备支持**——单一 `x64` 安装包通吃 amd64 与 arm64 设备，ARM64 设备上内核原生运行。
