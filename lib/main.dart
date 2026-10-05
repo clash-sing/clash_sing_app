@@ -18,7 +18,9 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
+
 import 'dart:io' as io;
+
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
 
@@ -69,7 +71,7 @@ Future<void> _initDesktopWindow() async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
   await windowManager.ensureInitialized();
   const options = WindowOptions(
-    size: Size(856, 640),
+    size: Size(856, 700),
     minimumSize: Size(400, 600),
     title: 'Clash Sing',
     titleBarStyle: TitleBarStyle.normal,
