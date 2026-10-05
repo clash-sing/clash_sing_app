@@ -45,9 +45,9 @@ dependencies:
   flutter_sing_box: ^2.1.0
   qr: ^4.0.0
 
-# dependency_overrides:
-#   flutter_sing_box:
-#     path: ../flutter_sing_box
+dependency_overrides:
+  flutter_sing_box:
+    path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
