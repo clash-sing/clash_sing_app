@@ -7,7 +7,6 @@ import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
-import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,8 +65,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     return ProfileService().importProfile(
       subscribeLink: link,
       name: name,
-      userAgent:
-          SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
+      userAgent: SettingsStorage().userAgent,
     );
   }
 
@@ -139,9 +137,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     } catch (e) {
       if (mounted) setState(() => _phase = _ImportPhase.failed);
       // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
-      SnackBarUtil.showError(
-        e is DioException ? translateSubscriptionError(e) : e.toString(),
-      );
+      SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
       // 对齐成功路径的 flush 边距：importProfile 瞬时失败（如 file:// 目标
       // 缺失）时 force close 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -169,11 +165,20 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             _ImportPhase.idle => const CircularProgressIndicator(),
             _ImportPhase.waiting => _buildWaiting(context),
             _ImportPhase.success => _buildResult(
-                context, Icons.check_circle, S.of(context).webImportSuccess),
+              context,
+              Icons.check_circle,
+              S.of(context).webImportSuccess,
+            ),
             _ImportPhase.failed => _buildResult(
-                context, Icons.error_outline, S.of(context).webImportFailed),
+              context,
+              Icons.error_outline,
+              S.of(context).webImportFailed,
+            ),
             _ImportPhase.timeout => _buildResult(
-                context, Icons.schedule, S.of(context).webImportTimeout),
+              context,
+              Icons.schedule,
+              S.of(context).webImportTimeout,
+            ),
           },
         ),
       ),
@@ -194,9 +199,8 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             Text(
               S.of(context).webImportTip,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             // 纯白方块在深色主题上是刻意的高对比：二维码必须白底黑模块，
@@ -206,9 +210,8 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             // 局域网地址（IP:端口）较短；SelectableText 作为扫码失败时的手动兜底
             SelectableText(
               _url.toString(),
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 24),
             const CircularProgressIndicator(),

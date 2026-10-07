@@ -5,7 +5,6 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:clash_sing_app/src/utils/user_agent_util.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -88,7 +87,7 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
       final profile = await ProfileService().importProfile(
         id: state.requireValue.profile.id,
         name: ProfileStorage().getProfile(state.requireValue.profile.id)?.name,
-        userAgent: SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
+        userAgent: SettingsStorage().userAgent,
       );
       final updatedSingBox = await _getSingBox(profile);
       state = state.whenData(
