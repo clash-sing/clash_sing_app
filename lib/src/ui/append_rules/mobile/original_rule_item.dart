@@ -1,57 +1,71 @@
+import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
+
+/// 生成的 Rule 中列表型字段建模为 Object?（可为 List），展示前统一转字符串列表
+List<String>? _strList(Object? value) =>
+    value is List ? value.map((e) => e.toString()).toList() : null;
 
 class OriginalRuleItem extends StatelessWidget {
   const OriginalRuleItem({required this.routeRule, super.key});
-  final RouteRule routeRule;
+  final Rule routeRule;
 
   @override
   Widget build(BuildContext context) {
+    final domain = _strList(routeRule.domain);
+    final domainSuffix = _strList(routeRule.domainSuffix);
+    final domainKeyword = _strList(routeRule.domainKeyword);
+    final domainRegex = _strList(routeRule.domainRegex);
+    final sourceIpCidr = _strList(routeRule.sourceIpCidr);
+    final ipCidr = _strList(routeRule.ipCidr);
+    final processName = _strList(routeRule.processName);
+    final packageName = _strList(routeRule.packageName);
+    final ruleSet = _strList(routeRule.ruleSet);
+
     final List<Widget> children = [];
-    if (routeRule.domain?.isNotEmpty == true) {
+    if (domain?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.domain!.join(', '),
+          rule: domain!.join(', '),
           ruleType: 'domain'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
         ),
       );
     }
-    if (routeRule.domainSuffix?.isNotEmpty == true) {
+    if (domainSuffix?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.domainSuffix!.join(', '),
+          rule: domainSuffix!.join(', '),
           ruleType: 'domain_suffix'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
         ),
       );
     }
-    if (routeRule.domainKeyword?.isNotEmpty == true) {
+    if (domainKeyword?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.domainKeyword!.join(', '),
+          rule: domainKeyword!.join(', '),
           ruleType: 'domain_keyword'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
         ),
       );
     }
-    if (routeRule.domainRegex?.isNotEmpty == true) {
+    if (domainRegex?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.domainRegex!.join(', '),
+          rule: domainRegex!.join(', '),
           ruleType: 'domain_regex'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
         ),
       );
     }
-    if (routeRule.sourceIpCidr?.isNotEmpty == true) {
+    if (sourceIpCidr?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.sourceIpCidr!.join(', '),
+          rule: sourceIpCidr!.join(', '),
           ruleType: 'source_ip_cidr'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
@@ -61,10 +75,10 @@ class OriginalRuleItem extends StatelessWidget {
 
     // TODO: 添加规则："source_ip_is_private": false,
 
-    if (routeRule.ipCidr?.isNotEmpty == true) {
+    if (ipCidr?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.ipCidr!.join(', '),
+          rule: ipCidr!.join(', '),
           ruleType: 'ip_cidr'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
@@ -83,10 +97,10 @@ class OriginalRuleItem extends StatelessWidget {
       );
     }
 
-    if (routeRule.processName?.isNotEmpty == true) {
+    if (processName?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.processName!.join(', '),
+          rule: processName!.join(', '),
           ruleType: 'process_name'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
@@ -94,10 +108,10 @@ class OriginalRuleItem extends StatelessWidget {
       );
     }
 
-    if (routeRule.packageName?.isNotEmpty == true) {
+    if (packageName?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.packageName!.join(', '),
+          rule: packageName!.join(', '),
           ruleType: 'package_name'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,
@@ -105,10 +119,10 @@ class OriginalRuleItem extends StatelessWidget {
       );
     }
 
-    if (routeRule.ruleSet?.isNotEmpty == true) {
+    if (ruleSet?.isNotEmpty == true) {
       children.add(
         _buildRule(
-          rule: routeRule.ruleSet!.join(', '),
+          rule: ruleSet!.join(', '),
           ruleType: 'rule_set'.toUpperCase(),
           outbound: routeRule.outbound!,
           context: context,

@@ -1,11 +1,11 @@
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'proxies_page_vm.g.dart';
@@ -48,7 +48,8 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
 
     final List<ClientGroup> allGroups = [];
     for (final outboundGroup in subscriptionItemState.singBox.groups) {
-      final itmes = outboundGroup.outbounds
+      // outbounds 字段只存在于 selector/urltest 判别子类上，经扩展统一收窄访问
+      final itmes = outboundGroup.groupOutbounds
           ?.map((tag) => allGroupItems.firstWhere((item) => item.tag == tag))
           .toList();
       ClientGroup group = ClientGroup(

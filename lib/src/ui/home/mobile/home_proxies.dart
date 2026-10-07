@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
@@ -161,7 +162,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0),
                       child: Text(
-                        '${item.tag} ${item.outbounds?.isNotEmpty == true ? "(${item.outbounds!.length})" : ""}',
+                        '${item.tag} ${item.groupOutbounds?.isNotEmpty == true ? "(${item.groupOutbounds!.length})" : ""}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
