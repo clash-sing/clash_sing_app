@@ -46,7 +46,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^2.0.4`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^2.1.1`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -54,7 +54,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为注释状态（已还原）；启用它联调后，推 release tag 或合并 main 前必须注释还原并重新 `flutter pub get`。
+> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**启用态**（联调 3.0.0 本地源码）。发版门禁顺序（缺一不可）：插件发布 3.0.0 到 pub.dev → App pubspec 依赖升 `^3.0.0` → 注释还原 `dependency_overrides` → `flutter pub get` → analyze/test 全绿。注意：只注释还原 override 而不把依赖升到 `^3.0.0` 会直接编译失败——App 代码已使用 gen 模型 API，pub.dev 旧版没有。
 
 ### 分支
 
