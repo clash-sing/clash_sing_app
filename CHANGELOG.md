@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.4] - 2026-10-07
+
+本次为小版本更新，聚焦**内核封装 v3.0.0 适配与 Clash 订阅转换增强**：随 flutter_sing_box 3.0.0 完成配置模型层的适配切换，Clash 订阅新增 snell / socks5 / http 代理转换支持与传输层参数级增强。
+
+### ✨ 新功能
+
+#### 🔄 Clash 订阅转换增强
+
+- Clash 代理转换新增支持：**snell**（v4 协议；v5 节点按与 mihomo 一致的兼容策略自动降级为 v4 连接）、**socks5**（用户名 / 密码透传）、**http**（纯 HTTP 代理，`tls: true` 时按 HTTPS 代理映射 SNI / 证书校验 / ALPN）
+- `socks5` 且 `tls: true` 的节点跳过：sing-box 的 socks 出站不支持 TLS，此类节点无法连通，跳过以免产出必然失败的出站
+- 传输层参数级转换增强：ws 的 `max-early-data` / `early-data-header-name` / path 内嵌 `?ed=` 参数、`v2ray-http-upgrade`（httpupgrade 形态）、gRPC service name、http 的 method / path / headers、h2 的 host / path
+
+### ♻️ 优化
+
+- 自定义 User-Agent 逻辑统一至设置存储（`SettingsStorage.userAgent`），移除独立的 `UserAgentUtil` 工具类（行为不变，内部收敛单一来源）
+- 应用切换到 flutter_sing_box 3.0.0 生成的 sealed 配置模型（内部重构，对外行为不变）
+
+### 📦 内核与依赖
+
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v3.0.0**：配置模型层按 sing-box 官方 JSON Schema 重新生成（sealed 类层级判别、未知类型 / 未建模段落透传保真），并包含上述 Clash 转换增强
+
+
 ## [2.0.3] - 2026-10-06
 
 本次版本聚焦**订阅协议支持扩展**：分享链接（Base64）与 Clash 订阅的解析转换覆盖更多协议与参数，订阅 DNS 配置得到正确转换，并在导入时新增配置校验；同时 sing-box 内核升级至 v1.14.2，Windows 托盘稳定性与资源管理得到优化。
