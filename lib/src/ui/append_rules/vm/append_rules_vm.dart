@@ -1,9 +1,9 @@
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'append_rules_vm.g.dart';
@@ -11,7 +11,7 @@ part 'append_rules_vm.g.dart';
 class AppendRulesState {
   final List<int> indices;
   final List<int> selectedIndices;
-  final List<RouteRule> rules;
+  final List<Rule> rules;
 
   const AppendRulesState({
     required this.indices,
@@ -22,7 +22,7 @@ class AppendRulesState {
   AppendRulesState copyWith({
     List<int>? indices,
     List<int>? selectedIndices,
-    List<RouteRule>? rules,
+    List<Rule>? rules,
   }) {
     return AppendRulesState(
       indices: indices ?? this.indices,
@@ -36,7 +36,7 @@ class AppendRulesState {
 class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
-    final List<RouteRule> rules = [];
+    final List<Rule> rules = [];
     final profileId = ref.watch(stateWrapperVMProvider.select((s) => s.profileId));
     if (profileId > 0) {
       final subscriptionItemState = ref.watch(subscriptionItemVMProvider(profileId)).value;
@@ -44,7 +44,8 @@ class AppendRulesVm extends _$AppendRulesVm {
         rules.clear();
       } else {
         rules.addAll(
-          subscriptionItemState.singBox.route.rules.where((rule) => rule.outbound != null),
+          // 生成的 route.rules 为可空列表，缺省视为无规则
+          subscriptionItemState.singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
         );
       }
     } else {
