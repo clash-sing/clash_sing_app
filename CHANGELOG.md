@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.0.5] - 2026-10-17
+
+本次为小版本更新，聚焦**内核跟进与依赖升级**：随 flutter_sing_box 3.0.1 修复 Clash h2 传输层路径解析，sing-box 内核升级至 v1.14.3，并升级多项应用依赖。
+
+### 🐛 问题修复
+
+- 修复 Clash h2 传输层 `h2-opts.path` 的解析：现按标量字符串解析并直接透传（原先当作列表、仅取第一个非空项）。mihomo 规范中 h2 的 `Path` 本就是纯字符串、不接受数组形式——与 `http-opts` 的轮换多路径列表不同，h2 只取单一路径
+
+### 📦 内核与依赖
+
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v3.0.1**：修复上述 Clash h2 转换问题，并将 sing-box 内核升级至 **v1.14.3**（Android 与 Windows amd64 / arm64 双架构二进制同步更新）
+- 升级 go_router（18.1.0）、tray_manager（0.8.0）、material_ui（1.7.0）、cupertino_ui（1.1.3）等依赖版本
+
+
 ## [2.0.4] - 2026-10-07
 
 本次为小版本更新，聚焦**内核封装 v3.0.0 适配与 Clash 订阅转换增强**：随 flutter_sing_box 3.0.0 完成配置模型层的适配切换，Clash 订阅新增 snell / socks5 / http 代理转换支持与传输层参数级增强。
