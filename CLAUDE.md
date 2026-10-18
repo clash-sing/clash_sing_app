@@ -127,13 +127,13 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 ## Key Patterns
 
-- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。`sing_box_providers.dart` 暴露 Stream providers（proxyState、clashMode、group、log），整个 App 通过 `ref.watch` 消费。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
+- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。**迁移进行中**：内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error），启停等命令经 Bloc 事件入口；`sing_box_providers.dart` 的 Stream providers 仍供未迁移页面使用，后续按迁移设计逐步移除。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
 - **服务单例 + 测试注入**：跨平台服务（`TvDetectService` / `WebImportService` / `ExitProxyService` / `AutoStartService` / `TrayService`）统一采用「静态 `instance` 单例 + 另开一条供测试构造隔离实例的入口」的写法：无状态依赖的用工厂命名构造（`TvDetectService.fresh()` / `WebImportService.forTest()`），有平台依赖的用构造函数注入可替换项（`ExitProxyService(isWindows:, keepProxyOnExit:, applier:)`，`AutoStartService` 同思路注入注册表读写接口）。新增此类服务时沿用该模式，单测才不必碰真实平台 API。
 - **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
 - **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
 - **持久化**：全部使用 MMKV，不使用 SharedPreferences。封装在 `src/storage/`（`SettingsStorage` / `AppendRuleStorage`）。
-- **状态管理**：Riverpod 3.0 + `riverpod_generator` 代码生成，`@riverpod` 注解，`.g.dart` 生成。
+- **状态管理**：**迁移进行中**——内核层已使用 `flutter_bloc` + `get_it`（`src/blocs/`、`src/injection.dart`）；其余状态仍为 Riverpod 3.0 + `riverpod_generator`（`@riverpod` 注解、`.g.dart` 生成）。迁移顺序与对齐约定见 `docs/superpowers/specs/2026-10-18-riverpod-to-bloc-migration-design.md`。
 - **路由**：GoRouter，底部导航使用 `StatefulShellRoute.indexedStack` 保持各 tab 状态。独立页面（subscription 编辑、全局设置等）作为顶层路由。
 - **数据模型**：`freezed` + `json_serializable`，修改模型后需要重新 `build_runner`。
 - **国际化**：模板文件为 `lib/l10n/app_zh.arb`，输出类名为 `S`（`lib/generated/`），支持 en/zh/zh-Hant，`nullable-getter: false`（`S.of(context)` 返回非空）。

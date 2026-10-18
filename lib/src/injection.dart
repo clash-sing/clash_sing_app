@@ -1,0 +1,18 @@
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:get_it/get_it.dart';
+
+/// 全局服务定位器，与 参考工程 保持一致的 `sl<T>()` 取用方式。
+final sl = GetIt.instance;
+
+/// 依赖装配入口：按迁移进度逐步注册 Storage / Service / Cubit。
+void initDependencies() {
+  // 插件门面：所有调用最终委托给 FlutterSingBoxPlatform.instance，
+  // 注册为单例便于 VpnBloc / Service 统一注入。
+  sl.registerLazySingleton<FlutterSingBox>(() => FlutterSingBox());
+
+  // 内核状态中枢：app 根单例，订阅内核流并集中暴露命令入口。
+  sl.registerLazySingleton<VpnBloc>(
+    () => VpnBloc(singBox: sl<FlutterSingBox>()),
+  );
+}

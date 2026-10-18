@@ -1,10 +1,11 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -42,11 +43,13 @@ class HomeConnect extends ConsumerWidget {
                 Material(
                   color: Theme.of(context).colorScheme.onSurface.withAlpha(128),
                   borderRadius: BorderRadius.circular(8),
-                  clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
+                  clipBehavior:
+                      Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
                   child: InkWell(
                     onTap: () async {
                       await ref.read(notificationPermissionProvider)(context);
-                      ref.read(flutterSingBoxProvider).startVpn();
+                      if (!context.mounted) return;
+                      context.read<VpnBloc>().add(const VpnStartRequested());
                     },
                     child: Padding(
                       padding: EdgeInsets.all(12),
@@ -66,9 +69,8 @@ class HomeConnect extends ConsumerWidget {
                     children: [
                       Text(
                         S.of(context).tapToConnect,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
                       _buildIp(context, ref),
@@ -84,7 +86,11 @@ class HomeConnect extends ConsumerWidget {
     );
   }
 
-  Widget _buildStartingOrStopping(BuildContext context, WidgetRef ref, ProxyState state) {
+  Widget _buildStartingOrStopping(
+    BuildContext context,
+    WidgetRef ref,
+    ProxyState state,
+  ) {
     return Card(
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.primaryContainer.withAlpha(128),
@@ -117,9 +123,8 @@ class HomeConnect extends ConsumerWidget {
                         state == ProxyState.starting
                             ? S.of(context).connecting
                             : S.of(context).disconnecting,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
                       Text(S.of(context).pleaseWait),
@@ -148,10 +153,11 @@ class HomeConnect extends ConsumerWidget {
                 Material(
                   color: Colors.green,
                   borderRadius: BorderRadius.circular(8),
-                  clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
+                  clipBehavior:
+                      Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
                   child: InkWell(
                     onTap: () {
-                      ref.read(flutterSingBoxProvider).stopVpn();
+                      context.read<VpnBloc>().add(const VpnStopRequested());
                     },
                     child: Padding(
                       padding: EdgeInsets.all(12),
@@ -171,9 +177,8 @@ class HomeConnect extends ConsumerWidget {
                     children: [
                       Text(
                         S.of(context).connected,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
                       _buildIp(context, ref),
@@ -224,7 +229,10 @@ class HomeConnect extends ConsumerWidget {
             );
           },
           loading: () {
-            return SizedBox.square(dimension: 14, child: const CupertinoActivityIndicator());
+            return SizedBox.square(
+              dimension: 14,
+              child: const CupertinoActivityIndicator(),
+            );
           },
         );
   }
