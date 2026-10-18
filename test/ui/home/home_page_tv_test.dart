@@ -1,9 +1,10 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,22 +31,30 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
-      if (permissionChecker != null)
-        notificationPermissionProvider.overrideWithValue(permissionChecker),
-      if (singBox != null) flutterSingBoxProvider.overrideWithValue(singBox),
-    ]);
+    final bloc = VpnBloc(singBox: singBox ?? _NoopSingBox());
+    bloc.add(const VpnInitRequested());
+    addTearDown(bloc.close);
+
+    final container = ProviderContainer(
+      overrides: [
+        isTvProvider.overrideWith((ref) => true),
+        stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
+        if (permissionChecker != null)
+          notificationPermissionProvider.overrideWithValue(permissionChecker),
+      ],
+    );
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          home: const HomePage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+        child: BlocProvider.value(
+          value: bloc,
+          child: MaterialApp(
+            home: const HomePage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
       ),
     );
@@ -53,7 +62,10 @@ void main() {
   }
 
   testWidgets('未启动状态显示「点击连接」大开关', (tester) async {
-    await pumpHome(tester, StateWrapper(state: const ProxyStopped(), profileId: 1));
+    await pumpHome(
+      tester,
+      StateWrapper(state: const ProxyStopped(), profileId: 1),
+    );
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     // 测试环境默认英文 locale，文案断言与 en arb 一致
@@ -63,7 +75,10 @@ void main() {
   });
 
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
-    await pumpHome(tester, StateWrapper(state: const ProxyStarted(), profileId: 1));
+    await pumpHome(
+      tester,
+      StateWrapper(state: const ProxyStarted(), profileId: 1),
+    );
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
@@ -108,11 +123,25 @@ void main() {
   });
 }
 
+/// 不触碰平台通道的空插件替身：4 条流返回空流。
+class _NoopSingBox extends FlutterSingBox {
+  @override
+  Stream<ProxyState> get proxyStateStream => const Stream.empty();
+
+  @override
+  Stream<ClientClashMode> get clashModeStream => const Stream.empty();
+
+  @override
+  Stream<List<ClientGroup>> get groupStream => const Stream.empty();
+
+  @override
+  Stream<ClientStatus> get connectedStatusStream => const Stream.empty();
+}
+
 /// 只记录调用、不触碰平台通道的插件替身。
 ///
-/// [FlutterSingBox] 的裸构造不触发任何平台调用，override 掉 startVpn/stopVpn
-/// 后 `FlutterSingBoxPlatform.instance` 全程不会被访问。
-class _RecordingSingBox extends FlutterSingBox {
+/// 继承 [_NoopSingBox] 保证 VpnBloc 初始化时订阅流不会访问平台通道。
+class _RecordingSingBox extends _NoopSingBox {
   _RecordingSingBox(this.calls);
 
   final List<String> calls;

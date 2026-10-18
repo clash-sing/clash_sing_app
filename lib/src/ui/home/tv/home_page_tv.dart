@@ -1,6 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
@@ -55,11 +56,11 @@ class HomePageTv extends ConsumerWidget {
   }
 
   String _stateText(BuildContext context, ProxyState state) => switch (state) {
-        ProxyStopped() => S.of(context).tapToConnect,
-        ProxyStarting() => S.of(context).connecting,
-        ProxyStopping() => S.of(context).disconnecting,
-        ProxyStarted() => S.of(context).connected,
-      };
+    ProxyStopped() => S.of(context).tapToConnect,
+    ProxyStarting() => S.of(context).connecting,
+    ProxyStopping() => S.of(context).disconnecting,
+    ProxyStarted() => S.of(context).connected,
+  };
 }
 
 /// 大开关：直径 200 的圆形按钮。
@@ -87,9 +88,9 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
 
   /// 过渡态（正在启动/停止）不可操作，方向遍历跳过
   bool get _interactive => switch (widget.state) {
-        ProxyStopped() || ProxyStarted() => true,
-        ProxyStarting() || ProxyStopping() => false,
-      };
+    ProxyStopped() || ProxyStarted() => true,
+    ProxyStarting() || ProxyStopping() => false,
+  };
 
   Future<void> _activate() async {
     switch (widget.state) {
@@ -97,9 +98,9 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
         // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
         await ref.read(notificationPermissionProvider)(context);
         if (!mounted) return;
-        ref.read(flutterSingBoxProvider).startVpn();
+        context.read<VpnBloc>().add(const VpnStartRequested());
       case ProxyStarted():
-        ref.read(flutterSingBoxProvider).stopVpn();
+        context.read<VpnBloc>().add(const VpnStopRequested());
       case ProxyStarting() || ProxyStopping():
         break;
     }
@@ -114,8 +115,8 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
     final Color background = running
         ? Colors.green
         : widget.state is ProxyStopped
-            ? scheme.onSurface.withAlpha(128)
-            : scheme.primaryContainer.withAlpha(128);
+        ? scheme.onSurface.withAlpha(128)
+        : scheme.primaryContainer.withAlpha(128);
     return FocusableActionDetector(
       focusNode: _node,
       enabled: _interactive,
@@ -162,7 +163,11 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
                       width: 1,
                     ),
             ),
-            child: Icon(Icons.power_settings_new, size: 80, color: scheme.onPrimary),
+            child: Icon(
+              Icons.power_settings_new,
+              size: 80,
+              color: scheme.onPrimary,
+            ),
           ),
         ),
       ),
@@ -181,7 +186,9 @@ class _SubSummary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(subscriptionItemVMProvider(profileId)).when(
+    return ref
+        .watch(subscriptionItemVMProvider(profileId))
+        .when(
           data: (data) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -195,8 +202,8 @@ class _SubSummary extends ConsumerWidget {
                 ' / '
                 '${data.totalData == null ? '--' : BytesFormat.format(data.totalData!)}',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
