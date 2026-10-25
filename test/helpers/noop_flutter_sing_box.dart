@@ -15,4 +15,7 @@ class NoopFlutterSingBox extends FlutterSingBox {
 
   @override
   Stream<ClientStatus> get connectedStatusStream => const Stream.empty();
+
+  @override
+  Stream<List<ClientLog>> get logStream => const Stream.empty();
 }
