@@ -12,19 +12,30 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 /// 本文件用 StreamProvider 桥接恢复该语义；VM 统一用
 /// `ref.watch(xxx).value ?? sl<..>().state` 取初值 + 后续更新。
 ///
+/// 注意：Bloc/Cubit 的 stream 不重放当前状态，故每个 provider 先 yield 当前值
+/// 再转发后续变化，避免首帧后状态不再变化时 VM 停在空值。
+///
 /// TODO(迁移): riverpod 清场（Task 19）时随 ViewModel 一起删除。
-final vpnProxyStateProvider = StreamProvider<ProxyState>((ref) {
-  return sl<VpnBloc>().stream.map((s) => s.proxyState).distinct();
+final vpnProxyStateProvider = StreamProvider<ProxyState>((ref) async* {
+  final bloc = sl<VpnBloc>();
+  yield bloc.state.proxyState;
+  yield* bloc.stream.map((s) => s.proxyState).distinct();
 });
 
-final selectedProfileIdProvider = StreamProvider<int>((ref) {
-  return sl<ProfileCubit>().stream.map((s) => s.profileId).distinct();
+final selectedProfileIdProvider = StreamProvider<int>((ref) async* {
+  final cubit = sl<ProfileCubit>();
+  yield cubit.state.profileId;
+  yield* cubit.stream.map((s) => s.profileId).distinct();
 });
 
-final vpnGroupsProvider = StreamProvider<List<ClientGroup>?>((ref) {
-  return sl<VpnBloc>().stream.map((s) => s.groups).distinct();
+final vpnGroupsProvider = StreamProvider<List<ClientGroup>?>((ref) async* {
+  final bloc = sl<VpnBloc>();
+  yield bloc.state.groups;
+  yield* bloc.stream.map((s) => s.groups).distinct();
 });
 
-final vpnClashModeProvider = StreamProvider<ClientClashMode?>((ref) {
-  return sl<VpnBloc>().stream.map((s) => s.clashMode).distinct();
+final vpnClashModeProvider = StreamProvider<ClientClashMode?>((ref) async* {
+  final bloc = sl<VpnBloc>();
+  yield bloc.state.clashMode;
+  yield* bloc.stream.map((s) => s.clashMode).distinct();
 });

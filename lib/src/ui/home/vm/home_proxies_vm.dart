@@ -1,7 +1,6 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
@@ -91,10 +90,12 @@ class HomeProxiesVM extends _$HomeProxiesVM {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
 
-    final clashModeStream = ref.watch(clashModeStreamProvider);
+    final clashModeStream = ref.watch(vpnClashModeProvider);
     return clashModeStream.when(
       data: (clashMode) {
-        if (clashMode.currentMode == ClashMode.rule || clashMode.currentMode == ClashMode.global) {
+        if (clashMode != null &&
+            (clashMode.currentMode == ClashMode.rule ||
+                clashMode.currentMode == ClashMode.global)) {
           allOutbounds.addAll(
             subscriptionItemState.singBox.outbounds.where(
                   (outbound) =>

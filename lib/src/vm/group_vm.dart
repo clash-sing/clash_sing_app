@@ -1,7 +1,6 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
@@ -39,7 +38,8 @@ class GroupVM extends _$GroupVM {
     if (subscriptionItemState == null) {
       return GroupState(groups: [], defaultGroup: null);
     }
-    final List<ClientGroup> allClientGroups = ref.watch(groupStreamProvider).value ?? [];
+    final List<ClientGroup> allClientGroups =
+        ref.watch(vpnGroupsProvider).value ?? sl<VpnBloc>().state.groups ?? [];
     final List<ClientGroup> groups = List.empty(growable: true);
     final index = allClientGroups.indexWhere(
       (group) => group.tag == subscriptionItemState.singBox.defaultGroup,
@@ -67,29 +67,30 @@ class GroupVM extends _$GroupVM {
   }
 
   void selectOutbound(String groupTag, String outboundTag) {
-    ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
+    final vpnBloc = sl<VpnBloc>();
+    vpnBloc.add(VpnOutboundChanged(group: groupTag, outbound: outboundTag));
     final index = state.groups.indexWhere((group) => group.tag == groupTag);
     if (index >= 0) {
       final item = state.groups[index].items?.firstWhere((item) => item.tag == outboundTag);
       if (item?.type == OutboundType.selector || item?.type == OutboundType.urltest) {
         if (state.groups.last.tag != outboundTag) {
-          ref
-              .read(flutterSingBoxProvider)
-              .setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: outboundTag, isExpand: true);
+          vpnBloc.add(
+            VpnGroupExpandChanged(group: state.groups.last.tag, isExpand: false),
+          );
+          vpnBloc.add(VpnGroupExpandChanged(group: outboundTag, isExpand: true));
         }
       } else {
         if (state.groups.last.tag != groupTag) {
-          ref
-              .read(flutterSingBoxProvider)
-              .setGroupExpand(groupTag: state.groups.last.tag, isExpand: false);
-          ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: true);
+          vpnBloc.add(
+            VpnGroupExpandChanged(group: state.groups.last.tag, isExpand: false),
+          );
+          vpnBloc.add(VpnGroupExpandChanged(group: groupTag, isExpand: true));
         }
       }
     }
   }
 
   void testGroup({String? groupTag}) {
-    ref.read(flutterSingBoxProvider).urlTest(groupTag: groupTag ?? state.defaultGroup!);
+    sl<VpnBloc>().add(VpnUrlTest(groupTag ?? state.defaultGroup!));
   }
 }

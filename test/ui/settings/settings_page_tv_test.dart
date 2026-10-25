@@ -2,7 +2,6 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
@@ -34,6 +33,7 @@ void main() {
   Future<void> pumpSettings(
     WidgetTester tester, {
     List<Override> overrides = const [],
+    VpnBloc? vpnBloc,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -56,9 +56,12 @@ void main() {
     );
 
     // 主题/语言由 SettingsCubit 提供（真实实例 + MemoryStorage 初值）
-    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
-    addTearDown(vpnBloc.close);
-    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    final bloc = vpnBloc ?? VpnBloc(singBox: NoopFlutterSingBox());
+    if (vpnBloc == null) addTearDown(bloc.close);
+    // 页面命令与状态读取经 get_it 取 VpnBloc（与生产接线一致）
+    sl.registerSingleton<VpnBloc>(bloc);
+    addTearDown(() => sl.unregister<VpnBloc>());
+    final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: 0);
     addTearDown(profileCubit.close);
     // 页面内部经 get_it 取 ProfileCubit（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
@@ -74,7 +77,7 @@ void main() {
         container: container,
         child: MultiBlocProvider(
           providers: [
-            BlocProvider<VpnBloc>.value(value: vpnBloc),
+            BlocProvider<VpnBloc>.value(value: bloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
             BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
           ],
@@ -141,10 +144,8 @@ void main() {
   });
 
   testWidgets('渲染 Clash 模式与端口显示条目(内核未运行不可切换)', (tester) async {
-    // clashMode stream 无数据(内核未运行,与 mobile 版可用性条件一致)
-    await pumpSettings(tester, overrides: [
-      clashModeStreamProvider.overrideWith((ref) => const Stream.empty()),
-    ]);
+    // 内核未运行时 VpnBloc.state.clashMode 为 null
+    await pumpSettings(tester);
 
     expect(find.byKey(const ValueKey('tv-setting-clash-mode')), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-setting-ports')), findsOneWidget);
@@ -157,15 +158,16 @@ void main() {
   });
 
   testWidgets('内核运行时 Clash 模式弹窗选择下发 setClashMode', (tester) async {
-    final fakeSingBox = _FakeFlutterSingBox();
-    await pumpSettings(tester, overrides: [
-      flutterSingBoxProvider.overrideWithValue(fakeSingBox),
-      clashModeStreamProvider.overrideWith(
-        (ref) => Stream.value(
-          ClientClashMode(modes: ['Rule', 'global', 'direct'], currentMode: 'Rule'),
+    final recordingBloc = _RecordingVpnBloc(
+      VpnState(
+        clashMode: ClientClashMode(
+          modes: const ['Rule', 'global', 'direct'],
+          currentMode: 'Rule',
         ),
       ),
-    ]);
+    );
+    addTearDown(recordingBloc.close);
+    await pumpSettings(tester, vpnBloc: recordingBloc);
 
     final context = tester.element(find.byType(SettingsPage));
     // 运行中:副标题为当前模式名(rule → 「规则」)
@@ -181,18 +183,23 @@ void main() {
     await tester.tap(find.text(S.of(context).global));
     await tester.pumpAndSettle();
 
-    expect(fakeSingBox.setModes, contains('global'));
+    final changed = recordingBloc.events.whereType<VpnClashModeChanged>();
+    expect(changed.single.mode, 'global');
   });
 }
 
 // 页面级依赖由 BlocProvider / get_it 提供，不再需要 StateWrapperVM 替身。
 
-/// 记录 setClashMode 下发的假内核实例(避免真实 method channel 调用)
-class _FakeFlutterSingBox extends FlutterSingBox {
-  final List<String> setModes = [];
+/// 固定状态、记录命令事件的 VpnBloc 替身（避免真实 method channel 调用）
+class _RecordingVpnBloc extends VpnBloc {
+  _RecordingVpnBloc(this._state) : super(singBox: NoopFlutterSingBox());
+
+  final VpnState _state;
+  final List<VpnEvent> events = [];
 
   @override
-  Future<void> setClashMode(String clashMode) async {
-    setModes.add(clashMode);
-  }
+  VpnState get state => _state;
+
+  @override
+  void add(VpnEvent event) => events.add(event);
 }

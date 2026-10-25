@@ -1,6 +1,6 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
@@ -105,21 +105,23 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   }
 
   void setGroupExpand({required String groupTag, required bool isExpanded}) {
-    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
-      ref.read(flutterSingBoxProvider).setGroupExpand(groupTag: groupTag, isExpand: isExpanded);
+    final vpnBloc = sl<VpnBloc>();
+    if (vpnBloc.state.proxyState is ProxyStarted) {
+      vpnBloc.add(VpnGroupExpandChanged(group: groupTag, isExpand: isExpanded));
     }
   }
 
   void selectProxy({required String groupTag, required String outboundTag}) {
-    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
-      ref.read(flutterSingBoxProvider).selectOutbound(groupTag: groupTag, outboundTag: outboundTag);
+    final vpnBloc = sl<VpnBloc>();
+    if (vpnBloc.state.proxyState is ProxyStarted) {
+      vpnBloc.add(VpnOutboundChanged(group: groupTag, outbound: outboundTag));
     } else {
       SnackBarUtil.show('请先启动代理服务');
     }
   }
 
   void testGroup({String? groupTag}) {
-    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
+    if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
       final tag = groupTag ?? state.singBox?.defaultGroup;
       if (tag?.isNotEmpty == true) {
         ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);

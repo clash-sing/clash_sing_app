@@ -1,4 +1,5 @@
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -85,8 +86,9 @@ class GlobalSettingsVM extends _$GlobalSettingsVM {
 
   Future<void> _maybeReload() async {
     // 仅在当前已连接时重启,让新配置(inbounds)立即生效
-    if (ref.read(proxyStateStreamProvider).value == ProxyState.started) {
-      await ref.read(flutterSingBoxProvider).serviceReload();
+    final vpnBloc = sl<VpnBloc>();
+    if (vpnBloc.state.proxyState is ProxyStarted) {
+      vpnBloc.add(const VpnReloadRequested());
     }
   }
 }
