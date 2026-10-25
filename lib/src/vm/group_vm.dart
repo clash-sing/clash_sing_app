@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -32,23 +32,26 @@ class GroupVM extends _$GroupVM {
     if (proxyState is! ProxyStarted || profileId <= 0) {
       return GroupState(groups: [], defaultGroup: null);
     }
-    final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(profileId))
-        .value;
-    if (subscriptionItemState == null) {
+    final subscriptionEntry =
+        ref.watch(subscriptionItemsProvider).value?[profileId] ??
+        sl<SubscriptionItemCubit>().state.entryOf(profileId);
+    // 缓存未命中时触发加载（加载完成后经桥接 provider 触发重算）
+    sl<SubscriptionItemCubit>().ensureLoaded(profileId);
+    final singBox = subscriptionEntry?.singBox;
+    if (singBox == null) {
       return GroupState(groups: [], defaultGroup: null);
     }
     final List<ClientGroup> allClientGroups =
         ref.watch(vpnGroupsProvider).value ?? sl<VpnBloc>().state.groups ?? [];
     final List<ClientGroup> groups = List.empty(growable: true);
     final index = allClientGroups.indexWhere(
-      (group) => group.tag == subscriptionItemState.singBox.defaultGroup,
+      (group) => group.tag == singBox.defaultGroup,
     );
     if (index >= 0) {
       groups.add(allClientGroups[index]);
       _setGroups(groups, allClientGroups);
     }
-    return GroupState(groups: groups, defaultGroup: subscriptionItemState.singBox.defaultGroup);
+    return GroupState(groups: groups, defaultGroup: singBox.defaultGroup);
   }
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {

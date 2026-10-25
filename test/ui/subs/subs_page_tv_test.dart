@@ -1,10 +1,12 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +21,7 @@ import '../../helpers/tv_mode_helper.dart';
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（卡片渲染占位而非抛错）。
 void main() {
+  setUp(ProfileStorage.mockInit);
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
     WidgetTester tester, {
@@ -39,6 +42,8 @@ void main() {
       initialProfileId: currentProfileId,
     );
     addTearDown(profileCubit.close);
+    final subscriptionItemCubit = SubscriptionItemCubit();
+    addTearDown(subscriptionItemCubit.close);
 
     final container = ProviderContainer(overrides: [
       subsVMProvider.overrideWith(() => _FakeSubsVM(ids)),
@@ -52,6 +57,9 @@ void main() {
           providers: [
             BlocProvider<VpnBloc>.value(value: vpnBloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SubscriptionItemCubit>.value(
+              value: subscriptionItemCubit,
+            ),
           ],
           child: MaterialApp(
             home: const SubsPage(),

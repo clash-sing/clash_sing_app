@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
@@ -18,6 +19,7 @@ import '../../helpers/tv_mode_helper.dart';
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（订阅摘要渲染占位而非抛错）。
 void main() {
+  setUp(ProfileStorage.mockInit);
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
@@ -44,6 +46,8 @@ void main() {
 
     final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: profileId);
     addTearDown(profileCubit.close);
+    final subscriptionItemCubit = SubscriptionItemCubit();
+    addTearDown(subscriptionItemCubit.close);
 
     final originalChecker = notificationPermissionChecker;
     if (permissionChecker != null) {
@@ -61,6 +65,9 @@ void main() {
           providers: [
             BlocProvider<VpnBloc>.value(value: bloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SubscriptionItemCubit>.value(
+              value: subscriptionItemCubit,
+            ),
           ],
           child: MaterialApp(
             home: const HomePage(),

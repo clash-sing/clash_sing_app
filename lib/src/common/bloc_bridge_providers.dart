@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,3 +40,11 @@ final vpnClashModeProvider = StreamProvider<ClientClashMode?>((ref) async* {
   yield bloc.state.clashMode;
   yield* bloc.stream.map((s) => s.clashMode).distinct();
 });
+
+/// 订阅条目缓存（替代原 family provider `subscriptionItemVMProvider(id)`）。
+final subscriptionItemsProvider =
+    StreamProvider<Map<int, SubscriptionItemEntry>>((ref) async* {
+      final cubit = sl<SubscriptionItemCubit>();
+      yield cubit.state.items;
+      yield* cubit.stream.map((s) => s.items).distinct();
+    });
