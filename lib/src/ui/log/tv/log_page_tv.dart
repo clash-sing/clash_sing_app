@@ -3,7 +3,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
-import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
+import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -35,8 +35,8 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        if (!ref.read(logVMProvider).isListening) {
-          ref.read(logVMProvider.notifier).beginListening();
+        if (!context.read<LogCubit>().state.isListening) {
+          context.read<LogCubit>().beginListening();
         }
       }
     });
@@ -50,7 +50,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
 
   @override
   Widget build(BuildContext context) {
-    final logState = ref.watch(logVMProvider);
+    final logState = context.watch<LogCubit>().state;
     // ProxyState 密封类，用 is 判断代替存量 == 常量比较；仅 proxyState 变化重建
     final running =
         context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
@@ -78,7 +78,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
             icon: const Icon(Icons.clear_all),
             onPressed: logState.logs.isEmpty
                 ? null
-                : () => ref.read(logVMProvider.notifier).clearLogs(),
+                : () => context.read<LogCubit>().clearLogs(),
           ),
           // 播放/暂停监听：内核未运行时禁用
           IconButton(
@@ -88,8 +88,8 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
             icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
             onPressed: running
                 ? () => logState.isListening
-                      ? ref.read(logVMProvider.notifier).pauseListening()
-                      : ref.read(logVMProvider.notifier).beginListening()
+                      ? context.read<LogCubit>().pauseListening()
+                      : context.read<LogCubit>().beginListening()
                 : null,
           ),
           IconButton(
@@ -155,6 +155,8 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
   /// 级别过滤对话框：逐级复选，勾选即时写入过滤表、不关闭对话框
   /// （mobile 版同款即时生效语义）。
   void _showFilterDialog(BuildContext context) {
+    // 在页面上下文捕获 Cubit：对话框位于 overlay，无法读取页面级 BlocProvider
+    final logCubit = context.read<LogCubit>();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -171,22 +173,21 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
                   // 对话框位于 overlay 路由中，不随页面重建；
                   // 须自订阅 provider 才能在勾选后即时刷新复选框
                   // （照抄 mobile 版菜单项的 Consumer 模式）
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final bool? checked = ref.watch(
-                        logVMProvider.select(
-                          (state) => state.levelFilters[level],
-                        ),
-                      );
+                  BlocBuilder<LogCubit, LogState>(
+                    // 对话框位于 overlay 路由中，不随页面重建；
+                    // 直接用页面级 Cubit 实例订阅，不依赖 overlay 祖先 BlocProvider
+                    bloc: logCubit,
+                    buildWhen: (prev, curr) =>
+                        prev.levelFilters[level] != curr.levelFilters[level],
+                    builder: (context, state) {
+                      final checked = state.levelFilters[level];
                       return CheckboxListTile(
                         // VM 语义：levelFilters[level]==true 才显示，缺 key 视为未勾选；
                         // 兜底 false 同时满足非 tristate 的非 null 断言
                         value: checked ?? false,
                         title: Text(level.name),
                         onChanged: (bool? newValue) {
-                          ref
-                              .read(logVMProvider.notifier)
-                              .onFilterChanged(level, newValue!);
+                          logCubit.onFilterChanged(level, newValue!);
                         },
                       );
                     },
