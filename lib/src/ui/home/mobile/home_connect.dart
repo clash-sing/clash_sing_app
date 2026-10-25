@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,16 +14,21 @@ class HomeConnect extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (!stateWrapper.hasProfile) {
+    final profileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
+    if (profileId <= 0) {
       return SizedBox.shrink();
     } else {
-      switch (stateWrapper.state) {
+      switch (proxyState) {
         case ProxyStopped():
           return _buildStopped(context, ref);
         case ProxyStarting():
         case ProxyStopping():
-          return _buildStartingOrStopping(context, ref, stateWrapper.state);
+          return _buildStartingOrStopping(context, ref, proxyState);
         case ProxyStarted():
           return _buildStarted(context, ref);
       }

@@ -14,9 +14,15 @@ part 'profile_state.dart';
 class ProfileCubit extends Cubit<ProfileState> {
   final VpnBloc _vpnBloc;
 
-  ProfileCubit({VpnBloc? vpnBloc})
+  ProfileCubit({VpnBloc? vpnBloc, int? initialProfileId})
     : _vpnBloc = vpnBloc ?? sl<VpnBloc>(),
-      super(ProfileState(profileId: _readSelectedProfileId()));
+      super(
+        ProfileState(
+          // initialProfileId 仅测试注入（测试环境无 profile 数据，
+          // getSelectedProfile() 恒为 null，无法经存储构造初始 id）。
+          profileId: initialProfileId ?? _readSelectedProfileId(),
+        ),
+      );
 
   static int _readSelectedProfileId() =>
       ProfileStorage().getSelectedProfile()?.id ?? 0;
