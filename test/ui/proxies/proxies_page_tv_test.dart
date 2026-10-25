@@ -1,14 +1,17 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// ProxiesPage 的 TV 分支测试：壳接入 tvUI 后，TV 形态渲染
@@ -24,8 +27,12 @@ void main() {
     addTearDown(resetTvMode);
     await setTvMode(true);
 
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
+    addTearDown(profileCubit.close);
+
     final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
       proxiesPageViewModelProvider.overrideWith(() => _FakeProxiesVM()),
       groupVMProvider.overrideWith(() => _FakeGroupVM()),
     ]);
@@ -33,10 +40,16 @@ void main() {
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
-        home: const ProxiesPage(),
-        localizationsDelegates: S.localizationsDelegates,
-        supportedLocales: S.supportedLocales,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpnBloc),
+          BlocProvider<ProfileCubit>.value(value: profileCubit),
+        ],
+        child: MaterialApp(
+          home: const ProxiesPage(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
       ),
     ));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
@@ -46,11 +59,7 @@ void main() {
   });
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖,状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: 1);
-}
+// 页面级依赖由 BlocProvider 提供，不再需要 StateWrapperVM 替身。
 
 /// 手工构造一个 selector 分组(tag: '-selector', selected: '节点A')与两个节点;
 /// 不 watch 任何 provider,排序/测速等交互走真 notifier 时再单独覆盖

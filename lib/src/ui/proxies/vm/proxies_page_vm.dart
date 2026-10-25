@@ -1,10 +1,11 @@
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -33,12 +34,12 @@ class ProxiesPageState {
 class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   @override
   ProxiesPageState build() {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (!stateWrapper.hasProfile) {
+    final profileId = sl<ProfileCubit>().state.profileId;
+    if (profileId <= 0) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }
     final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
+        .watch(subscriptionItemVMProvider(profileId))
         .value;
     if (subscriptionItemState == null) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});

@@ -1,9 +1,9 @@
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'append_rules_vm.g.dart';
@@ -37,7 +37,7 @@ class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
     final List<Rule> rules = [];
-    final profileId = ref.watch(stateWrapperVMProvider.select((s) => s.profileId));
+    final profileId = sl<ProfileCubit>().state.profileId;
     if (profileId > 0) {
       final subscriptionItemState = ref.watch(subscriptionItemVMProvider(profileId)).value;
       if (subscriptionItemState == null) {
@@ -91,9 +91,9 @@ class AppendRulesVm extends _$AppendRulesVm {
   }
 
   Future<void> applyAppendRules() async {
-    final profileId = ref.read(stateWrapperVMProvider).profileId;
+    final profileId = sl<ProfileCubit>().state.profileId;
     if (profileId > 0) {
-      ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profileId);
+      sl<ProfileCubit>().select(profileId);
     }
   }
 }

@@ -1,8 +1,10 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -23,7 +25,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     // 故延迟到第一帧渲染完成后再开始监听
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (ref.read(stateWrapperVMProvider).state == ProxyState.started) {
+      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
         if (!ref.read(logVMProvider).isListening) {
           ref.read(logVMProvider.notifier).beginListening();
         }
@@ -34,6 +36,10 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   @override
   Widget build(BuildContext context) {
     final logState = ref.watch(logVMProvider);
+    // 仅 proxyState 变化重建；clientStatus 高频流量更新不触发日志页重建
+    final running =
+        context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
+        is ProxyStarted;
     final appColors = Theme.of(context).extension<AppColors>()!;
     return Scaffold(
       appBar: AppBar(
@@ -46,7 +52,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
                 ref.read(logVMProvider.notifier).clearLogs();
               },
             ),
-          if (ref.watch(stateWrapperVMProvider).state == ProxyState.started)
+          if (running)
             IconButton(
               icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
               onPressed: () {
@@ -66,7 +72,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
         ],
       ),
       body: IndexedStack(
-        index: (ref.watch(stateWrapperVMProvider).state == ProxyState.started) ? 1 : 0,
+        index: running ? 1 : 0,
         children: [
           Center(child: Text(S.of(context).serviceNotRunning)),
           _buildLogList(context, appColors, logState),
