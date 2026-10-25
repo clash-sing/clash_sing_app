@@ -1,51 +1,45 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/global_settings/vm/global_settings_vm.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class GlobalSettingsPageMobile extends ConsumerWidget {
+class GlobalSettingsPageMobile extends StatelessWidget {
   const GlobalSettingsPageMobile({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(globalSettingsVMProvider);
+  Widget build(BuildContext context) {
+    final state = context.watch<GlobalSettingsCubit>().state;
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).globalSettings)),
       body: SingleChildScrollView(
         child: Column(
           children: [
             if (io.Platform.isWindows) ...[
-              _buildItem(item: _buildProxyMode(context, ref, state), context: context),
-              _buildItem(item: _buildMixedPort(context, ref, state), context: context),
+              _buildItem(item: _buildProxyMode(context, state), context: context),
+              _buildItem(item: _buildMixedPort(context, state), context: context),
             ],
-            _buildItem(item: _buildUserAgent(context, ref, state), context: context),
-            _buildItem(item: _buildTestUrl(context, ref, state), context: context),
+            _buildItem(item: _buildUserAgent(context, state), context: context),
+            _buildItem(item: _buildTestUrl(context, state), context: context),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildUserAgent(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<GlobalSettingsState> state,
-  ) {
+  Widget _buildUserAgent(BuildContext context, GlobalSettingsState state) {
     return ListTile(
       leading: Icon(Icons.tag),
       title: Text(S.of(context).userAgent),
       subtitle: Text(
-        state.value?.userAgent.isNotEmpty == true
-            ? state.value!.userAgent
-            : (state.value?.defaultUserAgent ?? ''),
+        state.userAgent.isNotEmpty ? state.userAgent : state.defaultUserAgent,
         style: TextStyle(color: Theme.of(context).disabledColor),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () {
-        final controller = TextEditingController(text: state.value?.userAgent);
+        final controller = TextEditingController(text: state.userAgent);
         showDialog<void>(
           context: context,
           builder: (context) {
@@ -57,7 +51,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                 decoration: InputDecoration(
                   isDense: true,
                   border: OutlineInputBorder(),
-                  hintText: state.value?.defaultUserAgent,
+                  hintText: state.defaultUserAgent,
                 ),
               ),
               actions: [
@@ -67,7 +61,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () {
-                    ref.read(globalSettingsVMProvider.notifier).updateUserAgent(controller.text);
+                    context.read<GlobalSettingsCubit>().updateUserAgent(controller.text);
                     Navigator.pop(context);
                   },
                   child: Text(MaterialLocalizations.of(context).okButtonLabel),
@@ -80,20 +74,18 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
     );
   }
 
-  Widget _buildTestUrl(BuildContext context, WidgetRef ref, AsyncValue<GlobalSettingsState> state) {
+  Widget _buildTestUrl(BuildContext context, GlobalSettingsState state) {
     return ListTile(
       leading: Icon(Icons.link),
       title: Text(S.of(context).testUrl),
       subtitle: Text(
-        state.value?.testUrl.isNotEmpty == true
-            ? state.value!.testUrl
-            : (state.value?.defaultTestUrl ?? ''),
+        state.testUrl.isNotEmpty ? state.testUrl : state.defaultTestUrl,
         style: TextStyle(color: Theme.of(context).disabledColor),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () {
-        final controller = TextEditingController(text: state.value?.testUrl);
+        final controller = TextEditingController(text: state.testUrl);
         showDialog<void>(
           context: context,
           builder: (context) {
@@ -105,7 +97,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                 decoration: InputDecoration(
                   isDense: true,
                   border: OutlineInputBorder(),
-                  hintText: state.value?.defaultTestUrl,
+                  hintText: state.defaultTestUrl,
                 ),
               ),
               actions: [
@@ -115,7 +107,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () {
-                    ref.read(globalSettingsVMProvider.notifier).updateTestUrl(controller.text);
+                    context.read<GlobalSettingsCubit>().updateTestUrl(controller.text);
                     Navigator.pop(context);
                   },
                   child: Text(MaterialLocalizations.of(context).okButtonLabel),
@@ -129,12 +121,8 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
   }
 
   /// Windows 专用：代理模式选择（Tun / 系统代理），RadioListTile 单选对话框。
-  Widget _buildProxyMode(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<GlobalSettingsState> state,
-  ) {
-    final current = state.value?.proxyMode ?? ProxyMode.tun;
+  Widget _buildProxyMode(BuildContext context, GlobalSettingsState state) {
+    final current = state.proxyMode;
     return ListTile(
       leading: Icon(Icons.swap_horiz),
       title: Text(S.of(context).proxyMode),
@@ -184,7 +172,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () {
-                    ref.read(globalSettingsVMProvider.notifier).updateProxyMode(selected);
+                    context.read<GlobalSettingsCubit>().updateProxyMode(selected);
                     Navigator.pop(ctx);
                   },
                   child: Text(MaterialLocalizations.of(context).okButtonLabel),
@@ -198,12 +186,8 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
   }
 
   /// Windows 专用：系统代理端口输入（1024–65535），数字 TextField 对话框。
-  Widget _buildMixedPort(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<GlobalSettingsState> state,
-  ) {
-    final current = state.value?.mixedPort ?? 8890;
+  Widget _buildMixedPort(BuildContext context, GlobalSettingsState state) {
+    final current = state.mixedPort;
     return ListTile(
       leading: Icon(Icons.router),
       title: Text(S.of(context).systemProxyPort),
@@ -233,7 +217,7 @@ class GlobalSettingsPageMobile extends ConsumerWidget {
                   final port = int.tryParse(controller.text.trim());
                   // 校验 1024–65535，非法输入时仅忽略（不关闭对话框，留给用户改）。
                   if (port != null && port >= 1024 && port <= 65535) {
-                    ref.read(globalSettingsVMProvider.notifier).updateMixedPort(port);
+                    context.read<GlobalSettingsCubit>().updateMixedPort(port);
                     Navigator.pop(ctx);
                   }
                 },

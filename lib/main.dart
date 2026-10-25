@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -81,6 +82,7 @@ void main() async {
           ),
           BlocProvider(create: (_) => sl<SettingsCubit>()),
           BlocProvider(create: (_) => sl<ProfileCubit>()),
+          BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
         ],
         child: const MyApp(),
       ),
