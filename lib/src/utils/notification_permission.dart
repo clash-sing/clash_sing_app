@@ -3,17 +3,20 @@ import 'dart:io' as io;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-/// 通知权限检查器：默认指向 [ensureNotificationPermission]，测试可 override
-/// 成假实现以断言调用顺序、模拟拒绝，避免在 host 上触碰
-/// device_info_plus / permission_handler（host 上 `Platform.isAndroid` 为
-/// false，真实实现会直接短路返回 true，测不到东西）。
-final notificationPermissionProvider = Provider<Future<bool> Function(BuildContext)>(
-  (ref) => ensureNotificationPermission,
+typedef NotificationPermissionChecker = Future<bool> Function(
+  BuildContext context,
 );
+
+/// 通知权限检查入口：生产默认指向 [ensureNotificationPermission]。
+///
+/// 测试替换此变量以断言「先检查权限、再启动内核」的调用顺序或模拟拒绝
+/// （host 上 `Platform.isAndroid` 为 false，真实实现会直接短路返回 true，
+/// 拒绝路径测不到）。替换后必须还原，避免同文件后续用例串扰。
+NotificationPermissionChecker notificationPermissionChecker =
+    ensureNotificationPermission;
 
 /// 请求通知权限并返回是否已授予。
 ///

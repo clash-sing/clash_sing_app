@@ -96,7 +96,7 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
     switch (widget.state) {
       case ProxyStopped():
         // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
-        await ref.read(notificationPermissionProvider)(context);
+        await notificationPermissionChecker(context);
         if (!mounted) return;
         context.read<VpnBloc>().add(const VpnStartRequested());
       case ProxyStarted():

@@ -38,11 +38,15 @@ void main() {
     bloc.add(const VpnInitRequested());
     addTearDown(bloc.close);
 
+    final originalChecker = notificationPermissionChecker;
+    if (permissionChecker != null) {
+      notificationPermissionChecker = permissionChecker;
+    }
+    addTearDown(() => notificationPermissionChecker = originalChecker);
+
     final container = ProviderContainer(
       overrides: [
         stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
-        if (permissionChecker != null)
-          notificationPermissionProvider.overrideWithValue(permissionChecker),
       ],
     );
     addTearDown(container.dispose);
