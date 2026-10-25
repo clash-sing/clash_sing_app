@@ -3,16 +3,16 @@
 import 'dart:io' as io show Platform;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
+import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -82,8 +82,9 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = ref.watch(themeProvider);
-    final locale = ref.watch(localeProvider);
+    final settings = context.watch<SettingsCubit>().state;
+    final themeMode = settings.themeMode;
+    final locale = settings.locale;
 
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).settings)),
@@ -97,6 +98,8 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                 title: Text(S.of(context).appTheme),
                 subtitle: Text(_getThemeString(themeMode)),
                 onTap: () async {
+                  // await 前捕获 Cubit 引用，避免跨 async gap 使用 context
+                  final settingsCubit = context.read<SettingsCubit>();
                   final newThemeMode = await showDialog<ThemeMode>(
                     context: context,
                     builder: (context) {
@@ -114,7 +117,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                     },
                   );
                   if (newThemeMode != null) {
-                    ref.read(themeProvider.notifier).setThemeMode(newThemeMode);
+                    settingsCubit.updateThemeMode(newThemeMode);
                   }
                 },
               ),
@@ -128,6 +131,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                 title: Text(S.of(context).appLanguage),
                 subtitle: Text(_getLocaleString(locale)),
                 onTap: () async {
+                  final settingsCubit = context.read<SettingsCubit>();
                   final newLocale = await showDialog<Locale?>(
                     context: context,
                     builder: (context) {
@@ -148,7 +152,7 @@ class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
                       );
                     },
                   );
-                  ref.read(localeProvider.notifier).setLocale(newLocale);
+                  settingsCubit.updateLocale(newLocale);
                 },
               ),
             ],

@@ -1,12 +1,12 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,10 +52,8 @@ void main() {
       ),
     );
 
-    // theme/locale 的真实 notifier 会写 MMKV,override 为只读初值(测试只渲染不触发写入)
+    // 主题/语言由 SettingsCubit 提供（真实实例 + MemoryStorage 初值）
     final container = ProviderContainer(overrides: [
-      themeProvider.overrideWithValue(ThemeMode.system),
-      localeProvider.overrideWithValue(null),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
       ...overrides,
     ]);
@@ -64,10 +62,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          home: const SettingsPage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+        child: BlocProvider<SettingsCubit>(
+          create: (_) => SettingsCubit(),
+          child: MaterialApp(
+            home: const SettingsPage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
       ),
     );

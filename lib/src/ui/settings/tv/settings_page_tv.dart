@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
@@ -6,9 +7,8 @@ import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
@@ -113,7 +113,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
       options: [
         for (final e in ThemeMode.values) (_getThemeString(context, e), e),
       ],
-      onPick: (mode) => ref.read(themeProvider.notifier).setThemeMode(mode),
+      onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
     );
   }
 
@@ -126,7 +126,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
         (S.of(context).systemDefault, null),
         for (final e in S.supportedLocales) (e.getLanguageLabel(context), e),
       ],
-      onPick: (locale) => ref.read(localeProvider.notifier).setLocale(locale),
+      onPick: (locale) => context.read<SettingsCubit>().updateLocale(locale),
     );
   }
 
@@ -195,8 +195,9 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = ref.watch(themeProvider);
-    final locale = ref.watch(localeProvider);
+    final settings = context.watch<SettingsCubit>().state;
+    final themeMode = settings.themeMode;
+    final locale = settings.locale;
     // 内核运行中时才有值（clash API 连接后才回推模式列表）
     final clashMode = ref.watch(clashModeStreamProvider).value;
     return Scaffold(
