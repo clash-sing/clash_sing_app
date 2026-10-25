@@ -1,9 +1,8 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 
 part 'windows_service_vm.g.dart';
 
@@ -22,7 +21,7 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   }
 
   Future<WindowsServiceStatus> _query() {
-    return ref.read(flutterSingBoxProvider).queryServiceStatus();
+    return sl<FlutterSingBox>().queryServiceStatus();
   }
 
   /// 主动刷新服务状态：重置为 loading 再重新查询。
@@ -41,8 +40,7 @@ class WindowsServiceVM extends _$WindowsServiceVM {
   ///
   /// 返回插件层 [FlutterSingBox.installService] 的结果（true 表示安装流程跑通）。
   Future<bool> install() async {
-    final ok = await ref
-        .read(flutterSingBoxProvider)
+    final ok = await sl<FlutterSingBox>()
         .installService(
           serviceName: windowsServiceName,
           displayName: windowsServiceDisplayName,

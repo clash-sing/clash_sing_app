@@ -1,9 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
@@ -178,7 +178,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
       onPick: (mode) {
         // 与 mobile 版一致：当前模式不重复下发
         if (mode != clashMode.currentMode) {
-          ref.read(flutterSingBoxProvider).setClashMode(mode);
+          sl<VpnBloc>().add(VpnClashModeChanged(mode));
         }
       },
     );
@@ -199,7 +199,9 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
     final themeMode = settings.themeMode;
     final locale = settings.locale;
     // 内核运行中时才有值（clash API 连接后才回推模式列表）
-    final clashMode = ref.watch(clashModeStreamProvider).value;
+    final clashMode = context.select<VpnBloc, ClientClashMode?>(
+      (bloc) => bloc.state.clashMode,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).settings)),
       body: ListView(

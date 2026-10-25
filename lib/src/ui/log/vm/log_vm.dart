@@ -1,8 +1,9 @@
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'dart:async';
+
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'dart:io' as io;
@@ -36,17 +37,15 @@ class SingBoxLog {
 
 @riverpod
 class LogVM extends _$LogVM {
-  // 保存取消监听的函数
-  ProviderSubscription<AsyncValue<List<ClientLog>>>? subscription;
+  // 保存日志流订阅（直连 GetIt 中的 FlutterSingBox 单例）
+  StreamSubscription<List<ClientLog>>? subscription;
 
   @override
   LogState build() {
     ref.onDispose(() {
-      subscription?.close();
+      subscription?.cancel();
       subscription = null;
     });
-    // subscription = ref.listen(logStreamProvider, _listenLogs);
-    // subscription?.pause();
     final logLevel = SettingsStorage().logLevel;
     final logLevels = LogLevel.values.toList();
     if (logLevel == null || logLevel == LogLevel.off) {
@@ -62,10 +61,9 @@ class LogVM extends _$LogVM {
     );
   }
 
-  void _listenLogs(AsyncValue<List<ClientLog>>? previous, AsyncValue<List<ClientLog>> next) {
-    final List<ClientLog>? newLogs = next.value;
-    if (newLogs?.isNotEmpty == true) {
-      for (final ClientLog log in newLogs!) {
+  void _listenLogs(List<ClientLog> newLogs) {
+    if (newLogs.isNotEmpty) {
+      for (final ClientLog log in newLogs) {
         final replaceAnsiLog = (io.Platform.isAndroid || io.Platform.isIOS)
             ? log.message.replaceAll(ansiEscapeRegex, '')
             : log.message;
@@ -104,10 +102,11 @@ class LogVM extends _$LogVM {
   }
 
   void beginListening() {
-    if (subscription == null || subscription?.closed == true) {
-      subscription = ref.listen(logStreamProvider, _listenLogs);
+    if (subscription == null) {
+      subscription = sl<FlutterSingBox>().logStream.listen(_listenLogs);
+    } else {
+      subscription!.resume();
     }
-    subscription?.resume();
     state = state.copyWith(isListening: true);
   }
 

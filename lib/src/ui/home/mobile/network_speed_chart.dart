@@ -1,57 +1,31 @@
 // import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 // import 'package:clash_sing_app/src/theme/app_colors.dart';
 // import 'package:clash_sing_app/src/utils/bytes_format.dart';
 // import 'package:fl_chart/fl_chart.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class NetworkSpeedChart extends ConsumerStatefulWidget {
+// TODO(迁移): 网速图当前被临时屏蔽（未在页面挂载），待恢复时接入
+// VpnBloc.state.clientStatus（数据源与 fff_vpn 的 VpnState.traffic 一致）。
+class NetworkSpeedChart extends StatelessWidget {
   const NetworkSpeedChart({super.key});
-
-  @override
-  ConsumerState<NetworkSpeedChart> createState() => _NetworkSpeedChartState();
-}
-
-class _NetworkSpeedChartState extends ConsumerState<NetworkSpeedChart> {
-  final int displayedPoints = 300; // 只显示最后300个数据点
-  final List<SpeedData> _speedData = [];
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  // String _formatTime(DateTime time) {
-  //   return '${time.hour}:${time.minute.toString().padLeft(2, '0')}';
-  // }
 
   @override
   Widget build(BuildContext context) {
     // final appColors = Theme.of(context).extension<AppColors>()!;
-    final asyncProxyState = ref.watch(proxyStateStreamProvider);
-    if (asyncProxyState.value != ProxyState.started) {
-      _speedData.clear();
-      return const SizedBox.shrink();
-    } else {
-      final asyncStatus = ref.watch(connectedStreamProvider);
-      if (asyncStatus.value != null) {
-        _speedData.add(
-          SpeedData(
-            DateTime.now(),
-            asyncStatus.value!.uplink.toDouble(),
-            asyncStatus.value!.downlink.toDouble(),
-          ),
-        );
-        if (_speedData.length > displayedPoints) {
-          _speedData.removeRange(0, _speedData.length - displayedPoints);
-        }
-        // return _buildLineChart(_speedData, appColors);
-      }
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
+    if (proxyState is! ProxyStarted) {
       return const SizedBox.shrink();
     }
+    // 读取 clientStatus 仅为保持与 VpnBloc 订阅一致；图表恢复时在此累积数据点
+    context.select<VpnBloc, ClientStatus?>((bloc) => bloc.state.clientStatus);
+    return const SizedBox.shrink();
   }
+}
 
   // Widget _buildLineChart(List<SpeedData> data, AppColors appColors) {
   //   final List<FlSpot> upSpots = data.map((entry) {
@@ -154,7 +128,6 @@ class _NetworkSpeedChartState extends ConsumerState<NetworkSpeedChart> {
   //     ),
   //   );
   // }
-}
 
 class SpeedData {
   final DateTime time;
