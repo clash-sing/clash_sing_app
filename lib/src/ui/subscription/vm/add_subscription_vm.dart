@@ -1,8 +1,9 @@
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -104,8 +105,9 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         userAgent: SettingsStorage().userAgent,
       );
       ref.read(subsVMProvider.notifier).refresh();
-      if (!ref.read(stateWrapperVMProvider).hasProfile) {
-        ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
+      final profileCubit = sl<ProfileCubit>();
+      if (profileCubit.state.profileId <= 0) {
+        profileCubit.select(profile.id);
       }
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
@@ -130,7 +132,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
     );
     ProfileStorage().updateProfile(newProfile);
     ref.read(subsVMProvider.notifier).refresh();
-    if (ref.read(stateWrapperVMProvider).profileId == profile.id) {
+    if (sl<ProfileCubit>().state.profileId == profile.id) {
       ref.read(subscriptionItemVMProvider(profile.id).notifier).syncSubscription();
     }
 

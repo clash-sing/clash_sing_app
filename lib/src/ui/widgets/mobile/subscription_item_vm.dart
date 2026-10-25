@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -97,8 +98,9 @@ class SubscriptionItemVM extends _$SubscriptionItemVM {
           singBox: updatedSingBox,
         ),
       );
-      if (profile.id == ref.read(stateWrapperVMProvider).profileId) {
-        ref.read(stateWrapperVMProvider.notifier).onSelectSubscription(profile.id);
+      final profileCubit = sl<ProfileCubit>();
+      if (profile.id == profileCubit.state.profileId) {
+        profileCubit.select(profile.id);
       }
     } catch (e) {
       state = state.whenData((state) => state.copyWith(syncStatus: SyncStatus.error));

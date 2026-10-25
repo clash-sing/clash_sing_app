@@ -1,11 +1,12 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,9 @@ class SubsPageTv extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(subsVMProvider);
-    final currentId = ref.watch(stateWrapperVMProvider).profileId;
+    final currentId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).subscriptionManagement)),
       body: ListView.builder(

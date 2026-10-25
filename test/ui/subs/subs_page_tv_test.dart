@@ -1,12 +1,14 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// SubsPage 的 TV 分支测试：
@@ -30,8 +32,15 @@ void main() {
     addTearDown(resetTvMode);
     await setTvMode(true);
 
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(
+      vpnBloc: vpnBloc,
+      initialProfileId: currentProfileId,
+    );
+    addTearDown(profileCubit.close);
+
     final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(currentProfileId)),
       subsVMProvider.overrideWith(() => _FakeSubsVM(ids)),
     ]);
     addTearDown(container.dispose);
@@ -39,10 +48,16 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          home: const SubsPage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: vpnBloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+          ],
+          child: MaterialApp(
+            home: const SubsPage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
       ),
     );
@@ -71,14 +86,4 @@ class _FakeSubsVM extends SubsVM {
 
   @override
   SubsState build() => SubsState(profileIds: ids);
-}
-
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.profileId);
-
-  final int profileId;
-
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: profileId);
 }

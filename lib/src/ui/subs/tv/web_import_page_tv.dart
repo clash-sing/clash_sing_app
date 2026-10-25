@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -108,22 +109,21 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     if (mounted) setState(() => _phase = _ImportPhase.success);
     // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
-    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。两个 provider
-    // 实为 autoDispose（各自 .g.dart 的 isAutoDispose 均为 true），捕获的
-    // notifier 在导入期间仍有效依赖常驻监听保活：subsVMProvider 由
-    // SubsPageTv 常驻 watch 保活，stateWrapperVMProvider 由 MainPage 的
-    // ref.listen 保活；riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose
-    // 销毁，故页面销毁后仍可安全刷新列表与更新当前订阅。
+    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。subsVMProvider
+    // 实为 autoDispose（.g.dart 的 isAutoDispose 为 true），捕获的 notifier 在
+    // 导入期间仍有效依赖常驻监听保活（由 SubsPageTv 常驻 watch 保活）；
+    // riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose 销毁。
+    // ProfileCubit 是 get_it 单例，无页面生命周期绑定，可安全跨 await 使用。
     final subsNotifier = ref.read(subsVMProvider.notifier);
-    final stateWrapperNotifier = ref.read(stateWrapperVMProvider.notifier);
+    final profileCubit = sl<ProfileCubit>();
     // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
     // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
-    final hadProfile = ref.read(stateWrapperVMProvider).hasProfile;
+    final hadProfile = profileCubit.state.profileId > 0;
     try {
       final profile = await _importProfileImpl(link, name);
       subsNotifier.reload();
       if (!hadProfile && profile != null) {
-        await stateWrapperNotifier.onSelectSubscription(profile.id);
+        await profileCubit.select(profile.id);
       }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
       // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
