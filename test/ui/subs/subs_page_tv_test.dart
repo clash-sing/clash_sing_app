@@ -1,12 +1,16 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/tv_mode_helper.dart';
 
 /// SubsPage 的 TV 分支测试：
 /// 1. 空订阅列表末尾固定渲染 Web 导入入口（`tv-web-import-entry`）；
@@ -16,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（卡片渲染占位而非抛错）。
 void main() {
+  setUp(ProfileStorage.mockInit);
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
     WidgetTester tester, {
@@ -26,23 +31,38 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
-    final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(currentProfileId)),
-      subsVMProvider.overrideWith(() => _FakeSubsVM(ids)),
-    ]);
-    addTearDown(container.dispose);
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(
+      vpnBloc: vpnBloc,
+      initialProfileId: currentProfileId,
+    );
+    addTearDown(profileCubit.close);
+    final subscriptionItemCubit = SubscriptionItemCubit();
+    addTearDown(subscriptionItemCubit.close);
+
+    final subsCubit = _FakeSubsCubit(ids);
+    addTearDown(subsCubit.close);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          home: const SubsPage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+      MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: vpnBloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SubscriptionItemCubit>.value(
+              value: subscriptionItemCubit,
+            ),
+            BlocProvider<SubsCubit>.value(value: subsCubit),
+          ],
+          child: MaterialApp(
+            home: const SubsPage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
@@ -62,21 +82,11 @@ void main() {
 }
 
 /// 手工构造 profileIds，绕过真实 build 中的 ProfileStorage 依赖
-class _FakeSubsVM extends SubsVM {
-  _FakeSubsVM(this.ids);
+class _FakeSubsCubit extends SubsCubit {
+  _FakeSubsCubit(this.ids);
 
   final List<int> ids;
 
   @override
-  SubsState build() => SubsState(profileIds: ids);
-}
-
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.profileId);
-
-  final int profileId;
-
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: profileId);
+  SubsState get state => SubsState(profileIds: ids);
 }

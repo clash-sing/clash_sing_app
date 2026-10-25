@@ -1,29 +1,43 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
+import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
+
 import 'dart:io' as io;
+
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +56,10 @@ void main() async {
       stackTrace: details.stack,
     );
   };
+
+  // get_it 装配：VpnBloc 等全局对象在此注册
+  initDependencies();
+
   await _initDesktopWindow();
   await TrayService.instance.init();
   io.Directory? mmkvDir;
@@ -52,7 +70,7 @@ void main() async {
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
-  await FlutterSingBox().init();
+  await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
   // 注册 Windows 彩色 emoji 字体
@@ -61,15 +79,36 @@ void main() async {
   // 将「允许不安全连接」设置同步给网络层(设置页切换时会再次同步,
   // badCertificateCallback 每次握手时读取,两处写入均即时生效)
   DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
-  runApp(const ProviderScope(child: MyApp()));
+  runApp(
+    MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
+        ),
+        BlocProvider(create: (_) => sl<SettingsCubit>()),
+        BlocProvider(create: (_) => sl<ProfileCubit>()),
+        BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
+        BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
+        BlocProvider(create: (_) => sl<GroupCubit>()),
+        BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
+        BlocProvider(create: (_) => sl<ProxiesCubit>()),
+        BlocProvider(create: (_) => sl<SubsCubit>()),
+        BlocProvider(create: (_) => sl<HomeConnectCubit>()),
+        BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
 Future<void> _initDesktopWindow() async {
-  if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) return;
+  if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) {
+    return;
+  }
   await windowManager.ensureInitialized();
   const options = WindowOptions(
-    size: Size(856, 640),
+    size: Size(856, 700),
     minimumSize: Size(400, 600),
     title: 'Clash Sing',
     titleBarStyle: TitleBarStyle.normal,
@@ -80,14 +119,14 @@ Future<void> _initDesktopWindow() async {
   });
 }
 
-class MyApp extends ConsumerStatefulWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
-  ConsumerState<MyApp> createState() => _MyAppState();
+  State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends ConsumerState<MyApp> with WindowListener {
+class _MyAppState extends State<MyApp> with WindowListener {
   @override
   void initState() {
     super.initState();
@@ -131,24 +170,32 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      scaffoldMessengerKey: scaffoldMessengerKey,
-      onGenerateTitle: (context) => S.of(context).appTitle,
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: ref.watch(themeProvider),
-      locale: ref.watch(localeProvider),
-      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-      supportedLocales: S.supportedLocales,
-      routerConfig: AppRouter().router,
-      builder: (context, child) {
-        // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
-        // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          TrayService.instance.localize(S.of(context));
-        });
-        return child!;
-      },
+    // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
+    final settings = context.watch<SettingsCubit>().state;
+    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar
+    return VpnErrorListener(
+      child: MaterialApp.router(
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        onGenerateTitle: (context) => S.of(context).appTitle,
+        theme: lightTheme,
+        darkTheme: darkTheme,
+        themeMode: settings.themeMode,
+        locale: settings.locale,
+        localizationsDelegates: [
+          S.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: S.supportedLocales,
+        routerConfig: AppRouter().router,
+        builder: (context, child) {
+          // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
+          // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            TrayService.instance.localize(S.of(context));
+          });
+          return child!;
+        },
+      ),
     );
   }
 }

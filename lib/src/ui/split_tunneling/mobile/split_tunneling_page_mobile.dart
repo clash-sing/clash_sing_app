@@ -1,20 +1,16 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/split_tunneling/vm/app_package_model.dart';
-import 'package:clash_sing_app/src/ui/split_tunneling/vm/split_tunneling_vm.dart';
+import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
+import 'package:clash_sing_app/src/data/models/app_package_model.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SplitTunnelingPageMobile extends ConsumerStatefulWidget {
+class SplitTunnelingPageMobile extends StatelessWidget {
   const SplitTunnelingPageMobile({super.key});
 
   @override
-  ConsumerState<SplitTunnelingPageMobile> createState() => _AccessControlPageMobileState();
-}
-
-class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobile> {
-  @override
   Widget build(BuildContext context) {
-    final asyncState = ref.watch(splitTunnelingVmProvider);
+    final state = context.watch<SplitTunnelingCubit>().state;
     return Scaffold(
       appBar: AppBar(
         title: Text(S.of(context).splitTunneling),
@@ -22,62 +18,63 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
           IconButton(
             icon: const Icon(Icons.save),
             onPressed: () {
-              ref.read(splitTunnelingVmProvider.notifier).save();
+              context.read<SplitTunnelingCubit>().save();
             },
           ),
         ],
-        bottom: asyncState.when(
-          loading: () => null,
-          error: (error, stack) => null,
-          data: (state) => state.mode == SplitTunnelingMode.off
-              ? null
-              : PreferredSize(
-                  preferredSize: const Size.fromHeight(32),
-                  child: Expanded(
-                    child: Align(
-                      alignment: Alignment.center,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Row(
-                          children: [
-                            Text(
-                              state.mode == SplitTunnelingMode.whitelist
-                                  ? S.of(context).whitelistDesc
-                                  : S.of(context).blacklistDesc,
-                            ),
-                            Expanded(child: Container()),
-                            Text(
-                              '${S.of(context).selected} ${state.selectedPackages.length}',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
+        bottom: state.mode == SplitTunnelingMode.off
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(32),
+                child: Expanded(
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Row(
+                        children: [
+                          Text(
+                            state.mode == SplitTunnelingMode.whitelist
+                                ? S.of(context).whitelistDesc
+                                : S.of(context).blacklistDesc,
+                          ),
+                          Expanded(child: Container()),
+                          Text(
+                            '${S.of(context).selected} ${state.selectedPackages.length}',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-        ),
-      ),
-      body: asyncState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text(error.toString())),
-        data: (state) => Column(
-          children: [
-            _buildModeSelector(state),
-            if (state.mode != SplitTunnelingMode.off) Expanded(child: _buildAppList(state)),
-            if (state.mode == SplitTunnelingMode.off)
-              const Expanded(
-                child: Center(
-                  child: Icon(Icons.do_not_disturb_on_outlined, size: 64, color: Colors.grey),
-                ),
               ),
-          ],
-        ),
       ),
+      body: state.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : state.error != null
+          ? Center(child: Text(state.error!))
+          : Column(
+              children: [
+                _buildModeSelector(context, state),
+                if (state.mode != SplitTunnelingMode.off)
+                  Expanded(child: _buildAppList(context, state)),
+                if (state.mode == SplitTunnelingMode.off)
+                  const Expanded(
+                    child: Center(
+                      child: Icon(
+                        Icons.do_not_disturb_on_outlined,
+                        size: 64,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
-  Widget _buildModeSelector(SplitTunnelingState state) {
+  Widget _buildModeSelector(BuildContext context, SplitTunnelingState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
       child: Row(
@@ -97,7 +94,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
               ],
               selected: {state.mode},
               onSelectionChanged: (Set<SplitTunnelingMode> newSelection) {
-                ref.read(splitTunnelingVmProvider.notifier).updateMode(newSelection.first);
+                context.read<SplitTunnelingCubit>().updateMode(newSelection.first);
               },
             ),
           ),
@@ -106,7 +103,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
     );
   }
 
-  Widget _buildAppList(SplitTunnelingState state) {
+  Widget _buildAppList(BuildContext context, SplitTunnelingState state) {
     return ListView.builder(
       itemExtent: 72,
       itemCount: state.appList.length,
@@ -117,7 +114,7 @@ class _AccessControlPageMobileState extends ConsumerState<SplitTunnelingPageMobi
           appPackage: appPackage,
           isSelected: isSelected,
           onChanged: (value) {
-            ref.read(splitTunnelingVmProvider.notifier).toggleApp(appPackage.packageName);
+            context.read<SplitTunnelingCubit>().toggleApp(appPackage.packageName);
           },
         );
       },
@@ -144,29 +141,33 @@ class _AppItem extends StatelessWidget {
   }
 }
 
-class _AppIcon extends ConsumerWidget {
+class _AppIcon extends StatelessWidget {
   const _AppIcon({required this.packageName});
 
   final String packageName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final iconAsync = ref.watch(appIconProvider(packageName));
-
-    return iconAsync.when(
-      data: (icon) => icon != null
-          ? Image.memory(
-              icon,
-              width: 40,
-              height: 40,
-              cacheWidth: 80,
-              cacheHeight: 80,
-              filterQuality: FilterQuality.low,
-              gaplessPlayback: true,
-            )
-          : const Icon(Icons.android, size: 40),
-      loading: () => const SizedBox(width: 40, height: 40),
-      error: (_, _) => const Icon(Icons.error, size: 40),
+  Widget build(BuildContext context) {
+    final icon = context.select<SplitTunnelingCubit, Uint8List?>(
+      (cubit) => cubit.state.icons[packageName],
+    );
+    if (icon == null) {
+      // 未请求/无图标：首帧后触发懒加载（Cubit 内部按包名去重）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<SplitTunnelingCubit>().loadIcon(packageName);
+        }
+      });
+      return const Icon(Icons.android, size: 40);
+    }
+    return Image.memory(
+      icon,
+      width: 40,
+      height: 40,
+      cacheWidth: 80,
+      cacheHeight: 80,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
     );
   }
 }

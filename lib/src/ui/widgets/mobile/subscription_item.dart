@@ -1,69 +1,71 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class SubscriptionItem extends ConsumerStatefulWidget {
+class SubscriptionItem extends StatefulWidget {
   const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
   final bool isHomePage;
   final int profileId;
   final VoidCallback? onTap;
 
   @override
-  ConsumerState<SubscriptionItem> createState() => _SubscriptionItemState();
+  State<SubscriptionItem> createState() => _SubscriptionItemState();
 }
 
-class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
-  late SubscriptionItemState itemState;
+class _SubscriptionItemState extends State<SubscriptionItem> {
+  late SubscriptionItemEntry itemState;
 
   @override
   Widget build(BuildContext context) {
-    final selectedProfileId = ref.watch(stateWrapperVMProvider).profileId;
-    return ref
-        .watch(subscriptionItemVMProvider(widget.profileId))
-        .when(
-          data: (data) {
-            itemState = data;
-            return Card(
-              color: selectedProfileId == widget.profileId
-                  ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : null, // ⭐ 关键：让 Card 背景颜色与 Card 一致
-              clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
-              margin: EdgeInsets.zero,
-              child: InkWell(
-                onTap: widget.onTap,
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildTopView(context),
-                      SizedBox(height: 16.0),
-                      _buildMiddleView(context),
-                      Divider(height: 32.0),
-                      _buildBottomView(context),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-          error: (e, st) {
-            return const SizedBox.shrink();
-          },
-          loading: () {
-            return const SizedBox.shrink();
-          },
-        );
+    final selectedProfileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+      (cubit) => cubit.state.items[widget.profileId],
+    );
+    if (entry == null || entry.isLoading || entry.profile == null) {
+      // 未加载 / 加载中 / 错误：触发懒加载并渲染占位（与原 AsyncValue 分支一致）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<SubscriptionItemCubit>().ensureLoaded(widget.profileId);
+        }
+      });
+      return const SizedBox.shrink();
+    }
+    itemState = entry;
+    return Card(
+      color: selectedProfileId == widget.profileId
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : null, // ⭐ 关键：让 Card 背景颜色与 Card 一致
+      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildTopView(context),
+              SizedBox(height: 16.0),
+              _buildMiddleView(context),
+              Divider(height: 32.0),
+              _buildBottomView(context),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTopView(BuildContext context) {
@@ -76,18 +78,18 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(itemState.profile.name, style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(itemState.profile!.name, style: TextStyle(fontWeight: FontWeight.bold)),
               Row(
                 mainAxisSize: MainAxisSize.max,
                 children: [
-                  if (itemState.profile.typed.webPageUrl != null) ...[
+                  if (itemState.profile!.typed.webPageUrl != null) ...[
                     Flexible(
                       child: GestureDetector(
                         onTap: () {
-                          launchUrl(Uri.parse(itemState.profile.typed.webPageUrl!));
+                          launchUrl(Uri.parse(itemState.profile!.typed.webPageUrl!));
                         },
                         child: Text(
-                          itemState.profile.typed.webPageUrl!,
+                          itemState.profile!.typed.webPageUrl!,
                           style: TextStyle(
                             color: Colors.blue,
                             fontSize: Theme.of(context).textTheme.bodyMedium?.fontSize,
@@ -109,7 +111,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
           CircleButton(
             icon: itemState.syncStatus == SyncStatus.error ? Icons.sync_problem : Icons.sync,
             onPressed: () {
-              ref.read(subscriptionItemVMProvider(widget.profileId).notifier).syncSubscription();
+              context.read<SubscriptionItemCubit>().sync(widget.profileId);
             },
           ),
         SizedBox(width: 12.0),
@@ -128,7 +130,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                 context: context,
                 builder: (context) => AlertDialog(
                   title: Text(S.of(context).confirmDelete),
-                  content: Text(S.of(context).confirmDeleteMsg(itemState.profile.name)),
+                  content: Text(S.of(context).confirmDeleteMsg(itemState.profile!.name)),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -137,7 +139,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                     TextButton(
                       onPressed: () {
                         Navigator.pop(context);
-                        ref.read(subsVMProvider.notifier).delete(widget.profileId);
+                        context.read<SubsCubit>().delete(widget.profileId);
                       },
                       child: Text(S.of(context).delete),
                     ),
@@ -161,7 +163,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                itemState.profile.outboundsCount?.toString() ?? '--',
+                itemState.profile!.outboundsCount?.toString() ?? '--',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text(S.of(context).proxyCount),
@@ -192,9 +194,9 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                itemState.profile.userInfo?.expire != null
+                itemState.profile!.userInfo?.expire != null
                     ? DateUtil.formatDate(
-                        itemState.profile.userInfo!.expire!,
+                        itemState.profile!.userInfo!.expire!,
                         format: DateUtil.yyyyMMdd,
                       )
                     : '--',
@@ -248,7 +250,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
               color: Theme.of(context).splashColor,
             ),
             child: Text(
-              '${S.of(context).lastUpdated}：${DateUtil.formatDateTime(itemState.profile.typed.lastUpdated)}',
+              '${S.of(context).lastUpdated}：${DateUtil.formatDateTime(itemState.profile!.typed.lastUpdated)}',
             ),
           ),
         ],

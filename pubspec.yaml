@@ -4,7 +4,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 homepage: https://github.com/clash-sing/clash-sing
 repository: https://github.com/clash-sing/clash-sing.git
 
-version: 2.0.2+77
+version: 2.0.5+80
 
 environment:
   sdk: ^3.13.0
@@ -12,14 +12,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
-  flutter_riverpod: ^3.4.3
-  riverpod_annotation: ^4.0.7
+  flutter_bloc: ^9.1.1
+  equatable: ^3.0.0
+  get_it: ^9.2.1
   mmkv: ^2.4.2
-  go_router: ^18.0.1
+  go_router: ^18.1.0
   dio: ^5.11.1
   file_picker: ^13.0.0
   mobile_scanner: ^7.4.2
@@ -28,7 +29,6 @@ dependencies:
   freezed_annotation: ^3.1.0
   url_launcher: ^6.3.2
   yaml: ^3.1.3
-  fl_chart: ^1.1.1
   json_annotation: ^4.12.0
   installed_apps: ^2.1.1
   collection: ^1.19.1
@@ -37,14 +37,16 @@ dependencies:
   window_manager: ^0.5.2
   win32: ^6.3.0
   ffi: ^2.1.0
-  tray_manager: ^0.5.3
+  tray_manager: ^0.8.0
   path_provider: ^2.1.6
-  material_ui: ^1.2.0
-  cupertino_ui: ^1.0.2
+  material_ui: ^1.7.0
+  cupertino_ui: ^1.1.3
   logger: ^2.8.0
-  flutter_sing_box: ^2.1.0
   qr: ^4.0.0
-
+  # fl_chart: ^1.2.0
+  flutter_sing_box: ^3.0.1
+  
+# 本地联调临时态：切换到插件源码依赖
 # dependency_overrides:
 #   flutter_sing_box:
 #     path: ../flutter_sing_box
@@ -53,7 +55,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  riverpod_generator: ^4.0.9
   build_runner: ^2.16.1
   freezed: ^4.0.0
   json_serializable: ^6.14.0

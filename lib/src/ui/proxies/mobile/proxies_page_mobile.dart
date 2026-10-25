@@ -1,21 +1,21 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
+import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class ProxiesPageMobile extends ConsumerStatefulWidget {
+class ProxiesPageMobile extends StatefulWidget {
   const ProxiesPageMobile({super.key});
 
   @override
-  ConsumerState<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
+  State<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
 }
 
-class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
+class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     with TickerProviderStateMixin {
   TabController? _tabController;
 
@@ -27,7 +27,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(proxiesPageViewModelProvider);
+    final state = context.watch<ProxiesCubit>().state;
     _syncTabController(state.groups.length);
     final controller = _tabController;
     return SafeArea(
@@ -54,8 +54,8 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
               onPressed: () {
                 if (controller == null) return;
                 final index = controller.index < state.groups.length ? controller.index : 0;
-                ref
-                    .read(proxiesPageViewModelProvider.notifier)
+                context
+                    .read<ProxiesCubit>()
                     .testGroup(groupTag: state.groups[index].tag);
               },
             ),
@@ -107,7 +107,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
   }
 
   /// 构建单个分组页：选中信息栏 + 节点列表
-  Widget _buildGroupPage(ProxiesPageState state, ClientGroup group) {
+  Widget _buildGroupPage(ProxiesState state, ClientGroup group) {
     return Column(
       children: [
         _buildSelectedInfoView(context, state, group),
@@ -119,7 +119,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
   /// 递归解析选中链：若该节点本身是分组，则继续向下取分组中选中的节点。
   /// 返回 (tag 链, 最终节点)，链末位为实际节点的 tag，前面是途经的嵌套分组 tag
   (List<String>, ClientGroupItem?) _resolveSelectedItem(
-    ProxiesPageState state,
+    ProxiesState state,
     String tag,
     Set<String> visited,
   ) {
@@ -134,7 +134,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
   }
 
   /// 当前选中节点的紧凑信息栏（类型 + 链路 + 延迟）
-  Widget _buildSelectedInfoView(BuildContext context, ProxiesPageState state, ClientGroup group) {
+  Widget _buildSelectedInfoView(BuildContext context, ProxiesState state, ClientGroup group) {
     final (tags, selectedItem) = group.selected.isNotEmpty
         ? _resolveSelectedItem(state, group.selected, {})
         : (const <String>[], null);
@@ -180,7 +180,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
         ),
         itemCount: sortedItems.length,
         itemBuilder: (context, index) =>
-            _ProxyItem(context: context, ref: ref, group: group, item: sortedItems[index]),
+            _ProxyItem(context: context, group: group, item: sortedItems[index]),
       );
     }
     return ListView.separated(
@@ -188,7 +188,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
       itemCount: sortedItems.length,
       itemBuilder: (context, index) => _ProxyItem(
         context: context,
-        ref: ref,
         group: group,
         item: sortedItems[index],
         padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
@@ -247,14 +246,12 @@ List<PopupMenuEntry<ProxiesSortMode>> buildProxiesSortMenuItems({
 class _ProxyItem extends StatelessWidget {
   const _ProxyItem({
     required this.context,
-    required this.ref,
     required this.group,
     required this.item,
     EdgeInsets? padding,
   }) : padding = padding ?? const EdgeInsets.symmetric(horizontal: 8.0);
 
   final BuildContext context;
-  final WidgetRef ref;
   final ClientGroup group;
   final ClientGroupItem item;
   final EdgeInsets padding;
@@ -269,8 +266,8 @@ class _ProxyItem extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: group.selectable
-            ? () => ref
-                  .read(proxiesPageViewModelProvider.notifier)
+            ? () => context
+                  .read<ProxiesCubit>()
                   .selectProxy(groupTag: group.tag, outboundTag: item.tag)
             : null,
         child: Container(

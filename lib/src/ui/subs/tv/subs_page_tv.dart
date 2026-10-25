@@ -1,23 +1,25 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TV 订阅页：卡片列表（当前订阅打勾）+ 操作菜单对话框 + Web 导入入口。
-class SubsPageTv extends ConsumerWidget {
+class SubsPageTv extends StatelessWidget {
   const SubsPageTv({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(subsVMProvider);
-    final currentId = ref.watch(stateWrapperVMProvider).profileId;
+  Widget build(BuildContext context) {
+    final state = context.watch<SubsCubit>().state;
+    final currentId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).subscriptionManagement)),
       body: ListView.builder(
@@ -60,17 +62,17 @@ class SubsPageTv extends ConsumerWidget {
 /// 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading 一律渲染
 /// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。菜单在占位态仍可
 /// 打开——数据损坏的订阅需要经「删除」恢复。
-class _SubCard extends ConsumerWidget {
+class _SubCard extends StatelessWidget {
   const _SubCard({super.key, required this.profileId, required this.isCurrent});
 
   final int profileId;
   final bool isCurrent;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return TvCard(
-      onActivate: () => _showActionMenu(context, ref),
+      onActivate: () => _showActionMenu(context),
       child: DecoratedBox(
         // 当前订阅叠加 primary 描边（TvCard 自身底色不感知选中态）
         decoration: isCurrent
@@ -82,11 +84,28 @@ class _SubCard extends ConsumerWidget {
         child: Row(
           children: [
             Expanded(
-              child: ref.watch(subscriptionItemVMProvider(profileId)).when(
-                    data: (data) => _buildContent(context, data),
-                    loading: () => const _Placeholder(),
-                    error: (e, st) => const _Placeholder(),
-                  ),
+              child: Builder(
+                builder: (context) {
+                  final entry = context
+                      .select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+                        (cubit) => cubit.state.items[profileId],
+                      );
+                  if (entry == null ||
+                      entry.isLoading ||
+                      entry.profile == null) {
+                    // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        context
+                            .read<SubscriptionItemCubit>()
+                            .ensureLoaded(profileId);
+                      }
+                    });
+                    return const _Placeholder();
+                  }
+                  return _buildContent(context, entry);
+                },
+              ),
             ),
             if (isCurrent)
               Padding(
@@ -106,12 +125,12 @@ class _SubCard extends ConsumerWidget {
 
   /// data 态中部内容：订阅名 + 用量行（usedData/totalData 均为 null 时省略，
   /// 即手机端未上报用量的订阅）
-  Widget _buildContent(BuildContext context, SubscriptionItemState data) {
+  Widget _buildContent(BuildContext context, SubscriptionItemEntry data) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          data.profile.name,
+          data.profile!.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleLarge,
@@ -132,7 +151,7 @@ class _SubCard extends ConsumerWidget {
   }
 
   /// 操作菜单对话框：设为当前 / 更新 / 删除，激活即执行并关闭
-  Future<void> _showActionMenu(BuildContext context, WidgetRef ref) async {
+  Future<void> _showActionMenu(BuildContext context) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -146,7 +165,7 @@ class _SubCard extends ConsumerWidget {
                 title: Text(S.of(dialogContext).setAsCurrent),
                 onActivate: () {
                   Navigator.of(dialogContext).pop();
-                  ref.read(subsVMProvider.notifier).select(profileId);
+                  context.read<SubsCubit>().select(profileId);
                 },
               ),
             ),
@@ -157,7 +176,7 @@ class _SubCard extends ConsumerWidget {
                 onActivate: () {
                   Navigator.of(dialogContext).pop();
                   // 内部自捕获异常并 SnackBar 提示，此处无需 await
-                  ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();
+                  context.read<SubscriptionItemCubit>().sync(profileId);
                 },
               ),
             ),
@@ -165,7 +184,7 @@ class _SubCard extends ConsumerWidget {
               title: Text(S.of(dialogContext).deleteSubscription),
               onActivate: () {
                 Navigator.of(dialogContext).pop();
-                ref.read(subsVMProvider.notifier).delete(profileId);
+                context.read<SubsCubit>().delete(profileId);
               },
             ),
           ],

@@ -1,15 +1,15 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,14 +17,14 @@ import 'package:material_ui/material_ui.dart';
 /// TV 精简设置页：主题/语言/允许不安全连接/Clash 模式/端口显示/日志级别+
 /// 入口/版本信息。Clash 模式 TV 首页未做入口，仅此页可达（终审裁定补实现）。
 /// 分应用代理、全局设置、追加规则不进 TV 入口（见设计文档）。
-class SettingsPageTv extends ConsumerStatefulWidget {
+class SettingsPageTv extends StatefulWidget {
   const SettingsPageTv({super.key});
 
   @override
-  ConsumerState<SettingsPageTv> createState() => _SettingsPageTvState();
+  State<SettingsPageTv> createState() => _SettingsPageTvState();
 }
 
-class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
+class _SettingsPageTvState extends State<SettingsPageTv> {
   var singBoxVersion = 'unknown';
 
   @override
@@ -113,7 +113,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
       options: [
         for (final e in ThemeMode.values) (_getThemeString(context, e), e),
       ],
-      onPick: (mode) => ref.read(themeProvider.notifier).setThemeMode(mode),
+      onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
     );
   }
 
@@ -126,7 +126,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
         (S.of(context).systemDefault, null),
         for (final e in S.supportedLocales) (e.getLanguageLabel(context), e),
       ],
-      onPick: (locale) => ref.read(localeProvider.notifier).setLocale(locale),
+      onPick: (locale) => context.read<SettingsCubit>().updateLocale(locale),
     );
   }
 
@@ -146,10 +146,9 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
   /// 写入日志级别；已有订阅时触发配置重载使其立即生效（同 mobile 版逻辑）
   void _applyLogLevel(LogLevel? level) {
     SettingsStorage().logLevel = level;
-    if (ref.read(stateWrapperVMProvider).hasProfile) {
-      ref
-          .read(stateWrapperVMProvider.notifier)
-          .onSelectSubscription(ref.read(stateWrapperVMProvider).profileId);
+    if (sl<ProfileCubit>().state.profileId > 0) {
+      final profileCubit = sl<ProfileCubit>();
+      profileCubit.select(profileCubit.state.profileId);
     }
     setState(() {});
   }
@@ -178,7 +177,7 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
       onPick: (mode) {
         // 与 mobile 版一致：当前模式不重复下发
         if (mode != clashMode.currentMode) {
-          ref.read(flutterSingBoxProvider).setClashMode(mode);
+          sl<VpnBloc>().add(VpnClashModeChanged(mode));
         }
       },
     );
@@ -195,10 +194,13 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = ref.watch(themeProvider);
-    final locale = ref.watch(localeProvider);
+    final settings = context.watch<SettingsCubit>().state;
+    final themeMode = settings.themeMode;
+    final locale = settings.locale;
     // 内核运行中时才有值（clash API 连接后才回推模式列表）
-    final clashMode = ref.watch(clashModeStreamProvider).value;
+    final clashMode = context.select<VpnBloc, ClientClashMode?>(
+      (bloc) => bloc.state.clashMode,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).settings)),
       body: ListView(

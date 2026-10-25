@@ -1,13 +1,15 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// HomePage 的 TV 分支测试：
 /// 1. 未启动状态显示「点击连接」大开关；
@@ -16,12 +18,14 @@ import 'package:material_ui/material_ui.dart';
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（订阅摘要渲染占位而非抛错）。
 void main() {
+  setUp(ProfileStorage.mockInit);
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
   Future<void> pumpHome(
-    WidgetTester tester,
-    StateWrapper state, {
+    WidgetTester tester, {
+    required ProxyState proxyState,
+    int profileId = 1,
     Future<bool> Function(BuildContext)? permissionChecker,
     FlutterSingBox? singBox,
   }) async {
@@ -29,31 +33,49 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
-    final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
-      if (permissionChecker != null)
-        notificationPermissionProvider.overrideWithValue(permissionChecker),
-      if (singBox != null) flutterSingBoxProvider.overrideWithValue(singBox),
-    ]);
-    addTearDown(container.dispose);
+    final bloc = _StatefulFakeVpnBloc(
+      VpnState(proxyState: proxyState),
+      singBox: singBox ?? _NoopSingBox(),
+    );
+    bloc.add(const VpnInitRequested());
+    addTearDown(bloc.close);
+
+    final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: profileId);
+    addTearDown(profileCubit.close);
+    final subscriptionItemCubit = SubscriptionItemCubit();
+    addTearDown(subscriptionItemCubit.close);
+
+    final originalChecker = notificationPermissionChecker;
+    if (permissionChecker != null) {
+      notificationPermissionChecker = permissionChecker;
+    }
+    addTearDown(() => notificationPermissionChecker = originalChecker);
+
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          home: const HomePage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+      MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: bloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SubscriptionItemCubit>.value(
+              value: subscriptionItemCubit,
+            ),
+          ],
+          child: MaterialApp(
+            home: const HomePage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
   testWidgets('未启动状态显示「点击连接」大开关', (tester) async {
-    await pumpHome(tester, StateWrapper(state: const ProxyStopped(), profileId: 1));
+    await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     // 测试环境默认英文 locale，文案断言与 en arb 一致
@@ -63,7 +85,7 @@ void main() {
   });
 
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
-    await pumpHome(tester, StateWrapper(state: const ProxyStarted(), profileId: 1));
+    await pumpHome(tester, proxyState: const ProxyStarted());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
@@ -74,7 +96,7 @@ void main() {
     final calls = <String>[];
     await pumpHome(
       tester,
-      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      proxyState: const ProxyStopped(),
       permissionChecker: (context) async {
         calls.add('check');
         return true;
@@ -93,7 +115,7 @@ void main() {
     final calls = <String>[];
     await pumpHome(
       tester,
-      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      proxyState: const ProxyStopped(),
       permissionChecker: (context) async {
         calls.add('check');
         return false;
@@ -108,11 +130,25 @@ void main() {
   });
 }
 
+/// 不触碰平台通道的空插件替身：4 条流返回空流。
+class _NoopSingBox extends FlutterSingBox {
+  @override
+  Stream<ProxyState> get proxyStateStream => const Stream.empty();
+
+  @override
+  Stream<ClientClashMode> get clashModeStream => const Stream.empty();
+
+  @override
+  Stream<List<ClientGroup>> get groupStream => const Stream.empty();
+
+  @override
+  Stream<ClientStatus> get connectedStatusStream => const Stream.empty();
+}
+
 /// 只记录调用、不触碰平台通道的插件替身。
 ///
-/// [FlutterSingBox] 的裸构造不触发任何平台调用，override 掉 startVpn/stopVpn
-/// 后 `FlutterSingBoxPlatform.instance` 全程不会被访问。
-class _RecordingSingBox extends FlutterSingBox {
+/// 继承 [_NoopSingBox] 保证 VpnBloc 初始化时订阅流不会访问平台通道。
+class _RecordingSingBox extends _NoopSingBox {
   _RecordingSingBox(this.calls);
 
   final List<String> calls;
@@ -124,12 +160,14 @@ class _RecordingSingBox extends FlutterSingBox {
   Future<void> stopVpn() async => calls.add('stopVpn');
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.initial);
+/// 固定状态、真实处理命令事件的 VpnBloc 替身：UI 读到的永远是 [_state]，
+/// 命令仍走真实处理链（因此 startVpn 调用可以被 _RecordingSingBox 记录）。
+class _StatefulFakeVpnBloc extends VpnBloc {
+  _StatefulFakeVpnBloc(this._state, {FlutterSingBox? singBox})
+    : super(singBox: singBox ?? _NoopSingBox());
 
-  final StateWrapper initial;
+  final VpnState _state;
 
   @override
-  StateWrapper build() => initial;
+  VpnState get state => _state;
 }

@@ -55,6 +55,26 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # ubuntu-latest runner 可用磁盘仅 ~20GB，而 Android 构建链要吃 Flutter SDK +
+      # NDK r28c（AGP 自动 side-by-side 下载，解压后 ~3GB）+ CMake + AGP 9.x Gradle
+      # 缓存 + 双平台（arm64+x64）产物，早已贴近极限：v2.0.4 的本 job 就出现过
+      # zstd "No space left on device"（侥幸构建成功），v2.0.5 在 assembleRelease
+      # 复制 APK 时真正爆盘。构建前清理与 Android 构建无关的预装大块内容
+      # （预装 NDK/模拟器镜像、CodeQL、.NET、ghc、docker 等，共 15GB+）；
+      # 所需 NDK 届时仍由 AGP 自动下载，不受影响。
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk \
+                       /usr/local/lib/android/sdk/emulator \
+                       /usr/local/lib/android/sdk/system-images \
+                       /opt/hostedtoolcache/CodeQL \
+                       /usr/share/dotnet \
+                       /opt/ghc /usr/local/.ghcup \
+                       /usr/local/share/boost
+          sudo systemctl stop docker.service 2>/dev/null || true
+          sudo rm -rf /var/lib/docker
+          df -h /
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
@@ -156,6 +176,21 @@ jobs:
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
+
+      # 同 build-android：runner 磁盘贴边（本车道 v2.0.5 构建成功但 Gradle 缓存
+      # 保存已因 No space left on device 失败），构建前清理预装大块内容兜底
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk \
+                       /usr/local/lib/android/sdk/emulator \
+                       /usr/local/lib/android/sdk/system-images \
+                       /opt/hostedtoolcache/CodeQL \
+                       /usr/share/dotnet \
+                       /opt/ghc /usr/local/.ghcup \
+                       /usr/local/share/boost
+          sudo systemctl stop docker.service 2>/dev/null || true
+          sudo rm -rf /var/lib/docker
+          df -h /
 
       - name: Setup Java
         uses: actions/setup-java@v5

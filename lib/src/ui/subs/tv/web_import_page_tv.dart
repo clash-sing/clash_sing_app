@@ -1,16 +1,15 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
-import 'package:clash_sing_app/src/utils/user_agent_util.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +21,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// [service] 与 [importProfile] 为可选注入点，仅供测试替换
 /// （默认使用全局单例服务与真实 ProfileService 导入，生产行为不变）。
-class WebImportPageTv extends ConsumerStatefulWidget {
+class WebImportPageTv extends StatefulWidget {
   const WebImportPageTv({super.key, this.service, this.importProfile});
 
   /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
@@ -32,13 +31,13 @@ class WebImportPageTv extends ConsumerStatefulWidget {
   final Future<Profile?> Function(Uri link, String? name)? importProfile;
 
   @override
-  ConsumerState<WebImportPageTv> createState() => _WebImportPageTvState();
+  State<WebImportPageTv> createState() => _WebImportPageTvState();
 }
 
 /// 导入流程阶段
 enum _ImportPhase { idle, waiting, success, failed, timeout }
 
-class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
+class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 与 WebImportService.start 默认超时一致
   static const Duration _timeout = Duration(minutes: 5);
 
@@ -66,8 +65,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     return ProfileService().importProfile(
       subscribeLink: link,
       name: name,
-      userAgent:
-          SettingsStorage().userAgent ?? await UserAgentUtil.getDefaultUserAgent(),
+      userAgent: SettingsStorage().userAgent,
     );
   }
 
@@ -110,22 +108,21 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     if (mounted) setState(() => _phase = _ImportPhase.success);
     // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
-    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。两个 provider
-    // 实为 autoDispose（各自 .g.dart 的 isAutoDispose 均为 true），捕获的
-    // notifier 在导入期间仍有效依赖常驻监听保活：subsVMProvider 由
-    // SubsPageTv 常驻 watch 保活，stateWrapperVMProvider 由 MainPage 的
-    // ref.listen 保活；riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose
-    // 销毁，故页面销毁后仍可安全刷新列表与更新当前订阅。
-    final subsNotifier = ref.read(subsVMProvider.notifier);
-    final stateWrapperNotifier = ref.read(stateWrapperVMProvider.notifier);
+    // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。subsVMProvider
+    // 实为 autoDispose（.g.dart 的 isAutoDispose 为 true），捕获的 notifier 在
+    // 导入期间仍有效依赖常驻监听保活（由 SubsPageTv 常驻 watch 保活）；
+    // riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose 销毁。
+    // ProfileCubit 是 get_it 单例，无页面生命周期绑定，可安全跨 await 使用。
+    final subsNotifier = sl<SubsCubit>();
+    final profileCubit = sl<ProfileCubit>();
     // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
     // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
-    final hadProfile = ref.read(stateWrapperVMProvider).hasProfile;
+    final hadProfile = profileCubit.state.profileId > 0;
     try {
       final profile = await _importProfileImpl(link, name);
       subsNotifier.reload();
       if (!hadProfile && profile != null) {
-        await stateWrapperNotifier.onSelectSubscription(profile.id);
+        await profileCubit.select(profile.id);
       }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
       // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
@@ -139,9 +136,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     } catch (e) {
       if (mounted) setState(() => _phase = _ImportPhase.failed);
       // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
-      SnackBarUtil.showError(
-        e is DioException ? translateSubscriptionError(e) : e.toString(),
-      );
+      SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
       // 对齐成功路径的 flush 边距：importProfile 瞬时失败（如 file:// 目标
       // 缺失）时 force close 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -169,11 +164,20 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             _ImportPhase.idle => const CircularProgressIndicator(),
             _ImportPhase.waiting => _buildWaiting(context),
             _ImportPhase.success => _buildResult(
-                context, Icons.check_circle, S.of(context).webImportSuccess),
+              context,
+              Icons.check_circle,
+              S.of(context).webImportSuccess,
+            ),
             _ImportPhase.failed => _buildResult(
-                context, Icons.error_outline, S.of(context).webImportFailed),
+              context,
+              Icons.error_outline,
+              S.of(context).webImportFailed,
+            ),
             _ImportPhase.timeout => _buildResult(
-                context, Icons.schedule, S.of(context).webImportTimeout),
+              context,
+              Icons.schedule,
+              S.of(context).webImportTimeout,
+            ),
           },
         ),
       ),
@@ -194,9 +198,8 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             Text(
               S.of(context).webImportTip,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             // 纯白方块在深色主题上是刻意的高对比：二维码必须白底黑模块，
@@ -206,9 +209,8 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
             // 局域网地址（IP:端口）较短；SelectableText 作为扫码失败时的手动兜底
             SelectableText(
               _url.toString(),
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 24),
             const CircularProgressIndicator(),

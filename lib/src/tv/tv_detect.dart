@@ -1,12 +1,10 @@
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/services.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-
-part 'tv_detect.g.dart';
 
 /// TV 设备形态检测：启动时经原生 channel 查询一次，结果全程不变。
 ///
 /// 单例模式与 TrayService 一致；[fresh] 仅供测试构造隔离实例。
+/// 消费方直接读取 [instance].isTv（原 isTvProvider 已随 riverpod 迁移删除）。
 class TvDetectService {
   TvDetectService._();
 
@@ -29,6 +27,3 @@ class TvDetectService {
     }
   }
 }
-
-@riverpod
-bool isTv(Ref ref) => TvDetectService.instance.isTv;

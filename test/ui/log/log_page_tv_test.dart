@@ -1,14 +1,18 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
-import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/tv_mode_helper.dart';
 
 /// LogPage 的 TV 分支测试：
 /// 1. 运行中渲染日志列表与清空/过滤按钮，postFrame 自动启动监听；
@@ -32,43 +36,47 @@ LogState _twoLogsState() => LogState(
 );
 
 void main() {
+  setUp(SettingsStorage.mockInit);
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpLog(
     WidgetTester tester, {
     required ProxyState proxyState,
-    _FakeLogVM? logVM,
+    _FakeLogCubit? logVM,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
-    final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
-      stateWrapperVMProvider.overrideWith(
-        () => _FakeStateWrapperVM(proxyState),
-      ),
-      logVMProvider.overrideWith(() => logVM ?? _FakeLogVM(_emptyState())),
-    ]);
-    addTearDown(container.dispose);
+    final vpnBloc = _StatefulFakeVpnBloc(VpnState(proxyState: proxyState));
+    addTearDown(vpnBloc.close);
+    // 页面 initState 经 get_it 读取运行状态（与生产接线一致）
+    sl.registerSingleton<VpnBloc>(vpnBloc);
+    addTearDown(() => sl.unregister<VpnBloc>());
+
+    final logCubit = logVM ?? _FakeLogCubit(_emptyState());
+    addTearDown(logCubit.close);
+
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
-          theme: lightTheme,
-          home: const LogPage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+      BlocProvider<VpnBloc>.value(
+          value: vpnBloc,
+          child: MaterialApp(
+            // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
+            theme: lightTheme,
+            home: LogPage(cubit: logCubit),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
   testWidgets('运行中渲染日志列表与清空/过滤按钮', (tester) async {
-    final vm = _FakeLogVM(_twoLogsState());
+    final vm = _FakeLogCubit(_twoLogsState());
     await pumpLog(tester, proxyState: const ProxyStarted(), logVM: vm);
 
     expect(find.byKey(const ValueKey('tv-log-clear')), findsOneWidget);
@@ -80,7 +88,7 @@ void main() {
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
-    final vm = _FakeLogVM(_twoLogsState());
+    final vm = _FakeLogCubit(_twoLogsState());
     await pumpLog(tester, proxyState: const ProxyStopped(), logVM: vm);
 
     final context = tester.element(find.byType(LogPage));
@@ -123,30 +131,31 @@ void main() {
   });
 }
 
-/// 手工构造 LogState，绕过真实 build 中的 MMKV 依赖；
-/// beginListening 覆写为仅记录调用，避免 ref.listen 激活真实 logStreamProvider
-class _FakeLogVM extends LogVM {
-  _FakeLogVM(this.initial);
+/// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；
+/// beginListening 覆写为仅记录调用。注意 state setter 受保护，故用内部字段。
+class _FakeLogCubit extends LogCubit {
+  _FakeLogCubit(this.initial) : super(singBox: NoopFlutterSingBox());
 
   final LogState initial;
   bool beginCalled = false;
+  late LogState _current = initial;
 
   @override
-  LogState build() => initial;
+  LogState get state => _current;
 
   @override
   void beginListening() {
     beginCalled = true;
-    state = state.copyWith(isListening: true);
+    _current = _current.copyWith(isListening: true);
   }
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.proxyState);
+/// 固定状态、不订阅内核流的 VpnBloc 替身
+class _StatefulFakeVpnBloc extends VpnBloc {
+  _StatefulFakeVpnBloc(this._state) : super(singBox: NoopFlutterSingBox());
 
-  final ProxyState proxyState;
+  final VpnState _state;
 
   @override
-  StateWrapper build() => StateWrapper(state: proxyState, profileId: 1);
+  VpnState get state => _state;
 }
