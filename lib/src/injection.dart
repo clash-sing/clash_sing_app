@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -23,4 +24,7 @@ void initDependencies() {
 
   // 订阅选择中枢：承接原 StateWrapperVM 的选中订阅职责。
   sl.registerLazySingleton<ProfileCubit>(() => ProfileCubit());
+
+  // 全局设置中枢：User-Agent / 测试 URL / 代理模式 / mixed 端口。
+  sl.registerLazySingleton<GlobalSettingsCubit>(() => GlobalSettingsCubit());
 }
