@@ -1,12 +1,13 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +28,9 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedProfileId = ref.watch(stateWrapperVMProvider).profileId;
+    final selectedProfileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
     return ref
         .watch(subscriptionItemVMProvider(widget.profileId))
         .when(
