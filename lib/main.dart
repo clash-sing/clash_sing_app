@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
@@ -13,8 +14,6 @@ import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:clash_sing_app/src/vm/locale_notifier.dart';
-import 'package:clash_sing_app/src/vm/theme_notifier.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -79,6 +78,7 @@ void main() async {
           BlocProvider(
             create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
           ),
+          BlocProvider(create: (_) => sl<SettingsCubit>()),
         ],
         child: const MyApp(),
       ),
@@ -104,14 +104,14 @@ Future<void> _initDesktopWindow() async {
   });
 }
 
-class MyApp extends ConsumerStatefulWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
-  ConsumerState<MyApp> createState() => _MyAppState();
+  State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends ConsumerState<MyApp> with WindowListener {
+class _MyAppState extends State<MyApp> with WindowListener {
   @override
   void initState() {
     super.initState();
@@ -155,6 +155,8 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
+    // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
+    final settings = context.watch<SettingsCubit>().state;
     // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar
     return VpnErrorListener(
       child: MaterialApp.router(
@@ -162,8 +164,8 @@ class _MyAppState extends ConsumerState<MyApp> with WindowListener {
         onGenerateTitle: (context) => S.of(context).appTitle,
         theme: lightTheme,
         darkTheme: darkTheme,
-        themeMode: ref.watch(themeProvider),
-        locale: ref.watch(localeProvider),
+        themeMode: settings.themeMode,
+        locale: settings.locale,
         localizationsDelegates: [
           S.delegate,
           ...GlobalMaterialLocalizations.delegates,
