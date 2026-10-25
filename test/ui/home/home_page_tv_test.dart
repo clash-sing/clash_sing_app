@@ -5,7 +5,6 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,13 +54,9 @@ void main() {
     }
     addTearDown(() => notificationPermissionChecker = originalChecker);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MultiBlocProvider(
+      MultiBlocProvider(
           providers: [
             BlocProvider<VpnBloc>.value(value: bloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -75,7 +70,6 @@ void main() {
             supportedLocales: S.supportedLocales,
           ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }

@@ -27,7 +27,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mmkv/mmkv.dart';
 
@@ -81,25 +80,23 @@ void main() async {
   // badCertificateCallback 每次握手时读取,两处写入均即时生效)
   DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
   runApp(
-    ProviderScope(
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider(
-            create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
-          ),
-          BlocProvider(create: (_) => sl<SettingsCubit>()),
-          BlocProvider(create: (_) => sl<ProfileCubit>()),
-          BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
-          BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
-          BlocProvider(create: (_) => sl<GroupCubit>()),
-          BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
-          BlocProvider(create: (_) => sl<ProxiesCubit>()),
-          BlocProvider(create: (_) => sl<SubsCubit>()),
-          BlocProvider(create: (_) => sl<HomeConnectCubit>()),
-          BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
-        ],
-        child: const MyApp(),
-      ),
+    MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
+        ),
+        BlocProvider(create: (_) => sl<SettingsCubit>()),
+        BlocProvider(create: (_) => sl<ProfileCubit>()),
+        BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
+        BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
+        BlocProvider(create: (_) => sl<GroupCubit>()),
+        BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
+        BlocProvider(create: (_) => sl<ProxiesCubit>()),
+        BlocProvider(create: (_) => sl<SubsCubit>()),
+        BlocProvider(create: (_) => sl<HomeConnectCubit>()),
+        BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
+      ],
+      child: const MyApp(),
     ),
   );
 }

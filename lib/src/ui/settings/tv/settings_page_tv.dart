@@ -10,7 +10,6 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,14 +17,14 @@ import 'package:material_ui/material_ui.dart';
 /// TV 精简设置页：主题/语言/允许不安全连接/Clash 模式/端口显示/日志级别+
 /// 入口/版本信息。Clash 模式 TV 首页未做入口，仅此页可达（终审裁定补实现）。
 /// 分应用代理、全局设置、追加规则不进 TV 入口（见设计文档）。
-class SettingsPageTv extends ConsumerStatefulWidget {
+class SettingsPageTv extends StatefulWidget {
   const SettingsPageTv({super.key});
 
   @override
-  ConsumerState<SettingsPageTv> createState() => _SettingsPageTvState();
+  State<SettingsPageTv> createState() => _SettingsPageTvState();
 }
 
-class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
+class _SettingsPageTvState extends State<SettingsPageTv> {
   var singBoxVersion = 'unknown';
 
   @override

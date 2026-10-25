@@ -6,17 +6,16 @@ import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class ProxiesPageMobile extends ConsumerStatefulWidget {
+class ProxiesPageMobile extends StatefulWidget {
   const ProxiesPageMobile({super.key});
 
   @override
-  ConsumerState<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
+  State<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
 }
 
-class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
+class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     with TickerProviderStateMixin {
   TabController? _tabController;
 
@@ -181,7 +180,7 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
         ),
         itemCount: sortedItems.length,
         itemBuilder: (context, index) =>
-            _ProxyItem(context: context, ref: ref, group: group, item: sortedItems[index]),
+            _ProxyItem(context: context, group: group, item: sortedItems[index]),
       );
     }
     return ListView.separated(
@@ -189,7 +188,6 @@ class _ProxiesPageMobileState extends ConsumerState<ProxiesPageMobile>
       itemCount: sortedItems.length,
       itemBuilder: (context, index) => _ProxyItem(
         context: context,
-        ref: ref,
         group: group,
         item: sortedItems[index],
         padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
@@ -248,14 +246,12 @@ List<PopupMenuEntry<ProxiesSortMode>> buildProxiesSortMenuItems({
 class _ProxyItem extends StatelessWidget {
   const _ProxyItem({
     required this.context,
-    required this.ref,
     required this.group,
     required this.item,
     EdgeInsets? padding,
   }) : padding = padding ?? const EdgeInsets.symmetric(horizontal: 8.0);
 
   final BuildContext context;
-  final WidgetRef ref;
   final ClientGroup group;
   final ClientGroupItem item;
   final EdgeInsets padding;

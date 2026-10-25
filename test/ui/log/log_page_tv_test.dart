@@ -7,7 +7,6 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,13 +59,9 @@ void main() {
     final logCubit = logVM ?? _FakeLogCubit(_emptyState());
     addTearDown(logCubit.close);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: BlocProvider<VpnBloc>.value(
+      BlocProvider<VpnBloc>.value(
           value: vpnBloc,
           child: MaterialApp(
             // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
@@ -76,7 +71,6 @@ void main() {
             supportedLocales: S.supportedLocales,
           ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }

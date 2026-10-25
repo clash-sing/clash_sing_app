@@ -8,11 +8,9 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
@@ -32,7 +30,6 @@ void main() {
   /// 强制 isTv=true 渲染 TV 形态(视口取 TV 尺度 1280x720)
   Future<void> pumpSettings(
     WidgetTester tester, {
-    List<Override> overrides = const [],
     VpnBloc? vpnBloc,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -67,15 +64,8 @@ void main() {
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
 
-    final container = ProviderContainer(overrides: [
-      ...overrides,
-    ]);
-    addTearDown(container.dispose);
-
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MultiBlocProvider(
+      MultiBlocProvider(
           providers: [
             BlocProvider<VpnBloc>.value(value: bloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -87,7 +77,6 @@ void main() {
             supportedLocales: S.supportedLocales,
           ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }

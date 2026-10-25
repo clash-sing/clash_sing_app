@@ -5,20 +5,21 @@ import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../vm/add_subscription_vm.dart';
+import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 
-class SubscriptionPageMobile extends ConsumerStatefulWidget {
+class SubscriptionPageMobile extends StatefulWidget {
   final int? profileId;
   const SubscriptionPageMobile({required this.profileId, super.key});
   @override
-  ConsumerState<SubscriptionPageMobile> createState() => _SubscriptionPageMobileState();
+  State<SubscriptionPageMobile> createState() => _SubscriptionPageMobileState();
 }
 
-class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile> {
+class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
@@ -52,11 +53,11 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
 
   @override
   Widget build(BuildContext context) {
-    final vm = ref.watch(addSubscriptionVMProvider.notifier);
-    final state = ref.watch(addSubscriptionVMProvider);
+    final cubit = context.read<AddSubscriptionCubit>();
+    final state = context.watch<AddSubscriptionCubit>().state;
     return Stack(
       children: [
-        _buildForm(state, vm),
+        _buildForm(state, cubit),
         showScanner
             ? PopScope(
                 canPop: false,
@@ -91,7 +92,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
     );
   }
 
-  Widget _buildForm(AddSubscriptionState state, AddSubscriptionVM vm) {
+  Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     return Scaffold(
       appBar: AppBar(
         title: widget.profileId == null
@@ -105,11 +106,13 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
             onPressed: state.isLoading
                 ? null
                 : () async {
+                    if (_formKey.currentState?.validate() != true) return;
+                    _formKey.currentState?.save();
                     late final SaveResult saveResult;
                     if (_profile != null) {
-                      saveResult = vm.updateProfile(_profile!);
+                      saveResult = cubit.updateProfile(_profile!);
                     } else {
-                      saveResult = await vm.saveSubscription();
+                      saveResult = await cubit.saveSubscription();
                     }
                     if (mounted) {
                       if (saveResult.isSuccess) {
@@ -124,7 +127,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
       ),
       body: SingleChildScrollView(
         child: Form(
-          key: vm.formKey,
+          key: _formKey,
           child: Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -140,8 +143,8 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                     labelText: S.of(context).subscriptionLink,
                     hintText: S.of(context).addSubscriptionLinkHint,
                   ),
-                  onSaved: (value) => vm.subscriptionLink = value!,
-                  validator: (value) => vm.validateLink(
+                  onSaved: (value) => cubit.updateLink(value!),
+                  validator: (value) => cubit.validateLink(
                     value,
                     S.of(context).pleaseEnterSubscriptionLink,
                     S.of(context).subscriptionLinkError,
@@ -156,7 +159,7 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                     labelText: S.of(context).subscriptionName,
                     hintText: S.of(context).optionalInput,
                   ),
-                  onSaved: (value) => vm.subscriptionName = value,
+                  onSaved: (value) => cubit.updateName(value),
                 ),
                 TextFormField(
                   // update interval
@@ -174,9 +177,9 @@ class _SubscriptionPageMobileState extends ConsumerState<SubscriptionPageMobile>
                     hintText: S.of(context).disabled,
                     suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null,
                   ),
-                  onSaved: (value) => vm.updateInterval = int.tryParse(value ?? '0'),
+                  onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
                   validator: (value) =>
-                      vm.validateInterval(value, S.of(context).updateIntervalError),
+                      cubit.validateInterval(value, S.of(context).updateIntervalError),
                 ),
                 ElevatedButton(
                   // from local file

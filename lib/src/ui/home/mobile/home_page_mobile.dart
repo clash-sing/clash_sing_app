@@ -11,7 +11,6 @@ import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 
@@ -21,14 +20,14 @@ import 'package:go_router/go_router.dart';
 /// 只有冷启动 App 才重置。属验证性临时代码。
 bool _windowsServicePromptShown = false;
 
-class HomePageMobile extends ConsumerStatefulWidget {
+class HomePageMobile extends StatefulWidget {
   const HomePageMobile({super.key});
 
   @override
-  ConsumerState<HomePageMobile> createState() => _HomePageMobileState();
+  State<HomePageMobile> createState() => _HomePageMobileState();
 }
 
-class _HomePageMobileState extends ConsumerState<HomePageMobile> {
+class _HomePageMobileState extends State<HomePageMobile> {
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
   @override

@@ -5,7 +5,6 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,15 +44,11 @@ void main() {
     final subscriptionItemCubit = SubscriptionItemCubit();
     addTearDown(subscriptionItemCubit.close);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
     final subsCubit = _FakeSubsCubit(ids);
     addTearDown(subsCubit.close);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MultiBlocProvider(
+      MultiBlocProvider(
           providers: [
             BlocProvider<VpnBloc>.value(value: vpnBloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -68,7 +63,6 @@ void main() {
             supportedLocales: S.supportedLocales,
           ),
         ),
-      ),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }

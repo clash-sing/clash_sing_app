@@ -11,7 +11,6 @@ import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,12 +35,6 @@ void main() {
     await service.stop();
   });
 
-  ProviderContainer buildContainer() {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    return container;
-  }
-
   Future<void> pumpPage(
     WidgetTester tester, {
     Future<Profile?> Function(Uri link, String? name)? importProfile,
@@ -59,9 +52,7 @@ void main() {
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
     return tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: buildContainer(),
-        child: MultiBlocProvider(
+      MultiBlocProvider(
           providers: [
             BlocProvider<VpnBloc>.value(value: vpnBloc),
             BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -75,7 +66,6 @@ void main() {
             supportedLocales: S.supportedLocales,
           ),
         ),
-      ),
     );
   }
 

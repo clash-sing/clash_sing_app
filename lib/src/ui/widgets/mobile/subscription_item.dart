@@ -8,22 +8,21 @@ import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class SubscriptionItem extends ConsumerStatefulWidget {
+class SubscriptionItem extends StatefulWidget {
   const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
   final bool isHomePage;
   final int profileId;
   final VoidCallback? onTap;
 
   @override
-  ConsumerState<SubscriptionItem> createState() => _SubscriptionItemState();
+  State<SubscriptionItem> createState() => _SubscriptionItemState();
 }
 
-class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
+class _SubscriptionItemState extends State<SubscriptionItem> {
   late SubscriptionItemEntry itemState;
 
   @override

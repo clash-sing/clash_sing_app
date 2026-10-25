@@ -7,16 +7,15 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TV 订阅页：卡片列表（当前订阅打勾）+ 操作菜单对话框 + Web 导入入口。
-class SubsPageTv extends ConsumerWidget {
+class SubsPageTv extends StatelessWidget {
   const SubsPageTv({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = context.watch<SubsCubit>().state;
     final currentId = context.select<ProfileCubit, int>(
       (cubit) => cubit.state.profileId,
@@ -63,17 +62,17 @@ class SubsPageTv extends ConsumerWidget {
 /// 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading 一律渲染
 /// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。菜单在占位态仍可
 /// 打开——数据损坏的订阅需要经「删除」恢复。
-class _SubCard extends ConsumerWidget {
+class _SubCard extends StatelessWidget {
   const _SubCard({super.key, required this.profileId, required this.isCurrent});
 
   final int profileId;
   final bool isCurrent;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return TvCard(
-      onActivate: () => _showActionMenu(context, ref),
+      onActivate: () => _showActionMenu(context),
       child: DecoratedBox(
         // 当前订阅叠加 primary 描边（TvCard 自身底色不感知选中态）
         decoration: isCurrent
@@ -152,7 +151,7 @@ class _SubCard extends ConsumerWidget {
   }
 
   /// 操作菜单对话框：设为当前 / 更新 / 删除，激活即执行并关闭
-  Future<void> _showActionMenu(BuildContext context, WidgetRef ref) async {
+  Future<void> _showActionMenu(BuildContext context) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(

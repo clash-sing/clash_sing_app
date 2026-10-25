@@ -6,17 +6,16 @@ import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class LogPageMobile extends ConsumerStatefulWidget {
+class LogPageMobile extends StatefulWidget {
   const LogPageMobile({super.key});
 
   @override
-  ConsumerState<LogPageMobile> createState() => _LogPageMobileState();
+  State<LogPageMobile> createState() => _LogPageMobileState();
 }
 
-class _LogPageMobileState extends ConsumerState<LogPageMobile> {
+class _LogPageMobileState extends State<LogPageMobile> {
   @override
   void initState() {
     super.initState();
