@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -19,4 +20,7 @@ void initDependencies() {
 
   // 应用设置中枢：主题与语言（原 ThemeNotifier / LocaleNotifier 合并）。
   sl.registerLazySingleton<SettingsCubit>(() => SettingsCubit());
+
+  // 订阅选择中枢：承接原 StateWrapperVM 的选中订阅职责。
+  sl.registerLazySingleton<ProfileCubit>(() => ProfileCubit());
 }
