@@ -8,7 +8,6 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,14 +15,14 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 与手机版（TabBar 横滑切组）不同，分组切换是纯 UI 态（[_selectedGroup]），
 /// 不调内核 setGroupExpand；AppBar 提供对当前组的测速与排序（自绘弹窗）。
-class ProxiesPageTv extends ConsumerStatefulWidget {
+class ProxiesPageTv extends StatefulWidget {
   const ProxiesPageTv({super.key});
 
   @override
-  ConsumerState<ProxiesPageTv> createState() => _ProxiesPageTvState();
+  State<ProxiesPageTv> createState() => _ProxiesPageTvState();
 }
 
-class _ProxiesPageTvState extends ConsumerState<ProxiesPageTv> {
+class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 当前选中组索引（纯 UI 态，不调内核 setGroupExpand）
   int _selectedGroup = 0;
 

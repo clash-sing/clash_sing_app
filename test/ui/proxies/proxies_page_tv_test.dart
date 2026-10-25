@@ -7,7 +7,6 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,15 +32,11 @@ void main() {
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
     addTearDown(profileCubit.close);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
 
     final proxiesCubit = _FakeProxiesCubit();
     addTearDown(proxiesCubit.close);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MultiBlocProvider(
+    await tester.pumpWidget(MultiBlocProvider(
         providers: [
           BlocProvider<VpnBloc>.value(value: vpnBloc),
           BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -52,8 +47,7 @@ void main() {
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
         ),
-      ),
-    ));
+      ));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(find.byKey(const ValueKey('tv-group-item-0')), findsOneWidget);

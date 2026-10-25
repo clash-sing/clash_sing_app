@@ -4,7 +4,6 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,8 +29,6 @@ void main() {
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
     addTearDown(profileCubit.close);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
 
     final router = GoRouter(
       initialLocation: '/',
@@ -48,9 +45,7 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MultiBlocProvider(
+    await tester.pumpWidget(MultiBlocProvider(
         providers: [
           BlocProvider<VpnBloc>.value(value: vpnBloc),
           BlocProvider<ProfileCubit>.value(value: profileCubit),
@@ -62,8 +57,7 @@ void main() {
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
         ),
-      ),
-    ));
+      ));
     await tester.pumpAndSettle();
     return router;
   }

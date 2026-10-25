@@ -15,19 +15,18 @@ import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class SettingsPageMobile extends ConsumerStatefulWidget {
+class SettingsPageMobile extends StatefulWidget {
   const SettingsPageMobile({super.key});
 
   @override
-  ConsumerState<SettingsPageMobile> createState() => _SettingsPageMobileState();
+  State<SettingsPageMobile> createState() => _SettingsPageMobileState();
 }
 
-class _SettingsPageMobileState extends ConsumerState<SettingsPageMobile> {
+class _SettingsPageMobileState extends State<SettingsPageMobile> {
   static const singBoxHomepage = "https://sing-box.sagernet.org";
   static const singBoxRepo = "https://github.com/SagerNet/sing-box";
   var singBoxVersion = "unknown";

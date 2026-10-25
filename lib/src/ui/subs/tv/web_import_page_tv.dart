@@ -10,7 +10,6 @@ import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +21,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// [service] 与 [importProfile] 为可选注入点，仅供测试替换
 /// （默认使用全局单例服务与真实 ProfileService 导入，生产行为不变）。
-class WebImportPageTv extends ConsumerStatefulWidget {
+class WebImportPageTv extends StatefulWidget {
   const WebImportPageTv({super.key, this.service, this.importProfile});
 
   /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
@@ -32,13 +31,13 @@ class WebImportPageTv extends ConsumerStatefulWidget {
   final Future<Profile?> Function(Uri link, String? name)? importProfile;
 
   @override
-  ConsumerState<WebImportPageTv> createState() => _WebImportPageTvState();
+  State<WebImportPageTv> createState() => _WebImportPageTvState();
 }
 
 /// 导入流程阶段
 enum _ImportPhase { idle, waiting, success, failed, timeout }
 
-class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
+class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 与 WebImportService.start 默认超时一致
   static const Duration _timeout = Duration(minutes: 5);
 

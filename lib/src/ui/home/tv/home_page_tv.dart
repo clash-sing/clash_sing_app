@@ -9,7 +9,6 @@ import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,16 +74,16 @@ class HomePageTv extends StatelessWidget {
 /// stopped → `startVpn()`、started → `stopVpn()`，过渡态（starting/stopping）
 /// 禁用（不可聚焦、不响应）；运行中绿色底，停止态半透明底；聚焦时外圈
 /// primary 描边 + 放大（视觉规范见 [TvStyle]）。
-class _PowerButton extends ConsumerStatefulWidget {
+class _PowerButton extends StatefulWidget {
   const _PowerButton({required this.state});
 
   final ProxyState state;
 
   @override
-  ConsumerState<_PowerButton> createState() => _PowerButtonState();
+  State<_PowerButton> createState() => _PowerButtonState();
 }
 
-class _PowerButtonState extends ConsumerState<_PowerButton> {
+class _PowerButtonState extends State<_PowerButton> {
   final FocusNode _node = FocusNode();
 
   @override

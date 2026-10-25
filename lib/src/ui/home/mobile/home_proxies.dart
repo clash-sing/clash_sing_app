@@ -10,17 +10,16 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class HomeProxies extends ConsumerStatefulWidget {
+class HomeProxies extends StatefulWidget {
   const HomeProxies({super.key});
 
   @override
-  ConsumerState<HomeProxies> createState() => _HomeProxiesState();
+  State<HomeProxies> createState() => _HomeProxiesState();
 }
 
-class _HomeProxiesState extends ConsumerState<HomeProxies> {
+class _HomeProxiesState extends State<HomeProxies> {
   late HomeProxiesState _homeProxiesState;
 
   @override

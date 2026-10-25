@@ -12,7 +12,7 @@ Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/
 # 获取依赖
 flutter pub get
 
-# 代码生成（修改了 freezed/riverpod_annotation 注解后必须执行）
+# 代码生成（修改了 freezed/json_serializable 注解后必须执行）
 # 注：新版 build_runner 默认删除冲突输出，旧参数 --delete-conflicting-outputs 已被移除，传入会警告并忽略
 dart run build_runner build
 
@@ -46,7 +46,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^2.1.1`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^3.0.1`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -54,7 +54,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**启用态**（联调 3.0.0 本地源码）。发版门禁顺序（缺一不可）：插件发布 3.0.0 到 pub.dev → App pubspec 依赖升 `^3.0.0` → 注释还原 `dependency_overrides` → `flutter pub get` → analyze/test 全绿。注意：只注释还原 override 而不把依赖升到 `^3.0.0` 会直接编译失败——App 代码已使用 gen 模型 API，pub.dev 旧版没有。
+> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（已依赖已发布的 `^3.0.1`）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
 
 ### 分支
 
@@ -90,7 +90,7 @@ dependency_overrides:
 
 ## Architecture
 
-MVVM + Riverpod 3.0，feature-based 目录结构：
+flutter_bloc（Cubit 为主）+ get_it，feature-based 目录结构：
 
 ```
 lib/
@@ -98,7 +98,8 @@ lib/
 ├── generated/             # i18n 生成代码（S 类）
 ├── l10n/                  # ARB 国际化文件（app_zh.arb 为模板，另有 en / zh_Hant）
 └── src/
-    ├── common/            # app_router（GoRouter）、sing_box_providers（内核 Stream providers）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、emoji_font_loader（Windows 彩色 emoji 字体）
+    ├── blocs/             # 状态中枢：每个 feature 一个 Cubit（vpn 为事件驱动 Bloc），见「状态管理」
+    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、emoji_font_loader（Windows 彩色 emoji 字体）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（freezed 数据模型）
     ├── desktop/           # 桌面端服务：TrayService（托盘）、AutoStartService（开机自启）、ExitProxyService（退出时按设置停代理）
@@ -106,11 +107,10 @@ lib/
     ├── theme/             # Material 3 主题（明暗模式）
     ├── tv/                # TV 形态检测 TvDetectService、局域网 Web 导入服务（见「Android TV 形态」）
     ├── ui/                # 页面，按 feature 分目录 + widgets/ 共享组件
-    ├── vm/                # 全局 ViewModel（主题/语言/代理组/内核状态包装/windows_service）
     └── utils/             # 工具（Clash→sing-box 配置合并、节点排序等）
 ```
 
-**UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。feature 自己的 ViewModel 就近放 `ui/<feature>/vm/`，跨 feature 的全局 VM 才进 `src/vm/`。
+**UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
 **入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ 桌面窗口（window_manager，关闭时按设置最小化到托盘或退出）→ TrayService → MMKV 初始化（Windows 下根目录在 ProfileStorage 的 mmkv 子目录）→ PubspecReader → `FlutterSingBox().init()` → `TvDetectService.init()` → `EmojiFontLoader.load()` → 同步「允许不安全连接」到 DioClient → runApp。其中 MMKV / TvDetect / EmojiFontLoader 三项都必须在 runApp **之前** await 完成（形态探测值与字体注册全程只初始化一次，晚于首帧就来不及）。
 
@@ -118,7 +118,7 @@ lib/
 
 TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切换 UI。四条链路拼起来才完整：
 
-- **形态探测**：`src/tv/tv_detect.dart` 的 `TvDetectService` 启动时经原生 channel（`isTv`）查询一次，结果全程不变；原生侧双重判定 `uiMode == TELEVISION || hasSystemFeature(leanback)`（部分盒子 uiMode 返回 NORMAL，只判一项会漏），非 Android 平台 channel 抛 `MissingPluginException` 兜底 false。Dart 侧消费方是 riverpod 的 `isTvProvider`。
+- **形态探测**：`src/tv/tv_detect.dart` 的 `TvDetectService` 启动时经原生 channel（`isTv`）查询一次，结果全程不变；原生侧双重判定 `uiMode == TELEVISION || hasSystemFeature(leanback)`（部分盒子 uiMode 返回 NORMAL，只判一项会漏），非 Android 平台 channel 抛 `MissingPluginException` 兜底 false。Dart 侧消费方直接读取 `TvDetectService.instance.isTv`（启动时一次性探测，无状态）。
 - **形态分发**：`ui/widgets/responsive_layout.dart` 的 `ResponsiveLayout` 接收 `mobileUI` / `desktopUI` / `tvUI` 三份实现，**先判 TV 再判宽度断点**——TV 屏宽必然命中 desktop 断点，顺序反了就永远进不去 TV 分支。未传 `tvUI` 的 feature 自动回退原分支，因此 TV 改造可按 feature 渐进交付（当前已有 `tv/` 实现的 feature：home / log / main / proxies / settings / subs）。
 - **焦点**：`ui/widgets/tv/` 下 `TvCard` / `TvStyle` / `TvFocusScope`（首焦管理 + 焦点意外丢失后按方向键恢复到首个可聚焦项）。TV 无触摸屏，一切交互走 D-pad，改 TV 页面不能只验触控。
 - **Web 导入**：TV 上敲订阅链接不现实，`src/tv/web_import_service.dart` 在导入流程期间起一个局域网 HTTP 服务（随机端口、一次性提交、默认 5 分钟超时自动关停，仅导入期间存活），手机浏览器打开 `http://<TV的IP>:<端口>` 粘贴链接推送给 TV。页面在 `ui/subs/tv/web_import_page_tv.dart`。
@@ -127,13 +127,13 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 ## Key Patterns
 
-- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。**迁移进行中**：内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error），启停等命令经 Bloc 事件入口；`sing_box_providers.dart` 的 Stream providers 仍供未迁移页面使用，后续按迁移设计逐步移除。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
+- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error），启停等命令经 Bloc 事件入口；其余状态由各 feature 的 Cubit 派生（`GroupCubit`/`SubscriptionItemCubit` 等）。原 `sing_box_providers.dart` 已删除。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 CLAUDE.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
 - **服务单例 + 测试注入**：跨平台服务（`TvDetectService` / `WebImportService` / `ExitProxyService` / `AutoStartService` / `TrayService`）统一采用「静态 `instance` 单例 + 另开一条供测试构造隔离实例的入口」的写法：无状态依赖的用工厂命名构造（`TvDetectService.fresh()` / `WebImportService.forTest()`），有平台依赖的用构造函数注入可替换项（`ExitProxyService(isWindows:, keepProxyOnExit:, applier:)`，`AutoStartService` 同思路注入注册表读写接口）。新增此类服务时沿用该模式，单测才不必碰真实平台 API。
 - **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
 - **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
 - **持久化**：全部使用 MMKV，不使用 SharedPreferences。封装在 `src/storage/`（`SettingsStorage` / `AppendRuleStorage`）。
-- **状态管理**：**迁移进行中**——内核层已使用 `flutter_bloc` + `get_it`（`src/blocs/`、`src/injection.dart`）；其余状态仍为 Riverpod 3.0 + `riverpod_generator`（`@riverpod` 注解、`.g.dart` 生成）。迁移顺序与对齐约定见 `docs/superpowers/specs/2026-10-18-riverpod-to-bloc-migration-design.md`。
+- **状态管理**：**已统一为 `flutter_bloc` + `get_it`**：状态类放 `lib/src/blocs/<feature>/`（`XxxCubit` + `XxxState`，手写 Equatable/copyWith），依赖经 `sl<T>()` 注入（`src/injection.dart`），根级 `MultiBlocProvider` 在 `main.dart` 挂载；UI 用 `context.watch/select/read` 与 `BlocBuilder` 消费。新增状态先建 Cubit，不要再引入其它状态管理库。迁移设计见 `docs/superpowers/specs/2026-10-25-riverpod-to-bloc-migration-design.md`。
 - **路由**：GoRouter，底部导航使用 `StatefulShellRoute.indexedStack` 保持各 tab 状态。独立页面（subscription 编辑、全局设置等）作为顶层路由。
 - **数据模型**：`freezed` + `json_serializable`，修改模型后需要重新 `build_runner`。
 - **国际化**：模板文件为 `lib/l10n/app_zh.arb`，输出类名为 `S`（`lib/generated/`），支持 en/zh/zh-Hant，`nullable-getter: false`（`S.of(context)` 返回非空）。
@@ -142,7 +142,7 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 项目大量使用代码生成，以下文件由工具自动生成，**不要手动编辑**：
 
-- `*.g.dart` — Riverpod provider / json_serializable 生成文件
+- `*.g.dart` — json_serializable 生成文件
 - `*.freezed.dart` — freezed 数据类生成文件
 - `lib/generated/` — 国际化生成文件
 

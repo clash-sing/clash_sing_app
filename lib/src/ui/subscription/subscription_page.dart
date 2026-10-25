@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/responsive_layout.dart';
@@ -9,9 +11,13 @@ class SubscriptionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsiveLayout(
-      mobileUI: SubscriptionPageMobile(profileId: profileId,),
-      desktopUI: null,
+    // 页面级 Cubit：进入页面创建、退出时自动 close
+    return BlocProvider(
+      create: (_) => AddSubscriptionCubit(),
+      child: ResponsiveLayout(
+        mobileUI: SubscriptionPageMobile(profileId: profileId),
+        desktopUI: null,
+      ),
     );
   }
 }

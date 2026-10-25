@@ -5,21 +5,20 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（自动滚底，
 /// 焦点不进列表——日志条目为纯 Text 不可聚焦）。过滤用 AlertDialog
 /// （showMenu 在 D-pad 下焦点体验不稳）。
-class LogPageTv extends ConsumerStatefulWidget {
+class LogPageTv extends StatefulWidget {
   const LogPageTv({super.key});
 
   @override
-  ConsumerState<LogPageTv> createState() => _LogPageTvState();
+  State<LogPageTv> createState() => _LogPageTvState();
 }
 
-class _LogPageTvState extends ConsumerState<LogPageTv> {
+class _LogPageTvState extends State<LogPageTv> {
   final ScrollController _controller = ScrollController();
 
   /// 上次 build 时的日志条数：仅日志增长才跳底，避免 toggle/过滤等
