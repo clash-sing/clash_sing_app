@@ -47,7 +47,7 @@ class HomeConnect extends ConsumerWidget {
                       Clip.antiAlias, // ⭐ 关键：让波纹不超出 Material/Card 的圆角边界
                   child: InkWell(
                     onTap: () async {
-                      await ref.read(notificationPermissionProvider)(context);
+                      await notificationPermissionChecker(context);
                       if (!context.mounted) return;
                       context.read<VpnBloc>().add(const VpnStartRequested());
                     },
