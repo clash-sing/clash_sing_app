@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -35,4 +36,7 @@ void initDependencies() {
 
   // 代理组派生状态：订阅 VpnBloc / ProfileCubit / SubscriptionItemCubit。
   sl.registerLazySingleton<GroupCubit>(() => GroupCubit());
+
+  // 首页代理组派生状态。
+  sl.registerLazySingleton<HomeProxiesCubit>(() => HomeProxiesCubit());
 }

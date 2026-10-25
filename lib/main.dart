@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -87,6 +88,7 @@ void main() async {
           BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
           BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
           BlocProvider(create: (_) => sl<GroupCubit>()),
+          BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
         ],
         child: const MyApp(),
       ),
