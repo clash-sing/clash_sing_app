@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -85,11 +85,28 @@ class _SubCard extends ConsumerWidget {
         child: Row(
           children: [
             Expanded(
-              child: ref.watch(subscriptionItemVMProvider(profileId)).when(
-                    data: (data) => _buildContent(context, data),
-                    loading: () => const _Placeholder(),
-                    error: (e, st) => const _Placeholder(),
-                  ),
+              child: Builder(
+                builder: (context) {
+                  final entry = context
+                      .select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+                        (cubit) => cubit.state.items[profileId],
+                      );
+                  if (entry == null ||
+                      entry.isLoading ||
+                      entry.profile == null) {
+                    // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        context
+                            .read<SubscriptionItemCubit>()
+                            .ensureLoaded(profileId);
+                      }
+                    });
+                    return const _Placeholder();
+                  }
+                  return _buildContent(context, entry);
+                },
+              ),
             ),
             if (isCurrent)
               Padding(
@@ -109,12 +126,12 @@ class _SubCard extends ConsumerWidget {
 
   /// data 态中部内容：订阅名 + 用量行（usedData/totalData 均为 null 时省略，
   /// 即手机端未上报用量的订阅）
-  Widget _buildContent(BuildContext context, SubscriptionItemState data) {
+  Widget _buildContent(BuildContext context, SubscriptionItemEntry data) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          data.profile.name,
+          data.profile!.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleLarge,
@@ -160,7 +177,7 @@ class _SubCard extends ConsumerWidget {
                 onActivate: () {
                   Navigator.of(dialogContext).pop();
                   // 内部自捕获异常并 SnackBar 提示，此处无需 await
-                  ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();
+                  context.read<SubscriptionItemCubit>().sync(profileId);
                 },
               ),
             ),

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
@@ -83,6 +84,7 @@ void main() async {
           BlocProvider(create: (_) => sl<SettingsCubit>()),
           BlocProvider(create: (_) => sl<ProfileCubit>()),
           BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
+          BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
         ],
         child: const MyApp(),
       ),

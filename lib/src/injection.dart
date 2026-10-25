@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
@@ -27,4 +28,7 @@ void initDependencies() {
 
   // 全局设置中枢：User-Agent / 测试 URL / 代理模式 / mixed 端口。
   sl.registerLazySingleton<GlobalSettingsCubit>(() => GlobalSettingsCubit());
+
+  // 订阅条目缓存：替代原 family provider，跨页共享 Profile + SingBox。
+  sl.registerLazySingleton<SubscriptionItemCubit>(() => SubscriptionItemCubit());
 }

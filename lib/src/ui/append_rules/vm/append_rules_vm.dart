@@ -1,9 +1,9 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -42,13 +42,18 @@ class AppendRulesVm extends _$AppendRulesVm {
         ref.watch(selectedProfileIdProvider).value ??
         sl<ProfileCubit>().state.profileId;
     if (profileId > 0) {
-      final subscriptionItemState = ref.watch(subscriptionItemVMProvider(profileId)).value;
-      if (subscriptionItemState == null) {
+      final subscriptionEntry =
+          ref.watch(subscriptionItemsProvider).value?[profileId] ??
+          sl<SubscriptionItemCubit>().state.entryOf(profileId);
+      // 缓存未命中时触发加载（加载完成后经桥接 provider 触发重算）
+      sl<SubscriptionItemCubit>().ensureLoaded(profileId);
+      final singBox = subscriptionEntry?.singBox;
+      if (singBox == null) {
         rules.clear();
       } else {
         rules.addAll(
           // 生成的 route.rules 为可空列表，缺省视为无规则
-          subscriptionItemState.singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
+          singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
         );
       }
     } else {

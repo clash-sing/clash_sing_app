@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -41,17 +41,20 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
     if (profileId <= 0) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }
-    final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(profileId))
-        .value;
-    if (subscriptionItemState == null) {
+    final subscriptionEntry =
+        ref.watch(subscriptionItemsProvider).value?[profileId] ??
+        sl<SubscriptionItemCubit>().state.entryOf(profileId);
+    // 缓存未命中时触发加载（加载完成后经桥接 provider 触发重算）
+    sl<SubscriptionItemCubit>().ensureLoaded(profileId);
+    final singBox = subscriptionEntry?.singBox;
+    if (singBox == null) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }
 
-    final allGroupItems = _buildGroupItems(subscriptionItemState.singBox);
+    final allGroupItems = _buildGroupItems(singBox);
 
     final List<ClientGroup> allGroups = [];
-    for (final outboundGroup in subscriptionItemState.singBox.groups) {
+    for (final outboundGroup in singBox.groups) {
       // outbounds 字段只存在于 selector/urltest 判别子类上，经扩展统一收窄访问
       final itmes = outboundGroup.groupOutbounds
           ?.map((tag) => allGroupItems.firstWhere((item) => item.tag == tag))
@@ -86,7 +89,7 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
     }
 
     return ProxiesPageState(
-      singBox: subscriptionItemState.singBox,
+      singBox: singBox,
       groups: allGroups,
       groupItems: allGroupItems.toSet(),
     );

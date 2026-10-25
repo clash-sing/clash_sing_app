@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
@@ -51,10 +51,13 @@ class HomeProxiesVM extends _$HomeProxiesVM {
     if (proxyState is! ProxyStarted || profileId <= 0) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
-    final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(profileId))
-        .value;
-    if (subscriptionItemState == null) {
+    final subscriptionEntry =
+        ref.watch(subscriptionItemsProvider).value?[profileId] ??
+        sl<SubscriptionItemCubit>().state.entryOf(profileId);
+    // 缓存未命中时触发加载（加载完成后经桥接 provider 触发重算）
+    sl<SubscriptionItemCubit>().ensureLoaded(profileId);
+    final singBox = subscriptionEntry?.singBox;
+    if (singBox == null) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
 
@@ -63,11 +66,11 @@ class HomeProxiesVM extends _$HomeProxiesVM {
     final List<Outbound> outboundGroups = [];
     final List<Outbound> allOutbounds = [];
     for (var group in groupState.groups) {
-      // final outboundGroup = subscriptionItemState.singBox.outbounds.firstWhere(
+      // final outboundGroup = singBox.outbounds.firstWhere(
       //   (outbound) => outbound.tag == group.tag,
       // );
       if (group.selected.isNotEmpty) {
-        final selectedOutbound = subscriptionItemState.singBox.outbounds.firstWhere(
+        final selectedOutbound = singBox.outbounds.firstWhere(
           (outbound) => outbound.tag == group.selected,
         );
         // outbounds 字段只存在于 selector/urltest 判别子类上，经扩展统一收窄访问
@@ -97,14 +100,14 @@ class HomeProxiesVM extends _$HomeProxiesVM {
             (clashMode.currentMode == ClashMode.rule ||
                 clashMode.currentMode == ClashMode.global)) {
           allOutbounds.addAll(
-            subscriptionItemState.singBox.outbounds.where(
+            singBox.outbounds.where(
                   (outbound) =>
                       outbound.type != OutboundType.direct &&
-                      outbound.tag != subscriptionItemState.singBox.defaultGroup,
+                      outbound.tag != singBox.defaultGroup,
                 ),
           );
           return HomeProxiesState(
-            defaultGroup: subscriptionItemState.singBox.defaultGroup,
+            defaultGroup: singBox.defaultGroup,
             selectedGroupItem: selectedGroupItem,
             outboundGroups: outboundGroups,
             allOutbounds: allOutbounds,

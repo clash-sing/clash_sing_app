@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -184,38 +184,43 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
 
 /// 当前订阅摘要：订阅名 + 已用/总量。
 ///
-/// provider 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading
-/// 一律渲染占位 '--'，不得让错误冒泡（TV 首页始终可用）。
-class _SubSummary extends ConsumerWidget {
+/// 数据来自 SubscriptionItemCubit 缓存；未加载/加载中/错误一律渲染占位 '--'，
+/// 不得让错误冒泡（TV 首页始终可用）。
+class _SubSummary extends StatelessWidget {
   const _SubSummary({required this.profileId});
 
   final int profileId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ref
-        .watch(subscriptionItemVMProvider(profileId))
-        .when(
-          data: (data) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                data.profile.name,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${data.usedData == null ? '--' : BytesFormat.format(data.usedData!)}'
-                ' / '
-                '${data.totalData == null ? '--' : BytesFormat.format(data.totalData!)}',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+      (cubit) => cubit.state.items[profileId],
+    );
+    if (entry == null || entry.isLoading || entry.profile == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
+        }
+      });
+      return const Text('--');
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          entry.profile!.name,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${entry.usedData == null ? '--' : BytesFormat.format(entry.usedData!)}'
+          ' / '
+          '${entry.totalData == null ? '--' : BytesFormat.format(entry.totalData!)}',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          error: (e, st) => const Text('--'),
-          loading: () => const Text('--'),
-        );
+        ),
+      ],
+    );
   }
 }

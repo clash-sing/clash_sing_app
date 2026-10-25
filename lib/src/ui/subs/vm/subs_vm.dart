@@ -1,6 +1,6 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -36,7 +36,7 @@ class SubsVM extends _$SubsVM {
 
   void syncAll() {
     for (var profileId in state.profileIds) {
-      ref.read(subscriptionItemVMProvider(profileId).notifier).syncSubscription();
+      sl<SubscriptionItemCubit>().sync(profileId);
     }
   }
 
