@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
@@ -34,7 +35,9 @@ class ProxiesPageState {
 class ProxiesPageViewModel extends _$ProxiesPageViewModel {
   @override
   ProxiesPageState build() {
-    final profileId = sl<ProfileCubit>().state.profileId;
+    final profileId =
+        ref.watch(selectedProfileIdProvider).value ??
+        sl<ProfileCubit>().state.profileId;
     if (profileId <= 0) {
       return ProxiesPageState(singBox: null, groups: [], groupItems: const {});
     }

@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
@@ -43,9 +44,12 @@ class HomeProxiesState {
 class HomeProxiesVM extends _$HomeProxiesVM {
   @override
   HomeProxiesState build() {
-    final vpnState = sl<VpnBloc>().state;
-    final profileId = sl<ProfileCubit>().state.profileId;
-    if (vpnState.proxyState is! ProxyStarted || profileId <= 0) {
+    final proxyState =
+        ref.watch(vpnProxyStateProvider).value ?? sl<VpnBloc>().state.proxyState;
+    final profileId =
+        ref.watch(selectedProfileIdProvider).value ??
+        sl<ProfileCubit>().state.profileId;
+    if (proxyState is! ProxyStarted || profileId <= 0) {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
     final subscriptionItemState = ref

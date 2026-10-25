@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/data/models/append_rule.dart';
@@ -37,7 +38,9 @@ class AppendRulesVm extends _$AppendRulesVm {
   @override
   AppendRulesState build() {
     final List<Rule> rules = [];
-    final profileId = sl<ProfileCubit>().state.profileId;
+    final profileId =
+        ref.watch(selectedProfileIdProvider).value ??
+        sl<ProfileCubit>().state.profileId;
     if (profileId > 0) {
       final subscriptionItemState = ref.watch(subscriptionItemVMProvider(profileId)).value;
       if (subscriptionItemState == null) {
