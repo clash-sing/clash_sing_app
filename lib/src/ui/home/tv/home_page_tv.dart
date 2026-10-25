@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
@@ -6,7 +7,6 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,13 +18,20 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 与手机版一致：启动前先请求通知权限（best-effort，被拒不阻断启动）。
 /// VPN 授权对话框由系统在 startVpn 时弹出，D-pad 确认。
-class HomePageTv extends ConsumerWidget {
+class HomePageTv extends StatelessWidget {
   const HomePageTv({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (!stateWrapper.hasProfile) {
+  Widget build(BuildContext context) {
+    // select 精确订阅：仅 proxyState / profileId 变化重建，clientStatus 高频
+    // 更新不触发本页重建（TV 焦点对重建敏感）。
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
+    final profileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    if (profileId <= 0) {
       // 无订阅：引导卡片，OK 键跳转订阅页
       return Center(
         child: TvCard(
@@ -41,14 +48,14 @@ class HomePageTv extends ConsumerWidget {
           children: [
             // 状态文案（ProxyState 密封类，switch 模式匹配穷尽四态）
             Text(
-              _stateText(context, stateWrapper.state),
+              _stateText(context, proxyState),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 32),
             // 大开关：直径 200 的圆形按钮（复用 TvCard 的聚焦交互语义，自绘圆形）
-            _PowerButton(state: stateWrapper.state),
+            _PowerButton(state: proxyState),
             const SizedBox(height: 32),
-            _SubSummary(profileId: stateWrapper.profileId),
+            _SubSummary(profileId: profileId),
           ],
         ),
       ),

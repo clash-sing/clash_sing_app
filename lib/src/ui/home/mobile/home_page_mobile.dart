@@ -1,4 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/vm/windows_service_vm.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
@@ -6,8 +8,8 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -31,7 +33,12 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    final profileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
 
     // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
     // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
@@ -77,11 +84,11 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   ),
                 ),
                 SizedBox(height: 16.0),
-                if (!stateWrapper.hasProfile) ...[
+                if (profileId <= 0) ...[
                   _buildEmptyView(),
                 ] else ...[
-                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId),
-                  if (stateWrapper.state == ProxyState.started) ...[
+                  SubscriptionItem(isHomePage: true, profileId: profileId),
+                  if (proxyState is ProxyStarted) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),
                     SizedBox(height: 16.0),

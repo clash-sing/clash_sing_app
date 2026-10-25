@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -22,8 +22,9 @@ void main() {
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
   Future<void> pumpHome(
-    WidgetTester tester,
-    StateWrapper state, {
+    WidgetTester tester, {
+    required ProxyState proxyState,
+    int profileId = 1,
     Future<bool> Function(BuildContext)? permissionChecker,
     FlutterSingBox? singBox,
   }) async {
@@ -34,9 +35,15 @@ void main() {
     addTearDown(resetTvMode);
     await setTvMode(true);
 
-    final bloc = VpnBloc(singBox: singBox ?? _NoopSingBox());
+    final bloc = _StatefulFakeVpnBloc(
+      VpnState(proxyState: proxyState),
+      singBox: singBox ?? _NoopSingBox(),
+    );
     bloc.add(const VpnInitRequested());
     addTearDown(bloc.close);
+
+    final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: profileId);
+    addTearDown(profileCubit.close);
 
     final originalChecker = notificationPermissionChecker;
     if (permissionChecker != null) {
@@ -44,18 +51,17 @@ void main() {
     }
     addTearDown(() => notificationPermissionChecker = originalChecker);
 
-    final container = ProviderContainer(
-      overrides: [
-        stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
-      ],
-    );
+    final container = ProviderContainer();
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: BlocProvider.value(
-          value: bloc,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: bloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+          ],
           child: MaterialApp(
             home: const HomePage(),
             localizationsDelegates: S.localizationsDelegates,
@@ -68,10 +74,7 @@ void main() {
   }
 
   testWidgets('未启动状态显示「点击连接」大开关', (tester) async {
-    await pumpHome(
-      tester,
-      StateWrapper(state: const ProxyStopped(), profileId: 1),
-    );
+    await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     // 测试环境默认英文 locale，文案断言与 en arb 一致
@@ -81,10 +84,7 @@ void main() {
   });
 
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
-    await pumpHome(
-      tester,
-      StateWrapper(state: const ProxyStarted(), profileId: 1),
-    );
+    await pumpHome(tester, proxyState: const ProxyStarted());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
     final calls = <String>[];
     await pumpHome(
       tester,
-      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      proxyState: const ProxyStopped(),
       permissionChecker: (context) async {
         calls.add('check');
         return true;
@@ -114,7 +114,7 @@ void main() {
     final calls = <String>[];
     await pumpHome(
       tester,
-      StateWrapper(state: const ProxyStopped(), profileId: 1),
+      proxyState: const ProxyStopped(),
       permissionChecker: (context) async {
         calls.add('check');
         return false;
@@ -159,12 +159,14 @@ class _RecordingSingBox extends _NoopSingBox {
   Future<void> stopVpn() async => calls.add('stopVpn');
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.initial);
+/// 固定状态、真实处理命令事件的 VpnBloc 替身：UI 读到的永远是 [_state]，
+/// 命令仍走真实处理链（因此 startVpn 调用可以被 _RecordingSingBox 记录）。
+class _StatefulFakeVpnBloc extends VpnBloc {
+  _StatefulFakeVpnBloc(this._state, {FlutterSingBox? singBox})
+    : super(singBox: singBox ?? _NoopSingBox());
 
-  final StateWrapper initial;
+  final VpnState _state;
 
   @override
-  StateWrapper build() => initial;
+  VpnState get state => _state;
 }
