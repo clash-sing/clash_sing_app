@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -5,7 +6,6 @@ import 'package:clash_sing_app/src/common/bloc_bridge_providers.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
-import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -61,7 +61,8 @@ class HomeProxiesVM extends _$HomeProxiesVM {
       return HomeProxiesState(outboundGroups: [], allOutbounds: []);
     }
 
-    final groupState = ref.watch(groupVMProvider);
+    final groupState =
+        ref.watch(groupStateProvider).value ?? sl<GroupCubit>().state;
     ClientGroupItem? selectedGroupItem;
     final List<Outbound> outboundGroups = [];
     final List<Outbound> allOutbounds = [];
@@ -139,7 +140,7 @@ class HomeProxiesVM extends _$HomeProxiesVM {
 
   void changeOutbound(String outboundTag) {
     if (state.defaultGroup != null) {
-      ref.read(groupVMProvider.notifier).selectOutbound(state.defaultGroup!, outboundTag);
+      sl<GroupCubit>().selectOutbound(state.defaultGroup!, outboundTag);
     }
   }
 }

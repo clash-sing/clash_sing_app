@@ -1,12 +1,13 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/home/vm/home_proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
-import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,7 +118,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           onPressed: selectedGroupTag?.isNotEmpty != true
               ? null
               : () {
-                  ref.read(groupVMProvider.notifier).testGroup(groupTag: selectedGroupTag);
+                  context.read<GroupCubit>().testGroup(groupTag: selectedGroupTag);
                 },
         ),
       ),
@@ -139,7 +140,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 onPressed: selectedGroupTag?.isNotEmpty != true
                     ? null
                     : () {
-                        ref.read(groupVMProvider.notifier).testGroup();
+                        context.read<GroupCubit>().testGroup();
                       },
               ),
             ],

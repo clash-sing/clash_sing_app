@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -6,7 +7,6 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
-import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -70,7 +70,8 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
       allGroups.add(group);
     }
 
-    final groupState = ref.watch(groupVMProvider);
+    final groupState =
+        ref.watch(groupStateProvider).value ?? sl<GroupCubit>().state;
     for (final group in groupState.groups) {
       final targetGroup = allGroups.firstWhereOrNull((g) => g.tag == group.tag);
       if (targetGroup != null) {
@@ -127,7 +128,7 @@ class ProxiesPageViewModel extends _$ProxiesPageViewModel {
     if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
       final tag = groupTag ?? state.singBox?.defaultGroup;
       if (tag?.isNotEmpty == true) {
-        ref.read(groupVMProvider.notifier).testGroup(groupTag: tag);
+        sl<GroupCubit>().testGroup(groupTag: tag);
       }
     } else {
       SnackBarUtil.show('请先启动代理服务');

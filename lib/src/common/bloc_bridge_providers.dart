@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -48,3 +49,10 @@ final subscriptionItemsProvider =
       yield cubit.state.items;
       yield* cubit.stream.map((s) => s.items).distinct();
     });
+
+/// 代理组派生状态（替代原 `groupVMProvider`）。
+final groupStateProvider = StreamProvider<GroupState>((ref) async* {
+  final cubit = sl<GroupCubit>();
+  yield cubit.state;
+  yield* cubit.stream;
+});
