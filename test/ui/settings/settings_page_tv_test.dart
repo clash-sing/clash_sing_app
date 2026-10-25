@@ -2,7 +2,6 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/vm/locale_notifier.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
@@ -13,6 +12,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// SettingsPage 的 TV 分支测试：
 /// 1. TV 形态渲染精简设置项（主题/日志等），且不含分应用代理/全局设置入口；
@@ -35,6 +36,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     // getSingBoxVersion 走 method channel,测试环境 mock 返回固定版本号
     const channel = MethodChannel('flutter_sing_box_method');
@@ -51,7 +54,6 @@ void main() {
 
     // theme/locale 的真实 notifier 会写 MMKV,override 为只读初值(测试只渲染不触发写入)
     final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
       themeProvider.overrideWithValue(ThemeMode.system),
       localeProvider.overrideWithValue(null),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),

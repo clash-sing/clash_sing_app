@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// MainPageTv 测试：覆盖 ResponsiveLayout 的 tvUI 分支接线、
 /// rail 四入口与 shell branch 的映射（appendRules 无入口）、
@@ -19,9 +20,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
     ]);
     addTearDown(container.dispose);

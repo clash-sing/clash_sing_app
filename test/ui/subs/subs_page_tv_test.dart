@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
@@ -7,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// SubsPage 的 TV 分支测试：
 /// 1. 空订阅列表末尾固定渲染 Web 导入入口（`tv-web-import-entry`）；
@@ -26,9 +27,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(currentProfileId)),
       subsVMProvider.overrideWith(() => _FakeSubsVM(ids)),
     ]);

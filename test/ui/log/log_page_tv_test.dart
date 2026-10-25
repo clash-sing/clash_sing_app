@@ -1,7 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
@@ -9,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// LogPage 的 TV 分支测试：
 /// 1. 运行中渲染日志列表与清空/过滤按钮，postFrame 自动启动监听；
@@ -42,9 +43,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
       stateWrapperVMProvider.overrideWith(
         () => _FakeStateWrapperVM(proxyState),
       ),
