@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -43,6 +44,13 @@ class _FakeProfileCubit extends ProfileCubit {
 }
 
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
+  _FakeSubscriptionItemCubit([this._state]);
+
+  final SubscriptionItemsState? _state;
+
+  @override
+  SubscriptionItemsState get state => _state ?? super.state;
+
   @override
   Future<void> ensureLoaded(int profileId) async {}
 }
@@ -97,4 +105,51 @@ void main() {
 
     expect(vpn.events.single, isA<VpnGroupExpandChanged>());
   });
+
+  test('从订阅配置派生组与节点集合', () {
+    final items = SubscriptionItemsState(
+      items: {
+        1: SubscriptionItemEntry(
+          singBox: _fixtureSingBox(),
+          syncStatus: SyncStatus.success,
+        ),
+      },
+    );
+    final cubit = ProxiesCubit(
+      vpnBloc: _FakeVpnBloc(),
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(items),
+      groupCubit: _FakeGroupCubit(),
+    );
+    addTearDown(cubit.close);
+
+    expect(cubit.state.groups, hasLength(1));
+    expect(cubit.state.groups.single.tag, 'proxy');
+    expect(
+      cubit.state.groupItems.map((i) => i.tag),
+      containsAll(['proxy', 'node-a', 'node-b']),
+    );
+  });
 }
+
+/// 最小 sing-box 配置：一个 selector 组 + 两个节点
+SingBox _fixtureSingBox() => SingBox.fromJson(
+  jsonDecode('''
+  {
+    "dns": {},
+    "inbounds": [],
+    "route": {},
+    "outbounds": [
+      {
+        "type": "selector",
+        "tag": "proxy",
+        "outbounds": ["node-a", "node-b"],
+        "default": "node-a"
+      },
+      {"type": "socks", "tag": "node-a", "server": "127.0.0.1", "server_port": 1},
+      {"type": "socks", "tag": "node-b", "server": "127.0.0.1", "server_port": 2}
+    ]
+  }
+  ''',
+  ) as Map<String, dynamic>,
+);
