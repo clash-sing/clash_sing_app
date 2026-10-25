@@ -1,5 +1,7 @@
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_flutter_sing_box.dart';
@@ -95,6 +97,40 @@ void main() {
     expect(bloc.state.error, isA<StateError>());
   });
 
+  test('已有状态后命令失败仍通知监听者', () async {
+    final bloc = await createInitializedBloc();
+    // 先产生一次 emit，使 bloc 的 _emitted 为 true（之后的相等状态会被去重）
+    fake.proxyStateController.add(const ProxyStarted());
+    await pumpEventQueue();
+
+    final errors = <Object?>[];
+    final sub = bloc.stream.listen((s) => errors.add(s.error));
+    addTearDown(sub.cancel);
+
+    fake.throwOnStop = true;
+    bloc.add(const VpnStopRequested());
+    await pumpEventQueue();
+
+    expect(errors, contains(isA<StateError>()));
+  });
+
+  test('慢命令不阻塞后续命令（保持旧 fire-and-forget 语义）', () async {
+    final blocking = _BlockingStopSingBox();
+    final bloc = VpnBloc(singBox: blocking);
+    addTearDown(bloc.close);
+    bloc.add(const VpnInitRequested());
+    await pumpEventQueue();
+
+    bloc.add(const VpnStopRequested()); // stopVpn 挂起不返回
+    bloc.add(const VpnStartRequested());
+    await pumpEventQueue();
+
+    // 旧的 riverpod 实现由 UI fire-and-forget 调用，慢命令不会挡住后续命令
+    expect(blocking.calls, contains('startVpn'));
+    blocking.stopCompleter.complete();
+    await pumpEventQueue();
+  });
+
   test('未初始化时命令不调用内核并写入错误', () async {
     final bloc = VpnBloc(singBox: fake);
     addTearDown(bloc.close);
@@ -129,8 +165,7 @@ void main() {
   });
 }
 
-ClientClashMode _clashMode(String currentMode) =>
-    ClientClashMode(modes: const ['rule', 'global'], currentMode: currentMode);
+ClientClashMode _clashMode(String currentMode) =>    ClientClashMode(modes: const ['rule', 'global'], currentMode: currentMode);
 
 ClientGroup _group(String tag) => ClientGroup(
   tag: tag,
@@ -151,3 +186,14 @@ ClientStatus _clientStatus({int uplink = 0, int downlink = 0}) => ClientStatus(
   uplinkTotal: 0,
   downlinkTotal: 0,
 );
+
+/// stopVpn 挂起不返回的插件替身，用于验证命令不阻塞事件队列。
+class _BlockingStopSingBox extends FakeFlutterSingBox {
+  final stopCompleter = Completer<void>();
+
+  @override
+  Future<void> stopVpn() async {
+    calls.add('stopVpn');
+    await stopCompleter.future;
+  }
+}

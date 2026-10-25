@@ -18,10 +18,19 @@ final class VpnState extends Equatable {
     this.error,
   });
 
-  /// error 刻意不进 props：它是给 VpnErrorListener 的一次性展示字段，
-  /// 错误的出现/清除不应让 BlocBuilder 误判状态变化而重建。
+  /// error 参与 props：bloc 会丢弃与当前状态相等的新状态
+  /// （bloc 9.x `if (state == _state && _emitted) return;`）。若 error 不参与
+  /// 相等性，命令失败时「仅 error 变化」的状态更新会被静默丢弃，
+  /// VpnErrorListener 收不到任何提示。页面侧已用 select/buildWhen 收窄，
+  /// error 变化带来的偶发重建可忽略。
   @override
-  List<Object?> get props => [proxyState, clashMode, groups, clientStatus];
+  List<Object?> get props => [
+    proxyState,
+    clashMode,
+    groups,
+    clientStatus,
+    error,
+  ];
 
   /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
   /// 不传（含仅更新其它字段的 copyWith）即清除为 null。清空保证了
