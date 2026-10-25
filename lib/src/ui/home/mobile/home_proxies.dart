@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
-import 'package:clash_sing_app/src/ui/home/vm/home_proxies_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
@@ -25,7 +25,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
 
   @override
   Widget build(BuildContext context) {
-    _homeProxiesState = ref.watch(homeProxiesVMProvider);
+    _homeProxiesState = context.watch<HomeProxiesCubit>().state;
     if (_homeProxiesState.selectedGroupItem == null && _homeProxiesState.outboundGroups.isEmpty) {
       return SizedBox.shrink();
     }
@@ -69,7 +69,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
   }
 
   Widget _buildMiddleView(BuildContext context) {
-    String? selectedGroupTag = ref.read(homeProxiesVMProvider.notifier).getSelectedGroup();
+    String? selectedGroupTag = context.read<HomeProxiesCubit>().getSelectedGroup();
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
@@ -126,7 +126,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
   }
 
   Widget _buildBottomView(BuildContext context) {
-    String? selectedGroupTag = ref.read(homeProxiesVMProvider.notifier).getSelectedGroup();
+    String? selectedGroupTag = context.read<HomeProxiesCubit>().getSelectedGroup();
     return Column(
       children: [
         Padding(
@@ -155,7 +155,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
           child: DropdownButton<String>(
             isExpanded: true,
             underline: SizedBox(),
-            value: ref.read(homeProxiesVMProvider.notifier).getSelectedGroupOrOutbound(),
+            value: context.read<HomeProxiesCubit>().getSelectedGroupOrOutbound(),
             items: _homeProxiesState.allOutbounds
                 .map(
                   (item) => DropdownMenuItem(
@@ -171,7 +171,7 @@ class _HomeProxiesState extends ConsumerState<HomeProxies> {
                 )
                 .toList(),
             onChanged: (String? value) {
-              ref.read(homeProxiesVMProvider.notifier).changeOutbound(value!);
+              context.read<HomeProxiesCubit>().changeOutbound(value!);
             },
           ),
         ),
