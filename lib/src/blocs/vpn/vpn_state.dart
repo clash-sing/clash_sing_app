@@ -3,7 +3,7 @@ part of 'vpn_bloc.dart';
 /// copyWith 哨兵，区分“未传入”与“显式传 null”。
 const _unset = Object();
 
-final class VpnState {
+final class VpnState extends Equatable {
   final ProxyState proxyState;
   final ClientClashMode? clashMode;
   final List<ClientGroup>? groups;
@@ -18,6 +18,15 @@ final class VpnState {
     this.error,
   });
 
+  /// error 刻意不进 props：它是给 VpnErrorListener 的一次性展示字段，
+  /// 错误的出现/清除不应让 BlocBuilder 误判状态变化而重建。
+  @override
+  List<Object?> get props => [proxyState, clashMode, groups, clientStatus];
+
+  /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
+  /// 不传（含仅更新其它字段的 copyWith）即清除为 null。清空保证了
+  /// listenWhen 的 previous.error != current.error 在同一错误再次发生时
+  /// 仍成立（相同错误可重复弹出）。勿改成哨兵保留式，否则行为回归。
   VpnState copyWith({
     ProxyState? proxyState,
     Object? clashMode = _unset,
