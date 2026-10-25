@@ -1,8 +1,10 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +34,7 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
     // 故延迟到第一帧渲染完成后再启动监听
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (ref.read(stateWrapperVMProvider).state is ProxyStarted) {
+      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
         if (!ref.read(logVMProvider).isListening) {
           ref.read(logVMProvider.notifier).beginListening();
         }
@@ -49,8 +51,10 @@ class _LogPageTvState extends ConsumerState<LogPageTv> {
   @override
   Widget build(BuildContext context) {
     final logState = ref.watch(logVMProvider);
-    // ProxyState 密封类，用 is 判断代替存量 == 常量比较
-    final running = ref.watch(stateWrapperVMProvider).state is ProxyStarted;
+    // ProxyState 密封类，用 is 判断代替存量 == 常量比较；仅 proxyState 变化重建
+    final running =
+        context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
+        is ProxyStarted;
     // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
     // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {

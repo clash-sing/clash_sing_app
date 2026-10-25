@@ -1,14 +1,17 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// LogPage 的 TV 分支测试：
@@ -46,10 +49,13 @@ void main() {
     addTearDown(resetTvMode);
     await setTvMode(true);
 
+    final vpnBloc = _StatefulFakeVpnBloc(VpnState(proxyState: proxyState));
+    addTearDown(vpnBloc.close);
+    // 页面 initState 经 get_it 读取运行状态（与生产接线一致）
+    sl.registerSingleton<VpnBloc>(vpnBloc);
+    addTearDown(() => sl.unregister<VpnBloc>());
+
     final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(
-        () => _FakeStateWrapperVM(proxyState),
-      ),
       logVMProvider.overrideWith(() => logVM ?? _FakeLogVM(_emptyState())),
     ]);
     addTearDown(container.dispose);
@@ -57,12 +63,15 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
-          theme: lightTheme,
-          home: const LogPage(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+        child: BlocProvider<VpnBloc>.value(
+          value: vpnBloc,
+          child: MaterialApp(
+            // 日志级别色取自 AppColors 主题扩展，须带 App 主题而非默认 ThemeData
+            theme: lightTheme,
+            home: const LogPage(),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
         ),
       ),
     );
@@ -143,12 +152,12 @@ class _FakeLogVM extends LogVM {
   }
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  _FakeStateWrapperVM(this.proxyState);
+/// 固定状态、不订阅内核流的 VpnBloc 替身
+class _StatefulFakeVpnBloc extends VpnBloc {
+  _StatefulFakeVpnBloc(this._state) : super(singBox: NoopFlutterSingBox());
 
-  final ProxyState proxyState;
+  final VpnState _state;
 
   @override
-  StateWrapper build() => StateWrapper(state: proxyState, profileId: 1);
+  VpnState get state => _state;
 }

@@ -1,10 +1,12 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// SettingsPage 的 TV 分支测试：
@@ -53,8 +56,15 @@ void main() {
     );
 
     // 主题/语言由 SettingsCubit 提供（真实实例 + MemoryStorage 初值）
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    addTearDown(profileCubit.close);
+    // 页面内部经 get_it 取 ProfileCubit（与生产接线一致）
+    sl.registerSingleton<ProfileCubit>(profileCubit);
+    addTearDown(() => sl.unregister<ProfileCubit>());
+
     final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
       ...overrides,
     ]);
     addTearDown(container.dispose);
@@ -62,8 +72,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: BlocProvider<SettingsCubit>(
-          create: (_) => SettingsCubit(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: vpnBloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
+          ],
           child: MaterialApp(
             home: const SettingsPage(),
             localizationsDelegates: S.localizationsDelegates,
@@ -171,12 +185,7 @@ void main() {
   });
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖,状态完全由测试控制;
-/// profileId=0 → hasProfile=false,日志级别写入后不触发订阅重载路径
-class _FakeStateWrapperVM extends StateWrapperVM {
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: 0);
-}
+// 页面级依赖由 BlocProvider / get_it 提供，不再需要 StateWrapperVM 替身。
 
 /// 记录 setClashMode 下发的假内核实例(避免真实 method channel 调用)
 class _FakeFlutterSingBox extends FlutterSingBox {

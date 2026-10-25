@@ -1,7 +1,9 @@
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -22,12 +24,13 @@ class GroupState {
 class GroupVM extends _$GroupVM {
   @override
   GroupState build() {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (stateWrapper.state != ProxyState.started || !stateWrapper.hasProfile) {
+    final vpnState = sl<VpnBloc>().state;
+    final profileId = sl<ProfileCubit>().state.profileId;
+    if (vpnState.proxyState is! ProxyStarted || profileId <= 0) {
       return GroupState(groups: [], defaultGroup: null);
     }
     final subscriptionItemState = ref
-        .watch(subscriptionItemVMProvider(stateWrapper.profileId))
+        .watch(subscriptionItemVMProvider(profileId))
         .value;
     if (subscriptionItemState == null) {
       return GroupState(groups: [], defaultGroup: null);

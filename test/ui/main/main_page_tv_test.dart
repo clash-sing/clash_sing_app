@@ -1,13 +1,15 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// MainPageTv 测试：覆盖 ResponsiveLayout 的 tvUI 分支接线、
@@ -23,9 +25,12 @@ void main() {
     addTearDown(resetTvMode);
     await setTvMode(true);
 
-    final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
-    ]);
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
+    addTearDown(profileCubit.close);
+
+    final container = ProviderContainer();
     addTearDown(container.dispose);
 
     final router = GoRouter(
@@ -45,12 +50,18 @@ void main() {
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(
-        // 与生产一致：SnackBarUtil 通过全局 key 找 ScaffoldMessenger
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        routerConfig: router,
-        localizationsDelegates: S.localizationsDelegates,
-        supportedLocales: S.supportedLocales,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpnBloc),
+          BlocProvider<ProfileCubit>.value(value: profileCubit),
+        ],
+        child: MaterialApp.router(
+          // 与生产一致：SnackBarUtil 通过全局 key 找 ScaffoldMessenger
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          routerConfig: router,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
       ),
     ));
     await tester.pumpAndSettle();
@@ -115,8 +126,4 @@ void main() {
   });
 }
 
-/// 绕过真实 build 中的 MMKV / 内核 stream 依赖，状态完全由测试控制
-class _FakeStateWrapperVM extends StateWrapperVM {
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: 1);
-}
+// 页面级依赖由 BlocProvider 提供，不再需要 StateWrapperVM 替身。

@@ -1,13 +1,14 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/sing_box_providers.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -146,10 +147,9 @@ class _SettingsPageTvState extends ConsumerState<SettingsPageTv> {
   /// 写入日志级别；已有订阅时触发配置重载使其立即生效（同 mobile 版逻辑）
   void _applyLogLevel(LogLevel? level) {
     SettingsStorage().logLevel = level;
-    if (ref.read(stateWrapperVMProvider).hasProfile) {
-      ref
-          .read(stateWrapperVMProvider.notifier)
-          .onSelectSubscription(ref.read(stateWrapperVMProvider).profileId);
+    if (sl<ProfileCubit>().state.profileId > 0) {
+      final profileCubit = sl<ProfileCubit>();
+      profileCubit.select(profileCubit.state.profileId);
     }
     setState(() {});
   }
