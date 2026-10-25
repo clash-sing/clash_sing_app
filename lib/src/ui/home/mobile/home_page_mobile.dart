@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/vm/windows_service_vm.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
@@ -41,18 +41,19 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
     );
 
     // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
-    // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
-    ref.listen<AsyncValue<WindowsServiceStatus>>(windowsServiceVMProvider, (previous, next) {
-      next.whenData((status) {
-        if (!_windowsServicePromptShown &&
-            (status == WindowsServiceStatus.notInstalled ||
-                status == WindowsServiceStatus.unknown)) {
-          _windowsServicePromptShown = true;
-          if (!mounted) return;
-          _showNotInstalledDialog(status);
-        }
+    // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
+    final windowsServiceState = context.select<WindowsServiceCubit, WindowsServiceState>(
+      (cubit) => cubit.state,
+    );
+    if (!windowsServiceState.isLoading &&
+        !_windowsServicePromptShown &&
+        (windowsServiceState.status == WindowsServiceStatus.notInstalled ||
+            windowsServiceState.status == WindowsServiceStatus.unknown)) {
+      _windowsServicePromptShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showNotInstalledDialog(windowsServiceState.status);
       });
-    });
+    }
 
     return Scaffold(
       // floatingActionButton: _buildActionButton(),
@@ -120,7 +121,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         actions: [
           TextButton(
             onPressed: () {
-              ref.read(windowsServiceVMProvider.notifier).install();
+              context.read<WindowsServiceCubit>().install();
               Navigator.of(dialogContext).pop();
             },
             child: Text(S.of(context).ok),

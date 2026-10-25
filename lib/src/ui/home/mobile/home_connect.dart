@@ -1,19 +1,18 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
-import 'package:clash_sing_app/src/ui/home/vm/home_connect_vm.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class HomeConnect extends ConsumerWidget {
+class HomeConnect extends StatelessWidget {
   const HomeConnect({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final profileId = context.select<ProfileCubit, int>(
       (cubit) => cubit.state.profileId,
     );
@@ -25,17 +24,17 @@ class HomeConnect extends ConsumerWidget {
     } else {
       switch (proxyState) {
         case ProxyStopped():
-          return _buildStopped(context, ref);
+          return _buildStopped(context);
         case ProxyStarting():
         case ProxyStopping():
-          return _buildStartingOrStopping(context, ref, proxyState);
+          return _buildStartingOrStopping(context, proxyState);
         case ProxyStarted():
-          return _buildStarted(context, ref);
+          return _buildStarted(context);
       }
     }
   }
 
-  Widget _buildStopped(BuildContext context, WidgetRef ref) {
+  Widget _buildStopped(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -78,7 +77,7 @@ class HomeConnect extends ConsumerWidget {
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
-                      _buildIp(context, ref),
+                      _buildIp(context),
                     ],
                   ),
                 ),
@@ -93,7 +92,6 @@ class HomeConnect extends ConsumerWidget {
 
   Widget _buildStartingOrStopping(
     BuildContext context,
-    WidgetRef ref,
     ProxyState state,
   ) {
     return Card(
@@ -145,7 +143,7 @@ class HomeConnect extends ConsumerWidget {
     );
   }
 
-  Widget _buildStarted(BuildContext context, WidgetRef ref) {
+  Widget _buildStarted(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -186,7 +184,7 @@ class HomeConnect extends ConsumerWidget {
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       SizedBox(height: 8),
-                      _buildIp(context, ref),
+                      _buildIp(context),
                     ],
                   ),
                 ),
@@ -199,46 +197,38 @@ class HomeConnect extends ConsumerWidget {
     );
   }
 
-  Widget _buildIp(BuildContext context, WidgetRef ref) {
-    return ref
-        .watch(homeConnectVMProvider)
-        .when(
-          data: (data) {
-            return Row(
-              children: [
-                Text(data?.flag?.toString() ?? '--'),
-                SizedBox(width: 4),
-                Flexible(child: Text(data?.ip ?? '---.---.---.---')),
-                SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () {
-                    ref.read(homeConnectVMProvider.notifier).refresh();
-                  },
-                  child: Icon(Icons.refresh),
-                ),
-              ],
-            );
-          },
-          error: (error, stackTrace) {
-            return Row(
-              children: [
-                Text('IP 地址获取失败'),
-                SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () {
-                    ref.read(homeConnectVMProvider.notifier).refresh();
-                  },
-                  child: Icon(Icons.refresh),
-                ),
-              ],
-            );
-          },
-          loading: () {
-            return SizedBox.square(
-              dimension: 14,
-              child: const CupertinoActivityIndicator(),
-            );
-          },
-        );
+  Widget _buildIp(BuildContext context) {
+    final ipState = context.watch<HomeConnectCubit>().state;
+    if (ipState.isLoading) {
+      return SizedBox.square(
+        dimension: 14,
+        child: const CupertinoActivityIndicator(),
+      );
+    }
+    if (ipState.error != null) {
+      return Row(
+        children: [
+          Text('IP 地址获取失败'),
+          SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => context.read<HomeConnectCubit>().refresh(),
+            child: Icon(Icons.refresh),
+          ),
+        ],
+      );
+    }
+    final data = ipState.ipInfo;
+    return Row(
+      children: [
+        Text(data?.flag?.toString() ?? '--'),
+        SizedBox(width: 4),
+        Flexible(child: Text(data?.ip ?? '---.---.---.---')),
+        SizedBox(width: 8),
+        GestureDetector(
+          onTap: () => context.read<HomeConnectCubit>().refresh(),
+          child: Icon(Icons.refresh),
+        ),
+      ],
+    );
   }
 }
