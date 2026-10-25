@@ -4,7 +4,6 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
-import 'package:clash_sing_app/src/vm/group_vm.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -34,7 +33,6 @@ void main() {
 
     final container = ProviderContainer(overrides: [
       proxiesPageViewModelProvider.overrideWith(() => _FakeProxiesVM()),
-      groupVMProvider.overrideWith(() => _FakeGroupVM()),
     ]);
     addTearDown(container.dispose);
 
@@ -88,7 +86,3 @@ class _FakeProxiesVM extends ProxiesPageViewModel {
 }
 
 /// 返回空组状态(fake ProxiesVM 不 watch 它,占位以隔离真实依赖)
-class _FakeGroupVM extends GroupVM {
-  @override
-  GroupState build() => GroupState();
-}
