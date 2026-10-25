@@ -124,6 +124,8 @@ class AppendRulesPageMobile extends StatelessWidget {
   }
 
   void _showDeleteDialog(BuildContext context) {
+    // 在页面上下文捕获 Cubit：对话框位于 overlay，无法读取页面级 BlocProvider
+    final cubit = context.read<AppendRulesCubit>();
     showDialog(
       context: context,
       builder: (context) {
@@ -140,7 +142,7 @@ class AppendRulesPageMobile extends StatelessWidget {
             TextButton(
               child: Text(S.of(context).delete),
               onPressed: () {
-                context.read<AppendRulesCubit>().deleteSelected();
+                cubit.deleteSelected();
                 Navigator.of(context).pop();
               },
             ),
