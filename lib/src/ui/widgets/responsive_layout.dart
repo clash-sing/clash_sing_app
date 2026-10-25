@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 
@@ -7,7 +6,10 @@ import 'package:clash_sing_app/src/tv/tv_detect.dart';
 ///
 /// TV 屏宽必然命中 desktop 断点，故必须先判 TV；未提供 tvUI 的 feature
 /// 自动回退现有分支，支持按 feature 渐进交付。
-class ResponsiveLayout extends ConsumerWidget {
+///
+/// 形态来自 [TvDetectService.instance]（启动时一次性探测），无状态，
+/// 因此本组件为普通 StatelessWidget，不再依赖 riverpod。
+class ResponsiveLayout extends StatelessWidget {
   final Widget mobileUI;
   final Widget? desktopUI;
   final Widget? tvUI;
@@ -26,8 +28,8 @@ class ResponsiveLayout extends ConsumerWidget {
       MediaQuery.of(context).size.width >= desktopBreakpoint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(isTvProvider)) {
+  Widget build(BuildContext context) {
+    if (TvDetectService.instance.isTv) {
       final tv = tvUI;
       if (tv != null) return tv;
     }

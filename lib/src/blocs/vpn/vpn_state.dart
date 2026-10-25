@@ -1,0 +1,66 @@
+part of 'vpn_bloc.dart';
+
+/// copyWith 哨兵，区分“未传入”与“显式传 null”。
+const _unset = Object();
+
+final class VpnState extends Equatable {
+  final ProxyState proxyState;
+  final ClientClashMode? clashMode;
+  final List<ClientGroup>? groups;
+  final ClientStatus? clientStatus;
+  final Object? error;
+
+  const VpnState({
+    this.proxyState = const ProxyStopped(),
+    this.clashMode,
+    this.groups,
+    this.clientStatus,
+    this.error,
+  });
+
+  /// error 参与 props：bloc 会丢弃与当前状态相等的新状态
+  /// （bloc 9.x `if (state == _state && _emitted) return;`）。若 error 不参与
+  /// 相等性，命令失败时「仅 error 变化」的状态更新会被静默丢弃，
+  /// VpnErrorListener 收不到任何提示。页面侧已用 select/buildWhen 收窄，
+  /// error 变化带来的偶发重建可忽略。
+  @override
+  List<Object?> get props => [
+    proxyState,
+    clashMode,
+    groups,
+    clientStatus,
+    error,
+  ];
+
+  /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
+  /// 不传（含仅更新其它字段的 copyWith）即清除为 null。清空保证了
+  /// listenWhen 的 previous.error != current.error 在同一错误再次发生时
+  /// 仍成立（相同错误可重复弹出）。勿改成哨兵保留式，否则行为回归。
+  VpnState copyWith({
+    ProxyState? proxyState,
+    Object? clashMode = _unset,
+    Object? groups = _unset,
+    Object? clientStatus = _unset,
+    Object? error,
+  }) {
+    final nextProxyState = proxyState ?? this.proxyState;
+    if (nextProxyState is ProxyStopped) {
+      // 停止后清空上一个会话的组/模式信息，避免 UI 残留
+      clashMode = null;
+      groups = null;
+    }
+    return VpnState(
+      proxyState: nextProxyState,
+      clashMode: identical(clashMode, _unset)
+          ? this.clashMode
+          : clashMode as ClientClashMode?,
+      groups: identical(groups, _unset)
+          ? this.groups
+          : groups as List<ClientGroup>?,
+      clientStatus: identical(clientStatus, _unset)
+          ? this.clientStatus
+          : clientStatus as ClientStatus?,
+      error: error,
+    );
+  }
+}

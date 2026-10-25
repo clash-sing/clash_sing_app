@@ -3,11 +3,11 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
+import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,20 +15,20 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 与手机版（TabBar 横滑切组）不同，分组切换是纯 UI 态（[_selectedGroup]），
 /// 不调内核 setGroupExpand；AppBar 提供对当前组的测速与排序（自绘弹窗）。
-class ProxiesPageTv extends ConsumerStatefulWidget {
+class ProxiesPageTv extends StatefulWidget {
   const ProxiesPageTv({super.key});
 
   @override
-  ConsumerState<ProxiesPageTv> createState() => _ProxiesPageTvState();
+  State<ProxiesPageTv> createState() => _ProxiesPageTvState();
 }
 
-class _ProxiesPageTvState extends ConsumerState<ProxiesPageTv> {
+class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 当前选中组索引（纯 UI 态，不调内核 setGroupExpand）
   int _selectedGroup = 0;
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(proxiesPageViewModelProvider);
+    final state = context.watch<ProxiesCubit>().state;
     if (state.groups.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(S.of(context).proxyManagement)),
@@ -46,8 +46,8 @@ class _ProxiesPageTvState extends ConsumerState<ProxiesPageTv> {
             iconSize: 28,
             padding: const EdgeInsets.all(12),
             icon: const Icon(Icons.speed),
-            onPressed: () => ref
-                .read(proxiesPageViewModelProvider.notifier)
+            onPressed: () => context
+                .read<ProxiesCubit>()
                 .testGroup(groupTag: group.tag),
           ),
           IconButton(
@@ -76,7 +76,7 @@ class _ProxiesPageTvState extends ConsumerState<ProxiesPageTv> {
   }
 
   /// 左侧组列表条目：OK/点击把右侧网格切到该组，当前组行尾显示选中标记
-  Widget _buildGroupEntry(BuildContext context, ProxiesPageState state, int index) {
+  Widget _buildGroupEntry(BuildContext context, ProxiesState state, int index) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TvListItem(
@@ -109,8 +109,8 @@ class _ProxiesPageTvState extends ConsumerState<ProxiesPageTv> {
           key: ValueKey('tv-proxy-card-${item.tag}'),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           onActivate: group.selectable
-              ? () => ref
-                    .read(proxiesPageViewModelProvider.notifier)
+              ? () => context
+                    .read<ProxiesCubit>()
                     .selectProxy(groupTag: group.tag, outboundTag: item.tag)
               : null,
           child: DecoratedBox(

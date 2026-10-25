@@ -1,15 +1,16 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/vm/windows_service_vm.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,33 +20,39 @@ import 'package:go_router/go_router.dart';
 /// 只有冷启动 App 才重置。属验证性临时代码。
 bool _windowsServicePromptShown = false;
 
-class HomePageMobile extends ConsumerStatefulWidget {
+class HomePageMobile extends StatefulWidget {
   const HomePageMobile({super.key});
 
   @override
-  ConsumerState<HomePageMobile> createState() => _HomePageMobileState();
+  State<HomePageMobile> createState() => _HomePageMobileState();
 }
 
-class _HomePageMobileState extends ConsumerState<HomePageMobile> {
+class _HomePageMobileState extends State<HomePageMobile> {
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
 
   @override
   Widget build(BuildContext context) {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
+    final profileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
 
     // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
-    // 用 ref.listen 订阅：既触发 provider 求值（替代原 watch），又能在状态变化时执行弹窗副作用。
-    ref.listen<AsyncValue<WindowsServiceStatus>>(windowsServiceVMProvider, (previous, next) {
-      next.whenData((status) {
-        if (!_windowsServicePromptShown &&
-            (status == WindowsServiceStatus.notInstalled ||
-                status == WindowsServiceStatus.unknown)) {
-          _windowsServicePromptShown = true;
-          if (!mounted) return;
-          _showNotInstalledDialog(status);
-        }
+    // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
+    final windowsServiceState = context.select<WindowsServiceCubit, WindowsServiceState>(
+      (cubit) => cubit.state,
+    );
+    if (!windowsServiceState.isLoading &&
+        !_windowsServicePromptShown &&
+        (windowsServiceState.status == WindowsServiceStatus.notInstalled ||
+            windowsServiceState.status == WindowsServiceStatus.unknown)) {
+      _windowsServicePromptShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showNotInstalledDialog(windowsServiceState.status);
       });
-    });
+    }
 
     return Scaffold(
       // floatingActionButton: _buildActionButton(),
@@ -77,11 +84,11 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
                   ),
                 ),
                 SizedBox(height: 16.0),
-                if (!stateWrapper.hasProfile) ...[
+                if (profileId <= 0) ...[
                   _buildEmptyView(),
                 ] else ...[
-                  SubscriptionItem(isHomePage: true, profileId: stateWrapper.profileId),
-                  if (stateWrapper.state == ProxyState.started) ...[
+                  SubscriptionItem(isHomePage: true, profileId: profileId),
+                  if (proxyState is ProxyStarted) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),
                     SizedBox(height: 16.0),
@@ -113,7 +120,7 @@ class _HomePageMobileState extends ConsumerState<HomePageMobile> {
         actions: [
           TextButton(
             onPressed: () {
-              ref.read(windowsServiceVMProvider.notifier).install();
+              context.read<WindowsServiceCubit>().install();
               Navigator.of(dialogContext).pop();
             },
             child: Text(S.of(context).ok),

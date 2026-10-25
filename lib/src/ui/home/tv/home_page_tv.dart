@@ -1,14 +1,14 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/common/sing_box_providers.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,13 +17,20 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 与手机版一致：启动前先请求通知权限（best-effort，被拒不阻断启动）。
 /// VPN 授权对话框由系统在 startVpn 时弹出，D-pad 确认。
-class HomePageTv extends ConsumerWidget {
+class HomePageTv extends StatelessWidget {
   const HomePageTv({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stateWrapper = ref.watch(stateWrapperVMProvider);
-    if (!stateWrapper.hasProfile) {
+  Widget build(BuildContext context) {
+    // select 精确订阅：仅 proxyState / profileId 变化重建，clientStatus 高频
+    // 更新不触发本页重建（TV 焦点对重建敏感）。
+    final proxyState = context.select<VpnBloc, ProxyState>(
+      (bloc) => bloc.state.proxyState,
+    );
+    final profileId = context.select<ProfileCubit, int>(
+      (cubit) => cubit.state.profileId,
+    );
+    if (profileId <= 0) {
       // 无订阅：引导卡片，OK 键跳转订阅页
       return Center(
         child: TvCard(
@@ -40,14 +47,14 @@ class HomePageTv extends ConsumerWidget {
           children: [
             // 状态文案（ProxyState 密封类，switch 模式匹配穷尽四态）
             Text(
-              _stateText(context, stateWrapper.state),
+              _stateText(context, proxyState),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 32),
             // 大开关：直径 200 的圆形按钮（复用 TvCard 的聚焦交互语义，自绘圆形）
-            _PowerButton(state: stateWrapper.state),
+            _PowerButton(state: proxyState),
             const SizedBox(height: 32),
-            _SubSummary(profileId: stateWrapper.profileId),
+            _SubSummary(profileId: profileId),
           ],
         ),
       ),
@@ -55,11 +62,11 @@ class HomePageTv extends ConsumerWidget {
   }
 
   String _stateText(BuildContext context, ProxyState state) => switch (state) {
-        ProxyStopped() => S.of(context).tapToConnect,
-        ProxyStarting() => S.of(context).connecting,
-        ProxyStopping() => S.of(context).disconnecting,
-        ProxyStarted() => S.of(context).connected,
-      };
+    ProxyStopped() => S.of(context).tapToConnect,
+    ProxyStarting() => S.of(context).connecting,
+    ProxyStopping() => S.of(context).disconnecting,
+    ProxyStarted() => S.of(context).connected,
+  };
 }
 
 /// 大开关：直径 200 的圆形按钮。
@@ -67,16 +74,16 @@ class HomePageTv extends ConsumerWidget {
 /// stopped → `startVpn()`、started → `stopVpn()`，过渡态（starting/stopping）
 /// 禁用（不可聚焦、不响应）；运行中绿色底，停止态半透明底；聚焦时外圈
 /// primary 描边 + 放大（视觉规范见 [TvStyle]）。
-class _PowerButton extends ConsumerStatefulWidget {
+class _PowerButton extends StatefulWidget {
   const _PowerButton({required this.state});
 
   final ProxyState state;
 
   @override
-  ConsumerState<_PowerButton> createState() => _PowerButtonState();
+  State<_PowerButton> createState() => _PowerButtonState();
 }
 
-class _PowerButtonState extends ConsumerState<_PowerButton> {
+class _PowerButtonState extends State<_PowerButton> {
   final FocusNode _node = FocusNode();
 
   @override
@@ -87,19 +94,19 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
 
   /// 过渡态（正在启动/停止）不可操作，方向遍历跳过
   bool get _interactive => switch (widget.state) {
-        ProxyStopped() || ProxyStarted() => true,
-        ProxyStarting() || ProxyStopping() => false,
-      };
+    ProxyStopped() || ProxyStarted() => true,
+    ProxyStarting() || ProxyStopping() => false,
+  };
 
   Future<void> _activate() async {
     switch (widget.state) {
       case ProxyStopped():
         // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
-        await ref.read(notificationPermissionProvider)(context);
+        await notificationPermissionChecker(context);
         if (!mounted) return;
-        ref.read(flutterSingBoxProvider).startVpn();
+        context.read<VpnBloc>().add(const VpnStartRequested());
       case ProxyStarted():
-        ref.read(flutterSingBoxProvider).stopVpn();
+        context.read<VpnBloc>().add(const VpnStopRequested());
       case ProxyStarting() || ProxyStopping():
         break;
     }
@@ -114,8 +121,8 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
     final Color background = running
         ? Colors.green
         : widget.state is ProxyStopped
-            ? scheme.onSurface.withAlpha(128)
-            : scheme.primaryContainer.withAlpha(128);
+        ? scheme.onSurface.withAlpha(128)
+        : scheme.primaryContainer.withAlpha(128);
     return FocusableActionDetector(
       focusNode: _node,
       enabled: _interactive,
@@ -162,7 +169,11 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
                       width: 1,
                     ),
             ),
-            child: Icon(Icons.power_settings_new, size: 80, color: scheme.onPrimary),
+            child: Icon(
+              Icons.power_settings_new,
+              size: 80,
+              color: scheme.onPrimary,
+            ),
           ),
         ),
       ),
@@ -172,36 +183,43 @@ class _PowerButtonState extends ConsumerState<_PowerButton> {
 
 /// 当前订阅摘要：订阅名 + 已用/总量。
 ///
-/// provider 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading
-/// 一律渲染占位 '--'，不得让错误冒泡（TV 首页始终可用）。
-class _SubSummary extends ConsumerWidget {
+/// 数据来自 SubscriptionItemCubit 缓存；未加载/加载中/错误一律渲染占位 '--'，
+/// 不得让错误冒泡（TV 首页始终可用）。
+class _SubSummary extends StatelessWidget {
   const _SubSummary({required this.profileId});
 
   final int profileId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(subscriptionItemVMProvider(profileId)).when(
-          data: (data) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                data.profile.name,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${data.usedData == null ? '--' : BytesFormat.format(data.usedData!)}'
-                ' / '
-                '${data.totalData == null ? '--' : BytesFormat.format(data.totalData!)}',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+      (cubit) => cubit.state.items[profileId],
+    );
+    if (entry == null || entry.isLoading || entry.profile == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
+        }
+      });
+      return const Text('--');
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          entry.profile!.name,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${entry.usedData == null ? '--' : BytesFormat.format(entry.usedData!)}'
+          ' / '
+          '${entry.totalData == null ? '--' : BytesFormat.format(entry.totalData!)}',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          error: (e, st) => const Text('--'),
-          loading: () => const Text('--'),
-        );
+        ),
+      ],
+    );
   }
 }

@@ -5,9 +5,9 @@ import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class MergeSingboxConfig {
   static Future<void> merge() async {
@@ -32,9 +32,17 @@ class MergeSingboxConfig {
   static Future<void> _mergeLog(SingBox singBox) async {
     final logLevel = SettingsStorage().logLevel;
     if (logLevel != null) {
-      Log log = switch (logLevel) {
-        LogLevel.off => Log(disabled: true, level: LogLevel.error.level, timestamp: true),
-        _ => Log(disabled: false, level: logLevel.level, timestamp: true),
+      // 生成模型无参构造，字段构造后级联赋值
+      final LogOptions log = switch (logLevel) {
+        LogLevel.off =>
+          LogOptions()
+            ..disabled = true
+            ..level = LogLevel.error.level
+            ..timestamp = true,
+        _ => LogOptions()
+          ..disabled = false
+          ..level = logLevel.level
+          ..timestamp = true,
       };
       singBox.log = log;
     }
@@ -59,23 +67,38 @@ class MergeSingboxConfig {
         ruleMap = {
           'action': RuleAction.route,
           appendRule.name: [appendRule.value],
-          'outbound':
-              singBox.route.routeFinal ??
-              singBox.outbounds.where((element) => element.outbounds?.isNotEmpty == true).first.tag,
+          'outbound': singBox.route.final_ ?? _firstGroupTag(singBox),
         };
       }
       if (ruleMap != null) {
-        final routeRule = RouteRule.fromJson(ruleMap);
-        singBox.route.rules.insert(0, routeRule);
+        final routeRule = Rule.fromJson(ruleMap);
+        // 生成的 rules 为可空列表，缺省时先落一个空列表再插入
+        (singBox.route.rules ??= []).insert(0, routeRule);
       }
     }
   }
 
+  /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。
+  /// `outbounds` 字段只存在于两个判别子类上，经 switch 收窄取值。
+  static String _firstGroupTag(SingBox singBox) {
+    for (final outbound in singBox.outbounds) {
+      final bool hasMembers = switch (outbound) {
+        SelectorOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
+        UrltestOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
+        _ => false,
+      };
+      if (hasMembers) {
+        return outbound.tag;
+      }
+    }
+    // 与旧实现 .first 的空集合行为一致：无分组即抛错
+    throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）');
+  }
+
   static Future<void> _mergeGlobalSettings(SingBox singBox) async {
-    final List<Outbound> outbounds = singBox.outbounds
-        .where((outbound) => outbound.type == OutboundType.urltest)
-        .toList();
-    for (var outbound in outbounds) {
+    // url 字段只在 UrltestOutbound 判别子类上，whereType 收窄后直接赋值（生成类可变）
+    final urltests = singBox.outbounds.whereType<UrltestOutbound>().toList();
+    for (final outbound in urltests) {
       outbound.url = SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl;
     }
   }
@@ -90,16 +113,15 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _mergeExperimental(SingBox singBox) async {
-    ClashApi clashApi = ClashApi(
-      externalController: '127.0.0.1:${CsSettingsStorage().getClashApiPort()}',
-      externalUi: 'ui',
-      externalUiDownloadUrl: 'https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip',
-    );
+    // 生成模型无参构造，字段构造后级联赋值
+    final ClashAPIOptions clashApi = ClashAPIOptions()
+      ..externalController = '127.0.0.1:${CsSettingsStorage().getClashApiPort()}'
+      ..externalUi = 'ui'
+      ..externalUiDownloadUrl = 'https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip';
     if (singBox.experimental != null) {
       singBox.experimental!.clashApi = clashApi;
     } else {
-      final experimental = Experimental(clashApi: clashApi);
-      singBox.experimental = experimental;
+      singBox.experimental = ExperimentalOptions()..clashApi = clashApi;
     }
   }
 
@@ -112,17 +134,16 @@ class MergeSingboxConfig {
     required bool isDesktop,
   }) {
     final result = [...inbounds];
-    // mixed 端口统一从设置注入
-    for (final ib in result) {
-      if (ib.type == InboundType.mixed) {
-        ib.listenPort = port;
-      }
+    // mixed 端口统一从设置注入（listenPort 只在 MixedInbound 判别子类上）
+    for (final ib in result.whereType<MixedInbound>()) {
+      ib.listenPort = port;
     }
     if (mode == ProxyMode.systemProxy && isDesktop) {
       // 系统代理模式: 移除 tun,避免 auto_route 接管全部流量使系统代理失效
       result.removeWhere((ib) => ib.type == InboundType.tun);
     } else {
-      final tun = result.firstWhereOrNull((ib) => ib.type == InboundType.tun);
+      // interfaceName 只在 TunInbound 判别子类上
+      final tun = result.whereType<TunInbound>().firstOrNull;
       if (tun != null && isDesktop) {
         tun.interfaceName = 'Clash-Sing-Tun';
       }

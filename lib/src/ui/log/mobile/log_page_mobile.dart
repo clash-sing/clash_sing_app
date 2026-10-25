@@ -1,20 +1,21 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
-import 'package:clash_sing_app/src/ui/log/vm/log_vm.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
+import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-class LogPageMobile extends ConsumerStatefulWidget {
+class LogPageMobile extends StatefulWidget {
   const LogPageMobile({super.key});
 
   @override
-  ConsumerState<LogPageMobile> createState() => _LogPageMobileState();
+  State<LogPageMobile> createState() => _LogPageMobileState();
 }
 
-class _LogPageMobileState extends ConsumerState<LogPageMobile> {
+class _LogPageMobileState extends State<LogPageMobile> {
   @override
   void initState() {
     super.initState();
@@ -23,9 +24,9 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
     // 故延迟到第一帧渲染完成后再开始监听
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (ref.read(stateWrapperVMProvider).state == ProxyState.started) {
-        if (!ref.read(logVMProvider).isListening) {
-          ref.read(logVMProvider.notifier).beginListening();
+      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
+        if (!context.read<LogCubit>().state.isListening) {
+          context.read<LogCubit>().beginListening();
         }
       }
     });
@@ -33,7 +34,11 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
 
   @override
   Widget build(BuildContext context) {
-    final logState = ref.watch(logVMProvider);
+    final logState = context.watch<LogCubit>().state;
+    // 仅 proxyState 变化重建；clientStatus 高频流量更新不触发日志页重建
+    final running =
+        context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
+        is ProxyStarted;
     final appColors = Theme.of(context).extension<AppColors>()!;
     return Scaffold(
       appBar: AppBar(
@@ -43,17 +48,17 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
             IconButton(
               icon: const Icon(Icons.clear_all),
               onPressed: () {
-                ref.read(logVMProvider.notifier).clearLogs();
+                context.read<LogCubit>().clearLogs();
               },
             ),
-          if (ref.watch(stateWrapperVMProvider).state == ProxyState.started)
+          if (running)
             IconButton(
               icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
               onPressed: () {
                 if (logState.isListening) {
-                  ref.read(logVMProvider.notifier).pauseListening();
+                  context.read<LogCubit>().pauseListening();
                 } else {
-                  ref.read(logVMProvider.notifier).beginListening();
+                  context.read<LogCubit>().beginListening();
                 }
               },
             ),
@@ -66,7 +71,7 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
         ],
       ),
       body: IndexedStack(
-        index: (ref.watch(stateWrapperVMProvider).state == ProxyState.started) ? 1 : 0,
+        index: running ? 1 : 0,
         children: [
           Center(child: Text(S.of(context).serviceNotRunning)),
           _buildLogList(context, appColors, logState),
@@ -76,6 +81,8 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
   }
 
   void _showLevelFilterMenu(BuildContext context, LogState logState) {
+    // 在页面上下文捕获 Cubit：菜单/对话框位于 overlay，无法读取页面级 BlocProvider
+    final logCubit = context.read<LogCubit>();
     final RenderBox button = context.findRenderObject() as RenderBox;
     final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final RelativeRect position = RelativeRect.fromRect(
@@ -91,18 +98,20 @@ class _LogPageMobileState extends ConsumerState<LogPageMobile> {
       items: logState.levelFilters.keys.map((logLevel) {
         return PopupMenuItem<void>(
           onTap: null,
-          child: Consumer(
+          child: BlocBuilder<LogCubit, LogState>(
             // 菜单内容位于 overlay 路由中,不会随页面重建;
-            // 需自订阅 provider 才能在不关闭菜单的情况下即时刷新复选框
-            builder: (context, ref, _) {
-              final bool? checked =
-                  ref.watch(logVMProvider.select((state) => state.levelFilters[logLevel]));
+            // 直接用页面级 Cubit 实例订阅,不依赖 overlay 的祖先 BlocProvider
+            bloc: logCubit,
+            buildWhen: (prev, curr) =>
+                prev.levelFilters[logLevel] != curr.levelFilters[logLevel],
+            builder: (context, state) {
+              final checked = state.levelFilters[logLevel];
               return CheckboxListTile(
                 value: checked,
                 title: Text(' ${logLevel.name}'),
                 // 切换后不关闭菜单,过滤立即生效;点击菜单外部即可关闭
                 onChanged: (bool? newValue) {
-                  ref.read(logVMProvider.notifier).onFilterChanged(logLevel, newValue!);
+                  logCubit.onFilterChanged(logLevel, newValue!);
                 },
               );
             },

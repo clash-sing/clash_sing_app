@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
-import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
 
 /// WebImportPageTv 注入化后的状态机测试（页面为顶层路由直接渲染，
 /// 不经 ResponsiveLayout，与 isTvProvider 无关）：
@@ -25,36 +29,43 @@ void main() {
   late WebImportService service;
   setUp(() {
     service = WebImportService.forTest();
+    ProfileStorage.mockInit();
   });
   tearDown(() async {
     await service.stop();
   });
 
-  ProviderContainer buildContainer() {
-    final container = ProviderContainer(overrides: [
-      stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
-      subsVMProvider.overrideWith(() => _FakeSubsVM()),
-    ]);
-    addTearDown(container.dispose);
-    return container;
-  }
-
   Future<void> pumpPage(
     WidgetTester tester, {
     Future<Profile?> Function(Uri link, String? name)? importProfile,
   }) {
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    addTearDown(profileCubit.close);
+    final subsCubit = _FakeSubsCubit();
+    addTearDown(subsCubit.close);
+    // 页面内部经 get_it 取 SubsCubit（与生产接线一致）
+    sl.registerSingleton<SubsCubit>(subsCubit);
+    addTearDown(() => sl.unregister<SubsCubit>());
+    // 页面内部经 get_it 取 ProfileCubit（与生产接线一致）
+    sl.registerSingleton<ProfileCubit>(profileCubit);
+    addTearDown(() => sl.unregister<ProfileCubit>());
     return tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: buildContainer(),
-        child: MaterialApp(
-          home: WebImportPageTv(
-            service: service,
-            importProfile: importProfile,
+      MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: vpnBloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+          ],
+          child: MaterialApp(
+            home: WebImportPageTv(
+              service: service,
+              importProfile: importProfile,
+            ),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
           ),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
         ),
-      ),
     );
   }
 
@@ -193,18 +204,10 @@ Profile _testProfile() {
 
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖;profileId=0 → hasProfile=false
 /// （触发首启闭环路径）;onSelectSubscription 置空避免 ProfileStorage 写入
-class _FakeStateWrapperVM extends StateWrapperVM {
-  @override
-  StateWrapper build() => StateWrapper(state: const ProxyStopped(), profileId: 0);
-
-  @override
-  Future<void> onSelectSubscription(int profileId) async {}
-}
-
 /// 绕过真实 build / reload 中的 ProfileStorage（MMKV）读取
-class _FakeSubsVM extends SubsVM {
+class _FakeSubsCubit extends SubsCubit {
   @override
-  SubsState build() => SubsState();
+  SubsState get state => const SubsState();
 
   @override
   void reload() {}
