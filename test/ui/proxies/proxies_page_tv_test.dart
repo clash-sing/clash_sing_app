@@ -1,9 +1,11 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
-import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -31,10 +33,11 @@ void main() {
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
     addTearDown(profileCubit.close);
 
-    final container = ProviderContainer(overrides: [
-      proxiesPageViewModelProvider.overrideWith(() => _FakeProxiesVM()),
-    ]);
+    final container = ProviderContainer();
     addTearDown(container.dispose);
+
+    final proxiesCubit = _FakeProxiesCubit();
+    addTearDown(proxiesCubit.close);
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -42,6 +45,7 @@ void main() {
         providers: [
           BlocProvider<VpnBloc>.value(value: vpnBloc),
           BlocProvider<ProfileCubit>.value(value: profileCubit),
+          BlocProvider<ProxiesCubit>.value(value: proxiesCubit),
         ],
         child: MaterialApp(
           home: const ProxiesPage(),
@@ -59,30 +63,49 @@ void main() {
 
 // 页面级依赖由 BlocProvider 提供，不再需要 StateWrapperVM 替身。
 
-/// 手工构造一个 selector 分组(tag: '-selector', selected: '节点A')与两个节点;
-/// 不 watch 任何 provider,排序/测速等交互走真 notifier 时再单独覆盖
-class _FakeProxiesVM extends ProxiesPageViewModel {
-  @override
-  ProxiesPageState build() {
-    final items = [
-      ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
-      ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
-    ];
-    return ProxiesPageState(
-      singBox: null,
-      groups: [
-        ClientGroup(
-          tag: '-selector',
-          type: OutboundType.selector,
-          selectable: true,
-          selected: '节点A',
-          isExpand: false,
-          items: items,
+/// 手工构造一个 selector 分组(tag: '-selector', selected: '节点A')与两个节点
+class _FakeProxiesCubit extends ProxiesCubit {
+  _FakeProxiesCubit()
+    : super(
+        vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+        profileCubit: ProfileCubit(
+          vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+          initialProfileId: 1,
         ),
-      ],
-      groupItems: items.toSet(),
-    );
-  }
+        subscriptionItemCubit: SubscriptionItemCubit(),
+        groupCubit: GroupCubit(
+          vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+          profileCubit: ProfileCubit(
+            vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+            initialProfileId: 0,
+          ),
+          subscriptionItemCubit: SubscriptionItemCubit(),
+        ),
+      );
+
+  final ProxiesState _fixed = _buildState();
+
+  @override
+  ProxiesState get state => _fixed;
 }
 
-/// 返回空组状态(fake ProxiesVM 不 watch 它,占位以隔离真实依赖)
+ProxiesState _buildState() {
+  final items = [
+    ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
+    ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
+  ];
+  return ProxiesState(
+    singBox: null,
+    groups: [
+      ClientGroup(
+        tag: '-selector',
+        type: OutboundType.selector,
+        selectable: true,
+        selected: '节点A',
+        isExpand: false,
+        items: items,
+      ),
+    ],
+    groupItems: items.toSet(),
+  );
+}
