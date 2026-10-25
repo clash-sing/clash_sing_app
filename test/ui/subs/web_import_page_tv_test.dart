@@ -8,7 +8,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,9 +37,7 @@ void main() {
   });
 
   ProviderContainer buildContainer() {
-    final container = ProviderContainer(overrides: [
-      subsVMProvider.overrideWith(() => _FakeSubsVM()),
-    ]);
+    final container = ProviderContainer();
     addTearDown(container.dispose);
     return container;
   }
@@ -52,6 +50,11 @@ void main() {
     addTearDown(vpnBloc.close);
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
     addTearDown(profileCubit.close);
+    final subsCubit = _FakeSubsCubit();
+    addTearDown(subsCubit.close);
+    // 页面内部经 get_it 取 SubsCubit（与生产接线一致）
+    sl.registerSingleton<SubsCubit>(subsCubit);
+    addTearDown(() => sl.unregister<SubsCubit>());
     // 页面内部经 get_it 取 ProfileCubit（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
@@ -212,9 +215,9 @@ Profile _testProfile() {
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖;profileId=0 → hasProfile=false
 /// （触发首启闭环路径）;onSelectSubscription 置空避免 ProfileStorage 写入
 /// 绕过真实 build / reload 中的 ProfileStorage（MMKV）读取
-class _FakeSubsVM extends SubsVM {
+class _FakeSubsCubit extends SubsCubit {
   @override
-  SubsState build() => SubsState();
+  SubsState get state => const SubsState();
 
   @override
   void reload() {}

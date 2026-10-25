@@ -3,7 +3,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -45,10 +45,10 @@ void main() {
     final subscriptionItemCubit = SubscriptionItemCubit();
     addTearDown(subscriptionItemCubit.close);
 
-    final container = ProviderContainer(overrides: [
-      subsVMProvider.overrideWith(() => _FakeSubsVM(ids)),
-    ]);
+    final container = ProviderContainer();
     addTearDown(container.dispose);
+    final subsCubit = _FakeSubsCubit(ids);
+    addTearDown(subsCubit.close);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -60,6 +60,7 @@ void main() {
             BlocProvider<SubscriptionItemCubit>.value(
               value: subscriptionItemCubit,
             ),
+            BlocProvider<SubsCubit>.value(value: subsCubit),
           ],
           child: MaterialApp(
             home: const SubsPage(),
@@ -87,11 +88,11 @@ void main() {
 }
 
 /// 手工构造 profileIds，绕过真实 build 中的 ProfileStorage 依赖
-class _FakeSubsVM extends SubsVM {
-  _FakeSubsVM(this.ids);
+class _FakeSubsCubit extends SubsCubit {
+  _FakeSubsCubit(this.ids);
 
   final List<int> ids;
 
   @override
-  SubsState build() => SubsState(profileIds: ids);
+  SubsState get state => SubsState(profileIds: ids);
 }

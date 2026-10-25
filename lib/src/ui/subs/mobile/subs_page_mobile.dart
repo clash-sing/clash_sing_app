@@ -2,11 +2,12 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 
-import '../vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 
 class SubsPageMobile extends ConsumerStatefulWidget {
   const SubsPageMobile({super.key});
@@ -19,7 +20,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
   late SubsState state;
   @override
   Widget build(BuildContext context) {
-    state = ref.watch(subsVMProvider);
+    state = context.watch<SubsCubit>().state;
     return Scaffold(
       appBar: _buildAppBar(context),
       // body: SingleChildScrollView(
@@ -30,7 +31,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
         child: ListView.separated(
           itemBuilder: (context, index) => SubscriptionItem(
             profileId: state.profileIds[index],
-            onTap: () => ref.read(subsVMProvider.notifier).select(state.profileIds[index]),
+            onTap: () => context.read<SubsCubit>().select(state.profileIds[index]),
           ),
           separatorBuilder: (context, index) => const SizedBox(height: 12),
           itemCount: state.profileIds.length,
@@ -52,7 +53,7 @@ class _SubsPageMobileState extends ConsumerState<SubsPageMobile> {
           onPressed: state.profileIds.isEmpty
               ? null
               : () {
-                  ref.read(subsVMProvider.notifier).syncAll();
+                  context.read<SubsCubit>().syncAll();
                 },
         ),
         IconButton(

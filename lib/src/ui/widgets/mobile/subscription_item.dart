@@ -1,8 +1,8 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
 import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
@@ -140,7 +140,7 @@ class _SubscriptionItemState extends ConsumerState<SubscriptionItem> {
                     TextButton(
                       onPressed: () {
                         Navigator.pop(context);
-                        ref.read(subsVMProvider.notifier).delete(widget.profileId);
+                        context.read<SubsCubit>().delete(widget.profileId);
                       },
                       child: Text(S.of(context).delete),
                     ),

@@ -5,7 +5,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
@@ -114,7 +114,7 @@ class _WebImportPageTvState extends ConsumerState<WebImportPageTv> {
     // 导入期间仍有效依赖常驻监听保活（由 SubsPageTv 常驻 watch 保活）；
     // riverpod 3.x 下页面退出仅暂停监听、不触发 autoDispose 销毁。
     // ProfileCubit 是 get_it 单例，无页面生命周期绑定，可安全跨 await 使用。
-    final subsNotifier = ref.read(subsVMProvider.notifier);
+    final subsNotifier = sl<SubsCubit>();
     final profileCubit = sl<ProfileCubit>();
     // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
     // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
