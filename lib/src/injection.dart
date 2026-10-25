@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
@@ -15,4 +16,7 @@ void initDependencies() {
   sl.registerLazySingleton<VpnBloc>(
     () => VpnBloc(singBox: sl<FlutterSingBox>()),
   );
+
+  // 应用设置中枢：主题与语言（原 ThemeNotifier / LocaleNotifier 合并）。
+  sl.registerLazySingleton<SettingsCubit>(() => SettingsCubit());
 }
