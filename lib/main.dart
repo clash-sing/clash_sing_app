@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
@@ -79,6 +80,7 @@ void main() async {
             create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
           ),
           BlocProvider(create: (_) => sl<SettingsCubit>()),
+          BlocProvider(create: (_) => sl<ProfileCubit>()),
         ],
         child: const MyApp(),
       ),
