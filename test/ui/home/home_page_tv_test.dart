@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/vm/state_wrapper_vm.dart';
@@ -9,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// HomePage 的 TV 分支测试：
 /// 1. 未启动状态显示「点击连接」大开关；
@@ -30,6 +31,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     final bloc = VpnBloc(singBox: singBox ?? _NoopSingBox());
     bloc.add(const VpnInitRequested());
@@ -37,7 +40,6 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
-        isTvProvider.overrideWith((ref) => true),
         stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM(state)),
         if (permissionChecker != null)
           notificationPermissionProvider.overrideWithValue(permissionChecker),

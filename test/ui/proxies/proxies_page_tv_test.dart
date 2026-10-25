@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/proxies/vm/proxies_page_vm.dart';
 import 'package:clash_sing_app/src/vm/group_vm.dart';
@@ -9,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/tv_mode_helper.dart';
 
 /// ProxiesPage 的 TV 分支测试：壳接入 tvUI 后，TV 形态渲染
 /// 左组列表（`tv-group-item-N`）与首个分组的节点网格（`tv-proxy-card-<tag>`）。
@@ -20,9 +21,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(resetTvMode);
+    await setTvMode(true);
 
     final container = ProviderContainer(overrides: [
-      isTvProvider.overrideWith((ref) => true),
       stateWrapperVMProvider.overrideWith(() => _FakeStateWrapperVM()),
       proxiesPageViewModelProvider.overrideWith(() => _FakeProxiesVM()),
       groupVMProvider.overrideWith(() => _FakeGroupVM()),
