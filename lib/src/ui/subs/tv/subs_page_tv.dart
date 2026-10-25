@@ -2,7 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -17,7 +17,7 @@ class SubsPageTv extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(subsVMProvider);
+    final state = context.watch<SubsCubit>().state;
     final currentId = context.select<ProfileCubit, int>(
       (cubit) => cubit.state.profileId,
     );
@@ -166,7 +166,7 @@ class _SubCard extends ConsumerWidget {
                 title: Text(S.of(dialogContext).setAsCurrent),
                 onActivate: () {
                   Navigator.of(dialogContext).pop();
-                  ref.read(subsVMProvider.notifier).select(profileId);
+                  context.read<SubsCubit>().select(profileId);
                 },
               ),
             ),
@@ -185,7 +185,7 @@ class _SubCard extends ConsumerWidget {
               title: Text(S.of(dialogContext).deleteSubscription),
               onActivate: () {
                 Navigator.of(dialogContext).pop();
-                ref.read(subsVMProvider.notifier).delete(profileId);
+                context.read<SubsCubit>().delete(profileId);
               },
             ),
           ],

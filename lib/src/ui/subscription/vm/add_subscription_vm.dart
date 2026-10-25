@@ -2,7 +2,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
-import 'package:clash_sing_app/src/ui/subs/vm/subs_vm.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,7 +104,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
         autoUpdateInterval: state.interval,
         userAgent: SettingsStorage().userAgent,
       );
-      ref.read(subsVMProvider.notifier).refresh();
+      sl<SubsCubit>().reload();
       final profileCubit = sl<ProfileCubit>();
       if (profileCubit.state.profileId <= 0) {
         profileCubit.select(profile.id);
@@ -131,7 +131,7 @@ class AddSubscriptionVM extends _$AddSubscriptionVM {
       typed: profile.typed.copyWith(subscribeUrl: state.link, autoUpdateInterval: state.interval),
     );
     ProfileStorage().updateProfile(newProfile);
-    ref.read(subsVMProvider.notifier).refresh();
+    sl<SubsCubit>().reload();
     if (sl<ProfileCubit>().state.profileId == profile.id) {
       sl<SubscriptionItemCubit>().sync(profile.id);
     }

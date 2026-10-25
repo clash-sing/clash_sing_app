@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
@@ -43,4 +44,7 @@ void initDependencies() {
 
   // 代理页派生状态。
   sl.registerLazySingleton<ProxiesCubit>(() => ProxiesCubit());
+
+  // 订阅列表中枢。
+  sl.registerLazySingleton<SubsCubit>(() => SubsCubit());
 }
