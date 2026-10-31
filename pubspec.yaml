@@ -47,9 +47,9 @@ dependencies:
   flutter_sing_box: ^3.0.3
   
 # 本地联调临时态：切换到插件源码依赖
-# dependency_overrides:
-#   flutter_sing_box:
-#     path: ../flutter_sing_box
+dependency_overrides:
+  flutter_sing_box:
+    path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
