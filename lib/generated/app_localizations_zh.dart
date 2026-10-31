@@ -491,6 +491,19 @@ class SZh extends S {
 
   @override
   String get port => '端口';
+
+  @override
+  String get helperUpdateDialogTitle => '发现服务组件新版本';
+
+  @override
+  String get helperUpdateDialogMessage =>
+      'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。';
+
+  @override
+  String get helperUpdateRestartNow => '立即重启';
+
+  @override
+  String get helperUpdateSkip => '本次跳过';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -979,4 +992,17 @@ class SZhHant extends SZh {
 
   @override
   String get port => '連接埠';
+
+  @override
+  String get helperUpdateDialogTitle => '發現服務元件新版本';
+
+  @override
+  String get helperUpdateDialogMessage =>
+      'Clash Sing 服務需要重啟後才能套用新版本，期間將短暫請求管理員權限。';
+
+  @override
+  String get helperUpdateRestartNow => '立即重啟';
+
+  @override
+  String get helperUpdateSkip => '本次略過';
 }

@@ -501,4 +501,17 @@ class SEn extends S {
 
   @override
   String get port => 'Port';
+
+  @override
+  String get helperUpdateDialogTitle => 'Service Update Available';
+
+  @override
+  String get helperUpdateDialogMessage =>
+      'The Clash Sing service needs a restart to apply the new version. Administrator permission will be requested briefly.';
+
+  @override
+  String get helperUpdateRestartNow => 'Restart Now';
+
+  @override
+  String get helperUpdateSkip => 'Skip for Now';
 }
