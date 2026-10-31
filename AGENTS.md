@@ -46,7 +46,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^3.0.3`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box` 发布版（具体版本号以 `pubspec.yaml` 当前声明为准，此处不硬编码以防发版后漂移），CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -54,7 +54,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（已依赖已发布的 `^3.0.3`）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
+> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（默认依赖 pub.dev 发布版）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
 
 ### 分支
 
