@@ -205,5 +205,13 @@
   "clashMode": "Clash 模式",
   "@clashMode": {},
   "port": "連接埠",
-  "@port": {}
+  "@port": {},
+  "helperUpdateDialogTitle": "發現服務元件新版本",
+  "@helperUpdateDialogTitle": {},
+  "helperUpdateDialogMessage": "Clash Sing 服務需要重啟後才能套用新版本，期間將短暫請求管理員權限。",
+  "@helperUpdateDialogMessage": {},
+  "helperUpdateRestartNow": "立即重啟",
+  "@helperUpdateRestartNow": {},
+  "helperUpdateSkip": "本次略過",
+  "@helperUpdateSkip": {}
 }

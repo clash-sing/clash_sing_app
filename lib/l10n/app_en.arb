@@ -205,5 +205,13 @@
   "clashMode": "Clash Mode",
   "@clashMode": {},
   "port": "Port",
-  "@port": {}
+  "@port": {},
+  "helperUpdateDialogTitle": "Service Update Available",
+  "@helperUpdateDialogTitle": {},
+  "helperUpdateDialogMessage": "The Clash Sing service needs a restart to apply the new version. Administrator permission will be requested briefly.",
+  "@helperUpdateDialogMessage": {},
+  "helperUpdateRestartNow": "Restart Now",
+  "@helperUpdateRestartNow": {},
+  "helperUpdateSkip": "Skip for Now",
+  "@helperUpdateSkip": {}
 }

@@ -213,5 +213,13 @@
   "clashMode": "Clash 模式",
   "@clashMode": {},
   "port": "端口",
-  "@port": {}
+  "@port": {},
+  "helperUpdateDialogTitle": "发现服务组件新版本",
+  "@helperUpdateDialogTitle": {},
+  "helperUpdateDialogMessage": "Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。",
+  "@helperUpdateDialogMessage": {},
+  "helperUpdateRestartNow": "立即重启",
+  "@helperUpdateRestartNow": {},
+  "helperUpdateSkip": "本次跳过",
+  "@helperUpdateSkip": {}
 }

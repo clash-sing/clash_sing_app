@@ -1045,6 +1045,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'端口'**
   String get port;
+
+  /// No description provided for @helperUpdateDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现服务组件新版本'**
+  String get helperUpdateDialogTitle;
+
+  /// No description provided for @helperUpdateDialogMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  String get helperUpdateDialogMessage;
+
+  /// No description provided for @helperUpdateRestartNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即重启'**
+  String get helperUpdateRestartNow;
+
+  /// No description provided for @helperUpdateSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次跳过'**
+  String get helperUpdateSkip;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
