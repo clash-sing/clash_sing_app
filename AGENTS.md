@@ -22,7 +22,7 @@ dart run build_runner watch
 # 静态分析（flutter_lints 6）
 flutter analyze
 
-# 测试（test/ 目录镜像 lib/src 结构：common/ desktop/ storage/ tv/ ui/ utils/）
+# 测试（test/ 目录镜像 lib/src 结构：blocs/ common/ desktop/ helpers/ storage/ tv/ ui/ utils/）
 flutter test                                     # 全部
 flutter test test/utils/proxies_sort_test.dart   # 单个文件
 flutter test --name "关键词"                      # 按名称过滤单个测试
@@ -46,7 +46,7 @@ Android 签名需要 `android/app/release.keystore` 和 `android/local.propertie
 
 ### flutter_sing_box 本地联调
 
-`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^3.0.1`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
+`pubspec.yaml` 依赖声明为 pub.dev 的 `flutter_sing_box: ^3.0.3`，CI 构建走此路径。与 `../flutter_sing_box` 源码联调时，启用 `dependency_overrides` 段并重新 `flutter pub get`，此后修改插件源码 App 端立即生效、无需发布：
 
 ```yaml
 dependency_overrides:
@@ -54,7 +54,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（已依赖已发布的 `^3.0.1`）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
+> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（已依赖已发布的 `^3.0.3`）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
 
 ### 分支
 
