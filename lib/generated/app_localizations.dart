@@ -1069,6 +1069,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'本次跳过'**
   String get helperUpdateSkip;
+
+  /// No description provided for @helperUpdateRestarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重启服务，请稍候…'**
+  String get helperUpdateRestarting;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

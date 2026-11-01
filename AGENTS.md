@@ -54,7 +54,7 @@ dependency_overrides:
     path: ../flutter_sing_box
 ```
 
-> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。当前 `pubspec.yaml` 中该段为**注释态**（默认依赖 pub.dev 发布版）。与本地源码联调时再临时启用 override，**提交/发版前务必注释还原**。
+> **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。该段的当前状态以 `pubspec.yaml` 实际内容为准（不在此处静态断言，防与仓库实际漂移）：联调期间保持启用，**提交/发版前务必注释还原**并 `flutter pub get` 验证。
 
 ### 分支
 

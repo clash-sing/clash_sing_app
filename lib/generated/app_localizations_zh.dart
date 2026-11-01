@@ -504,6 +504,9 @@ class SZh extends S {
 
   @override
   String get helperUpdateSkip => '本次跳过';
+
+  @override
+  String get helperUpdateRestarting => '正在重启服务，请稍候…';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1005,4 +1008,7 @@ class SZhHant extends SZh {
 
   @override
   String get helperUpdateSkip => '本次略過';
+
+  @override
+  String get helperUpdateRestarting => '正在重啟服務，請稍候…';
 }

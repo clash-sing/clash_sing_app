@@ -23,6 +23,9 @@ class FakeSingBox extends FlutterSingBox {
   /// 非空时 hasPendingHelperUpdate 先挂在此门上，供测试控制检测时序
   /// （模拟真机 status CLI 子进程的异步间隙）。
   Completer<void>? pendingGate;
+  /// 非空时 restartService 先挂在此门上，供测试控制重启时序
+  /// （模拟 UAC + 服务重启的窗口期）。
+  Completer<void>? restartGate;
 
   @override
   Future<bool> hasPendingHelperUpdate() async {
@@ -33,6 +36,7 @@ class FakeSingBox extends FlutterSingBox {
   @override
   Future<bool> restartService() async {
     restartCalls += 1;
+    if (restartGate != null) await restartGate!.future;
     return restartResult;
   }
 }
@@ -109,8 +113,9 @@ void main() {
     expect(spyCubit.refreshCalls, 0);
   });
 
-  testWidgets('命中且确认重启：调 restartService 并刷新服务状态', (tester) async {
+  testWidgets('命中且确认重启：对话框进入等待态，完成后关闭并刷新', (tester) async {
     fakeSingBox.pending = true;
+    fakeSingBox.restartGate = Completer<void>();
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
@@ -118,9 +123,42 @@ void main() {
     // 对话框 actions：TextButton=本次跳过、FilledButton=立即重启（类型定位，
     // 避免依赖具体 locale 文案）
     await tester.tap(find.byType(FilledButton).last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // 重启进行中：对话框保持打开、进入等待态（按钮消失；宿主 trigger 本身
+    // 也是 FilledButton，断言限定在对话框内）
     expect(fakeSingBox.restartCalls, 1);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)),
+      findsNothing,
+    );
+    // 重启完成：对话框关闭
+    fakeSingBox.restartGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(spyCubit.refreshCalls, 1);
+  });
+
+  testWidgets('重启等待期间点击对话框外部不会误关', (tester) async {
+    fakeSingBox.pending = true;
+    fakeSingBox.restartGate = Completer<void>();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    // 点 barrier（对话框外区域）
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    // 完成后正常关闭
+    fakeSingBox.restartGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('命中但点跳过：不重启、不刷新，连接放行', (tester) async {
