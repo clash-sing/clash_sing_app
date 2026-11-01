@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
@@ -17,9 +20,15 @@ class FakeSingBox extends FlutterSingBox {
   bool restartResult;
   /// restartService 被调用次数。
   int restartCalls = 0;
+  /// 非空时 hasPendingHelperUpdate 先挂在此门上，供测试控制检测时序
+  /// （模拟真机 status CLI 子进程的异步间隙）。
+  Completer<void>? pendingGate;
 
   @override
-  Future<bool> hasPendingHelperUpdate() async => pending;
+  Future<bool> hasPendingHelperUpdate() async {
+    if (pendingGate != null) await pendingGate!.future;
+    return pending;
+  }
 
   @override
   Future<bool> restartService() async {
@@ -51,8 +60,10 @@ void main() {
     await sl.reset();
     fakeSingBox = FakeSingBox();
     sl.registerSingleton<FlutterSingBox>(fakeSingBox);
-    // WindowsServiceCubit 构造内部即 refresh 一次，构造后清零再交给测试断言
+    // WindowsServiceCubit 构造内部即 refresh 一次，构造后清零再交给测试断言；
+    // gate 的服务状态刷新走 get_it，故 spy 需注册进去
     spyCubit = SpyServiceCubit()..refreshCalls = 0;
+    sl.registerSingleton<WindowsServiceCubit>(spyCubit);
   });
 
   tearDown(() async {
@@ -64,13 +75,14 @@ void main() {
       BlocProvider<WindowsServiceCubit>.value(
         value: spyCubit,
         child: MaterialApp(
+          navigatorKey: navigatorKey,
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           home: Scaffold(
             body: Center(
               child: Builder(
                 builder: (context) => FilledButton(
-                  onPressed: () => ensureHelperUpdated(context),
+                  onPressed: () => ensureHelperUpdated(),
                   child: const Text('trigger'),
                 ),
               ),
@@ -126,5 +138,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(fakeSingBox.restartCalls, 1);
     expect(spyCubit.refreshCalls, 1);
+  });
+
+  testWidgets('检测期间调用点被移除：对话框仍经 root navigator 弹出（真机回归）', (tester) async {
+    // 真机 bug：hasPendingHelperUpdate 的异步间隙（status CLI 子进程）里调用点
+    // element 失活，showDialog 用其 context 时 Localizations 查找失效而炸；
+    // 对话框必须改用 root navigator 的 context（不依赖调用点存活）
+    fakeSingBox.pending = true;
+    fakeSingBox.pendingGate = Completer<void>();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pump(); // gate 进入 await hasPendingHelperUpdate
+    // 模拟检测期间调用点页面被移除（整树替换，旧 element 失活）
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(body: Center(child: Text('empty'))),
+      ),
+    );
+    fakeSingBox.pendingGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+    expect(fakeSingBox.restartCalls, 1);
   });
 }
