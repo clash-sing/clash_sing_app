@@ -5,8 +5,8 @@ import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 连接前置门：检测 helper 是否有待生效更新（磁盘 `.old` 残留且运行中服务
 /// 仍挂在旧版上），命中则弹对话框引导用户经 UAC 重启系统服务使新版生效。
