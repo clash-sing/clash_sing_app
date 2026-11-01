@@ -5,10 +5,10 @@ import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 可控的插件 facade fake：只覆写 helper 更新门需要的两个方法。
 class FakeSingBox extends FlutterSingBox {
@@ -74,9 +74,15 @@ void main() {
     await tester.pumpWidget(
       BlocProvider<WindowsServiceCubit>.value(
         value: spyCubit,
+        // 宿主复刻 main.dart 的真实类型体系：material_ui 的 MaterialApp +
+        // fork 版 GlobalMaterialLocalizations.delegates（gate 的 showDialog
+        // 走 fork 类型，官方 material 的宿主测不出真机的类型分裂问题）
         child: MaterialApp(
           navigatorKey: navigatorKey,
-          localizationsDelegates: S.localizationsDelegates,
+          localizationsDelegates: [
+            S.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: S.supportedLocales,
           home: Scaffold(
             body: Center(
@@ -153,7 +159,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigatorKey,
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: [
+          S.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: S.supportedLocales,
         home: const Scaffold(body: Center(child: Text('empty'))),
       ),
