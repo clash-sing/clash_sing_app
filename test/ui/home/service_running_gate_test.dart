@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show navigatorKey;
+import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 可控的插件 facade fake：只覆写服务运行门需要的两个方法。
+class FakeSingBox extends FlutterSingBox {
+  FakeSingBox({this.status = WindowsServiceStatus.running, this.startResult = true});
+
+  /// queryServiceStatus 的返回值。
+  WindowsServiceStatus status;
+  /// startService 的返回值。
+  bool startResult;
+  /// startService 被调用次数。
+  int startCalls = 0;
+  /// 非空时 queryServiceStatus 先挂在此门上，供测试控制检测时序
+  /// （模拟真机 status CLI 子进程的异步间隙）。
+  Completer<void>? statusGate;
+  /// 非空时 startService 先挂在此门上，供测试控制启动时序
+  /// （模拟 UAC 确认 + 服务启动轮询的窗口期）。
+  Completer<void>? startGate;
+  /// 非空时 queryServiceStatus 抛出该异常（模拟检测链路异常降级）。
+  Object? statusError;
+
+  @override
+  Future<WindowsServiceStatus> queryServiceStatus() async {
+    if (statusGate != null) await statusGate!.future;
+    if (statusError != null) throw statusError!;
+    return status;
+  }
+
+  @override
+  Future<bool> startService() async {
+    startCalls += 1;
+    if (startGate != null) await startGate!.future;
+    return startResult;
+  }
+}
+
+/// 记录 refresh 调用次数的 spy（不触达真实服务查询）。
+class SpyServiceCubit extends WindowsServiceCubit {
+  SpyServiceCubit() : super();
+
+  /// refresh 被外部调用的次数（构造期那次已扣除）。
+  int refreshCalls = 0;
+
+  @override
+  Future<void> refresh() async {
+    refreshCalls += 1;
+  }
+}
+
+void main() {
+  late FakeSingBox fakeSingBox;
+  late SpyServiceCubit spyCubit;
+
+  setUp(() async {
+    // get_it 的 reset() 返回 Future：不 await 的话清理动作会排程到注册之后
+    // 执行，把刚注册的 fake 清掉（曾导致 gate 静默失败、用例假通过/假失败）
+    await sl.reset();
+    fakeSingBox = FakeSingBox();
+    sl.registerSingleton<FlutterSingBox>(fakeSingBox);
+    // WindowsServiceCubit 构造内部即 refresh 一次，构造后清零再交给测试断言；
+    // gate 的服务状态刷新走 get_it，故 spy 需注册进去
+    spyCubit = SpyServiceCubit()..refreshCalls = 0;
+    sl.registerSingleton<WindowsServiceCubit>(spyCubit);
+  });
+
+  tearDown(() async {
+    await sl.reset();
+  });
+
+  Future<void> pumpHost(WidgetTester tester) async {
+    await tester.pumpWidget(
+      BlocProvider<WindowsServiceCubit>.value(
+        value: spyCubit,
+        // 宿主复刻 main.dart 的真实类型体系：material_ui 的 MaterialApp +
+        // fork 版 GlobalMaterialLocalizations.delegates（gate 的 showDialog
+        // 走 fork 类型，官方 material 的宿主测不出真机的类型分裂问题）
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: [
+            S.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () => ensureServiceRunning(),
+                  child: const Text('trigger'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('服务运行中：不弹框、不启动、不刷新服务状态', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.running;
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(fakeSingBox.startCalls, 0);
+    expect(spyCubit.refreshCalls, 0);
+  });
+
+  testWidgets('非 stopped 状态（notInstalled/unknown/error）一律放行不弹框', (tester) async {
+    const others = [
+      WindowsServiceStatus.notInstalled,
+      WindowsServiceStatus.unknown,
+      WindowsServiceStatus.error,
+    ];
+    for (final status in others) {
+      fakeSingBox.status = status;
+      await pumpHost(tester);
+      await tester.tap(find.text('trigger'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing, reason: '状态 $status 不应弹恢复对话框');
+      expect(fakeSingBox.startCalls, 0);
+      expect(spyCubit.refreshCalls, 0);
+    }
+  });
+
+  testWidgets('stopped 且确认启动：对话框进入等待态，完成后关闭并刷新', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    fakeSingBox.startGate = Completer<void>();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    // 对话框 actions：TextButton=取消、FilledButton=启动服务（类型定位，
+    // 避免依赖具体 locale 文案；宿主 trigger 本身也是 FilledButton，取 last）
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    // 启动进行中：对话框保持打开、进入等待态（按钮消失；断言限定在对话框内）
+    expect(fakeSingBox.startCalls, 1);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)),
+      findsNothing,
+    );
+    // 启动完成：对话框关闭、刷新服务状态
+    fakeSingBox.startGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(spyCubit.refreshCalls, 1);
+  });
+
+  testWidgets('启动等待期间点击对话框外部不会误关', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    fakeSingBox.startGate = Completer<void>();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    // 点 barrier（对话框外区域）
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    // 完成后正常关闭
+    fakeSingBox.startGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('stopped 但点取消：关框、不启动、不刷新，连接放行', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextButton).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(fakeSingBox.startCalls, 0);
+    expect(spyCubit.refreshCalls, 0);
+  });
+
+  testWidgets('startService 失败（UAC 被拒/超时）：不抛异常、仍关闭并刷新', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    fakeSingBox.startResult = false;
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+    expect(fakeSingBox.startCalls, 1);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(spyCubit.refreshCalls, 1);
+  });
+
+  testWidgets('状态查询抛异常：不弹框、不启动，静默放行', (tester) async {
+    fakeSingBox.statusError = StateError('status CLI 子进程失败');
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(fakeSingBox.startCalls, 0);
+    expect(spyCubit.refreshCalls, 0);
+  });
+
+  testWidgets('检测期间调用点被移除：对话框仍经 root navigator 弹出（真机回归）', (tester) async {
+    // 真机 bug 预防：queryServiceStatus 的异步间隙（status CLI 子进程）里调用点
+    // element 失活，showDialog 用其 context 时 Localizations 查找失效而炸；
+    // 对话框必须改用 root navigator 的 context（不依赖调用点存活）
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    fakeSingBox.statusGate = Completer<void>();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pump(); // gate 进入 await queryServiceStatus
+    // 模拟检测期间调用点页面被移除（整树替换，旧 element 失活）
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        localizationsDelegates: [
+          S.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(body: Center(child: Text('empty'))),
+      ),
+    );
+    fakeSingBox.statusGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+    expect(fakeSingBox.startCalls, 1);
+  });
+}

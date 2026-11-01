@@ -1,8 +1,8 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents (e.g. Claude Code) when working with code in this repository.
 
-> 本目录是 Flutter 工程 `clash_sing_app` 的 **Android 平台目录**，不是独立仓库。`flutter` / `dart` 构建与测试命令一律在仓库根目录执行（见根目录 CLAUDE.md）；本文件只补充 Android 平台特有的构建细节，避免在 Gradle 配置里踩坑。
+> 本目录是 Flutter 工程 `clash_sing_app` 的 **Android 平台目录**，不是独立仓库。`flutter` / `dart` 构建与测试命令一律在仓库根目录执行（见根目录 AGENTS.md）；本文件只补充 Android 平台特有的构建细节，避免在 Gradle 配置里踩坑。
 
 ## 构建配置速览
 
@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `app/src/main/kotlin/com/cs/clash_sing_app/` 只有两个类，但都承担跨层职责：
 
-- **MyApplication**：`onCreate()` 里调用 `MMKV.initialize(this)`——MMKV 原生初始化发生在 Flutter 引擎启动之前，Dart 侧 `mmkv` 插件随后复用同一默认 rootDir（Flutter 侧存储封装见根 CLAUDE.md 的 `src/storage/`）。
+- **MyApplication**：`onCreate()` 里调用 `MMKV.initialize(this)`——MMKV 原生初始化发生在 Flutter 引擎启动之前，Dart 侧 `mmkv` 插件随后复用同一默认 rootDir（Flutter 侧存储封装见根 AGENTS.md 的 `src/storage/`）。
 - **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` 三个方法，是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/ui/split_tunneling/vm/split_tunneling_vm.dart`。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
 
 ## 签名（本地与 CI 两条路径）
@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `app/build.gradle.kts` 从 `android/local.properties` 读取 `keyAlias` / `keyPassword` / `storePassword`，keystore 固定为 `app/release.keystore`（已被 `.gitignore` 忽略，不入库）：
 
 - **本地构建**：把 keystore 放到 `app/release.keystore`，并在 `android/local.properties` 写入上述三个键。
-- **CI 构建**：release workflow 从 GitHub secrets 注入（机制见根 CLAUDE.md「发布」）。
+- **CI 构建**：release workflow 从 GitHub secrets 注入（机制见根 AGENTS.md「发布」）。
 
 ## mmkv 依赖替换规则（升级必看）
 
@@ -44,7 +44,7 @@ Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.k
 
 - release 构建：`isMinifyEnabled` + `isShrinkResources`，keep 规则在 `app/proguard-rules.pro`（Flutter、MMKV、coroutines）。
 - ABI splits 的 include 列表按 `target-platform` gradle 属性动态圈定（主干车道不含 armeabi-v7a；直接 gradlew 缺省全 ABI）。
-- ABI splits：`armeabi-v7a` / `arm64-v8a` / `x86_64` + universal APK，产物名 `ClashSing-<versionName>`（`base.archivesName`），对应根 CLAUDE.md 的 `flutter build apk --split-per-abi`。
+- ABI splits：`armeabi-v7a` / `arm64-v8a` / `x86_64` + universal APK，产物名 `ClashSing-<versionName>`（`base.archivesName`），对应根 AGENTS.md 的 `flutter build apk --split-per-abi`。
 - 启用 coreLibraryDesugaring（`desugar_jdk_libs` 2.1.5）。
 
 ## Manifest 说明

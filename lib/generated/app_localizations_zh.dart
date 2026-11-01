@@ -491,6 +491,38 @@ class SZh extends S {
 
   @override
   String get port => '端口';
+
+  @override
+  String get helperUpdateDialogTitle => '发现服务组件新版本';
+
+  @override
+  String get helperUpdateDialogMessage =>
+      'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。';
+
+  @override
+  String get helperUpdateRestartNow => '立即重启';
+
+  @override
+  String get helperUpdateSkip => '本次跳过';
+
+  @override
+  String get helperUpdateRestarting => '正在重启服务，请稍候…';
+
+  @override
+  String get serviceRestoreDialogTitle => '系统服务未运行';
+
+  @override
+  String get serviceRestoreDialogMessage =>
+      'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。';
+
+  @override
+  String get serviceRestoreStartNow => '启动服务';
+
+  @override
+  String get serviceRestoreCancel => '取消';
+
+  @override
+  String get serviceRestoreStarting => '正在启动服务，请稍候…';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -979,4 +1011,36 @@ class SZhHant extends SZh {
 
   @override
   String get port => '連接埠';
+
+  @override
+  String get helperUpdateDialogTitle => '發現服務元件新版本';
+
+  @override
+  String get helperUpdateDialogMessage =>
+      'Clash Sing 服務需要重啟後才能套用新版本，期間將短暫請求管理員權限。';
+
+  @override
+  String get helperUpdateRestartNow => '立即重啟';
+
+  @override
+  String get helperUpdateSkip => '本次略過';
+
+  @override
+  String get helperUpdateRestarting => '正在重啟服務，請稍候…';
+
+  @override
+  String get serviceRestoreDialogTitle => '系統服務未運行';
+
+  @override
+  String get serviceRestoreDialogMessage =>
+      'Clash Sing 系統服務已被停止，需要先啟動才能連線，期間將短暫請求管理員權限。';
+
+  @override
+  String get serviceRestoreStartNow => '啟動服務';
+
+  @override
+  String get serviceRestoreCancel => '取消';
+
+  @override
+  String get serviceRestoreStarting => '正在啟動服務，請稍候…';
 }

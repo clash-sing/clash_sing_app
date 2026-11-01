@@ -1045,6 +1045,66 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'端口'**
   String get port;
+
+  /// No description provided for @helperUpdateDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现服务组件新版本'**
+  String get helperUpdateDialogTitle;
+
+  /// No description provided for @helperUpdateDialogMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  String get helperUpdateDialogMessage;
+
+  /// No description provided for @helperUpdateRestartNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即重启'**
+  String get helperUpdateRestartNow;
+
+  /// No description provided for @helperUpdateSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次跳过'**
+  String get helperUpdateSkip;
+
+  /// No description provided for @helperUpdateRestarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重启服务，请稍候…'**
+  String get helperUpdateRestarting;
+
+  /// No description provided for @serviceRestoreDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务未运行'**
+  String get serviceRestoreDialogTitle;
+
+  /// No description provided for @serviceRestoreDialogMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。'**
+  String get serviceRestoreDialogMessage;
+
+  /// No description provided for @serviceRestoreStartNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动服务'**
+  String get serviceRestoreStartNow;
+
+  /// No description provided for @serviceRestoreCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get serviceRestoreCancel;
+
+  /// No description provided for @serviceRestoreStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在启动服务，请稍候…'**
+  String get serviceRestoreStarting;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
