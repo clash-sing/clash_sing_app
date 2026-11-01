@@ -4,7 +4,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 homepage: https://github.com/clash-sing/clash-sing
 repository: https://github.com/clash-sing/clash-sing.git
 
-version: 2.0.6+81
+version: 2.1.0+82
 
 environment:
   sdk: ^3.13.0
@@ -44,12 +44,12 @@ dependencies:
   logger: ^2.8.0
   qr: ^4.0.0
   # fl_chart: ^1.2.0
-  flutter_sing_box: ^3.0.3
+  flutter_sing_box: ^3.1.0
   
 # 本地联调临时态：切换到插件源码依赖
-dependency_overrides:
-  flutter_sing_box:
-    path: ../flutter_sing_box
+# dependency_overrides:
+#   flutter_sing_box:
+#     path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
