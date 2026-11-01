@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
+import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,11 @@ class HomeConnect extends StatelessWidget {
                       // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
                       // 成败都放行继续连接（详见 helper_update_gate.dart）
                       await ensureHelperUpdated();
+                      if (!context.mounted) return;
+                      // 服务运行前置门：服务被手动停止（如经 services.msc）则
+                      // 引导 UAC 重新启动，成败都放行继续连接
+                      // （详见 service_running_gate.dart）
+                      await ensureServiceRunning();
                       if (!context.mounted) return;
                       context.read<VpnBloc>().add(const VpnStartRequested());
                     },

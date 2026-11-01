@@ -1075,6 +1075,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'正在重启服务，请稍候…'**
   String get helperUpdateRestarting;
+
+  /// No description provided for @serviceRestoreDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务未运行'**
+  String get serviceRestoreDialogTitle;
+
+  /// No description provided for @serviceRestoreDialogMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。'**
+  String get serviceRestoreDialogMessage;
+
+  /// No description provided for @serviceRestoreStartNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动服务'**
+  String get serviceRestoreStartNow;
+
+  /// No description provided for @serviceRestoreCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get serviceRestoreCancel;
+
+  /// No description provided for @serviceRestoreStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在启动服务，请稍候…'**
+  String get serviceRestoreStarting;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

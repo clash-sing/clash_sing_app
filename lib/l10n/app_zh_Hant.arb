@@ -215,5 +215,15 @@
   "helperUpdateSkip": "本次略過",
   "@helperUpdateSkip": {},
   "helperUpdateRestarting": "正在重啟服務，請稍候…",
-  "@helperUpdateRestarting": {}
+  "@helperUpdateRestarting": {},
+  "serviceRestoreDialogTitle": "系統服務未運行",
+  "@serviceRestoreDialogTitle": {},
+  "serviceRestoreDialogMessage": "Clash Sing 系統服務已被停止，需要先啟動才能連線，期間將短暫請求管理員權限。",
+  "@serviceRestoreDialogMessage": {},
+  "serviceRestoreStartNow": "啟動服務",
+  "@serviceRestoreStartNow": {},
+  "serviceRestoreCancel": "取消",
+  "@serviceRestoreCancel": {},
+  "serviceRestoreStarting": "正在啟動服務，請稍候…",
+  "@serviceRestoreStarting": {}
 }

@@ -517,4 +517,20 @@ class SEn extends S {
 
   @override
   String get helperUpdateRestarting => 'Restarting service, please wait…';
+
+  @override
+  String get serviceRestoreDialogTitle => 'Service Not Running';
+
+  @override
+  String get serviceRestoreDialogMessage =>
+      'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
+
+  @override
+  String get serviceRestoreStartNow => 'Start Service';
+
+  @override
+  String get serviceRestoreCancel => 'Cancel';
+
+  @override
+  String get serviceRestoreStarting => 'Starting service, please wait…';
 }

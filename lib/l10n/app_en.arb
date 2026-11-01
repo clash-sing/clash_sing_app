@@ -215,5 +215,15 @@
   "helperUpdateSkip": "Skip for Now",
   "@helperUpdateSkip": {},
   "helperUpdateRestarting": "Restarting service, please wait…",
-  "@helperUpdateRestarting": {}
+  "@helperUpdateRestarting": {},
+  "serviceRestoreDialogTitle": "Service Not Running",
+  "@serviceRestoreDialogTitle": {},
+  "serviceRestoreDialogMessage": "The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.",
+  "@serviceRestoreDialogMessage": {},
+  "serviceRestoreStartNow": "Start Service",
+  "@serviceRestoreStartNow": {},
+  "serviceRestoreCancel": "Cancel",
+  "@serviceRestoreCancel": {},
+  "serviceRestoreStarting": "Starting service, please wait…",
+  "@serviceRestoreStarting": {}
 }
