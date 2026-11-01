@@ -221,5 +221,7 @@
   "helperUpdateRestartNow": "立即重启",
   "@helperUpdateRestartNow": {},
   "helperUpdateSkip": "本次跳过",
-  "@helperUpdateSkip": {}
+  "@helperUpdateSkip": {},
+  "helperUpdateRestarting": "正在重启服务，请稍候…",
+  "@helperUpdateRestarting": {}
 }

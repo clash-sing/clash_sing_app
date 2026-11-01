@@ -213,5 +213,7 @@
   "helperUpdateRestartNow": "Restart Now",
   "@helperUpdateRestartNow": {},
   "helperUpdateSkip": "Skip for Now",
-  "@helperUpdateSkip": {}
+  "@helperUpdateSkip": {},
+  "helperUpdateRestarting": "Restarting service, please wait…",
+  "@helperUpdateRestarting": {}
 }

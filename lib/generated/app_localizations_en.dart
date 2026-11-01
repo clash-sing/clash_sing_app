@@ -514,4 +514,7 @@ class SEn extends S {
 
   @override
   String get helperUpdateSkip => 'Skip for Now';
+
+  @override
+  String get helperUpdateRestarting => 'Restarting service, please wait…';
 }
