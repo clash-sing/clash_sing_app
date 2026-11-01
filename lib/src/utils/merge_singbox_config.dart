@@ -113,11 +113,12 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _mergeExperimental(SingBox singBox) async {
-    // 生成模型无参构造，字段构造后级联赋值
+    // 生成模型无参构造，字段构造后级联赋值。
+    // 不配置 external_ui（issue #21）：sing-box 的 clash api 监听前会同步下载网页面板
+    // （仅 ui 目录为空时，走默认出站），弱网首连时把 Clash API 推迟 10 秒以上；
+    // App 内无任何面板使用入口，去掉后首次连接少一次 GitHub 下载
     final ClashAPIOptions clashApi = ClashAPIOptions()
-      ..externalController = '127.0.0.1:${CsSettingsStorage().getClashApiPort()}'
-      ..externalUi = 'ui'
-      ..externalUiDownloadUrl = 'https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip';
+      ..externalController = '127.0.0.1:${CsSettingsStorage().getClashApiPort()}';
     if (singBox.experimental != null) {
       singBox.experimental!.clashApi = clashApi;
     } else {
