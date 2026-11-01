@@ -56,7 +56,7 @@ class HomeConnect extends StatelessWidget {
                       if (!context.mounted) return;
                       // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
                       // 成败都放行继续连接（详见 helper_update_gate.dart）
-                      await ensureHelperUpdated(context);
+                      await ensureHelperUpdated();
                       if (!context.mounted) return;
                       context.read<VpnBloc>().add(const VpnStartRequested());
                     },
