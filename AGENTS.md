@@ -6,6 +6,12 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 
 Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的跨平台代理客户端，支持 Clash 配置格式。Android 端已发布（手机与 Android TV **共用同一 APK**，运行时探测形态切换 UI，见「Android TV 形态」）；Windows 桌面端开发中（托盘、开机自启、系统服务接入已就绪，`flutter run -d windows` 可运行）；macOS/iOS/Linux 计划中。
 
+本仓库位于多仓库工作区（`dg.code-workspace`）中，与三个兄弟仓库协作（路径相对本仓库根）：
+
+- `../flutter_sing_box` — 自研 sing-box 内核 Flutter 插件；App 依赖其 pub.dev 发布版，本地联调见「flutter_sing_box 本地联调」
+- `../clash_sing_service` — 桌面端 helper：以系统服务方式托管 sing-box 进程，Windows 系统服务机制详见该仓库的 AGENTS.md
+- `../clash-sing` — 对外公开发布仓库（无代码，仅 README/LICENSE），专职承接 release 对外发布（见「发布」）
+
 ## Build & Run
 
 ```bash
@@ -61,6 +67,8 @@ dependency_overrides:
 日常开发在 `develop` 分支进行；`main` 是默认分支，仅作 PR 合并目标。
 
 ### 发布
+
+推 tag 前在仓库根先跑 `./scripts/check_release_ready.sh` 做发版就绪检查（Git Bash / CI 均可执行；拦截 dependency_overrides 处于启用态等已知发版踩坑）。
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，多车道并行构建后统一发布（任一构建 job 失败则整体不发布）：
 
@@ -127,7 +135,7 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 ## Key Patterns
 
-- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error），启停等命令经 Bloc 事件入口；其余状态由各 feature 的 Cubit 派生（`GroupCubit`/`SubscriptionItemCubit` 等）。原 `sing_box_providers.dart` 已删除。移动端走 VPN Service；Windows 端经 helper 托管的系统服务（机制详见 workspace 级 AGENTS.md）。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
+- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error），启停等命令经 Bloc 事件入口；其余状态由各 feature 的 Cubit 派生（`GroupCubit`/`SubscriptionItemCubit` 等）。原 `sing_box_providers.dart` 已删除。移动端走 VPN Service；Windows 端经 helper（工作区兄弟仓库 `../clash_sing_service`）托管的系统服务，机制详见该仓库的 AGENTS.md。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
 - **服务单例 + 测试注入**：跨平台服务（`TvDetectService` / `WebImportService` / `ExitProxyService` / `AutoStartService` / `TrayService`）统一采用「静态 `instance` 单例 + 另开一条供测试构造隔离实例的入口」的写法：无状态依赖的用工厂命名构造（`TvDetectService.fresh()` / `WebImportService.forTest()`），有平台依赖的用构造函数注入可替换项（`ExitProxyService(isWindows:, keepProxyOnExit:, applier:)`，`AutoStartService` 同思路注入注册表读写接口）。新增此类服务时沿用该模式，单测才不必碰真实平台 API。
 - **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
