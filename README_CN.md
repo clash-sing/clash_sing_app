@@ -16,7 +16,7 @@
 - **Android TV 适配（Beta）**: 手机与 Android TV 共用同一 APK，运行时自动识别设备形态切换 TV 界面，支持遥控器 D-pad 操作与局域网 Web 导入订阅（扫码或链接推送）；TV 界面当前为预览版，持续完善中。
 - **桌面体验**: Windows 端支持系统托盘常驻、开机自启与系统代理管理；单一安装包同时支持 amd64 与 arm64 设备（arm64 上内核与系统服务原生运行）。
 - **现代 UI**: 采用 Flutter 开发，提供流畅、美观且支持响应式的用户界面。
-- **状态管理**: 使用 Riverpod 3.0 进行响应式状态管理。
+- **状态管理**: 使用 flutter_bloc 进行响应式状态管理。
 - **快速持久化**: 基于 MMKV 提供毫秒级的数据存取。
 
 ## 📱 平台支持
@@ -49,7 +49,7 @@ Android（含 Android TV）与 Windows 端均已支持 sing-box、Clash、V2Ray 
 ## 🛠️ 架构概览
 
 - **Core**: 集成 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 插件进行内核通信。
-- **Logic**: 使用 `Riverpod` 处理业务逻辑与状态订阅。
+- **Logic**: 使用 `flutter_bloc` 处理业务逻辑与状态订阅。
 - **Data**: 使用 `MMKV` 存储用户设置和配置文件。
 - **Theme**: 完善的 Material 3 主题支持，包括深色模式和动态色彩适配。
 

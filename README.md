@@ -16,7 +16,7 @@ A high-performance cross-platform proxy client developed with Flutter and powere
 - **Android TV Support (Beta)**: Phones and Android TVs share a single APK; the app detects the device form factor at launch and switches to a TV interface with remote-control (D-pad) navigation and LAN web import (QR code or URL push) for subscriptions. The TV interface is currently in preview and under active development.
 - **Desktop Experience**: Windows build featuring system tray, auto-start, and system proxy management. Works on both amd64 and arm64 Windows with a single installer (on arm64 devices the kernel and system service run natively).
 - **Modern UI**: Developed with Flutter, providing a fluid, beautiful, and responsive user interface.
-- **State Management**: Uses Riverpod 3.0 for reactive state management.
+- **State Management**: Uses flutter_bloc for reactive state management.
 - **Fast Persistence**: Based on MMKV for millisecond-level data access.
 
 ## 📱 Platform Support
@@ -49,7 +49,7 @@ You can visit the [Releases page](https://github.com/clash-sing/clash_sing_app/r
 ## 🛠️ Architecture Overview
 
 - **Core**: Integrates the [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) plugin for kernel communication.
-- **Logic**: Uses `Riverpod` for business logic and state subscriptions.
+- **Logic**: Uses `flutter_bloc` for business logic and state subscriptions.
 - **Data**: Uses `MMKV` to store user settings and configuration files.
 - **Theme**: Full Material 3 theme support, including dark mode and dynamic color adaptation.
 
