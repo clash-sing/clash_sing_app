@@ -1,7 +1,7 @@
 # 结构化数据迁移 SQLite + 按订阅个性化设置设计
 
 - 日期：2026-11-08
-- 状态：已确认（用户 2026-11-08 批准；实施计划待写）
+- 状态：已确认（用户 2026-11-08 批准；实施计划见 `docs/superpowers/plans/2026-11-08-sqlite-per-subscription-settings.md`）
 - 涉及仓库：`clash_sing_app`（主）、`flutter_sing_box`（精简发版）；`clash_sing_service` 不动
 - 参考设计：`/Users/haonet/projs_3rd/SagerNet/sing-box-for-android`（SFA，Room/SQLite）
 
