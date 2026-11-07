@@ -16,6 +16,10 @@ import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/app_database.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/migration_runner.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
@@ -76,9 +80,24 @@ void main() async {
   // 注册 Windows 彩色 emoji 字体
   await EmojiFontLoader.load();
 
-  // 将「允许不安全连接」设置同步给网络层(设置页切换时会再次同步,
-  // badCertificateCallback 每次握手时读取,两处写入均即时生效)
-  DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
+  // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
+  // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)
+  final db = AppDatabase.instance;
+  try {
+    await migrateIfNeeded(db: db, currentBuild: PubspecReader().buildNumber);
+  } catch (error, stackTrace) {
+    // 迁移失败不阻断启动:标记不写、下次启动重跑(步骤幂等),本次以空库运行
+    AppLogger.e(
+      '一次性迁移失败,本次以空库继续启动',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+  // 等待两个 Repository 的首次缓存加载完成,消除「同步读拿到空快照」的窗口
+  // (lazy 单例:此处首次访问才构造,必在迁移完成之后)
+  await sl<ProfileRepository>().ready;
+  await sl<AppendRuleRepository>().ready;
+
   runApp(
     MultiBlocProvider(
       providers: [

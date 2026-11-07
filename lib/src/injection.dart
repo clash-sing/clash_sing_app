@@ -9,6 +9,9 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/db/app_database.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
 
@@ -20,6 +23,16 @@ void initDependencies() {
   // 插件门面：所有调用最终委托给 FlutterSingBoxPlatform.instance，
   // 注册为单例便于 VpnBloc / Service 统一注入。
   sl.registerLazySingleton<FlutterSingBox>(() => FlutterSingBox());
+
+  // SQLite 全局数据库单例:订阅/追加规则/选中态三表,访问即连接与建表。
+  sl.registerLazySingleton<AppDatabase>(() => AppDatabase.instance);
+
+  // 订阅档案仓库:profiles 行 CRUD + 选中态维护,构造触发首次缓存加载
+  // (启动链 await 其 ready 后,同步读即最新数据)。
+  sl.registerLazySingleton<ProfileRepository>(() => ProfileRepository());
+
+  // 附加规则仓库:append_rules 全局层 + 每订阅层统一操作,同款 ready 语义。
+  sl.registerLazySingleton<AppendRuleRepository>(() => AppendRuleRepository());
 
   // 内核状态中枢：app 根单例，订阅内核流并集中暴露命令入口。
   sl.registerLazySingleton<VpnBloc>(
