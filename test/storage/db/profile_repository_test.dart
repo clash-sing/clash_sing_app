@@ -201,9 +201,40 @@ void main() {
   });
 
   test('无 app_state 行时 selectedProfileId 为 null', () async {
-    // 等构造触发的首次缓存加载完成(纯同步读空库,断言前先泵事件循环)
-    await Future<void>.delayed(Duration.zero);
+    // 经公开初始化入口确定性等待首次缓存加载完成
+    await repo.ready;
     expect(repo.selectedProfileId, isNull);
     expect(repo.getProfiles(), isEmpty);
+  });
+
+  test('addProfile 文件写失败:行仍可见,可经 updateProfile 修复文件', () async {
+    // 注入首次派生路径即抛错的 pathOf,模拟磁盘写入失败
+    var failNextWrite = true;
+    final flakyRepo = ProfileRepository(
+      db: db,
+      pathOf: (id) async {
+        if (failNextWrite) throw FileSystemException('磁盘写入失败');
+        return p.join(tmpDir.path, 'profile_$id.json');
+      },
+    );
+
+    await expectLater(
+      flakyRepo.addProfile(entry: entryOf('A'), configJson: '{}'),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    // 行已提交且经同步读可见(缓存与 DB 不脱节)
+    expect(flakyRepo.getProfiles().map((e) => e.name), ['A']);
+    final aId = flakyRepo.getProfiles().single.id;
+
+    // 故障恢复后,经 updateProfile 重写配置文件即可修复
+    failNextWrite = false;
+    await flakyRepo.updateProfile(
+      flakyRepo.getProfile(aId)!,
+      configJson: '{"cfg":"fixed"}',
+    );
+    final file = File(p.join(tmpDir.path, 'profile_$aId.json'));
+    expect(await file.exists(), isTrue);
+    expect(await file.readAsString(), '{"cfg":"fixed"}');
   });
 }
