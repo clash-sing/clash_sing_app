@@ -2,12 +2,16 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'dart:convert';
 
 part 'add_subscription_state.dart';
 
@@ -49,20 +53,40 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     return null;
   }
 
+  /// 新增订阅：重抓解析 → 组装行落库 + 配置文件落盘。
+  /// 新订阅无按订阅个性化（userAgent/testUrl 等列留空回退全局）。
   Future<SaveResult> saveSubscription() async {
     emit(state.copyWith(isLoading: true));
     try {
-      final profile = await ProfileService().importProfile(
+      final result = await ProfileService().fetchAndParse(
         // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
-        subscribeLink: ProfileService.parseSubscribeLink(state.link!),
+        link: ProfileService.parseSubscribeLink(state.link!),
         name: state.name,
-        autoUpdateInterval: state.interval,
         userAgent: SettingsStorage().userAgent,
+      );
+      final newId = await sl<ProfileRepository>().addProfile(
+        // id/userOrder 为占位：分别由 DB 自增与仓库计算
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: result.name,
+          url: result.subscribeUrl,
+          lastUpdated:
+              DateTime.fromMillisecondsSinceEpoch(result.lastUpdated),
+          outboundsCount: result.outboundsCount,
+          uploadBytes: result.userInfo?.upload,
+          downloadBytes: result.userInfo?.download,
+          totalBytes: result.userInfo?.total,
+          expireAt: result.userInfo?.expire,
+          // fetchAndParse 无此参，表单值在组装行时写入
+          autoUpdateInterval: state.interval,
+        ),
+        configJson: jsonEncode(result.singBox.toJson()),
       );
       sl<SubsCubit>().reload();
       final profileCubit = sl<ProfileCubit>();
       if (profileCubit.state.profileId <= 0) {
-        profileCubit.select(profile.id);
+        await profileCubit.select(newId);
       }
       emit(state.copyWith(isLoading: false));
       return SaveResult(isSuccess: true);
@@ -77,15 +101,17 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     }
   }
 
-  SaveResult updateProfile(Profile profile) {
-    final newProfile = profile.copyWith(
-      name: state.name,
-      typed: profile.typed.copyWith(
-        subscribeUrl: state.link,
-        autoUpdateInterval: state.interval,
+  /// 编辑保存：仅更新 name/url/autoUpdateInterval（null 即清除个性化回退全局）。
+  ///
+  /// 行更新经仓库异步落库，完成后才返回（页面据此关页/提示）。
+  Future<SaveResult> updateProfile(ProfileEntry profile) async {
+    await sl<ProfileRepository>().updateProfile(
+      profile.copyWith(
+        name: state.name,
+        url: state.link,
+        autoUpdateInterval: Value(state.interval),
       ),
     );
-    ProfileStorage().updateProfile(newProfile);
     sl<SubsCubit>().reload();
     if (sl<ProfileCubit>().state.profileId == profile.id) {
       sl<SubscriptionItemCubit>().sync(profile.id);

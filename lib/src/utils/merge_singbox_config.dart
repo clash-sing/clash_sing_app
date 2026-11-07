@@ -3,7 +3,10 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:collection/collection.dart';
@@ -11,9 +14,13 @@ import 'package:material_ui/material_ui.dart';
 
 class MergeSingboxConfig {
   static Future<void> merge() async {
-    final Profile? profile = ProfileStorage().getSelectedProfile();
-    if (profile != null) {
-      final srcFile = io.File(profile.typed.path);
+    // TODO(迁移): 全面切到 Repository/AppendRuleRepository 属 B8(Task 12),
+    // 此处仅把选中订阅与配置文件路径切到新数据源以保持可编译
+    final repository = sl<ProfileRepository>();
+    final ProfileEntry? entry =
+        repository.getProfile(repository.selectedProfileId ?? 0);
+    if (entry != null) {
+      final srcFile = io.File(await CoreStorage().getProfilePath(entry.id));
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final singBox = SingBox.fromJson(jsonDecode(content));
@@ -104,12 +111,12 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _writeUsingConfig(SingBox singBox) async {
-    final io.File file = await ProfileStorage().getUsingConfig();
+    final io.File file = await CoreStorage().getUsingConfig();
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
     await file.writeAsString(jsonEncode(singBox.toJson()));
-    ProfileStorage().setUsingConfig(file.parent.path);
+    CoreStorage().setUsingConfig(file.parent.path);
   }
 
   static Future<void> _mergeExperimental(SingBox singBox) async {

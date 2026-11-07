@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,18 +19,20 @@ class ProfileCubit extends Cubit<ProfileState> {
     : _vpnBloc = vpnBloc ?? sl<VpnBloc>(),
       super(
         ProfileState(
-          // initialProfileId 仅测试注入（测试环境无 profile 数据，
-          // getSelectedProfile() 恒为 null，无法经存储构造初始 id）。
+          // initialProfileId 仅测试注入（绕开对 sl<ProfileRepository> 的依赖：
+          // 单测直接构造本 Cubit 时可先不注册仓库）。
           profileId: initialProfileId ?? _readSelectedProfileId(),
         ),
       );
 
+  /// 读仓库选中行 id；无选中（空库 / 选中列为空）为 0。
+  /// 依赖 [ProfileRepository] 已注册且 ready（启动链 await 后同步读即最新）。
   static int _readSelectedProfileId() =>
-      ProfileStorage().getSelectedProfile()?.id ?? 0;
+      sl<ProfileRepository>().selectedProfileId ?? 0;
 
   /// 切换选中订阅：持久化选中项、合并配置，运行中则重载内核。
   Future<void> select(int profileId) async {
-    ProfileStorage().setSelectedProfile(profileId);
+    await sl<ProfileRepository>().selectProfile(profileId);
     emit(state.copyWith(profileId: profileId));
     await MergeSingboxConfig.merge();
     if (_vpnBloc.state.proxyState is ProxyStarted) {
@@ -39,7 +42,10 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   /// 删除当前选中订阅：保持原 StateWrapperVM 行为，运行中按需重载或停止。
   Future<void> deleteSelected() async {
-    final profile = ProfileStorage().getSelectedProfile();
+    final repository = sl<ProfileRepository>();
+    final selectedId = repository.selectedProfileId;
+    final profile =
+        selectedId == null ? null : repository.getProfile(selectedId);
     if (profile != null) {
       // 原行为：删除后仍保留原 profileId，仅重载配置。
       // TODO(迁移): 行为存疑待确认（删除后仍指向已删除的 profile）。

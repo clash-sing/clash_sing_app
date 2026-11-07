@@ -68,7 +68,7 @@ void main() async {
   await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
-    final storageDir = await ProfileStorage().getStorageDirectory();
+    final storageDir = await CoreStorage().getStorageDirectory();
     mmkvDir = io.Directory(p.join(storageDir.path, 'mmkv'));
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
