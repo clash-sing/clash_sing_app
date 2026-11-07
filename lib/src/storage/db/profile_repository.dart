@@ -10,9 +10,9 @@ import 'db.dart';
 /// 订阅档案仓库:profiles 行 CRUD + 选中态(app_state 单行)维护 + 配置文件落盘。
 ///
 /// 读方法([getProfiles] / [getProfile] / [selectedProfileId])为同步——基于内存
-/// 缓存:构造时异步加载一次,且每个变更方法完成后必定刷新,因此「await 过任一
-/// 变更方法后」同步读即为最新数据(构造后未经任何 await 的首次同步读可能拿到
-/// 初始加载前的空缓存,调用方须先完成一次变更或等待初始加载)。
+/// 缓存:构造时异步加载一次([ready] 可确定性 await 其完成),且每个变更方法
+/// 完成后必定刷新(含失败路径),因此「await 过 [ready] 或任一变更方法后」
+/// 同步读即为最新数据。
 ///
 /// 写方法直接落 [AppDatabase](测试注入 `NativeDatabase.memory()`);配置文件按
 /// [pathOf] 派生路径原子写(`.tmp` 写入后 rename 替换),父目录由默认实现
@@ -30,6 +30,10 @@ class ProfileRepository {
 
   /// 构造触发的首次缓存加载;所有变更方法先 await 它,避免与初始加载交错。
   late final Future<void> _initialLoad;
+
+  /// 初始化入口:构造触发的首次缓存加载的 future。
+  /// 启动链 await 它即可确定性保证后续同步读已就绪(不经变更也能拿到最新缓存)。
+  Future<void> get ready => _initialLoad;
 
   /// 内存缓存:profiles 按 userOrder 升序;选中态镜像 app_state 行的选中列。
   List<ProfileEntry> _profilesCache = const [];
@@ -81,9 +85,13 @@ class ProfileRepository {
       }
       return newId;
     });
-    // 行落库成功后再写文件(失败上抛,行仍在——可经 updateProfile 重写修复)
-    await _atomicWrite(await _pathOf(id), configJson);
-    await _reload();
+    // 行已提交;文件写失败异常继续上抛,但 finally 保证缓存刷新——
+    // 该行必须经同步读可见,否则 updateProfile(configJson:) 修复通道不可达
+    try {
+      await _atomicWrite(await _pathOf(id), configJson);
+    } finally {
+      await _reload();
+    }
     return id;
   }
 
@@ -91,13 +99,17 @@ class ProfileRepository {
   /// [configJson] 非空时原子重写配置文件。
   Future<void> updateProfile(ProfileEntry entry, {String? configJson}) async {
     await _initialLoad;
-    // toCompanion(false):null 列保留为 Value(null) → 整行替换语义
-    await (_db.update(_db.profiles)..where((t) => t.id.equals(entry.id)))
-        .write(entry.toCompanion(false).copyWith(id: const Value.absent()));
-    if (configJson != null) {
-      await _atomicWrite(await _pathOf(entry.id), configJson);
+    // 行更新与文件写任一失败均上抛;finally 保证缓存刷新,不与已提交的行脱节
+    try {
+      // toCompanion(false):null 列保留为 Value(null) → 整行替换语义
+      await (_db.update(_db.profiles)..where((t) => t.id.equals(entry.id)))
+          .write(entry.toCompanion(false).copyWith(id: const Value.absent()));
+      if (configJson != null) {
+        await _atomicWrite(await _pathOf(entry.id), configJson);
+      }
+    } finally {
+      await _reload();
     }
-    await _reload();
   }
 
   /// 删除订阅。单事务:删行(外键 CASCADE 清该订阅的 append_rules、
