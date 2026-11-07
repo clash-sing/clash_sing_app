@@ -86,11 +86,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
   Future<void> sync(int profileId) async {
     await ensureLoaded(profileId);
+    // 取仓库新鲜行（而非缓存条目）：编辑保存会立即触发本方法，
+    // url/name 必须用已落库的新值——用缓存旧条目会以旧 url 重抓、
+    // 以旧值为 copyWith 基底整行回写，把刚保存的编辑静默回滚。
+    final profile = sl<ProfileRepository>().getProfile(profileId);
     final entry = state.entryOf(profileId);
-    final profile = entry?.profile;
     if (profile == null) return;
 
-    _put(profileId, entry!.copyWith(syncStatus: SyncStatus.loading));
+    _put(
+      profileId,
+      (entry ?? const SubscriptionItemEntry())
+          .copyWith(syncStatus: SyncStatus.loading),
+    );
     try {
       final repository = sl<ProfileRepository>();
       final result = await ProfileService().fetchAndParse(
@@ -128,7 +135,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         profileCubit.select(updatedProfile.id);
       }
     } catch (e) {
-      _put(profileId, entry.copyWith(syncStatus: SyncStatus.error));
+      _put(
+        profileId,
+        (entry ?? const SubscriptionItemEntry())
+            .copyWith(syncStatus: SyncStatus.error),
+      );
       // DioException 统一翻译为用户可读提示（如证书校验失败）
       SnackBarUtil.showError(
         e is DioException ? translateSubscriptionError(e) : e.toString(),
