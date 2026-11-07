@@ -200,12 +200,13 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
             context,
             header: S.of(context).advancedConfiguration,
             children: [
-              ListTile(
-                title: Text(S.of(context).splitTunneling),
-                onTap: () {
-                  context.push(AppRouter.splitTunneling);
-                },
-              ),
+              if (io.Platform.isAndroid)
+                ListTile(
+                  title: Text(S.of(context).splitTunneling),
+                  onTap: () {
+                    context.push(AppRouter.splitTunneling);
+                  },
+                ),
               ListTile(
                 title: Text(S.of(context).globalSettings),
                 onTap: () {
@@ -299,8 +300,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               ),
               ListTile(
                 title: Text(S.of(context).checkUpdate),
-                subtitle:
-                    _checkingUpdate ? Text(S.of(context).checkingUpdate) : null,
+                subtitle: _checkingUpdate ? Text(S.of(context).checkingUpdate) : null,
                 trailing: _checkingUpdate
                     ? const SizedBox(
                         width: 20,
