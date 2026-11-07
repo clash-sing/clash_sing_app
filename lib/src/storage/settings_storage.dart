@@ -114,6 +114,16 @@ class SettingsStorage {
   bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
   set autoCheckUpdate(bool value) => storage.setBool(_Keys.autoCheckUpdate, value);
 
+  /// 上次运行时的构建号(来自 PubspecReader.buildNumber)。
+  /// null = 从未记录(首次安装或早于引入本键的版本),
+  /// 供"一次性结构迁移"判定:与当前 buildNumber 不一致即需要跑迁移。
+  int? get lastRunVersion {
+    if (!storage.allKeys.contains(_Keys.lastRunVersion)) return null;
+    return storage.getInt(_Keys.lastRunVersion);
+  }
+
+  set lastRunVersion(int version) => storage.setInt(_Keys.lastRunVersion, version);
+
   /// 应用版本号
   // String? get appVersion => storage.getString(_Keys.appVersion);
   // set appVersion(String? version) {
@@ -137,5 +147,6 @@ class _Keys {
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
   static const String keepProxyOnExit = 'keep_proxy_on_exit';
+  static const String lastRunVersion = 'last_run_version';
   // static const String appVersion = 'app_version';
 }
