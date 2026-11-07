@@ -1,10 +1,13 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -13,7 +16,7 @@ import 'dart:io';
 
 part 'subscription_item_state.dart';
 
-/// 订阅条目中枢：按 profileId 缓存 Profile + SingBox，替代原 family provider
+/// 订阅条目中枢：按 profileId 缓存 ProfileEntry + SingBox，替代原 family provider
 /// `subscriptionItemVMProvider(profileId)`。跨页共享同一缓存。
 class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   SubscriptionItemCubit() : super(const SubscriptionItemsState());
@@ -38,18 +41,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       ),
     );
     try {
-      final profile = ProfileStorage().getProfile(profileId);
-      if (profile == null) {
+      final entry = sl<ProfileRepository>().getProfile(profileId);
+      if (entry == null) {
         throw Exception('Profile $profileId 不存在');
       }
-      final singBox = await _getSingBox(profile);
+      final singBox = await _getSingBox(entry);
       if (singBox == null) {
         throw Exception('Profile $profileId 无法读取订阅文件');
       }
       _put(
         profileId,
         SubscriptionItemEntry(
-          profile: profile,
+          profile: entry,
           singBox: singBox,
           syncStatus: SyncStatus.success,
         ),
@@ -67,8 +70,9 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
-  Future<SingBox?> _getSingBox(Profile profile) async {
-    final file = File(profile.typed.path);
+  /// 读订阅的配置文件（路径由 CoreStorage 派生，与仓库落盘路径同规则）。
+  Future<SingBox?> _getSingBox(ProfileEntry entry) async {
+    final file = File(await CoreStorage().getProfilePath(entry.id));
     if (!await file.exists()) {
       return null;
     } else {
@@ -78,7 +82,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
-  /// 重新导入订阅：成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
+  /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
+  /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
   Future<void> sync(int profileId) async {
     await ensureLoaded(profileId);
     final entry = state.entryOf(profileId);
@@ -87,17 +92,34 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
     _put(profileId, entry!.copyWith(syncStatus: SyncStatus.loading));
     try {
-      final updatedProfile = await ProfileService().importProfile(
-        id: profile.id,
-        name: ProfileStorage().getProfile(profile.id)?.name,
+      final repository = sl<ProfileRepository>();
+      final result = await ProfileService().fetchAndParse(
+        link: Uri.parse(profile.url),
+        name: profile.name,
         userAgent: SettingsStorage().userAgent,
       );
-      final updatedSingBox = await _getSingBox(updatedProfile);
+      await repository.updateProfile(
+        profile.copyWith(
+          outboundsCount: Value(result.outboundsCount),
+          // 响应头缺用量项时保留旧值（不回抹）
+          uploadBytes: Value(result.userInfo?.upload ?? profile.uploadBytes),
+          downloadBytes:
+              Value(result.userInfo?.download ?? profile.downloadBytes),
+          totalBytes: Value(result.userInfo?.total ?? profile.totalBytes),
+          expireAt: Value(result.userInfo?.expire ?? profile.expireAt),
+          lastUpdated:
+              Value(DateTime.fromMillisecondsSinceEpoch(result.lastUpdated)),
+          url: result.subscribeUrl,
+        ),
+        configJson: jsonEncode(result.singBox.toJson()),
+      );
+      // updateProfile 完成后缓存必已刷新，同步读即最新行
+      final updatedProfile = repository.getProfile(profileId)!;
       _put(
         profileId,
         SubscriptionItemEntry(
           profile: updatedProfile,
-          singBox: updatedSingBox,
+          singBox: result.singBox,
           syncStatus: SyncStatus.success,
         ),
       );

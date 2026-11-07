@@ -3,9 +3,9 @@ part of 'subscription_item_cubit.dart';
 /// 订阅同步状态
 enum SyncStatus { loading, success, error }
 
-/// 单个订阅条目的快照（Profile + 解析后的 SingBox + 同步状态）。
+/// 单个订阅条目的快照（ProfileEntry 行 + 解析后的 SingBox + 同步状态）。
 final class SubscriptionItemEntry extends Equatable {
-  final Profile? profile;
+  final ProfileEntry? profile;
   final SingBox? singBox;
   final SyncStatus syncStatus;
   final String? error;
@@ -19,11 +19,11 @@ final class SubscriptionItemEntry extends Equatable {
     this.isLoading = false,
   });
 
-  int? get totalData => profile?.userInfo?.total;
+  int? get totalData => profile?.totalBytes;
 
   int? get usedData {
-    final int? upload = profile?.userInfo?.upload;
-    final int? download = profile?.userInfo?.download;
+    final int? upload = profile?.uploadBytes;
+    final int? download = profile?.downloadBytes;
     if (upload != null || download != null) {
       return (upload ?? 0) + (download ?? 0);
     }
@@ -41,7 +41,7 @@ final class SubscriptionItemEntry extends Equatable {
   List<Object?> get props => [profile, singBox, syncStatus, error, isLoading];
 
   SubscriptionItemEntry copyWith({
-    Profile? profile,
+    ProfileEntry? profile,
     SingBox? singBox,
     SyncStatus? syncStatus,
     String? error,

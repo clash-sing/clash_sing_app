@@ -1,23 +1,96 @@
+import 'dart:io';
+
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_path_provider.dart';
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 最小可直解的 sing-box JSON（与插件 fetchAndParse 测试同款，不触发模板修复路径）。
+const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],"route":{}}';
+
 void main() {
-  setUp(ProfileStorage.mockInit);
+  late AppDatabase db;
+  late Directory tmpDir;
+  late ProfileRepository repo;
 
-  test('构造时读取本地订阅 id 列表', () {
-    final cubit = SubsCubit();
-    addTearDown(cubit.close);
-
-    expect(cubit.state.profileIds, ProfileStorage().getProfileIds());
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    tmpDir = await Directory.systemTemp.createTemp('subs_cubit_test');
+    repo = ProfileRepository(
+      db: db,
+      pathOf: testProfilePathOf(tmpDir.path),
+    );
+    await repo.ready;
+    sl.registerSingleton<ProfileRepository>(repo);
+    // delete 链路经 sl 取 ProfileCubit / SubscriptionItemCubit
+    sl.registerLazySingleton<VpnBloc>(() => VpnBloc(singBox: NoopFlutterSingBox()));
   });
 
-  test('reload 重新读取列表', () {
+  tearDown(() async {
+    sl.reset();
+    await db.close();
+    try {
+      await tmpDir.delete(recursive: true);
+    } catch (_) {}
+  });
+
+  Future<int> addProfile(String name) =>
+      repo.addProfile(entry: _entryOf(name), configJson: kMinimalConfigJson);
+
+  test('构造时读取本地订阅 id 列表', () async {
+    final aId = await addProfile('A');
+    final bId = await addProfile('B');
     final cubit = SubsCubit();
     addTearDown(cubit.close);
 
+    expect(cubit.state.profileIds, [aId, bId]);
+  });
+
+  test('reload 重新读取列表', () async {
+    final aId = await addProfile('A');
+    final cubit = SubsCubit();
+    addTearDown(cubit.close);
+
+    final bId = await addProfile('B');
     cubit.reload();
 
-    expect(cubit.state.profileIds, ProfileStorage().getProfileIds());
+    expect(cubit.state.profileIds, [aId, bId]);
+  });
+
+  test('delete 非选中订阅：行删除且列表移除', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final itemCubit = SubscriptionItemCubit();
+    addTearDown(itemCubit.close);
+    sl.registerLazySingleton<SubscriptionItemCubit>(() => itemCubit);
+
+    final aId = await addProfile('A');
+    final bId = await addProfile('B');
+    final cubit = SubsCubit();
+    addTearDown(cubit.close);
+
+    await cubit.delete(bId);
+
+    expect(repo.getProfile(bId), isNull);
+    expect(cubit.state.profileIds, [aId]);
   });
 }
+
+ProfileEntry _entryOf(String name) => ProfileEntry(
+      id: 0,
+      userOrder: 0,
+      name: name,
+      url: 'https://example.com/$name',
+    );
