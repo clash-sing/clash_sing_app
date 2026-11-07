@@ -45,11 +45,15 @@ dependencies:
   qr: ^4.0.0
   # fl_chart: ^1.2.0
   flutter_sing_box: ^3.1.0
-  
+  # SQLite 持久化(drift):原生 sqlite3 库由传递依赖 sqlite3 3.x 经 native assets
+  # 编译打包(旧方案 sqlite3_flutter_libs 已发布 EOL 空包,无需再依赖)
+  drift: ^2.35.3
+
 # 本地联调临时态：切换到插件源码依赖
-# dependency_overrides:
-#   flutter_sing_box:
-#     path: ../flutter_sing_box
+# (SQLite 迁移联调期:插件 4.0.0 精简版尚未发布 pub.dev,保持启用直至 B14 还原)
+dependency_overrides:
+  flutter_sing_box:
+    path: ../flutter_sing_box
 
 dev_dependencies:
   flutter_test:
@@ -58,6 +62,7 @@ dev_dependencies:
   build_runner: ^2.16.1
   freezed: ^4.0.0
   json_serializable: ^6.14.0
+  drift_dev: ^2.35.2
 
 flutter:
   generate: true
