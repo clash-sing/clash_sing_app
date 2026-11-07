@@ -18,10 +18,16 @@ import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
 /// 最小可直解的 sing-box JSON（与插件 fetchAndParse 测试同款）。
+/// direct 与带成员的 selector 不计入节点数，block 计入 → outboundsCount 为 1。
 const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],"route":{}}';
+
+/// 2 出站旧配置（合法顶层结构，selector+direct 均不计节点 → outboundsCount 0）。
+const kOldConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"old","outbounds":["direct"]},'
+    '{"type":"direct","tag":"direct"}],"route":{}}';
 
 void main() {
   late AppDatabase db;
@@ -154,6 +160,54 @@ void main() {
       await File(testProfilePath(tmpDir.path, aId)).readAsString(),
       kMinimalConfigJson,
     );
+  });
+
+  test('编辑已选中订阅触发 sync：以新 url 重抓且不回滚新 name/url（回归）', () async {
+    // 两个本地订阅源：旧 url → old.json（0 可计节点），编辑改为 new.json（1 可计节点）
+    final oldFile = File('${tmpDir.path}${Platform.pathSeparator}old.json');
+    await oldFile.writeAsString(kOldConfigJson);
+    final newFile = File('${tmpDir.path}${Platform.pathSeparator}new.json');
+    await newFile.writeAsString(kMinimalConfigJson);
+
+    // 先建行再构造 ProfileCubit → state.profileId == aId（选中），
+    // 编辑保存才会命中「选中订阅变更后 sync」分支
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: oldFile.uri.toString()),
+      configJson: kOldConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    // 预热条目缓存：模拟「编辑前订阅已被列表页加载」（旧 name/url 进缓存），
+    // 这是触发 sync 用缓存旧值回写的关键前置
+    await sl<SubscriptionItemCubit>().ensureLoaded(aId);
+    expect(sl<SubscriptionItemCubit>().state.entryOf(aId)?.profile?.name, '旧名');
+
+    cubit
+      ..updateName('新名')
+      ..updateLink(newFile.uri.toString())
+      ..updateInterval(30);
+    await cubit.updateProfile(repo.getProfile(aId)!);
+    // updateProfile 内 sync 为 fire-and-forget，轮询等待其落定：
+    // 完成信号 = 条目缓存已被 sync 刷新为编辑后的行（name 变为编辑值）
+    final itemCubit = sl<SubscriptionItemCubit>();
+    for (var i = 0; i < 100; i++) {
+      final e = itemCubit.state.entryOf(aId);
+      if (e?.syncStatus == SyncStatus.success && e?.profile?.name == '新名') {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    final row = repo.getProfile(aId)!;
+    // 新编辑值保留：随后的 sync 不得以缓存旧条目为基底整行回写回滚
+    expect(row.name, '新名');
+    expect(row.url, newFile.uri.toString());
+    // 以新 url 抓取：可计节点数来自 new.json（1），old.json 为 0
+    expect(row.outboundsCount, 1);
   });
 }
 
