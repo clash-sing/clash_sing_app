@@ -78,6 +78,7 @@
     final String webPageUrl;
     final bool isLocalFile;
     final UserInfo? userInfo;
+    final int lastUpdated;        // epoch ms（原 TypedProfile 构造处的取值来源）
   }
   Future<SubscriptionFetchResult> fetchAndParse({
     required Uri link,
