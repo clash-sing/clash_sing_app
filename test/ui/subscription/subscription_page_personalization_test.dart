@@ -139,9 +139,13 @@ void main() {
     expect(find.text('ProfileUA'), findsOneWidget);
     expect(find.text('https://p.example/latency'), findsOneWidget);
 
-    // 三态开关：三选项齐备，行内 allowInsecure=true 经 initPersonalization
-    // 进 Cubit 状态（RadioGroup 选中态由该值驱动）
-    expect(find.byType(RadioListTile<bool?>), findsNWidgets(3));
+    // 三态改为下拉（首页代理组同款）：三选项齐备，行内 allowInsecure=true
+    // 经 initPersonalization 进 Cubit 状态（下拉选中值由该值驱动）
+    final allowInsecureDropdown = tester.widget<DropdownButton<bool?>>(
+      find.byType(DropdownButton<bool?>),
+    );
+    expect(allowInsecureDropdown.items, hasLength(3));
+    expect(allowInsecureDropdown.value, isTrue);
     final cubitState = tester
         .element(find.text('个性化设置'))
         .read<AddSubscriptionCubit>()
@@ -163,7 +167,7 @@ void main() {
 
     expect(find.text('个性化设置'), findsNothing);
     expect(find.text('本订阅的附加规则'), findsNothing);
-    expect(find.byType(Radio<bool?>), findsNothing);
+    expect(find.byType(DropdownButton<bool?>), findsNothing);
   });
 
   testWidgets('切回跟随全局后保存，allowInsecure 写 NULL 回退全局', (tester) async {
@@ -184,14 +188,18 @@ void main() {
     });
     await pumpPage(tester, profileId: profileId);
 
-    // 当前三态选中「开启」（行内 allowInsecure=true），切回「跟随全局」后保存
+    // 当前三态选中「开启」（行内 allowInsecure=true），经下拉切回「跟随全局」后保存
     final cubit = tester
         .element(find.text('个性化设置'))
         .read<AddSubscriptionCubit>();
     expect(cubit.state.allowInsecure, isTrue);
 
-    await tester.tap(find.widgetWithText(RadioListTile<bool?>, '跟随全局'));
+    await tester.tap(find.byType(DropdownButton<bool?>));
     await tester.pumpAndSettle();
+    // 菜单项渲染在 overlay 中（按钮内也保有同名项），取树序最后的菜单项
+    await tester.tap(find.text('跟随全局').last);
+    await tester.pumpAndSettle();
+    expect(cubit.state.allowInsecure, isNull);
     await tester.tap(find.byIcon(Icons.save));
     await waitFor(
       tester,
