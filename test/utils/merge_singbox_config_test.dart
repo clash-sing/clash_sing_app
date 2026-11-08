@@ -31,6 +31,15 @@ const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"type":"block","tag":"reject"}],'
     '"route":{"rules":[{"domain":["preexisting.example"],"outbound":"direct"}]}}';
 
+/// 带 sniff 动作的配置：自定义域名规则必须插在嗅探之后才能匹配到域名
+/// （TUN 流量在 sniff 前只有目标 IP）。
+const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],'
+    '"route":{"rules":[{"action":"sniff"},'
+    '{"domain":["preexisting.example"],"outbound":"direct"}]}}';
+
 ProfileEntry _entryOf(String name) => ProfileEntry(
       id: 0,
       userOrder: 0,
@@ -164,6 +173,31 @@ void main() {
 
       final original = rules[3] as Map<String, dynamic>;
       expect(original['domain'], ['preexisting.example']);
+    });
+
+    test('带 sniff 的配置:自定义规则插到嗅探动作之后', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('订阅C'),
+        configJson: kMergeConfigWithSniffJson,
+      );
+      await ruleRepo.add(
+        profileId: id,
+        target: 'reject',
+        ruleType: 'domain_suffix',
+        value: 'ctrip.com',
+      );
+
+      final merged = await mergeAndRead();
+      final rules =
+          (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+
+      // 顺序:原始 sniff → 自定义规则 → 其余原始规则
+      expect(rules.length, 3);
+      expect((rules[0] as Map<String, dynamic>)['action'], RuleAction.sniff);
+      final custom = rules[1] as Map<String, dynamic>;
+      expect(custom['domain_suffix'], ['ctrip.com']);
+      expect(custom['action'], RuleAction.reject);
+      expect((rules[2] as Map<String, dynamic>)['domain'], ['preexisting.example']);
     });
 
     test('urltest 出站 url 按订阅回退链:profile 覆盖 → 全局 → 插件默认', () async {
