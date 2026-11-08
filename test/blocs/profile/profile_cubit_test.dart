@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
@@ -55,6 +56,10 @@ void main() {
     );
     await repo.ready;
     sl.registerSingleton<ProfileRepository>(repo);
+    // select/deleteSelected 会触发 merge,其读附加规则仓库——与生产装配保持一致
+    final ruleRepo = AppendRuleRepository(db: db);
+    await ruleRepo.ready;
+    sl.registerSingleton<AppendRuleRepository>(ruleRepo);
   });
 
   tearDown(() async {

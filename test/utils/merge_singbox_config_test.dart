@@ -1,6 +1,19 @@
+import 'dart:convert';
+import 'dart:io' show Directory;
+
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_path_provider.dart';
 
 // 生成的判别子类构造仅收 tag，其余字段构造后级联赋值
 List<Inbound> _sampleInbounds() => [
@@ -9,6 +22,31 @@ List<Inbound> _sampleInbounds() => [
         ..listen = '127.0.0.1'
         ..listenPort = 8890,
     ];
+
+/// merge 全链路 fixture：必填四段齐备 + 一条既有 route 规则 +
+/// selector/urltest 分组（match 规则兜底与测速 URL 覆盖均依赖它们）。
+const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],'
+    '"route":{"rules":[{"domain":["preexisting.example"],"outbound":"direct"}]}}';
+
+ProfileEntry _entryOf(String name) => ProfileEntry(
+      id: 0,
+      userOrder: 0,
+      name: name,
+      url: 'https://example.com/$name',
+    );
+
+/// 从合并产物里取 urltest 出站的 url 字段（场景：测速 URL 回退链）。
+String? _urltestUrl(Map<String, dynamic> merged) {
+  for (final outbound in merged['outbounds'] as List<dynamic>) {
+    final map = outbound as Map<String, dynamic>;
+    if (map['type'] == OutboundType.urltest) return map['url'] as String?;
+  }
+  return null;
+}
 
 void main() {
   group('applyModeToInbounds', () {
@@ -34,6 +72,142 @@ void main() {
       );
       expect(result.any((e) => e.type == InboundType.tun), isTrue);
       expect(result.whereType<TunInbound>().single.interfaceName, isNull);
+    });
+  });
+
+  group('merge 全链路', () {
+    late AppDatabase db;
+    late Directory tmpDir;
+    late ProfileRepository profileRepo;
+    late AppendRuleRepository ruleRepo;
+
+    setUp(() async {
+      // merge 全链路依赖：MMKV 系存储换 Memory、path_provider 通道指到临时目录
+      //（AppendRuleStorage 为旧链路遗留,mock 保其惰性,merge 已不再读它）
+      SettingsStorage.mockInit();
+      CsSettingsStorage.mockInit();
+      CoreStorage.mockInit();
+      AppendRuleStorage.mockInit();
+      tmpDir = await Directory.systemTemp.createTemp('merge_singbox_config_test');
+      mockPathProviderChannel(tmpDir.path);
+
+      db = AppDatabase(NativeDatabase.memory());
+      profileRepo = ProfileRepository(
+        db: db,
+        pathOf: testProfilePathOf(tmpDir.path),
+      );
+      ruleRepo = AppendRuleRepository(db: db);
+      await profileRepo.ready;
+      await ruleRepo.ready;
+      sl.registerSingleton<ProfileRepository>(profileRepo);
+      sl.registerSingleton<AppendRuleRepository>(ruleRepo);
+    });
+
+    tearDown(() async {
+      sl.reset();
+      await db.close();
+      try {
+        await tmpDir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    /// 跑一次 merge 并把写出的 using_config.json 解析回 JSON Map。
+    Future<Map<String, dynamic>> mergeAndRead() async {
+      await MergeSingboxConfig.merge();
+      final file = await CoreStorage().getUsingConfig();
+      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    }
+
+    test('两层附加规则:订阅在前、全局在后、原规则殿后,构造字段正确', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('订阅A'),
+        configJson: kMergeConfigJson,
+      );
+      // 订阅层 2 条(position 0/1)+ 全局层 1 条(position 0)
+      await ruleRepo.add(
+        profileId: id,
+        target: 'direct',
+        ruleType: 'domain',
+        value: 'sub-direct.example',
+      );
+      await ruleRepo.add(
+        profileId: id,
+        target: 'reject',
+        ruleType: 'ip_cidr',
+        value: '10.0.0.0/8',
+      );
+      await ruleRepo.add(
+        profileId: null,
+        target: 'match',
+        ruleType: 'domain_keyword',
+        value: 'global-match',
+      );
+
+      final merged = await mergeAndRead();
+      final rules =
+          (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+
+      // 顺序:订阅 p0 → 订阅 p1 → 全局 p0 → 原有规则
+      expect(rules.length, 4);
+      final subP0 = rules[0] as Map<String, dynamic>;
+      expect(subP0['domain'], ['sub-direct.example']);
+      expect(subP0['outbound'], OutboundType.direct);
+      expect(subP0.containsKey('action'), isFalse);
+
+      final subP1 = rules[1] as Map<String, dynamic>;
+      expect(subP1['ip_cidr'], ['10.0.0.0/8']);
+      expect(subP1['action'], RuleAction.reject);
+      expect(subP1.containsKey('outbound'), isFalse);
+
+      final globalP0 = rules[2] as Map<String, dynamic>;
+      expect(globalP0['domain_keyword'], ['global-match']);
+      expect(globalP0['action'], RuleAction.route);
+      // route.final 缺省 → 兜底首个带成员的分组 tag(selector "proxy")
+      expect(globalP0['outbound'], 'proxy');
+
+      final original = rules[3] as Map<String, dynamic>;
+      expect(original['domain'], ['preexisting.example']);
+    });
+
+    test('urltest 出站 url 按订阅回退链:profile 覆盖 → 全局 → 插件默认', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('订阅B'),
+        configJson: kMergeConfigJson,
+      );
+
+      // 分支 1:profile 定制值优先(即使全局也设了值)
+      await profileRepo.updateProfile(
+        profileRepo.getProfile(id)!.copyWith(testUrl: const Value('https://profile.test/204')),
+      );
+      SettingsStorage().testUrl = 'https://global.test/204';
+      var merged = await mergeAndRead();
+      expect(_urltestUrl(merged), 'https://profile.test/204');
+
+      // 分支 2:profile 清空(null)回退全局设置
+      await profileRepo.updateProfile(
+        profileRepo.getProfile(id)!.copyWith(testUrl: const Value(null)),
+      );
+      merged = await mergeAndRead();
+      expect(_urltestUrl(merged), 'https://global.test/204');
+
+      // 分支 3:双空回退插件内置默认
+      SettingsStorage().testUrl = null;
+      merged = await mergeAndRead();
+      expect(_urltestUrl(merged), FlutterSingBoxConstants.defaultTestUrl);
+    });
+
+    test('merge 后写交接键:selected_profile_name 为选中订阅名', () async {
+      await profileRepo.addProfile(
+        entry: _entryOf('选中订阅'),
+        configJson: kMergeConfigJson,
+      );
+      await MergeSingboxConfig.merge();
+
+      expect(CoreStorage.storage.getString('selected_profile_name'), '选中订阅');
+      // using_config 目录键同点写入,产物文件确实落盘
+      final file = await CoreStorage().getUsingConfig();
+      expect(await file.exists(), isTrue);
+      expect(CoreStorage.storage.getString('using_config'), file.parent.path);
     });
   });
 }

@@ -1,21 +1,20 @@
 import 'dart:convert';
 import 'dart:io' as io;
 
-import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MergeSingboxConfig {
   static Future<void> merge() async {
-    // TODO(迁移): 全面切到 Repository/AppendRuleRepository 属 B8(Task 12),
-    // 此处仅把选中订阅与配置文件路径切到新数据源以保持可编译
     final repository = sl<ProfileRepository>();
     final ProfileEntry? entry =
         repository.getProfile(repository.selectedProfileId ?? 0);
@@ -24,14 +23,14 @@ class MergeSingboxConfig {
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final singBox = SingBox.fromJson(jsonDecode(content));
-        await _mergeRules(singBox);
+        await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
-        await _mergeGlobalSettings(singBox);
+        await _mergeGlobalSettings(singBox, entry);
         await _mergeExperimental(singBox);
         await _mergeInbounds(singBox);
 
         // 写入到配置文件
-        await _writeUsingConfig(singBox);
+        await _writeUsingConfig(singBox, entry);
       }
     }
   }
@@ -55,34 +54,39 @@ class MergeSingboxConfig {
     }
   }
 
-  static Future<void> _mergeRules(SingBox singBox) async {
-    final appendRules = AppendRuleStorage().allRules();
-    debugPrint('appendRules: $appendRules');
-    for (final appendRule in appendRules) {
+  /// 合并两层附加规则(订阅层 + 全局层)到 route.rules 头部。
+  ///
+  /// [AppendRuleRepository.effectiveRules] 已保证顺序:订阅层在前、全局层
+  /// 在后,层内各自 position 升序;整体 `insertAll(0, …)` 后最终顺序为
+  /// [订阅规则…, 全局规则…, 原有规则…]——订阅规则最先匹配,具体覆盖一般。
+  static Future<void> _mergeRules(SingBox singBox, int profileId) async {
+    final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
+    final List<Rule> mergedRules = [];
+    for (final entry in appendRules) {
       Map<String, dynamic>? ruleMap;
-      if (appendRule.target == AppendRuleTarget.direct) {
+      if (entry.target == 'direct') {
         ruleMap = {
           'outbound': OutboundType.direct,
-          appendRule.name: [appendRule.value],
+          entry.ruleType: [entry.value],
         };
-      } else if (appendRule.target == AppendRuleTarget.reject) {
+      } else if (entry.target == 'reject') {
         ruleMap = {
           'action': RuleAction.reject,
-          appendRule.name: [appendRule.value],
+          entry.ruleType: [entry.value],
         };
-      } else if (appendRule.target == AppendRuleTarget.match) {
+      } else if (entry.target == 'match') {
         ruleMap = {
           'action': RuleAction.route,
-          appendRule.name: [appendRule.value],
+          entry.ruleType: [entry.value],
           'outbound': singBox.route.final_ ?? _firstGroupTag(singBox),
         };
       }
       if (ruleMap != null) {
-        final routeRule = Rule.fromJson(ruleMap);
-        // 生成的 rules 为可空列表，缺省时先落一个空列表再插入
-        (singBox.route.rules ??= []).insert(0, routeRule);
+        mergedRules.add(Rule.fromJson(ruleMap));
       }
     }
+    // 生成的 rules 为可空列表，缺省时先落一个空列表再插入
+    (singBox.route.rules ??= []).insertAll(0, mergedRules);
   }
 
   /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。
@@ -102,21 +106,32 @@ class MergeSingboxConfig {
     throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）');
   }
 
-  static Future<void> _mergeGlobalSettings(SingBox singBox) async {
+  static Future<void> _mergeGlobalSettings(SingBox singBox, ProfileEntry entry) async {
     // url 字段只在 UrltestOutbound 判别子类上，whereType 收窄后直接赋值（生成类可变）
+    // 测速 URL 按订阅回退链解析:profile 定制 → 全局设置 → 插件默认
     final urltests = singBox.outbounds.whereType<UrltestOutbound>().toList();
     for (final outbound in urltests) {
-      outbound.url = SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl;
+      outbound.url = resolveTestUrl(entry);
     }
   }
 
-  static Future<void> _writeUsingConfig(SingBox singBox) async {
+  static Future<void> _writeUsingConfig(SingBox singBox, ProfileEntry entry) async {
     final io.File file = await CoreStorage().getUsingConfig();
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
     await file.writeAsString(jsonEncode(singBox.toJson()));
-    CoreStorage().setUsingConfig(file.parent.path);
+    // 两键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
+    try {
+      CoreStorage().setUsingConfig(file.parent.path);
+    } catch (error) {
+      AppLogger.w('写入 using_config 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);
+    }
+    try {
+      CoreStorage().setSelectedProfileName(entry.name);
+    } catch (error) {
+      AppLogger.w('写入 selected_profile_name 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);
+    }
   }
 
   static Future<void> _mergeExperimental(SingBox singBox) async {
