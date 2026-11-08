@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
@@ -50,6 +51,10 @@ void main() {
     );
     await repo.ready;
     sl.registerSingleton<ProfileRepository>(repo);
+    // merge 全链路读附加规则仓库(select→merge),与生产装配保持一致
+    final ruleRepo = AppendRuleRepository(db: db);
+    await ruleRepo.ready;
+    sl.registerSingleton<AppendRuleRepository>(ruleRepo);
     sl.registerLazySingleton<VpnBloc>(() => VpnBloc(singBox: NoopFlutterSingBox()));
     sl.registerLazySingleton<SubsCubit>(() => SubsCubit());
     sl.registerLazySingleton<SubscriptionItemCubit>(() => SubscriptionItemCubit());
