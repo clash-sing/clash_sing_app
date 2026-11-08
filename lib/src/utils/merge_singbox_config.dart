@@ -54,11 +54,16 @@ class MergeSingboxConfig {
     }
   }
 
-  /// 合并两层附加规则(订阅层 + 全局层)到 route.rules 头部。
+  /// 合并两层附加规则(订阅层 + 全局层)到 route.rules 中嗅探动作之后。
   ///
   /// [AppendRuleRepository.effectiveRules] 已保证顺序:订阅层在前、全局层
-  /// 在后,层内各自 position 升序;整体 `insertAll(0, …)` 后最终顺序为
-  /// [订阅规则…, 全局规则…, 原有规则…]——订阅规则最先匹配,具体覆盖一般。
+  /// 在后,层内各自 position 升序;最终顺序为
+  /// `[原有规则中 sniff 之前的部分, sniff, 订阅规则…, 全局规则…, 其余原有规则…]`
+  /// ——订阅规则优先匹配原始规则,具体覆盖一般。
+  ///
+  /// 必须插在 `sniff` 之后:TUN 流量在嗅探前只有目标 IP,此时
+  /// domain/domain_suffix 等域名条件匹配不到,规则会静默失效。配置没有
+  /// sniff 动作时退回插到最前。
   static Future<void> _mergeRules(SingBox singBox, int profileId) async {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
@@ -86,7 +91,11 @@ class MergeSingboxConfig {
       }
     }
     // 生成的 rules 为可空列表，缺省时先落一个空列表再插入
-    (singBox.route.rules ??= []).insertAll(0, mergedRules);
+    final List<Rule> rules = singBox.route.rules ??= [];
+    final int sniffIndex = rules.indexWhere(
+      (rule) => rule.action == RuleAction.sniff,
+    );
+    rules.insertAll(sniffIndex >= 0 ? sniffIndex + 1 : 0, mergedRules);
   }
 
   /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。

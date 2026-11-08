@@ -28,7 +28,17 @@ class AppRouter {
   static const String tvWebImport = '/tv-web-import';
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
+
+  /// 订阅规则页：订阅编辑页的子路由（顶层路由）。
+  /// 不能复用 shell 分支内的 [appendRules]——从顶层路由 push shell 内路由
+  /// 会让 shell 页的 GlobalKey 重复入栈，Navigator 触发 keyReservation
+  /// 断言后框架状态损坏（debug 红屏 / release 卡死）。
+  static const String editSubAppendRules = '$editSub/append_rules';
   static const String globalSettings = '$settings/global_settings';
+
+  /// 指定订阅的规则页实际路径（[editSubAppendRules] 填充 id 占位）。
+  static String editSubAppendRulesOf(int profileId) =>
+      editSubAppendRules.replaceFirst(':id', '$profileId');
 
   AppRouter._internal();
   static final AppRouter _instance = AppRouter._internal();
@@ -105,6 +115,17 @@ class AppRouter {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
           return SubscriptionPage(profileId: id);
         },
+        routes: [
+          // 订阅编辑页 → 本订阅规则页：与编辑页同属顶层路由，避免跨
+          // shell 分支导航的 GlobalKey 冲突（详见 editSubAppendRules 注释）
+          GoRoute(
+            path: 'append_rules',
+            builder: (BuildContext context, GoRouterState state) {
+              final int? id = int.tryParse(state.pathParameters['id'] ?? '');
+              return AppendRulesPage(profileId: id);
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: globalSettings,

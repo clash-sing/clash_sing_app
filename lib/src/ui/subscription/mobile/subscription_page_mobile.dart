@@ -346,8 +346,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           contentPadding: EdgeInsets.zero,
           title: Text(S.of(context).subscriptionAppendRules),
           trailing: const Icon(Icons.chevron_right),
+          // 顶层子路由（/subscription/:id/append_rules）：本区块仅在编辑模式
+          // 可见，profileId 必非空；不可 push shell 内的 /append_rules
           onTap: () => context.push(
-            '${AppRouter.appendRules}?profileId=${widget.profileId}',
+            AppRouter.editSubAppendRulesOf(widget.profileId!),
           ),
         ),
       ],
