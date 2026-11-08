@@ -167,6 +167,35 @@ void main() {
     expect(CoreStorage.storage.getString('selected_profile_name'), 'B');
   });
 
+  test('apply:webPageUrl 空串归一为 null(与 cubits 写入口径一致)', () async {
+    // 旧本地文件订阅的 typed.webPageUrl 很可能是空串(fetch 对 file URI
+    // 回退 host = '');若原样迁移,UI 的非 null 判定会渲染空链接、
+    // 点按 launchUrl(Uri.parse('')) 报错——须与写入路径同口径归一
+    legacyProfiles.setString('profile_1', legacyProfileJson(
+      id: 1,
+      order: 0,
+      name: '空串主页',
+      webPageUrl: '',
+    ));
+    legacyProfiles.setString('profile_2', legacyProfileJson(
+      id: 2,
+      order: 1,
+      name: '有主页',
+      webPageUrl: 'https://panel.example.com',
+    ));
+
+    await buildMigrator().apply(db);
+
+    final profiles = await (db.select(db.profiles)
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
+    expect(profiles.firstWhere((e) => e.id == 1).webPageUrl, isNull);
+    expect(
+      profiles.firstWhere((e) => e.id == 2).webPageUrl,
+      'https://panel.example.com',
+    );
+  });
+
   test('apply:无选中订阅时不写 app_state,交接键被删', () async {
     CoreStorage.storage.setString('selected_profile_name', '旧版本残留');
     legacyProfiles.setString('profile_1', legacyProfileJson(id: 1, order: 0, name: 'A'));
