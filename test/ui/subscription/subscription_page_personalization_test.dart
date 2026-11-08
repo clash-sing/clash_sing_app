@@ -80,7 +80,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SubscriptionPage(profileId: profileId),
-        localizationsDelegates: S.localizationsDelegates,
+        // 本文件断言简体中文文案（Task 16 起标签来自 l10n），显式固定
+        // locale=zh，避免测试宿主默认 locale（en_US）导致断言漂移；
+        // delegates 组合与 main.dart 一致（S + GlobalMaterial 系）
+        locale: const Locale('zh'),
+        localizationsDelegates: [
+          S.delegate,
+          // 与 main.dart 同款：material_ui 自带的 GlobalMaterialLocalizations
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: S.supportedLocales,
       ),
     );
@@ -118,10 +126,11 @@ void main() {
     });
     await pumpPage(tester, profileId: profileId);
 
-    // 个性化区标题 + 三控件标签（TODO(Task 16): 文案接入 l10n）
+    // 个性化区标题 + 三控件标签（文案经 l10n 键渲染，locale 已固定 zh）
     expect(find.text('个性化设置'), findsOneWidget);
     expect(find.text('User-Agent'), findsOneWidget);
-    expect(find.text('测速 URL'), findsOneWidget);
+    // 标签复用全局页的 testUrl 键，措辞统一为「测试 URL」
+    expect(find.text('测试 URL'), findsOneWidget);
     expect(find.text('跳过证书校验'), findsOneWidget);
     // 规则入口
     expect(find.text('本订阅的附加规则'), findsOneWidget);

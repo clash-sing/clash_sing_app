@@ -342,9 +342,6 @@ class SEn extends S {
   String get subscriptionManagement => 'Subscription Management';
 
   @override
-  String get ruleManagement => 'Rule Management';
-
-  @override
   String get proxyLogs => 'Proxy Logs';
 
   @override
@@ -375,7 +372,8 @@ class SEn extends S {
       'Hide to system tray on close; keep running in background';
 
   @override
-  String get allowInsecureTitle => 'Allow insecure connections';
+  String get allowInsecureTitle =>
+      'Allow insecure connections (global default)';
 
   @override
   String get allowInsecureSubtitle =>
@@ -533,4 +531,31 @@ class SEn extends S {
 
   @override
   String get serviceRestoreStarting => 'Starting service, please wait…';
+
+  @override
+  String get on => 'On';
+
+  @override
+  String get followGlobalDefault => 'Follow global';
+
+  @override
+  String get skipCertificateCheck => 'Skip certificate verification';
+
+  @override
+  String get subscriptionPersonalizationTitle => 'Personalization';
+
+  @override
+  String get subscriptionAppendRules => 'Append rules for this subscription';
+
+  @override
+  String get appendRulesGlobalTitle => 'Global Rules';
+
+  @override
+  String get appendRulesProfileTitle => 'Subscription Rules';
+
+  @override
+  String get globalSettingsDefaultUserAgent => 'Default User-Agent';
+
+  @override
+  String get globalSettingsDefaultTestUrl => 'Default Test URL';
 }

@@ -122,6 +122,14 @@ void main() {
     );
     await pumpPage(tester);
 
+    // 全局域标题（Task 16：按 profileId 双键切换）
+    expect(
+      find.text(
+        S.of(tester.element(find.byType(AppendRulesPage))).appendRulesGlobalTitle,
+      ),
+      findsOneWidget,
+    );
+
     // 选中规则 → 顶部出现删除按钮
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
@@ -164,6 +172,13 @@ void main() {
     });
     await pumpPage(tester, profileId: profileId);
 
+    // 每订阅域标题（Task 16：按 profileId 双键切换）
+    expect(
+      find.text(
+        S.of(tester.element(find.byType(AppendRulesPage))).appendRulesProfileTitle,
+      ),
+      findsOneWidget,
+    );
     expect(find.text('per.example.com'), findsOneWidget);
     expect(find.text('global.example.com'), findsNothing);
   });

@@ -31,7 +31,8 @@ class GlobalSettingsPageMobile extends StatelessWidget {
   Widget _buildUserAgent(BuildContext context, GlobalSettingsState state) {
     return ListTile(
       leading: Icon(Icons.tag),
-      title: Text(S.of(context).userAgent),
+      // 「默认」语义：本项是各订阅个性化 UA 的全局回退默认值
+      title: Text(S.of(context).globalSettingsDefaultUserAgent),
       subtitle: Text(
         state.userAgent.isNotEmpty ? state.userAgent : state.defaultUserAgent,
         style: TextStyle(color: Theme.of(context).disabledColor),
@@ -44,7 +45,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
           context: context,
           builder: (context) {
             return AlertDialog(
-              title: Text(S.of(context).userAgent),
+              title: Text(S.of(context).globalSettingsDefaultUserAgent),
               content: TextField(
                 controller: controller,
                 autofocus: true,
@@ -77,7 +78,8 @@ class GlobalSettingsPageMobile extends StatelessWidget {
   Widget _buildTestUrl(BuildContext context, GlobalSettingsState state) {
     return ListTile(
       leading: Icon(Icons.link),
-      title: Text(S.of(context).testUrl),
+      // 「默认」语义：本项是各订阅个性化测速 URL 的全局回退默认值
+      title: Text(S.of(context).globalSettingsDefaultTestUrl),
       subtitle: Text(
         state.testUrl.isNotEmpty ? state.testUrl : state.defaultTestUrl,
         style: TextStyle(color: Theme.of(context).disabledColor),
@@ -90,7 +92,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
           context: context,
           builder: (context) {
             return AlertDialog(
-              title: Text(S.of(context).testUrl),
+              title: Text(S.of(context).globalSettingsDefaultTestUrl),
               content: TextField(
                 controller: controller,
                 autofocus: true,
