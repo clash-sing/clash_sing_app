@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
@@ -61,16 +62,16 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       widget.importProfile ?? _importProfileReal;
 
   /// 默认导入实现（原内联调用抽为方法，供缺省注入时复用）
-  static Future<Profile?> _importProfileReal(Uri link, String? name) async {
-    // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值
-    // （与 settings_resolver 的「未定制 → 回退全局」口径一致）
-    DioClient().allowBadCertificates =
-        SettingsStorage().allowInsecureConnections;
-    return ProfileService().importProfile(
-      subscribeLink: link,
-      name: name,
-      // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
-      userAgent: SettingsStorage().userAgent,
+  static Future<Profile?> _importProfileReal(Uri link, String? name) {
+    // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值，结束后
+    // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
+    return withDownloadPolicy(
+      download: () => ProfileService().importProfile(
+        subscribeLink: link,
+        name: name,
+        // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
+        userAgent: SettingsStorage().userAgent,
+      ),
     );
   }
 

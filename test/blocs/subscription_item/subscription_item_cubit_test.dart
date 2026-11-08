@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -116,56 +117,82 @@ void main() {
     expect(cubit.state.entryOf(1), isNull);
   });
 
-  // 以下用例断言 DioClient().allowBadCertificates 字段被正确赋值，
+  // 以下用例断言 DioClient().allowBadCertificates 字段赋值，
   // 而非真实拦截行为：插件侧 badCertificateCallback 含 `kDebugMode ||`
   // 恒放行（仅 debug），测试运行在 debug 下无法断言真实拦截。
-  group('prepareDownload 按订阅 resolve 下载策略', () {
-    test('profile 定制 allowInsecure=true 覆盖全局 false，UA 用定制值', () {
-      // mockInit 后全局默认：allowInsecureConnections=false、userAgent=null
-      final cubit = SubscriptionItemCubit();
-      addTearDown(cubit.close);
-      final entry = _entryOf('A', userAgent: 'sub-ua', allowInsecure: true);
-
-      final ua = cubit.prepareDownload(entry);
-
-      expect(DioClient().allowBadCertificates, isTrue);
-      expect(ua, 'sub-ua');
+  group('withDownloadPolicy 按订阅 resolve 且单请求收敛证书策略', () {
+    test('定制 allowInsecure=true：请求期间生效，完成后恢复全局 false', () async {
+      // mockInit 后全局默认：allowInsecureConnections=false
+      var duringRequest = false;
+      await withDownloadPolicy(
+        profile: _entryOf('A', allowInsecure: true),
+        download: () async {
+          duringRequest = DioClient().allowBadCertificates;
+          return null;
+        },
+      );
+      expect(duringRequest, isTrue); // 请求期间被 profile 定制值覆盖
+      expect(DioClient().allowBadCertificates, isFalse); // 结束后恢复全局
     });
 
-    test('profile 定制 allowInsecure=false 覆盖全局 true，UA 回退全局', () {
+    test('定制 allowInsecure=false 覆盖全局 true：期间 false，完成后恢复 true', () async {
       SettingsStorage().allowInsecureConnections = true;
-      SettingsStorage().userAgent = 'global-ua';
-      final cubit = SubscriptionItemCubit();
-      addTearDown(cubit.close);
-      final entry = _entryOf('B', allowInsecure: false);
+      var duringRequest = true;
+      await withDownloadPolicy(
+        profile: _entryOf('B', allowInsecure: false),
+        download: () async {
+          duringRequest = DioClient().allowBadCertificates;
+          return null;
+        },
+      );
+      expect(duringRequest, isFalse);
+      expect(DioClient().allowBadCertificates, isTrue);
+    });
 
-      final ua = cubit.prepareDownload(entry);
+    test('allowInsecure=null（未定制）跟随全局：期间与完成后均为全局值', () async {
+      SettingsStorage().allowInsecureConnections = true;
+      var duringRequest = false;
+      await withDownloadPolicy(
+        profile: _entryOf('C'), // userAgent/allowInsecure 均未定制
+        download: () async {
+          duringRequest = DioClient().allowBadCertificates;
+          return null;
+        },
+      );
+      expect(duringRequest, isTrue);
+      expect(DioClient().allowBadCertificates, isTrue);
+    });
 
+    test('无 profile（新订阅路径）：期间与完成后均为全局值', () async {
+      SettingsStorage().allowInsecureConnections = true;
+      var duringRequest = false;
+      await withDownloadPolicy(
+        download: () async {
+          duringRequest = DioClient().allowBadCertificates;
+          return null;
+        },
+      );
+      expect(duringRequest, isTrue);
+      expect(DioClient().allowBadCertificates, isTrue);
+    });
+
+    test('下载抛错也恢复全局（finally 路径）', () async {
+      await expectLater(
+        withDownloadPolicy(
+          profile: _entryOf('E', allowInsecure: true),
+          download: () async => throw Exception('下载失败'),
+        ),
+        throwsA(isA<Exception>()),
+      );
       expect(DioClient().allowBadCertificates, isFalse);
-      expect(ua, 'global-ua');
     });
 
-    test('profile allowInsecure=null（未定制）跟随全局', () {
-      SettingsStorage().allowInsecureConnections = true;
+    test('UA 口径：双 null → null；设全局后未定制回退全局；定制优先', () {
+      // 双 null（mock 初始未设全局 UA）→ null，由 HTTP 客户端用默认 UA
+      expect(resolveUserAgent(_entryOf('F')), isNull);
       SettingsStorage().userAgent = 'global-ua';
-      final cubit = SubscriptionItemCubit();
-      addTearDown(cubit.close);
-      final entry = _entryOf('C'); // userAgent/allowInsecure 均未定制
-
-      final ua = cubit.prepareDownload(entry);
-
-      expect(DioClient().allowBadCertificates, isTrue);
-      expect(ua, 'global-ua');
-    });
-
-    test('profile 与全局 UA 均未设置时返回 null（HTTP 客户端默认 UA）', () {
-      final cubit = SubscriptionItemCubit();
-      addTearDown(cubit.close);
-      final entry = _entryOf('D');
-
-      final ua = cubit.prepareDownload(entry);
-
-      expect(ua, isNull);
+      expect(resolveUserAgent(_entryOf('G')), 'global-ua');
+      expect(resolveUserAgent(_entryOf('H', userAgent: 'sub-ua')), 'sub-ua');
     });
   });
 
@@ -210,6 +237,58 @@ void main() {
       await File(testProfilePath(tmpDir.path, aId)).readAsString(),
       contains('"tag":"proxy"'),
     );
+  });
+
+  test('sync 下载完成后恢复全局证书策略（per-profile 不残留）', () async {
+    // 订阅源：本地 JSON 文件（无网络依赖）；profile 定制 allowInsecure=true
+    // 而全局为 false（mock 默认）——下载期间用 true，结束后必须回全局 false
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}policy_ok.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    const staleConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+        '[{"type":"selector","tag":"old","outbounds":["direct"]},'
+        '{"type":"direct","tag":"direct"}],"route":{}}';
+    final aId = await repo.addProfile(
+      entry: _entryOf('P', url: subFile.uri.toString(), allowInsecure: true),
+      configJson: staleConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = SubscriptionItemCubit();
+    addTearDown(cubit.close);
+    DioClient().allowBadCertificates = false; // 起始为全局值
+
+    await cubit.ensureLoaded(aId);
+    await cubit.sync(aId);
+    await pumpEventQueue(); // 排空 sync 尾部未 await 的 select→merge
+
+    expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.success);
+    expect(DioClient().allowBadCertificates, isFalse); // 恢复全局
+  });
+
+  test('sync 下载失败（订阅文件缺失）也恢复全局证书策略', () async {
+    const staleConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+        '[{"type":"selector","tag":"old","outbounds":["direct"]},'
+        '{"type":"direct","tag":"direct"}],"route":{}}';
+    // file URI 指向不存在的文件：fetchAndParse 抛 File not exists
+    final missingUrl =
+        Uri.file('${tmpDir.path}${Platform.pathSeparator}no_such.json');
+    final aId = await repo.addProfile(
+      entry: _entryOf('Q', url: missingUrl.toString(), allowInsecure: true),
+      configJson: staleConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = SubscriptionItemCubit();
+    addTearDown(cubit.close);
+    DioClient().allowBadCertificates = false; // 起始为全局值
+
+    await cubit.ensureLoaded(aId);
+    await cubit.sync(aId);
+
+    expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
+    expect(DioClient().allowBadCertificates, isFalse); // 失败路径同样恢复
   });
 }
 

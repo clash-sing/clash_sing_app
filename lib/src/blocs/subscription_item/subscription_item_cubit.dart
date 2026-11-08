@@ -9,7 +9,6 @@ import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'dart:convert';
@@ -101,13 +100,15 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     );
     try {
       final repository = sl<ProfileRepository>();
-      // 下载策略按订阅 resolve：每次抓取前把该订阅的证书校验开关写入
-      // DioClient 单例、UA 用该订阅的有效值（profile 定制 → 回退全局）。
-      final userAgent = prepareDownload(profile);
-      final result = await ProfileService().fetchAndParse(
-        link: Uri.parse(profile.url),
-        name: profile.name,
-        userAgent: userAgent,
+      // 下载策略按订阅 resolve 且单请求收敛：证书校验开关仅在该次抓取
+      // 期间为该订阅的有效值，结束后（无论成败）恢复全局默认。
+      final result = await withDownloadPolicy(
+        profile: profile,
+        download: () => ProfileService().fetchAndParse(
+          link: Uri.parse(profile.url),
+          name: profile.name,
+          userAgent: resolveUserAgent(profile),
+        ),
       );
       await repository.updateProfile(
         profile.copyWith(
@@ -149,22 +150,6 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         e is DioException ? translateSubscriptionError(e) : e.toString(),
       );
     }
-  }
-
-  /// 下载前按订阅 resolve 下载策略：把该订阅的证书校验开关写入
-  /// [DioClient] 单例（badCertificateCallback 每次握手重读该字段，改写
-  /// 即时生效），并返回本次请求的 User-Agent（profile 定制 → 回退全局，
-  /// 双方均未设置返回 null 由 HTTP 客户端用默认 UA）。
-  ///
-  /// [ProfileService.fetchAndParse] 是 await 串行调用、单 isolate 无并发
-  /// 窗口，逐次覆写不会互相污染——A 订阅的宽松证书设置不会泄漏到
-  /// B 订阅的下载。注意：debug 构建下插件侧回调因 `kDebugMode ||` 恒放行，
-  /// 本方法只保证字段被正确赋值，真实拦截仅在 release 生效（测试亦据此
-  /// 断言字段赋值而非拦截行为）。
-  @visibleForTesting
-  String? prepareDownload(ProfileEntry entry) {
-    DioClient().allowBadCertificates = resolveAllowInsecure(entry);
-    return resolveUserAgent(entry);
   }
 
   /// 删除订阅后清理缓存（避免已删除 profile 的条目残留）。
