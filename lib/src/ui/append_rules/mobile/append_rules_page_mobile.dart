@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
-import 'package:clash_sing_app/src/data/models/append_rule.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,16 +9,22 @@ import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'add_rule_dialog.dart';
 
 class AppendRulesPageMobile extends StatelessWidget {
-  const AppendRulesPageMobile({super.key});
+  const AppendRulesPageMobile({super.key, this.profileId});
+
+  /// 数据域：null = 全局规则页，否则为对应订阅的规则页。
+  final int? profileId;
 
   @override
   Widget build(BuildContext context) {
     final rulesState = context.watch<AppendRulesCubit>().state;
     return Scaffold(
       appBar: AppBar(
-        title: Text(S.of(context).ruleManagement),
+        // TODO(Task 16): 标题文案接入 l10n（全局规则 / 本订阅规则）双键切换
+        title: Text(
+          profileId == null ? S.of(context).ruleManagement : '本订阅规则',
+        ),
         actions: [
-          rulesState.selectedIndices.isNotEmpty
+          rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.clear_all),
                   onPressed: () {
@@ -27,7 +32,7 @@ class AppendRulesPageMobile extends StatelessWidget {
                   },
                 )
               : const SizedBox.shrink(),
-          rulesState.selectedIndices.isNotEmpty
+          rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.select_all),
                   onPressed: () {
@@ -35,7 +40,7 @@ class AppendRulesPageMobile extends StatelessWidget {
                   },
                 )
               : const SizedBox.shrink(),
-          rulesState.selectedIndices.isNotEmpty
+          rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.delete),
                   onPressed: () {
@@ -43,23 +48,23 @@ class AppendRulesPageMobile extends StatelessWidget {
                   },
                 )
               : const SizedBox.shrink(),
-          rulesState.selectedIndices.isEmpty
+          rulesState.selectedIds.isEmpty
               ? IconButton(
                   icon: Icon(Icons.add),
                   onPressed: () async {
                     // await 前捕获 Cubit，避免跨 async gap 使用 context
                     final cubit = context.read<AppendRulesCubit>();
-                    final appendRule = await showDialog<AppendRule>(
+                    final entry = await showDialog<AppendRuleEntry>(
                       context: context,
-                      builder: (context) => AddRuleDialog(),
+                      builder: (context) => AddRuleDialog(profileId: profileId),
                     );
-                    if (appendRule != null) {
-                      cubit.afterAdd(appendRule);
+                    if (entry != null) {
+                      cubit.afterAdd(entry);
                     }
                   },
                 )
               : const SizedBox.shrink(),
-          rulesState.selectedIndices.isEmpty
+          rulesState.selectedIds.isEmpty
               ? IconButton(
                   icon: Icon(Icons.done_all),
                   onPressed: () async {
@@ -78,28 +83,25 @@ class AppendRulesPageMobile extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverList.separated(
-          itemCount: rulesState.indices.length,
+          itemCount: rulesState.entries.length,
           itemBuilder: (context, index) {
-            AppendRule? rule = AppendRuleStorage().getRule(rulesState.indices[index]);
-            if (rule == null) {
-              return const SizedBox.shrink();
-            }
+            final entry = rulesState.entries[index];
             return ListTile(
-              title: Text(rule.value.toString()),
+              title: Text(entry.value),
               subtitle: Row(
                 children: [
                   Text(
-                    rule.name.toUpperCase(),
+                    entry.ruleType.toUpperCase(),
                     style: TextStyle(color: Theme.of(context).disabledColor),
                   ),
                   SizedBox(width: 8),
-                  Text(rule.target.name.toLowerCase()),
+                  Text(entry.target),
                 ],
               ),
               trailing: Checkbox(
-                value: rulesState.selectedIndices.contains(rule.index),
+                value: rulesState.selectedIds.contains(entry.id),
                 onChanged: (value) {
-                  context.read<AppendRulesCubit>().toggle(rule);
+                  context.read<AppendRulesCubit>().toggle(entry);
                 },
               ),
             );
@@ -111,9 +113,9 @@ class AppendRulesPageMobile extends StatelessWidget {
 
         /// 下面是订阅规则的展示，和上面的追加规则是分开的
         SliverList.separated(
-          itemCount: rulesState.rules.length,
+          itemCount: rulesState.originalRules.length,
           itemBuilder: (context, index) {
-            return OriginalRuleItem(routeRule: rulesState.rules[index]);
+            return OriginalRuleItem(routeRule: rulesState.originalRules[index]);
           },
           separatorBuilder: (BuildContext context, int index) {
             return const Divider(height: 1);

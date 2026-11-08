@@ -2,32 +2,40 @@ import 'dart:async';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
-import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 part 'append_rules_state.dart';
 
-/// 追加规则页面中枢：本地规则索引 + 订阅原始规则（替代原 AppendRulesVm）。
+/// 追加规则页面中枢：全局层与每订阅层共用同一套页面组件，仅数据域不同。
+/// [profileId] 为 null 即全局域，否则为对应订阅层（替代原 AppendRulesVm）。
 class AppendRulesCubit extends Cubit<AppendRulesState> {
   final ProfileCubit _profileCubit;
   final SubscriptionItemCubit _subscriptionItemCubit;
+  final AppendRuleRepository _repository;
   final List<StreamSubscription<dynamic>> _subs = [];
 
+  /// 数据域归属：null = 全局层，否则为对应订阅层。
+  final int? profileId;
+
   AppendRulesCubit({
+    this.profileId,
     ProfileCubit? profileCubit,
     SubscriptionItemCubit? subscriptionItemCubit,
+    AppendRuleRepository? repository,
   }) : _profileCubit = profileCubit ?? sl<ProfileCubit>(),
        _subscriptionItemCubit =
            subscriptionItemCubit ?? sl<SubscriptionItemCubit>(),
+       _repository = repository ?? sl<AppendRuleRepository>(),
        super(
-         AppendRulesState(
-           indices: AppendRuleStorage().allIndices(),
-           selectedIndices: const [],
-           rules: const [],
+         const AppendRulesState(
+           entries: [],
+           selectedIds: [],
+           originalRules: [],
          ),
        ) {
     _subs.add(_profileCubit.stream.listen((_) => refresh()));
@@ -35,60 +43,72 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
     refresh();
   }
 
+  /// 本域规则行（仓库同步读，position 升序）。
+  List<AppendRuleEntry> _domainEntries() => profileId == null
+      ? _repository.globalRules()
+      : _repository.rulesOf(profileId!);
+
   void refresh() {
-    final profileId = _profileCubit.state.profileId;
-    final rules = <Rule>[];
-    if (profileId > 0) {
-      _subscriptionItemCubit.ensureLoaded(profileId);
-      final singBox = _subscriptionItemCubit.state.entryOf(profileId)?.singBox;
+    // 对照区订阅原始规则：全局页跟随当前选中订阅，每订阅页固定看本订阅
+    final originalProfileId = profileId ?? _profileCubit.state.profileId;
+    final originalRules = <Rule>[];
+    if (originalProfileId > 0) {
+      _subscriptionItemCubit.ensureLoaded(originalProfileId);
+      final singBox =
+          _subscriptionItemCubit.state.entryOf(originalProfileId)?.singBox;
       if (singBox != null) {
         // 生成的 route.rules 为可空列表，缺省视为无规则
-        rules.addAll(
+        originalRules.addAll(
           singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
         );
       }
     }
     emit(
       state.copyWith(
-        indices: AppendRuleStorage().allIndices(),
-        rules: rules,
+        entries: _domainEntries(),
+        originalRules: originalRules,
       ),
     );
   }
 
-  void toggle(AppendRule rule) {
-    final newSelectedIndices = [...state.selectedIndices];
-    if (newSelectedIndices.contains(rule.index)) {
-      newSelectedIndices.remove(rule.index);
+  void toggle(AppendRuleEntry entry) {
+    final newSelectedIds = [...state.selectedIds];
+    if (newSelectedIds.contains(entry.id)) {
+      newSelectedIds.remove(entry.id);
     } else {
-      newSelectedIndices.add(rule.index);
+      newSelectedIds.add(entry.id);
     }
-    emit(state.copyWith(selectedIndices: newSelectedIndices));
+    emit(state.copyWith(selectedIds: newSelectedIds));
   }
 
-  void deleteSelected() {
-    if (state.selectedIndices.isEmpty) return;
-    AppendRuleStorage().delete(state.selectedIndices);
+  Future<void> deleteSelected() async {
+    if (state.selectedIds.isEmpty) return;
+    await _repository.delete(state.selectedIds);
     emit(
       state.copyWith(
-        indices: AppendRuleStorage().allIndices(),
-        selectedIndices: const [],
+        entries: _domainEntries(),
+        selectedIds: const [],
       ),
     );
   }
 
-  void afterAdd(AppendRule rule) {
-    final newSelectedIndices = [...state.indices];
-    newSelectedIndices.insert(0, rule.index);
-    emit(state.copyWith(indices: newSelectedIndices));
+  void afterAdd(AppendRuleEntry entry) {
+    // 与旧实现一致：新增行置顶展示（下次进入页面恢复 position 升序）
+    emit(
+      state.copyWith(
+        entries: [entry, ...state.entries.where((e) => e.id != entry.id)],
+      ),
+    );
   }
 
   void selectAll() {
-    emit(state.copyWith(selectedIndices: state.indices));
+    emit(
+      state.copyWith(selectedIds: state.entries.map((e) => e.id).toList()),
+    );
   }
 
   void deselectAll() {
-    emit(state.copyWith(selectedIndices: const []));
+    emit(state.copyWith(selectedIds: const []));
   }
 
   Future<void> applyAppendRules() async {
