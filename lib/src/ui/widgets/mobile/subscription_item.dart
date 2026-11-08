@@ -10,7 +10,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class SubscriptionItem extends StatefulWidget {
   const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
@@ -79,29 +78,8 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(itemState.profile!.name, style: TextStyle(fontWeight: FontWeight.bold)),
-              Row(
-                mainAxisSize: MainAxisSize.max,
-                children: [
-                  if (itemState.profile!.typed.webPageUrl != null) ...[
-                    Flexible(
-                      child: GestureDetector(
-                        onTap: () {
-                          launchUrl(Uri.parse(itemState.profile!.typed.webPageUrl!));
-                        },
-                        child: Text(
-                          itemState.profile!.typed.webPageUrl!,
-                          style: TextStyle(
-                            color: Colors.blue,
-                            fontSize: Theme.of(context).textTheme.bodyMedium?.fontSize,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 8.0),
-                  ],
-                ],
-              ),
+              // TODO(per-schema): 旧模型有订阅主页链接（profile-web-page-url），
+              // 新 ProfileEntry 无对应列，暂不展示；如需恢复须加列并在下载时落值
             ],
           ),
         ),
@@ -194,9 +172,9 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                itemState.profile!.userInfo?.expire != null
+                itemState.profile!.expireAt != null
                     ? DateUtil.formatDate(
-                        itemState.profile!.userInfo!.expire!,
+                        itemState.profile!.expireAt!,
                         format: DateUtil.yyyyMMdd,
                       )
                     : '--',
@@ -250,7 +228,9 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
               color: Theme.of(context).splashColor,
             ),
             child: Text(
-              '${S.of(context).lastUpdated}：${DateUtil.formatDateTime(itemState.profile!.typed.lastUpdated)}',
+              // lastUpdated 迁移为 DateTime?（旧模型为非空 epoch 毫秒），
+              // 空值兜底 '--'；DateTime 扩展直接格式化
+              '${S.of(context).lastUpdated}：${itemState.profile!.lastUpdated?.formatDateTime() ?? '--'}',
             ),
           ),
         ],

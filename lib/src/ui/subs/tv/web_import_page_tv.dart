@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
@@ -28,8 +31,8 @@ class WebImportPageTv extends StatefulWidget {
   /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
   final WebImportService? service;
 
-  /// 导入实现（订阅链接 + 名称 → 导入结果）；null 时走真实 ProfileService
-  final Future<Profile?> Function(Uri link, String? name)? importProfile;
+  /// 导入实现（订阅链接 + 名称 → 落库后的订阅行）；null 时走真实导入链
+  final Future<ProfileEntry?> Function(Uri link, String? name)? importProfile;
 
   @override
   State<WebImportPageTv> createState() => _WebImportPageTvState();
@@ -57,21 +60,41 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
   WebImportService get _service => widget.service ?? WebImportService.instance;
 
-  /// 实际使用的导入实现：测试注入 mock，默认走真实 ProfileService
-  Future<Profile?> Function(Uri link, String? name) get _importProfileImpl =>
+  /// 实际使用的导入实现：测试注入 mock，默认走真实导入链
+  Future<ProfileEntry?> Function(Uri link, String? name) get _importProfileImpl =>
       widget.importProfile ?? _importProfileReal;
 
-  /// 默认导入实现（原内联调用抽为方法，供缺省注入时复用）
-  static Future<Profile?> _importProfileReal(Uri link, String? name) {
+  /// 默认导入实现：下载解析 → 组装行落库（同 AddSubscriptionCubit.saveSubscription
+  /// 的导入链，返回落库后的订阅行供首启闭环「设为当前」使用）。
+  static Future<ProfileEntry?> _importProfileReal(Uri link, String? name) {
     // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值，结束后
     // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
     return withDownloadPolicy(
-      download: () => ProfileService().importProfile(
-        subscribeLink: link,
-        name: name,
-        // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
-        userAgent: SettingsStorage().userAgent,
-      ),
+      download: () async {
+        final result = await ProfileService().fetchAndParse(
+          link: link,
+          name: name,
+          // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
+          userAgent: SettingsStorage().userAgent,
+        );
+        final newId = await sl<ProfileRepository>().addProfile(
+          entry: ProfileEntry(
+            // id/userOrder 为占位：分别由 DB 自增与仓库计算
+            id: 0,
+            userOrder: 0,
+            name: result.name,
+            url: result.subscribeUrl,
+            lastUpdated: DateTime.fromMillisecondsSinceEpoch(result.lastUpdated),
+            outboundsCount: result.outboundsCount,
+            uploadBytes: result.userInfo?.upload,
+            downloadBytes: result.userInfo?.download,
+            totalBytes: result.userInfo?.total,
+            expireAt: result.userInfo?.expire,
+          ),
+          configJson: jsonEncode(result.singBox.toJson()),
+        );
+        return sl<ProfileRepository>().getProfile(newId);
+      },
     );
   }
 

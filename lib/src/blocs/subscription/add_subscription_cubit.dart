@@ -33,6 +33,75 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     emit(state.copyWith(interval: value));
   }
 
+  /// 编辑模式：以现有行初始化个性化三字段（页面 initState 回填时调用）。
+  /// UA / 测速 URL 文本框经 onSaved 覆盖状态，这里主要落 allowInsecure
+  /// 初值——三态开关不是 FormField，不经 onSaved 链路。
+  void initPersonalization(ProfileEntry profile) {
+    emit(
+      AddSubscriptionState(
+        name: state.name,
+        link: state.link,
+        interval: state.interval,
+        userAgent: profile.userAgent,
+        testUrl: profile.testUrl,
+        allowInsecure: profile.allowInsecure,
+        error: state.error,
+        isLoading: state.isLoading,
+      ),
+    );
+  }
+
+  /// 更新按订阅 UA：空白输入归一为 null（= 清除定制，回退全局）。
+  /// 须能显式置 null，copyWith 的 `?? this.x` 语义做不到，故整态重建。
+  void updateUserAgent(String? value) {
+    final trimmed = value?.trim();
+    emit(
+      AddSubscriptionState(
+        name: state.name,
+        link: state.link,
+        interval: state.interval,
+        userAgent: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+        testUrl: state.testUrl,
+        allowInsecure: state.allowInsecure,
+        error: state.error,
+        isLoading: state.isLoading,
+      ),
+    );
+  }
+
+  /// 更新按订阅测速 URL：空白输入归一为 null（= 清除定制，回退全局）。
+  void updateTestUrl(String? value) {
+    final trimmed = value?.trim();
+    emit(
+      AddSubscriptionState(
+        name: state.name,
+        link: state.link,
+        interval: state.interval,
+        userAgent: state.userAgent,
+        testUrl: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+        allowInsecure: state.allowInsecure,
+        error: state.error,
+        isLoading: state.isLoading,
+      ),
+    );
+  }
+
+  /// 更新跳过证书校验三态：null = 跟随全局 / true 开 / false 关。
+  void updateAllowInsecure(bool? value) {
+    emit(
+      AddSubscriptionState(
+        name: state.name,
+        link: state.link,
+        interval: state.interval,
+        userAgent: state.userAgent,
+        testUrl: state.testUrl,
+        allowInsecure: value,
+        error: state.error,
+        isLoading: state.isLoading,
+      ),
+    );
+  }
+
   String? validateLink(String? value, String emptyMsg, String errorMsg) {
     if (value?.isNotEmpty != true) {
       return emptyMsg;
@@ -108,7 +177,8 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     }
   }
 
-  /// 编辑保存：仅更新 name/url/autoUpdateInterval（null 即清除个性化回退全局）。
+  /// 编辑保存：更新 name/url/autoUpdateInterval 与个性化三字段
+  /// （个性化传 null 即写 NULL 清除定制，回退全局）。
   ///
   /// 行更新经仓库异步落库，完成后才返回（页面据此关页/提示）。
   Future<SaveResult> updateProfile(ProfileEntry profile) async {
@@ -117,6 +187,9 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
         name: state.name,
         url: state.link,
         autoUpdateInterval: Value(state.interval),
+        userAgent: Value(state.userAgent),
+        testUrl: Value(state.testUrl),
+        allowInsecure: Value(state.allowInsecure),
       ),
     );
     sl<SubsCubit>().reload();

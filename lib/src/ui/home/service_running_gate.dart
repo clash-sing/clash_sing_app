@@ -22,8 +22,11 @@ import 'package:material_ui/material_ui.dart';
 /// 本函数**不接收调用点 context**：检测（status CLI 子进程）存在异步间隙，
 /// 间隙里调用点 element 可能失活——对话框改用 root navigator 的
 /// [navigatorKey] context，服务状态刷新走 get_it，均不依赖调用点存活。
-Future<void> ensureServiceRunning() async {
-  if (!io.Platform.isWindows) return;
+Future<void> ensureServiceRunning({bool Function()? isWindows}) async {
+  // 平台判定可注入（默认真实平台）：测试注入 true 才能在非 Windows 宿主
+  // 驱动对话框流程（与 ExitProxyService 的 isWindows 注入同模式）；
+  // 此前测试在 macOS 上被首行短路静默跳过全部断言
+  if (!(isWindows?.call() ?? io.Platform.isWindows)) return;
   final FlutterSingBox singBox;
   try {
     singBox = sl<FlutterSingBox>();

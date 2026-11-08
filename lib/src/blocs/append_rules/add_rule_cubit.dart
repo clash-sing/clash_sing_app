@@ -1,10 +1,10 @@
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get_it/get_it.dart';
 
 part 'add_rule_state.dart';
 
@@ -17,10 +17,9 @@ class AddRuleCubit extends Cubit<AddRuleState> {
   final AppendRuleRepository _repository;
 
   AddRuleCubit({this.profileId, AppendRuleRepository? repository})
-    // 经 get_it 直取（与 sl<T>() 等价）而不 import injection.dart：
-    // 后者会把整条 cubit→main→app_router 编译图拖进本文件的消费方
-    //（含当前断链的 UI 文件），其单测会被传染为 loading 失败
-    : _repository = repository ?? GetIt.instance<AppendRuleRepository>(),
+    // 经全局服务定位器取仓库（与生产装配一致，Task 15 断链清零后回退）；
+    // 测试仍可注入独立实例
+    : _repository = repository ?? sl<AppendRuleRepository>(),
       super(
         AddRuleState(
           target: AppendRuleTarget.direct,

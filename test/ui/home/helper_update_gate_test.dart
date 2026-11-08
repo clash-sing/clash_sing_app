@@ -92,7 +92,9 @@ void main() {
             body: Center(
               child: Builder(
                 builder: (context) => FilledButton(
-                  onPressed: () => ensureHelperUpdated(),
+                  // isWindows 注入 true：宿主可能在非 Windows 机器上跑测试，
+                  // 真实平台判定会短路整个 gate，断言全部静默跳过
+                  onPressed: () => ensureHelperUpdated(isWindows: () => true),
                   child: const Text('trigger'),
                 ),
               ),
