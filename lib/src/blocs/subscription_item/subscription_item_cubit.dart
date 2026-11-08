@@ -119,6 +119,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
               Value(result.userInfo?.download ?? profile.downloadBytes),
           totalBytes: Value(result.userInfo?.total ?? profile.totalBytes),
           expireAt: Value(result.userInfo?.expire ?? profile.expireAt),
+          // 订阅主页承接 fetch 结果：本地文件订阅回退 host 为空串，
+          // 归一为 null（清掉旧行可能残留的主页链接；该列语义：null = 无主页）
+          webPageUrl: Value(
+            result.webPageUrl.isEmpty ? null : result.webPageUrl,
+          ),
           lastUpdated:
               Value(DateTime.fromMillisecondsSinceEpoch(result.lastUpdated)),
           url: result.subscribeUrl,

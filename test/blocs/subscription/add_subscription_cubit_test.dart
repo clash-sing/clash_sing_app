@@ -170,6 +170,9 @@ void main() {
     expect(row.outboundsCount, 1);
     expect(row.lastUpdated, isNotNull);
     expect(row.autoUpdateInterval, 1440);
+    // 本地文件订阅无 profile-web-page-url 响应头,fetch 回退 host 为空串
+    // → 组装行时归一为 null(NULL = 无主页)
+    expect(row.webPageUrl, isNull);
     // 配置文件已按仓库路径落盘
     expect(
       await File(testProfilePath(tmpDir.path, row.id)).readAsString(),

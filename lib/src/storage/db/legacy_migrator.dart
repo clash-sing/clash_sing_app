@@ -127,6 +127,8 @@ class LegacyMigrator {
       name: _readString(map, 'name'),
       // url 列非空:旧 subscribeUrl 可空(本地文件订阅),缺省空串
       url: _readStringOrNull(typed, 'subscribeUrl') ?? '',
+      // 订阅主页:旧 typed.webPageUrl 逐值承接,缺键/空值落 NULL
+      webPageUrl: Value(_readStringOrNull(typed, 'webPageUrl')),
       lastUpdated:
           Value(DateTime.fromMillisecondsSinceEpoch(_readInt(typed, 'lastUpdated'))),
       outboundsCount: Value(_readIntOrNull(map, 'outboundsCount')),

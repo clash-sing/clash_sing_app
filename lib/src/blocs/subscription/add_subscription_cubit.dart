@@ -147,6 +147,10 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
           userOrder: 0,
           name: result.name,
           url: result.subscribeUrl,
+          // 订阅主页承接 fetch 结果。本地文件订阅无
+          // profile-web-page-url 响应头,fetch 回退 link.host 为空串,
+          // 归一为 null(该列语义:null = 无主页)
+          webPageUrl: result.webPageUrl.isEmpty ? null : result.webPageUrl,
           lastUpdated:
               DateTime.fromMillisecondsSinceEpoch(result.lastUpdated),
           outboundsCount: result.outboundsCount,
