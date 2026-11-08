@@ -62,9 +62,14 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   /// 默认导入实现（原内联调用抽为方法，供缺省注入时复用）
   static Future<Profile?> _importProfileReal(Uri link, String? name) async {
+    // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值
+    // （与 settings_resolver 的「未定制 → 回退全局」口径一致）
+    DioClient().allowBadCertificates =
+        SettingsStorage().allowInsecureConnections;
     return ProfileService().importProfile(
       subscribeLink: link,
       name: name,
+      // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
       userAgent: SettingsStorage().userAgent,
     );
   }
