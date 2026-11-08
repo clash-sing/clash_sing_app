@@ -2,8 +2,13 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,10 +22,39 @@ import '../../helpers/tv_mode_helper.dart';
 /// 2. 有订阅时渲染订阅卡片（`tv-sub-card-N`），
 ///    且当前订阅叠加选中标记（`tv-sub-card-current-N`）。
 ///
-/// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
-/// 会 AsyncError，这正是要验证的容忍路径（卡片渲染占位而非抛错）。
+/// 订阅卡片数据经 SubscriptionItemCubit 懒加载：假 ids 不在库中时落错误
+/// 条目，卡片渲染占位（容忍路径，与旧 MMKV 时代的 AsyncError 等价）。
+/// SubsCubit 构造经 sl 读仓库 → 各用例先经 runAsync 构建内存库注册
+/// （append_rules_page_test 的 testWidgets×drift 先例同款）。
 void main() {
-  setUp(ProfileStorage.mockInit);
+  // 本文件各用例构建的内存库（tearDown 逐个关闭，避免 drift 并存告警）
+  final openedDbs = <AppDatabase>[];
+
+  setUp(() {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+  });
+
+  tearDown(() async {
+    sl.reset();
+    for (final db in openedDbs) {
+      await db.close();
+    }
+    openedDbs.clear();
+  });
+
+  /// 构建内存库并注册仓库（须在真实事件循环内调用）。
+  Future<void> bootstrapDb(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final profiles = ProfileRepository(db: db);
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+      openedDbs.add(db);
+    });
+  }
+
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
     WidgetTester tester, {
@@ -68,12 +102,14 @@ void main() {
   }
 
   testWidgets('空订阅时显示 Web 导入入口卡片', (tester) async {
+    await bootstrapDb(tester);
     await pumpSubs(tester, ids: []);
 
     expect(find.byKey(const ValueKey('tv-web-import-entry')), findsOneWidget);
   });
 
   testWidgets('有订阅时渲染订阅卡片且当前订阅有标记', (tester) async {
+    await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 1);
 
     expect(find.byKey(const ValueKey('tv-sub-card-1')), findsOneWidget);
@@ -81,7 +117,8 @@ void main() {
   });
 }
 
-/// 手工构造 profileIds，绕过真实 build 中的 ProfileStorage 依赖
+/// 手工构造 profileIds，绕过真实 build 中的仓库依赖
+/// （基类构造仍经 sl 读一次仓库，测试已注册内存库）
 class _FakeSubsCubit extends SubsCubit {
   _FakeSubsCubit(this.ids);
 

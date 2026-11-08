@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -44,6 +45,22 @@ void main() {
 
     expect(cubit.state.target, AppendRuleTarget.direct);
     expect(cubit.state.inputConfig, RuleRegistry.rules[RuleRegistry.domain]);
+  });
+
+  test('缺省构造经 sl 服务定位器取仓库（生产装配路径，回归）', () async {
+    // 断链清零后 AddRuleCubit 回退经 sl 取依赖：注册后缺省构造须可用
+    sl.registerSingleton<AppendRuleRepository>(repo);
+    addTearDown(sl.reset);
+
+    final cubit = AddRuleCubit();
+    addTearDown(cubit.close);
+    cubit.updateRuleValue('sl.example.com');
+
+    final entry = await cubit.submit();
+
+    expect(entry, isNotNull);
+    expect(entry!.value, 'sl.example.com');
+    expect(repo.globalRules(), hasLength(1));
   });
 
   test('updateTarget / updateRuleConfig / updateRuleValue 更新状态', () {

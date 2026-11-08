@@ -83,6 +83,50 @@ void main() {
     expect(cubit.state.interval, 1440);
   });
 
+  test('更新个性化字段：UA/测速URL 空白归一为 null，allowInsecure 可置三态', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateUserAgent('  CustomUA/1.0  ')
+      ..updateTestUrl('https://test.example/latency')
+      ..updateAllowInsecure(true);
+
+    expect(cubit.state.userAgent, 'CustomUA/1.0');
+    expect(cubit.state.testUrl, 'https://test.example/latency');
+    expect(cubit.state.allowInsecure, isTrue);
+
+    // 空白输入归一为 null（= 回退全局）；三态开关可显式回到 null
+    cubit
+      ..updateUserAgent('   ')
+      ..updateTestUrl('')
+      ..updateAllowInsecure(null);
+    expect(cubit.state.userAgent, isNull);
+    expect(cubit.state.testUrl, isNull);
+    expect(cubit.state.allowInsecure, isNull);
+  });
+
+  test('initPersonalization 以现有行初始化三字段（编辑模式回显）', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit.initPersonalization(
+      ProfileEntry(
+        id: 1,
+        userOrder: 0,
+        name: 'A',
+        url: 'https://example.com/sub',
+        userAgent: 'ProfileUA',
+        testUrl: 'https://p.example/latency',
+        allowInsecure: false,
+      ),
+    );
+
+    expect(cubit.state.userAgent, 'ProfileUA');
+    expect(cubit.state.testUrl, 'https://p.example/latency');
+    expect(cubit.state.allowInsecure, isFalse);
+  });
+
   test('validateLink 空值返回空提示', () {
     final cubit = AddSubscriptionCubit();
     addTearDown(cubit.close);
@@ -165,6 +209,70 @@ void main() {
       await File(testProfilePath(tmpDir.path, aId)).readAsString(),
       kMinimalConfigJson,
     );
+  });
+
+  test('updateProfile 保存个性化三字段：UA/测速URL/证书校验随表单落行', () async {
+    // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30)
+      ..updateUserAgent('MyUA/1.0')
+      ..updateTestUrl('https://test.example/latency')
+      ..updateAllowInsecure(true);
+    final result = await cubit.updateProfile(repo.getProfile(aId)!);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    expect(row.userAgent, 'MyUA/1.0');
+    expect(row.testUrl, 'https://test.example/latency');
+    expect(row.allowInsecure, isTrue);
+  });
+
+  test('updateProfile 清空个性化三字段：空输入写 NULL 回退全局', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    // 预置三字段已有定制值，编辑清空后应写 NULL
+    final aId = await repo.addProfile(
+      entry: ProfileEntry(
+        id: 0,
+        userOrder: 0,
+        name: '旧名',
+        url: 'https://old.example.com/sub',
+        userAgent: 'OldUA',
+        testUrl: 'https://old.example/latency',
+        allowInsecure: true,
+      ),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30)
+      ..updateUserAgent('   ')
+      ..updateTestUrl('')
+      ..updateAllowInsecure(null);
+    final result = await cubit.updateProfile(repo.getProfile(aId)!);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    expect(row.userAgent, isNull);
+    expect(row.testUrl, isNull);
+    expect(row.allowInsecure, isNull);
   });
 
   test('编辑已选中订阅触发 sync：以新 url 重抓且不回滚新 name/url（回归）', () async {

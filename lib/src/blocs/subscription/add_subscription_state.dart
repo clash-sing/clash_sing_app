@@ -5,6 +5,14 @@ final class AddSubscriptionState extends Equatable {
   final String? name;
   final String? link;
   final int? interval;
+
+  /// 按订阅个性化（仅编辑模式可保存）：null = 未定制，回退全局设置。
+  final String? userAgent;
+  final String? testUrl;
+
+  /// 跳过证书校验三态：null = 跟随全局 / true 开 / false 关。
+  final bool? allowInsecure;
+
   final String? error;
   final bool isLoading;
 
@@ -12,17 +20,24 @@ final class AddSubscriptionState extends Equatable {
     this.name,
     this.link,
     this.interval,
+    this.userAgent,
+    this.testUrl,
+    this.allowInsecure,
     this.error,
     this.isLoading = false,
   });
 
   @override
-  List<Object?> get props => [name, link, interval, error, isLoading];
+  List<Object?> get props =>
+      [name, link, interval, userAgent, testUrl, allowInsecure, error, isLoading];
 
   AddSubscriptionState copyWith({
     String? name,
     String? link,
     int? interval,
+    String? userAgent,
+    String? testUrl,
+    bool? allowInsecure,
     String? error,
     bool? isLoading,
   }) {
@@ -30,6 +45,9 @@ final class AddSubscriptionState extends Equatable {
       name: name ?? this.name,
       link: link ?? this.link,
       interval: interval ?? this.interval,
+      userAgent: userAgent ?? this.userAgent,
+      testUrl: testUrl ?? this.testUrl,
+      allowInsecure: allowInsecure ?? this.allowInsecure,
       error: error ?? this.error,
       isLoading: isLoading ?? this.isLoading,
     );

@@ -1,12 +1,18 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
@@ -24,20 +30,35 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   final TextEditingController _controllerSubscriptionLink = TextEditingController();
   final TextEditingController _controllerInterval = TextEditingController(text: '1440');
 
+  /// 按订阅个性化：UA / 测速 URL（仅编辑模式使用，空 = 跟随全局）
+  final TextEditingController _controllerUserAgent = TextEditingController();
+  final TextEditingController _controllerTestUrl = TextEditingController();
+
   /// 是否显示扫码标 UI
   bool showScanner = false;
-  Profile? _profile;
+  ProfileEntry? _profile;
+
+  /// 编辑行是否本地文件订阅（file URI）：禁用链接 / 间隔编辑等 local 专属交互。
+  /// 与旧 `typed.type == ProfileType.local` 同判据——url 以 file 协议开头。
+  bool get _isLocalFileSub =>
+      _profile != null &&
+      ProfileService.parseSubscribeLink(_profile!.url).isScheme('file');
 
   @override
   void initState() {
     super.initState();
     if (widget.profileId != null) {
-      _profile = ProfileStorage().getProfile(widget.profileId!);
+      // 仓库同步读：启动链已 await ready，读到的即最新行
+      _profile = sl<ProfileRepository>().getProfile(widget.profileId!);
     }
     if (_profile != null) {
       _controllerName.text = _profile!.name;
-      _controllerInterval.text = _profile!.typed.autoUpdateInterval?.toString() ?? '';
-      _controllerSubscriptionLink.text = _profile!.typed.subscribeUrl ?? '';
+      _controllerInterval.text = _profile!.autoUpdateInterval?.toString() ?? '';
+      _controllerSubscriptionLink.text = _profile!.url;
+      _controllerUserAgent.text = _profile!.userAgent ?? '';
+      _controllerTestUrl.text = _profile!.testUrl ?? '';
+      // 个性化三字段进 Cubit 状态（allowInsecure 非表单控件，须显式初始化）
+      context.read<AddSubscriptionCubit>().initPersonalization(_profile!);
     }
 
     _controllerInterval.addListener(() {
@@ -77,17 +98,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 ),
               )
             : SizedBox.shrink(),
-        Offstage(
-          offstage: !state.isLoading,
-          child: GestureDetector(
-            onTap: () {},
-            child: Container(
-              color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
-              alignment: Alignment.center,
-              child: CircularProgressIndicator(),
-            ),
-          ),
-        ),
+        // 加载遮罩条件渲染（而非 Offstage 隐藏）：Offstage 里的进度指示器
+        // 仍会持续动画（ticker 不因不可见而停），widget 测试 pumpAndSettle
+        // 永不落定，非加载期也无谓地排帧
+        state.isLoading
+            ? GestureDetector(
+                onTap: () {},
+                child: Container(
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+                  alignment: Alignment.center,
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            : const SizedBox.shrink(),
       ],
     );
   }
@@ -108,18 +131,23 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 : () async {
                     if (_formKey.currentState?.validate() != true) return;
                     _formKey.currentState?.save();
-                    late final SaveResult saveResult;
-                    if (_profile != null) {
-                      saveResult = cubit.updateProfile(_profile!);
-                    } else {
-                      saveResult = await cubit.saveSubscription();
-                    }
-                    if (mounted) {
-                      if (saveResult.isSuccess) {
-                        Navigator.pop(context);
-                      } else if (saveResult.errorMsg?.isNotEmpty == true) {
-                        SnackBarUtil.showError(saveResult.errorMsg!);
+                    try {
+                      final SaveResult saveResult;
+                      if (_profile != null) {
+                        saveResult = await cubit.updateProfile(_profile!);
+                      } else {
+                        saveResult = await cubit.saveSubscription();
                       }
+                      if (mounted) {
+                        if (saveResult.isSuccess) {
+                          Navigator.pop(context);
+                        } else if (saveResult.errorMsg?.isNotEmpty == true) {
+                          SnackBarUtil.showError(saveResult.errorMsg!);
+                        }
+                      }
+                    } catch (e) {
+                      // 保存异常兜底（仓库/配置文件写失败等）：提示后停留本页
+                      if (mounted) SnackBarUtil.showError(e.toString());
                     }
                   },
           ),
@@ -136,7 +164,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 TextFormField(
                   // subscription link
                   controller: _controllerSubscriptionLink,
-                  enabled: _profile?.typed.type != ProfileType.local,
+                  enabled: !_isLocalFileSub,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -169,7 +197,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   readOnly: ProfileService.parseSubscribeLink(
                     _controllerSubscriptionLink.text,
                   ).isScheme('file'),
-                  enabled: _profile?.typed.type != ProfileType.local,
+                  enabled: !_isLocalFileSub,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -215,7 +243,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                     style: ElevatedButton.styleFrom(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                     ),
-                    onPressed: _profile?.typed.type == ProfileType.local
+                    onPressed: _isLocalFileSub
                         ? null
                         : () {
                             setState(() {
@@ -230,6 +258,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       ],
                     ),
                   ),
+                // 个性化设置区：仅编辑模式展示（新订阅无行，建立后才可定制）
+                if (widget.profileId != null) ...[
+                  _buildPersonalizationSection(state, cubit),
+                ],
               ],
             ),
           ),
@@ -238,11 +270,92 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     );
   }
 
+  /// 「个性化设置」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
+  // TODO(Task 16): 本区文案接入 l10n（暂硬编码简体中文）
+  Widget _buildPersonalizationSection(
+    AddSubscriptionState state,
+    AddSubscriptionCubit cubit,
+  ) {
+    return Column(
+      spacing: 8.0,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('个性化设置', style: Theme.of(context).textTheme.titleMedium),
+        TextFormField(
+          // per-subscription user agent
+          controller: _controllerUserAgent,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            labelText: 'User-Agent',
+            // 空输入 = 跟随全局，占位展示当前全局值（未设则提示跟随全局）
+            hintText: SettingsStorage().userAgent ?? '跟随全局',
+          ),
+          onSaved: (value) => cubit.updateUserAgent(value),
+        ),
+        TextFormField(
+          // per-subscription test url
+          controller: _controllerTestUrl,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            labelText: '测速 URL',
+            // 空输入 = 跟随全局，占位展示当前全局回退值（全局未设则插件默认）
+            hintText: SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl,
+          ),
+          onSaved: (value) => cubit.updateTestUrl(value),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8.0),
+          child: Text('跳过证书校验', style: Theme.of(context).textTheme.titleSmall),
+        ),
+        // 三态开关（null 跟随全局 / true 开 / false 关），与页面既有
+        // ListTile 风格一致的单选组：选中态经 RadioGroup 祖先统一管理
+        RadioGroup<bool?>(
+          groupValue: state.allowInsecure,
+          onChanged: cubit.updateAllowInsecure,
+          child: Column(
+            children: [
+              RadioListTile<bool?>(
+                title: const Text('跟随全局'),
+                value: null,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              ),
+              RadioListTile<bool?>(
+                title: const Text('开启'),
+                value: true,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              ),
+              RadioListTile<bool?>(
+                title: const Text('关闭'),
+                value: false,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              ),
+            ],
+          ),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('本订阅的附加规则'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(
+            '${AppRouter.appendRules}?profileId=${widget.profileId}',
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     _controllerName.dispose();
     _controllerSubscriptionLink.dispose();
     _controllerInterval.dispose();
+    _controllerUserAgent.dispose();
+    _controllerTestUrl.dispose();
     super.dispose();
   }
 }
