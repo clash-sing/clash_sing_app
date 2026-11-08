@@ -752,12 +752,6 @@ abstract class S {
   /// **'订阅管理'**
   String get subscriptionManagement;
 
-  /// No description provided for @ruleManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'规则管理'**
-  String get ruleManagement;
-
   /// No description provided for @proxyLogs.
   ///
   /// In zh, this message translates to:
@@ -815,7 +809,7 @@ abstract class S {
   /// No description provided for @allowInsecureTitle.
   ///
   /// In zh, this message translates to:
-  /// **'允许不安全连接'**
+  /// **'允许不安全连接（全局默认）'**
   String get allowInsecureTitle;
 
   /// No description provided for @allowInsecureSubtitle.
@@ -1105,6 +1099,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'正在启动服务，请稍候…'**
   String get serviceRestoreStarting;
+
+  /// No description provided for @on.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get on;
+
+  /// No description provided for @followGlobalDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随全局'**
+  String get followGlobalDefault;
+
+  /// No description provided for @skipCertificateCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过证书校验'**
+  String get skipCertificateCheck;
+
+  /// No description provided for @subscriptionPersonalizationTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'个性化设置'**
+  String get subscriptionPersonalizationTitle;
+
+  /// No description provided for @subscriptionAppendRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'本订阅的附加规则'**
+  String get subscriptionAppendRules;
+
+  /// No description provided for @appendRulesGlobalTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局规则'**
+  String get appendRulesGlobalTitle;
+
+  /// No description provided for @appendRulesProfileTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本订阅规则'**
+  String get appendRulesProfileTitle;
+
+  /// No description provided for @globalSettingsDefaultUserAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认 User-Agent'**
+  String get globalSettingsDefaultUserAgent;
+
+  /// No description provided for @globalSettingsDefaultTestUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认测试 URL'**
+  String get globalSettingsDefaultTestUrl;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

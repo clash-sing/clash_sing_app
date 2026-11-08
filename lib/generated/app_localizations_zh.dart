@@ -340,9 +340,6 @@ class SZh extends S {
   String get subscriptionManagement => '订阅管理';
 
   @override
-  String get ruleManagement => '规则管理';
-
-  @override
   String get proxyLogs => '代理日志';
 
   @override
@@ -370,7 +367,7 @@ class SZh extends S {
   String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
 
   @override
-  String get allowInsecureTitle => '允许不安全连接';
+  String get allowInsecureTitle => '允许不安全连接（全局默认）';
 
   @override
   String get allowInsecureSubtitle =>
@@ -523,6 +520,33 @@ class SZh extends S {
 
   @override
   String get serviceRestoreStarting => '正在启动服务，请稍候…';
+
+  @override
+  String get on => '开启';
+
+  @override
+  String get followGlobalDefault => '跟随全局';
+
+  @override
+  String get skipCertificateCheck => '跳过证书校验';
+
+  @override
+  String get subscriptionPersonalizationTitle => '个性化设置';
+
+  @override
+  String get subscriptionAppendRules => '本订阅的附加规则';
+
+  @override
+  String get appendRulesGlobalTitle => '全局规则';
+
+  @override
+  String get appendRulesProfileTitle => '本订阅规则';
+
+  @override
+  String get globalSettingsDefaultUserAgent => '默认 User-Agent';
+
+  @override
+  String get globalSettingsDefaultTestUrl => '默认测试 URL';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -860,9 +884,6 @@ class SZhHant extends SZh {
   String get subscriptionManagement => '訂閱管理';
 
   @override
-  String get ruleManagement => '規則管理';
-
-  @override
   String get proxyLogs => '代理日誌';
 
   @override
@@ -890,7 +911,7 @@ class SZhHant extends SZh {
   String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
 
   @override
-  String get allowInsecureTitle => '允許不安全連線';
+  String get allowInsecureTitle => '允許不安全連線（全域預設）';
 
   @override
   String get allowInsecureSubtitle =>
@@ -1043,4 +1064,31 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreStarting => '正在啟動服務，請稍候…';
+
+  @override
+  String get on => '開啟';
+
+  @override
+  String get followGlobalDefault => '跟隨全域';
+
+  @override
+  String get skipCertificateCheck => '跳過憑證校驗';
+
+  @override
+  String get subscriptionPersonalizationTitle => '個人化設定';
+
+  @override
+  String get subscriptionAppendRules => '本訂閱的附加規則';
+
+  @override
+  String get appendRulesGlobalTitle => '全域規則';
+
+  @override
+  String get appendRulesProfileTitle => '本訂閱規則';
+
+  @override
+  String get globalSettingsDefaultUserAgent => '預設 User-Agent';
+
+  @override
+  String get globalSettingsDefaultTestUrl => '預設測試 URL';
 }

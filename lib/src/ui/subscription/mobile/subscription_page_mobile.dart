@@ -271,7 +271,6 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   }
 
   /// 「个性化设置」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
-  // TODO(Task 16): 本区文案接入 l10n（暂硬编码简体中文）
   Widget _buildPersonalizationSection(
     AddSubscriptionState state,
     AddSubscriptionCubit cubit,
@@ -280,16 +279,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       spacing: 8.0,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('个性化设置', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          S.of(context).subscriptionPersonalizationTitle,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         TextFormField(
           // per-subscription user agent
           controller: _controllerUserAgent,
           decoration: InputDecoration(
             border: OutlineInputBorder(),
             floatingLabelBehavior: FloatingLabelBehavior.always,
-            labelText: 'User-Agent',
+            labelText: S.of(context).userAgent,
             // 空输入 = 跟随全局，占位展示当前全局值（未设则提示跟随全局）
-            hintText: SettingsStorage().userAgent ?? '跟随全局',
+            hintText: SettingsStorage().userAgent ?? S.of(context).followGlobalDefault,
           ),
           onSaved: (value) => cubit.updateUserAgent(value),
         ),
@@ -299,7 +301,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           decoration: InputDecoration(
             border: OutlineInputBorder(),
             floatingLabelBehavior: FloatingLabelBehavior.always,
-            labelText: '测速 URL',
+            labelText: S.of(context).testUrl,
             // 空输入 = 跟随全局，占位展示当前全局回退值（全局未设则插件默认）
             hintText: SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl,
           ),
@@ -307,7 +309,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 8.0),
-          child: Text('跳过证书校验', style: Theme.of(context).textTheme.titleSmall),
+          child: Text(
+            S.of(context).skipCertificateCheck,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
         ),
         // 三态开关（null 跟随全局 / true 开 / false 关），与页面既有
         // ListTile 风格一致的单选组：选中态经 RadioGroup 祖先统一管理
@@ -317,19 +322,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           child: Column(
             children: [
               RadioListTile<bool?>(
-                title: const Text('跟随全局'),
+                title: Text(S.of(context).followGlobalDefault),
                 value: null,
                 contentPadding: EdgeInsets.zero,
                 dense: true,
               ),
               RadioListTile<bool?>(
-                title: const Text('开启'),
+                title: Text(S.of(context).on),
                 value: true,
                 contentPadding: EdgeInsets.zero,
                 dense: true,
               ),
               RadioListTile<bool?>(
-                title: const Text('关闭'),
+                title: Text(S.of(context).off),
                 value: false,
                 contentPadding: EdgeInsets.zero,
                 dense: true,
@@ -339,7 +344,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('本订阅的附加规则'),
+          title: Text(S.of(context).subscriptionAppendRules),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push(
             '${AppRouter.appendRules}?profileId=${widget.profileId}',

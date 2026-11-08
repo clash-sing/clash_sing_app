@@ -19,9 +19,11 @@ class AppendRulesPageMobile extends StatelessWidget {
     final rulesState = context.watch<AppendRulesCubit>().state;
     return Scaffold(
       appBar: AppBar(
-        // TODO(Task 16): 标题文案接入 l10n（全局规则 / 本订阅规则）双键切换
+        // 标题按数据域切换：全局规则页 / 本订阅规则页
         title: Text(
-          profileId == null ? S.of(context).ruleManagement : '本订阅规则',
+          profileId == null
+              ? S.of(context).appendRulesGlobalTitle
+              : S.of(context).appendRulesProfileTitle,
         ),
         actions: [
           rulesState.selectedIds.isNotEmpty
