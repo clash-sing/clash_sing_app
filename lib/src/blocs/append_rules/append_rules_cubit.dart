@@ -49,13 +49,14 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
       : _repository.rulesOf(profileId!);
 
   void refresh() {
-    // 对照区订阅原始规则：全局页跟随当前选中订阅，每订阅页固定看本订阅
-    final originalProfileId = profileId ?? _profileCubit.state.profileId;
+    // 对照区订阅原始规则：仅订阅规则页展示本订阅原始规则；
+    // 全局规则页只展示全局附加规则，不得回退到「当前选中订阅」的默认规则。
+    final currentProfileId = profileId;
     final originalRules = <Rule>[];
-    if (originalProfileId > 0) {
-      _subscriptionItemCubit.ensureLoaded(originalProfileId);
+    if (currentProfileId != null) {
+      _subscriptionItemCubit.ensureLoaded(currentProfileId);
       final singBox =
-          _subscriptionItemCubit.state.entryOf(originalProfileId)?.singBox;
+          _subscriptionItemCubit.state.entryOf(currentProfileId)?.singBox;
       if (singBox != null) {
         // 生成的 route.rules 为可空列表，缺省视为无规则
         originalRules.addAll(
