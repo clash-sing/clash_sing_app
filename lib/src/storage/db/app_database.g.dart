@@ -177,6 +177,17 @@ class $ProfilesTable extends Profiles
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _webPageUrlMeta = const VerificationMeta(
+    'webPageUrl',
+  );
+  @override
+  late final GeneratedColumn<String> webPageUrl = GeneratedColumn<String>(
+    'web_page_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -194,6 +205,7 @@ class $ProfilesTable extends Profiles
     allowInsecure,
     autoUpdate,
     autoUpdateInterval,
+    webPageUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -318,6 +330,15 @@ class $ProfilesTable extends Profiles
         ),
       );
     }
+    if (data.containsKey('web_page_url')) {
+      context.handle(
+        _webPageUrlMeta,
+        webPageUrl.isAcceptableOrUnknown(
+          data['web_page_url']!,
+          _webPageUrlMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -387,6 +408,10 @@ class $ProfilesTable extends Profiles
         DriftSqlType.int,
         data['${effectivePrefix}auto_update_interval'],
       ),
+      webPageUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}web_page_url'],
+      ),
     );
   }
 
@@ -412,6 +437,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
   final bool? allowInsecure;
   final bool? autoUpdate;
   final int? autoUpdateInterval;
+  final String? webPageUrl;
   const ProfileEntry({
     required this.id,
     required this.userOrder,
@@ -428,6 +454,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
     this.allowInsecure,
     this.autoUpdate,
     this.autoUpdateInterval,
+    this.webPageUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -468,6 +495,9 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
     }
     if (!nullToAbsent || autoUpdateInterval != null) {
       map['auto_update_interval'] = Variable<int>(autoUpdateInterval);
+    }
+    if (!nullToAbsent || webPageUrl != null) {
+      map['web_page_url'] = Variable<String>(webPageUrl);
     }
     return map;
   }
@@ -511,6 +541,9 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
       autoUpdateInterval: autoUpdateInterval == null && nullToAbsent
           ? const Value.absent()
           : Value(autoUpdateInterval),
+      webPageUrl: webPageUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(webPageUrl),
     );
   }
 
@@ -535,6 +568,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
       allowInsecure: serializer.fromJson<bool?>(json['allowInsecure']),
       autoUpdate: serializer.fromJson<bool?>(json['autoUpdate']),
       autoUpdateInterval: serializer.fromJson<int?>(json['autoUpdateInterval']),
+      webPageUrl: serializer.fromJson<String?>(json['webPageUrl']),
     );
   }
   @override
@@ -556,6 +590,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
       'allowInsecure': serializer.toJson<bool?>(allowInsecure),
       'autoUpdate': serializer.toJson<bool?>(autoUpdate),
       'autoUpdateInterval': serializer.toJson<int?>(autoUpdateInterval),
+      'webPageUrl': serializer.toJson<String?>(webPageUrl),
     };
   }
 
@@ -575,6 +610,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
     Value<bool?> allowInsecure = const Value.absent(),
     Value<bool?> autoUpdate = const Value.absent(),
     Value<int?> autoUpdateInterval = const Value.absent(),
+    Value<String?> webPageUrl = const Value.absent(),
   }) => ProfileEntry(
     id: id ?? this.id,
     userOrder: userOrder ?? this.userOrder,
@@ -599,6 +635,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
     autoUpdateInterval: autoUpdateInterval.present
         ? autoUpdateInterval.value
         : this.autoUpdateInterval,
+    webPageUrl: webPageUrl.present ? webPageUrl.value : this.webPageUrl,
   );
   ProfileEntry copyWithCompanion(ProfilesCompanion data) {
     return ProfileEntry(
@@ -633,6 +670,9 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
       autoUpdateInterval: data.autoUpdateInterval.present
           ? data.autoUpdateInterval.value
           : this.autoUpdateInterval,
+      webPageUrl: data.webPageUrl.present
+          ? data.webPageUrl.value
+          : this.webPageUrl,
     );
   }
 
@@ -653,7 +693,8 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
           ..write('testUrl: $testUrl, ')
           ..write('allowInsecure: $allowInsecure, ')
           ..write('autoUpdate: $autoUpdate, ')
-          ..write('autoUpdateInterval: $autoUpdateInterval')
+          ..write('autoUpdateInterval: $autoUpdateInterval, ')
+          ..write('webPageUrl: $webPageUrl')
           ..write(')'))
         .toString();
   }
@@ -675,6 +716,7 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
     allowInsecure,
     autoUpdate,
     autoUpdateInterval,
+    webPageUrl,
   );
   @override
   bool operator ==(Object other) =>
@@ -694,7 +736,8 @@ class ProfileEntry extends DataClass implements Insertable<ProfileEntry> {
           other.testUrl == this.testUrl &&
           other.allowInsecure == this.allowInsecure &&
           other.autoUpdate == this.autoUpdate &&
-          other.autoUpdateInterval == this.autoUpdateInterval);
+          other.autoUpdateInterval == this.autoUpdateInterval &&
+          other.webPageUrl == this.webPageUrl);
 }
 
 class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
@@ -713,6 +756,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
   final Value<bool?> allowInsecure;
   final Value<bool?> autoUpdate;
   final Value<int?> autoUpdateInterval;
+  final Value<String?> webPageUrl;
   const ProfilesCompanion({
     this.id = const Value.absent(),
     this.userOrder = const Value.absent(),
@@ -729,6 +773,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
     this.allowInsecure = const Value.absent(),
     this.autoUpdate = const Value.absent(),
     this.autoUpdateInterval = const Value.absent(),
+    this.webPageUrl = const Value.absent(),
   });
   ProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -746,6 +791,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
     this.allowInsecure = const Value.absent(),
     this.autoUpdate = const Value.absent(),
     this.autoUpdateInterval = const Value.absent(),
+    this.webPageUrl = const Value.absent(),
   }) : userOrder = Value(userOrder),
        name = Value(name),
        url = Value(url);
@@ -765,6 +811,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
     Expression<bool>? allowInsecure,
     Expression<bool>? autoUpdate,
     Expression<int>? autoUpdateInterval,
+    Expression<String>? webPageUrl,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -783,6 +830,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
       if (autoUpdate != null) 'auto_update': autoUpdate,
       if (autoUpdateInterval != null)
         'auto_update_interval': autoUpdateInterval,
+      if (webPageUrl != null) 'web_page_url': webPageUrl,
     });
   }
 
@@ -802,6 +850,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
     Value<bool?>? allowInsecure,
     Value<bool?>? autoUpdate,
     Value<int?>? autoUpdateInterval,
+    Value<String?>? webPageUrl,
   }) {
     return ProfilesCompanion(
       id: id ?? this.id,
@@ -819,6 +868,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
       allowInsecure: allowInsecure ?? this.allowInsecure,
       autoUpdate: autoUpdate ?? this.autoUpdate,
       autoUpdateInterval: autoUpdateInterval ?? this.autoUpdateInterval,
+      webPageUrl: webPageUrl ?? this.webPageUrl,
     );
   }
 
@@ -870,6 +920,9 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
     if (autoUpdateInterval.present) {
       map['auto_update_interval'] = Variable<int>(autoUpdateInterval.value);
     }
+    if (webPageUrl.present) {
+      map['web_page_url'] = Variable<String>(webPageUrl.value);
+    }
     return map;
   }
 
@@ -890,7 +943,8 @@ class ProfilesCompanion extends UpdateCompanion<ProfileEntry> {
           ..write('testUrl: $testUrl, ')
           ..write('allowInsecure: $allowInsecure, ')
           ..write('autoUpdate: $autoUpdate, ')
-          ..write('autoUpdateInterval: $autoUpdateInterval')
+          ..write('autoUpdateInterval: $autoUpdateInterval, ')
+          ..write('webPageUrl: $webPageUrl')
           ..write(')'))
         .toString();
   }
@@ -1576,6 +1630,7 @@ typedef $$ProfilesTableCreateCompanionBuilder = ProfilesCompanion Function({
   Value<bool?> allowInsecure,
   Value<bool?> autoUpdate,
   Value<int?> autoUpdateInterval,
+  Value<String?> webPageUrl,
 });
 typedef $$ProfilesTableUpdateCompanionBuilder = ProfilesCompanion Function({
   Value<int> id,
@@ -1593,6 +1648,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder = ProfilesCompanion Function({
   Value<bool?> allowInsecure,
   Value<bool?> autoUpdate,
   Value<int?> autoUpdateInterval,
+  Value<String?> webPageUrl,
 });
 
 final class $$ProfilesTableReferences
@@ -1717,6 +1773,11 @@ class $$ProfilesTableFilterComposer
 
   ColumnFilters<int> get autoUpdateInterval => $composableBuilder(
     column: $table.autoUpdateInterval,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get webPageUrl => $composableBuilder(
+    column: $table.webPageUrl,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1854,6 +1915,11 @@ class $$ProfilesTableOrderingComposer
     column: $table.autoUpdateInterval,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get webPageUrl => $composableBuilder(
+    column: $table.webPageUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfilesTableAnnotationComposer
@@ -1923,6 +1989,11 @@ class $$ProfilesTableAnnotationComposer
 
   GeneratedColumn<int> get autoUpdateInterval => $composableBuilder(
     column: $table.autoUpdateInterval,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get webPageUrl => $composableBuilder(
+    column: $table.webPageUrl,
     builder: (column) => column,
   );
 
@@ -2020,6 +2091,7 @@ class $$ProfilesTableTableManager
                 Value<bool?> allowInsecure = const Value.absent(),
                 Value<bool?> autoUpdate = const Value.absent(),
                 Value<int?> autoUpdateInterval = const Value.absent(),
+                Value<String?> webPageUrl = const Value.absent(),
               }) => ProfilesCompanion(
                 id: id,
                 userOrder: userOrder,
@@ -2036,6 +2108,7 @@ class $$ProfilesTableTableManager
                 allowInsecure: allowInsecure,
                 autoUpdate: autoUpdate,
                 autoUpdateInterval: autoUpdateInterval,
+                webPageUrl: webPageUrl,
               ),
           createCompanionCallback:
               ({
@@ -2054,6 +2127,7 @@ class $$ProfilesTableTableManager
                 Value<bool?> allowInsecure = const Value.absent(),
                 Value<bool?> autoUpdate = const Value.absent(),
                 Value<int?> autoUpdateInterval = const Value.absent(),
+                Value<String?> webPageUrl = const Value.absent(),
               }) => ProfilesCompanion.insert(
                 id: id,
                 userOrder: userOrder,
@@ -2070,6 +2144,7 @@ class $$ProfilesTableTableManager
                 allowInsecure: allowInsecure,
                 autoUpdate: autoUpdate,
                 autoUpdateInterval: autoUpdateInterval,
+                webPageUrl: webPageUrl,
               ),
           withReferenceMapper: (p0) => p0
               .map(

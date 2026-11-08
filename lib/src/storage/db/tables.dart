@@ -20,6 +20,9 @@ class Profiles extends Table {
   BoolColumn get allowInsecure => boolean().nullable()(); // null = 跟随全局
   BoolColumn get autoUpdate => boolean().nullable()(); // 预留
   IntColumn get autoUpdateInterval => integer().nullable()(); // 预留
+  // 订阅主页链接（响应头 profile-web-page-url；2026-11-09 勘误补列，
+  // 迁移承接旧模型 typed.webPageUrl）。null = 无主页（本地文件订阅）。
+  TextColumn get webPageUrl => text().nullable()();
 }
 
 /// 追加规则表:profileId 为 null 表示全局规则,否则归属对应订阅。

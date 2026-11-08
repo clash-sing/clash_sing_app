@@ -107,6 +107,8 @@ void main() {
     expect(a.userOrder, 0);
     expect(a.name, 'A');
     expect(a.url, 'https://a.example.com/sub');
+    // 勘误补列:旧 typed.webPageUrl 承接到新列
+    expect(a.webPageUrl, 'https://a.example.com');
     expect(a.lastUpdated, DateTime.fromMillisecondsSinceEpoch(1730000000000));
     expect(a.outboundsCount, isNull);
     expect(a.uploadBytes, isNull);
@@ -124,6 +126,7 @@ void main() {
     expect(b.userOrder, 1);
     expect(b.name, 'B');
     expect(b.url, 'https://b.example.com/sub');
+    expect(b.webPageUrl, 'https://b.example.com');
     expect(b.lastUpdated, DateTime.fromMillisecondsSinceEpoch(1730000100000));
     expect(b.outboundsCount, 7);
     expect(b.uploadBytes, 111);
@@ -173,6 +176,8 @@ void main() {
     expect(await db.select(db.profiles).get(), hasLength(1));
     expect(await db.select(db.appState).getSingleOrNull(), isNull);
     expect(CoreStorage.storage.getString('selected_profile_name'), isNull);
+    // 旧 JSON 缺 webPageUrl 键 → 新列 NULL
+    expect((await db.select(db.profiles).getSingle()).webPageUrl, isNull);
   });
 
   test('apply:损坏 JSON 条目与未知 target 跳过不炸,合法条目正常迁移', () async {

@@ -205,7 +205,13 @@ void main() {
         '[{"type":"selector","tag":"old","outbounds":["direct"]},'
         '{"type":"direct","tag":"direct"}],"route":{}}';
     final aId = await repo.addProfile(
-      entry: _entryOf('A', url: subFile.uri.toString()),
+      entry: _entryOf(
+        'A',
+        url: subFile.uri.toString(),
+        // 预置旧主页链接:本地文件订阅无 profile-web-page-url 响应头,
+        // fetch 结果回退 link.host = 空串,sync 须归一为 null(清掉旧值)
+        webPageUrl: 'https://old.example.com',
+      ),
       configJson: staleConfigJson,
     );
     final profileCubit = ProfileCubit();
@@ -232,6 +238,8 @@ void main() {
     expect(row.outboundsCount, 1);
     expect(row.lastUpdated, isNotNull);
     expect(row.url, subFile.uri.toString());
+    // webPageUrl 承接 fetch 结果：本地文件订阅回退空串 → 归一 null
+    expect(row.webPageUrl, isNull);
     // 配置文件被重写为重抓结果
     expect(
       await File(testProfilePath(tmpDir.path, aId)).readAsString(),
@@ -297,6 +305,7 @@ ProfileEntry _entryOf(
   String url = 'https://example.com/sub',
   String? userAgent,
   bool? allowInsecure,
+  String? webPageUrl,
 }) =>
     ProfileEntry(
       id: 0,
@@ -305,4 +314,5 @@ ProfileEntry _entryOf(
       url: url,
       userAgent: userAgent,
       allowInsecure: allowInsecure,
+      webPageUrl: webPageUrl,
     );

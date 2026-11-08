@@ -10,6 +10,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SubscriptionItem extends StatefulWidget {
   const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
@@ -78,8 +79,35 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(itemState.profile!.name, style: TextStyle(fontWeight: FontWeight.bold)),
-              // TODO(per-schema): 旧模型有订阅主页链接（profile-web-page-url），
-              // 新 ProfileEntry 无对应列，暂不展示；如需恢复须加列并在下载时落值
+              // 订阅主页链接（响应头 profile-web-page-url，随抓取更新列）：
+              // 有值才渲染，点按经 url_launcher 打开（恢复旧交互形态）
+              if (itemState.profile!.webPageUrl != null) ...[
+                Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          launchUrl(
+                            Uri.parse(itemState.profile!.webPageUrl!),
+                          );
+                        },
+                        child: Text(
+                          itemState.profile!.webPageUrl!,
+                          key: const ValueKey('profile_web_page_url'),
+                          style: TextStyle(
+                            color: Colors.blue,
+                            fontSize:
+                                Theme.of(context).textTheme.bodyMedium?.fontSize,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.0),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
