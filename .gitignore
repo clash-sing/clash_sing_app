@@ -43,7 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-docs/superpowers/
+/docs/superpowers/
 # Claude Code / GitNexus 个人本地配置(仅部分成员使用,不入库)
 /.gitnexus/
 /.claude/skills/gitnexus/
