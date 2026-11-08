@@ -27,8 +27,11 @@ class SubscriptionPageMobile extends StatefulWidget {
 class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _controllerName = TextEditingController();
-  final TextEditingController _controllerSubscriptionLink = TextEditingController();
-  final TextEditingController _controllerInterval = TextEditingController(text: '1440');
+  final TextEditingController _controllerSubscriptionLink =
+      TextEditingController();
+  final TextEditingController _controllerInterval = TextEditingController(
+    text: '1440',
+  );
 
   /// 按订阅个性化：UA / 测速 URL（仅编辑模式使用，空 = 跟随全局）
   final TextEditingController _controllerUserAgent = TextEditingController();
@@ -90,7 +93,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   tapToFocus: true,
                   onDetect: (barcodes) {
                     if (barcodes.barcodes.isNotEmpty) {
-                      _controllerSubscriptionLink.text = barcodes.barcodes.first.displayValue ?? '';
+                      _controllerSubscriptionLink.text =
+                          barcodes.barcodes.first.displayValue ?? '';
                     }
                     showScanner = false;
                     setState(() {});
@@ -105,7 +109,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
             ? GestureDetector(
                 onTap: () {},
                 child: Container(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.surface
+                      .withValues(alpha: 0.5),
                   alignment: Alignment.center,
                   child: CircularProgressIndicator(),
                 ),
@@ -203,30 +208,38 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     labelText: S.of(context).updateInterval,
                     hintText: S.of(context).disabled,
-                    suffixText: _controllerInterval.text.isNotEmpty ? S.of(context).minutes : null,
+                    suffixText: _controllerInterval.text.isNotEmpty
+                        ? S.of(context).minutes
+                        : null,
                   ),
-                  onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
-                  validator: (value) =>
-                      cubit.validateInterval(value, S.of(context).updateIntervalError),
+                  onSaved: (value) =>
+                      cubit.updateInterval(int.tryParse(value ?? '0')),
+                  validator: (value) => cubit.validateInterval(
+                    value,
+                    S.of(context).updateIntervalError,
+                  ),
                 ),
                 ElevatedButton(
                   // from local file
                   style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4.0),
+                    ),
                   ),
                   onPressed: widget.profileId != null
                       ? null
                       : () async {
                           PlatformFile? result = await FilePicker.pickFile(
                             type: FileType.custom,
-                            allowedExtensions:
-                                FlutterSingBoxConstants.localSubscriptionFileExtensions,
+                            allowedExtensions: FlutterSingBoxConstants
+                                .localSubscriptionFileExtensions,
                           );
                           if (result != null) {
                             final path = result.path!;
                             _controllerInterval.text = '';
                             // 归一化为规范 file URI，正确编码 # / 空格 / 中文等字符
-                            _controllerSubscriptionLink.text = Uri.file(path).toString();
+                            _controllerSubscriptionLink.text = Uri.file(path)
+                                .toString();
                           }
                         },
                   child: Row(
@@ -241,7 +254,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   ElevatedButton(
                     // scan qr code
                     style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
                     ),
                     onPressed: _isLocalFileSub
                         ? null
@@ -276,7 +291,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     AddSubscriptionCubit cubit,
   ) {
     return Column(
-      spacing: 8.0,
+      spacing: 16.0,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -291,7 +306,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
             floatingLabelBehavior: FloatingLabelBehavior.always,
             labelText: S.of(context).userAgent,
             // 空输入 = 跟随全局，占位展示当前全局值（未设则提示跟随全局）
-            hintText: SettingsStorage().userAgent ?? S.of(context).followGlobalDefault,
+            hintText:
+                SettingsStorage().userAgent ??
+                S.of(context).followGlobalDefault,
           ),
           onSaved: (value) => cubit.updateUserAgent(value),
         ),
@@ -303,44 +320,65 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
             floatingLabelBehavior: FloatingLabelBehavior.always,
             labelText: S.of(context).testUrl,
             // 空输入 = 跟随全局，占位展示当前全局回退值（全局未设则插件默认）
-            hintText: SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl,
+            hintText:
+                SettingsStorage().testUrl ??
+                FlutterSingBoxConstants.defaultTestUrl,
           ),
           onSaved: (value) => cubit.updateTestUrl(value),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8.0),
-          child: Text(
-            S.of(context).skipCertificateCheck,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
-        // 三态开关（null 跟随全局 / true 开 / false 关），与页面既有
-        // ListTile 风格一致的单选组：选中态经 RadioGroup 祖先统一管理
-        RadioGroup<bool?>(
-          groupValue: state.allowInsecure,
-          onChanged: cubit.updateAllowInsecure,
-          child: Column(
-            children: [
-              RadioListTile<bool?>(
-                title: Text(S.of(context).followGlobalDefault),
-                value: null,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
+              child: Text(
+                S.of(context).skipCertificateCheck,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-              RadioListTile<bool?>(
-                title: Text(S.of(context).on),
-                value: true,
+            ),
+            // 三态（null 跟随全局 / true 开 / false 关）下拉：样式对齐首页
+            // 代理组选择（InputDecorator + DropdownButton）。null 直接作为
+            // 下拉值表示「跟随全局」，选中态由 state.allowInsecure 驱动
+            InputDecorator(
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
                 contentPadding: EdgeInsets.zero,
-                dense: true,
               ),
-              RadioListTile<bool?>(
-                title: Text(S.of(context).off),
-                value: false,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+              child: DropdownButton<bool?>(
+                isExpanded: true,
+                underline: SizedBox(),
+                // 默认标题样式（titleMedium）偏粗，改用与表单输入框一致的正文样式
+                style: Theme.of(context).textTheme.bodyLarge,
+                value: state.allowInsecure,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Text(S.of(context).followGlobalDefault),
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Text(S.of(context).on),
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Text(S.of(context).off),
+                    ),
+                  ),
+                ],
+                onChanged: cubit.updateAllowInsecure,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -348,9 +386,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           trailing: const Icon(Icons.chevron_right),
           // 顶层子路由（/subscription/:id/append_rules）：本区块仅在编辑模式
           // 可见，profileId 必非空；不可 push shell 内的 /append_rules
-          onTap: () => context.push(
-            AppRouter.editSubAppendRulesOf(widget.profileId!),
-          ),
+          onTap: () =>
+              context.push(AppRouter.editSubAppendRulesOf(widget.profileId!)),
         ),
       ],
     );
