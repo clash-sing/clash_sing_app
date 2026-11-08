@@ -58,10 +58,15 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   Future<SaveResult> saveSubscription() async {
     emit(state.copyWith(isLoading: true));
     try {
+      // 新订阅尚无 profile 行（个性化列均为空）：下载策略取全局默认值，
+      // 语义等同 resolve 链对「未定制」的回退——订阅建立后才可个性化。
+      DioClient().allowBadCertificates =
+          SettingsStorage().allowInsecureConnections;
       final result = await ProfileService().fetchAndParse(
         // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
         link: ProfileService.parseSubscribeLink(state.link!),
         name: state.name,
+        // 新订阅无按订阅 UA 定制，取全局默认（resolveUserAgent 的回退口径）
         userAgent: SettingsStorage().userAgent,
       );
       final newId = await sl<ProfileRepository>().addProfile(
