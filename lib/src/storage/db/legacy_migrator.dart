@@ -127,7 +127,8 @@ class LegacyMigrator {
       name: _readString(map, 'name'),
       // url 列非空:旧 subscribeUrl 可空(本地文件订阅),缺省空串
       url: _readStringOrNull(typed, 'subscribeUrl') ?? '',
-      // 订阅主页:旧 typed.webPageUrl 逐值承接,缺键/空值落 NULL
+      // 订阅主页:旧 typed.webPageUrl 逐值承接,缺键/空值/空串均落 NULL
+      //（空串归一与 cubits 写入口径一致,防 UI 渲染空链接）
       webPageUrl: Value(_readStringOrNull(typed, 'webPageUrl')),
       lastUpdated:
           Value(DateTime.fromMillisecondsSinceEpoch(_readInt(typed, 'lastUpdated'))),
@@ -233,13 +234,15 @@ class LegacyMigrator {
     return value;
   }
 
+  /// 读可空字符串字段;缺键/JSON null/**空串**统一归一为 null(与 cubits
+  /// 写入路径的「空串→null」口径一致)。非字符串值照抛(交由逐条 try/catch 跳过)。
   String? _readStringOrNull(Map<String, dynamic> map, String key) {
     final value = map[key];
     if (value == null) return null;
     if (value is! String) {
       throw FormatException('字段 $key 非字符串: $value');
     }
-    return value;
+    return value.isEmpty ? null : value;
   }
 }
 
