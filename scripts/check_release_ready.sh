@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # App 发版前就绪检查（推 v* tag 前本地必跑；Git Bash / CI 均可直接执行）。
 #
-# 拦截历史踩坑：dependency_overrides 的 path 联调段处于启用态时推 tag——
-# CI 不拉取上级目录的插件源码，构建必然失败。
+# 拦截历史踩坑：
+# 1. dependency_overrides 的 path 联调段处于启用态时推 tag——
+#    CI 不拉取上级目录的插件源码，构建必然失败。
+# 2. build number（pubspec 的 +N）未递增——迁移步骤门槛 last_run_version
+#    存的是整数 build number，依赖每次发版严格递增；漏升 +N 会让老用户
+#    的迁移判定出错。
+# 3. kV1MigrationBuild（迁移门槛常量）与本次构建号不一致——常量随迁移
+#    首发版本冻结，发布前必须同步。
 #
 # 用法：在 clash_sing_app 仓库根执行 ./scripts/check_release_ready.sh
 set -euo pipefail
@@ -17,4 +23,52 @@ if grep -A 2 '^dependency_overrides:' pubspec.yaml | grep -q '^[[:space:]]*flutt
 fi
 
 echo "✓ pubspec 无启用的 flutter_sing_box path override。"
+
+# —— 构建号校验 ——
+CURRENT_VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '\r')
+CURRENT_BUILD=${CURRENT_VERSION##*+}
+if [[ "${CURRENT_BUILD}" == "${CURRENT_VERSION}" || ! "${CURRENT_BUILD}" =~ ^[0-9]+$ ]]; then
+  echo "✗ pubspec version 缺少有效的 +N 构建号：${CURRENT_VERSION}"
+  exit 1
+fi
+
+# 1) 与最近 v* tag 的构建号比较（严格递增）
+LATEST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+if [[ -n "${LATEST_TAG}" ]]; then
+  PREV_BUILD=$(
+    git show "${LATEST_TAG}:pubspec.yaml" 2>/dev/null \
+      | grep -m1 '^version:' \
+      | sed 's/^version:[[:space:]]*//' \
+      | tr -d '\r' \
+      | sed 's/.*+//' || true
+  )
+  if [[ "${PREV_BUILD}" =~ ^[0-9]+$ ]]; then
+    if (( 10#${CURRENT_BUILD} <= 10#${PREV_BUILD} )); then
+      echo "✗ 构建号未递增：当前 ${CURRENT_BUILD}（${CURRENT_VERSION}）≤ 最近 tag ${LATEST_TAG} 的 ${PREV_BUILD}"
+      echo "  last_run_version（迁移步骤门槛）依赖 build number 每次发版递增，请调大 pubspec 的 +N"
+      exit 1
+    fi
+    echo "✓ 构建号 ${CURRENT_BUILD} > 最近 tag ${LATEST_TAG} 的 ${PREV_BUILD}。"
+  else
+    echo "⚠ 无法从 tag ${LATEST_TAG} 解析构建号，跳过递增校验。"
+  fi
+else
+  echo "⚠ 未找到 v* tag，跳过构建号递增校验（非 git 环境或首次发版）。"
+fi
+
+# 2) kV1MigrationBuild 与本次构建号一致（常量随迁移首发版本冻结）
+MIGRATION_BUILD=$(
+  grep -m1 'const int kV1MigrationBuild' lib/src/storage/db/migration_runner.dart \
+    | sed -n 's/.*=[[:space:]]*\([0-9]\{1,\}\).*/\1/p'
+)
+if [[ -z "${MIGRATION_BUILD}" ]]; then
+  echo "⚠ 未找到 kV1MigrationBuild 常量，跳过一致性校验。"
+elif [[ "${MIGRATION_BUILD}" != "${CURRENT_BUILD}" ]]; then
+  echo "✗ kV1MigrationBuild（${MIGRATION_BUILD}）≠ pubspec 构建号（${CURRENT_BUILD}）"
+  echo "  发布前须同步 lib/src/storage/db/migration_runner.dart 的门槛常量"
+  exit 1
+else
+  echo "✓ kV1MigrationBuild 与构建号一致（${CURRENT_BUILD}）。"
+fi
+
 echo "检查全部通过。"
