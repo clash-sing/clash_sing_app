@@ -18,6 +18,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
+/// 带一条订阅原始规则的最小配置：用于验证全局规则页不应展示订阅默认规则，
+/// 以及订阅规则页仍应展示本订阅原始规则。
+const kConfigWithOriginalRule =
+    '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],'
+    '"route":{"rules":[{"domain":["original.example.com"],"outbound":"direct"}]}}';
+
 /// 每用例的内存库三件套（db + 两仓库，均在真实事件循环内构建）。
 class _Harness {
   _Harness(this.db, this.profiles, this.rules);
@@ -86,17 +92,25 @@ void main() {
     if (!condition()) fail('等待超时: 删除落库未完成');
   }
 
-  Future<void> pumpPage(WidgetTester tester, {int? profileId}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    int? profileId,
+    int initialProfileId = 0,
+    SubscriptionItemCubit? subscriptionItemCubit,
+  }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
-    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    final profileCubit = ProfileCubit(
+      vpnBloc: vpnBloc,
+      initialProfileId: initialProfileId,
+    );
     addTearDown(profileCubit.close);
-    final subscriptionItemCubit = SubscriptionItemCubit();
-    addTearDown(subscriptionItemCubit.close);
+    final itemCubit = subscriptionItemCubit ?? SubscriptionItemCubit();
+    addTearDown(itemCubit.close);
     // 页面级 BlocProvider 的 Cubit 构造经 get_it 取依赖（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
-    sl.registerSingleton<SubscriptionItemCubit>(subscriptionItemCubit);
+    sl.registerSingleton<SubscriptionItemCubit>(itemCubit);
     addTearDown(() => sl.unregister<SubscriptionItemCubit>());
 
     await tester.pumpWidget(
@@ -221,5 +235,67 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(h.rules.rulesOf(profileId), isEmpty);
     expect(h.rules.globalRules(), hasLength(1));
+  });
+
+  testWidgets('全局规则页不显示当前选中订阅的原始规则（回归）', (tester) async {
+    final h = await bootstrapDb(tester);
+    final itemCubit = SubscriptionItemCubit();
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await h.profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+        ),
+        configJson: kConfigWithOriginalRule,
+      );
+      await h.rules.add(
+        target: 'reject',
+        ruleType: 'domain',
+        value: 'global.example.com',
+      );
+      // 预加载 singBox：若全局页仍回退到选中订阅，原始规则会立即可渲染
+      await itemCubit.ensureLoaded(profileId);
+    });
+    expect(itemCubit.state.entryOf(profileId)?.singBox, isNotNull);
+
+    await pumpPage(
+      tester,
+      initialProfileId: profileId, // 模拟该订阅为当前选中
+      subscriptionItemCubit: itemCubit,
+    );
+
+    expect(find.text('global.example.com'), findsOneWidget);
+    // 全局规则页只展示全局附加规则，不得展示选中订阅的默认/原始规则
+    expect(find.text('original.example.com'), findsNothing);
+  });
+
+  testWidgets('订阅规则页仍显示本订阅的原始规则', (tester) async {
+    final h = await bootstrapDb(tester);
+    final itemCubit = SubscriptionItemCubit();
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await h.profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+        ),
+        configJson: kConfigWithOriginalRule,
+      );
+      await itemCubit.ensureLoaded(profileId);
+    });
+    expect(itemCubit.state.entryOf(profileId)?.singBox, isNotNull);
+
+    await pumpPage(
+      tester,
+      profileId: profileId,
+      subscriptionItemCubit: itemCubit,
+    );
+
+    expect(find.text('original.example.com'), findsOneWidget);
   });
 }

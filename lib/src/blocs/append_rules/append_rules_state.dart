@@ -9,6 +9,7 @@ final class AppendRulesState extends Equatable {
   final List<int> selectedIds;
 
   /// 对照展示的订阅原始规则（带 outbound 的 route.rules）。
+  /// 仅订阅规则页有值；全局规则页恒为空列表。
   final List<Rule> originalRules;
 
   const AppendRulesState({
