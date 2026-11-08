@@ -77,7 +77,12 @@ class AppRouter {
               GoRoute(
                 path: appendRules,
                 builder: (BuildContext context, GoRouterState state) {
-                  return const AppendRulesPage();
+                  // 可选 profileId query 参数：无参/非法 = 全局规则页；
+                  // 订阅编辑页以 ?profileId=N 进入本订阅规则页
+                  final profileId = int.tryParse(
+                    state.uri.queryParameters['profileId'] ?? '',
+                  );
+                  return AppendRulesPage(profileId: profileId);
                 },
               ),
             ],

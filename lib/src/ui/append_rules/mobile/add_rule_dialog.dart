@@ -6,7 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AddRuleDialog extends StatefulWidget {
-  const AddRuleDialog({super.key});
+  const AddRuleDialog({super.key, this.profileId});
+
+  /// 数据域：null = 保存到全局层，否则保存到对应订阅层。
+  final int? profileId;
 
   @override
   State<AddRuleDialog> createState() => _AddRuleDialogState();
@@ -15,7 +18,7 @@ class AddRuleDialog extends StatefulWidget {
 class _AddRuleDialogState extends State<AddRuleDialog> {
   // 表单 Key 属于 widget 层，留在对话框；Cubit 只持数据态
   final _formKey = GlobalKey<FormState>();
-  late final AddRuleCubit _cubit = AddRuleCubit();
+  late final AddRuleCubit _cubit = AddRuleCubit(profileId: widget.profileId);
 
   @override
   void dispose() {
@@ -102,12 +105,13 @@ class _AddRuleDialogState extends State<AddRuleDialog> {
                 child: Text(S.of(context).cancel),
               ),
               TextButton(
-                onPressed: () {
+                onPressed: () async {
                   if (_formKey.currentState?.validate() == true) {
                     _formKey.currentState?.save();
-                    final appendRule = context.read<AddRuleCubit>().submit();
-                    if (appendRule != null) {
-                      Navigator.of(context).pop(appendRule);
+                    // submit 落库为异步；await 后须复检 context 仍挂载
+                    final entry = await context.read<AddRuleCubit>().submit();
+                    if (entry != null && context.mounted) {
+                      Navigator.of(context).pop(entry);
                     }
                   }
                 },
