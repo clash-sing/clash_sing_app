@@ -6,7 +6,6 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -40,7 +39,6 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
-    AppendRuleStorage.mockInit();
     tmpDir = await Directory.systemTemp.createTemp('add_subscription_test');
     mockPathProviderChannel(tmpDir.path);
 

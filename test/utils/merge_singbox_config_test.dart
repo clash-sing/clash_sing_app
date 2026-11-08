@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io' show Directory;
 
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -83,11 +82,9 @@ void main() {
 
     setUp(() async {
       // merge 全链路依赖：MMKV 系存储换 Memory、path_provider 通道指到临时目录
-      //（AppendRuleStorage 为旧链路遗留,mock 保其惰性,merge 已不再读它）
       SettingsStorage.mockInit();
       CsSettingsStorage.mockInit();
       CoreStorage.mockInit();
-      AppendRuleStorage.mockInit();
       tmpDir = await Directory.systemTemp.createTemp('merge_singbox_config_test');
       mockPathProviderChannel(tmpDir.path);
 
