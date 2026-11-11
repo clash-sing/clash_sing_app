@@ -40,6 +40,10 @@ ProfileEntry _selected() => ProfileEntry(
     );
 
 void main() {
+  // 初始化测试绑定：SnackBarUtil 的全局 key 访问依赖 WidgetsBinding，
+  // 未初始化时会在到期路径抛出 "Binding has not yet been initialized"
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('未到期不调用更新', () async {
     final fake = FakeUpdater(due: false);
     await ensureSubscriptionFresh(updater: fake, selectedProfile: _selected);
