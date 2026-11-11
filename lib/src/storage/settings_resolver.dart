@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -23,6 +25,12 @@ String resolveTestUrl(ProfileEntry p) =>
 bool resolveAllowInsecure(ProfileEntry p) =>
     p.allowInsecure ?? SettingsStorage().allowInsecureConnections;
 
+/// 证书策略窗口的串行链：`allowBadCertificates` 是客户端级共享状态，
+/// 同一时刻只能有一个「写入→下载→恢复」窗口在途。调用方可能并发发起
+/// （如「全部更新」对每个订阅不 await 地调 sync），由本链串行化，
+/// 后发起者必须等前一个窗口结束后才写入自己的策略。
+Future<void> _policyChain = Future<void>.value();
+
 /// 在按订阅 resolve 的下载策略内执行一次下载,返回其结果。
 ///
 /// 进入时把证书校验开关写为该订阅的有效值([profile] 为 null 的新订阅
@@ -32,19 +40,25 @@ bool resolveAllowInsecure(ProfileEntry p) =>
 /// UA 不是客户端级状态(逐请求传参、天然单请求),调用方直接用
 /// [resolveUserAgent](新订阅路径用全局值)取值传入 download。
 ///
-/// [ProfileService.fetchAndParse] 等调用为 await 串行、单 isolate 无并发
-/// 窗口,「写入→恢复」的窗口内不会被其他下载交错。
+/// 策略窗口经 [_policyChain] 串行化,即使调用方并发发起下载
+/// (如 `SubsCubit.syncAll` 不 await 地批量同步),各订阅的证书策略
+/// 也不会互相覆盖。
 Future<T> withDownloadPolicy<T>({
   ProfileEntry? profile,
   required Future<T> Function() download,
 }) async {
-  DioClient().allowBadCertificates = profile == null
-      ? SettingsStorage().allowInsecureConnections
-      : resolveAllowInsecure(profile);
+  final previous = _policyChain;
+  final releaser = Completer<void>();
+  _policyChain = releaser.future;
+  await previous;
   try {
+    DioClient().allowBadCertificates = profile == null
+        ? SettingsStorage().allowInsecureConnections
+        : resolveAllowInsecure(profile);
     return await download();
   } finally {
     DioClient().allowBadCertificates =
         SettingsStorage().allowInsecureConnections;
+    releaser.complete();
   }
 }
