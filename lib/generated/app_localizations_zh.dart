@@ -52,6 +52,9 @@ class SZh extends S {
   String get disabled => '已禁用';
 
   @override
+  String get subscriptionUpdating => '正在更新订阅…';
+
+  @override
   String get scanQRCode => '扫描二维码';
 
   @override
@@ -597,6 +600,9 @@ class SZhHant extends SZh {
 
   @override
   String get disabled => '已停用';
+
+  @override
+  String get subscriptionUpdating => '正在更新訂閱…';
 
   @override
   String get scanQRCode => '掃描二維碼';

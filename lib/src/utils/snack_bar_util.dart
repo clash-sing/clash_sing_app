@@ -61,4 +61,9 @@ class SnackBarUtil {
       scaffoldMessengerKey.currentState?.showSnackBar(snackBar);
     }
   }
+
+  /// 收起当前 SnackBar（连接前订阅更新提示完成后使用）。
+  static void hideCurrent() {
+    scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+  }
 }
