@@ -558,4 +558,8 @@ class SEn extends S {
 
   @override
   String get globalSettingsDefaultTestUrl => 'Default Test URL';
+
+  @override
+  String get vpnRuleSetDownloadFailed =>
+      'First connection needs to download routing rules. Download failed; check your network and try again.';
 }

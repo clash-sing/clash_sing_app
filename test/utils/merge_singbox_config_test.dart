@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, File;
 
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import '../helpers/fake_path_provider.dart';
 
@@ -39,6 +40,30 @@ const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"type":"block","tag":"reject"}],'
     '"route":{"rules":[{"action":"sniff"},'
     '{"domain":["preexisting.example"],"outbound":"direct"}]}}';
+
+/// 带两个 remote 规则集的配置：验证 merge 时给官方规则集注入本地兜底路径。
+const kMergeConfigWithRuleSetsJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],'
+    '"route":{"rules":[],"rule_set":['
+    '{"tag":"geoip-cn","type":"remote","format":"binary",'
+    '"url":"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs"},'
+    '{"tag":"geosite-cn","type":"remote","format":"binary",'
+    '"url":"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs"}'
+    ']}}';
+
+/// 在规则集 fixture 基础上可选地给 geoip-cn 预置 initial_path。
+String _configWithRuleSets({String? geoipInitialPath}) {
+  final config =
+      jsonDecode(kMergeConfigWithRuleSetsJson) as Map<String, dynamic>;
+  if (geoipInitialPath != null) {
+    final ruleSets =
+        ((config['route'] as Map<String, dynamic>)['rule_set'] as List<dynamic>);
+    (ruleSets.first as Map<String, dynamic>)['initial_path'] = geoipInitialPath;
+  }
+  return jsonEncode(config);
+}
 
 ProfileEntry _entryOf(String name) => ProfileEntry(
       id: 0,
@@ -239,6 +264,57 @@ void main() {
       final file = await CoreStorage().getUsingConfig();
       expect(await file.exists(), isTrue);
       expect(CoreStorage.storage.getString('using_config'), file.parent.path);
+    });
+
+    /// 在测试存储根下预置内置规则集文件（merge 注入要求文件存在）。
+    Future<Directory> createRuleSetFiles() async {
+      final dir = Directory(p.join(tmpDir.path, 'rule-sets'));
+      await dir.create(recursive: true);
+      for (final name in RuleSetAssets.fileNames) {
+        await File(p.join(dir.path, name)).writeAsBytes([1]);
+      }
+      return dir;
+    }
+
+    test('官方远端规则集缺少 initial_path 时注入内置绝对路径', () async {
+      final ruleSetDir = await createRuleSetFiles();
+      await profileRepo.addProfile(
+        entry: _entryOf('规则集订阅'),
+        configJson: kMergeConfigWithRuleSetsJson,
+      );
+
+      final merged = await mergeAndRead();
+      final ruleSets =
+          ((merged['route'] as Map<String, dynamic>)['rule_set'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+
+      for (final tag in RuleSetAssets.fileNames) {
+        final ruleSet = ruleSets.firstWhere(
+          (e) => e['tag'] == tag.replaceAll('.srs', ''),
+        );
+        expect(
+          ruleSet['initial_path'],
+          p.join(ruleSetDir.path, tag),
+          reason: '$tag 应注入本地兜底路径',
+        );
+      }
+    });
+
+    test('已有且文件有效的 initial_path 不被 merge 覆盖', () async {
+      await createRuleSetFiles();
+      final custom = File(p.join(tmpDir.path, 'custom.srs'));
+      await custom.writeAsBytes([9]);
+      await profileRepo.addProfile(
+        entry: _entryOf('自定义兜底订阅'),
+        configJson: _configWithRuleSets(geoipInitialPath: custom.path),
+      );
+
+      final merged = await mergeAndRead();
+      final ruleSets =
+          ((merged['route'] as Map<String, dynamic>)['rule_set'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+
+      expect(ruleSets.first['initial_path'], custom.path);
     });
   });
 }

@@ -26,6 +26,7 @@ import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,19 @@ void main() async {
   // (lazy 单例:此处首次访问才构造,必在迁移完成之后)
   await sl<ProfileRepository>().ready;
   await sl<AppendRuleRepository>().ready;
+
+  // 启动时刷新生效配置：升级前生成的档案没有规则集本地兜底路径，
+  // 首次连接仍可能卡在远程下载；merge 会幂等补上 initial_path
+  // （clash_sing_app#27）。失败不阻断启动，继续使用已落盘配置。
+  try {
+    await MergeSingboxConfig.merge();
+  } catch (error, stackTrace) {
+    AppLogger.e(
+      '启动时刷新生效配置失败，本次以已落盘配置继续',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 
   runApp(
     MultiBlocProvider(

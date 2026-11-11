@@ -8,6 +8,11 @@ import 'package:material_ui/material_ui.dart';
 class SnackBarUtil {
   static const Duration defaultDuration = Duration(seconds: 4);
 
+  /// 当前 ScaffoldMessenger 的 context（位于 MaterialApp 之下，可读 Theme /
+  /// Localizations）；未挂载时为 null。
+  static BuildContext? get messengerContext =>
+      scaffoldMessengerKey.currentContext;
+
   static void show(
     String message, {
     BuildContext? context,

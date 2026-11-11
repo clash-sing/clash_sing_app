@@ -1,6 +1,8 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -18,8 +20,16 @@ class VpnErrorListener extends StatelessWidget {
       listenWhen: (previous, current) =>
           previous.error != current.error && current.error != null,
       listener: (context, state) {
-        AppLogger.e('Vpn Error: ${state.error}', error: state.error);
-        SnackBarUtil.showError('${state.error}');
+        final String raw = '${state.error}';
+        AppLogger.e('Vpn Error: $raw', error: state.error);
+        // 规则集首连下载失败翻译为可读提示；其余错误保持原文。
+        // 本地化 context 取自 MaterialApp 之下的 scaffoldMessengerKey。
+        final BuildContext? localizationsContext = SnackBarUtil.messengerContext;
+        final String message = localizationsContext != null &&
+                VpnErrorText.isRuleSetDownloadError(raw)
+            ? S.of(localizationsContext).vpnRuleSetDownloadFailed
+            : raw;
+        SnackBarUtil.showError(message);
       },
       child: child,
     );

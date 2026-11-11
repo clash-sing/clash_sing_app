@@ -1153,6 +1153,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'默认测试 URL'**
   String get globalSettingsDefaultTestUrl;
+
+  /// No description provided for @vpnRuleSetDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次连接需要下载分流规则，下载失败，请检查网络后重试'**
+  String get vpnRuleSetDownloadFailed;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

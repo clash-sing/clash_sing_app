@@ -547,6 +547,9 @@ class SZh extends S {
 
   @override
   String get globalSettingsDefaultTestUrl => '默认测试 URL';
+
+  @override
+  String get vpnRuleSetDownloadFailed => '首次连接需要下载分流规则，下载失败，请检查网络后重试';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1091,4 +1094,7 @@ class SZhHant extends SZh {
 
   @override
   String get globalSettingsDefaultTestUrl => '預設測試 URL';
+
+  @override
+  String get vpnRuleSetDownloadFailed => '首次連線需要下載分流規則，下載失敗，請檢查網路後重試';
 }
