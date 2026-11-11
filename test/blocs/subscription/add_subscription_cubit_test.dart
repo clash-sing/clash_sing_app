@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -322,6 +323,50 @@ void main() {
     expect(row.url, newFile.uri.toString());
     // 以新 url 抓取：可计节点数来自 new.json（1），old.json 为 0
     expect(row.outboundsCount, 1);
+  });
+
+  test('updateProfile 以仓库最新行为基底：页面旧快照不回滚后台更新的用量/时间戳', () async {
+    // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 页面 initState 读到的旧快照（此时 lastUpdated/用量均未写入）
+    final staleRow = repo.getProfile(aId)!;
+    // 编辑期间后台自动更新完成了落库
+    final backgroundLastUpdated =
+        DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    await repo.updateProfile(
+      staleRow.copyWith(
+        lastUpdated: Value(backgroundLastUpdated),
+        uploadBytes: const Value(111),
+        downloadBytes: const Value(222),
+        totalBytes: const Value(333),
+      ),
+    );
+
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30);
+    final result = await cubit.updateProfile(staleRow);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    // 表单编辑字段生效
+    expect(row.name, '新名');
+    expect(row.url, 'https://new.example.com/sub');
+    expect(row.autoUpdateInterval, 30);
+    // 后台更新的字段不被旧快照回滚
+    expect(row.lastUpdated, backgroundLastUpdated);
+    expect(row.uploadBytes, 111);
+    expect(row.downloadBytes, 222);
+    expect(row.totalBytes, 333);
   });
 }
 

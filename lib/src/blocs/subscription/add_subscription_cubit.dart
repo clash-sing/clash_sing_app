@@ -184,10 +184,16 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   /// 编辑保存：更新 name/url/autoUpdateInterval 与个性化三字段
   /// （个性化传 null 即写 NULL 清除定制，回退全局）。
   ///
+  /// 页面持有的 [profile] 是 initState 时的快照：后台自动更新可能已在此期间
+  /// 写入 lastUpdated/用量等字段。这里先重读仓库最新行作为基底，仅覆盖表单
+  /// 编辑字段，避免用旧快照整行回写把后台更新静默回滚。
+  ///
   /// 行更新经仓库异步落库，完成后才返回（页面据此关页/提示）。
   Future<SaveResult> updateProfile(ProfileEntry profile) async {
-    await sl<ProfileRepository>().updateProfile(
-      profile.copyWith(
+    final repository = sl<ProfileRepository>();
+    final latest = repository.getProfile(profile.id) ?? profile;
+    await repository.updateProfile(
+      latest.copyWith(
         name: state.name,
         url: state.link,
         autoUpdateInterval: Value(state.interval),
@@ -198,7 +204,9 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     );
     sl<SubsCubit>().reload();
     if (sl<ProfileCubit>().state.profileId == profile.id) {
-      sl<SubscriptionItemCubit>().sync(profile.id);
+      // rerunIfInFlight：在途同步抓的是旧 URL，其结果会被丢弃；必须等它
+      // 结束后以刚落库的新值再抓一次，编辑后的 URL 才会真正生效。
+      sl<SubscriptionItemCubit>().sync(profile.id, rerunIfInFlight: true);
     }
     return SaveResult(isSuccess: true);
   }
