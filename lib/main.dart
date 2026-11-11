@@ -14,6 +14,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
@@ -132,6 +133,9 @@ void main() async {
       child: const MyApp(),
     ),
   );
+
+  // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
+  sl<SubscriptionAutoUpdater>().start();
 }
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整

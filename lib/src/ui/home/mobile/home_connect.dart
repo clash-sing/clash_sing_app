@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
 import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
+import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +64,9 @@ class HomeConnect extends StatelessWidget {
                       // 引导 UAC 重新启动，成败都放行继续连接
                       // （详见 service_running_gate.dart）
                       await ensureServiceRunning();
+                      if (!context.mounted) return;
+                      // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
+                      await ensureSubscriptionFresh();
                       if (!context.mounted) return;
                       context.read<VpnBloc>().add(const VpnStartRequested());
                     },
