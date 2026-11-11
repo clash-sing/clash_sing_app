@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -54,6 +55,8 @@ void main() {
   });
 
   tearDown(() async {
+    // DioClient 是跨测试存活的单例,复位其证书开关,避免用例间互相污染
+    DioClient().allowBadCertificates = false;
     sl.reset();
     await db.close();
     try {
@@ -191,6 +194,77 @@ void main() {
       SettingsStorage().userAgent = 'global-ua';
       expect(resolveUserAgent(_entryOf('G')), 'global-ua');
       expect(resolveUserAgent(_entryOf('H', userAgent: 'sub-ua')), 'sub-ua');
+    });
+
+    test('并发窗口串行化：后发起的订阅不覆盖在途下载的宽松策略', () async {
+      // 复现「全部更新」(syncAll 不 await 地并发发起 sync) 的覆盖问题：
+      // A 定制 allowInsecure=true，B 定制 false；A 的下载挂起期间 B 发起。
+      // 串行化前 B 会立即把共享开关改成 false，A 后续握手读到错误策略。
+      final aEntered = Completer<void>();
+      final releaseA = Completer<void>();
+      final events = <String>[];
+
+      final futureA = withDownloadPolicy(
+        profile: _entryOf('A', allowInsecure: true),
+        download: () async {
+          events.add('A:in:${DioClient().allowBadCertificates}');
+          aEntered.complete();
+          await releaseA.future; // 模拟网络请求在途
+        },
+      );
+      await aEntered.future;
+
+      final futureB = withDownloadPolicy(
+        profile: _entryOf('B', allowInsecure: false),
+        download: () async {
+          events.add('B:in:${DioClient().allowBadCertificates}');
+        },
+      );
+      await pumpEventQueue();
+      // B 必须等 A 的窗口结束才进入；期间共享开关保持 A 的策略
+      expect(events, ['A:in:true']);
+      expect(DioClient().allowBadCertificates, isTrue);
+
+      releaseA.complete();
+      await futureA;
+      await futureB;
+      expect(events, ['A:in:true', 'B:in:false']);
+      expect(DioClient().allowBadCertificates, isFalse); // 恢复全局
+    });
+
+    test('并发窗口串行化：全局放宽时后发起的严格订阅不提前收紧在途开关', () async {
+      // 反向覆盖：全局 allowInsecure=true，A 未定制(跟随全局放宽)下载在途，
+      // B 定制 false 发起——B 不得在 A 握手前把开关改成 false。
+      SettingsStorage().allowInsecureConnections = true;
+      final aEntered = Completer<void>();
+      final releaseA = Completer<void>();
+      final events = <String>[];
+
+      final futureA = withDownloadPolicy(
+        profile: _entryOf('A'), // 未定制，跟随全局 true
+        download: () async {
+          events.add('A:in:${DioClient().allowBadCertificates}');
+          aEntered.complete();
+          await releaseA.future;
+        },
+      );
+      await aEntered.future;
+
+      final futureB = withDownloadPolicy(
+        profile: _entryOf('B', allowInsecure: false),
+        download: () async {
+          events.add('B:in:${DioClient().allowBadCertificates}');
+        },
+      );
+      await pumpEventQueue();
+      expect(events, ['A:in:true']);
+      expect(DioClient().allowBadCertificates, isTrue);
+
+      releaseA.complete();
+      await futureA;
+      await futureB;
+      expect(events, ['A:in:true', 'B:in:false']);
+      expect(DioClient().allowBadCertificates, isTrue); // 恢复全局
     });
   });
 
