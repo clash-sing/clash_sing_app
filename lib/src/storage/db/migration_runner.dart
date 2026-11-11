@@ -4,10 +4,12 @@ import '../settings_storage.dart';
 import 'app_database.dart';
 import 'legacy_migrator.dart';
 
-/// 本特性(v1 迁移)首发的 build 号:当前 pubspec 为 2.1.0+82,首发预计 83。
+/// 本特性(v1 迁移)首发的 build 号:2.2.0+83。
 ///
-/// 发布前若 pubspec build number 变化须同步此常量(可加 check_release_ready.sh
-/// 校验),否则门槛判断会把首发版本误判为"已迁移过"或"从未迁移"。
+/// 发布后必须冻结,不要随新构建号修改:调大它会让已迁移用户重跑 v1
+/// (旧 MMKV 数据迁移后未删除,会用升级时的快照覆盖 SQLite 中的现有数据),
+/// 调小则可能让首发版本误判为"已迁移过"。新增迁移步骤请用新的常量;
+/// check_release_ready.sh 会比对最近 tag 中的已发布值。
 const int kV1MigrationBuild = 83;
 
 /// 一次结构迁移步骤:[sinceBuild] 起生效的版本执行 [run]。
