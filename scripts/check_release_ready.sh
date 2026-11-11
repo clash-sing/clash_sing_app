@@ -7,8 +7,10 @@
 # 2. build number（pubspec 的 +N）未递增——迁移步骤门槛 last_run_version
 #    存的是整数 build number，依赖每次发版严格递增；漏升 +N 会让老用户
 #    的迁移判定出错。
-# 3. kV1MigrationBuild（迁移门槛常量）与本次构建号不一致——常量随迁移
-#    首发版本冻结，发布前必须同步。
+# 3. kV1MigrationBuild（迁移门槛常量）大于本次构建号，或已随 tag 发布后
+#    又被修改——常量是迁移首发版本号，发布后必须冻结。改大它会让已迁移
+#    用户重跑 v1，用旧 MMKV 快照覆盖 SQLite 中的现有数据（旧数据迁移后
+#    不会删除）。新增迁移步骤请用新的常量，不要修改本值。
 #
 # 用法：在 clash_sing_app 仓库根执行 ./scripts/check_release_ready.sh
 set -euo pipefail
@@ -56,19 +58,47 @@ else
   echo "⚠ 未找到 v* tag，跳过构建号递增校验（非 git 环境或首次发版）。"
 fi
 
-# 2) kV1MigrationBuild 与本次构建号一致（常量随迁移首发版本冻结）
+# 2) kV1MigrationBuild：迁移首发版本号，发布后冻结
+#    注意不是「每次发版都等于构建号」——那样下一版会强制修改常量，而已
+#    发布的常量一旦改大，已迁移用户会重跑 v1（旧 MMKV 数据仍在，会用升级
+#    时的快照覆盖 SQLite 中的现有数据）。
 MIGRATION_BUILD=$(
   grep -m1 'const int kV1MigrationBuild' lib/src/storage/db/migration_runner.dart \
     | sed -n 's/.*=[[:space:]]*\([0-9]\{1,\}\).*/\1/p'
 )
+PREV_MIGRATION_BUILD=""
 if [[ -z "${MIGRATION_BUILD}" ]]; then
   echo "⚠ 未找到 kV1MigrationBuild 常量，跳过一致性校验。"
-elif [[ "${MIGRATION_BUILD}" != "${CURRENT_BUILD}" ]]; then
-  echo "✗ kV1MigrationBuild（${MIGRATION_BUILD}）≠ pubspec 构建号（${CURRENT_BUILD}）"
-  echo "  发布前须同步 lib/src/storage/db/migration_runner.dart 的门槛常量"
-  exit 1
 else
-  echo "✓ kV1MigrationBuild 与构建号一致（${CURRENT_BUILD}）。"
+  # 2a) 常量不得大于本次构建号：指向未来会让首发版本被误判为「已迁移过」
+  if (( 10#${MIGRATION_BUILD} > 10#${CURRENT_BUILD} )); then
+    echo "✗ kV1MigrationBuild（${MIGRATION_BUILD}）> pubspec 构建号（${CURRENT_BUILD}）"
+    echo "  门槛常量指向未来版本，首发版本会被误判为已迁移，迁移不会执行。"
+    exit 1
+  fi
+
+  # 2b) 已随 tag 发布过的常量必须冻结：与最近 tag 中的值比对，改大它会让
+  #     已迁移用户重跑 v1 并覆盖 SQLite 现有数据
+  if [[ -n "${LATEST_TAG}" ]]; then
+    PREV_MIGRATION_BUILD=$(
+      git show "${LATEST_TAG}:lib/src/storage/db/migration_runner.dart" 2>/dev/null \
+        | grep -m1 'const int kV1MigrationBuild' \
+        | sed -n 's/.*=[[:space:]]*\([0-9]\{1,\}\).*/\1/p' || true
+    )
+    if [[ -n "${PREV_MIGRATION_BUILD}" && "${MIGRATION_BUILD}" != "${PREV_MIGRATION_BUILD}" ]]; then
+      echo "✗ 迁移门槛常量已被修改：当前 ${MIGRATION_BUILD}，最近 tag ${LATEST_TAG} 为 ${PREV_MIGRATION_BUILD}"
+      echo "  已发布的门槛常量必须冻结；新的迁移步骤用新的常量，不要改本值。"
+      exit 1
+    fi
+  fi
+
+  if [[ "${MIGRATION_BUILD}" == "${CURRENT_BUILD}" ]]; then
+    echo "✓ kV1MigrationBuild 与构建号一致（${CURRENT_BUILD}，本版为首发迁移版本）。"
+  elif [[ -n "${PREV_MIGRATION_BUILD}" ]]; then
+    echo "✓ kV1MigrationBuild（${MIGRATION_BUILD}）已随 ${LATEST_TAG} 发布并冻结（当前构建号 ${CURRENT_BUILD}）。"
+  else
+    echo "✓ kV1MigrationBuild（${MIGRATION_BUILD}）≤ 构建号（${CURRENT_BUILD}），常量未指向未来版本。"
+  fi
 fi
 
 echo "检查全部通过。"
