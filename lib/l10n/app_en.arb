@@ -242,5 +242,7 @@
   "globalSettingsDefaultUserAgent": "Default User-Agent",
   "@globalSettingsDefaultUserAgent": {},
   "globalSettingsDefaultTestUrl": "Default Test URL",
-  "@globalSettingsDefaultTestUrl": {}
+  "@globalSettingsDefaultTestUrl": {},
+  "vpnRuleSetDownloadFailed": "First connection needs to download routing rules. Download failed; check your network and try again.",
+  "@vpnRuleSetDownloadFailed": {}
 }

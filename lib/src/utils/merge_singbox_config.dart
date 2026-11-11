@@ -28,10 +28,28 @@ class MergeSingboxConfig {
         await _mergeGlobalSettings(singBox, entry);
         await _mergeExperimental(singBox);
         await _mergeInbounds(singBox);
+        await _mergeRuleSetFallback(singBox);
 
         // 写入到配置文件
         await _writeUsingConfig(singBox, entry);
       }
+    }
+  }
+
+  /// 给配置中的官方远端规则集补本地 `initial_path`（clash_sing_app#27）。
+  ///
+  /// 新导入的订阅已在插件 `provide()` 阶段写过；这里兜底覆盖两类存量配置：
+  /// 升级前生成、没有该字段的档案，以及绕过模板的原生 sing-box JSON 订阅。
+  /// 注入失败只记日志，不影响配置写出。
+  static Future<void> _mergeRuleSetFallback(SingBox singBox) async {
+    try {
+      await RuleSetAssets.applyInitialPaths(singBox);
+    } catch (error) {
+      AppLogger.w(
+        '注入规则集本地兜底路径失败(忽略)',
+        tag: 'MergeSingboxConfig',
+        error: error,
+      );
     }
   }
 

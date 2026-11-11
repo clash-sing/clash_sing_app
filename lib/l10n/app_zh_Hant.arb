@@ -242,5 +242,7 @@
   "globalSettingsDefaultUserAgent": "預設 User-Agent",
   "@globalSettingsDefaultUserAgent": {},
   "globalSettingsDefaultTestUrl": "預設測試 URL",
-  "@globalSettingsDefaultTestUrl": {}
+  "@globalSettingsDefaultTestUrl": {},
+  "vpnRuleSetDownloadFailed": "首次連線需要下載分流規則，下載失敗，請檢查網路後重試",
+  "@vpnRuleSetDownloadFailed": {}
 }

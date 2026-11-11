@@ -250,5 +250,7 @@
   "globalSettingsDefaultUserAgent": "默认 User-Agent",
   "@globalSettingsDefaultUserAgent": {},
   "globalSettingsDefaultTestUrl": "默认测试 URL",
-  "@globalSettingsDefaultTestUrl": {}
+  "@globalSettingsDefaultTestUrl": {},
+  "vpnRuleSetDownloadFailed": "首次连接需要下载分流规则，下载失败，请检查网络后重试",
+  "@vpnRuleSetDownloadFailed": {}
 }

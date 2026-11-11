@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
@@ -9,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_flutter_sing_box.dart';
 
 /// VpnErrorListener 的监听语义：
-/// 1. 异常停止且 errMessage 非空 → 弹原始错误文案；
+/// 1. 异常停止且 errMessage 非空 → 弹原始错误文案（规则集下载失败翻译为本地化提示）；
 /// 2. 正常停止（errMessage 为 null）→ 不弹；
 /// 3. 监听器挂载前已存在的错误 → 不补弹（BlocListener 不重放当前状态）。
 void main() {
@@ -39,6 +40,12 @@ void main() {
           child: MaterialApp(
             // 与生产一致：SnackBarUtil 通过全局 key 找 ScaffoldMessenger
             scaffoldMessengerKey: scaffoldMessengerKey,
+            localizationsDelegates: [
+              S.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: S.supportedLocales,
+            locale: const Locale('zh'),
             home: const Scaffold(body: SizedBox()),
           ),
         ),
@@ -63,6 +70,29 @@ void main() {
 
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text('内核启动失败'), findsOneWidget);
+  });
+
+  testWidgets('规则集下载失败弹出本地化提示（state 保留原文）', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+
+    fake.proxyStateController.add(const ProxyStarted());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+
+    const raw =
+        'start or reload service: start router: (initialize rule-set[1]: '
+        'initial rule-set: geoip-cn: Get '
+        '"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs": '
+        '(dial wlan0 (16): dial tcp: connection refused)';
+    fake.proxyStateController.add(const ProxyStopped(errMessage: raw));
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('首次连接需要下载分流规则，下载失败，请检查网络后重试'), findsOneWidget);
+    expect(find.textContaining('initial rule-set'), findsNothing);
+    expect(bloc.state.error, raw);
   });
 
   testWidgets('正常停止不弹出提示', (tester) async {
