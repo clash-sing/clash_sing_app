@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -23,6 +24,11 @@ void initDependencies() {
   // 插件门面：所有调用最终委托给 FlutterSingBoxPlatform.instance，
   // 注册为单例便于 VpnBloc / Service 统一注入。
   sl.registerLazySingleton<FlutterSingBox>(() => FlutterSingBox());
+
+  // 订阅自动更新调度器：周期轮询 + 生命周期补齐（实现见 subscription_auto_updater.dart）
+  sl.registerLazySingleton<SubscriptionAutoUpdater>(
+    () => SubscriptionAutoUpdater(),
+  );
 
   // SQLite 全局数据库单例:订阅/追加规则/选中态三表,访问即连接与建表。
   sl.registerLazySingleton<AppDatabase>(() => AppDatabase.instance);

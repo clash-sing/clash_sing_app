@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
@@ -103,6 +104,9 @@ class _PowerButtonState extends State<_PowerButton> {
       case ProxyStopped():
         // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
         await notificationPermissionChecker(context);
+        if (!mounted) return;
+        // 与手机端一致：连接前检查订阅是否过期，超时/失败都放行
+        await ensureSubscriptionFresh();
         if (!mounted) return;
         context.read<VpnBloc>().add(const VpnStartRequested());
       case ProxyStarted():
