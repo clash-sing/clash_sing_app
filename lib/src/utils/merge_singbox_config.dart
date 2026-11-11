@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -86,21 +87,22 @@ class MergeSingboxConfig {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
+      final Object value = _typedRuleValue(entry);
       Map<String, dynamic>? ruleMap;
       if (entry.target == 'direct') {
         ruleMap = {
           'outbound': OutboundType.direct,
-          entry.ruleType: [entry.value],
+          entry.ruleType: [value],
         };
       } else if (entry.target == 'reject') {
         ruleMap = {
           'action': RuleAction.reject,
-          entry.ruleType: [entry.value],
+          entry.ruleType: [value],
         };
       } else if (entry.target == 'match') {
         ruleMap = {
           'action': RuleAction.route,
-          entry.ruleType: [entry.value],
+          entry.ruleType: [value],
           'outbound': singBox.route.final_ ?? _firstGroupTag(singBox),
         };
       }
@@ -114,6 +116,20 @@ class MergeSingboxConfig {
       (rule) => rule.action == RuleAction.sniff,
     );
     rules.insertAll(sniffIndex >= 0 ? sniffIndex + 1 : 0, mergedRules);
+  }
+
+  /// 按 [RuleRegistry] 的输入类型把规则值还原成 sing-box 要求的 JSON 类型。
+  ///
+  /// `append_rules.value` 是 TEXT 列:界面添加(int)与 LegacyMigrator 迁移
+  /// (旧 JSON 数字 → toString)都落成字符串,而 sing-box 的 `port` /
+  /// `source_port` 只接受数字,原样写数组会让整份配置被拒收(issue #24)。
+  /// 非数字型规则原样返回;数字无法解析时也保留原字符串,让内核报错而不是
+  /// 在合并阶段抛异常。
+  static Object _typedRuleValue(AppendRuleEntry entry) {
+    if (RuleRegistry.rules[entry.ruleType]?.type == RuleInputType.number) {
+      return int.tryParse(entry.value) ?? entry.value;
+    }
+    return entry.value;
   }
 
   /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。

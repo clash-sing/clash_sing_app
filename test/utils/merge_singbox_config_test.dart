@@ -200,6 +200,46 @@ void main() {
       expect(original['domain'], ['preexisting.example']);
     });
 
+    test('数字型规则(port/source_port)落库为文本后合并仍写为数字', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('订阅D'),
+        configJson: kMergeConfigJson,
+      );
+      // 界面添加(传 int)与 LegacyMigrator(把旧 JSON 的 8080 toString)在 DB 里
+      // 落成同一个状态:value 列是文本。sing-box 的 port/source_port 只接受
+      // 数字,直接写 ["8080"] 会让整份配置被拒收(issue #24)。
+      final portEntry = await ruleRepo.add(
+        profileId: id,
+        target: 'direct',
+        ruleType: 'port',
+        value: 8080,
+      );
+      final sourcePortEntry = await ruleRepo.add(
+        profileId: null,
+        target: 'reject',
+        ruleType: 'source_port',
+        value: 12345,
+      );
+      // 前置:确认落库的确实是字符串(bug 的输入形态),避免测试空转
+      expect(portEntry.value, isA<String>());
+      expect(sourcePortEntry.value, isA<String>());
+
+      final merged = await mergeAndRead();
+      final rules =
+          (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+
+      final portRule = rules[0] as Map<String, dynamic>;
+      expect(portRule['port'], [8080]);
+      expect((portRule['port'] as List<dynamic>).single, isA<int>());
+
+      final sourcePortRule = rules[1] as Map<String, dynamic>;
+      expect(sourcePortRule['source_port'], [12345]);
+      expect(
+        (sourcePortRule['source_port'] as List<dynamic>).single,
+        isA<int>(),
+      );
+    });
+
     test('带 sniff 的配置:自定义规则插到嗅探动作之后', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('订阅C'),
