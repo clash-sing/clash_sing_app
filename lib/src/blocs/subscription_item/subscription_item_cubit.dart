@@ -12,15 +12,40 @@ import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 part 'subscription_item_state.dart';
 
+/// 订阅抓取函数：下载并解析一份订阅（可注入，单测据此确定性控制竞态窗口）。
+typedef ProfileFetcher =
+    Future<SubscriptionFetchResult> Function(ProfileEntry profile);
+
 /// 订阅条目中枢：按 profileId 缓存 ProfileEntry + SingBox，替代原 family provider
 /// `subscriptionItemVMProvider(profileId)`。跨页共享同一缓存。
 class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
-  SubscriptionItemCubit() : super(const SubscriptionItemsState());
+  SubscriptionItemCubit({ProfileFetcher? fetcher})
+    : _fetcher = fetcher ?? _defaultFetcher,
+      super(const SubscriptionItemsState());
+
+  /// 实际抓取入口；默认实现与直接调用 [ProfileService.fetchAndParse] 等价。
+  final ProfileFetcher _fetcher;
+
+  /// 默认抓取：下载策略按订阅 resolve 且单请求收敛——证书校验开关仅在该次
+  /// 抓取期间为该订阅的有效值，结束后（无论成败）恢复全局默认。
+  static Future<SubscriptionFetchResult> _defaultFetcher(
+    ProfileEntry profile,
+  ) {
+    return withDownloadPolicy(
+      profile: profile,
+      download: () => ProfileService().fetchAndParse(
+        link: Uri.parse(profile.url),
+        name: profile.name,
+        userAgent: resolveUserAgent(profile),
+      ),
+    );
+  }
 
   final Set<int> _loading = {};
 
@@ -91,9 +116,24 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   ///
   /// 成功返回 true；profile 不存在 / 加载失败 / 抓取或落库失败返回 false。
   /// [silent] 为真时失败不弹 SnackBar（自动更新等无界面场景），仅记日志。
-  Future<bool> sync(int profileId, {bool silent = false}) {
+  ///
+  /// [rerunIfInFlight] 为真且在途同步存在时，本调用先等在途同步结束，
+  /// 再发起一次全新同步（返回新的 future）。编辑保存路径必须用它：在途
+  /// 抓取用的是旧 URL，其结果会在 `_sync` 内因 URL 变更被丢弃，不重跑
+  /// 就永远抓不到新 URL。为假时保持原行为——并发调用复用同一在途 future。
+  Future<bool> sync(
+    int profileId, {
+    bool silent = false,
+    bool rerunIfInFlight = false,
+  }) {
     final existing = _syncing[profileId];
-    if (existing != null) return existing;
+    if (existing != null) {
+      if (!rerunIfInFlight) return existing;
+      // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
+      return existing
+          .catchError((Object _) => false)
+          .then((_) => sync(profileId, silent: silent));
+    }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例
     final future = _sync(profileId, silent: silent).whenComplete(() {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
@@ -110,39 +150,57 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     SubscriptionItemEntry? entry;
     try {
       await ensureLoaded(profileId);
-      // 取仓库新鲜行（而非缓存条目）：编辑保存会立即触发本方法，
-      // url/name 必须用已落库的新值——用缓存旧条目会以旧 url 重抓、
-      // 以旧值为 copyWith 基底整行回写，把刚保存的编辑静默回滚。
-      final freshProfile = sl<ProfileRepository>().getProfile(profileId);
-      profile = freshProfile;
+      final repository = sl<ProfileRepository>();
+      // 抓取前快照（而非缓存条目）：编辑保存会立即触发本方法，
+      // url/name 必须用已落库的新值。该快照只用于发起抓取与竞态比对，
+      // 落库基底必须用抓取结束时的最新行（见下）。
+      final snapshot = repository.getProfile(profileId);
+      profile = snapshot;
       entry = state.entryOf(profileId);
-      if (freshProfile == null) return false;
+      if (snapshot == null) return false;
 
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
             .copyWith(syncStatus: SyncStatus.loading),
       );
-      final repository = sl<ProfileRepository>();
-      // 下载策略按订阅 resolve 且单请求收敛：证书校验开关仅在该次抓取
-      // 期间为该订阅的有效值，结束后（无论成败）恢复全局默认。
-      final result = await withDownloadPolicy(
-        profile: freshProfile,
-        download: () => ProfileService().fetchAndParse(
-          link: Uri.parse(freshProfile.url),
-          name: freshProfile.name,
-          userAgent: resolveUserAgent(freshProfile),
-        ),
-      );
+      final result = await _fetcher(snapshot);
+      // 抓取期间用户可能已编辑/删除该行：以抓取结束时的最新行为准，
+      // 不能用抓取前的快照整行回写（会静默回滚期间保存的编辑）。
+      final latest = repository.getProfile(profileId);
+      if (latest == null) {
+        // 抓取期间被删除：不落库、不写配置文件
+        return false;
+      }
+      if (latest.url != snapshot.url) {
+        // 抓取期间 URL 被改：本次结果属于旧 URL，整体丢弃（行与配置文件
+        // 都不写），仅把最新行刷进缓存。编辑保存路径会以 rerunIfInFlight
+        // 重抓新 URL；这里不算失败，不建失败退避。
+        _put(
+          profileId,
+          SubscriptionItemEntry(
+            profile: latest,
+            singBox: entry?.singBox,
+            syncStatus: SyncStatus.success,
+          ),
+        );
+        AppLogger.w(
+          '订阅 URL 在抓取期间变更，丢弃过期抓取结果: '
+          'profile=$profileId name=${latest.name}',
+          tag: 'SubscriptionItemCubit',
+        );
+        return true;
+      }
       await repository.updateProfile(
-        freshProfile.copyWith(
+        // 以最新行为基底：仅覆盖抓取派生字段，期间保存的 name/周期/UA 等保留
+        latest.copyWith(
           outboundsCount: Value(result.outboundsCount),
           // 响应头缺用量项时保留旧值（不回抹）
-          uploadBytes: Value(result.userInfo?.upload ?? freshProfile.uploadBytes),
+          uploadBytes: Value(result.userInfo?.upload ?? latest.uploadBytes),
           downloadBytes:
-              Value(result.userInfo?.download ?? freshProfile.downloadBytes),
-          totalBytes: Value(result.userInfo?.total ?? freshProfile.totalBytes),
-          expireAt: Value(result.userInfo?.expire ?? freshProfile.expireAt),
+              Value(result.userInfo?.download ?? latest.downloadBytes),
+          totalBytes: Value(result.userInfo?.total ?? latest.totalBytes),
+          expireAt: Value(result.userInfo?.expire ?? latest.expireAt),
           // 订阅主页承接 fetch 结果：本地文件订阅回退 host 为空串，
           // 归一为 null（清掉旧行可能残留的主页链接；该列语义：null = 无主页）
           webPageUrl: Value(
@@ -166,7 +224,22 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       );
       final profileCubit = sl<ProfileCubit>();
       if (updatedProfile.id == profileCubit.state.profileId) {
-        profileCubit.select(updatedProfile.id);
+        // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
+        // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
+        // 也不影响本次同步结果——仅记日志。
+        unawaited(
+          profileCubit.select(updatedProfile.id).catchError((
+            Object e,
+            StackTrace s,
+          ) {
+            AppLogger.w(
+              '刷新选中订阅配置失败(忽略): profile=${updatedProfile.id}',
+              tag: 'SubscriptionItemCubit',
+              error: e,
+              stackTrace: s,
+            );
+          }),
+        );
       }
       return true;
     } catch (e) {
