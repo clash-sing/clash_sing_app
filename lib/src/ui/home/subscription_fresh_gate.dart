@@ -61,7 +61,7 @@ Future<void> ensureSubscriptionFresh({
       SnackBarUtil.show(message, duration: timeout);
     }
   } catch (e) {
-    AppLogger.w('显示订阅更新提示失败: $e');
+    AppLogger.w('显示订阅更新提示失败: $e', error: e);
   }
   try {
     await autoUpdater
@@ -74,7 +74,7 @@ Future<void> ensureSubscriptionFresh({
     try {
       SnackBarUtil.hideCurrent();
     } catch (e) {
-      AppLogger.w('收起订阅更新提示失败: $e');
+      AppLogger.w('收起订阅更新提示失败: $e', error: e);
     }
   }
 }
