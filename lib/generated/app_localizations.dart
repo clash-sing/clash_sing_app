@@ -182,6 +182,12 @@ abstract class S {
   /// **'已禁用'**
   String get disabled;
 
+  /// No description provided for @subscriptionUpdating.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在更新订阅…'**
+  String get subscriptionUpdating;
+
   /// No description provided for @scanQRCode.
   ///
   /// In zh, this message translates to:

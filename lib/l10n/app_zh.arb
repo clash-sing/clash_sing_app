@@ -14,6 +14,7 @@
   "minutes": "分钟",
   "updateIntervalError": "至少 15 分钟",
   "disabled": "已禁用",
+  "subscriptionUpdating": "正在更新订阅…",
   "scanQRCode": "扫描二维码",
   "selectFile": "选择文件",
   "newSubscription": "新订阅",

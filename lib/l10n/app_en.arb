@@ -14,6 +14,7 @@
   "minutes": "minutes",
   "updateIntervalError": "At least 15 minutes",
   "disabled": "Disabled",
+  "subscriptionUpdating": "Updating subscription…",
   "scanQRCode": "Scan QR code",
   "selectFile": "Select file",
   "newSubscription": "New subscription",

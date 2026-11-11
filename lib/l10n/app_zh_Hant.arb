@@ -14,6 +14,7 @@
   "minutes": "分鐘",
   "updateIntervalError": "至少 15 分鐘",
   "disabled": "已停用",
+  "subscriptionUpdating": "正在更新訂閱…",
   "scanQRCode": "掃描二維碼",
   "selectFile": "選取檔案",
   "newSubscription": "新訂閱",

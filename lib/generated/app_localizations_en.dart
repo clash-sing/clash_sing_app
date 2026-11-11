@@ -52,6 +52,9 @@ class SEn extends S {
   String get disabled => 'Disabled';
 
   @override
+  String get subscriptionUpdating => 'Updating subscription…';
+
+  @override
   String get scanQRCode => 'Scan QR code';
 
   @override
