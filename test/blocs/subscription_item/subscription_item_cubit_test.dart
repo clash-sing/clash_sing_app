@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -10,6 +11,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -433,7 +435,265 @@ void main() {
       expect(await cubit.sync(999), isFalse);
     });
   });
+
+  // 抓取是网络等待窗口：用户可能在此期间编辑/删除订阅行。sync 必须以
+  // 抓取结束时的最新行为基底（而非抓取前的快照整行回写），否则会静默
+  // 回滚用户刚保存的编辑。
+  group('抓取期间行变更竞态（整行回写防护）', () {
+    test('URL 被编辑：丢弃过期抓取结果，编辑保留、lastUpdated 不写', () async {
+      final aId = await repo.addProfile(
+        entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+        configJson: kMinimalConfigJson,
+      );
+      final configPath = testProfilePath(tmpDir.path, aId);
+      final configBefore =
+          await File(configPath).readAsString(); // 抓取前配置文件内容
+      final fetchEntered = Completer<void>();
+      final releaseFetch = Completer<void>();
+      var calls = 0;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          calls++;
+          fetchEntered.complete();
+          await releaseFetch.future;
+          return _fetchResultOf(subscribeUrl: profile.url);
+        },
+      );
+      addTearDown(cubit.close);
+
+      final syncing = cubit.sync(aId);
+      await fetchEntered.future;
+
+      // 抓取在途时用户编辑保存（URL/名称/周期均变更）
+      await repo.updateProfile(
+        repo.getProfile(aId)!.copyWith(
+          name: '新名',
+          url: 'https://new.example.com/sub',
+          autoUpdateInterval: const Value(30),
+        ),
+      );
+
+      releaseFetch.complete();
+      expect(await syncing, isTrue); // 被新编辑取代，不算失败
+      await pumpEventQueue();
+
+      final row = repo.getProfile(aId)!;
+      expect(row.name, '新名');
+      expect(row.url, 'https://new.example.com/sub');
+      expect(row.autoUpdateInterval, 30);
+      // 抓取结果整体丢弃：行字段与配置文件均未写
+      expect(row.lastUpdated, isNull);
+      expect(row.outboundsCount, isNull);
+      expect(await File(configPath).readAsString(), configBefore);
+      expect(calls, 1);
+      // 缓存条目刷新为最新行（保留原 singBox）
+      expect(
+        cubit.state.entryOf(aId)?.profile?.url,
+        'https://new.example.com/sub',
+      );
+    });
+
+    test('非 URL 字段被编辑：编辑保留且抓取结果照常落库', () async {
+      final aId = await repo.addProfile(
+        entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+        configJson: kMinimalConfigJson,
+      );
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final fetchEntered = Completer<void>();
+      final releaseFetch = Completer<void>();
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          fetchEntered.complete();
+          await releaseFetch.future;
+          return _fetchResultOf(
+            subscribeUrl: profile.url,
+            outboundsCount: 5,
+          );
+        },
+      );
+      addTearDown(cubit.close);
+
+      final syncing = cubit.sync(aId);
+      await fetchEntered.future;
+
+      // 抓取在途时用户编辑保存（URL 未变，仅名称/周期变更）
+      await repo.updateProfile(
+        repo.getProfile(aId)!.copyWith(
+          name: '新名',
+          autoUpdateInterval: const Value(60),
+        ),
+      );
+
+      releaseFetch.complete();
+      expect(await syncing, isTrue);
+      await pumpEventQueue();
+
+      final row = repo.getProfile(aId)!;
+      // 编辑字段保留（以最新行为基底）
+      expect(row.name, '新名');
+      expect(row.autoUpdateInterval, 60);
+      // 抓取派生字段照常落库
+      expect(row.url, 'https://old.example.com/sub');
+      expect(row.outboundsCount, 5);
+      expect(row.lastUpdated, DateTime.fromMillisecondsSinceEpoch(kFetchedEpochMillis));
+    });
+
+    test('rerunIfInFlight：在途结束后以编辑后的 URL 重新抓取', () async {
+      final aId = await repo.addProfile(
+        entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+        configJson: kMinimalConfigJson,
+      );
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final firstEntered = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final fetchedUrls = <String>[];
+      var calls = 0;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          calls++;
+          fetchedUrls.add(profile.url);
+          if (calls == 1) {
+            firstEntered.complete();
+            await releaseFirst.future;
+            return _fetchResultOf(
+              subscribeUrl: profile.url,
+              outboundsCount: 9,
+              lastUpdated: 111000,
+            );
+          }
+          return _fetchResultOf(
+            subscribeUrl: profile.url,
+            outboundsCount: 1,
+            lastUpdated: 222000,
+          );
+        },
+      );
+      addTearDown(cubit.close);
+
+      final first = cubit.sync(aId);
+      await firstEntered.future;
+
+      // 编辑保存：先落库新 URL，再要求「在途结束后重跑」
+      await repo.updateProfile(
+        repo.getProfile(aId)!.copyWith(
+          name: '新名',
+          url: 'https://new.example.com/sub',
+        ),
+      );
+      final rerun = cubit.sync(aId, rerunIfInFlight: true);
+      expect(identical(first, rerun), isFalse);
+
+      releaseFirst.complete();
+      expect(await first, isTrue);
+      expect(await rerun, isTrue);
+      await pumpEventQueue();
+
+      expect(calls, 2);
+      expect(fetchedUrls.first, 'https://old.example.com/sub');
+      expect(fetchedUrls.last, 'https://new.example.com/sub');
+      final row = repo.getProfile(aId)!;
+      expect(row.name, '新名');
+      expect(row.url, 'https://new.example.com/sub');
+      // 最终行携带第二次（新 URL）抓取的数据
+      expect(row.outboundsCount, 1);
+      expect(row.lastUpdated, DateTime.fromMillisecondsSinceEpoch(222000));
+    });
+
+    test('订阅在抓取期间被删除：返回 false 且不写库', () async {
+      final aId = await repo.addProfile(
+        entry: _entryOf('待删除', url: 'https://old.example.com/sub'),
+        configJson: kMinimalConfigJson,
+      );
+      final fetchEntered = Completer<void>();
+      final releaseFetch = Completer<void>();
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          fetchEntered.complete();
+          await releaseFetch.future;
+          return _fetchResultOf(subscribeUrl: profile.url);
+        },
+      );
+      addTearDown(cubit.close);
+
+      final syncing = cubit.sync(aId);
+      await fetchEntered.future;
+
+      await repo.deleteProfile(aId);
+
+      releaseFetch.complete();
+      expect(await syncing, isFalse);
+      expect(repo.getProfile(aId), isNull);
+    });
+  });
+
+  test('sync 尾部 select 失败只记日志：不产生未处理异步错误，同步结果不变', () async {
+    final aId = await repo.addProfile(
+      entry: _entryOf('A', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 让 sync 尾部的 select 必失败（模拟 merge/落库异常）
+    final throwingCubit = _ThrowingSelectProfileCubit(aId);
+    addTearDown(throwingCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => throwingCubit);
+    final cubit = SubscriptionItemCubit(
+      fetcher: (profile) async => _fetchResultOf(subscribeUrl: profile.url),
+    );
+    addTearDown(cubit.close);
+
+    // 在独立 zone 内捕获「未被 await/catch 的异步错误」：
+    // 修复前 select 的失败会冒泡到全局 PlatformDispatcher.onError
+    final unhandled = <Object>[];
+    final results = <bool>[];
+    await runZonedGuarded(() async {
+      results.add(await cubit.sync(aId));
+      await pumpEventQueue(); // 排空 select 失败后的 continuation
+    }, (e, s) => unhandled.add(e));
+
+    expect(results, [true]); // 同步结果不受 select 失败影响
+    expect(unhandled, isEmpty); // 失败已被 catchError 吸收
+  });
 }
+
+/// select 必失败的 ProfileCubit 替身：验证 sync 尾部的 fire-and-forget
+/// 调用不会把异常泄漏到全局未处理错误处理器。
+class _ThrowingSelectProfileCubit extends ProfileCubit {
+  _ThrowingSelectProfileCubit(int profileId)
+    : super(
+        initialProfileId: profileId,
+        vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+      );
+
+  @override
+  Future<void> select(int profileId) async {
+    throw StateError('select 失败');
+  }
+}
+
+/// 抓取完成时间戳（epoch 毫秒）固定值，便于断言 lastUpdated。
+const kFetchedEpochMillis = 1700000000000;
+
+/// 构造注入用的抓取结果（不触网、不读文件）；默认用最小 sing-box 配置。
+SubscriptionFetchResult _fetchResultOf({
+  required String subscribeUrl,
+  int outboundsCount = 1,
+  int lastUpdated = kFetchedEpochMillis,
+  UserInfo? userInfo,
+}) => SubscriptionFetchResult(
+  singBox: SingBox.fromJson(
+    jsonDecode(kMinimalConfigJson) as Map<String, dynamic>,
+  ),
+  name: 'fetched',
+  outboundsCount: outboundsCount,
+  lastUpdated: lastUpdated,
+  subscribeUrl: subscribeUrl,
+  webPageUrl: '',
+  isLocalFile: false,
+  userInfo: userInfo,
+);
 
 ProfileEntry _entryOf(
   String name, {
