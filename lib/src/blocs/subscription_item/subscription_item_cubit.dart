@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -82,43 +83,66 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
+  /// 同一 profile 的在途同步 future：并发调用复用，避免重复抓取与重复落库。
+  final Map<int, Future<bool>> _syncing = {};
+
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
-  Future<void> sync(int profileId) async {
-    await ensureLoaded(profileId);
-    // 取仓库新鲜行（而非缓存条目）：编辑保存会立即触发本方法，
-    // url/name 必须用已落库的新值——用缓存旧条目会以旧 url 重抓、
-    // 以旧值为 copyWith 基底整行回写，把刚保存的编辑静默回滚。
-    final profile = sl<ProfileRepository>().getProfile(profileId);
-    final entry = state.entryOf(profileId);
-    if (profile == null) return;
+  ///
+  /// 成功返回 true；profile 不存在 / 加载失败 / 抓取或落库失败返回 false。
+  /// [silent] 为真时失败不弹 SnackBar（自动更新等无界面场景），仅记日志。
+  Future<bool> sync(int profileId, {bool silent = false}) {
+    final existing = _syncing[profileId];
+    if (existing != null) return existing;
+    // 同步登记在途 future：两次紧邻调用必须拿到同一实例
+    final future = _sync(profileId, silent: silent).whenComplete(() {
+      // 必须丢弃 remove 的返回值：它即本在途 future 自身，
+      // whenComplete 会把返回的 future 当作待等待对象而自锁。
+      _syncing.remove(profileId);
+    });
+    _syncing[profileId] = future;
+    return future;
+  }
 
-    _put(
-      profileId,
-      (entry ?? const SubscriptionItemEntry())
-          .copyWith(syncStatus: SyncStatus.loading),
-    );
+  Future<bool> _sync(int profileId, {required bool silent}) async {
+    // 兜底：ensureLoaded/getProfile 抛错时 catch 里仍可组装错误态条目
+    ProfileEntry? profile;
+    SubscriptionItemEntry? entry;
     try {
+      await ensureLoaded(profileId);
+      // 取仓库新鲜行（而非缓存条目）：编辑保存会立即触发本方法，
+      // url/name 必须用已落库的新值——用缓存旧条目会以旧 url 重抓、
+      // 以旧值为 copyWith 基底整行回写，把刚保存的编辑静默回滚。
+      final freshProfile = sl<ProfileRepository>().getProfile(profileId);
+      profile = freshProfile;
+      entry = state.entryOf(profileId);
+      if (freshProfile == null) return false;
+
+      _put(
+        profileId,
+        (entry ?? const SubscriptionItemEntry())
+            .copyWith(syncStatus: SyncStatus.loading),
+      );
       final repository = sl<ProfileRepository>();
       // 下载策略按订阅 resolve 且单请求收敛：证书校验开关仅在该次抓取
       // 期间为该订阅的有效值，结束后（无论成败）恢复全局默认。
       final result = await withDownloadPolicy(
-        profile: profile,
+        profile: freshProfile,
         download: () => ProfileService().fetchAndParse(
-          link: Uri.parse(profile.url),
-          name: profile.name,
-          userAgent: resolveUserAgent(profile),
+          link: Uri.parse(freshProfile.url),
+          name: freshProfile.name,
+          userAgent: resolveUserAgent(freshProfile),
         ),
       );
       await repository.updateProfile(
-        profile.copyWith(
+        freshProfile.copyWith(
           outboundsCount: Value(result.outboundsCount),
           // 响应头缺用量项时保留旧值（不回抹）
-          uploadBytes: Value(result.userInfo?.upload ?? profile.uploadBytes),
+          uploadBytes: Value(result.userInfo?.upload ?? freshProfile.uploadBytes),
           downloadBytes:
-              Value(result.userInfo?.download ?? profile.downloadBytes),
-          totalBytes: Value(result.userInfo?.total ?? profile.totalBytes),
-          expireAt: Value(result.userInfo?.expire ?? profile.expireAt),
+              Value(result.userInfo?.download ?? freshProfile.downloadBytes),
+          totalBytes: Value(result.userInfo?.total ?? freshProfile.totalBytes),
+          expireAt: Value(result.userInfo?.expire ?? freshProfile.expireAt),
           // 订阅主页承接 fetch 结果：本地文件订阅回退 host 为空串，
           // 归一为 null（清掉旧行可能残留的主页链接；该列语义：null = 无主页）
           webPageUrl: Value(
@@ -144,16 +168,26 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       if (updatedProfile.id == profileCubit.state.profileId) {
         profileCubit.select(updatedProfile.id);
       }
+      return true;
     } catch (e) {
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
             .copyWith(syncStatus: SyncStatus.error),
       );
-      // DioException 统一翻译为用户可读提示（如证书校验失败）
-      SnackBarUtil.showError(
-        e is DioException ? translateSubscriptionError(e) : e.toString(),
-      );
+      if (silent) {
+        AppLogger.w(
+          '自动更新订阅失败: profile=$profileId name=${profile?.name ?? ''}',
+          tag: 'SubscriptionItemCubit',
+          error: e,
+        );
+      } else {
+        // DioException 统一翻译为用户可读提示（如证书校验失败）
+        SnackBarUtil.showError(
+          e is DioException ? translateSubscriptionError(e) : e.toString(),
+        );
+      }
+      return false;
     }
   }
 

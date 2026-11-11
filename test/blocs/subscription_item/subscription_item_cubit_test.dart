@@ -370,6 +370,69 @@ void main() {
     expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
     expect(DioClient().allowBadCertificates, isFalse); // 失败路径同样恢复
   });
+
+  group('sync 返回值与去重', () {
+    test('本地文件订阅更新成功返回 true', () async {
+      final subFile = File('${tmpDir.path}${Platform.pathSeparator}ret_ok.json');
+      await subFile.writeAsString(kMinimalConfigJson);
+      final aId = await repo.addProfile(
+        entry: _entryOf('R', url: subFile.uri.toString()),
+        configJson: kMinimalConfigJson,
+      );
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+    });
+
+    test('更新失败返回 false 且进入错误态（silent 不抛异常）', () async {
+      const staleConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+          '[{"type":"selector","tag":"old","outbounds":["direct"]},'
+          '{"type":"direct","tag":"direct"}],"route":{}}';
+      final missingUrl =
+          Uri.file('${tmpDir.path}${Platform.pathSeparator}no_such_ret.json');
+      final aId = await repo.addProfile(
+        entry: _entryOf('S', url: missingUrl.toString()),
+        configJson: staleConfigJson,
+      );
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId, silent: true), isFalse);
+      expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
+    });
+
+    test('在途时重复调用返回同一 future', () async {
+      final subFile = File('${tmpDir.path}${Platform.pathSeparator}dedup.json');
+      await subFile.writeAsString(kMinimalConfigJson);
+      final aId = await repo.addProfile(
+        entry: _entryOf('T', url: subFile.uri.toString()),
+        configJson: kMinimalConfigJson,
+      );
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      final first = cubit.sync(aId);
+      final second = cubit.sync(aId);
+      expect(identical(first, second), isTrue);
+      expect(await first, isTrue);
+      await pumpEventQueue();
+    });
+
+    test('profile 不存在返回 false', () async {
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(999), isFalse);
+    });
+  });
 }
 
 ProfileEntry _entryOf(
