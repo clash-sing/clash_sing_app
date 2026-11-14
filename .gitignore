@@ -50,3 +50,4 @@ app.*.map.json
 /.claude/settings.local.json
 /CLAUDE.local.md
 
+android/gradle/gradle-daemon-jvm.properties
