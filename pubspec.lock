@@ -417,7 +417,7 @@ packages:
       path: "../flutter_sing_box"
       relative: true
     source: path
-    version: "4.0.0"
+    version: "4.1.0"
   flutter_svg:
     dependency: "direct main"
     description:
