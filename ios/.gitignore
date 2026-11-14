@@ -12,6 +12,9 @@
 Icon?
 **/Pods/
 **/.symlinks/
+
+# Xcode SwiftPM 解析结果
+**/xcshareddata/swiftpm/
 profile
 xcuserdata
 **/.generated/

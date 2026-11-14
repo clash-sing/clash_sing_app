@@ -2,6 +2,9 @@
 **/Flutter/ephemeral/
 **/Pods/
 
+# Xcode SwiftPM 解析结果
+**/xcshareddata/swiftpm/
+
 # Xcode-related
 **/dgph
 **/xcuserdata/
