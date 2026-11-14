@@ -62,6 +62,14 @@ dependency_overrides:
 
 > **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。该段的当前状态以 `pubspec.yaml` 实际内容为准（不在此处静态断言，防与仓库实际漂移）：联调期间保持启用，**提交/发版前务必注释还原**并 `flutter pub get` 验证。
 
+### macOS 本地测试环境（Swiftly + Xcode 27）
+
+- 现象：本机跑 `flutter test` / `dart run` 时，Dart 的 native build hook 编译 `objective_c`（经 `path_provider_foundation` 引入）报 `KernelKit requires -fdefine_target_os_macros`。
+- 原因：hook 不读 `CC`，回退到 PATH 上的 `clang`；Swiftly 默认 5.7.3 自带的 clang 13 无法编译 Xcode 27 SDK。
+- 修复：`swiftly use xcode --global-default`（一次性；Xcode 版本以 `xcode-select -p` 为准）。只想影响单条命令时用 `swiftly run <cmd> +xcode`。
+- 需要固定 Swift 5.7.3 的仓库（如 `sing-box-for-apple`）用仓库内 `.swift-version` 隔离，不受全局默认影响。
+- 回退：`swiftly use 5.7.3 --global-default`。切换后已打开的终端可能需要 `hash -r` 或重开。
+
 ### 分支
 
 日常开发在 `develop` 分支进行；`main` 是默认分支，仅作 PR 合并目标。
