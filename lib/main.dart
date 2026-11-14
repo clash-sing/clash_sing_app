@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/kernel_init_policy.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
@@ -76,7 +77,11 @@ void main() async {
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
-  await sl<FlutterSingBox>().init();
+  // 仅 Android/Windows 有可用的内核实现；iOS 原生侧仍是 stub、macOS 未实现，
+  // 调用 init 会抛 MissingPluginException 并中断启动链（runApp 不会执行）。
+  if (shouldInitKernel()) {
+    await sl<FlutterSingBox>().init();
+  }
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
   // 注册 Windows 彩色 emoji 字体
