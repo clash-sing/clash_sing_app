@@ -2,8 +2,8 @@
 **/Flutter/ephemeral/
 **/Pods/
 
-# Xcode SwiftPM 解析结果
-**/xcshareddata/swiftpm/
+# Xcode SwiftPM 解析结果（仅忽略 project.xcworkspace 副本；workspace 级 Package.resolved 入库固定依赖）
+Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
 # Xcode-related
 **/dgph
