@@ -213,6 +213,31 @@ void main() {
     );
   });
 
+  test('编辑非当前订阅后，订阅卡的缓存跟着更新（回归）', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 订阅卡已经显示过：条目进了缓存
+    final itemCubit = sl<SubscriptionItemCubit>();
+    await itemCubit.ensureLoaded(aId);
+    expect(itemCubit.state.entryOf(aId)?.profile?.name, '旧名');
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://old.example.com/sub');
+    await cubit.updateProfile(repo.getProfile(aId)!);
+    // 订阅卡重建时会再调 ensureLoaded
+    await itemCubit.ensureLoaded(aId);
+
+    expect(itemCubit.state.entryOf(aId)?.profile?.name, '新名');
+  });
+
   test('updateProfile 保存个性化三字段：UA/测速URL/证书校验随表单落行', () async {
     // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
     final profileCubit = ProfileCubit();

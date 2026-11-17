@@ -207,6 +207,10 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       // rerunIfInFlight：在途同步抓的是旧 URL，其结果会被丢弃；必须等它
       // 结束后以刚落库的新值再抓一次，编辑后的 URL 才会真正生效。
       sl<SubscriptionItemCubit>().sync(profile.id, rerunIfInFlight: true);
+    } else {
+      // 非当前订阅不触发 sync：让订阅卡的缓存失效，下次显示时重读刚落库的行，
+      // 否则卡片一直显示旧名称
+      sl<SubscriptionItemCubit>().invalidate(profile.id);
     }
     return SaveResult(isSuccess: true);
   }
