@@ -18,6 +18,7 @@ class SplitTunnelingPageMobile extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
+            tooltip: S.of(context).save,
             onPressed: () {
               context.read<SplitTunnelingCubit>().save();
               // 名单只在建立 VPN 时读取一次：告诉用户已保存，以及何时生效
@@ -63,12 +64,26 @@ class SplitTunnelingPageMobile extends StatelessWidget {
                 if (state.mode != SplitTunnelingMode.off)
                   Expanded(child: _buildAppList(context, state)),
                 if (state.mode == SplitTunnelingMode.off)
-                  const Expanded(
+                  Expanded(
                     child: Center(
-                      child: Icon(
-                        Icons.do_not_disturb_on_outlined,
-                        size: 64,
-                        color: Colors.grey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.do_not_disturb_on_outlined,
+                            size: 64,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 12),
+                          // 用文字说明「关闭」的效果，不只放一个图标
+                          Text(
+                            S.of(context).splitTunnelingOffDesc,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
                     ),
                   ),

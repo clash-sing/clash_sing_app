@@ -1,13 +1,17 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/ui/widgets/empty_state.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_label.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 
 class ProxiesPageMobile extends StatefulWidget {
   const ProxiesPageMobile({super.key});
@@ -32,6 +36,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     _syncTabController(state.groups.length);
     final controller = _tabController;
     return SafeArea(
+      // 顶部交给 AppBar 自己避让状态栏：否则状态栏那一条露出页面底色，和 AppBar 颜色不一致
+      top: false,
       child: Scaffold(
         appBar: AppBar(
           title: Text(S.of(context).proxyManagement),
@@ -40,6 +46,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               icon: SettingsStorage().proxiesViewMode == 0
                   ? Icon(Icons.grid_view)
                   : Icon(Icons.list),
+              tooltip: SettingsStorage().proxiesViewMode == 0
+                  ? S.of(context).switchToListView
+                  : S.of(context).switchToGridView,
               onPressed: () {
                 if (SettingsStorage().proxiesViewMode == 0) {
                   SettingsStorage().proxiesViewMode = 1;
@@ -51,6 +60,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             ),
             IconButton(
               icon: Icon(Icons.speed),
+              tooltip: S.of(context).testGroupLatency,
               // 对当前 Tab 对应的分组测速
               onPressed: () {
                 if (controller == null) return;
@@ -84,12 +94,26 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 ),
         ),
         body: controller == null
-            ? const SizedBox.shrink()
+            ? _buildEmptyView(context)
             : TabBarView(
                 controller: controller,
                 children: [for (final group in state.groups) _buildGroupPage(state, group)],
               ),
       ),
+    );
+  }
+
+  /// 没有任何分组时的占位：还没有订阅就引导去添加，否则只说明没有节点
+  Widget _buildEmptyView(BuildContext context) {
+    final hasProfile = context.select<ProfileCubit, bool>(
+      (cubit) => cubit.state.profileId > 0,
+    );
+    return EmptyState(
+      icon: Icons.dns_outlined,
+      title: S.of(context).noProxies,
+      tip: S.of(context).noProxiesTip,
+      actionLabel: hasProfile ? null : S.of(context).addSubscription,
+      onAction: hasProfile ? null : () => context.push(AppRouter.editSub),
     );
   }
 

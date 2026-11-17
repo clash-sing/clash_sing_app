@@ -119,6 +119,7 @@ class _HomeProxiesState extends State<HomeProxies> {
         ),
         trailing: SquareButton(
           icon: Icons.speed,
+          tooltip: S.of(context).testLatency,
           onPressed: selectedGroupTag?.isNotEmpty != true
               ? null
               : () {
@@ -140,7 +141,8 @@ class _HomeProxiesState extends State<HomeProxies> {
               Text(S.of(context).proxyGroup),
               Expanded(child: Container()),
               SquareButton(
-                icon: Icons.sync,
+                icon: Icons.speed,
+                tooltip: S.of(context).testGroupLatency,
                 onPressed: selectedGroupTag?.isNotEmpty != true
                     ? null
                     : () {
@@ -201,6 +203,7 @@ Widget preview() {
           logError: Colors.red,
           downloadSpeed: Colors.blue,
           uploadSpeed: Colors.green,
+          connected: Colors.green,
         ),
       ],
     ),

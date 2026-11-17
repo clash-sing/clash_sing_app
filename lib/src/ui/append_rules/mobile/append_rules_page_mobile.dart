@@ -29,6 +29,7 @@ class AppendRulesPageMobile extends StatelessWidget {
           rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.clear_all),
+                  tooltip: S.of(context).deselectAll,
                   onPressed: () {
                     context.read<AppendRulesCubit>().deselectAll();
                   },
@@ -37,6 +38,7 @@ class AppendRulesPageMobile extends StatelessWidget {
           rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.select_all),
+                  tooltip: S.of(context).selectAll,
                   onPressed: () {
                     context.read<AppendRulesCubit>().selectAll();
                   },
@@ -45,6 +47,7 @@ class AppendRulesPageMobile extends StatelessWidget {
           rulesState.selectedIds.isNotEmpty
               ? IconButton(
                   icon: Icon(Icons.delete),
+                  tooltip: S.of(context).delete,
                   onPressed: () {
                     _showDeleteDialog(context);
                   },
@@ -53,6 +56,7 @@ class AppendRulesPageMobile extends StatelessWidget {
           rulesState.selectedIds.isEmpty
               ? IconButton(
                   icon: Icon(Icons.add),
+                  tooltip: S.of(context).addRule,
                   onPressed: () async {
                     // await 前捕获 Cubit，避免跨 async gap 使用 context
                     final cubit = context.read<AppendRulesCubit>();
@@ -69,6 +73,7 @@ class AppendRulesPageMobile extends StatelessWidget {
           rulesState.selectedIds.isEmpty
               ? IconButton(
                   icon: Icon(Icons.done_all),
+                  tooltip: S.of(context).applyAppendRules,
                   onPressed: () async {
                     context.read<AppendRulesCubit>().applyAppendRules();
                     SnackBarUtil.show(S.of(context).applyAppendRulesToast);

@@ -7,7 +7,7 @@ class NormalButton extends StatelessWidget {
     this.onPressed,
     EdgeInsets? padding,
     double? radius,
-  }) : padding = padding ?? const EdgeInsets.all(4.0),
+  }) : padding = padding ?? const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
        assert(radius == null || radius >= 0.0),
        radius = radius ?? 8.0;
 
@@ -19,7 +19,10 @@ class NormalButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: onPressed == null ? Colors.transparent : Theme.of(context).splashColor,
+      // tonal 填充，与 SquareButton / CircleButton 一致
+      color: onPressed == null
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.secondaryContainer,
       borderRadius: BorderRadius.all(Radius.circular(radius)),
       child: InkWell(
         onTap: onPressed,
@@ -30,21 +33,21 @@ class NormalButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.rectangle,
             borderRadius: BorderRadius.all(Radius.circular(radius)),
-            border: Border.all(
-              color: onPressed == null
-                  ? Theme.of(context).disabledColor
-                  : Theme.of(context).colorScheme.onSurface,
-              width: 0.6,
-            ),
           ),
           child: Padding(
             padding: padding,
             child: IconTheme.merge(
               data: IconThemeData(
-                color: onPressed == null ? Theme.of(context).disabledColor : null,
+                color: onPressed == null
+                    ? Theme.of(context).disabledColor
+                    : Theme.of(context).colorScheme.onSecondaryContainer,
               ),
               child: DefaultTextStyle.merge(
-                style: TextStyle(color: onPressed == null ? Theme.of(context).disabledColor : null),
+                style: TextStyle(
+                  color: onPressed == null
+                      ? Theme.of(context).disabledColor
+                      : Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
                 child: child,
               ),
             ),
