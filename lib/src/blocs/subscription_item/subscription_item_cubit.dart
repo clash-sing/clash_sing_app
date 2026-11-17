@@ -243,10 +243,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       }
       return true;
     } catch (e) {
+      // 抓取期间用户可能已编辑保存：失败时也以库里的最新行为准，
+      // 不把抓取前的旧行写回缓存（否则订阅卡回到旧名称）
+      ProfileEntry? latest;
+      try {
+        latest = sl<ProfileRepository>().getProfile(profileId);
+      } catch (_) {
+        latest = null;
+      }
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
-            .copyWith(syncStatus: SyncStatus.error),
+            .copyWith(profile: latest, syncStatus: SyncStatus.error),
       );
       if (silent) {
         AppLogger.w(
