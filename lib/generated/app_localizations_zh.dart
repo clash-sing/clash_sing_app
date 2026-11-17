@@ -559,6 +559,9 @@ class SZh extends S {
 
   @override
   String get errSubscriptionTimeout => '连接订阅服务器超时，请检查网络后重试';
+
+  @override
+  String get splitTunnelingSaved => '已保存。已连接时，断开再连接后生效。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1115,4 +1118,7 @@ class SZhHant extends SZh {
 
   @override
   String get errSubscriptionTimeout => '連線訂閱伺服器逾時，請檢查網路後重試';
+
+  @override
+  String get splitTunnelingSaved => '已儲存。已連線時，中斷再連線後生效。';
 }

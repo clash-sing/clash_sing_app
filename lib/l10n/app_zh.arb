@@ -257,5 +257,7 @@
   "vpnPermissionDenied": "没有 VPN 权限，无法连接。请再点一次连接，并在系统弹窗里选择允许。",
   "@vpnPermissionDenied": {},
   "errSubscriptionTimeout": "连接订阅服务器超时，请检查网络后重试",
-  "@errSubscriptionTimeout": {}
+  "@errSubscriptionTimeout": {},
+  "splitTunnelingSaved": "已保存。已连接时，断开再连接后生效。",
+  "@splitTunnelingSaved": {}
 }

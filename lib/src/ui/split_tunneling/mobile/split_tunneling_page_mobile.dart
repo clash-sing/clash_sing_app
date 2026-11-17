@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
 import 'package:clash_sing_app/src/data/models/app_package_model.dart';
@@ -19,6 +20,8 @@ class SplitTunnelingPageMobile extends StatelessWidget {
             icon: const Icon(Icons.save),
             onPressed: () {
               context.read<SplitTunnelingCubit>().save();
+              // 名单只在建立 VPN 时读取一次：告诉用户已保存，以及何时生效
+              SnackBarUtil.show(S.of(context).splitTunnelingSaved);
             },
           ),
         ],
