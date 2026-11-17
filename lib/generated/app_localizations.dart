@@ -1165,6 +1165,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'首次连接需要下载分流规则，下载失败，请检查网络后重试'**
   String get vpnRuleSetDownloadFailed;
+
+  /// No description provided for @vpnPermissionDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有 VPN 权限，无法连接。请再点一次连接，并在系统弹窗里选择允许。'**
+  String get vpnPermissionDenied;
+
+  /// No description provided for @errSubscriptionTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接订阅服务器超时，请检查网络后重试'**
+  String get errSubscriptionTimeout;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

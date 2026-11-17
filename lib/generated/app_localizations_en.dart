@@ -565,4 +565,12 @@ class SEn extends S {
   @override
   String get vpnRuleSetDownloadFailed =>
       'First connection needs to download routing rules. Download failed; check your network and try again.';
+
+  @override
+  String get vpnPermissionDenied =>
+      'VPN permission was not granted, so the connection cannot start. Tap connect again and choose Allow in the system dialog.';
+
+  @override
+  String get errSubscriptionTimeout =>
+      'Timed out connecting to the subscription server. Check your network and try again.';
 }

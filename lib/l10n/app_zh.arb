@@ -253,5 +253,9 @@
   "globalSettingsDefaultTestUrl": "默认测试 URL",
   "@globalSettingsDefaultTestUrl": {},
   "vpnRuleSetDownloadFailed": "首次连接需要下载分流规则，下载失败，请检查网络后重试",
-  "@vpnRuleSetDownloadFailed": {}
+  "@vpnRuleSetDownloadFailed": {},
+  "vpnPermissionDenied": "没有 VPN 权限，无法连接。请再点一次连接，并在系统弹窗里选择允许。",
+  "@vpnPermissionDenied": {},
+  "errSubscriptionTimeout": "连接订阅服务器超时，请检查网络后重试",
+  "@errSubscriptionTimeout": {}
 }

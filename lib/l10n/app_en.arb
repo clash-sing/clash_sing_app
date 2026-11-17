@@ -245,5 +245,9 @@
   "globalSettingsDefaultTestUrl": "Default Test URL",
   "@globalSettingsDefaultTestUrl": {},
   "vpnRuleSetDownloadFailed": "First connection needs to download routing rules. Download failed; check your network and try again.",
-  "@vpnRuleSetDownloadFailed": {}
+  "@vpnRuleSetDownloadFailed": {},
+  "vpnPermissionDenied": "VPN permission was not granted, so the connection cannot start. Tap connect again and choose Allow in the system dialog.",
+  "@vpnPermissionDenied": {},
+  "errSubscriptionTimeout": "Timed out connecting to the subscription server. Check your network and try again.",
+  "@errSubscriptionTimeout": {}
 }
