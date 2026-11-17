@@ -573,4 +573,8 @@ class SEn extends S {
   @override
   String get errSubscriptionTimeout =>
       'Timed out connecting to the subscription server. Check your network and try again.';
+
+  @override
+  String get splitTunnelingSaved =>
+      'Saved. If connected, disconnect and reconnect to apply.';
 }

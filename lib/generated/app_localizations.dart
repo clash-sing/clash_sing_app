@@ -1177,6 +1177,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'连接订阅服务器超时，请检查网络后重试'**
   String get errSubscriptionTimeout;
+
+  /// No description provided for @splitTunnelingSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存。已连接时，断开再连接后生效。'**
+  String get splitTunnelingSaved;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
