@@ -47,6 +47,20 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       _profile != null &&
       ProfileService.parseSubscribeLink(_profile!.url).isScheme('file');
 
+  /// 链接框当前内容是否本地文件地址。每次输入都会在 build 里求值，
+  /// 内容还解析不了（没写完，或粘贴进来的不是链接）时按「不是」处理，不抛异常。
+  bool get _linkIsLocalFile {
+    try {
+      return ProfileService.parseSubscribeLink(
+        _controllerSubscriptionLink.text,
+      ).isScheme('file');
+    } catch (_) {
+      // 不能只 catch FormatException：盘符 / UNC 开头的输入走 Uri.file，
+      // 路径里的非法字符抛 ArgumentError（Error 子类），同样要在构建期兜住
+      return false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -199,9 +213,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   controller: _controllerInterval,
                   keyboardType: TextInputType.number,
                   inputFormatters: [DigitOnlyFormatter()],
-                  readOnly: ProfileService.parseSubscribeLink(
-                    _controllerSubscriptionLink.text,
-                  ).isScheme('file'),
+                  readOnly: _linkIsLocalFile,
                   enabled: !_isLocalFileSub,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),

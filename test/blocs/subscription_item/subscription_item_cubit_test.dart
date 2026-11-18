@@ -92,6 +92,34 @@ void main() {
     expect(entry?.singBox?.outbounds, hasLength(3));
   });
 
+  test('同步在途时编辑保存、随后同步失败：缓存里是编辑后的行，不回到旧行', () async {
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    final fetchEntered = Completer<void>();
+    final releaseFetch = Completer<void>();
+    final cubit = SubscriptionItemCubit(
+      fetcher: (profile) async {
+        fetchEntered.complete();
+        await releaseFetch.future;
+        throw Exception('network down');
+      },
+    );
+    addTearDown(cubit.close);
+
+    final syncing = cubit.sync(aId, silent: true);
+    await fetchEntered.future;
+    // 抓取在途时用户改名并保存（URL 不变）
+    await repo.updateProfile(repo.getProfile(aId)!.copyWith(name: '新名'));
+    releaseFetch.complete();
+
+    expect(await syncing, isFalse);
+    final entry = cubit.state.entryOf(aId);
+    expect(entry?.syncStatus, SyncStatus.error);
+    expect(entry?.profile?.name, '新名');
+  });
+
   test('已加载的条目不会重复加载', () async {
     final cubit = SubscriptionItemCubit();
     addTearDown(cubit.close);

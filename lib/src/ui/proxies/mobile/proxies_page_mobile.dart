@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/latency_label.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,9 +156,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               color: Theme.of(context).splashColor,
               borderRadius: BorderRadius.circular(4.0),
             ),
-            child: Text(
-              selectedItem.urlTestTime == 0 ? ' -- ' : '${selectedItem.urlTestDelay}ms',
-              style: Theme.of(context).textTheme.bodySmall,
+            child: LatencyLabel(
+              urlTestTime: selectedItem.urlTestTime,
+              urlTestDelay: selectedItem.urlTestDelay,
             ),
           ),
         ],
@@ -288,9 +289,9 @@ class _ProxyItem extends StatelessWidget {
                   color: Theme.of(context).splashColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
-                child: Text(
-                  item.urlTestTime == 0 ? ' -- ' : '${item.urlTestDelay}ms',
-                  style: Theme.of(context).textTheme.bodySmall,
+                child: LatencyLabel(
+                  urlTestTime: item.urlTestTime,
+                  urlTestDelay: item.urlTestDelay,
                 ),
               ),
             ],

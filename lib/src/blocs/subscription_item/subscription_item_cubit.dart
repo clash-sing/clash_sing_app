@@ -243,10 +243,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       }
       return true;
     } catch (e) {
+      // 抓取期间用户可能已编辑保存：失败时也以库里的最新行为准，
+      // 不把抓取前的旧行写回缓存（否则订阅卡回到旧名称）
+      ProfileEntry? latest;
+      try {
+        latest = sl<ProfileRepository>().getProfile(profileId);
+      } catch (_) {
+        latest = null;
+      }
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
-            .copyWith(syncStatus: SyncStatus.error),
+            .copyWith(profile: latest, syncStatus: SyncStatus.error),
       );
       if (silent) {
         AppLogger.w(
@@ -268,6 +276,17 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   void invalidate(int profileId) {
     final items = Map<int, SubscriptionItemEntry>.from(state.items)..remove(profileId);
     emit(SubscriptionItemsState(items: items));
+  }
+
+  /// 编辑保存后就地更新缓存里的订阅行：只换 [ProfileEntry]，保留已解析的
+  /// SingBox 与同步状态。
+  ///
+  /// 不能改用 [invalidate]——那会清掉整条缓存，订阅卡在重载完成前渲染为空，
+  /// 且上次同步失败的标记会被重新加载写成 success 而无声洗掉。
+  void updateCachedProfile(int profileId, ProfileEntry profile) {
+    final entry = state.entryOf(profileId);
+    if (entry == null) return;
+    _put(profileId, entry.copyWith(profile: profile));
   }
 
   void _put(int profileId, SubscriptionItemEntry entry) {

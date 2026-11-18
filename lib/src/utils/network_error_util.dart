@@ -10,6 +10,15 @@ import 'package:dio/dio.dart';
 /// `DioException [unknown]: null` 这类黑盒报错。
 String translateSubscriptionError(Object error) {
   if (error is DioException) {
+    // 超时：Dio 的原文是给开发者看的英文长句，换成可读提示
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout) {
+      final context = navigatorKey.currentContext;
+      return context != null
+          ? S.of(context).errSubscriptionTimeout
+          : '连接订阅服务器超时，请检查网络后重试';
+    }
     final inner = error.error;
 
     // TLS 握手失败。典型场景:订阅站点证书链不完整(未下发中间证书),
