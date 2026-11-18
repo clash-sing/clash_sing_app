@@ -618,6 +618,20 @@ class SZh extends S {
   String get errSubscriptionTimeout => '连接订阅服务器超时，请检查网络后重试';
 
   @override
+  String get errSubscriptionReceiveTimeout => '订阅服务器长时间没有响应，请稍后重试';
+
+  @override
+  String get errSubscriptionNetworkUnreachable => '无法连接订阅服务器，请检查网络或订阅地址';
+
+  @override
+  String get errSubscriptionDownloadFailed => '订阅下载失败，请稍后重试';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return '订阅下载失败（HTTP $statusCode），请检查订阅链接是否有效';
+  }
+
+  @override
   String get splitTunnelingSaved => '已保存。已连接时，断开再连接后生效。';
 
   @override
@@ -1238,6 +1252,20 @@ class SZhHant extends SZh {
 
   @override
   String get errSubscriptionTimeout => '連線訂閱伺服器逾時，請檢查網路後重試';
+
+  @override
+  String get errSubscriptionReceiveTimeout => '訂閱伺服器長時間沒有回應，請稍後重試';
+
+  @override
+  String get errSubscriptionNetworkUnreachable => '無法連線訂閱伺服器，請檢查網路或訂閱位址';
+
+  @override
+  String get errSubscriptionDownloadFailed => '訂閱下載失敗，請稍後重試';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return '訂閱下載失敗（HTTP $statusCode），請檢查訂閱連結是否有效';
+  }
 
   @override
   String get splitTunnelingSaved => '已儲存。已連線時，中斷再連線後生效。';

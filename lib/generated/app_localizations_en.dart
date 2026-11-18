@@ -633,6 +633,23 @@ class SEn extends S {
       'Timed out connecting to the subscription server. Check your network and try again.';
 
   @override
+  String get errSubscriptionReceiveTimeout =>
+      'The subscription server is not responding. Try again later.';
+
+  @override
+  String get errSubscriptionNetworkUnreachable =>
+      'Could not connect to the subscription server. Check your network and the subscription link.';
+
+  @override
+  String get errSubscriptionDownloadFailed =>
+      'Failed to download the subscription. Try again later.';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return 'Failed to download the subscription (HTTP $statusCode). Check that the subscription link is valid.';
+  }
+
+  @override
   String get splitTunnelingSaved =>
       'Saved. If connected, disconnect and reconnect to apply.';
 
