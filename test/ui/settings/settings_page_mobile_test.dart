@@ -83,6 +83,15 @@ void main() {
     expect(SettingsStorage().appLanguage, const Locale('en'));
   });
 
+  testWidgets('语言列表用各语言自己的名称（英文界面下也能认出中文）', (tester) async {
+    await pumpSettings(tester);
+    await openLanguageDialog(tester);
+
+    expect(find.widgetWithText(SimpleDialogOption, 'English'), findsOneWidget);
+    expect(find.widgetWithText(SimpleDialogOption, '简体中文'), findsOneWidget);
+    expect(find.widgetWithText(SimpleDialogOption, '繁體中文'), findsOneWidget);
+  });
+
   testWidgets('选「系统默认」清除固定语言', (tester) async {
     SettingsStorage().appLanguage = const Locale('en');
     await pumpSettings(tester);

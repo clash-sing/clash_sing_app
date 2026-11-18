@@ -13,6 +13,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color downloadSpeed;
   final Color uploadSpeed;
 
+  /// 「已连接」状态色（首页连接卡）
+  final Color connected;
+
   const AppColors({
     required this.latencyLow,
     required this.latencyMedium,
@@ -25,6 +28,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.logError,
     required this.downloadSpeed,
     required this.uploadSpeed,
+    required this.connected,
   });
 
   @override
@@ -40,6 +44,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? logError,
     Color? downloadSpeed,
     Color? uploadSpeed,
+    Color? connected,
   }) {
     return AppColors(
       latencyLow: latencyLow ?? this.latencyLow,
@@ -53,6 +58,7 @@ class AppColors extends ThemeExtension<AppColors> {
       logError: logError ?? this.logError,
       downloadSpeed: downloadSpeed ?? this.downloadSpeed,
       uploadSpeed: uploadSpeed ?? this.uploadSpeed,
+      connected: connected ?? this.connected,
     );
   }
 
@@ -73,6 +79,7 @@ class AppColors extends ThemeExtension<AppColors> {
       logError: Color.lerp(logError, other.logError, t)!,
       downloadSpeed: Color.lerp(downloadSpeed, other.downloadSpeed, t)!,
       uploadSpeed: Color.lerp(uploadSpeed, other.uploadSpeed, t)!,
+      connected: Color.lerp(connected, other.connected, t)!,
     );
   }
 

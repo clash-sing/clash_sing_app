@@ -1166,6 +1166,120 @@ abstract class S {
   /// **'首次连接需要下载分流规则，下载失败，请检查网络后重试'**
   String get vpnRuleSetDownloadFailed;
 
+  /// No description provided for @testLatency.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试延迟'**
+  String get testLatency;
+
+  /// No description provided for @testGroupLatency.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试本组延迟'**
+  String get testGroupLatency;
+
+  /// No description provided for @refreshIp.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新 IP 信息'**
+  String get refreshIp;
+
+  /// No description provided for @switchToListView.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为列表'**
+  String get switchToListView;
+
+  /// No description provided for @switchToGridView.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为网格'**
+  String get switchToGridView;
+
+  /// No description provided for @syncAllSubscriptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新全部订阅'**
+  String get syncAllSubscriptions;
+
+  /// No description provided for @save.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get save;
+
+  /// No description provided for @importSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入'**
+  String get importSubscription;
+
+  /// No description provided for @applyAppendRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用规则'**
+  String get applyAppendRules;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get selectAll;
+
+  /// No description provided for @deselectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get deselectAll;
+
+  /// No description provided for @clearLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空日志'**
+  String get clearLogs;
+
+  /// No description provided for @pauseLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get pauseLogs;
+
+  /// No description provided for @resumeLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get resumeLogs;
+
+  /// No description provided for @filterLogLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选日志等级'**
+  String get filterLogLevel;
+
+  /// No description provided for @paste.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get paste;
+
+  /// No description provided for @ipFetchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'IP 地址获取失败'**
+  String get ipFetchFailed;
+
+  /// No description provided for @noProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无节点'**
+  String get noProxies;
+
+  /// No description provided for @noProxiesTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入订阅后，节点显示在这里。'**
+  String get noProxiesTip;
+
   /// No description provided for @vpnPermissionDenied.
   ///
   /// In zh, this message translates to:
@@ -1183,6 +1297,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'已保存。已连接时，断开再连接后生效。'**
   String get splitTunnelingSaved;
+
+  /// No description provided for @splitTunnelingOffDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部应用都通过代理访问网络'**
+  String get splitTunnelingOffDesc;
+
+  /// No description provided for @noLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无日志'**
+  String get noLogs;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

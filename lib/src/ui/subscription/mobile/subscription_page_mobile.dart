@@ -1,5 +1,6 @@
 import 'dart:io' as io;
 
+import 'package:flutter/services.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -134,6 +135,40 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     );
   }
 
+  /// 校验并保存：新建走导入，编辑走更新。AppBar 图标与页面底部按钮共用。
+  Future<void> _submit(AddSubscriptionCubit cubit) async {
+    if (_formKey.currentState?.validate() != true) return;
+    _formKey.currentState?.save();
+    try {
+      final SaveResult saveResult;
+      if (_profile != null) {
+        saveResult = await cubit.updateProfile(_profile!);
+      } else {
+        saveResult = await cubit.saveSubscription();
+      }
+      if (mounted) {
+        if (saveResult.isSuccess) {
+          Navigator.pop(context);
+        } else if (saveResult.errorMsg?.isNotEmpty == true) {
+          SnackBarUtil.showError(saveResult.errorMsg!);
+        }
+      }
+    } catch (e) {
+      // 保存异常兜底（仓库/配置文件写失败等）：提示后停留本页
+      if (mounted) SnackBarUtil.showError(e.toString());
+    }
+  }
+
+  /// 把剪贴板里的文本填进订阅链接输入框；剪贴板为空时不改动已有内容。
+  Future<void> _pasteLink() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    // 剪贴板返回前页面可能已经退出，输入框的控制器已销毁
+    if (!mounted) return;
+    final text = data?.text?.trim();
+    if (text == null || text.isEmpty) return;
+    _controllerSubscriptionLink.text = text;
+  }
+
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     return Scaffold(
       appBar: AppBar(
@@ -145,30 +180,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
             icon: widget.profileId == null
                 ? const Icon(Icons.file_download)
                 : const Icon(Icons.save),
-            onPressed: state.isLoading
-                ? null
-                : () async {
-                    if (_formKey.currentState?.validate() != true) return;
-                    _formKey.currentState?.save();
-                    try {
-                      final SaveResult saveResult;
-                      if (_profile != null) {
-                        saveResult = await cubit.updateProfile(_profile!);
-                      } else {
-                        saveResult = await cubit.saveSubscription();
-                      }
-                      if (mounted) {
-                        if (saveResult.isSuccess) {
-                          Navigator.pop(context);
-                        } else if (saveResult.errorMsg?.isNotEmpty == true) {
-                          SnackBarUtil.showError(saveResult.errorMsg!);
-                        }
-                      }
-                    } catch (e) {
-                      // 保存异常兜底（仓库/配置文件写失败等）：提示后停留本页
-                      if (mounted) SnackBarUtil.showError(e.toString());
-                    }
-                  },
+            tooltip: widget.profileId == null
+                ? S.of(context).importSubscription
+                : S.of(context).save,
+            onPressed: state.isLoading ? null : () => _submit(cubit),
           ),
         ],
       ),
@@ -184,11 +199,22 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   // subscription link
                   controller: _controllerSubscriptionLink,
                   enabled: !_isLocalFileSub,
+                  // URL 键盘：中文输入法下也输入半角的 : / .
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     labelText: S.of(context).subscriptionLink,
                     hintText: S.of(context).addSubscriptionLinkHint,
+                    suffixIcon: _isLocalFileSub
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.content_paste),
+                            tooltip: S.of(context).paste,
+                            onPressed: _pasteLink,
+                          ),
                   ),
                   onSaved: (value) => cubit.updateLink(value!),
                   validator: (value) => cubit.validateLink(
@@ -289,6 +315,18 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 if (widget.profileId != null) ...[
                   _buildPersonalizationSection(state, cubit),
                 ],
+                // 带文字的主操作：与 AppBar 右上角的图标是同一个动作
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: state.isLoading ? null : () => _submit(cubit),
+                    child: Text(
+                      widget.profileId == null
+                          ? S.of(context).importSubscription
+                          : S.of(context).save,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
