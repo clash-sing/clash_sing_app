@@ -100,6 +100,7 @@ Widget buttonPreview() {
           logError: Colors.red,
           downloadSpeed: Colors.blue,
           uploadSpeed: Colors.green,
+          connected: Colors.green,
         ),
       ],
     ),

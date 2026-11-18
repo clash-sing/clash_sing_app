@@ -76,6 +76,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                       Expanded(child: Container()),
                       SquareButton(
                         icon: Icons.arrow_forward,
+                        tooltip: S.of(context).subscriptionManagement,
                         onPressed: () {
                           context.go(AppRouter.subs);
                         },
@@ -88,14 +89,16 @@ class _HomePageMobileState extends State<HomePageMobile> {
                   _buildEmptyView(),
                 ] else ...[
                   SubscriptionItem(isHomePage: true, profileId: profileId),
+                  SizedBox(height: 16.0),
+                  // 连接卡固定在订阅卡下面：连接前后按钮在同一个位置，
+                  // 节点、代理组、模式在它下面展开
+                  HomeConnect(),
                   if (proxyState is ProxyStarted) ...[
                     Divider(height: 32.0, thickness: 1.0),
                     HomeProxies(),
                     SizedBox(height: 16.0),
                     ClashModeSwitch(),
                   ],
-                  SizedBox(height: 16.0),
-                  HomeConnect(),
                 ],
               ],
             ),

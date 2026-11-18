@@ -9,8 +9,9 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 手机端分应用代理页测试：点保存后有提示，说明已连接时要重连才生效
-/// （原先保存后没有任何反应）。
+/// 手机端分应用代理页测试：
+/// 1. 点保存后有提示，说明已连接时要重连才生效（原先保存后没有任何反应）；
+/// 2. 模式为「关闭」时用文字说明当前效果，不只是一个图标。
 void main() {
   setUp(() {
     SettingsStorage.mockInit();
@@ -51,5 +52,11 @@ void main() {
       find.text('Saved. If connected, disconnect and reconnect to apply.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('模式为关闭时用文字说明：全部应用都走代理', (tester) async {
+    await pumpPage(tester);
+
+    expect(find.text('All apps access the network through the proxy'), findsOneWidget);
   });
 }

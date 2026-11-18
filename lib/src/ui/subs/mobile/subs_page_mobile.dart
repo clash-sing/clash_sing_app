@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/ui/widgets/empty_state.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,17 +26,26 @@ class _SubsPageMobileState extends State<SubsPageMobile> {
       // body: SingleChildScrollView(
       //   child: Container(padding: const EdgeInsets.all(12.0), child: _buildSubs()),
       // ),
-      body: Container(
-        padding: const EdgeInsets.all(12.0),
-        child: ListView.separated(
-          itemBuilder: (context, index) => SubscriptionItem(
-            profileId: state.profileIds[index],
-            onTap: () => context.read<SubsCubit>().select(state.profileIds[index]),
-          ),
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemCount: state.profileIds.length,
-        ),
-      ),
+      body: state.profileIds.isEmpty
+          ? EmptyState(
+              icon: Icons.subscriptions_outlined,
+              title: S.of(context).noSubscriptions,
+              actionLabel: S.of(context).addSubscription,
+              onAction: () => context.push(AppRouter.editSub),
+            )
+          : Container(
+              padding: const EdgeInsets.all(12.0),
+              child: ListView.separated(
+                itemBuilder: (context, index) => SubscriptionItem(
+                  profileId: state.profileIds[index],
+                  onTap: () =>
+                      context.read<SubsCubit>().select(state.profileIds[index]),
+                ),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemCount: state.profileIds.length,
+              ),
+            ),
     );
   }
 
@@ -49,6 +59,7 @@ class _SubsPageMobileState extends State<SubsPageMobile> {
             width: 24,
             colorFilter: ColorFilter.mode(Theme.of(context).iconTheme.color!, BlendMode.srcIn),
           ),
+          tooltip: S.of(context).syncAllSubscriptions,
           onPressed: state.profileIds.isEmpty
               ? null
               : () {
@@ -57,6 +68,7 @@ class _SubsPageMobileState extends State<SubsPageMobile> {
         ),
         IconButton(
           icon: Icon(Icons.add, fontWeight: FontWeight.bold),
+          tooltip: S.of(context).addSubscription,
           onPressed: () {
             context.push(AppRouter.editSub);
           },

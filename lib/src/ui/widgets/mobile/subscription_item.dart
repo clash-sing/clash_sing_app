@@ -96,7 +96,7 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
                           itemState.profile!.webPageUrl!,
                           key: const ValueKey('profile_web_page_url'),
                           style: TextStyle(
-                            color: Colors.blue,
+                            color: Theme.of(context).colorScheme.primary,
                             fontSize:
                                 Theme.of(context).textTheme.bodyMedium?.fontSize,
                             overflow: TextOverflow.ellipsis,
@@ -116,21 +116,22 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
         else
           CircleButton(
             icon: itemState.syncStatus == SyncStatus.error ? Icons.sync_problem : Icons.sync,
+            tooltip: S.of(context).syncSubscription,
             onPressed: () {
               context.read<SubscriptionItemCubit>().sync(widget.profileId);
             },
           ),
-        SizedBox(width: 12.0),
         CircleButton(
           icon: Icons.edit_outlined,
+          tooltip: S.of(context).editSubscription,
           onPressed: () {
             context.push(AppRouter.editSub.replaceFirst(':id', widget.profileId.toString()));
           },
         ),
         if (!widget.isHomePage) ...[
-          SizedBox(width: 12.0),
           CircleButton(
             icon: Icons.delete,
+            tooltip: S.of(context).deleteSubscription,
             onPressed: () {
               showDialog(
                 context: context,
@@ -218,7 +219,11 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
 
   Widget _buildBottomView(BuildContext context) {
     return DefaultTextStyle.merge(
-      style: TextStyle(fontSize: (Theme.of(context).textTheme.bodySmall?.fontSize ?? 12.0) - 2.0),
+      // 已用 / 总量在上面的统计行里已经写过，这里只留进度条和更新时间
+      style: TextStyle(
+        fontSize: Theme.of(context).textTheme.labelSmall?.fontSize,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -232,19 +237,6 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
                   minHeight: 4.0,
                   borderRadius: BorderRadius.circular(2.0),
                 ),
-                SizedBox(height: 2.0),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      itemState.usedData == null ? '--' : BytesFormat.format(itemState.usedData!),
-                    ),
-                    Text(' / '),
-                    Text(
-                      itemState.totalData == null ? '--' : BytesFormat.format(itemState.totalData!),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -253,7 +245,6 @@ class _SubscriptionItemState extends State<SubscriptionItem> {
             padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4.0),
-              color: Theme.of(context).splashColor,
             ),
             child: Text(
               // lastUpdated 迁移为 DateTime?（旧模型为非空 epoch 毫秒），

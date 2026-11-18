@@ -47,6 +47,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
           if (logState.logs.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.clear_all),
+              tooltip: S.of(context).clearLogs,
               onPressed: () {
                 context.read<LogCubit>().clearLogs();
               },
@@ -54,6 +55,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
           if (running)
             IconButton(
               icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
+              tooltip: logState.isListening ? S.of(context).pauseLogs : S.of(context).resumeLogs,
               onPressed: () {
                 if (logState.isListening) {
                   context.read<LogCubit>().pauseListening();
@@ -64,6 +66,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
             ),
           IconButton(
             icon: const Icon(Icons.filter_list),
+            tooltip: S.of(context).filterLogLevel,
             onPressed: () {
               _showLevelFilterMenu(context, logState);
             },
@@ -122,6 +125,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
+    // 已连接但还没有日志：给一句说明，不留白屏
+    if (logState.logs.isEmpty) {
+      return Center(child: Text(S.of(context).noLogs));
+    }
     return SelectionArea(
       child: ListView.separated(
         padding: const EdgeInsets.all(8),
