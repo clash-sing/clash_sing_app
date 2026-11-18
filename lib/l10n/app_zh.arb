@@ -296,6 +296,20 @@
   "@vpnPermissionDenied": {},
   "errSubscriptionTimeout": "连接订阅服务器超时，请检查网络后重试",
   "@errSubscriptionTimeout": {},
+  "errSubscriptionReceiveTimeout": "订阅服务器长时间没有响应，请稍后重试",
+  "@errSubscriptionReceiveTimeout": {},
+  "errSubscriptionNetworkUnreachable": "无法连接订阅服务器，请检查网络或订阅地址",
+  "@errSubscriptionNetworkUnreachable": {},
+  "errSubscriptionDownloadFailed": "订阅下载失败，请稍后重试",
+  "@errSubscriptionDownloadFailed": {},
+  "errSubscriptionHttpStatus": "订阅下载失败（HTTP {statusCode}），请检查订阅链接是否有效",
+  "@errSubscriptionHttpStatus": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
   "splitTunnelingSaved": "已保存。已连接时，断开再连接后生效。",
   "@splitTunnelingSaved": {},
   "splitTunnelingOffDesc": "全部应用都通过代理访问网络",

@@ -1292,6 +1292,30 @@ abstract class S {
   /// **'连接订阅服务器超时，请检查网络后重试'**
   String get errSubscriptionTimeout;
 
+  /// No description provided for @errSubscriptionReceiveTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅服务器长时间没有响应，请稍后重试'**
+  String get errSubscriptionReceiveTimeout;
+
+  /// No description provided for @errSubscriptionNetworkUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接订阅服务器，请检查网络或订阅地址'**
+  String get errSubscriptionNetworkUnreachable;
+
+  /// No description provided for @errSubscriptionDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅下载失败，请稍后重试'**
+  String get errSubscriptionDownloadFailed;
+
+  /// No description provided for @errSubscriptionHttpStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅下载失败（HTTP {statusCode}），请检查订阅链接是否有效'**
+  String errSubscriptionHttpStatus(int statusCode);
+
   /// No description provided for @splitTunnelingSaved.
   ///
   /// In zh, this message translates to:
