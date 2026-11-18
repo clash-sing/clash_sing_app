@@ -278,6 +278,17 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     emit(SubscriptionItemsState(items: items));
   }
 
+  /// 编辑保存后就地更新缓存里的订阅行：只换 [ProfileEntry]，保留已解析的
+  /// SingBox 与同步状态。
+  ///
+  /// 不能改用 [invalidate]——那会清掉整条缓存，订阅卡在重载完成前渲染为空，
+  /// 且上次同步失败的标记会被重新加载写成 success 而无声洗掉。
+  void updateCachedProfile(int profileId, ProfileEntry profile) {
+    final entry = state.entryOf(profileId);
+    if (entry == null) return;
+    _put(profileId, entry.copyWith(profile: profile));
+  }
+
   void _put(int profileId, SubscriptionItemEntry entry) {
     emit(
       SubscriptionItemsState(
