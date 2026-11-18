@@ -238,6 +238,40 @@ void main() {
     expect(itemCubit.state.entryOf(aId)?.profile?.name, '新名');
   });
 
+  test('编辑非当前订阅只就地更新缓存行：同步状态与已解析配置都保留', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 换成抓取必失败的 cubit，让缓存条目处于「同步失败」态（保留 profile / singBox）
+    sl.unregister<SubscriptionItemCubit>();
+    final itemCubit = SubscriptionItemCubit(
+      fetcher: (_) async => throw Exception('network down'),
+    );
+    addTearDown(itemCubit.close);
+    sl.registerSingleton<SubscriptionItemCubit>(itemCubit);
+    await itemCubit.ensureLoaded(aId);
+    await itemCubit.sync(aId, silent: true);
+    expect(itemCubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
+    expect(itemCubit.state.entryOf(aId)?.singBox, isNotNull);
+
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://old.example.com/sub');
+    await cubit.updateProfile(repo.getProfile(aId)!);
+
+    final entry = itemCubit.state.entryOf(aId);
+    expect(entry?.profile?.name, '新名');
+    // 不能整条清缓存再重载：失败标记与已解析配置都必须原地保留
+    expect(entry?.syncStatus, SyncStatus.error);
+    expect(entry?.singBox, isNotNull);
+  });
+
   test('updateProfile 保存个性化三字段：UA/测速URL/证书校验随表单落行', () async {
     // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
     final profileCubit = ProfileCubit();

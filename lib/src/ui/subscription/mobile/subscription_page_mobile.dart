@@ -54,7 +54,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       return ProfileService.parseSubscribeLink(
         _controllerSubscriptionLink.text,
       ).isScheme('file');
-    } on FormatException {
+    } catch (_) {
+      // 不能只 catch FormatException：盘符 / UNC 开头的输入走 Uri.file，
+      // 路径里的非法字符抛 ArgumentError（Error 子类），同样要在构建期兜住
       return false;
     }
   }
