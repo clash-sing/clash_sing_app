@@ -11,6 +11,12 @@ class IpApi {
           dio ??
           Dio(
             BaseOptions(
+              // 这些 IP 查询站点在部分网络下会被丢包黑洞，Dio 的
+              // BaseOptions 默认不设超时，请求会无限挂起、界面永远停在
+              // 加载态：必须设明确上限。connectTimeout 只管 TCP 建连，
+              // TLS/响应挂起由 receiveTimeout 兜底。
+              connectTimeout: const Duration(seconds: 5),
+              receiveTimeout: const Duration(seconds: 5),
               headers: {
                 'Accept': 'application/json',
                 'User-Agent':
@@ -28,7 +34,7 @@ class IpApi {
   ];
 
   Future<IpModel> getIpInfo() async {
-    DioException? lastError;
+    Object? lastError;
     for (final api in _apis) {
       debugPrint('[IpApi] ${api.url}');
       try {
@@ -53,12 +59,14 @@ class IpApi {
           countryCode: json['country_code'] as String?,
           city: json['city'] as String?,
         );
-      } on DioException catch (e) {
+      } catch (e) {
+        // 单个源失败就换下一个：不仅限 DioException，劫持页/挑战页
+        // 返回的非 JSON 内容、字段缺失等解析异常同样要能回退。
         lastError = e;
         continue;
       }
     }
-    throw lastError!;
+    throw lastError ?? StateError('所有 IP 查询源均不可用');
   }
 
   /// 根据 ip 地址判断是 IPv4 还是 IPv6
