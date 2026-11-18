@@ -208,9 +208,12 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       // 结束后以刚落库的新值再抓一次，编辑后的 URL 才会真正生效。
       sl<SubscriptionItemCubit>().sync(profile.id, rerunIfInFlight: true);
     } else {
-      // 非当前订阅不触发 sync：让订阅卡的缓存失效，下次显示时重读刚落库的行，
-      // 否则卡片一直显示旧名称
-      sl<SubscriptionItemCubit>().invalidate(profile.id);
+      // 非当前订阅不触发 sync：就地把缓存里的行换成刚落库的新行（保留已解析
+      // 配置与同步状态），否则订阅卡一直显示旧名称
+      final updated = repository.getProfile(profile.id);
+      if (updated != null) {
+        sl<SubscriptionItemCubit>().updateCachedProfile(profile.id, updated);
+      }
     }
     return SaveResult(isSuccess: true);
   }

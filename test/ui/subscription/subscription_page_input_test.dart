@@ -59,4 +59,15 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('订阅链接'), findsOneWidget);
   });
+
+  testWidgets('盘符路径里的非法字符（Uri.file 抛 ArgumentError）也不在构建时崩', (tester) async {
+    await pumpAddPage(tester);
+
+    // 以盘符开头会走 Uri.file，路径里的 ? 抛 ArgumentError（不是 FormatException）
+    await tester.enterText(linkField(), r'C:\sub?1.json');
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('订阅链接'), findsOneWidget);
+  });
 }
