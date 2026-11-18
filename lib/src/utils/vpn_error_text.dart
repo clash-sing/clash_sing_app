@@ -8,4 +8,12 @@ abstract final class VpnErrorText {
   static bool isRuleSetDownloadError(String message) {
     return message.toLowerCase().contains('initial rule-set');
   }
+
+  /// Android 上用户在系统弹窗里拒绝 VPN 授权时，插件抛出的错误码。
+  ///
+  /// 插件以 `PlatformException(VPN_PERMISSION_DENIED, ...)` 报错，message 是写死的中文；
+  /// 按错误码识别，界面改用本地化提示。
+  static bool isVpnPermissionDenied(String message) {
+    return message.contains('VPN_PERMISSION_DENIED');
+  }
 }

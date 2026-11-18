@@ -130,6 +130,41 @@ void main() {
       containsAll(['proxy', 'node-a', 'node-b']),
     );
   });
+
+  test('分组成员里有直连出站时照常派生分组，不抛异常（直连不作为节点列出）', () {
+    final items = SubscriptionItemsState(
+      items: {
+        1: SubscriptionItemEntry(
+          singBox: SingBox.fromJson(
+            jsonDecode('''
+            {
+              "dns": {},
+              "inbounds": [],
+              "outbounds": [
+                {"type": "selector", "tag": "proxy", "outbounds": ["direct", "node-a"]},
+                {"type": "direct", "tag": "direct"},
+                {"type": "block", "tag": "node-a"}
+              ],
+              "route": {}
+            }
+            ''')
+                as Map<String, dynamic>,
+          ),
+          syncStatus: SyncStatus.success,
+        ),
+      },
+    );
+    final cubit = ProxiesCubit(
+      vpnBloc: _FakeVpnBloc(),
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(items),
+      groupCubit: _FakeGroupCubit(),
+    );
+    addTearDown(cubit.close);
+
+    expect(cubit.state.groups, hasLength(1));
+    expect(cubit.state.groups.single.items!.map((i) => i.tag), ['node-a']);
+  });
 }
 
 /// 最小 sing-box 配置：一个 selector 组 + 两个节点
