@@ -65,7 +65,10 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     for (final outboundGroup in singBox.groups) {
       // outbounds 字段只存在于 selector/urltest 判别子类上，经扩展统一收窄访问
       final itmes = outboundGroup.groupOutbounds
-          ?.map((tag) => allGroupItems.firstWhere((item) => item.tag == tag))
+          // 成员里的直连出站不在 allGroupItems 里（_buildGroupItems 不收直连），
+          // 找不到的成员跳过，不抛异常
+          ?.map((tag) => allGroupItems.firstWhereOrNull((item) => item.tag == tag))
+          .nonNulls
           .toList();
       final group = ClientGroup(
         tag: outboundGroup.tag,

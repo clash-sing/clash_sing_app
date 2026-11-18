@@ -132,19 +132,21 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                 subtitle: Text(_getLocaleString(locale)),
                 onTap: () async {
                   final settingsCubit = context.read<SettingsCubit>();
-                  final newLocale = await showDialog<Locale?>(
+                  // 用 record 包一层：「系统默认」的值本身就是 null，
+                  // 不包的话分不清「选了系统默认」和「取消对话框」
+                  final choice = await showDialog<({Locale? locale})>(
                     context: context,
                     builder: (context) {
                       return SimpleDialog(
                         title: Text(S.of(context).chooseLanguage),
                         children: [
                           SimpleDialogOption(
-                            onPressed: () => Navigator.pop(context, null),
+                            onPressed: () => Navigator.pop(context, (locale: null)),
                             child: Text(S.of(context).systemDefault),
                           ),
                           ...S.supportedLocales.map((e) {
                             return SimpleDialogOption(
-                              onPressed: () => Navigator.pop(context, e),
+                              onPressed: () => Navigator.pop(context, (locale: e)),
                               child: Text(e.getLanguageLabel(context)),
                             );
                           }),
@@ -152,7 +154,10 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                       );
                     },
                   );
-                  settingsCubit.updateLocale(newLocale);
+                  // 取消（返回键、点遮罩）时不改动已有设置
+                  if (choice != null) {
+                    settingsCubit.updateLocale(choice.locale);
+                  }
                 },
               ),
             ],

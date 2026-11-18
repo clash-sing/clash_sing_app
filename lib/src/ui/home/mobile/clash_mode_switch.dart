@@ -15,11 +15,11 @@ class ClashModeSwitch extends StatelessWidget {
     if (clientClashMode == null) {
       return const SizedBox.shrink();
     } else {
-      return Row(spacing: 16.0, children: _buildChildren(context, clientClashMode));
+      return _buildSegments(context, clientClashMode);
     }
   }
 
-  List<Widget> _buildChildren(
+  Widget _buildSegments(
     BuildContext context,
     ClientClashMode clientClashMode,
   ) {
@@ -29,7 +29,7 @@ class ClashModeSwitch extends StatelessWidget {
       } else if (mode == ClashMode.global) {
         return Icon(Icons.public);
       } else if (mode == ClashMode.direct) {
-        return Icon(Icons.arrow_forward);
+        return Icon(Icons.call_made);
       } else if (mode == ClashMode.block) {
         return Icon(Icons.block);
       } else {
@@ -51,31 +51,27 @@ class ClashModeSwitch extends StatelessWidget {
       }
     }
 
-    return clientClashMode.modes.map((mode) {
-      return Expanded(
-        child: InkWell(
-          onTap: mode == clientClashMode.currentMode
-              ? null
-              : () {
-                  context.read<VpnBloc>().add(VpnClashModeChanged(mode));
-                },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
-            decoration: BoxDecoration(
-              color: mode == clientClashMode.currentMode
-                  ? Theme.of(context).splashColor
-                  : Colors.transparent,
-              border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-              borderRadius: BorderRadius.circular(4.0),
+    // Material 3 分段按钮：选中态由组件给出（填充色 + 读屏的选中状态），
+    // 不再自己画描边方块
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<String>(
+        showSelectedIcon: false,
+        segments: [
+          for (final mode in clientClashMode.modes)
+            ButtonSegment<String>(
+              value: mode,
+              icon: getIcon(mode),
+              label: getLabel(mode),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [getIcon(mode), getLabel(mode)],
-            ),
-          ),
-        ),
-      );
-    }).toList();
+        ],
+        selected: {clientClashMode.currentMode},
+        onSelectionChanged: (selection) {
+          final mode = selection.first;
+          if (mode == clientClashMode.currentMode) return;
+          context.read<VpnBloc>().add(VpnClashModeChanged(mode));
+        },
+      ),
+    );
   }
 }

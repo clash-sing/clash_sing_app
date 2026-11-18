@@ -553,6 +553,92 @@ class SZh extends S {
 
   @override
   String get vpnRuleSetDownloadFailed => '首次连接需要下载分流规则，下载失败，请检查网络后重试';
+
+  @override
+  String get testLatency => '测试延迟';
+
+  @override
+  String get testGroupLatency => '测试本组延迟';
+
+  @override
+  String get refreshIp => '刷新 IP 信息';
+
+  @override
+  String get switchToListView => '切换为列表';
+
+  @override
+  String get switchToGridView => '切换为网格';
+
+  @override
+  String get syncAllSubscriptions => '更新全部订阅';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get importSubscription => '导入';
+
+  @override
+  String get applyAppendRules => '应用规则';
+
+  @override
+  String get selectAll => '全选';
+
+  @override
+  String get deselectAll => '取消全选';
+
+  @override
+  String get clearLogs => '清空日志';
+
+  @override
+  String get pauseLogs => '暂停';
+
+  @override
+  String get resumeLogs => '继续';
+
+  @override
+  String get filterLogLevel => '筛选日志等级';
+
+  @override
+  String get paste => '粘贴';
+
+  @override
+  String get ipFetchFailed => 'IP 地址获取失败';
+
+  @override
+  String get noProxies => '暂无节点';
+
+  @override
+  String get noProxiesTip => '导入订阅后，节点显示在这里。';
+
+  @override
+  String get vpnPermissionDenied => '没有 VPN 权限，无法连接。请再点一次连接，并在系统弹窗里选择允许。';
+
+  @override
+  String get errSubscriptionTimeout => '连接订阅服务器超时，请检查网络后重试';
+
+  @override
+  String get errSubscriptionReceiveTimeout => '订阅服务器长时间没有响应，请稍后重试';
+
+  @override
+  String get errSubscriptionNetworkUnreachable => '无法连接订阅服务器，请检查网络或订阅地址';
+
+  @override
+  String get errSubscriptionDownloadFailed => '订阅下载失败，请稍后重试';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return '订阅下载失败（HTTP $statusCode），请检查订阅链接是否有效';
+  }
+
+  @override
+  String get splitTunnelingSaved => '已保存。已连接时，断开再连接后生效。';
+
+  @override
+  String get splitTunnelingOffDesc => '全部应用都通过代理访问网络';
+
+  @override
+  String get noLogs => '暂无日志';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1103,4 +1189,90 @@ class SZhHant extends SZh {
 
   @override
   String get vpnRuleSetDownloadFailed => '首次連線需要下載分流規則，下載失敗，請檢查網路後重試';
+
+  @override
+  String get testLatency => '測試延遲';
+
+  @override
+  String get testGroupLatency => '測試本組延遲';
+
+  @override
+  String get refreshIp => '重新整理 IP 資訊';
+
+  @override
+  String get switchToListView => '切換為列表';
+
+  @override
+  String get switchToGridView => '切換為網格';
+
+  @override
+  String get syncAllSubscriptions => '更新全部訂閱';
+
+  @override
+  String get save => '儲存';
+
+  @override
+  String get importSubscription => '匯入';
+
+  @override
+  String get applyAppendRules => '套用規則';
+
+  @override
+  String get selectAll => '全選';
+
+  @override
+  String get deselectAll => '取消全選';
+
+  @override
+  String get clearLogs => '清空日誌';
+
+  @override
+  String get pauseLogs => '暫停';
+
+  @override
+  String get resumeLogs => '繼續';
+
+  @override
+  String get filterLogLevel => '篩選日誌等級';
+
+  @override
+  String get paste => '貼上';
+
+  @override
+  String get ipFetchFailed => 'IP 位址取得失敗';
+
+  @override
+  String get noProxies => '尚無節點';
+
+  @override
+  String get noProxiesTip => '匯入訂閱後，節點會顯示在這裡。';
+
+  @override
+  String get vpnPermissionDenied => '沒有 VPN 權限，無法連線。請再點一次連線，並在系統彈窗裡選擇允許。';
+
+  @override
+  String get errSubscriptionTimeout => '連線訂閱伺服器逾時，請檢查網路後重試';
+
+  @override
+  String get errSubscriptionReceiveTimeout => '訂閱伺服器長時間沒有回應，請稍後重試';
+
+  @override
+  String get errSubscriptionNetworkUnreachable => '無法連線訂閱伺服器，請檢查網路或訂閱位址';
+
+  @override
+  String get errSubscriptionDownloadFailed => '訂閱下載失敗，請稍後重試';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return '訂閱下載失敗（HTTP $statusCode），請檢查訂閱連結是否有效';
+  }
+
+  @override
+  String get splitTunnelingSaved => '已儲存。已連線時，中斷再連線後生效。';
+
+  @override
+  String get splitTunnelingOffDesc => '所有應用程式都透過代理存取網路';
+
+  @override
+  String get noLogs => '尚無日誌';
 }

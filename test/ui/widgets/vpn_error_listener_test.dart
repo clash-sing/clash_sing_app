@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,43 @@ void main() {
     expect(bloc.state.error, raw);
   });
 
+  testWidgets('拒绝 VPN 授权弹出本地化提示，不出现 PlatformException 原文', (tester) async {
+    final denying = _PermissionDeniedSingBox();
+    final deniedBloc = VpnBloc(singBox: denying);
+    addTearDown(() async {
+      await deniedBloc.close();
+      await denying.dispose();
+    });
+    deniedBloc.add(const VpnInitRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: deniedBloc,
+        child: VpnErrorListener(
+          child: MaterialApp(
+            scaffoldMessengerKey: scaffoldMessengerKey,
+            localizationsDelegates: [
+              S.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: S.supportedLocales,
+            locale: const Locale('zh'),
+            home: const Scaffold(body: SizedBox()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    deniedBloc.add(const VpnStartRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('没有 VPN 权限，无法连接。请再点一次连接，并在系统弹窗里选择允许。'), findsOneWidget);
+    expect(find.textContaining('PlatformException'), findsNothing);
+  });
+
   testWidgets('正常停止不弹出提示', (tester) async {
     await initBloc(tester);
     await pumpListener(tester);
@@ -123,4 +161,12 @@ void main() {
 
     expect(find.byType(SnackBar), findsNothing);
   });
+}
+
+/// 启动时模拟 Android 插件在用户拒绝 VPN 授权后的报错。
+class _PermissionDeniedSingBox extends FakeFlutterSingBox {
+  @override
+  Future<void> startVpn() async {
+    throw PlatformException(code: 'VPN_PERMISSION_DENIED', message: '用户拒绝了VPN权限');
+  }
 }

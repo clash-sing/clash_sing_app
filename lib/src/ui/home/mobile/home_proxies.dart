@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/ui/widgets/latency_icon.dart';
+import 'package:clash_sing_app/src/ui/widgets/latency_label.dart';
 import 'package:clash_sing_app/src/ui/widgets/normal_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/square_button.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
@@ -86,11 +87,10 @@ class _HomeProxiesState extends State<HomeProxies> {
                 borderRadius: BorderRadius.circular(4.0),
               ),
               child: Center(
-                child: Text(
-                  _homeProxiesState.selectedGroupItem?.urlTestDelay == null
-                      ? ' -- '
-                      : '${_homeProxiesState.selectedGroupItem!.urlTestDelay}ms',
-                  style: Theme.of(context).textTheme.bodySmall,
+                // 与节点页同一个判据：没有测速结果显示「--」，不显示「0ms」
+                child: LatencyLabel(
+                  urlTestTime: _homeProxiesState.selectedGroupItem?.urlTestTime ?? 0,
+                  urlTestDelay: _homeProxiesState.selectedGroupItem?.urlTestDelay ?? 0,
                 ),
               ),
             ),
@@ -109,11 +109,17 @@ class _HomeProxiesState extends State<HomeProxies> {
               ),
             ),
             SizedBox(width: 8.0),
-            LatencyIcon(latency: _homeProxiesState.selectedGroupItem?.urlTestDelay),
+            LatencyIcon(
+              // 没有测速结果时按「未知」画灰色信号格
+              latency: _homeProxiesState.selectedGroupItem?.urlTestTime == 0
+                  ? null
+                  : _homeProxiesState.selectedGroupItem?.urlTestDelay,
+            ),
           ],
         ),
         trailing: SquareButton(
           icon: Icons.speed,
+          tooltip: S.of(context).testLatency,
           onPressed: selectedGroupTag?.isNotEmpty != true
               ? null
               : () {
@@ -135,7 +141,8 @@ class _HomeProxiesState extends State<HomeProxies> {
               Text(S.of(context).proxyGroup),
               Expanded(child: Container()),
               SquareButton(
-                icon: Icons.sync,
+                icon: Icons.speed,
+                tooltip: S.of(context).testGroupLatency,
                 onPressed: selectedGroupTag?.isNotEmpty != true
                     ? null
                     : () {
@@ -196,6 +203,7 @@ Widget preview() {
           logError: Colors.red,
           downloadSpeed: Colors.blue,
           uploadSpeed: Colors.green,
+          connected: Colors.green,
         ),
       ],
     ),

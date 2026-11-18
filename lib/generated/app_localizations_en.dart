@@ -133,10 +133,10 @@ class SEn extends S {
   String get english => 'English';
 
   @override
-  String get simplifiedChinese => 'Simplified Chinese';
+  String get simplifiedChinese => '简体中文';
 
   @override
-  String get traditionalChinese => 'Traditional Chinese';
+  String get traditionalChinese => '繁體中文';
 
   @override
   String get about => 'About';
@@ -565,4 +565,98 @@ class SEn extends S {
   @override
   String get vpnRuleSetDownloadFailed =>
       'First connection needs to download routing rules. Download failed; check your network and try again.';
+
+  @override
+  String get testLatency => 'Test latency';
+
+  @override
+  String get testGroupLatency => 'Test latency of this group';
+
+  @override
+  String get refreshIp => 'Refresh IP info';
+
+  @override
+  String get switchToListView => 'Switch to list view';
+
+  @override
+  String get switchToGridView => 'Switch to grid view';
+
+  @override
+  String get syncAllSubscriptions => 'Update all subscriptions';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get importSubscription => 'Import';
+
+  @override
+  String get applyAppendRules => 'Apply rules';
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get deselectAll => 'Deselect all';
+
+  @override
+  String get clearLogs => 'Clear logs';
+
+  @override
+  String get pauseLogs => 'Pause';
+
+  @override
+  String get resumeLogs => 'Resume';
+
+  @override
+  String get filterLogLevel => 'Filter log levels';
+
+  @override
+  String get paste => 'Paste';
+
+  @override
+  String get ipFetchFailed => 'Failed to get IP address';
+
+  @override
+  String get noProxies => 'No nodes yet';
+
+  @override
+  String get noProxiesTip =>
+      'Nodes appear here after you import a subscription.';
+
+  @override
+  String get vpnPermissionDenied =>
+      'VPN permission was not granted, so the connection cannot start. Tap connect again and choose Allow in the system dialog.';
+
+  @override
+  String get errSubscriptionTimeout =>
+      'Timed out connecting to the subscription server. Check your network and try again.';
+
+  @override
+  String get errSubscriptionReceiveTimeout =>
+      'The subscription server is not responding. Try again later.';
+
+  @override
+  String get errSubscriptionNetworkUnreachable =>
+      'Could not connect to the subscription server. Check your network and the subscription link.';
+
+  @override
+  String get errSubscriptionDownloadFailed =>
+      'Failed to download the subscription. Try again later.';
+
+  @override
+  String errSubscriptionHttpStatus(int statusCode) {
+    return 'Failed to download the subscription (HTTP $statusCode). Check that the subscription link is valid.';
+  }
+
+  @override
+  String get splitTunnelingSaved =>
+      'Saved. If connected, disconnect and reconnect to apply.';
+
+  @override
+  String get splitTunnelingOffDesc =>
+      'All apps access the network through the proxy';
+
+  @override
+  String get noLogs => 'No logs yet';
 }

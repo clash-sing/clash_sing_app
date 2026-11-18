@@ -34,4 +34,16 @@ void main() {
       expect(VpnErrorText.isRuleSetDownloadError(''), isFalse);
     });
   });
+
+  group('VpnErrorText.isVpnPermissionDenied', () {
+    test('识别 Android 插件在用户拒绝 VPN 授权时抛出的 PlatformException 文本', () {
+      const raw = 'PlatformException(VPN_PERMISSION_DENIED, 用户拒绝了VPN权限, null, null)';
+
+      expect(VpnErrorText.isVpnPermissionDenied(raw), isTrue);
+    });
+
+    test('其它启动错误不误判', () {
+      expect(VpnErrorText.isVpnPermissionDenied('start service: decode config: EOF'), isFalse);
+    });
+  });
 }

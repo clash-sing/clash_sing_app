@@ -25,10 +25,15 @@ class VpnErrorListener extends StatelessWidget {
         // 规则集首连下载失败翻译为可读提示；其余错误保持原文。
         // 本地化 context 取自 MaterialApp 之下的 scaffoldMessengerKey。
         final BuildContext? localizationsContext = SnackBarUtil.messengerContext;
-        final String message = localizationsContext != null &&
-                VpnErrorText.isRuleSetDownloadError(raw)
-            ? S.of(localizationsContext).vpnRuleSetDownloadFailed
-            : raw;
+        // 拒绝 VPN 授权同样翻译，不把 PlatformException 原文给用户。
+        final String message = switch (localizationsContext) {
+          null => raw,
+          final ctx when VpnErrorText.isRuleSetDownloadError(raw) =>
+            S.of(ctx).vpnRuleSetDownloadFailed,
+          final ctx when VpnErrorText.isVpnPermissionDenied(raw) =>
+            S.of(ctx).vpnPermissionDenied,
+          _ => raw,
+        };
         SnackBarUtil.showError(message);
       },
       child: child,
