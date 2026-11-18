@@ -88,7 +88,6 @@ class HomeConnect extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -96,7 +95,7 @@ class HomeConnect extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        SizedBox(height: 8),
+                        SizedBox(height: 4),
                         _buildIp(context),
                       ],
                     ),
@@ -111,10 +110,7 @@ class HomeConnect extends StatelessWidget {
     );
   }
 
-  Widget _buildStartingOrStopping(
-    BuildContext context,
-    ProxyState state,
-  ) {
+  Widget _buildStartingOrStopping(BuildContext context, ProxyState state) {
     return Card(
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.primaryContainer.withAlpha(128),
@@ -235,7 +231,7 @@ class HomeConnect extends StatelessWidget {
   /// 刷新 IP 信息的按钮：图标 24dp，点击区补到 48dp，并带名称
   Widget _buildRefreshIp(BuildContext context) {
     return TapTargetPadding(
-      tapTargetSize: SquareButton.tapTargetSize,
+      tapTargetSize: Theme.of(context).iconTheme.size ?? 24,
       tooltip: S.of(context).refreshIp,
       onPressed: () => context.read<HomeConnectCubit>().refresh(),
       child: const Icon(Icons.refresh),
@@ -245,9 +241,15 @@ class HomeConnect extends StatelessWidget {
   Widget _buildIp(BuildContext context) {
     final ipState = context.watch<HomeConnectCubit>().state;
     if (ipState.isLoading) {
-      return SizedBox.square(
-        dimension: 14,
-        child: const CupertinoActivityIndicator(),
+      // 加载中同样给出刷新入口：请求挂起或耗时过长时用户能主动重试
+      return Row(
+        children: [
+          const SizedBox.square(
+            dimension: 14,
+            child: CupertinoActivityIndicator(radius: 7),
+          ),
+          _buildRefreshIp(context),
+        ],
       );
     }
     if (ipState.error != null) {
@@ -264,6 +266,7 @@ class HomeConnect extends StatelessWidget {
         Text(data?.flag?.toString() ?? '--'),
         SizedBox(width: 4),
         Flexible(child: Text(data?.ip ?? '---.---.---.---')),
+        SizedBox(width: 8),
         _buildRefreshIp(context),
       ],
     );

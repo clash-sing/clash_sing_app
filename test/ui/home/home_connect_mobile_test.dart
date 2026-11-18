@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
@@ -12,6 +14,7 @@ import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_proxies.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +39,7 @@ void main() {
     WidgetTester tester, {
     required ProxyState proxyState,
     Future<IpModel?> Function()? ipLoader,
+    Duration ipTimeout = const Duration(seconds: 15),
   }) async {
     tester.view.physicalSize = const Size(411, 914);
     tester.view.devicePixelRatio = 1.0;
@@ -64,7 +68,10 @@ void main() {
       groupCubit: groupCubit,
     );
     addTearDown(homeProxiesCubit.close);
-    final homeConnectCubit = HomeConnectCubit(loader: ipLoader ?? () async => null);
+    final homeConnectCubit = HomeConnectCubit(
+      loader: ipLoader ?? () async => null,
+      timeout: ipTimeout,
+    );
     addTearDown(homeConnectCubit.close);
     final windowsServiceCubit = WindowsServiceCubit(singBox: singBox);
     addTearDown(windowsServiceCubit.close);
@@ -155,6 +162,25 @@ void main() {
 
     expect(find.text('Failed to get IP address'), findsOneWidget);
     expect(find.text('IP 地址获取失败'), findsNothing);
+  });
+
+  testWidgets('IP 加载中也能手动刷新重试', (tester) async {
+    final never = Completer<IpModel?>();
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStopped(),
+      ipLoader: () => never.future,
+      ipTimeout: const Duration(seconds: 5),
+    );
+
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+    // find.byTooltip 在组件拆包后匹配不到 material_ui 的 Tooltip，
+    // 这里直接断言刷新图标本身（首页唯一）
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+
+    // 收尾：完成挂起的请求，避免测试结束时留下未触发的超时计时器
+    never.complete(null);
+    await tester.pump();
   });
 
   testWidgets('已连接：连接卡排在节点区之前，位置与未连接时相同', (tester) async {
