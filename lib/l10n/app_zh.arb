@@ -315,5 +315,7 @@
   "splitTunnelingOffDesc": "全部应用都通过代理访问网络",
   "@splitTunnelingOffDesc": {},
   "noLogs": "暂无日志",
-  "@noLogs": {}
+  "@noLogs": {},
+  "startProxyFirst": "请先启动代理服务",
+  "unsupportedSubscriptionFile": "只能选 json、yaml、yml、txt 文件"
 }

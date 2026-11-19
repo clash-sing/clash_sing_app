@@ -659,4 +659,11 @@ class SEn extends S {
 
   @override
   String get noLogs => 'No logs yet';
+
+  @override
+  String get startProxyFirst => 'Start the proxy first';
+
+  @override
+  String get unsupportedSubscriptionFile =>
+      'Pick a json, yaml, yml or txt file';
 }

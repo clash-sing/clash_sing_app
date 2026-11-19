@@ -639,6 +639,12 @@ class SZh extends S {
 
   @override
   String get noLogs => '暂无日志';
+
+  @override
+  String get startProxyFirst => '请先启动代理服务';
+
+  @override
+  String get unsupportedSubscriptionFile => '只能选 json、yaml、yml、txt 文件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1275,4 +1281,10 @@ class SZhHant extends SZh {
 
   @override
   String get noLogs => '尚無日誌';
+
+  @override
+  String get startProxyFirst => '請先啟動代理服務';
+
+  @override
+  String get unsupportedSubscriptionFile => '只能選 json、yaml、yml、txt 檔案';
 }
