@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
+import 'package:clash_sing_app/src/utils/tun_stack.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -163,7 +164,11 @@ class MergeSingboxConfig {
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
-    await file.writeAsString(jsonEncode(singBox.toJson()));
+    // Android 17 及以上隧道改用 gvisor 协议栈：默认协议栈的 TCP 转发会被系统的本地网络保护
+    // 拦住（见 tun_stack.dart）
+    final Map<String, dynamic> config = singBox.toJson();
+    applyTunStack(config, await resolveTunStack());
+    await file.writeAsString(jsonEncode(config));
     // 两键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
     try {
       CoreStorage().setUsingConfig(file.parent.path);
