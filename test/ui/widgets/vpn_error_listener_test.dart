@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -70,7 +71,71 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(SnackBar), findsOneWidget);
-    expect(find.text('内核启动失败'), findsOneWidget);
+    // 其它错误写「连接失败：」加原因
+    expect(find.text('连接失败：内核启动失败'), findsOneWidget);
+  });
+
+  testWidgets('已连接时一条命令出错（这里是断开失败）：连接没有断，不写「连接失败」，只写原因', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+
+    fake.proxyStateController.add(const ProxyStarted());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    expect(bloc.state.proxyState, isA<ProxyStarted>());
+
+    fake.throwOnStop = true;
+    bloc.add(const VpnStopRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(bloc.state.failure, isNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('连接失败'), findsNothing);
+    expect(find.textContaining('stopVpn failed'), findsOneWidget);
+  });
+
+  testWidgets('连接失败过以后停着，又来一条别的命令的错（这里是断开失败）：只写原因，不带「连接失败」', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+
+    fake.proxyStateController.add(const ProxyStarted());
+    await tester.runAsync(() => pumpEventQueue());
+    fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(bloc.state.failure, isNotNull, reason: '前提：记着一次连接失败');
+
+    fake.throwOnStop = true;
+    bloc.add(const VpnStopRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(bloc.state.failure, isNotNull, reason: '失败记录还留着（页头靠它）');
+    expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    expect(find.textContaining('连接失败：Bad state'), findsNothing);
+    expect(find.textContaining('连接失败：stopVpn'), findsNothing);
+  });
+
+  testWidgets('连着两次启动都失败：第二次照样写「连接失败：」', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+    fake.throwOnStart = true;
+    for (var i = 0; i < 2; i++) {
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('连接失败：'), findsOneWidget, reason: '第 ${i + 1} 次');
+      scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+      await tester.pump();
+      // error 是一次性的：中间来一次别的状态更新把它清掉
+      bloc.add(const VpnFailureCleared());
+      await tester.runAsync(() => pumpEventQueue());
+    }
   });
 
   testWidgets('规则集下载失败弹出本地化提示（state 保留原文）', (tester) async {
@@ -160,6 +225,46 @@ void main() {
     await pumpListener(tester);
 
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  Future<void> denyPermission(WidgetTester tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+    fake.startError = Exception('PlatformException(VPN_PERMISSION_DENIED, denied, null, null)');
+    bloc.add(const VpnStartRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('没给 VPN 权限，手机形态、电源键上方那一行显示得出来：不弹提示条（它正好盖住那一行，同一件事说两遍）', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    powerHintCanShowFailure.value = true;
+    addTearDown(() => powerHintCanShowFailure.value = false);
+    await denyPermission(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.textContaining('没有 VPN 权限'), findsNothing);
+  });
+
+  testWidgets('没给 VPN 权限，手机形态、但那一行显示不出来（不在主页、被内容盖住）：照旧弹提示条，不能什么都不说', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    powerHintCanShowFailure.value = false;
+    await denyPermission(tester);
+    expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
+  });
+
+  testWidgets('没给 VPN 权限，宽屏（桌面、TV 没有电源键上方那一行）：照旧弹提示条', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    powerHintCanShowFailure.value = true;
+    addTearDown(() => powerHintCanShowFailure.value = false);
+    await denyPermission(tester);
+    expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
   });
 }
 

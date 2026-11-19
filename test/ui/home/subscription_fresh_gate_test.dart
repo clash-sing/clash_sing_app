@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show scaffoldMessengerKey;
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 class FakeUpdater extends SubscriptionAutoUpdater {
   FakeUpdater({this.due = true, this.result = true, this.gate, this.throwing = false})
@@ -92,5 +96,68 @@ void main() {
       ensureSubscriptionFresh(updater: fake, selectedProfile: _selected),
       completes,
     );
+  });
+
+  testWidgets('屏幕上有一条带按钮的提示（例如去打开通知权限）：连接前的更新不把它顶掉，更新结束也不收它', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(),
+      ),
+    );
+    SnackBarUtil.show('NEEDS-ACTION', action: SnackBarAction(label: 'OPEN', onPressed: () {}));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('NEEDS-ACTION'), findsOneWidget);
+
+    final gate = (await tester.runAsync(() async => Completer<bool>()))!;
+    final fake = FakeUpdater(gate: gate);
+    final done = ensureSubscriptionFresh(updater: fake, selectedProfile: _selected);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('NEEDS-ACTION'), findsOneWidget, reason: '更新开始时被顶掉了');
+
+    await tester.runAsync(() async {
+      gate.complete(true);
+      await done;
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('NEEDS-ACTION'), findsOneWidget, reason: '更新结束时被收掉了');
+    // 收尾：把这条提示关掉，不留定时器
+    scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+    await tester.pump();
+  });
+
+  testWidgets('更新期间别处弹了一条提示（例如连接报错）：更新结束时不收它，只收自己那一句', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(),
+      ),
+    );
+    final gate = (await tester.runAsync(() async => Completer<bool>()))!;
+    final fake = FakeUpdater(gate: gate);
+    final done = ensureSubscriptionFresh(updater: fake, selectedProfile: _selected);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    SnackBarUtil.showError('SOMETHING-ELSE');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('SOMETHING-ELSE'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      gate.complete(true);
+      await done;
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('SOMETHING-ELSE'), findsOneWidget, reason: '更新结束时把别人的提示收掉了');
+    scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+    await tester.pump();
   });
 }

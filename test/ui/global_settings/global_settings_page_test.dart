@@ -3,6 +3,8 @@ import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.d
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/global_settings/mobile/global_settings_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,5 +54,36 @@ void main() {
       find.text(S.of(context).globalSettingsDefaultTestUrl),
       findsOneWidget,
     );
+  });
+  testWidgets('两个输入框：聚焦时是整块一圈的框，圆角按它在这一组里的位置；输入框自己不画线', (tester) async {
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final cubit = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'default-UA');
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingsCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          home: const GlobalSettingsPageMobile(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    for (final element in fields.evaluate()) {
+      final d = (element.widget as TextField).decoration!;
+      for (final b in [d.border, d.enabledBorder, d.focusedBorder]) {
+        expect(b?.borderSide, anyOf(isNull, BorderSide.none), reason: '$b 画了线');
+      }
+      expect(d.focusedBorder, isNotNull);
+    }
+    final frames = tester.widgetList<FieldFrame>(find.byType(FieldFrame)).toList();
+    expect(frames, hasLength(2));
+    // 两块一组：第一块上面大圆角，第二块下面大圆角
+    expect(frames.first.radius, tileRadius(index: 0, count: 2));
+    expect(frames.last.radius, tileRadius(index: 1, count: 2));
   });
 }

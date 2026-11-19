@@ -54,11 +54,14 @@ Future<void> ensureSubscriptionFresh({
 
   // 提示为 best-effort：WidgetsBinding 未初始化（如未建绑定的单测）或
   // ScaffoldMessenger 未挂载时一律跳过，绝不影响更新与连接放行
+  // 屏幕上有一条带按钮的提示（例如去打开通知权限）：不顶掉它，这句进度就不写了
+  int? shown;
   try {
     final BuildContext? ctx = SnackBarUtil.messengerContext;
     final String? message = ctx == null ? null : S.of(ctx).subscriptionUpdating;
-    if (message != null) {
+    if (message != null && !SnackBarUtil.actionShowing) {
       SnackBarUtil.show(message, duration: timeout);
+      shown = SnackBarUtil.shownCount;
     }
   } catch (e) {
     AppLogger.w('显示订阅更新提示失败: $e', error: e);
@@ -72,7 +75,8 @@ Future<void> ensureSubscriptionFresh({
   } finally {
     // 收起同样是 best-effort，提示链路异常不得打断连接流程
     try {
-      SnackBarUtil.hideCurrent();
+      // 只收自己那一句：没写、或者这期间别处弹了别的提示，就不动
+      if (shown != null) SnackBarUtil.hideIfStill(shown);
     } catch (e) {
       AppLogger.w('收起订阅更新提示失败: $e', error: e);
     }

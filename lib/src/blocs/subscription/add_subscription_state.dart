@@ -58,5 +58,9 @@ final class AddSubscriptionState extends Equatable {
 class SaveResult {
   final bool isSuccess;
   final String? errorMsg;
-  SaveResult({required this.isSuccess, this.errorMsg});
+
+  /// 失败的类别（见 `classifySyncFailure`）。页面按它写中文的原因；[errorMsg] 是给人看的那句话
+  /// （下载错误是 `translateSubscriptionError` 翻译过的，别的是异常的文本）。
+  final SyncFailure? failure;
+  SaveResult({required this.isSuccess, this.errorMsg, this.failure});
 }

@@ -64,7 +64,7 @@ class SZh extends S {
   String get newSubscription => '新订阅';
 
   @override
-  String get addSubscriptionLinkHint => 'http(s):// 或 file://';
+  String get addSubscriptionLinkHint => '粘贴订阅链接';
 
   @override
   String get requestNotificationPermissionError => '请求通知权限出错。';
@@ -199,7 +199,7 @@ class SZh extends S {
   String get applyAppendRulesToast => '附加规则已生效。';
 
   @override
-  String get confirmDeleteRule => '确认删除已选规则吗？';
+  String get confirmDeleteRule => '确认删除这条规则吗？';
 
   @override
   String get ruleLabelDomain => '域名';
@@ -319,7 +319,7 @@ class SZh extends S {
   String get disconnecting => '断开连接';
 
   @override
-  String get pleaseWait => '请稍候...';
+  String get pleaseWait => '请稍候…';
 
   @override
   String get selectedProxy => '当前节点';
@@ -367,18 +367,18 @@ class SZh extends S {
   String get minimizeToTrayTitle => '关闭时最小化到托盘';
 
   @override
-  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘,后台继续运行';
+  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘，后台继续运行';
 
   @override
   String get allowInsecureTitle => '允许不安全连接（全局默认）';
 
   @override
   String get allowInsecureSubtitle =>
-      '下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险';
+      '下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启，存在被窃听风险';
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」';
+    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」';
   }
 
   @override
@@ -555,25 +555,489 @@ class SZh extends S {
   String get vpnRuleSetDownloadFailed => '首次连接需要下载分流规则，下载失败，请检查网络后重试';
 
   @override
+  String get notConnected => '未连接';
+
+  @override
+  String get ipFetchFailed => 'IP 地址获取失败';
+
+  @override
+  String get refreshIp => '重新获取 IP';
+
+  @override
+  String get exitIpHidden => '已隐藏';
+
+  @override
+  String get hideExitIp => '隐藏出口 IP';
+
+  @override
+  String get showExitIp => '显示出口 IP';
+
+  @override
   String get testLatency => '测试延迟';
 
   @override
-  String get testGroupLatency => '测试本组延迟';
+  String get connectFailed => '连接失败';
 
   @override
-  String get refreshIp => '刷新 IP 信息';
+  String get navHome => '主页';
+
+  @override
+  String get navProxies => '节点';
+
+  @override
+  String get navProfiles => '订阅';
+
+  @override
+  String get navSettings => '设置';
+
+  @override
+  String get exitShort => '出口';
+
+  @override
+  String get ipUnavailable => '未取到';
+
+  @override
+  String get retryHint => '再点一次重试';
+
+  @override
+  String get retryHintAllowVpn => '再点一次，在系统提示里点「确定」';
+
+  @override
+  String connectFailThen(String reason, String retry) {
+    return '$reason，$retry';
+  }
+
+  @override
+  String get connectFailNoPermission => '没有 VPN 权限';
+
+  @override
+  String get connectFailRuleSet => '规则集下载失败';
+
+  @override
+  String get daysUnit => '天';
+
+  @override
+  String get neverExpires => '长期';
+
+  @override
+  String get noExpiryDate => '没有到期日';
+
+  @override
+  String get unlimitedData => '不限';
+
+  @override
+  String get noDataCap => '流量不限量';
+
+  @override
+  String get expiredWord => '已到期';
+
+  @override
+  String get todayWord => '今天';
+
+  @override
+  String get expiresToday => '今天到期';
+
+  @override
+  String get noUsageInfo => '这个订阅没有提供流量和到期信息';
+
+  @override
+  String get willUse => '连接后使用';
+
+  @override
+  String get directNoProxy => '直连，不经过节点';
+
+  @override
+  String get noSubscriptionsYet => '还没有订阅';
+
+  @override
+  String get addOneToConnect => '添加一个订阅，才能连接';
+
+  @override
+  String get connectToSeeProxies => '连接后才能看到节点';
+
+  @override
+  String get tapPowerHint => '按右下角的电源键连接';
+
+  @override
+  String get latencyTimeout => '超时';
+
+  @override
+  String get activeTag => '当前';
+
+  @override
+  String get moreActions => '更多操作';
+
+  @override
+  String remainingOf(String total) {
+    return '剩余流量，共 $total';
+  }
+
+  @override
+  String allDataUsed(String total) {
+    return '流量已用完，共 $total';
+  }
+
+  @override
+  String expiresOn(String date) {
+    return '$date 到期';
+  }
+
+  @override
+  String proxyGroupNamed(String name, int count) {
+    return '$name · $count 项';
+  }
+
+  @override
+  String proxyGroupCount(int count) {
+    return '代理组 · 共 $count 项';
+  }
+
+  @override
+  String proxiesAndUpdated(String count, String time) {
+    return '$count 个节点 · 上次更新 $time';
+  }
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get syncFailed => '更新失败';
+
+  @override
+  String syncFailedBecause(String reason) {
+    return '更新失败：$reason';
+  }
+
+  @override
+  String get syncFailureUnreachable => '连不上服务器';
+
+  @override
+  String get syncFailureTimeout => '超时';
+
+  @override
+  String get syncFailureLinkInvalid => '链接失效';
+
+  @override
+  String get syncFailureServerError => '服务器出错';
+
+  @override
+  String get syncFailureCertificate => '证书问题';
+
+  @override
+  String get syncFailureNotSubscription => '内容不是订阅';
+
+  @override
+  String get syncFailureOther => '原因不明';
+
+  @override
+  String get retry => '重试';
+
+  @override
+  String get syncActionEdit => '编辑';
+
+  @override
+  String get saveFailed => '保存失败';
+
+  @override
+  String saveFailedBecause(String reason) {
+    return '保存失败：$reason';
+  }
+
+  @override
+  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存';
+
+  @override
+  String get syncFailureFileUnreadable => '文件读不了';
+
+  @override
+  String get a11ySyncAllDone => '全部订阅已更新';
+
+  @override
+  String a11ySyncAllFailed(int count) {
+    return '$count 个订阅更新失败';
+  }
+
+  @override
+  String get paste => '粘贴';
+
+  @override
+  String get clipboardEmpty => '剪贴板里没有内容';
+
+  @override
+  String get unsupportedSubscriptionFile => '只能选 json、yaml、yml、txt 文件';
+
+  @override
+  String get addedTapPower => '已添加，按右下角的电源键连接';
+
+  @override
+  String get subscriptionAdded => '已添加';
+
+  @override
+  String get scanHint => '对准订阅的二维码';
+
+  @override
+  String get autoGroupHint => '这个分组自动选节点，不能手动选';
+
+  @override
+  String get splitOffDesc => '所有应用都经过代理';
+
+  @override
+  String get searchApps => '搜索应用';
+
+  @override
+  String get savedReconnect => '已保存，重新连接后生效';
+
+  @override
+  String get noMatchingApps => '没有找到应用';
+
+  @override
+  String get ruleTargetProxy => '代理';
+
+  @override
+  String get add => '添加';
+
+  @override
+  String andMore(String first, int count) {
+    return '$first 等 $count 个';
+  }
+
+  @override
+  String builtInRulesCount(int count) {
+    return '订阅自带的规则 · $count 条';
+  }
+
+  @override
+  String get pauseLogs => '暂停';
+
+  @override
+  String get noLogsYet => '还没有日志';
+
+  @override
+  String get rulesPendingReconnect => '有改动，重新连接后生效';
+
+  @override
+  String get reconnect => '重新连接';
+
+  @override
+  String rulesApplyFailed(String reason) {
+    return '附加规则没有生效：$reason';
+  }
+
+  @override
+  String get speedTestShort => '测速';
+
+  @override
+  String get viewMode => '视图';
+
+  @override
+  String get viewList => '单列';
+
+  @override
+  String get viewGrid => '双列';
+
+  @override
+  String moreValues(int count) {
+    return '还有 $count 个';
+  }
+
+  @override
+  String a11yExitIp(String ip) {
+    return '出口 IP $ip';
+  }
+
+  @override
+  String get a11yExitIpLoading => '出口 IP，正在获取';
+
+  @override
+  String get a11yExitIpFailed => '出口 IP 未取到';
+
+  @override
+  String get a11yExitIpUnknown => '出口 IP 未知';
+
+  @override
+  String get a11yExitIpHidden => '出口 IP 已隐藏';
+
+  @override
+  String get a11yExitIpShown => '出口 IP 已显示';
+
+  @override
+  String a11ySpeed(String up, String down) {
+    return '上传每秒 $up，下载每秒 $down';
+  }
+
+  @override
+  String a11yTrafficRemaining(String amount, String total) {
+    return '剩余流量 $amount，共 $total';
+  }
+
+  @override
+  String a11yExpiresInDays(String days, String date) {
+    return '还有 $days 天，$date 到期';
+  }
+
+  @override
+  String get a11ySyncing => '正在更新订阅';
+
+  @override
+  String get a11ySyncDone => '订阅已更新';
+
+  @override
+  String a11yLatencyMs(String ms) {
+    return '延迟 $ms 毫秒';
+  }
+
+  @override
+  String get a11yNotTested => '未测速';
+
+  @override
+  String get a11yLatencyTesting => '正在测速';
+
+  @override
+  String a11yVia(String node) {
+    return '当前使用 $node';
+  }
+
+  @override
+  String a11yOutboundMode(String mode) {
+    return '出站模式 $mode';
+  }
+
+  @override
+  String get a11yOpenSubscriptionSite => '打开订阅主页';
+
+  @override
+  String get syncAllSubscriptions => '更新全部订阅';
+
+  @override
+  String get a11ySaving => '正在保存';
+
+  @override
+  String get a11yDisconnecting => '正在断开';
+
+  @override
+  String a11yMoreActionsFor(String name) {
+    return '$name，更多操作';
+  }
+
+  @override
+  String a11yRuleTarget(String target) {
+    return '去向 $target';
+  }
+
+  @override
+  String get resumeLogs => '继续';
+
+  @override
+  String get clearLogs => '清空日志';
+
+  @override
+  String get savedMark => '已保存';
+
+  @override
+  String get ruleLabelIpIsPrivate => '局域网地址';
+
+  @override
+  String get ruleLabelProcessName => '进程名';
+
+  @override
+  String get ruleLabelRuleSet => '规则集';
+
+  @override
+  String get yes => '是';
+
+  @override
+  String get no => '否';
+
+  @override
+  String connectFailedWith(String reason) {
+    return '连接失败：$reason';
+  }
+
+  @override
+  String get selectAllShown => '全选';
+
+  @override
+  String get clearSelection => '清空';
+
+  @override
+  String get startProxyFirst => '请先启动代理服务';
+
+  @override
+  String detectedServiceStatus(String status) {
+    return '检测状态：$status';
+  }
+
+  @override
+  String get a11ySeparator => '，';
+
+  @override
+  String get syncActionCertificate => '证书设置';
+
+  @override
+  String get notALinkHint => '这不像订阅链接';
+
+  @override
+  String get discardChangesTitle => '放弃修改？';
+
+  @override
+  String get discardChangesMessage => '还没保存的修改会丢失。';
+
+  @override
+  String get keepEditing => '继续编辑';
+
+  @override
+  String get discard => '放弃';
+
+  @override
+  String get whitelistNoneSelected => '还没有选应用：现在所有应用都走代理';
+
+  @override
+  String get appearanceAndLanguage => '外观与语言';
+
+  @override
+  String switchSubscriptionTitle(String name) {
+    return '切换到「$name」？';
+  }
+
+  @override
+  String get switchSubscriptionTitleNoName => '切换订阅？';
+
+  @override
+  String get switchSubscriptionMessage => '当前连接会断开，再用新的订阅连上。';
+
+  @override
+  String get switchAction => '切换';
+
+  @override
+  String get allowInsecureOnNote => '已开启：所有订阅下载时不校验证书';
+
+  @override
+  String get saved => '已保存';
+
+  @override
+  String logLevelGloss(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {
+      'off': '关闭',
+      'trace': '跟踪',
+      'debug': '调试',
+      'info': '信息',
+      'warn': '警告',
+      'error': '错误',
+      'fatal': '致命',
+      'panic': '崩溃',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get testGroupLatency => '测试本组延迟';
 
   @override
   String get switchToListView => '切换为列表';
 
   @override
   String get switchToGridView => '切换为网格';
-
-  @override
-  String get syncAllSubscriptions => '更新全部订阅';
-
-  @override
-  String get save => '保存';
 
   @override
   String get importSubscription => '导入';
@@ -588,22 +1052,7 @@ class SZh extends S {
   String get deselectAll => '取消全选';
 
   @override
-  String get clearLogs => '清空日志';
-
-  @override
-  String get pauseLogs => '暂停';
-
-  @override
-  String get resumeLogs => '继续';
-
-  @override
   String get filterLogLevel => '筛选日志等级';
-
-  @override
-  String get paste => '粘贴';
-
-  @override
-  String get ipFetchFailed => 'IP 地址获取失败';
 
   @override
   String get noProxies => '暂无节点';
@@ -641,10 +1090,20 @@ class SZh extends S {
   String get noLogs => '暂无日志';
 
   @override
-  String get startProxyFirst => '请先启动代理服务';
+  String get rulesSelect => '多选';
 
   @override
-  String get unsupportedSubscriptionFile => '只能选 json、yaml、yml、txt 文件';
+  String get rulesSelectDone => '完成';
+
+  @override
+  String rulesSelectedCount(int count) {
+    return '已选 $count 条';
+  }
+
+  @override
+  String confirmDeleteRules(int count) {
+    return '确认删除这 $count 条规则吗？';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -706,7 +1165,7 @@ class SZhHant extends SZh {
   String get newSubscription => '新訂閱';
 
   @override
-  String get addSubscriptionLinkHint => 'http(s):// 或 file://';
+  String get addSubscriptionLinkHint => '貼上訂閱連結';
 
   @override
   String get requestNotificationPermissionError => '請求通知權限時發生錯誤。';
@@ -841,7 +1300,7 @@ class SZhHant extends SZh {
   String get applyAppendRulesToast => '附加規則已生效。';
 
   @override
-  String get confirmDeleteRule => '確認刪除已選規則嗎？';
+  String get confirmDeleteRule => '確認刪除這條規則嗎？';
 
   @override
   String get ruleLabelDomain => '域名';
@@ -961,7 +1420,7 @@ class SZhHant extends SZh {
   String get disconnecting => '中斷連線';
 
   @override
-  String get pleaseWait => '請稍候...';
+  String get pleaseWait => '請稍候…';
 
   @override
   String get selectedProxy => '目前節點';
@@ -1009,18 +1468,18 @@ class SZhHant extends SZh {
   String get minimizeToTrayTitle => '關閉時最小化到系統匣';
 
   @override
-  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣,背景繼續執行';
+  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣，背景繼續執行';
 
   @override
   String get allowInsecureTitle => '允許不安全連線（全域預設）';
 
   @override
   String get allowInsecureSubtitle =>
-      '下載訂閱時跳過 HTTPS 憑證校驗。僅當訂閱站點憑證異常時臨時開啟,存在被竊聽風險';
+      '下載訂閱時跳過 HTTPS 憑證校驗。僅當訂閱站點憑證異常時臨時開啟，存在被竊聽風險';
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的憑證校驗失敗:站點憑證鏈可能不完整或不受信任。若確認可信,可在 設定 → 進階配置 中開啟「允許不安全連線」';
+    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 → 進階配置 中開啟「允許不安全連線」';
   }
 
   @override
@@ -1197,25 +1656,489 @@ class SZhHant extends SZh {
   String get vpnRuleSetDownloadFailed => '首次連線需要下載分流規則，下載失敗，請檢查網路後重試';
 
   @override
+  String get notConnected => '未連線';
+
+  @override
+  String get ipFetchFailed => 'IP 位址取得失敗';
+
+  @override
+  String get refreshIp => '重新取得 IP';
+
+  @override
+  String get exitIpHidden => '已隱藏';
+
+  @override
+  String get hideExitIp => '隱藏出口 IP';
+
+  @override
+  String get showExitIp => '顯示出口 IP';
+
+  @override
   String get testLatency => '測試延遲';
 
   @override
-  String get testGroupLatency => '測試本組延遲';
+  String get connectFailed => '連線失敗';
 
   @override
-  String get refreshIp => '重新整理 IP 資訊';
+  String get navHome => '主頁';
+
+  @override
+  String get navProxies => '節點';
+
+  @override
+  String get navProfiles => '訂閱';
+
+  @override
+  String get navSettings => '設定';
+
+  @override
+  String get exitShort => '出口';
+
+  @override
+  String get ipUnavailable => '未取得';
+
+  @override
+  String get retryHint => '再點一次重試';
+
+  @override
+  String get retryHintAllowVpn => '再點一次，在系統提示裡點「確定」';
+
+  @override
+  String connectFailThen(String reason, String retry) {
+    return '$reason，$retry';
+  }
+
+  @override
+  String get connectFailNoPermission => '沒有 VPN 權限';
+
+  @override
+  String get connectFailRuleSet => '規則集下載失敗';
+
+  @override
+  String get daysUnit => '天';
+
+  @override
+  String get neverExpires => '長期';
+
+  @override
+  String get noExpiryDate => '沒有到期日';
+
+  @override
+  String get unlimitedData => '不限';
+
+  @override
+  String get noDataCap => '流量不限量';
+
+  @override
+  String get expiredWord => '已到期';
+
+  @override
+  String get todayWord => '今天';
+
+  @override
+  String get expiresToday => '今天到期';
+
+  @override
+  String get noUsageInfo => '這個訂閱沒有提供流量和到期資訊';
+
+  @override
+  String get willUse => '連線後使用';
+
+  @override
+  String get directNoProxy => '直連，不經過節點';
+
+  @override
+  String get noSubscriptionsYet => '還沒有訂閱';
+
+  @override
+  String get addOneToConnect => '新增一個訂閱，才能連線';
+
+  @override
+  String get connectToSeeProxies => '連線後才能看到節點';
+
+  @override
+  String get tapPowerHint => '按右下角的電源鍵連線';
+
+  @override
+  String get latencyTimeout => '逾時';
+
+  @override
+  String get activeTag => '目前';
+
+  @override
+  String get moreActions => '更多操作';
+
+  @override
+  String remainingOf(String total) {
+    return '剩餘流量，共 $total';
+  }
+
+  @override
+  String allDataUsed(String total) {
+    return '流量已用完，共 $total';
+  }
+
+  @override
+  String expiresOn(String date) {
+    return '$date 到期';
+  }
+
+  @override
+  String proxyGroupNamed(String name, int count) {
+    return '$name · $count 項';
+  }
+
+  @override
+  String proxyGroupCount(int count) {
+    return '代理組 · 共 $count 項';
+  }
+
+  @override
+  String proxiesAndUpdated(String count, String time) {
+    return '$count 個節點 · 上次更新 $time';
+  }
+
+  @override
+  String get save => '儲存';
+
+  @override
+  String get syncFailed => '更新失敗';
+
+  @override
+  String syncFailedBecause(String reason) {
+    return '更新失敗：$reason';
+  }
+
+  @override
+  String get syncFailureUnreachable => '連不上伺服器';
+
+  @override
+  String get syncFailureTimeout => '逾時';
+
+  @override
+  String get syncFailureLinkInvalid => '連結失效';
+
+  @override
+  String get syncFailureServerError => '伺服器出錯';
+
+  @override
+  String get syncFailureCertificate => '憑證問題';
+
+  @override
+  String get syncFailureNotSubscription => '內容不是訂閱';
+
+  @override
+  String get syncFailureOther => '原因不明';
+
+  @override
+  String get retry => '重試';
+
+  @override
+  String get syncActionEdit => '編輯';
+
+  @override
+  String get saveFailed => '儲存失敗';
+
+  @override
+  String saveFailedBecause(String reason) {
+    return '儲存失敗：$reason';
+  }
+
+  @override
+  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「跳過憑證校驗」設為「開啟」，再儲存';
+
+  @override
+  String get syncFailureFileUnreadable => '檔案讀不了';
+
+  @override
+  String get a11ySyncAllDone => '全部訂閱已更新';
+
+  @override
+  String a11ySyncAllFailed(int count) {
+    return '$count 個訂閱更新失敗';
+  }
+
+  @override
+  String get paste => '貼上';
+
+  @override
+  String get clipboardEmpty => '剪貼簿裡沒有內容';
+
+  @override
+  String get unsupportedSubscriptionFile => '只能選 json、yaml、yml、txt 檔案';
+
+  @override
+  String get addedTapPower => '已新增，按右下角的電源鍵連線';
+
+  @override
+  String get subscriptionAdded => '已新增';
+
+  @override
+  String get scanHint => '對準訂閱的 QR Code';
+
+  @override
+  String get autoGroupHint => '這個分組自動選節點，不能手動選';
+
+  @override
+  String get splitOffDesc => '所有應用程式都經過代理';
+
+  @override
+  String get searchApps => '搜尋應用程式';
+
+  @override
+  String get savedReconnect => '已儲存，重新連線後生效';
+
+  @override
+  String get noMatchingApps => '沒有找到應用程式';
+
+  @override
+  String get ruleTargetProxy => '代理';
+
+  @override
+  String get add => '新增';
+
+  @override
+  String andMore(String first, int count) {
+    return '$first 等 $count 個';
+  }
+
+  @override
+  String builtInRulesCount(int count) {
+    return '訂閱自帶的規則 · $count 條';
+  }
+
+  @override
+  String get pauseLogs => '暫停';
+
+  @override
+  String get noLogsYet => '還沒有日誌';
+
+  @override
+  String get rulesPendingReconnect => '有變更，重新連線後生效';
+
+  @override
+  String get reconnect => '重新連線';
+
+  @override
+  String rulesApplyFailed(String reason) {
+    return '附加規則沒有生效：$reason';
+  }
+
+  @override
+  String get speedTestShort => '測速';
+
+  @override
+  String get viewMode => '檢視';
+
+  @override
+  String get viewList => '單列';
+
+  @override
+  String get viewGrid => '雙列';
+
+  @override
+  String moreValues(int count) {
+    return '還有 $count 個';
+  }
+
+  @override
+  String a11yExitIp(String ip) {
+    return '出口 IP $ip';
+  }
+
+  @override
+  String get a11yExitIpLoading => '出口 IP，正在取得';
+
+  @override
+  String get a11yExitIpFailed => '出口 IP 未取得';
+
+  @override
+  String get a11yExitIpUnknown => '出口 IP 未知';
+
+  @override
+  String get a11yExitIpHidden => '出口 IP 已隱藏';
+
+  @override
+  String get a11yExitIpShown => '出口 IP 已顯示';
+
+  @override
+  String a11ySpeed(String up, String down) {
+    return '上傳每秒 $up，下載每秒 $down';
+  }
+
+  @override
+  String a11yTrafficRemaining(String amount, String total) {
+    return '剩餘流量 $amount，共 $total';
+  }
+
+  @override
+  String a11yExpiresInDays(String days, String date) {
+    return '還有 $days 天，$date 到期';
+  }
+
+  @override
+  String get a11ySyncing => '正在更新訂閱';
+
+  @override
+  String get a11ySyncDone => '訂閱已更新';
+
+  @override
+  String a11yLatencyMs(String ms) {
+    return '延遲 $ms 毫秒';
+  }
+
+  @override
+  String get a11yNotTested => '未測速';
+
+  @override
+  String get a11yLatencyTesting => '正在測速';
+
+  @override
+  String a11yVia(String node) {
+    return '目前使用 $node';
+  }
+
+  @override
+  String a11yOutboundMode(String mode) {
+    return '出站模式 $mode';
+  }
+
+  @override
+  String get a11yOpenSubscriptionSite => '開啟訂閱主頁';
+
+  @override
+  String get syncAllSubscriptions => '更新全部訂閱';
+
+  @override
+  String get a11ySaving => '正在儲存';
+
+  @override
+  String get a11yDisconnecting => '正在中斷連線';
+
+  @override
+  String a11yMoreActionsFor(String name) {
+    return '$name，更多操作';
+  }
+
+  @override
+  String a11yRuleTarget(String target) {
+    return '去向 $target';
+  }
+
+  @override
+  String get resumeLogs => '繼續';
+
+  @override
+  String get clearLogs => '清空日誌';
+
+  @override
+  String get savedMark => '已儲存';
+
+  @override
+  String get ruleLabelIpIsPrivate => '區域網路位址';
+
+  @override
+  String get ruleLabelProcessName => '程序名稱';
+
+  @override
+  String get ruleLabelRuleSet => '規則集';
+
+  @override
+  String get yes => '是';
+
+  @override
+  String get no => '否';
+
+  @override
+  String connectFailedWith(String reason) {
+    return '連線失敗：$reason';
+  }
+
+  @override
+  String get selectAllShown => '全選';
+
+  @override
+  String get clearSelection => '清空';
+
+  @override
+  String get startProxyFirst => '請先啟動代理服務';
+
+  @override
+  String detectedServiceStatus(String status) {
+    return '偵測狀態：$status';
+  }
+
+  @override
+  String get a11ySeparator => '，';
+
+  @override
+  String get syncActionCertificate => '憑證設定';
+
+  @override
+  String get notALinkHint => '這不像訂閱連結';
+
+  @override
+  String get discardChangesTitle => '放棄修改？';
+
+  @override
+  String get discardChangesMessage => '尚未儲存的修改會遺失。';
+
+  @override
+  String get keepEditing => '繼續編輯';
+
+  @override
+  String get discard => '放棄';
+
+  @override
+  String get whitelistNoneSelected => '還沒有選應用程式：現在所有應用程式都走代理';
+
+  @override
+  String get appearanceAndLanguage => '外觀與語言';
+
+  @override
+  String switchSubscriptionTitle(String name) {
+    return '切換到「$name」？';
+  }
+
+  @override
+  String get switchSubscriptionTitleNoName => '切換訂閱？';
+
+  @override
+  String get switchSubscriptionMessage => '目前連線會中斷，再用新的訂閱連上。';
+
+  @override
+  String get switchAction => '切換';
+
+  @override
+  String get allowInsecureOnNote => '已開啟：所有訂閱下載時不校驗憑證';
+
+  @override
+  String get saved => '已儲存';
+
+  @override
+  String logLevelGloss(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {
+      'off': '關閉',
+      'trace': '追蹤',
+      'debug': '偵錯',
+      'info': '資訊',
+      'warn': '警告',
+      'error': '錯誤',
+      'fatal': '致命',
+      'panic': '崩潰',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get testGroupLatency => '測試本組延遲';
 
   @override
   String get switchToListView => '切換為列表';
 
   @override
   String get switchToGridView => '切換為網格';
-
-  @override
-  String get syncAllSubscriptions => '更新全部訂閱';
-
-  @override
-  String get save => '儲存';
 
   @override
   String get importSubscription => '匯入';
@@ -1230,22 +2153,7 @@ class SZhHant extends SZh {
   String get deselectAll => '取消全選';
 
   @override
-  String get clearLogs => '清空日誌';
-
-  @override
-  String get pauseLogs => '暫停';
-
-  @override
-  String get resumeLogs => '繼續';
-
-  @override
   String get filterLogLevel => '篩選日誌等級';
-
-  @override
-  String get paste => '貼上';
-
-  @override
-  String get ipFetchFailed => 'IP 位址取得失敗';
 
   @override
   String get noProxies => '尚無節點';
@@ -1283,8 +2191,18 @@ class SZhHant extends SZh {
   String get noLogs => '尚無日誌';
 
   @override
-  String get startProxyFirst => '請先啟動代理服務';
+  String get rulesSelect => '多選';
 
   @override
-  String get unsupportedSubscriptionFile => '只能選 json、yaml、yml、txt 檔案';
+  String get rulesSelectDone => '完成';
+
+  @override
+  String rulesSelectedCount(int count) {
+    return '已選 $count 條';
+  }
+
+  @override
+  String confirmDeleteRules(int count) {
+    return '確認刪除這 $count 條規則嗎？';
+  }
 }
