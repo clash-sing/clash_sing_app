@@ -20,7 +20,7 @@ part 'add_subscription_state.dart';
 ///
 /// Android 上选文件时不能把扩展名交给系统去过滤：系统把 .yaml 登记成
 /// `application/octet-stream`，按扩展名换出来的类型对不上，文件在选择器里是灰的、点不了
-/// （一台三星手机、Android 17 实测）。所以 Android 上不过滤，选完用这个函数判断。
+/// （在 Android 17 真机上见到）。所以 Android 上不过滤，选完用这个函数判断。
 bool isLocalSubscriptionFileName(String name) {
   final dot = name.lastIndexOf('.');
   if (dot <= 0 || dot == name.length - 1) return false;
