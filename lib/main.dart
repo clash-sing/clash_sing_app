@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/services.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
@@ -22,6 +24,8 @@ import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/migration_runner.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
@@ -79,6 +83,8 @@ void main() async {
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
+  // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
+  await StableDensity.instance.init();
   // 注册 Windows 彩色 emoji 字体
   await EmojiFontLoader.load();
 
@@ -209,13 +215,17 @@ class _MyAppState extends State<MyApp> with WindowListener {
   Widget build(BuildContext context) {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
-    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar
+    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
+    // TV 保持原来的主题和根部结构：新界面没有在 TV 上验证过
+    final isTv = TvDetectService.instance.isTv;
+    final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
       child: MaterialApp.router(
+        themeAnimationDuration: Motion.tone,
         scaffoldMessengerKey: scaffoldMessengerKey,
         onGenerateTitle: (context) => S.of(context).appTitle,
-        theme: lightTheme,
-        darkTheme: darkTheme,
+        theme: themes.$1,
+        darkTheme: themes.$2,
         themeMode: settings.themeMode,
         locale: settings.locale,
         localizationsDelegates: [
@@ -230,7 +240,37 @@ class _MyAppState extends State<MyApp> with WindowListener {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
           });
-          return child!;
+          if (isTv) return child!;
+          // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
+          // AnimatedTheme 负责让所有颜色渐变过去。
+          final connected = context.select<VpnBloc, bool>(
+            (bloc) => bloc.state.proxyState is ProxyStarted,
+          );
+          // 手机宽度下整套界面按屏宽等比放大，比例和设计稿（340 宽）一致
+          return DesignScale(
+            child: AnimatedTheme(
+              data: appTheme(Theme.of(context).brightness, connected: connected),
+              duration: Motion.tone,
+              // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
+              child: Builder(
+                builder: (context) {
+                  final dark = Theme.of(context).brightness == Brightness.dark;
+                  final icons = dark ? Brightness.light : Brightness.dark;
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness: icons,
+                      statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+                      systemNavigationBarColor: AppTone.of(context).page,
+                      systemNavigationBarIconBrightness: icons,
+                      systemNavigationBarContrastEnforced: false,
+                    ),
+                    child: child!,
+                  );
+                },
+              ),
+            ),
+          );
         },
       ),
     );

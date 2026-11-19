@@ -32,11 +32,22 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   /// 切换选中订阅：持久化选中项、合并配置，运行中则重载内核。
   Future<void> select(int profileId) async {
+    // 这个方法也是「重新合并配置」的入口（改设置、改规则、订阅更新成功都会用同一个 id 调它）：
+    // 只有真的换了订阅才清连接失败的记录
+    final changed = profileId != state.profileId;
     await sl<ProfileRepository>().selectProfile(profileId);
     emit(state.copyWith(profileId: profileId));
+    if (changed) _clearFailure();
     await MergeSingboxConfig.merge();
     if (_vpnBloc.state.proxyState is ProxyStarted) {
       _vpnBloc.add(const VpnReloadRequested());
+    }
+  }
+
+  /// 上一个订阅的连接失败不该留在换过、删过订阅以后的主页上。
+  void _clearFailure() {
+    if (_vpnBloc.state.failure != null) {
+      _vpnBloc.add(const VpnFailureCleared());
     }
   }
 
@@ -46,6 +57,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     final selectedId = repository.selectedProfileId;
     final profile =
         selectedId == null ? null : repository.getProfile(selectedId);
+    _clearFailure();
     if (profile != null) {
       // 原行为：删除后仍保留原 profileId，仅重载配置。
       // TODO(迁移): 行为存疑待确认（删除后仍指向已删除的 profile）。

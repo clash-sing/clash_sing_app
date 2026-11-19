@@ -188,6 +188,20 @@ void main() {
     expect(rows.map((r) => r.id), [again.id]);
   });
 
+  test('updateTarget:只改去向,位置和别的列不动;不合法的去向抛错', () async {
+    final r0 = await addRule(null, 'g0');
+    final r1 = await addRule(null, 'g1');
+
+    await repo.updateTarget(r1.id, 'reject');
+
+    final rules = repo.globalRules();
+    expect(rules.map((e) => e.value), ['g0', 'g1']);
+    expect(rules.map((e) => e.target), ['direct', 'reject']);
+    expect(rules[1].position, r1.position);
+    expect(rules[1].ruleType, 'domain');
+    await expectLater(repo.updateTarget(r0.id, 'proxy'), throwsArgumentError);
+  });
+
   test('空库:ready 后各同步读返回空列表', () async {
     expect(repo.globalRules(), isEmpty);
     expect(repo.rulesOf(1), isEmpty);

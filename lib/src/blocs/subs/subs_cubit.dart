@@ -20,10 +20,13 @@ class SubsCubit extends Cubit<SubsState> {
     emit(SubsState(profileIds: _readProfileIds()));
   }
 
-  void syncAll() {
-    for (final profileId in state.profileIds) {
-      sl<SubscriptionItemCubit>().sync(profileId);
-    }
+  /// 更新全部订阅。[toast] 为假时失败不弹提示条：订阅页上每个条目自己会留一行原因，
+  /// 几个订阅一起失败时也不会连着弹几条。
+  ///
+  /// 全部结束后返回每个订阅成功与否（顺序同订阅列表），调用方可以据此说一句汇总。
+  Future<List<bool>> syncAll({bool toast = true}) {
+    final items = sl<SubscriptionItemCubit>();
+    return Future.wait([for (final profileId in state.profileIds) items.sync(profileId, toast: toast)]);
   }
 
   void select(int profileId) {

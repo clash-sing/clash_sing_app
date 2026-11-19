@@ -77,3 +77,40 @@ flutter:
     - path: assets/fonts/
       platforms:
         - windows
+    # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包
+    - assets/fonts/RobotoFlex-OFL.txt
+    - assets/fonts/NotoSansSC-OFL.txt
+    - assets/fonts/MaterialSymbols-LICENSE.txt
+
+  # 手机端新界面的字体（均为裁剪后的子集，许可证在 assets/fonts/ 下）：
+  # RobotoFlex 只含拉丁字符和数字，中文走系统字体；CsSymbols 是 40 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
+  fonts:
+    - family: RobotoFlex
+      fonts:
+        - asset: assets/fonts/RobotoFlex-400.ttf
+          weight: 400
+        - asset: assets/fonts/RobotoFlex-500.ttf
+          weight: 500
+        - asset: assets/fonts/RobotoFlex-600.ttf
+          weight: 600
+        - asset: assets/fonts/RobotoFlex-700.ttf
+          weight: 700
+        - asset: assets/fonts/RobotoFlex-800.ttf
+          weight: 800
+    - family: RobotoFlexWide
+      fonts:
+        - asset: assets/fonts/RobotoFlexWide-800.ttf
+          weight: 800
+    # 大字位置上的几个中文词（长期、不限、已到期、今天）用的字形，只含这几个字。
+    # 字重是 750（Noto Sans SC 可变字体取的一档）：按「墨色浓度」和旁边的数字对齐，
+    # 汉字笔画多，取和数字同名的 800 会显得更重。下面的 weight 只是登记用的档位
+    - family: CsDisplayCjk
+      fonts:
+        - asset: assets/fonts/CsDisplayCjk.ttf
+          weight: 800
+    - family: CsSymbolsOutline
+      fonts:
+        - asset: assets/fonts/CsSymbols-Outline.ttf
+    - family: CsSymbolsFilled
+      fonts:
+        - asset: assets/fonts/CsSymbols-Filled.ttf

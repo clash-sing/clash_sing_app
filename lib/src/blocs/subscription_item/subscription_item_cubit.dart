@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
@@ -115,16 +116,25 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
   ///
   /// 成功返回 true；profile 不存在 / 加载失败 / 抓取或落库失败返回 false。
-  /// [silent] 为真时失败不弹 SnackBar（自动更新等无界面场景），仅记日志。
+  /// [silent] 为真时失败不弹 SnackBar（自动更新等无界面场景）。两种情况失败都记日志，
+  /// 也都把失败的类别记在条目上（界面在条目里留一行，留到下一次成功）。
   ///
   /// [rerunIfInFlight] 为真且在途同步存在时，本调用先等在途同步结束，
   /// 再发起一次全新同步（返回新的 future）。编辑保存路径必须用它：在途
   /// 抓取用的是旧 URL，其结果会在 `_sync` 内因 URL 变更被丢弃，不重跑
   /// 就永远抓不到新 URL。为假时保持原行为——并发调用复用同一在途 future。
+  ///
+  /// [toast] 为假时失败不弹提示条，但不是静默：在订阅页上发起的更新用它——那一页上
+  /// 条目自己会留一行「更新失败：原因」，再弹同一句话是重复。由调用方说明自己在哪里，
+  /// 这里不去猜当前是哪个页面。
+  ///
+  /// 复用在途的更新时（上面两种情况之外的并发调用），弹不弹提示条以先发起的那一次为准：
+  /// 后来的调用拿到的是同一个 future，它自己的 [silent]、[toast] 不起作用。
   Future<bool> sync(
     int profileId, {
     bool silent = false,
     bool rerunIfInFlight = false,
+    bool toast = true,
   }) {
     final existing = _syncing[profileId];
     if (existing != null) {
@@ -132,10 +142,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
       return existing
           .catchError((Object _) => false)
-          .then((_) => sync(profileId, silent: silent));
+          .then((_) => sync(profileId, silent: silent, toast: toast));
     }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例
-    final future = _sync(profileId, silent: silent).whenComplete(() {
+    final future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
@@ -144,7 +154,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     return future;
   }
 
-  Future<bool> _sync(int profileId, {required bool silent}) async {
+  Future<bool> _sync(int profileId, {required bool silent, required bool toast}) async {
     // 兜底：ensureLoaded/getProfile 抛错时 catch 里仍可组装错误态条目
     ProfileEntry? profile;
     SubscriptionItemEntry? entry;
@@ -243,6 +253,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       }
       return true;
     } catch (e) {
+      // 归成类别记在条目上：界面在条目里留一行「更新失败：原因」，留到下一次成功
+      final failure = classifySyncFailure(e);
       // 抓取期间用户可能已编辑保存：失败时也以库里的最新行为准，
       // 不把抓取前的旧行写回缓存（否则订阅卡回到旧名称）
       ProfileEntry? latest;
@@ -254,16 +266,17 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
-            .copyWith(profile: latest, syncStatus: SyncStatus.error),
+            .copyWith(profile: latest, syncStatus: SyncStatus.error, failure: failure),
       );
-      if (silent) {
-        AppLogger.w(
-          '自动更新订阅失败: profile=$profileId name=${profile?.name ?? ''}',
-          tag: 'SubscriptionItemCubit',
-          error: e,
-        );
-      } else {
-        // DioException 统一翻译为用户可读提示（如证书校验失败）
+      // 原文进日志（静默的自动更新也记）
+      AppLogger.w(
+        '${silent ? '自动更新' : '更新'}订阅失败: profile=$profileId name=${profile?.name ?? ''}',
+        tag: 'SubscriptionItemCubit',
+        error: e,
+      );
+      if (!silent && toast) {
+        // 提示条用下载错误自己的那句话（连接超时、接收超时、HTTP 状态码各不相同），
+        // TV、桌面、手机都一样。条目里留的那一行才用类别
         SnackBarUtil.showError(
           e is DioException ? translateSubscriptionError(e) : e.toString(),
         );

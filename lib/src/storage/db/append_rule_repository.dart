@@ -126,6 +126,17 @@ class AppendRuleRepository {
     await _reload();
   }
 
+  /// 只改一条规则的去向;位置和别的列不动。[target] 的合法取值同 [add]。
+  Future<void> updateTarget(int id, String target) async {
+    if (!validTargets.contains(target)) {
+      throw ArgumentError.value(target, 'target', '只允许 direct/reject/match');
+    }
+    await _initialLoad;
+    await (_db.update(_db.appendRules)..where((t) => t.id.equals(id)))
+        .write(AppendRulesCompanion(target: Value(target)));
+    await _reload();
+  }
+
   // ---------------- 内部工具 ----------------
 
   /// 从 DB 重拉内存缓存(单查询全量行):
