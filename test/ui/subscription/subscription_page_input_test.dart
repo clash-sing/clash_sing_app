@@ -16,7 +16,7 @@ import '../../helpers/noop_flutter_sing_box.dart';
 /// 添加订阅页的输入与主操作测试：
 /// 1. 订阅链接输入框用 URL 键盘并关闭自动更正（中文输入法下不出全角标点）；
 /// 2. 「粘贴」把剪贴板内容填进链接框；
-/// 3. 页面里有带文字的「导入」按钮，和右上角图标走同一条提交路径。
+/// 3. 链接为空时保存：写明「请输入订阅链接」，不提交。
 void main() {
   setUp(() {
     SettingsStorage.mockInit();
@@ -87,7 +87,7 @@ void main() {
     mockClipboard(tester, '  https://example.com/sub?token=abc\n');
     await pumpAddPage(tester);
 
-    await tester.tap(find.byIcon(Icons.content_paste));
+    await tester.tap(find.text('粘贴'));
     await tester.pumpAndSettle();
 
     expect(
@@ -101,7 +101,7 @@ void main() {
     await pumpAddPage(tester);
     await tester.enterText(linkField(), 'https://typed.example/sub');
 
-    await tester.tap(find.byIcon(Icons.content_paste));
+    await tester.tap(find.text('粘贴'));
     await tester.pumpAndSettle();
 
     expect(
@@ -125,7 +125,7 @@ void main() {
     );
     await pumpAddPage(tester);
 
-    await tester.tap(find.byIcon(Icons.content_paste));
+    await tester.tap(find.text('粘贴'));
     await tester.pump();
     // 离开页面：整棵树换掉，页面 State 被 dispose
     await tester.pumpWidget(const SizedBox.shrink());
@@ -146,14 +146,13 @@ void main() {
     expect(find.text('订阅链接'), findsOneWidget);
   });
 
-  testWidgets('页面里有带文字的「导入」按钮，链接为空时点它提示请输入订阅链接', (tester) async {
+  testWidgets('链接为空时点「保存」：输入框下面写「请输入订阅链接」，不提交', (tester) async {
     await pumpAddPage(tester);
 
-    final importButton = find.widgetWithText(FilledButton, '导入');
-    expect(importButton, findsOneWidget);
-
-    await tester.ensureVisible(importButton);
-    await tester.tap(importButton);
+    final save = find.text('保存');
+    expect(save, findsOneWidget);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
 
     expect(find.text('请输入订阅链接'), findsOneWidget);

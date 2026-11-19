@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  friendlyErrorTests();
   group('VpnErrorText.isRuleSetDownloadError', () {
     test('识别 Android libbox 的首次规则集下载失败', () {
       const raw =
@@ -45,5 +46,35 @@ void main() {
     test('其它启动错误不误判', () {
       expect(VpnErrorText.isVpnPermissionDenied('start service: decode config: EOF'), isFalse);
     });
+  });
+}
+
+/// 给普通用户看的连接失败提示：不显示原始的异常文本。
+void friendlyErrorTests() {
+  test('系统 VPN 授权被拒绝：归为「没有权限」', () {
+    expect(
+      VpnErrorText.kindOf('PlatformException(VPN_PERMISSION_DENIED, 用户拒绝了VPN权限, null, null)'),
+      VpnErrorKind.permissionDenied,
+    );
+  });
+
+  test('规则集下载失败：归为「规则集」', () {
+    expect(
+      VpnErrorText.kindOf('initial rule-set: geosite-cn: Get "https://x": context deadline exceeded'),
+      VpnErrorKind.ruleSetDownload,
+    );
+  });
+
+  test('其它错误：归为「其它」，原因里去掉 PlatformException 的外壳', () {
+    const raw = 'PlatformException(VPN_ERROR, start service: listen tcp 127.0.0.1:7890: bind: address already in use, null, null)';
+    expect(VpnErrorText.kindOf(raw), VpnErrorKind.other);
+    expect(VpnErrorText.reasonOf(raw), 'start service: listen tcp 127.0.0.1:7890: bind: address already in use');
+  });
+
+  test('不是 PlatformException 的文本：原因就是它自己的第一行，过长时截断', () {
+    expect(VpnErrorText.reasonOf('decode config: unknown field\nstack...'), 'decode config: unknown field');
+    final long = 'x' * 400;
+    expect(VpnErrorText.reasonOf(long).length, lessThanOrEqualTo(161));
+    expect(VpnErrorText.reasonOf(long).endsWith('…'), isTrue);
   });
 }

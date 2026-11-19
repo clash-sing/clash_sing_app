@@ -64,7 +64,7 @@ class SEn extends S {
   String get newSubscription => 'New subscription';
 
   @override
-  String get addSubscriptionLinkHint => 'http(s):// or file://';
+  String get addSubscriptionLinkHint => 'Paste the subscription link';
 
   @override
   String get requestNotificationPermissionError =>
@@ -201,7 +201,7 @@ class SEn extends S {
   String get applyAppendRulesToast => 'Append rules applied.';
 
   @override
-  String get confirmDeleteRule => 'Confirm deletion of selected rule?';
+  String get confirmDeleteRule => 'Delete this rule?';
 
   @override
   String get ruleLabelDomain => 'Domain';
@@ -567,25 +567,492 @@ class SEn extends S {
       'First connection needs to download routing rules. Download failed; check your network and try again.';
 
   @override
+  String get notConnected => 'Not connected';
+
+  @override
+  String get ipFetchFailed => 'Could not get IP address';
+
+  @override
+  String get refreshIp => 'Refresh IP';
+
+  @override
+  String get exitIpHidden => 'Hidden';
+
+  @override
+  String get hideExitIp => 'Hide exit IP';
+
+  @override
+  String get showExitIp => 'Show exit IP';
+
+  @override
   String get testLatency => 'Test latency';
 
   @override
-  String get testGroupLatency => 'Test latency of this group';
+  String get connectFailed => 'Connection failed';
 
   @override
-  String get refreshIp => 'Refresh IP info';
+  String get navHome => 'Home';
+
+  @override
+  String get navProxies => 'Proxies';
+
+  @override
+  String get navProfiles => 'Profiles';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get exitShort => 'Exit';
+
+  @override
+  String get ipUnavailable => 'Unavailable';
+
+  @override
+  String get retryHint => 'Tap again to retry';
+
+  @override
+  String get retryHintAllowVpn => 'Tap again, then tap OK in the system prompt';
+
+  @override
+  String connectFailThen(String reason, String retry) {
+    return '$reason. $retry';
+  }
+
+  @override
+  String get connectFailNoPermission => 'VPN not allowed';
+
+  @override
+  String get connectFailRuleSet => 'Rules not loaded';
+
+  @override
+  String get daysUnit => 'days';
+
+  @override
+  String get neverExpires => 'Never';
+
+  @override
+  String get noExpiryDate => 'No expiry date';
+
+  @override
+  String get unlimitedData => 'Unlimited';
+
+  @override
+  String get noDataCap => 'No data cap';
+
+  @override
+  String get expiredWord => 'Expired';
+
+  @override
+  String get todayWord => 'Today';
+
+  @override
+  String get expiresToday => 'Expires today';
+
+  @override
+  String get noUsageInfo => 'This subscription reports no usage or expiry';
+
+  @override
+  String get willUse => 'Will use';
+
+  @override
+  String get directNoProxy => 'Direct, no proxy';
+
+  @override
+  String get noSubscriptionsYet => 'No subscriptions yet';
+
+  @override
+  String get addOneToConnect => 'Add one to connect';
+
+  @override
+  String get connectToSeeProxies => 'Connect to see proxies';
+
+  @override
+  String get tapPowerHint => 'Tap the power button, bottom right';
+
+  @override
+  String get latencyTimeout => 'Timeout';
+
+  @override
+  String get activeTag => 'Active';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String remainingOf(String total) {
+    return 'left of $total';
+  }
+
+  @override
+  String allDataUsed(String total) {
+    return 'All $total used';
+  }
+
+  @override
+  String expiresOn(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String proxyGroupNamed(String name, int count) {
+    return '$name · $count options';
+  }
+
+  @override
+  String proxyGroupCount(int count) {
+    return 'Proxy group · $count options';
+  }
+
+  @override
+  String proxiesAndUpdated(String count, String time) {
+    return '$count proxies · Updated $time';
+  }
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get syncFailed => 'Update failed';
+
+  @override
+  String syncFailedBecause(String reason) {
+    return 'Update failed: $reason';
+  }
+
+  @override
+  String get syncFailureUnreachable => 'can\'t reach the server';
+
+  @override
+  String get syncFailureTimeout => 'timed out';
+
+  @override
+  String get syncFailureLinkInvalid => 'link no longer valid';
+
+  @override
+  String get syncFailureServerError => 'server error';
+
+  @override
+  String get syncFailureCertificate => 'certificate problem';
+
+  @override
+  String get syncFailureNotSubscription => 'not a subscription';
+
+  @override
+  String get syncFailureOther => 'unknown reason';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get syncActionEdit => 'Edit';
+
+  @override
+  String get saveFailed => 'Couldn\'t save';
+
+  @override
+  String saveFailedBecause(String reason) {
+    return 'Couldn\'t save: $reason';
+  }
+
+  @override
+  String get saveFailedCertificate =>
+      'Couldn\'t save: certificate problem. Set \"Skip certificate verification\" below to \"On\", then save again.';
+
+  @override
+  String get syncFailureFileUnreadable => 'can\'t read the file';
+
+  @override
+  String get a11ySyncAllDone => 'All subscriptions updated';
+
+  @override
+  String a11ySyncAllFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subscriptions failed to update',
+      one: '1 subscription failed to update',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paste => 'Paste';
+
+  @override
+  String get clipboardEmpty => 'Nothing on the clipboard';
+
+  @override
+  String get unsupportedSubscriptionFile =>
+      'Pick a json, yaml, yml or txt file';
+
+  @override
+  String get addedTapPower =>
+      'Added. Tap the power button at the bottom right to connect';
+
+  @override
+  String get subscriptionAdded => 'Added';
+
+  @override
+  String get scanHint => 'Point the camera at the subscription QR code';
+
+  @override
+  String get autoGroupHint => 'This group picks a proxy automatically';
+
+  @override
+  String get splitOffDesc => 'All apps go through the proxy';
+
+  @override
+  String get searchApps => 'Search apps';
+
+  @override
+  String get savedReconnect => 'Saved. Reconnect to apply.';
+
+  @override
+  String get noMatchingApps => 'No apps found';
+
+  @override
+  String get ruleTargetProxy => 'Proxy';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String andMore(String first, int count) {
+    return '$first and $count more';
+  }
+
+  @override
+  String builtInRulesCount(int count) {
+    return 'Rules from the subscription · $count';
+  }
+
+  @override
+  String get pauseLogs => 'Pause';
+
+  @override
+  String get noLogsYet => 'No logs yet';
+
+  @override
+  String get rulesPendingReconnect => 'Changes take effect after reconnecting';
+
+  @override
+  String get reconnect => 'Reconnect';
+
+  @override
+  String rulesApplyFailed(String reason) {
+    return 'Rules were not applied: $reason';
+  }
+
+  @override
+  String get speedTestShort => 'Test';
+
+  @override
+  String get viewMode => 'View';
+
+  @override
+  String get viewList => 'List';
+
+  @override
+  String get viewGrid => 'Grid';
+
+  @override
+  String moreValues(int count) {
+    return '$count more';
+  }
+
+  @override
+  String a11yExitIp(String ip) {
+    return 'Exit IP $ip';
+  }
+
+  @override
+  String get a11yExitIpLoading => 'Exit IP, loading';
+
+  @override
+  String get a11yExitIpFailed => 'Exit IP unavailable';
+
+  @override
+  String get a11yExitIpUnknown => 'Exit IP unknown';
+
+  @override
+  String get a11yExitIpHidden => 'Exit IP hidden';
+
+  @override
+  String get a11yExitIpShown => 'Exit IP shown';
+
+  @override
+  String a11ySpeed(String up, String down) {
+    return 'Upload $up per second, download $down per second';
+  }
+
+  @override
+  String a11yTrafficRemaining(String amount, String total) {
+    return '$amount left of $total';
+  }
+
+  @override
+  String a11yExpiresInDays(String days, String date) {
+    return 'Days left: $days, expires $date';
+  }
+
+  @override
+  String get a11ySyncing => 'Updating subscription';
+
+  @override
+  String get a11ySyncDone => 'Subscription updated';
+
+  @override
+  String a11yLatencyMs(String ms) {
+    return 'Latency $ms milliseconds';
+  }
+
+  @override
+  String get a11yNotTested => 'Not tested';
+
+  @override
+  String get a11yLatencyTesting => 'Testing latency';
+
+  @override
+  String a11yVia(String node) {
+    return 'Using $node';
+  }
+
+  @override
+  String a11yOutboundMode(String mode) {
+    return 'Outbound mode $mode';
+  }
+
+  @override
+  String get a11yOpenSubscriptionSite => 'Open subscription website';
+
+  @override
+  String get syncAllSubscriptions => 'Update all subscriptions';
+
+  @override
+  String get a11ySaving => 'Saving';
+
+  @override
+  String get a11yDisconnecting => 'Disconnecting';
+
+  @override
+  String a11yMoreActionsFor(String name) {
+    return 'More actions for $name';
+  }
+
+  @override
+  String a11yRuleTarget(String target) {
+    return 'Goes to $target';
+  }
+
+  @override
+  String get resumeLogs => 'Resume';
+
+  @override
+  String get clearLogs => 'Clear logs';
+
+  @override
+  String get savedMark => 'Saved';
+
+  @override
+  String get ruleLabelIpIsPrivate => 'Private IP';
+
+  @override
+  String get ruleLabelProcessName => 'Process name';
+
+  @override
+  String get ruleLabelRuleSet => 'Rule set';
+
+  @override
+  String get yes => 'Yes';
+
+  @override
+  String get no => 'No';
+
+  @override
+  String connectFailedWith(String reason) {
+    return 'Could not connect: $reason';
+  }
+
+  @override
+  String get selectAllShown => 'Select all';
+
+  @override
+  String get clearSelection => 'Clear';
+
+  @override
+  String get startProxyFirst => 'Start the proxy first';
+
+  @override
+  String detectedServiceStatus(String status) {
+    return 'Detected status: $status';
+  }
+
+  @override
+  String get a11ySeparator => ', ';
+
+  @override
+  String get syncActionCertificate => 'Certificate settings';
+
+  @override
+  String get notALinkHint => 'This doesn\'t look like a subscription link';
+
+  @override
+  String get discardChangesTitle => 'Discard changes?';
+
+  @override
+  String get discardChangesMessage =>
+      'Changes you haven\'t saved will be lost.';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get whitelistNoneSelected =>
+      'No apps selected: all apps use the proxy';
+
+  @override
+  String get appearanceAndLanguage => 'Appearance & language';
+
+  @override
+  String switchSubscriptionTitle(String name) {
+    return 'Switch to “$name”?';
+  }
+
+  @override
+  String get switchSubscriptionTitleNoName => 'Switch subscription?';
+
+  @override
+  String get switchSubscriptionMessage =>
+      'The current connection will drop, then reconnect with the new subscription.';
+
+  @override
+  String get switchAction => 'Switch';
+
+  @override
+  String get allowInsecureOnNote =>
+      'On: certificates are not checked when downloading any subscription';
+
+  @override
+  String get saved => 'Saved';
+
+  @override
+  String logLevelGloss(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {'other': ''});
+    return '$_temp0';
+  }
+
+  @override
+  String get testGroupLatency => 'Test latency of this group';
 
   @override
   String get switchToListView => 'Switch to list view';
 
   @override
   String get switchToGridView => 'Switch to grid view';
-
-  @override
-  String get syncAllSubscriptions => 'Update all subscriptions';
-
-  @override
-  String get save => 'Save';
 
   @override
   String get importSubscription => 'Import';
@@ -600,22 +1067,7 @@ class SEn extends S {
   String get deselectAll => 'Deselect all';
 
   @override
-  String get clearLogs => 'Clear logs';
-
-  @override
-  String get pauseLogs => 'Pause';
-
-  @override
-  String get resumeLogs => 'Resume';
-
-  @override
   String get filterLogLevel => 'Filter log levels';
-
-  @override
-  String get paste => 'Paste';
-
-  @override
-  String get ipFetchFailed => 'Failed to get IP address';
 
   @override
   String get noProxies => 'No nodes yet';
@@ -659,4 +1111,26 @@ class SEn extends S {
 
   @override
   String get noLogs => 'No logs yet';
+
+  @override
+  String get rulesSelect => 'Select';
+
+  @override
+  String get rulesSelectDone => 'Done';
+
+  @override
+  String rulesSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String confirmDeleteRules(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete these $count rules?',
+      one: 'Delete this rule?',
+    );
+    return '$_temp0';
+  }
 }

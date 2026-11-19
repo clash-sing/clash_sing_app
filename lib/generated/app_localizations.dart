@@ -209,7 +209,7 @@ abstract class S {
   /// No description provided for @addSubscriptionLinkHint.
   ///
   /// In zh, this message translates to:
-  /// **'http(s):// 或 file://'**
+  /// **'粘贴订阅链接'**
   String get addSubscriptionLinkHint;
 
   /// No description provided for @requestNotificationPermissionError.
@@ -473,7 +473,7 @@ abstract class S {
   /// No description provided for @confirmDeleteRule.
   ///
   /// In zh, this message translates to:
-  /// **'确认删除已选规则吗？'**
+  /// **'确认删除这条规则吗？'**
   String get confirmDeleteRule;
 
   /// No description provided for @ruleLabelDomain.
@@ -713,7 +713,7 @@ abstract class S {
   /// No description provided for @pleaseWait.
   ///
   /// In zh, this message translates to:
-  /// **'请稍候...'**
+  /// **'请稍候…'**
   String get pleaseWait;
 
   /// No description provided for @selectedProxy.
@@ -809,7 +809,7 @@ abstract class S {
   /// No description provided for @minimizeToTraySubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'关闭窗口时隐藏到系统托盘,后台继续运行'**
+  /// **'关闭窗口时隐藏到系统托盘，后台继续运行'**
   String get minimizeToTraySubtitle;
 
   /// No description provided for @allowInsecureTitle.
@@ -821,13 +821,13 @@ abstract class S {
   /// No description provided for @allowInsecureSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险'**
+  /// **'下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启，存在被窃听风险'**
   String get allowInsecureSubtitle;
 
   /// No description provided for @errCertVerifyFailed.
   ///
   /// In zh, this message translates to:
-  /// **'{host} 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」'**
+  /// **'{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」'**
   String errCertVerifyFailed(String host);
 
   /// No description provided for @launchAtLoginTitle.
@@ -1166,23 +1166,833 @@ abstract class S {
   /// **'首次连接需要下载分流规则，下载失败，请检查网络后重试'**
   String get vpnRuleSetDownloadFailed;
 
+  /// No description provided for @notConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get notConnected;
+
+  /// No description provided for @ipFetchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'IP 地址获取失败'**
+  String get ipFetchFailed;
+
+  /// No description provided for @refreshIp.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新获取 IP'**
+  String get refreshIp;
+
+  /// No description provided for @exitIpHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'已隐藏'**
+  String get exitIpHidden;
+
+  /// No description provided for @hideExitIp.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏出口 IP'**
+  String get hideExitIp;
+
+  /// No description provided for @showExitIp.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示出口 IP'**
+  String get showExitIp;
+
   /// No description provided for @testLatency.
   ///
   /// In zh, this message translates to:
   /// **'测试延迟'**
   String get testLatency;
 
+  /// No description provided for @connectFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接失败'**
+  String get connectFailed;
+
+  /// No description provided for @navHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'主页'**
+  String get navHome;
+
+  /// No description provided for @navProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点'**
+  String get navProxies;
+
+  /// No description provided for @navProfiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅'**
+  String get navProfiles;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get navSettings;
+
+  /// No description provided for @exitShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口'**
+  String get exitShort;
+
+  /// No description provided for @ipUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'未取到'**
+  String get ipUnavailable;
+
+  /// No description provided for @retryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'再点一次重试'**
+  String get retryHint;
+
+  /// No description provided for @retryHintAllowVpn.
+  ///
+  /// In zh, this message translates to:
+  /// **'再点一次，在系统提示里点「确定」'**
+  String get retryHintAllowVpn;
+
+  /// 电源键上方：失败原因后面接「怎么办」的一句
+  ///
+  /// In zh, this message translates to:
+  /// **'{reason}，{retry}'**
+  String connectFailThen(String reason, String retry);
+
+  /// 电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句
+  ///
+  /// In zh, this message translates to:
+  /// **'没有 VPN 权限'**
+  String get connectFailNoPermission;
+
+  /// 电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句
+  ///
+  /// In zh, this message translates to:
+  /// **'规则集下载失败'**
+  String get connectFailRuleSet;
+
+  /// No description provided for @daysUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'天'**
+  String get daysUnit;
+
+  /// No description provided for @neverExpires.
+  ///
+  /// In zh, this message translates to:
+  /// **'长期'**
+  String get neverExpires;
+
+  /// No description provided for @noExpiryDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有到期日'**
+  String get noExpiryDate;
+
+  /// No description provided for @unlimitedData.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限'**
+  String get unlimitedData;
+
+  /// No description provided for @noDataCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'流量不限量'**
+  String get noDataCap;
+
+  /// No description provided for @expiredWord.
+  ///
+  /// In zh, this message translates to:
+  /// **'已到期'**
+  String get expiredWord;
+
+  /// No description provided for @todayWord.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get todayWord;
+
+  /// No description provided for @expiresToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天到期'**
+  String get expiresToday;
+
+  /// No description provided for @noUsageInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个订阅没有提供流量和到期信息'**
+  String get noUsageInfo;
+
+  /// No description provided for @willUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后使用'**
+  String get willUse;
+
+  /// No description provided for @directNoProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连，不经过节点'**
+  String get directNoProxy;
+
+  /// No description provided for @noSubscriptionsYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有订阅'**
+  String get noSubscriptionsYet;
+
+  /// No description provided for @addOneToConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一个订阅，才能连接'**
+  String get addOneToConnect;
+
+  /// No description provided for @connectToSeeProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才能看到节点'**
+  String get connectToSeeProxies;
+
+  /// No description provided for @tapPowerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按右下角的电源键连接'**
+  String get tapPowerHint;
+
+  /// No description provided for @latencyTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时'**
+  String get latencyTimeout;
+
+  /// No description provided for @activeTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前'**
+  String get activeTag;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多操作'**
+  String get moreActions;
+
+  /// No description provided for @remainingOf.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余流量，共 {total}'**
+  String remainingOf(String total);
+
+  /// No description provided for @allDataUsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'流量已用完，共 {total}'**
+  String allDataUsed(String total);
+
+  /// No description provided for @expiresOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'{date} 到期'**
+  String expiresOn(String date);
+
+  /// No description provided for @proxyGroupNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {count} 项'**
+  String proxyGroupNamed(String name, int count);
+
+  /// No description provided for @proxyGroupCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理组 · 共 {count} 项'**
+  String proxyGroupCount(int count);
+
+  /// No description provided for @proxiesAndUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个节点 · 上次更新 {time}'**
+  String proxiesAndUpdated(String count, String time);
+
+  /// No description provided for @save.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get save;
+
+  /// No description provided for @syncFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新失败'**
+  String get syncFailed;
+
+  /// No description provided for @syncFailedBecause.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新失败：{reason}'**
+  String syncFailedBecause(String reason);
+
+  /// No description provided for @syncFailureUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上服务器'**
+  String get syncFailureUnreachable;
+
+  /// No description provided for @syncFailureTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时'**
+  String get syncFailureTimeout;
+
+  /// No description provided for @syncFailureLinkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接失效'**
+  String get syncFailureLinkInvalid;
+
+  /// No description provided for @syncFailureServerError.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器出错'**
+  String get syncFailureServerError;
+
+  /// No description provided for @syncFailureCertificate.
+  ///
+  /// In zh, this message translates to:
+  /// **'证书问题'**
+  String get syncFailureCertificate;
+
+  /// No description provided for @syncFailureNotSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容不是订阅'**
+  String get syncFailureNotSubscription;
+
+  /// No description provided for @syncFailureOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'原因不明'**
+  String get syncFailureOther;
+
+  /// No description provided for @retry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get retry;
+
+  /// No description provided for @syncActionEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get syncActionEdit;
+
+  /// No description provided for @saveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败'**
+  String get saveFailed;
+
+  /// No description provided for @saveFailedBecause.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：{reason}'**
+  String saveFailedBecause(String reason);
+
+  /// No description provided for @saveFailedCertificate.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存'**
+  String get saveFailedCertificate;
+
+  /// No description provided for @syncFailureFileUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件读不了'**
+  String get syncFailureFileUnreadable;
+
+  /// No description provided for @a11ySyncAllDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部订阅已更新'**
+  String get a11ySyncAllDone;
+
+  /// No description provided for @a11ySyncAllFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个订阅更新失败'**
+  String a11ySyncAllFailed(int count);
+
+  /// No description provided for @paste.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get paste;
+
+  /// No description provided for @clipboardEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'剪贴板里没有内容'**
+  String get clipboardEmpty;
+
+  /// No description provided for @unsupportedSubscriptionFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'只能选 json、yaml、yml、txt 文件'**
+  String get unsupportedSubscriptionFile;
+
+  /// No description provided for @addedTapPower.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加，按右下角的电源键连接'**
+  String get addedTapPower;
+
+  /// No description provided for @subscriptionAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加'**
+  String get subscriptionAdded;
+
+  /// No description provided for @scanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'对准订阅的二维码'**
+  String get scanHint;
+
+  /// No description provided for @autoGroupHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个分组自动选节点，不能手动选'**
+  String get autoGroupHint;
+
+  /// No description provided for @splitOffDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'所有应用都经过代理'**
+  String get splitOffDesc;
+
+  /// No description provided for @searchApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索应用'**
+  String get searchApps;
+
+  /// No description provided for @savedReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存，重新连接后生效'**
+  String get savedReconnect;
+
+  /// No description provided for @noMatchingApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到应用'**
+  String get noMatchingApps;
+
+  /// No description provided for @ruleTargetProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理'**
+  String get ruleTargetProxy;
+
+  /// No description provided for @add.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加'**
+  String get add;
+
+  /// No description provided for @andMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'{first} 等 {count} 个'**
+  String andMore(String first, int count);
+
+  /// No description provided for @builtInRulesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅自带的规则 · {count} 条'**
+  String builtInRulesCount(int count);
+
+  /// No description provided for @pauseLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get pauseLogs;
+
+  /// No description provided for @noLogsYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有日志'**
+  String get noLogsYet;
+
+  /// No description provided for @rulesPendingReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'有改动，重新连接后生效'**
+  String get rulesPendingReconnect;
+
+  /// No description provided for @reconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接'**
+  String get reconnect;
+
+  /// No description provided for @rulesApplyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加规则没有生效：{reason}'**
+  String rulesApplyFailed(String reason);
+
+  /// No description provided for @speedTestShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'测速'**
+  String get speedTestShort;
+
+  /// No description provided for @viewMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'视图'**
+  String get viewMode;
+
+  /// No description provided for @viewList.
+  ///
+  /// In zh, this message translates to:
+  /// **'单列'**
+  String get viewList;
+
+  /// No description provided for @viewGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'双列'**
+  String get viewGrid;
+
+  /// No description provided for @moreValues.
+  ///
+  /// In zh, this message translates to:
+  /// **'还有 {count} 个'**
+  String moreValues(int count);
+
+  /// No description provided for @a11yExitIp.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP {ip}'**
+  String a11yExitIp(String ip);
+
+  /// No description provided for @a11yExitIpLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP，正在获取'**
+  String get a11yExitIpLoading;
+
+  /// No description provided for @a11yExitIpFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP 未取到'**
+  String get a11yExitIpFailed;
+
+  /// No description provided for @a11yExitIpUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP 未知'**
+  String get a11yExitIpUnknown;
+
+  /// No description provided for @a11yExitIpHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP 已隐藏'**
+  String get a11yExitIpHidden;
+
+  /// No description provided for @a11yExitIpShown.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP 已显示'**
+  String get a11yExitIpShown;
+
+  /// No description provided for @a11ySpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传每秒 {up}，下载每秒 {down}'**
+  String a11ySpeed(String up, String down);
+
+  /// No description provided for @a11yTrafficRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余流量 {amount}，共 {total}'**
+  String a11yTrafficRemaining(String amount, String total);
+
+  /// No description provided for @a11yExpiresInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'还有 {days} 天，{date} 到期'**
+  String a11yExpiresInDays(String days, String date);
+
+  /// No description provided for @a11ySyncing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在更新订阅'**
+  String get a11ySyncing;
+
+  /// No description provided for @a11ySyncDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅已更新'**
+  String get a11ySyncDone;
+
+  /// No description provided for @a11yLatencyMs.
+  ///
+  /// In zh, this message translates to:
+  /// **'延迟 {ms} 毫秒'**
+  String a11yLatencyMs(String ms);
+
+  /// No description provided for @a11yNotTested.
+  ///
+  /// In zh, this message translates to:
+  /// **'未测速'**
+  String get a11yNotTested;
+
+  /// No description provided for @a11yLatencyTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在测速'**
+  String get a11yLatencyTesting;
+
+  /// No description provided for @a11yVia.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用 {node}'**
+  String a11yVia(String node);
+
+  /// No description provided for @a11yOutboundMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'出站模式 {mode}'**
+  String a11yOutboundMode(String mode);
+
+  /// No description provided for @a11yOpenSubscriptionSite.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开订阅主页'**
+  String get a11yOpenSubscriptionSite;
+
+  /// No description provided for @syncAllSubscriptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新全部订阅'**
+  String get syncAllSubscriptions;
+
+  /// No description provided for @a11ySaving.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存'**
+  String get a11ySaving;
+
+  /// No description provided for @a11yDisconnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在断开'**
+  String get a11yDisconnecting;
+
+  /// No description provided for @a11yMoreActionsFor.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}，更多操作'**
+  String a11yMoreActionsFor(String name);
+
+  /// No description provided for @a11yRuleTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'去向 {target}'**
+  String a11yRuleTarget(String target);
+
+  /// No description provided for @resumeLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get resumeLogs;
+
+  /// No description provided for @clearLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空日志'**
+  String get clearLogs;
+
+  /// No description provided for @savedMark.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get savedMark;
+
+  /// No description provided for @ruleLabelIpIsPrivate.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网地址'**
+  String get ruleLabelIpIsPrivate;
+
+  /// No description provided for @ruleLabelProcessName.
+  ///
+  /// In zh, this message translates to:
+  /// **'进程名'**
+  String get ruleLabelProcessName;
+
+  /// No description provided for @ruleLabelRuleSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则集'**
+  String get ruleLabelRuleSet;
+
+  /// No description provided for @yes.
+  ///
+  /// In zh, this message translates to:
+  /// **'是'**
+  String get yes;
+
+  /// No description provided for @no.
+  ///
+  /// In zh, this message translates to:
+  /// **'否'**
+  String get no;
+
+  /// No description provided for @connectFailedWith.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接失败：{reason}'**
+  String connectFailedWith(String reason);
+
+  /// No description provided for @selectAllShown.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get selectAllShown;
+
+  /// No description provided for @clearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get clearSelection;
+
+  /// No description provided for @startProxyFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先启动代理服务'**
+  String get startProxyFirst;
+
+  /// No description provided for @detectedServiceStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测状态：{status}'**
+  String detectedServiceStatus(String status);
+
+  /// No description provided for @a11ySeparator.
+  ///
+  /// In zh, this message translates to:
+  /// **'，'**
+  String get a11ySeparator;
+
+  /// No description provided for @syncActionCertificate.
+  ///
+  /// In zh, this message translates to:
+  /// **'证书设置'**
+  String get syncActionCertificate;
+
+  /// No description provided for @notALinkHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不像订阅链接'**
+  String get notALinkHint;
+
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃修改？'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没保存的修改会丢失。'**
+  String get discardChangesMessage;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续编辑'**
+  String get keepEditing;
+
+  /// No description provided for @discard.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃'**
+  String get discard;
+
+  /// No description provided for @whitelistNoneSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有选应用：现在所有应用都走代理'**
+  String get whitelistNoneSelected;
+
+  /// No description provided for @appearanceAndLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与语言'**
+  String get appearanceAndLanguage;
+
+  /// 已连接时换订阅前的确认
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到「{name}」？'**
+  String switchSubscriptionTitle(String name);
+
+  /// No description provided for @switchSubscriptionTitleNoName.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换订阅？'**
+  String get switchSubscriptionTitleNoName;
+
+  /// No description provided for @switchSubscriptionMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前连接会断开，再用新的订阅连上。'**
+  String get switchSubscriptionMessage;
+
+  /// No description provided for @switchAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换'**
+  String get switchAction;
+
+  /// No description provided for @allowInsecureOnNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启：所有订阅下载时不校验证书'**
+  String get allowInsecureOnNote;
+
+  /// No description provided for @saved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get saved;
+
+  /// 日志级别的中文叫法，括注在英文原词后面；英文界面为空
+  ///
+  /// In zh, this message translates to:
+  /// **'{level, select, off{关闭} trace{跟踪} debug{调试} info{信息} warn{警告} error{错误} fatal{致命} panic{崩溃} other{}}'**
+  String logLevelGloss(String level);
+
   /// No description provided for @testGroupLatency.
   ///
   /// In zh, this message translates to:
   /// **'测试本组延迟'**
   String get testGroupLatency;
-
-  /// No description provided for @refreshIp.
-  ///
-  /// In zh, this message translates to:
-  /// **'刷新 IP 信息'**
-  String get refreshIp;
 
   /// No description provided for @switchToListView.
   ///
@@ -1195,18 +2005,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'切换为网格'**
   String get switchToGridView;
-
-  /// No description provided for @syncAllSubscriptions.
-  ///
-  /// In zh, this message translates to:
-  /// **'更新全部订阅'**
-  String get syncAllSubscriptions;
-
-  /// No description provided for @save.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存'**
-  String get save;
 
   /// No description provided for @importSubscription.
   ///
@@ -1232,41 +2030,11 @@ abstract class S {
   /// **'取消全选'**
   String get deselectAll;
 
-  /// No description provided for @clearLogs.
-  ///
-  /// In zh, this message translates to:
-  /// **'清空日志'**
-  String get clearLogs;
-
-  /// No description provided for @pauseLogs.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂停'**
-  String get pauseLogs;
-
-  /// No description provided for @resumeLogs.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续'**
-  String get resumeLogs;
-
   /// No description provided for @filterLogLevel.
   ///
   /// In zh, this message translates to:
   /// **'筛选日志等级'**
   String get filterLogLevel;
-
-  /// No description provided for @paste.
-  ///
-  /// In zh, this message translates to:
-  /// **'粘贴'**
-  String get paste;
-
-  /// No description provided for @ipFetchFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'IP 地址获取失败'**
-  String get ipFetchFailed;
 
   /// No description provided for @noProxies.
   ///
@@ -1333,6 +2101,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'暂无日志'**
   String get noLogs;
+
+  /// No description provided for @rulesSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get rulesSelect;
+
+  /// No description provided for @rulesSelectDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get rulesSelectDone;
+
+  /// No description provided for @rulesSelectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 条'**
+  String rulesSelectedCount(int count);
+
+  /// No description provided for @confirmDeleteRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除这 {count} 条规则吗？'**
+  String confirmDeleteRules(int count);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

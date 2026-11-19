@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 import 'settings_storage.dart';
@@ -31,6 +32,11 @@ bool resolveAllowInsecure(ProfileEntry p) =>
 /// 后发起者必须等前一个窗口结束后才写入自己的策略。
 Future<void> _policyChain = Future<void>.value();
 
+/// 只给测试用：把串行链清空。每条 widget 测试各有一个假时钟，上一条测试没等完的下载
+/// 留在链上，换了一条测试以后等不到它；在 `setUp` 里调一次，测试之间就不讲先后顺序。
+@visibleForTesting
+void resetDownloadPolicyChain() => _policyChain = Future<void>.value();
+
 /// 在按订阅 resolve 的下载策略内执行一次下载,返回其结果。
 ///
 /// 进入时把证书校验开关写为该订阅的有效值([profile] 为 null 的新订阅
@@ -45,6 +51,8 @@ Future<void> _policyChain = Future<void>.value();
 /// 也不会互相覆盖。
 Future<T> withDownloadPolicy<T>({
   ProfileEntry? profile,
+  // 新订阅（还没有 profile 行）在添加页上选的证书策略；null = 跟随全局
+  bool? allowInsecure,
   required Future<T> Function() download,
 }) async {
   final previous = _policyChain;
@@ -53,7 +61,7 @@ Future<T> withDownloadPolicy<T>({
   await previous;
   try {
     DioClient().allowBadCertificates = profile == null
-        ? SettingsStorage().allowInsecureConnections
+        ? allowInsecure ?? SettingsStorage().allowInsecureConnections
         : resolveAllowInsecure(profile);
     return await download();
   } finally {

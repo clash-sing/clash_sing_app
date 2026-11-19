@@ -1,259 +1,406 @@
+import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
-import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/widgets/circle_button.dart';
-import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:clash_sing_app/src/utils/subscription_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class SubscriptionItem extends StatefulWidget {
-  const SubscriptionItem({this.isHomePage = false, this.onTap, required this.profileId, super.key});
-  final bool isHomePage;
+/// 订阅页里的一个订阅。整块能点：点它把它设为当前订阅。
+///
+/// 当前订阅是深蓝（全 App 的「选中」只有这一种样子）。
+/// 更新、编辑、订阅主页、删除收在右上角的「…」里。
+class SubscriptionItem extends StatelessWidget {
+  const SubscriptionItem({
+    required this.profileId,
+    this.current,
+    this.radius = const BorderRadius.all(Radius.circular(Tiles.outer)),
+    this.onTap,
+    super.key,
+  });
+
   final int profileId;
+
+  /// 画成「当前订阅」还是普通的样子。不给时按实际的当前订阅来。
+  /// 订阅页换当前订阅时新旧两种样子要同时各画一份（见 `SelectionReveal`），所以由外面指定。
+  final bool? current;
+  final BorderRadius radius;
   final VoidCallback? onTap;
 
   @override
-  State<SubscriptionItem> createState() => _SubscriptionItemState();
-}
-
-class _SubscriptionItemState extends State<SubscriptionItem> {
-  late SubscriptionItemEntry itemState;
-
-  @override
   Widget build(BuildContext context) {
-    final selectedProfileId = context.select<ProfileCubit, int>(
-      (cubit) => cubit.state.profileId,
-    );
+    final selectedProfileId = context.select<ProfileCubit, int>((cubit) => cubit.state.profileId);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
-      (cubit) => cubit.state.items[widget.profileId],
+      (cubit) => cubit.state.items[profileId],
     );
     if (entry == null || entry.isLoading || entry.profile == null) {
       // 未加载 / 加载中 / 错误：触发懒加载并渲染占位（与原 AsyncValue 分支一致）
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          context.read<SubscriptionItemCubit>().ensureLoaded(widget.profileId);
-        }
+        if (context.mounted) context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
       });
       return const SizedBox.shrink();
     }
-    itemState = entry;
-    return Card(
-      color: selectedProfileId == widget.profileId
-          ? Theme.of(context).colorScheme.surfaceContainerHighest
-          : null, // ⭐ 关键：让 Card 背景颜色与 Card 一致
-      clipBehavior: Clip.antiAlias, // ⭐ 关键：让波纹不超出 Card 圆角边界
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildTopView(context),
-              SizedBox(height: 16.0),
-              _buildMiddleView(context),
-              Divider(height: 32.0),
-              _buildBottomView(context),
-            ],
-          ),
-        ),
-      ),
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final profile = entry.profile!;
+    final current = this.current ?? selectedProfileId == profileId;
+    final ink = current ? tone.onSel : tone.ink;
+    final mut = current ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
+    final summary = summarizeSubscription(
+      usedBytes: entry.usedData,
+      totalBytes: entry.totalData,
+      expireAt: expiryDate(profile.expireAt),
     );
-  }
-
-  Widget _buildTopView(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.max,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    // 失败行在不在：失败了，或者失败以后正在重试（这期间不收起）
+    final busy = entry.syncStatus == SyncStatus.loading;
+    final failed = entry.syncStatus == SyncStatus.error || (busy && entry.failure != null);
+    final action = syncFailureActionFor(
+      entry.failure,
+      localFile: isLocalFileSubscription(profile.url),
+    );
+    final actionLabel = syncFailureActionLabel(l10n, action);
+    final tail = l10n.proxiesAndUpdated(
+      '${profile.outboundsCount ?? '--'}',
+      // lastUpdated 为 DateTime?，空值兜底 '--'
+      // 到分钟就够了
+      profile.lastUpdated?.formatToMinute() ?? '--',
+    );
+    return Tile(
+      radius: radius,
+      color: current ? tone.sel : tone.card,
+      // 下边只留 6：最后一行和块底之间的 14 由最下面的那道 8 的缝补上（见失败行那里）
+      padding: const EdgeInsets.fromLTRB(18, 8, 8, 6),
+      selected: current,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Text(itemState.profile!.name, style: TextStyle(fontWeight: FontWeight.bold)),
-              // 订阅主页链接（响应头 profile-web-page-url，随抓取更新列）：
-              // 有值才渲染，点按经 url_launcher 打开（恢复旧交互形态）
-              if (itemState.profile!.webPageUrl != null) ...[
-                Row(
-                  mainAxisSize: MainAxisSize.max,
+              Expanded(
+                // 读屏：整块读成一句话，挂在名字这一段上；下面的读数和小字不再各读一遍。
+                // 不用 Tile 的 semanticLabel：它会把右上角的「…」按钮一起吃掉
+                child: Semantics(
+                  label: subscriptionSpoken(
+                    l10n,
+                    name: profile.name,
+                    current: current,
+                    sync: entry.syncStatus,
+                    failure: entry.failure,
+                    summary: summary,
+                    tail: tail.replaceAll(' · ', l10n.a11ySeparator),
+                  ),
+                  child: ExcludeSemantics(
+                child: Row(
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          launchUrl(
-                            Uri.parse(itemState.profile!.webPageUrl!),
-                          );
-                        },
-                        child: Text(
-                          itemState.profile!.webPageUrl!,
-                          key: const ValueKey('profile_web_page_url'),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize:
-                                Theme.of(context).textTheme.bodyMedium?.fontSize,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
+                  Flexible(
+                    child: Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink),
+                    ),
+                  ),
+                  if (current) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: ShapeDecoration(shape: const StadiumBorder(), color: ink.withValues(alpha: 0.2)),
+                      child: CjkLift(
+                        text: l10n.activeTag,
+                        fontSize: AppType.s11,
+                        child: Text(l10n.activeTag, style: TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w700, color: ink)),
                       ),
                     ),
-                    SizedBox(width: 8.0),
+                  ],
                   ],
                 ),
-              ],
-            ],
-          ),
-        ),
-        if (itemState.syncStatus == SyncStatus.loading)
-          const CupertinoActivityIndicator(radius: 14)
-        else
-          CircleButton(
-            icon: itemState.syncStatus == SyncStatus.error ? Icons.sync_problem : Icons.sync,
-            tooltip: S.of(context).syncSubscription,
-            onPressed: () {
-              context.read<SubscriptionItemCubit>().sync(widget.profileId);
-            },
-          ),
-        CircleButton(
-          icon: Icons.edit_outlined,
-          tooltip: S.of(context).editSubscription,
-          onPressed: () {
-            context.push(AppRouter.editSub.replaceFirst(':id', widget.profileId.toString()));
-          },
-        ),
-        if (!widget.isHomePage) ...[
-          CircleButton(
-            icon: Icons.delete,
-            tooltip: S.of(context).deleteSubscription,
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(S.of(context).confirmDelete),
-                  content: Text(S.of(context).confirmDeleteMsg(itemState.profile!.name)),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(S.of(context).cancel),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        context.read<SubsCubit>().delete(widget.profileId);
-                      },
-                      child: Text(S.of(context).delete),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildMiddleView(BuildContext context) {
-    return DefaultTextStyle.merge(
-      style: TextStyle(fontSize: Theme.of(context).textTheme.bodySmall?.fontSize),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                itemState.profile!.outboundsCount?.toString() ?? '--',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(S.of(context).proxyCount),
-            ],
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DefaultTextStyle.merge(
-                style: TextStyle(fontWeight: FontWeight.bold),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      itemState.usedData == null ? '--' : BytesFormat.format(itemState.usedData!),
-                    ),
-                    Text('/'),
-                    Text(
-                      itemState.totalData == null ? '--' : BytesFormat.format(itemState.totalData!),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              Text("${S.of(context).used}/${S.of(context).total}"),
-            ],
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                itemState.profile!.expireAt != null
-                    ? DateUtil.formatDate(
-                        itemState.profile!.expireAt!,
-                        format: DateUtil.yyyyMMdd,
-                      )
-                    : '--',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(S.of(context).expiryTime),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomView(BuildContext context) {
-    return DefaultTextStyle.merge(
-      // 已用 / 总量在上面的统计行里已经写过，这里只留进度条和更新时间
-      style: TextStyle(
-        fontSize: Theme.of(context).textTheme.labelSmall?.fontSize,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LinearProgressIndicator(
-                  value: itemState.usedRate,
-                  minHeight: 4.0,
-                  borderRadius: BorderRadius.circular(2.0),
+              if (entry.syncStatus == SyncStatus.loading)
+                // 「正在更新订阅」已经在这一块的读屏名称里
+                ExcludeSemantics(
+                // 和平时那颗「…」键占的地方一样大（48）：更新开始、结束时这一块的高度不跳
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                    ),
+                  ),
                 ),
-              ],
+                )
+              else
+                RoundIconButton(
+                  key: const ValueKey('subscription_more'),
+                  // 更新失败时这里仍是「…」：点它打开的是菜单，换成别的图标会让人以为是「重新同步」。
+                  // 失败的标志在下面那一行红字前面
+                  icon: CsIcons.moreHoriz,
+                  // 每个订阅各有一颗：名称里带订阅名，分得清是谁的
+                  tooltip: l10n.a11yMoreActionsFor(profile.name),
+                  size: 28,
+                  color: ink.withValues(alpha: current ? 0.2 : 0.08),
+                  iconColor: ink,
+                  onTap: () => showSubscriptionMenu(context, profileId),
+                ),
+            ],
+          ),
+          ExcludeSemantics(
+            child: Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: SubscriptionReadout(
+              small: true,
+              color: ink,
+              mutedColor: mut,
+              alarmColor: current ? tone.slowOnSel : tone.bad,
+              summary: summary,
             ),
           ),
-          SizedBox(width: 12.0),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4.0),
-            ),
+          ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
             child: Text(
-              // lastUpdated 迁移为 DateTime?（旧模型为非空 epoch 毫秒），
-              // 空值兜底 '--'；DateTime 扩展直接格式化
-              '${S.of(context).lastUpdated}：${itemState.profile!.lastUpdated?.formatDateTime() ?? '--'}',
+            tail,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: mut),
+          ),
+          ),
+          // 更新失败：原因写在这一块里，留到下一次成功。提示条几秒就走了，走了以后页面上
+          // 要有东西告诉人刚才发生过什么、现在能做什么
+          // 点了「重试」、还在更新的这段时间里这一行不收起：收起再展开，条目的高度来回跳，
+          // 「重试」还会从手指底下消失。这期间动作不能再点
+          Unfold(
+            open: failed,
+            child: Row(
+              key: const ValueKey('subscription_failure'),
+              children: [
+                // 失败的标志（和主页订阅块里的一样）
+                ExcludeSemantics(
+                  child: Icon(CsIcons.syncProblem, size: 14, color: current ? tone.slowOnSel : tone.bad),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  // 读屏：原因已经在这一块的一句话名称里
+                  child: ExcludeSemantics(
+                    child: Text(
+                      syncFailedText(l10n, entry.failure),
+                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        // 深蓝底上用选中态的红（对比度有测试守着）
+                        color: current ? tone.slowOnSel : tone.bad,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
+                // 看得见的胶囊高 32，上下各 8 正好是它和上一行、和块底之间的距离
+                Capsule(
+                  key: const ValueKey('subscription_failure_action'),
+                  bodyKey: const ValueKey('subscription_failure_capsule'),
+                  size: CapsuleSize.action,
+                  // 这一行的高度写死 48：胶囊不跟着系统字号长高，字号另外封顶
+                  grow: false,
+                  // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
+                  color: ink.withValues(alpha: current ? 0.2 : 0.08),
+                  semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
+                  onTap: busy ? null : () => _act(context, action, profileId, l10n),
+                  child: CapsuleLabel(
+                    actionLabel,
+                    size: CapsuleSize.action,
+                    maxScale: 1.3,
+                    // 重试期间变淡：正在重试，不能再点
+                    color: ink.withValues(alpha: busy ? 0.4 : 1),
+                  ),
+                ),
+              ],
             ),
           ),
+          // 没有失败行时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。失败行出现时
+          // 它收起来：失败行自己上下各带 8，胶囊到块底仍是 14，条目不会多出一截松松的留白
+          Unfold(open: !failed, child: const SizedBox(height: 8)),
         ],
       ),
     );
   }
+
+  /// 失败行右边那颗键做什么。
+  void _act(BuildContext context, SyncFailureAction action, int profileId, S l10n) {
+    switch (action) {
+      case SyncFailureAction.retry:
+        syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n);
+      case SyncFailureAction.edit:
+        // 说明是从订阅页进去的：保存后那一次更新失败时不弹提示条（条目里有这一行）
+        context.push(AppRouter.editSub.replaceFirst(':id', profileId.toString()), extra: AppRouter.fromSubscriptionsPage);
+      case SyncFailureAction.certificate:
+        // 去这个订阅自己的「跳过证书校验」：打开编辑页并滚到那一节
+        context.push(
+          AppRouter.editSub.replaceFirst(':id', profileId.toString()),
+          extra: AppRouter.fromSubscriptionsPageCertificate,
+        );
+    }
+  }
+}
+
+/// 在订阅页上更新一个订阅（菜单里的「更新订阅」、失败行的「重试」）。
+///
+/// 失败不弹提示条：条目自己留着一行「更新失败：原因」，再弹同一句话是重复。
+/// 成功时画面上没有别的提示，失败时除了条目里那一行也没有别的提示，所以各给读屏播报一句。
+void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
+  final view = View.of(context);
+  final direction = Directionality.of(context);
+  cubit.sync(profileId, toast: false).then((ok) {
+    final failure = cubit.state.entryOf(profileId)?.failure;
+    SemanticsService.sendAnnouncement(view, ok ? l10n.a11ySyncDone : syncFailedText(l10n, failure), direction);
+  });
+}
+
+/// 在订阅页上更新全部订阅（标题栏的「更新全部」）。
+///
+/// 失败的原因写在各自的条目里，不弹提示条。全部结束后给读屏播报一句汇总，
+/// 不是每个订阅各播一句（几个订阅连着播，后一句会打断前一句）。
+void syncAllFromSubscriptionsPage(BuildContext context, SubsCubit cubit, S l10n) {
+  final view = View.of(context);
+  final direction = Directionality.of(context);
+  cubit.syncAll(toast: false).then((results) {
+    final spoken = syncAllSpoken(l10n, results);
+    if (spoken != null) SemanticsService.sendAnnouncement(view, spoken, direction);
+  });
+}
+
+/// 「更新全部」结束后说的那一句：全部成功一句，有失败时说有几个失败。一个订阅都没有时不说。
+String? syncAllSpoken(S l10n, List<bool> results) {
+  if (results.isEmpty) return null;
+  final failed = results.where((ok) => !ok).length;
+  return failed == 0 ? l10n.a11ySyncAllDone : l10n.a11ySyncAllFailed(failed);
+}
+
+/// 订阅右上角「…」里的操作：更新、编辑、订阅主页（有的话）、删除。
+Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
+  final itemCubit = context.read<SubscriptionItemCubit>();
+  final profile = itemCubit.state.items[profileId]?.profile;
+  if (profile == null) return Future.value();
+  return showModalBottomSheet<void>(
+    context: context,
+    // 从整屏弹出，不被悬浮底部栏盖住
+    useRootNavigator: true,
+    // 矮屏（手机横屏）放不下四行时可以滚动，最下面的「删除」不被裁掉
+    isScrollControlled: true,
+    builder: (sheetContext) {
+      final tone = AppTone.of(sheetContext);
+      final l10n = S.of(sheetContext);
+      Widget row(BorderRadius radius, IconData icon, String text, VoidCallback onTap, {Color? color, String? sub, Key? key, String? semanticLabel}) {
+        return Tile(
+          key: key,
+          radius: radius,
+          semanticLabel: semanticLabel,
+          onTap: onTap,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: color ?? tone.mut),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? tone.ink)),
+                    if (sub != null)
+                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: tone.mut)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    profile.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                  ),
+                ),
+              ),
+              TileColumn(
+                children: [
+                  (r) => row(r, CsIcons.sync, l10n.syncSubscription, () {
+                    Navigator.pop(sheetContext);
+                    if (context.mounted) syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
+                  }),
+                  (r) => row(r, CsIcons.edit, l10n.editSubscription, () {
+                    Navigator.pop(sheetContext);
+                    context.push(
+                      AppRouter.editSub.replaceFirst(':id', profileId.toString()),
+                      extra: AppRouter.fromSubscriptionsPage,
+                    );
+                  }),
+                  // 订阅主页链接（响应头 profile-web-page-url，随抓取更新列）：有值才显示
+                  if (profile.webPageUrl != null)
+                    (r) => row(
+                      r,
+                      CsIcons.openInNew,
+                      // 主行写这一行是做什么的，网址放副行（只写一个裸网址，人不知道点了会怎样）
+                      l10n.a11yOpenSubscriptionSite,
+                      () {
+                        Navigator.pop(sheetContext);
+                        launchUrl(Uri.parse(profile.webPageUrl!));
+                      },
+                      key: const ValueKey('profile_web_page_url'),
+                      sub: profile.webPageUrl,
+                      semanticLabel: '${l10n.a11yOpenSubscriptionSite}${l10n.a11ySeparator}${profile.webPageUrl}',
+                    ),
+                  (r) => row(r, CsIcons.delete, l10n.deleteSubscription, () {
+                    Navigator.pop(sheetContext);
+                    showConfirmSheet(
+                      context,
+                      title: l10n.confirmDelete,
+                      message: l10n.confirmDeleteMsg(profile.name),
+                      confirmLabel: l10n.delete,
+                      destructive: true,
+                    ).then((ok) {
+                      if (ok && context.mounted) context.read<SubsCubit>().delete(profileId);
+                    });
+                  }, color: tone.bad),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

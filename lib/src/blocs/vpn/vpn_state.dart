@@ -10,12 +10,25 @@ final class VpnState extends Equatable {
   final ClientStatus? clientStatus;
   final Object? error;
 
+  /// 上一次连接失败属于哪一类。和 [error] 不同，它不是一次性的：留到下一次开始连接、
+  /// 连上或换订阅为止，界面靠它一直写着「连接失败」和原因。不落盘。
+  ///
+  /// 只有 [VpnBloc] 在两处记它：内核带着错误停下（不是用户断开途中），和 startVpn
+  /// 抛错。别的命令报错只走一次性的 [error]，不算连接失败。
+  final VpnErrorKind? failure;
+
+  /// 这一次的 [error] 是不是连接失败本身（和 [error] 一样是一次性的）。提示条靠它决定
+  /// 写不写「连接失败：」：[failure] 会一直留着，之后别的命令出错不该带这个前缀。
+  final bool errorIsFailure;
+
   const VpnState({
     this.proxyState = const ProxyStopped(),
     this.clashMode,
     this.groups,
     this.clientStatus,
     this.error,
+    this.failure,
+    this.errorIsFailure = false,
   });
 
   /// error 参与 props：bloc 会丢弃与当前状态相等的新状态
@@ -30,6 +43,8 @@ final class VpnState extends Equatable {
     groups,
     clientStatus,
     error,
+    failure,
+    errorIsFailure,
   ];
 
   /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
@@ -42,6 +57,8 @@ final class VpnState extends Equatable {
     Object? groups = _unset,
     Object? clientStatus = _unset,
     Object? error,
+    Object? failure = _unset,
+    bool errorIsFailure = false,
   }) {
     final nextProxyState = proxyState ?? this.proxyState;
     if (nextProxyState is ProxyStopped) {
@@ -61,6 +78,15 @@ final class VpnState extends Equatable {
           ? this.clientStatus
           : clientStatus as ClientStatus?,
       error: error,
+      // 开始连接、连上：上一次失败作废。其余：传了就用传的，没传照旧留着
+      failure: switch (nextProxyState) {
+        ProxyStarting() || ProxyStarted() => null,
+        _ =>
+          identical(failure, _unset)
+              ? this.failure
+              : failure as VpnErrorKind?,
+      },
+      errorIsFailure: error != null && errorIsFailure,
     );
   }
 }

@@ -1,0 +1,106 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 主页展开的代理组只建看得见的那几行。
+void main() {
+  Widget app(List<GroupOption> options, int selected, {ValueChanged<int>? onSelect, bool open = true}) => MaterialApp(
+    theme: lightTheme,
+    localizationsDelegates: S.localizationsDelegates,
+    supportedLocales: S.supportedLocales,
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: HomeGroupPicker(open: open, options: options, selected: selected, onSelect: onSelect ?? (_) {}),
+      ),
+    ),
+  );
+  final many = [for (var i = 0; i < 300; i++) GroupOption(tag: 't$i', label: '节点 $i')];
+
+  testWidgets('300 项时树里只有看得见的几行（加上下各留的两行），不是 300 个', (tester) async {
+    await tester.pumpWidget(app(many, 0));
+    await tester.pumpAndSettle();
+    final built = find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Pressable)).evaluate().length;
+    expect(built, greaterThan(6));
+    expect(built, lessThan(30));
+  });
+
+  testWidgets('选中项在很后面：滚到它那里，它建出来了，能点它旁边的一项', (tester) async {
+    int? picked;
+    await tester.pumpWidget(app(many, 201, onSelect: (i) => picked = i));
+    await tester.pumpAndSettle();
+    // 展开是在已经打开的状态下建的，不会自己滚：手动滚过去
+    final scrollable = find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Scrollable));
+    tester.state<ScrollableState>(scrollable).position.jumpTo(100 * (52.0 + Tiles.gap) - 52);
+    await tester.pumpAndSettle();
+    expect(find.text('节点 201'), findsOneWidget);
+    expect(find.text('节点 0'), findsNothing);
+    await tester.tap(find.text('节点 202'));
+    expect(picked, 202);
+  });
+
+  testWidgets('项数少时全部建出来，和以前一样', (tester) async {
+    await tester.pumpWidget(app(many.sublist(0, 6), 2));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Pressable)), findsNWidgets(6));
+  });
+
+  testWidgets('不用滚的时候不加遮罩；要滚的时候才加', (tester) async {
+    await tester.pumpWidget(app(many.sublist(0, 4), 0));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(ShaderMask)), findsNothing);
+    await tester.pumpWidget(app(many, 0));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(ShaderMask)), findsOneWidget);
+  });
+
+  int visibleCells(WidgetTester tester) {
+    final box = tester.getRect(find.byType(HomeGroupPicker));
+    return find
+        .descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Pressable))
+        .evaluate()
+        .where((e) => tester.getRect(find.byElementPredicate((x) => x == e)).overlaps(box))
+        .length;
+  }
+
+  testWidgets('滚到后面 → 收起 → 再展开：展开途中和展开后，看得见的地方都有格子', (tester) async {
+    await tester.pumpWidget(app(many, 0));
+    await tester.pumpAndSettle();
+    final scrollable = find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Scrollable));
+    tester.state<ScrollableState>(scrollable).position.jumpTo(5000);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(many, 0, open: false));
+    await tester.pumpAndSettle();
+    expect(find.byType(Pressable), findsNothing);
+    await tester.pumpWidget(app(many, 0, open: true));
+    await tester.pump(); // 开始
+    await tester.pump(const Duration(milliseconds: 16)); // 滚动区挂上
+    await tester.pump(const Duration(milliseconds: 100)); // 展开途中
+    expect(visibleCells(tester), greaterThan(0), reason: '展开途中不该是空的');
+    expect(find.text('节点 0'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(visibleCells(tester), greaterThan(4));
+  });
+
+  testWidgets('选中项在很后面：带动画展开后，滚到了它那里', (tester) async {
+    await tester.pumpWidget(app(many, 201, open: false));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(many, 201, open: true));
+    await tester.pumpAndSettle();
+    expect(find.text('节点 201'), findsOneWidget);
+    expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(ShaderMask)), findsOneWidget);
+  });
+
+  testWidgets('滚到后面时项数变少：下一帧就有格子，不空一帧', (tester) async {
+    await tester.pumpWidget(app(many, 0));
+    await tester.pumpAndSettle();
+    final scrollable = find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Scrollable));
+    tester.state<ScrollableState>(scrollable).position.jumpTo(5000);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(many.sublist(0, 20), 0));
+    expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Pressable)), findsWidgets);
+  });
+}

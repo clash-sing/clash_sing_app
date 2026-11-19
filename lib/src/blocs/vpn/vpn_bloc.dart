@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -41,6 +42,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     on<_VpnGroupUpdated>(_onGroupUpdated);
     on<_VpnClientStatusUpdated>(_onClientStatusUpdated);
     on<_VpnErrorOccurred>(_onError);
+    on<VpnFailureCleared>(_onFailureCleared);
   }
 
   Future<void> _onInit(VpnInitRequested event, Emitter<VpnState> emit) async {
@@ -70,7 +72,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) =>
-      _run(() => _singBox.startVpn(), 'startVpn');
+      _run(() => _singBox.startVpn(), 'startVpn', fromStart: true);
 
   Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) =>
       _run(() => _singBox.stopVpn(), 'stopVpn');
@@ -115,7 +117,18 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     final status = event.status;
     if (status is ProxyStopped && status.errMessage?.isNotEmpty == true) {
       // 保留原始错误文案，避免 UI 展示时多出 "Exception: " 前缀
-      emit(state.copyWith(proxyState: status, error: status.errMessage));
+      // 断开途中带错停下是「断开出错」，不是连接失败：只弹提示，不记 failure
+      final stopping = state.proxyState is ProxyStopping;
+      emit(
+        stopping
+            ? state.copyWith(proxyState: status, error: status.errMessage)
+            : state.copyWith(
+              proxyState: status,
+              error: status.errMessage,
+              failure: VpnErrorText.kindOf(status.errMessage!),
+              errorIsFailure: true,
+            ),
+      );
     } else {
       emit(state.copyWith(proxyState: status));
     }
@@ -137,11 +150,33 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   void _onError(_VpnErrorOccurred event, Emitter<VpnState> emit) {
-    emit(state.copyWith(error: event.error));
+    // startVpn 抛错（例如没给 VPN 权限）时内核流不会再推送什么，这里记下连接失败。
+    // 没停着的时候不记：已经连着或正在连，状态流自己会给结果。
+    if (event.fromStart && state.proxyState is ProxyStopped) {
+      emit(
+        state.copyWith(
+          error: event.error,
+          failure: VpnErrorText.kindOf('${event.error}'),
+          errorIsFailure: true,
+        ),
+      );
+    } else {
+      emit(state.copyWith(error: event.error));
+    }
+  }
+
+  void _onFailureCleared(VpnFailureCleared event, Emitter<VpnState> emit) {
+    if (state.failure == null) return;
+    // error 照 copyWith 的约定一起清掉：它本来就是一次性的
+    emit(state.copyWith(failure: null));
   }
 
   /// 统一执行：守卫初始化状态 + 捕获错误。
-  Future<void> _run(Future<void> Function() action, String label) async {
+  Future<void> _run(
+    Future<void> Function() action,
+    String label, {
+    bool fromStart = false,
+  }) async {
     if (!_initialized) {
       AppLogger.e('VpnBloc $label 失败：未初始化');
       add(_VpnErrorOccurred(StateError('VpnBloc 未初始化')));
@@ -155,7 +190,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
         error: error,
         stackTrace: stackTrace,
       );
-      add(_VpnErrorOccurred(error));
+      add(_VpnErrorOccurred(error, fromStart: fromStart));
     }
   }
 

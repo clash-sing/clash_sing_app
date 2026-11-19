@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -180,6 +181,39 @@ void main() {
     // 首个订阅保存后自动选中（经 select 落 app_state 并驱动 Cubit 状态）
     expect(repo.selectedProfileId, row.id);
     expect(profileCubit.state.profileId, row.id);
+  });
+
+  test('保存期间表单又被改了（遮罩挡不住已经有焦点的键盘输入）：落库的是点保存那一刻的值，和下载用的一致', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source2.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gate = Completer<void>();
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        await gate.future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('订阅A')
+      ..updateLink(subFile.uri.toString())
+      ..updateInterval(1440)
+      ..updateAllowInsecure(true);
+    final saving = cubit.saveSubscription();
+    // 下载还没回来，表单被改了：页面在链接变化时会把证书选择清回「跟随全局」
+    cubit
+      ..updateAllowInsecure(null)
+      ..updateInterval(null);
+    gate.complete();
+    expect((await saving).isSuccess, isTrue);
+
+    final row = repo.getProfiles().single;
+    expect(row.allowInsecure, isTrue);
+    expect(row.autoUpdateInterval, 1440);
   });
 
   test('updateProfile 编辑保存：更新 name/url/interval，不改配置文件', () async {

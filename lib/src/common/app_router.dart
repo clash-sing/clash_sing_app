@@ -29,12 +29,29 @@ class AppRouter {
   static const String settings = '/settings';
   static const String editSub = '/subscription/:id';
 
+  /// 打开 [editSub] 时放在 `extra` 里：说明是从订阅页进来的（失败行的「编辑」、「…」里的
+  /// 「编辑订阅」）。保存后触发的那一次更新失败时不弹提示条——回到订阅页，条目里有那一行。
+  static const String fromSubscriptionsPage = 'from-subscriptions-page';
+
+  /// 同上，并且是为了证书问题来的（失败行的「证书设置」）：打开后滚到「跳过证书校验」那一节。
+  static const String fromSubscriptionsPageCertificate = 'from-subscriptions-page-certificate';
+
+  /// 打开 [editSub] 时 `extra` 说的是什么：是不是从订阅页来的、是不是为证书来的。
+  /// 为证书来的也算从订阅页来的。认不出来的 `extra` 两样都不是。
+  static ({bool fromSubscriptionsPage, bool focusCertificate}) editSubOrigin(Object? extra) => (
+    fromSubscriptionsPage: extra == fromSubscriptionsPage || extra == fromSubscriptionsPageCertificate,
+    focusCertificate: extra == fromSubscriptionsPageCertificate,
+  );
+
   /// 订阅规则页：订阅编辑页的子路由（顶层路由）。
   /// 不能复用 shell 分支内的 [appendRules]——从顶层路由 push shell 内路由
   /// 会让 shell 页的 GlobalKey 重复入栈，Navigator 触发 keyReservation
   /// 断言后框架状态损坏（debug 红屏 / release 卡死）。
   static const String editSubAppendRules = '$editSub/append_rules';
   static const String globalSettings = '$settings/global_settings';
+
+  /// 手机上从设置页进的规则页（顶层路由，不在底部导航里）。
+  static const String settingsAppendRules = '$settings/append_rules';
 
   /// 指定订阅的规则页实际路径（[editSubAppendRules] 填充 id 占位）。
   static String editSubAppendRulesOf(int profileId) =>
@@ -92,7 +109,7 @@ class AppRouter {
                   final profileId = int.tryParse(
                     state.uri.queryParameters['profileId'] ?? '',
                   );
-                  return AppendRulesPage(profileId: profileId);
+                  return AppendRulesPage(profileId: profileId, inShell: true);
                 },
               ),
             ],
@@ -113,7 +130,12 @@ class AppRouter {
         path: editSub,
         builder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-          return SubscriptionPage(profileId: id);
+          final origin = editSubOrigin(state.extra);
+          return SubscriptionPage(
+            profileId: id,
+            fromSubscriptionsPage: origin.fromSubscriptionsPage,
+            focusCertificate: origin.focusCertificate,
+          );
         },
         routes: [
           // 订阅编辑页 → 本订阅规则页：与编辑页同属顶层路由，避免跨
@@ -131,6 +153,12 @@ class AppRouter {
         path: globalSettings,
         builder: (BuildContext context, _) {
           return GlobalSettingsPage();
+        },
+      ),
+      GoRoute(
+        path: settingsAppendRules,
+        builder: (BuildContext context, _) {
+          return const AppendRulesPage(switchScope: true);
         },
       ),
       GoRoute(
