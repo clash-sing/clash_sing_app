@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
+import 'package:clash_sing_app/src/utils/tun_stack.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -304,6 +305,40 @@ void main() {
       final file = await CoreStorage().getUsingConfig();
       expect(await file.exists(), isTrue);
       expect(CoreStorage.storage.getString('using_config'), file.parent.path);
+    });
+
+    group('隧道协议栈写进生效配置', () {
+      // 订阅里有一个 tun 入站和一个 mixed 入站（测试宿主不是桌面形态，tun 入站保留）
+      final withTun = jsonEncode(
+        (jsonDecode(kMergeConfigJson) as Map<String, dynamic>)
+          ..['inbounds'] = [
+            {'type': 'tun', 'tag': 'tun', 'address': ['172.19.0.1/30'], 'auto_route': true},
+            {'type': 'mixed', 'tag': 'mixed', 'listen': '127.0.0.1', 'listen_port': 8890},
+          ],
+      );
+
+      tearDown(() => debugResolveTunStack = null);
+
+      Map<String, dynamic> inboundOf(Map<String, dynamic> merged, String type) =>
+          (merged['inbounds'] as List<dynamic>).firstWhere((i) => (i as Map)['type'] == type)
+              as Map<String, dynamic>;
+
+      test('该用 gvisor 的设备：落盘的 tun 入站带 stack=gvisor，mixed 入站不带', () async {
+        debugResolveTunStack = () async => 'gvisor';
+        await profileRepo.addProfile(entry: _entryOf('a17'), configJson: withTun);
+        final merged = await mergeAndRead();
+        expect(inboundOf(merged, 'tun')['stack'], 'gvisor');
+        expect(inboundOf(merged, 'tun')['auto_route'], isTrue);
+        expect(inboundOf(merged, 'mixed').containsKey('stack'), isFalse);
+      });
+
+      test('不指定协议栈的设备：落盘的配置里没有 stack', () async {
+        debugResolveTunStack = () async => null;
+        await profileRepo.addProfile(entry: _entryOf('a16'), configJson: withTun);
+        final merged = await mergeAndRead();
+        expect(inboundOf(merged, 'tun').containsKey('stack'), isFalse);
+        expect(inboundOf(merged, 'mixed').containsKey('stack'), isFalse);
+      });
     });
 
     /// 在测试存储根下预置内置规则集文件（merge 注入要求文件存在）。
