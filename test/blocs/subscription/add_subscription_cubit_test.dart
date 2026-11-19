@@ -31,6 +31,15 @@ const kOldConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"type":"direct","tag":"direct"}],"route":{}}';
 
 void main() {
+  test('选本地订阅文件：Android 上不按扩展名过滤（.yaml 在系统选择器里会变灰），选完再按文件名判断', () {
+    for (final ok in ['a.yaml', 'A.YML', 'profile.json', '节点.txt', 'x.y.yaml']) {
+      expect(isLocalSubscriptionFileName(ok), isTrue, reason: ok);
+    }
+    for (final bad in ['a.png', 'yaml', 'a.yaml.zip', '', 'noext']) {
+      expect(isLocalSubscriptionFileName(bad), isFalse, reason: bad);
+    }
+  });
+
   late AppDatabase db;
   late Directory tmpDir;
   late ProfileRepository repo;
