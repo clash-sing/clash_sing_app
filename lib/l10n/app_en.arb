@@ -301,5 +301,7 @@
   "splitTunnelingOffDesc": "All apps access the network through the proxy",
   "@splitTunnelingOffDesc": {},
   "noLogs": "No logs yet",
-  "@noLogs": {}
+  "@noLogs": {},
+  "startProxyFirst": "Start the proxy first",
+  "unsupportedSubscriptionFile": "Pick a json, yaml, yml or txt file"
 }

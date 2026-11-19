@@ -1333,6 +1333,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'暂无日志'**
   String get noLogs;
+
+  /// No description provided for @startProxyFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先启动代理服务'**
+  String get startProxyFirst;
+
+  /// No description provided for @unsupportedSubscriptionFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'只能选 json、yaml、yml、txt 文件'**
+  String get unsupportedSubscriptionFile;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
