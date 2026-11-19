@@ -45,8 +45,9 @@ class HomeGroupPicker extends StatefulWidget {
 
   static const double itemHeight = 52;
 
-  /// 最多露出三行整的和半行。那半行是故意留的：告诉人下面还有。
-  static const double maxHeight = itemHeight * 3.5 + Tiles.gap * 3;
+  /// 最多露出六行整的和半行。那半行是故意留的：告诉人下面还有。
+  /// 屏幕放不下这么多时，主页会让它矮一些（见 [trim]）。
+  static const double maxHeight = itemHeight * 6.5 + Tiles.gap * 6;
 
   @override
   State<HomeGroupPicker> createState() => _HomeGroupPickerState();

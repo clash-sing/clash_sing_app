@@ -282,7 +282,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(pageScroll(tester).pixels, greaterThan(0), reason: '前提：展开后页面往上走了');
       final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
-      for (final key in ['home-header', 'home-strip', 'home-subscription']) {
+      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-on']) {
         final rect = tester.getRect(find.byKey(ValueKey(key)));
         // 滚出去了（最多剩下面 12 的空白边）；或者整行都在
         final hidden = rect.bottom <= top + 12.5;
@@ -293,23 +293,34 @@ void main() {
       expect(tester.getRect(modes).bottom, closeTo(floor(tester), 1));
     });
 
-    for (final height in [600.0, 620.0, 640.0, 660.0, 680.0, 700.0, 720.0, 760.0, 820.0]) {
-      testWidgets('能少滚就少滚（屏幕高 $height）：只要展开区还能露出两行，页头就留着不滚走', (tester) async {
+    for (final height in [600.0, 620.0, 640.0, 660.0, 680.0, 700.0, 720.0, 760.0, 820.0, 900.0]) {
+      testWidgets('展开区尽量多露（屏幕高 $height）：页面往上让到当前节点那一块顶着上边，展开区至少露出四行', (tester) async {
         await open(tester, height: height);
         await tester.pumpAndSettle();
         await tester.tap(groupTile);
         await tester.pumpAndSettle();
-        final pixels = pageScroll(tester).pixels;
         // 展开区里那一列表露出来多高（上面有一道 4 的缝）
         final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
-        const twoRows = 52 * 2 + 4;
-        if (pixels > 0.5) {
-          // 页面往上走了：说明不走的话展开区连两行都露不出来
-          expect(shown - pixels, lessThan(twoRows), reason: '页面滚了 $pixels，其实不滚也放得下 ${shown - pixels}');
-        }
+        const fourRows = 52 * 4 + 4 * 3;
+        expect(shown, greaterThanOrEqualTo(fourRows - 0.5), reason: '只露出 $shown');
+        // 最多六行半：最后半行告诉人下面还有
+        expect(shown, lessThanOrEqualTo(52 * 6.5 + 4 * 6 + 0.5));
+        // 当前节点和代理组那一行都还在屏幕里
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        expect(tester.getRect(find.byKey(const ValueKey('node-on'))).top, greaterThanOrEqualTo(top - 0.5));
         expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1));
       });
     }
+
+    testWidgets('屏幕够高时露出六行半，不再多', (tester) async {
+      await open(tester, height: 1000);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      expect(shown, greaterThan(52 * 6));
+      expect(shown, lessThanOrEqualTo(52 * 6.5 + 4 * 6 + 0.5));
+    });
 
     testWidgets(
       '展开是一个连贯的动作：出站模式开始往下走的同时，页面就开始往上走（不是先推到底、再轮到页面动）',

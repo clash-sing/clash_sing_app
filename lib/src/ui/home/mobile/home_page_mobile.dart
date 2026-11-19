@@ -91,6 +91,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   final _headerKey = GlobalKey();
   final _stripKey = GlobalKey();
   final _subscriptionKey = GlobalKey();
+  final _nodeKey = GlobalKey();
 
   /// 代理组开合的进度。时长和曲线跟展开区自己的动画一样，两边同一帧起步。
   late final AnimationController _groupC = AnimationController(
@@ -122,9 +123,11 @@ class _HomePageMobileState extends State<HomePageMobile>
   double _groupTrim = 0;
 
   /// 展开后页面要往上走一段，走到哪里停由展开区的高度决定。按最多能露出的高度算，页面可能
-  /// 停在某一行的中间，最上面露出来的那一行（页头、出口那一行）被切掉一截。所以把展开区
-  /// 矮一点，让页面正好停在一行的边上：要么页头整行在，要么出口那一行整行在，要么它们都
-  /// 滚出去、订阅块顶着上边。
+  /// 停在某一行的中间，最上面露出来的那一行被切掉一截。所以把展开区矮一点，让页面正好停在
+  /// 一行的边上。
+  ///
+  /// 展开区尽量多露：组多的订阅有几十项，只露两三行要滑很久。所以页面往上让到能让的最远
+  /// 一处，最远是当前节点那一块顶着上边（当前节点和代理组这一行留在屏幕里：选的就是它们）。
   double _trimFor({required double slack, required double closedMax}) {
     final content = _contentKey.currentContext?.findRenderObject();
     if (content is! RenderBox) return 0;
@@ -138,26 +141,24 @@ class _HomePageMobileState extends State<HomePageMobile>
     final end = closedMax > 0 ? closedMax + list + Tiles.gap : list + Tiles.gap - slack;
     if (end <= 0) return 0;
     // 可以停的位置：不动；页头整行滚出去、出口那一行顶着上边；页头和出口那一行都滚出去、
-    // 订阅块上面留着页面的边距（内容上面本来有 12 的边距，出口那一行下半截是空的）
+    // 订阅块上面留着页面的边距（内容上面本来有 12 的边距，出口那一行下半截是空的）；
+    // 订阅块也滚出去、当前节点那一块顶着上边（上面只留块与块之间的那道缝）
     double? topOf(GlobalKey key) {
       final box = key.currentContext?.findRenderObject();
       return box is RenderBox ? box.localToGlobal(Offset.zero, ancestor: content).dy : null;
     }
 
-    final strip = topOf(_stripKey), subscription = topOf(_subscriptionKey);
-    final stops = <double>[0, if (strip != null) strip + 12, ?subscription];
+    final strip = topOf(_stripKey), subscription = topOf(_subscriptionKey), node = topOf(_nodeKey);
+    final stops = <double>[0, if (strip != null) strip + 12, ?subscription, if (node != null) node + 12 - Tiles.gap];
     stops.sort();
-    // 能少滚就少滚：先看页头能不能留着（展开区矮一点，但至少露出两行）；不行再让页头整行
-    // 滚出去；再不行连出口那一行也滚出去。这样同一个订阅每次展开停的位置都一样，不会因为
-    // 节点名折了一行、差了几个像素，就一次留着页头、一次把它滚走。
-    // 两行都放不下的小屏：放宽到一行半再找一遍。
+    // 不超过 end 的最远一处：停在那里，展开区被裁掉的最少
+    final stop = stops.lastWhere((s) => s <= end + 0.5);
+    final trim = end - stop;
+    if (trim <= 0) return 0;
+    // 裁完至少还露出两行（小屏放宽到一行半）；连这也不够，就不裁，按最多能露出的高度走
     for (final rowsShown in [2.0, 1.5]) {
       final least = math.min(list, item * rowsShown + Tiles.gap * (rowsShown.ceil() - 1));
-      for (final stop in stops) {
-        if (stop > end + 0.5) break;
-        final trim = end - stop;
-        if (list - trim >= least - 0.5) return trim > 0 ? trim : 0;
-      }
+      if (list - trim >= least - 0.5) return trim;
     }
     return 0;
   }
@@ -395,7 +396,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                       const NoSubscriptionTile()
                     else ...[
                       KeyedSubtree(key: _subscriptionKey, child: KeyedSubtree(key: const ValueKey('home-subscription'), child: _buildSubscription(profileId))),
-                      _buildNode(connected, profileId),
+                      KeyedSubtree(key: _nodeKey, child: _buildNode(connected, profileId)),
                       _buildUnfold(),
                     ],
                     // 不在手机主框架里（桌面、宽屏）时没有悬浮栏：电源键放在主页里
