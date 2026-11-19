@@ -267,11 +267,25 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                   onPressed: widget.profileId != null
                       ? null
                       : () async {
+                          // 翻译在打开选择器之前取：选完回来不再用 context
+                          final l10n = S.of(context);
+                          // Android 上不按扩展名过滤（.yaml 会变灰、点不了，见
+                          // isLocalSubscriptionFileName），选完再判断
+                          final filter = !io.Platform.isAndroid;
                           PlatformFile? result = await FilePicker.pickFile(
-                            type: FileType.custom,
-                            allowedExtensions: FlutterSingBoxConstants
-                                .localSubscriptionFileExtensions,
+                            type: filter ? FileType.custom : FileType.any,
+                            allowedExtensions: filter
+                                ? FlutterSingBoxConstants
+                                      .localSubscriptionFileExtensions
+                                : null,
                           );
+                          if (result != null &&
+                              !isLocalSubscriptionFileName(result.name)) {
+                            SnackBarUtil.show(
+                              l10n.unsupportedSubscriptionFile,
+                            );
+                            return;
+                          }
                           if (result != null) {
                             final path = result.path!;
                             _controllerInterval.text = '';
