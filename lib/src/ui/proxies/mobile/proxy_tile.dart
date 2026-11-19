@@ -1,0 +1,172 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 节点列表里的一块。
+///
+/// 单列：左边是节点名（按「|」拆成主行和副行），右边是延迟；延迟占固定宽度，
+/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行落点和延迟。选中的一块是深蓝。
+class ProxyTile extends StatelessWidget {
+  const ProxyTile({
+    super.key,
+    required this.name,
+    required this.delay,
+    required this.tested,
+    required this.radius,
+    this.selected = false,
+    this.compact = false,
+    this.via,
+    this.showSuffix = false,
+    this.onTap,
+  });
+
+  final String name;
+
+  /// 延迟（毫秒）。
+  final int delay;
+
+  /// 这个节点有没有测过速。测过但 [delay] 不大于 0 表示测速失败。
+  final bool tested;
+  final BorderRadius radius;
+  final bool selected;
+
+  /// 这一项是分组时，它最后落到的节点名。写成「→ 节点名」。
+  final String? via;
+
+  /// 双列视图：两行。第一行名字（只取主行）；第二行左边「→ 落到的节点」（只有分组有），右边延迟。
+  final bool compact;
+
+  /// 双列视图里，同一组有别的节点主行和它一样（「香港 | IEPL」「香港 | 流媒体」）：
+  /// 第二行左边写名字里「|」后面的部分，分得开。有落点时仍写落点。
+  final bool showSuffix;
+
+  /// 点了做什么。分组不能手动选时，页面传进来的是「提示一下为什么不能选」。
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final dark = selected;
+    // 双列：两行。第一行名字用满块宽，第二行左边是落到的节点（分组才有）、右边是延迟。
+    // 延迟和名字排在同一行时，带国旗和编号的真实节点名只剩四五个字，分不出是哪个节点
+    return Tile(
+      radius: radius,
+      // 读屏：名字，落到哪个节点（分组），延迟
+      semanticLabel: [
+        spokenNodeName(name, l10n.a11ySeparator),
+        if (via != null) l10n.a11yVia(via!),
+        spokenLatency(l10n, delay: delay, tested: tested),
+      ].join(l10n.a11ySeparator),
+      color: dark ? tone.sel : tone.card,
+      // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
+      padding: EdgeInsets.fromLTRB(
+        compact ? 12 : 16,
+        compact ? 7 : 9,
+        compact ? 10 : 14,
+        compact ? 8 : 10,
+      ),
+      minHeight: 48,
+      selected: selected,
+      onTap: onTap,
+      child: compact
+          ? _compactBody(context, tone, dark)
+          : _wideBody(tone, dark),
+    );
+  }
+
+  Widget _wideBody(AppTone tone, bool dark) {
+    return Row(
+      children: [
+        Expanded(
+          child: NodeLabel(
+            // 副行写「→ 落到的节点」
+            name: name,
+            secondary: via == null ? null : '→ $via',
+            fontSize: 13,
+            weight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: dark ? tone.onSel : tone.ink,
+            mutedColor: dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut,
+          ),
+        ),
+        const SizedBox(width: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 46),
+          child: Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: LatencyText(
+              delay: delay,
+              tested: tested,
+              size: 16,
+              onSel: dark,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 双列第二行左边写什么：有落点写落点；主行重名时写名字的后半截；否则不写。
+  String? get _secondLine => via != null
+      ? '→ ${splitNodeName(via!).primary}'
+      : showSuffix
+      ? splitNodeName(name).secondary
+      : null;
+
+  Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
+    final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          splitNodeName(name).primary,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: dark ? tone.onSel : tone.ink,
+            height: 1.3,
+          ),
+        ),
+        // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
+        // 名字都留在同一条线上
+        SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: _secondLine == null
+                    ? const SizedBox.shrink()
+                    : Text(
+                        _secondLine!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: muted,
+                          height: 1.35,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              LatencyText(
+                delay: delay,
+                tested: tested,
+                size: 11,
+                timeoutSize: 11,
+                onSel: dark,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

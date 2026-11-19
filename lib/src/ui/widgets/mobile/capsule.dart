@@ -1,0 +1,131 @@
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 胶囊只有三档。高度、字号、字重跟着档走，不在各页自己定。
+enum CapsuleSize {
+  /// 读数：一块能点的读数（主页的出口 IP）。高 26，11 号 w600。
+  readout(26, AppType.s11, FontWeight.w600, EdgeInsets.symmetric(horizontal: 9), null),
+
+  /// 动作：跟在一行内容后面的动作（重试 / 编辑 / 证书设置、重新连接、全选 / 清空）。
+  /// 高 32，13 号 w700。
+  action(32, AppType.s13, FontWeight.w700, EdgeInsets.symmetric(horizontal: 14), 1.2),
+
+  /// 标题栏：页面标题那一行右边的动作（节点页的测速）。高 38，13 号 w700。
+  header(38, AppType.s13, FontWeight.w700, EdgeInsets.symmetric(horizontal: 14), null);
+
+  const CapsuleSize(this.height, this.fontSize, this.weight, this.padding, this.lineHeight);
+
+  /// 看得见的高度。可点的高度一律是 48。
+  final double height;
+  final double fontSize;
+  final FontWeight weight;
+
+  /// 左右的内边距（带图标的在用的地方另给）。
+  final EdgeInsets padding;
+
+  /// 文字的行高倍数；不给就用字体自己的。
+  final double? lineHeight;
+}
+
+/// 胶囊：一块圆头的小底色，里面一个词或一个读数，整块能点。
+///
+/// 看得见的大小按 [size] 分三档，可点的范围一律不小于 48（多出来的是四周透明的部分）。
+/// 看得见的高度跟着系统字号放大（动作类 2 倍时是 51），放进高度写死的一行里时用
+/// `grow: false` 让它不跟着长。底色是参数：平常是面板色，
+/// 「重新连接」这种这一页唯一要人去点的动作用深蓝。
+class Capsule extends StatelessWidget {
+  const Capsule({
+    super.key,
+    required this.size,
+    required this.color,
+    required this.onTap,
+    required this.child,
+    this.bodyKey,
+    this.padding,
+    this.maxWidth,
+    this.grow = true,
+    this.semanticLabel,
+    this.tapHint,
+  });
+
+  final CapsuleSize size;
+
+  /// 底色。
+  final Color color;
+
+  /// 为空就是不能点（读屏报停用）。
+  final VoidCallback? onTap;
+
+  /// 里面的内容：一般是 [CapsuleLabel]，带图标的自己排一个 Row。
+  final Widget child;
+
+  /// 看得见的那一块的 key（量大小用）。
+  final Key? bodyKey;
+
+  /// 不给就用这一档的左右内边距。
+  final EdgeInsetsGeometry? padding;
+
+  /// 最宽这么多（内容自己截断）。
+  final double? maxWidth;
+
+  /// 系统字号调大时跟着长高（封顶 1.6 倍），不裁字。所在的那一行高度写死、
+  /// 字号也另外封了顶的地方传 false。
+  final bool grow;
+
+  final String? semanticLabel;
+  final String? tapHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = maxWidth;
+    return Pressable(
+      scale: 0.96,
+      focusRadius: const BorderRadius.all(Radius.circular(999)),
+      minTouch: 48,
+      semanticLabel: semanticLabel,
+      tapHint: tapHint,
+      onTap: onTap,
+      child: Container(
+        key: bodyKey,
+        height: grow ? scaledExtent(context, size.height) : size.height,
+        constraints: max == null ? null : BoxConstraints(maxWidth: max),
+        padding: padding ?? size.padding,
+        decoration: ShapeDecoration(shape: const StadiumBorder(), color: color),
+        // 只在竖直方向居中，宽度跟着内容
+        child: Center(widthFactor: 1, child: child),
+      ),
+    );
+  }
+}
+
+/// 胶囊里的那个词：字号、字重跟着档走，汉字上提到色块正中。
+class CapsuleLabel extends StatelessWidget {
+  const CapsuleLabel(this.text, {super.key, required this.size, required this.color, this.maxScale});
+
+  final String text;
+  final CapsuleSize size;
+  final Color color;
+
+  /// 系统字号最多放大到几倍（胶囊高度写死的地方用）。不给就不限。
+  final double? maxScale;
+
+  /// 这一档的文字样式。胶囊里的内容不是一个词（比如出口 IP 加小眼睛）时直接取它。
+  static TextStyle styleOf(CapsuleSize size, Color color) =>
+      TextStyle(fontSize: size.fontSize, height: size.lineHeight, fontWeight: size.weight, color: color);
+
+  @override
+  Widget build(BuildContext context) {
+    final max = maxScale;
+    return CjkLift(
+      text: text,
+      fontSize: size.fontSize,
+      child: Text(
+        text,
+        maxLines: 1,
+        textScaler: max == null ? null : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: max),
+        style: styleOf(size, color),
+      ),
+    );
+  }
+}

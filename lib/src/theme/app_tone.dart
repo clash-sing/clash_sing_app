@@ -1,0 +1,241 @@
+import 'package:material_ui/material_ui.dart';
+
+/// 界面的一组色调。明暗各一套，未连接和已连接各一套，一共四组。
+///
+/// 规则：没连是带一点蓝的灰，连上是品牌蓝（深色模式连上是墨蓝）。
+/// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
+/// 页面只经这里取色，不直接写色值。
+class AppTone extends ThemeExtension<AppTone> {
+  const AppTone({
+    required this.page,
+    required this.card,
+    required this.bar,
+    required this.ink,
+    required this.mut,
+    required this.sel,
+    required this.onSel,
+    required this.track,
+    required this.power,
+    required this.onPower,
+    required this.powerRing,
+    required this.dot,
+    required this.bad,
+    required this.scrim,
+    required this.fast,
+    required this.medium,
+    required this.slow,
+    required this.fastOnSel,
+    required this.mediumOnSel,
+    required this.slowOnSel,
+  });
+
+  /// 页面底色。
+  final Color page;
+
+  /// 面板（拼块）的底色。
+  final Color card;
+
+  /// 底部栏的底色。
+  final Color bar;
+
+  /// 文字 / 次要文字。
+  final Color ink;
+  final Color mut;
+
+  /// 「选中」的底色和它上面的文字色。全 App 的选中只有这一种样子。
+  final Color sel;
+  final Color onSel;
+
+  /// 轨道、分隔线这类很淡的线。
+  final Color track;
+
+  /// 电源键的填充、图标、描边。
+  final Color power;
+  final Color onPower;
+  final Color powerRing;
+
+  /// 页头状态圆点。
+  final Color dot;
+
+  /// 出错、报警、删除。
+  final Color bad;
+
+  /// 底部面板背后的遮罩。
+  final Color scrim;
+
+  /// 延迟数字的三档；`OnSel` 是压在「选中」底色上时用的那一组。
+  final Color fast;
+  final Color medium;
+  final Color slow;
+  final Color fastOnSel;
+  final Color mediumOnSel;
+  final Color slowOnSel;
+
+  /// 当前的一组色调。主题里没有挂它时（例如测试里没指定主题），按明暗取未连接的那一组。
+  static AppTone of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<AppTone>() ?? resolve(theme.brightness, connected: false);
+  }
+
+  /// 取一组色调。
+  static AppTone resolve(Brightness brightness, {required bool connected}) {
+    if (brightness == Brightness.dark) return connected ? _darkOn : _darkOff;
+    return connected ? _lightOn : _lightOff;
+  }
+
+  static const _lightOff = AppTone(
+    page: Color(0xFFF5F6FA),
+    card: Color(0xFFE8EAF2),
+    bar: Color(0xFFDFE2EC),
+    ink: Color(0xFF191B23),
+    mut: Color(0xFF5C5E6B),
+    sel: Color(0xFF051A48),
+    onSel: Color(0xFFFFFFFF),
+    track: Color(0x21191B23),
+    power: Color(0xFFFFFFFF),
+    onPower: Color(0xFF051A48),
+    powerRing: Color(0xFF051A48),
+    dot: Color(0xFF9A9CA8),
+    bad: Color(0xFFC5221F),
+    scrim: Color(0x6B0A0E1E),
+    fast: Color(0xFF176F35),
+    medium: Color(0xFF955400),
+    slow: Color(0xFFBA1A1A),
+    fastOnSel: Color(0xFF7FE39F),
+    mediumOnSel: Color(0xFFFFC46B),
+    slowOnSel: Color(0xFFFFB4AB),
+  );
+
+  // 页面、面板、栏比未连接那一组深一档、带蓝：单看一张图也分得出连没连上。
+  // 面板深了以后，压在它上面的红字和琥珀字跟着深一点，对比度才不低于 4.5:1。
+  static const _lightOn = AppTone(
+    page: Color(0xFFE6EBFF),
+    card: Color(0xFFD6DEFF),
+    bar: Color(0xFFC3CFFF),
+    ink: Color(0xFF191B23),
+    mut: Color(0xFF5C5E6B),
+    sel: Color(0xFF051A48),
+    onSel: Color(0xFFFFFFFF),
+    track: Color(0x24051A48),
+    power: Color(0xFF2F5BE0),
+    onPower: Color(0xFFFFFFFF),
+    powerRing: Color(0xFF2F5BE0),
+    dot: Color(0xFF2F5BE0),
+    bad: Color(0xFFBC201D),
+    scrim: Color(0x6B0A0E1E),
+    fast: Color(0xFF176F35),
+    medium: Color(0xFF8F5100),
+    slow: Color(0xFFBA1A1A),
+    fastOnSel: Color(0xFF7FE39F),
+    mediumOnSel: Color(0xFFFFC46B),
+    slowOnSel: Color(0xFFFFB4AB),
+  );
+
+  static const _darkOff = AppTone(
+    page: Color(0xFF111318),
+    card: Color(0xFF1D1F27),
+    bar: Color(0xFF292C37),
+    ink: Color(0xFFE4E4EA),
+    mut: Color(0xFFA4A6B3),
+    // 深色的选中色比电源键的环（#B4C5FF）暗一档：整块铺开时（选中的节点、订阅、
+    // 底部栏的胶囊）不在暗背景上发亮刺眼。选中底色上的字和延迟三色跟着压深，
+    // 对比度见 test/theme/app_tone_contrast_test.dart
+    sel: Color(0xFF98ADF5),
+    onSel: Color(0xFF081B52),
+    track: Color(0x26FFFFFF),
+    power: Color(0xFF111318),
+    onPower: Color(0xFFB4C5FF),
+    powerRing: Color(0xFFB4C5FF),
+    dot: Color(0xFF6C6E7A),
+    bad: Color(0xFFFFB4AB),
+    scrim: Color(0x99000000),
+    fast: Color(0xFF7FE39F),
+    medium: Color(0xFFFFC46B),
+    slow: Color(0xFFFFB4AB),
+    fastOnSel: Color(0xFF094520),
+    mediumOnSel: Color(0xFF5A3100),
+    slowOnSel: Color(0xFF7A0A0A),
+  );
+
+  static const _darkOn = AppTone(
+    page: Color(0xFF070D24),
+    card: Color(0xFF111C44),
+    bar: Color(0xFF1B2C68),
+    ink: Color(0xFFE4E4EA),
+    mut: Color(0xFFA4A6B3),
+    sel: Color(0xFF98ADF5),
+    onSel: Color(0xFF081B52),
+    track: Color(0x26FFFFFF),
+    power: Color(0xFF86A2FF),
+    onPower: Color(0xFF06123A),
+    powerRing: Color(0xFF86A2FF),
+    dot: Color(0xFF86A2FF),
+    bad: Color(0xFFFFB4AB),
+    scrim: Color(0x99000000),
+    fast: Color(0xFF7FE39F),
+    medium: Color(0xFFFFC46B),
+    slow: Color(0xFFFFB4AB),
+    fastOnSel: Color(0xFF094520),
+    mediumOnSel: Color(0xFF5A3100),
+    slowOnSel: Color(0xFF7A0A0A),
+  );
+
+  @override
+  AppTone copyWith() => this;
+
+  @override
+  AppTone lerp(covariant ThemeExtension<AppTone>? other, double t) {
+    if (other is! AppTone) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppTone(
+      page: c(page, other.page),
+      card: c(card, other.card),
+      bar: c(bar, other.bar),
+      ink: c(ink, other.ink),
+      mut: c(mut, other.mut),
+      sel: c(sel, other.sel),
+      onSel: c(onSel, other.onSel),
+      track: c(track, other.track),
+      power: c(power, other.power),
+      onPower: c(onPower, other.onPower),
+      powerRing: c(powerRing, other.powerRing),
+      dot: c(dot, other.dot),
+      bad: c(bad, other.bad),
+      scrim: c(scrim, other.scrim),
+      fast: c(fast, other.fast),
+      medium: c(medium, other.medium),
+      slow: c(slow, other.slow),
+      fastOnSel: c(fastOnSel, other.fastOnSel),
+      mediumOnSel: c(mediumOnSel, other.mediumOnSel),
+      slowOnSel: c(slowOnSel, other.slowOnSel),
+    );
+  }
+}
+
+/// 动效用的曲线和时长（规格见 `.impeccable/prototype/`）。
+abstract final class Motion {
+  /// 滑动、展开、收起：平稳起步，减速到位，不回弹。来回用同一条。
+  static const Curve slide = Cubic(0.2, 0, 0, 1);
+
+  /// 铺开这类大动作的到达。
+  static const Curve arrive = Cubic(0.16, 1, 0.3, 1);
+
+  /// 离场：先慢后快。收起、退出用它；一上来就掉得很急会显得生硬。
+  static const Curve depart = Cubic(0.3, 0, 0.8, 0.15);
+
+
+  static const Duration press = Duration(milliseconds: 120);
+
+  /// 转一圈、摆一下（更新中的图标、测速的图标、延迟数字变淡再回来）。
+  static const Duration spin = Duration(milliseconds: 900);
+  static const Duration fade = Duration(milliseconds: 200);
+  static const Duration select = Duration(milliseconds: 320);
+  static const Duration tone = Duration(milliseconds: 400);
+  static const Duration washIn = Duration(milliseconds: 620);
+  static const Duration washOut = Duration(milliseconds: 320);
+  static const Duration halo = Duration(milliseconds: 220);
+  static const Duration unfold = Duration(milliseconds: 420);
+  static const Duration fold = Duration(milliseconds: 320);
+  static const Duration open = Duration(milliseconds: 340);
+  static const Duration close = Duration(milliseconds: 280);
+}

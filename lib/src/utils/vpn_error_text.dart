@@ -1,3 +1,15 @@
+/// 连接失败属于哪一类。界面按类别给普通用户能看懂的提示。
+enum VpnErrorKind {
+  /// 系统的 VPN 授权被拒绝（没点「确定」）。
+  permissionDenied,
+
+  /// 首次连接下载分流规则集失败。
+  ruleSetDownload,
+
+  /// 其它。
+  other,
+}
+
 /// 内核错误文本的识别与归类。
 abstract final class VpnErrorText {
   /// sing-box 首次启动时同步下载远程规则集失败的标志性文本。
@@ -9,11 +21,25 @@ abstract final class VpnErrorText {
     return message.toLowerCase().contains('initial rule-set');
   }
 
-  /// Android 上用户在系统弹窗里拒绝 VPN 授权时，插件抛出的错误码。
-  ///
-  /// 插件以 `PlatformException(VPN_PERMISSION_DENIED, ...)` 报错，message 是写死的中文；
-  /// 按错误码识别，界面改用本地化提示。
-  static bool isVpnPermissionDenied(String message) {
-    return message.contains('VPN_PERMISSION_DENIED');
+  /// 是否是用户在系统的 VPN 授权框里点了拒绝。
+  static bool isVpnPermissionDenied(String message) => kindOf(message) == VpnErrorKind.permissionDenied;
+
+  /// 这条错误属于哪一类。
+  static VpnErrorKind kindOf(String message) {
+    if (message.contains('VPN_PERMISSION_DENIED')) return VpnErrorKind.permissionDenied;
+    if (isRuleSetDownloadError(message)) return VpnErrorKind.ruleSetDownload;
+    return VpnErrorKind.other;
+  }
+
+  static final _platformException = RegExp(r'^PlatformException\(\s*[A-Z_]+\s*,\s*(.*?)\s*,\s*null\s*,\s*null\s*\)$', dotAll: true);
+
+  /// 可以给人看的原因：去掉 `PlatformException(代码, …, null, null)` 的外壳，
+  /// 只留第一行，超过 160 个字符时截断并加「…」。
+  static String reasonOf(String message) {
+    var text = message.trim();
+    final m = _platformException.firstMatch(text);
+    if (m != null) text = m.group(1)!.trim();
+    final firstLine = text.split('\n').first.trim();
+    return firstLine.length > 160 ? '${firstLine.substring(0, 160)}…' : firstLine;
   }
 }

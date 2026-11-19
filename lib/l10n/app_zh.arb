@@ -18,7 +18,7 @@
   "scanQRCode": "扫描二维码",
   "selectFile": "选择文件",
   "newSubscription": "新订阅",
-  "addSubscriptionLinkHint": "http(s):// 或 file://",
+  "addSubscriptionLinkHint": "粘贴订阅链接",
   "requestNotificationPermissionError": "请求通知权限出错。",
   "deniedNotificationPermissionTip": "为确保代理服务正常运行，我们需要您的通知权限。",
   "permanentlyDeniedNotificationPermissionTip": "通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。",
@@ -43,12 +43,12 @@
   "simplifiedChinese": "简体中文",
   "traditionalChinese": "繁體中文",
   "about": "关于",
-  "repositoryUrl": "代码仓库" ,
+  "repositoryUrl": "代码仓库",
   "projectHomepage": "项目主页",
   "version": "版本",
   "confirmDelete": "确认删除",
   "confirmDeleteMsg": "确定要删除订阅 \"{profileName}\" 吗？此操作不可撤销。",
-  "@confirmDeleteMsg":{
+  "@confirmDeleteMsg": {
     "placeholders": {
       "profileName": {
         "type": "String",
@@ -70,7 +70,7 @@
   "pleaseInputRule": "请输入规则",
   "ruleFormatError": "规则格式错误",
   "applyAppendRulesToast": "附加规则已生效。",
-  "confirmDeleteRule": "确认删除已选规则吗？",
+  "confirmDeleteRule": "确认删除这条规则吗？",
   "ruleLabelDomain": "域名",
   "ruleDescDomain": "匹配完整域名。",
   "ruleLabelDomainSuffix": "域名后缀",
@@ -110,7 +110,7 @@
   "connecting": "连接中",
   "connected": "已连接",
   "disconnecting": "断开连接",
-  "pleaseWait": "请稍候...",
+  "pleaseWait": "请稍候…",
   "selectedProxy": "当前节点",
   "allProxies": "全部节点",
   "proxyGroup": "代理组",
@@ -126,10 +126,10 @@
   "serviceNotInstalledMessage": "代理功能依赖的 clash_sing_service 尚未安装。",
   "desktopSection": "桌面",
   "minimizeToTrayTitle": "关闭时最小化到托盘",
-  "minimizeToTraySubtitle": "关闭窗口时隐藏到系统托盘,后台继续运行",
+  "minimizeToTraySubtitle": "关闭窗口时隐藏到系统托盘，后台继续运行",
   "allowInsecureTitle": "允许不安全连接（全局默认）",
-  "allowInsecureSubtitle": "下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启,存在被窃听风险",
-  "errCertVerifyFailed": "{host} 的证书校验失败:站点证书链可能不完整或不受信任。若确认可信,可在 设置 → 进阶配置 中开启「允许不安全连接」",
+  "allowInsecureSubtitle": "下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启，存在被窃听风险",
+  "errCertVerifyFailed": "{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」",
   "@errCertVerifyFailed": {
     "placeholders": {
       "host": {
@@ -254,19 +254,235 @@
   "@globalSettingsDefaultTestUrl": {},
   "vpnRuleSetDownloadFailed": "首次连接需要下载分流规则，下载失败，请检查网络后重试",
   "@vpnRuleSetDownloadFailed": {},
+  "notConnected": "未连接",
+  "ipFetchFailed": "IP 地址获取失败",
+  "refreshIp": "重新获取 IP",
+  "exitIpHidden": "已隐藏",
+  "hideExitIp": "隐藏出口 IP",
+  "showExitIp": "显示出口 IP",
   "testLatency": "测试延迟",
+  "connectFailed": "连接失败",
+  "navHome": "主页",
+  "navProxies": "节点",
+  "navProfiles": "订阅",
+  "navSettings": "设置",
+  "exitShort": "出口",
+  "ipUnavailable": "未取到",
+  "retryHint": "再点一次重试",
+  "retryHintAllowVpn": "再点一次，在系统提示里点「确定」",
+  "connectFailThen": "{reason}，{retry}",
+  "@connectFailThen": {"description": "电源键上方：失败原因后面接「怎么办」的一句", "placeholders": {"reason": {"type": "String"}, "retry": {"type": "String"}}},
+  "connectFailNoPermission": "没有 VPN 权限",
+  "@connectFailNoPermission": {"description": "电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句"},
+  "connectFailRuleSet": "规则集下载失败",
+  "@connectFailRuleSet": {"description": "电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句"},
+  "daysUnit": "天",
+  "neverExpires": "长期",
+  "noExpiryDate": "没有到期日",
+  "unlimitedData": "不限",
+  "noDataCap": "流量不限量",
+  "expiredWord": "已到期",
+  "todayWord": "今天",
+  "expiresToday": "今天到期",
+  "noUsageInfo": "这个订阅没有提供流量和到期信息",
+  "willUse": "连接后使用",
+  "directNoProxy": "直连，不经过节点",
+  "noSubscriptionsYet": "还没有订阅",
+  "addOneToConnect": "添加一个订阅，才能连接",
+  "connectToSeeProxies": "连接后才能看到节点",
+  "tapPowerHint": "按右下角的电源键连接",
+  "latencyTimeout": "超时",
+  "activeTag": "当前",
+  "moreActions": "更多操作",
+  "remainingOf": "剩余流量，共 {total}",
+  "@remainingOf": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "allDataUsed": "流量已用完，共 {total}",
+  "@allDataUsed": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "expiresOn": "{date} 到期",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "proxyGroupNamed": "{name} · {count} 项",
+  "@proxyGroupNamed": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "proxyGroupCount": "代理组 · 共 {count} 项",
+  "@proxyGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proxiesAndUpdated": "{count} 个节点 · 上次更新 {time}",
+  "@proxiesAndUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "保存",
+  "syncFailed": "更新失败",
+  "syncFailedBecause": "更新失败：{reason}",
+  "@syncFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
+  "syncFailureUnreachable": "连不上服务器",
+  "syncFailureTimeout": "超时",
+  "syncFailureLinkInvalid": "链接失效",
+  "syncFailureServerError": "服务器出错",
+  "syncFailureCertificate": "证书问题",
+  "syncFailureNotSubscription": "内容不是订阅",
+  "syncFailureOther": "原因不明",
+  "retry": "重试",
+  "syncActionEdit": "编辑",
+  "saveFailed": "保存失败",
+  "saveFailedBecause": "保存失败：{reason}",
+  "@saveFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
+  "saveFailedCertificate": "保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存",
+  "syncFailureFileUnreadable": "文件读不了",
+  "a11ySyncAllDone": "全部订阅已更新",
+  "a11ySyncAllFailed": "{count} 个订阅更新失败",
+  "@a11ySyncAllFailed": {"placeholders": {"count": {"type": "int"}}},
+  "paste": "粘贴",
+  "clipboardEmpty": "剪贴板里没有内容",
+  "unsupportedSubscriptionFile": "只能选 json、yaml、yml、txt 文件",
+  "addedTapPower": "已添加，按右下角的电源键连接",
+  "subscriptionAdded": "已添加",
+  "scanHint": "对准订阅的二维码",
+  "autoGroupHint": "这个分组自动选节点，不能手动选",
+  "splitOffDesc": "所有应用都经过代理",
+  "searchApps": "搜索应用",
+  "savedReconnect": "已保存，重新连接后生效",
+  "noMatchingApps": "没有找到应用",
+  "ruleTargetProxy": "代理",
+  "add": "添加",
+  "andMore": "{first} 等 {count} 个",
+  "builtInRulesCount": "订阅自带的规则 · {count} 条",
+  "@andMore": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@builtInRulesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pauseLogs": "暂停",
+  "noLogsYet": "还没有日志",
+  "rulesPendingReconnect": "有改动，重新连接后生效",
+  "reconnect": "重新连接",
+  "rulesApplyFailed": "附加规则没有生效：{reason}",
+  "@rulesApplyFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "speedTestShort": "测速",
+  "viewMode": "视图",
+  "viewList": "单列",
+  "viewGrid": "双列",
+  "moreValues": "还有 {count} 个",
+  "@moreValues": {"placeholders": {"count": {"type": "int"}}},
+  "a11yExitIp": "出口 IP {ip}",
+  "@a11yExitIp": {"placeholders": {"ip": {"type": "String"}}},
+  "a11yExitIpLoading": "出口 IP，正在获取",
+  "a11yExitIpFailed": "出口 IP 未取到",
+  "a11yExitIpUnknown": "出口 IP 未知",
+  "a11yExitIpHidden": "出口 IP 已隐藏",
+  "a11yExitIpShown": "出口 IP 已显示",
+  "a11ySpeed": "上传每秒 {up}，下载每秒 {down}",
+  "@a11ySpeed": {"placeholders": {"up": {"type": "String"}, "down": {"type": "String"}}},
+  "a11yTrafficRemaining": "剩余流量 {amount}，共 {total}",
+  "@a11yTrafficRemaining": {"placeholders": {"amount": {"type": "String"}, "total": {"type": "String"}}},
+  "a11yExpiresInDays": "还有 {days} 天，{date} 到期",
+  "@a11yExpiresInDays": {"placeholders": {"days": {"type": "String"}, "date": {"type": "String"}}},
+  "a11ySyncing": "正在更新订阅",
+  "a11ySyncDone": "订阅已更新",
+  "a11yLatencyMs": "延迟 {ms} 毫秒",
+  "@a11yLatencyMs": {"placeholders": {"ms": {"type": "String"}}},
+  "a11yNotTested": "未测速",
+  "a11yLatencyTesting": "正在测速",
+  "a11yVia": "当前使用 {node}",
+  "@a11yVia": {"placeholders": {"node": {"type": "String"}}},
+  "a11yOutboundMode": "出站模式 {mode}",
+  "@a11yOutboundMode": {"placeholders": {"mode": {"type": "String"}}},
+  "a11yOpenSubscriptionSite": "打开订阅主页",
+  "syncAllSubscriptions": "更新全部订阅",
+  "a11ySaving": "正在保存",
+  "a11yDisconnecting": "正在断开",
+  "a11yMoreActionsFor": "{name}，更多操作",
+  "@a11yMoreActionsFor": {"placeholders": {"name": {"type": "String"}}},
+  "a11yRuleTarget": "去向 {target}",
+  "@a11yRuleTarget": {"placeholders": {"target": {"type": "String"}}},
+  "resumeLogs": "继续",
+  "clearLogs": "清空日志",
+  "savedMark": "已保存",
+  "ruleLabelIpIsPrivate": "局域网地址",
+  "ruleLabelProcessName": "进程名",
+  "ruleLabelRuleSet": "规则集",
+  "yes": "是",
+  "no": "否",
+  "connectFailedWith": "连接失败：{reason}",
+  "selectAllShown": "全选",
+  "clearSelection": "清空",
+  "@connectFailedWith": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "startProxyFirst": "请先启动代理服务",
+  "detectedServiceStatus": "检测状态：{status}",
+  "@detectedServiceStatus": {"placeholders": {"status": {"type": "String"}}},
+  "a11ySeparator": "，",
+  "syncActionCertificate": "证书设置",
+  "notALinkHint": "这不像订阅链接",
+  "discardChangesTitle": "放弃修改？",
+  "discardChangesMessage": "还没保存的修改会丢失。",
+  "keepEditing": "继续编辑",
+  "discard": "放弃",
+  "whitelistNoneSelected": "还没有选应用：现在所有应用都走代理",
+  "appearanceAndLanguage": "外观与语言",
+  "switchSubscriptionTitle": "切换到「{name}」？",
+  "@switchSubscriptionTitle": {"description": "已连接时换订阅前的确认", "placeholders": {"name": {"type": "String"}}},
+  "switchSubscriptionTitleNoName": "切换订阅？",
+  "switchSubscriptionMessage": "当前连接会断开，再用新的订阅连上。",
+  "switchAction": "切换",
+  "allowInsecureOnNote": "已开启：所有订阅下载时不校验证书",
+  "saved": "已保存",
+  "logLevelGloss": "{level, select, off{关闭} trace{跟踪} debug{调试} info{信息} warn{警告} error{错误} fatal{致命} panic{崩溃} other{}}",
+  "@logLevelGloss": {"description": "日志级别的中文叫法，括注在英文原词后面；英文界面为空", "placeholders": {"level": {"type": "String"}}},
   "@testLatency": {},
   "testGroupLatency": "测试本组延迟",
   "@testGroupLatency": {},
-  "refreshIp": "刷新 IP 信息",
   "@refreshIp": {},
   "switchToListView": "切换为列表",
   "@switchToListView": {},
   "switchToGridView": "切换为网格",
   "@switchToGridView": {},
-  "syncAllSubscriptions": "更新全部订阅",
   "@syncAllSubscriptions": {},
-  "save": "保存",
   "@save": {},
   "importSubscription": "导入",
   "@importSubscription": {},
@@ -276,17 +492,12 @@
   "@selectAll": {},
   "deselectAll": "取消全选",
   "@deselectAll": {},
-  "clearLogs": "清空日志",
   "@clearLogs": {},
-  "pauseLogs": "暂停",
   "@pauseLogs": {},
-  "resumeLogs": "继续",
   "@resumeLogs": {},
   "filterLogLevel": "筛选日志等级",
   "@filterLogLevel": {},
-  "paste": "粘贴",
   "@paste": {},
-  "ipFetchFailed": "IP 地址获取失败",
   "@ipFetchFailed": {},
   "noProxies": "暂无节点",
   "@noProxies": {},
@@ -316,6 +527,24 @@
   "@splitTunnelingOffDesc": {},
   "noLogs": "暂无日志",
   "@noLogs": {},
-  "startProxyFirst": "请先启动代理服务",
-  "unsupportedSubscriptionFile": "只能选 json、yaml、yml、txt 文件"
+  "rulesSelect": "多选",
+  "@rulesSelect": {},
+  "rulesSelectDone": "完成",
+  "@rulesSelectDone": {},
+  "rulesSelectedCount": "已选 {count} 条",
+  "@rulesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmDeleteRules": "确认删除这 {count} 条规则吗？",
+  "@confirmDeleteRules": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

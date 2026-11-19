@@ -24,30 +24,44 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
   }
 
   Future<void> load() async {
+    // 已保存的方式和名单先读出来：应用列表读不到时它们也要在状态里，
+    // 否则这时点保存会把它们冲成「关闭」和空名单
+    final mode = SplitTunnelingMode.fromValue(
+      CsSettingsStorage().getPerAppProxyMode(),
+    );
+    final selected = CsSettingsStorage().getAppList(mode.value).toSet();
     try {
       final List<dynamic> result = await _platform.invokeMethod(methodLauncherApps);
       final apps = result
           .map((e) => AppPackageModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-      final mode = SplitTunnelingMode.fromValue(
-        CsSettingsStorage().getPerAppProxyMode(),
-      );
-      final appList = CsSettingsStorage().getAppList(mode.value);
       emit(
         SplitTunnelingState(
           appList: apps,
           mode: mode,
-          selectedPackages: appList.toSet(),
+          selectedPackages: selected,
           icons: state.icons,
           isLoading: false,
         ),
       );
     } catch (e) {
-      emit(state.copyWith(isLoading: false, error: e.toString()));
+      emit(
+        SplitTunnelingState(
+          appList: const [],
+          mode: mode,
+          selectedPackages: selected,
+          icons: state.icons,
+          isLoading: false,
+          error: e.toString(),
+        ),
+      );
     }
   }
 
   void updateMode(SplitTunnelingMode mode) {
+    // 还没读完：读完会按已保存的方式覆盖回去，这时选的不算数。
+    // 再点一次当前的方式：不重新读名单，没保存的勾选留着。
+    if (state.isLoading || mode == state.mode) return;
     final appList = CsSettingsStorage().getAppList(mode.value);
     emit(state.copyWith(mode: mode, selectedPackages: appList.toSet()));
   }
@@ -60,6 +74,16 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
       selected.add(packageName);
     }
     emit(state.copyWith(selectedPackages: selected));
+  }
+
+  /// 把 [packageNames] 都选上（用于「全选」当前列出的应用）；已选的保留。
+  void selectAll(Iterable<String> packageNames) {
+    emit(state.copyWith(selectedPackages: {...state.selectedPackages, ...packageNames}));
+  }
+
+  /// 全部取消选中。
+  void clearSelection() {
+    emit(state.copyWith(selectedPackages: <String>{}));
   }
 
   void save() {

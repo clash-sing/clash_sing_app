@@ -16,6 +16,10 @@ class FakeFlutterSingBox extends FlutterSingBox {
   bool throwOnStart = false;
   bool throwOnStop = false;
   bool throwOnConnectedStatus = false;
+  bool throwOnUrlTest = false;
+
+  /// 非空时 startVpn 抛它（优先于 throwOnStart）。
+  Object? startError;
 
   @override
   Stream<ProxyState> get proxyStateStream => proxyStateController.stream;
@@ -38,6 +42,7 @@ class FakeFlutterSingBox extends FlutterSingBox {
   @override
   Future<void> startVpn() async {
     calls.add('startVpn');
+    if (startError != null) throw startError!;
     if (throwOnStart) throw StateError('startVpn failed');
   }
 
@@ -64,8 +69,10 @@ class FakeFlutterSingBox extends FlutterSingBox {
   }) async => calls.add('setGroupExpand:$groupTag:$isExpand');
 
   @override
-  Future<void> urlTest({required String groupTag}) async =>
-      calls.add('urlTest:$groupTag');
+  Future<void> urlTest({required String groupTag}) async {
+    calls.add('urlTest:$groupTag');
+    if (throwOnUrlTest) throw StateError('urlTest failed');
+  }
 
   @override
   Future<void> serviceReload() async => calls.add('serviceReload');

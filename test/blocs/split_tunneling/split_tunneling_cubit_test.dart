@@ -54,6 +54,21 @@ void main() {
     expect(cubit.state.mode, SplitTunnelingMode.off);
   });
 
+  test('应用列表读不到：已保存的方式和名单照样读出来（这时点保存不会把它们冲成「关闭」和空名单）', () async {
+    CsSettingsStorage().setAppList(['com.example.a'], SplitTunnelingMode.whitelist.value);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => throw PlatformException(code: 'unavailable'),
+    );
+    final cubit = SplitTunnelingCubit();
+    await cubit.load();
+    expect(cubit.state.isLoading, isFalse);
+    expect(cubit.state.error, isNotNull);
+    expect(cubit.state.mode, SplitTunnelingMode.whitelist);
+    expect(cubit.state.selectedPackages, {'com.example.a'});
+    await cubit.close();
+  });
+
   test('toggleApp 增删选中项', () async {
     final cubit = await createLoaded();
 
@@ -74,6 +89,29 @@ void main() {
     expect(cubit.state.selectedPackages, {'com.example.b'});
   });
 
+  test('再点一次当前的方式：不重新读已保存的名单，没保存的勾选留着', () async {
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+    CsSettingsStorage().setAppList(['com.example.a'], SplitTunnelingMode.whitelist.value);
+    final cubit = await createLoaded();
+    cubit.toggleApp('com.example.b');
+    expect(cubit.state.selectedPackages, {'com.example.a', 'com.example.b'});
+
+    cubit.updateMode(SplitTunnelingMode.whitelist);
+    expect(cubit.state.selectedPackages, {'com.example.a', 'com.example.b'});
+  });
+
+  test('应用列表还没读完时选的方式不算数（读完会按已保存的覆盖回去，看上去像选了又被改掉）', () async {
+    final cubit = SplitTunnelingCubit();
+    addTearDown(cubit.close);
+    expect(cubit.state.isLoading, isTrue);
+    cubit.updateMode(SplitTunnelingMode.blacklist);
+    expect(cubit.state.mode, isNot(SplitTunnelingMode.blacklist));
+    await pumpEventQueue();
+    expect(cubit.state.isLoading, isFalse);
+    cubit.updateMode(SplitTunnelingMode.blacklist);
+    expect(cubit.state.mode, SplitTunnelingMode.blacklist);
+  });
+
   test('save 把当前选中项写入对应模式', () async {
     final cubit = await createLoaded();
     cubit.updateMode(SplitTunnelingMode.blacklist);
@@ -85,5 +123,14 @@ void main() {
       CsSettingsStorage().getAppList(SplitTunnelingMode.blacklist.value),
       ['com.example.a'],
     );
+  });
+
+  test('selectAll 把给出的应用都选上（已选的保留）；clearSelection 全部取消', () async {
+    final cubit = await createLoaded();
+    cubit.toggleApp('com.example.x');
+    cubit.selectAll(['com.example.a', 'com.example.b']);
+    expect(cubit.state.selectedPackages, {'com.example.x', 'com.example.a', 'com.example.b'});
+    cubit.clearSelection();
+    expect(cubit.state.selectedPackages, isEmpty);
   });
 }
