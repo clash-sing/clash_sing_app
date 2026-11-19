@@ -16,7 +16,7 @@ const int _android17 = 37;
 /// TCP 全部超时。gvisor 协议栈在用户态处理 TCP，不开系统套接字，不受影响，也不需要向用户
 /// 申请权限。
 ///
-/// 实测（2026-11-19，目标版本 37）：三星 S24+ / Android 17 和 Android 17 模拟器上默认协议栈
+/// 实测（目标版本 37）：Android 17 真机和 Android 17 模拟器上默认协议栈
 /// TCP 全部超时；改成 gvisor，或者授予 ACCESS_LOCAL_NETWORK，都恢复；Android 16 不受影响。
 ///
 /// 只在 Android 17 及以上换：旧系统没有这项限制，保持内核的默认选择（sing-box 默认用
