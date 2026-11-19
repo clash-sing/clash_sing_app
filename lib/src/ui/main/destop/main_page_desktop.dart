@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -45,39 +46,40 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                 initialLocation: index == widget.navigationShell.currentIndex,
               );
             },
+            // 图标和手机竖屏底部栏用同一套（手机横放时走的是这个布局，图标不能换一套）
             destinations: [
               NavigationRailDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
+                icon: Icon(CsIcons.home),
+                selectedIcon: Icon(CsIconsFilled.home),
                 label: Text(S.of(context).homepage, style: Theme.of(context).textTheme.titleMedium),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.dns_outlined),
-                selectedIcon: Icon(Icons.dns),
+                icon: Icon(CsIcons.public),
+                selectedIcon: Icon(CsIconsFilled.public),
                 label: Text(
                   S.of(context).outbounds,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.subscriptions_outlined),
-                selectedIcon: Icon(Icons.subscriptions),
+                icon: Icon(CsIcons.bookmark),
+                selectedIcon: Icon(CsIconsFilled.bookmark),
                 label: Text(
                   S.of(context).subscriptions,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.rule_folder_outlined),
-                selectedIcon: Icon(Icons.rule_folder),
+                icon: Icon(CsIcons.playlistAdd),
+                selectedIcon: Icon(CsIconsFilled.playlistAdd),
                 label: Text(
                   S.of(context).appendRules,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
+                icon: Icon(CsIcons.settings),
+                selectedIcon: Icon(CsIconsFilled.settings),
                 label: Text(S.of(context).settings, style: Theme.of(context).textTheme.titleMedium),
               ),
             ],

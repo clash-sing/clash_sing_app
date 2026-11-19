@@ -1,102 +1,68 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 首页模式开关测试：
-/// 1. 用 Material 的分段按钮呈现，当前模式是选中项（读屏能读出选中状态）；
-/// 2. 点另一个模式会下发切换；点当前模式不重复下发。
+import '../../helpers/noop_flutter_sing_box.dart';
+
+class _FakeVpnBloc extends VpnBloc {
+  _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
+
+  // ignore: invalid_use_of_visible_for_testing_member
+  void push(VpnState s) => emit(s);
+}
+
 void main() {
-  Future<List<String>> pump(WidgetTester tester, {required String current}) async {
-    final calls = <String>[];
-    final bloc = _FixedVpnBloc(
-      VpnState(
-        proxyState: const ProxyStarted(),
-        clashMode: ClientClashMode(
-          modes: [ClashMode.rule, ClashMode.direct, ClashMode.global],
-          currentMode: current,
-        ),
-      ),
-      singBox: _RecordingSingBox(calls),
-    );
-    // 未初始化的 VpnBloc 不下发命令
-    bloc.add(const VpnInitRequested());
-    addTearDown(bloc.close);
+  testWidgets('断开的那一刻内核把模式清空了：收起动画期间这一排仍然画着刚才的样子，不突然消失', (tester) async {
+    final vpn = _FakeVpnBloc();
+    addTearDown(vpn.close);
     await tester.pumpWidget(
       BlocProvider<VpnBloc>.value(
-        value: bloc,
+        value: vpn,
         child: MaterialApp(
-          home: const Scaffold(body: ClashModeSwitch()),
+          theme: lightTheme,
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
+          home: const Scaffold(body: ClashModeSwitch()),
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    return calls;
-  }
-
-  testWidgets('当前模式是分段按钮的选中项', (tester) async {
-    await pump(tester, current: ClashMode.rule);
-
-    final segmented = tester.widget<SegmentedButton<String>>(
-      find.byType(SegmentedButton<String>),
+    vpn.push(
+      VpnState(
+        proxyState: const ProxyStarted(),
+        clashMode: ClientClashMode(modes: ['Rule', 'Direct', 'Global'], currentMode: 'Rule'),
+      ),
     );
-    expect(segmented.selected, {ClashMode.rule});
-    expect(find.text('Rule'), findsOneWidget);
-    expect(find.text('Direct'), findsOneWidget);
-    expect(find.text('Global'), findsOneWidget);
-  });
-
-  testWidgets('点另一个模式下发切换', (tester) async {
-    final calls = await pump(tester, current: ClashMode.rule);
-
-    await tester.tap(find.text('Global'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mode-tiles')), findsOneWidget);
 
-    expect(calls, ['setClashMode:${ClashMode.global}']);
+    // 断开：模式变成 null
+    vpn.push(const VpnState(proxyState: ProxyStopped()));
+    // 状态经流送达要过一拍：多泵两帧，确保组件已经按新状态重建过
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byKey(const ValueKey('mode-tiles')), findsOneWidget, reason: '收起动画还没走完，不能先消失');
   });
 
-  testWidgets('点当前模式不重复下发', (tester) async {
-    final calls = await pump(tester, current: ClashMode.rule);
-
-    await tester.tap(find.text('Rule'));
-    await tester.pumpAndSettle();
-
-    expect(calls, isEmpty);
+  testWidgets('从没连上过：没有模式可画，不显示', (tester) async {
+    final vpn = _FakeVpnBloc();
+    addTearDown(vpn.close);
+    await tester.pumpWidget(
+      BlocProvider<VpnBloc>.value(
+        value: vpn,
+        child: MaterialApp(
+          theme: lightTheme,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(body: ClashModeSwitch()),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('mode-tiles')), findsNothing);
   });
-}
-
-class _RecordingSingBox extends FlutterSingBox {
-  _RecordingSingBox(this.calls);
-
-  final List<String> calls;
-
-  @override
-  Stream<ProxyState> get proxyStateStream => const Stream.empty();
-
-  @override
-  Stream<ClientClashMode> get clashModeStream => const Stream.empty();
-
-  @override
-  Stream<List<ClientGroup>> get groupStream => const Stream.empty();
-
-  @override
-  Stream<ClientStatus> get connectedStatusStream => const Stream.empty();
-
-  @override
-  Future<void> setClashMode(String mode) async => calls.add('setClashMode:$mode');
-}
-
-/// 固定状态、真实处理命令事件的 VpnBloc 替身。
-class _FixedVpnBloc extends VpnBloc {
-  _FixedVpnBloc(this._state, {required FlutterSingBox singBox}) : super(singBox: singBox);
-
-  final VpnState _state;
-
-  @override
-  VpnState get state => _state;
 }

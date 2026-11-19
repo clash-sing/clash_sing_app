@@ -1,0 +1,155 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+// fake_async 随 flutter_test 一起来（SDK 依赖），不单独声明
+// ignore: depend_on_referenced_packages
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 内核测速失败时会删掉这个节点的测速记录，界面拿到的是「没有记录」，和没测过分不出来。
+/// 界面自己记住「刚才对哪一组发起了测速」：等内核的测速超时过了，这一组里仍然没有记录的
+/// 节点就是测过但失败了，写「超时」。
+///
+/// 这些结论只属于「这一次连接 + 这个订阅」：连接状态或订阅一变就全部清掉。
+void main() {
+  final t0 = DateTime(2030, 1, 1, 12);
+  late LatencyVerdicts v;
+  final settle1 = LatencyVerdicts.settleFor(1);
+
+  setUp(() => v = LatencyVerdicts()..useScope((1, true)));
+
+  bool out(String group, {int time = 0, required Duration after}) =>
+      v.timedOut(group, urlTestTime: time, now: t0.add(after));
+
+  group('什么时候算超时', () {
+    test('没发起过测速：没有记录就是没测过', () {
+      expect(out('proxy', after: Duration.zero), isFalse);
+    });
+
+    test('发起测速后、内核的超时还没到：先不下结论（数字还在路上）', () {
+      v.markTested('proxy', now: t0);
+      expect(out('proxy', after: const Duration(seconds: 5)), isFalse);
+      expect(out('proxy', after: const Duration(seconds: 15)), isFalse);
+    });
+
+    test('过了内核的超时仍然没有记录：超时', () {
+      v.markTested('proxy', now: t0);
+      expect(out('proxy', after: settle1), isTrue);
+    });
+
+    test('有记录的节点不算超时（延迟照常显示）', () {
+      v.markTested('proxy', now: t0);
+      expect(out('proxy', time: 1795000000, after: settle1), isFalse);
+    });
+
+    test('只对发起过测速的那一组下结论', () {
+      v.markTested('proxy', now: t0);
+      expect(out('other', after: settle1), isFalse);
+    });
+
+    test('结论只保留一段时间（从能下结论的那一刻算起）：很久以前测的不再算数', () {
+      v.markTested('proxy', now: t0);
+      expect(out('proxy', after: settle1 + LatencyVerdicts.keep - const Duration(seconds: 1)), isTrue);
+      expect(out('proxy', after: settle1 + LatencyVerdicts.keep), isFalse);
+    });
+
+    test('节点很多、等待时间比保留时间还长：等够了照样写「超时」', () {
+      v.markTested('proxy', nodeCount: 400, now: t0);
+      final settle = LatencyVerdicts.settleFor(400);
+      expect(settle, greaterThan(LatencyVerdicts.keep));
+      expect(out('proxy', after: settle - const Duration(seconds: 1)), isFalse);
+      expect(out('proxy', after: settle), isTrue);
+      expect(out('proxy', after: settle + LatencyVerdicts.keep), isFalse);
+    });
+
+    test('等多久才下结论按节点数算：内核一批同时测 10 个、每个最多等 15 秒，节点多且都不通时后面的要排队', () {
+      expect(LatencyVerdicts.settleFor(1), const Duration(seconds: 16));
+      expect(LatencyVerdicts.settleFor(10), const Duration(seconds: 16));
+      expect(LatencyVerdicts.settleFor(11), const Duration(seconds: 31));
+      expect(LatencyVerdicts.settleFor(34), const Duration(seconds: 61));
+      expect(LatencyVerdicts.settleFor(0), const Duration(seconds: 16));
+    });
+
+    test('节点多的组：还没轮到的节点在排队的时间里不算超时', () {
+      v.markTested('proxy', nodeCount: 34, now: t0);
+      expect(out('proxy', after: const Duration(seconds: 20)), isFalse);
+      expect(out('proxy', after: const Duration(seconds: 60)), isFalse);
+      expect(out('proxy', after: const Duration(seconds: 61)), isTrue);
+    });
+  });
+
+  group('结论只属于这一次连接和这个订阅', () {
+    test('断开了：所有分组的结论都清掉（不管这时屏幕上是哪一页、哪一组），重连后不带着上一条连接的「超时」', () {
+      v.markTested('a', now: t0);
+      v.markTested('b', now: t0);
+      expect(out('a', after: settle1), isTrue);
+      v.useScope((1, false));
+      v.useScope((1, true));
+      expect(out('a', after: settle1), isFalse);
+      expect(out('b', after: settle1), isFalse);
+    });
+
+    test('换了订阅：上一个订阅的结论不带过来（分组同名也不带）', () {
+      v.markTested('proxy', now: t0);
+      expect(out('proxy', after: settle1), isTrue);
+      v.useScope((2, true));
+      expect(out('proxy', after: settle1), isFalse);
+    });
+
+    test('同一次连接、同一个订阅再说一遍：不清', () {
+      v.markTested('proxy', now: t0);
+      v.useScope((1, true));
+      expect(out('proxy', after: settle1), isTrue);
+    });
+  });
+
+  group('通知界面重画', () {
+    test('到了能下结论的时候通知一次；结论到期的时候再通知一次（页面不停在「超时」上）', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.markTested('proxy', settleAfter: const Duration(seconds: 16));
+        v.tick.addListener(() => ticks++);
+        async.elapse(const Duration(seconds: 15));
+        expect(ticks, 0);
+        async.elapse(const Duration(seconds: 1));
+        expect(ticks, 1);
+        async.elapse(LatencyVerdicts.keep - const Duration(seconds: 1));
+        expect(ticks, 1);
+        async.elapse(const Duration(seconds: 1));
+        expect(ticks, 2);
+      });
+    });
+
+    test('发起测速的那一刻通知一次：上一次的「超时」马上撤下，不等新的结论', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.tick.addListener(() => ticks++);
+        v.markTested('proxy', settleAfter: const Duration(seconds: 16));
+        expect(ticks, 1);
+      });
+    });
+
+    test('清掉以后，排着的通知不再来', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.markTested('proxy', settleAfter: const Duration(seconds: 16));
+        v.tick.addListener(() => ticks++);
+        v.useScope((1, false));
+        async.elapse(const Duration(hours: 1));
+        expect(ticks, 0);
+      });
+    });
+
+    test('同一组又测了一次：按新的这一次算，旧的那一次不再通知', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.markTested('proxy', settleAfter: const Duration(seconds: 16));
+        async.elapse(const Duration(seconds: 10));
+        v.markTested('proxy', settleAfter: const Duration(seconds: 16));
+        v.tick.addListener(() => ticks++);
+        async.elapse(const Duration(seconds: 10));
+        expect(ticks, 0);
+        async.elapse(const Duration(seconds: 6));
+        expect(ticks, 1);
+      });
+    });
+  });
+}

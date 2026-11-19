@@ -1,62 +1,294 @@
+import 'dart:io';
+import 'package:flutter/rendering.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
-import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/main.dart' show scaffoldMessengerKey;
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/mobile/split_tunneling_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 手机端分应用代理页测试：
-/// 1. 点保存后有提示，说明已连接时要重连才生效（原先保存后没有任何反应）；
-/// 2. 模式为「关闭」时用文字说明当前效果，不只是一个图标。
+import '../../helpers/fake_flutter_sing_box.dart';
+
 void main() {
+  const channel = MethodChannel(appMethodChannel);
+
   setUp(() {
-    SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getLauncherApps') {
+        return [
+          {'appName': '应用A', 'packageName': 'com.example.a', 'firstInstallTime': 1, 'isSystemApp': false},
+          {'appName': '应用B', 'packageName': 'com.example.b', 'firstInstallTime': 2, 'isSystemApp': false},
+        ];
+      }
+      return null;
+    });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> pumpPage(WidgetTester tester) async {
-    const channel = MethodChannel('split_tunneling_page_test');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (call) async => <dynamic>[],
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
-    );
+  final page = find.byType(SplitTunnelingPageMobile);
+  final save = find.byKey(const ValueKey('save-split-tunneling'));
+
+  Future<void> open(WidgetTester tester, {Locale locale = const Locale('zh'), Future<void> Function()? onReconnect}) async {
     await tester.pumpWidget(
-      BlocProvider<SplitTunnelingCubit>(
-        create: (_) => SplitTunnelingCubit(platform: channel),
-        child: MaterialApp(
-          scaffoldMessengerKey: scaffoldMessengerKey,
-          home: SplitTunnelingPageMobile(),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
+      MaterialApp(
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        locale: locale,
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              key: const ValueKey('open-page'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BlocProvider(
+                    create: (_) => SplitTunnelingCubit(),
+                    child: SplitTunnelingPageMobile(onReconnect: onReconnect),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
         ),
       ),
     );
+    await tester.tap(find.byKey(const ValueKey('open-page')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('点保存后提示已保存，并说明已连接时要重连才生效', (tester) async {
-    await pumpPage(tester);
+  Future<void> pickMode(WidgetTester tester, String label) async {
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('split-mode')), matching: find.text(label)));
+    await tester.pumpAndSettle();
+  }
 
-    await tester.tap(find.byIcon(Icons.save));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(
-      find.text('Saved. If connected, disconnect and reconnect to apply.'),
-      findsOneWidget,
-    );
+  // 依据：插件 VPNService.kt 里白名单是空的时不调 addAllowedApplication，所有应用都走代理
+  testWidgets('白名单里一个应用都没选：方式下面那行写「现在所有应用都走代理」；选了一个换回平常的说明', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    expect(find.text('还没有选应用：现在所有应用都走代理'), findsOneWidget);
+    expect(find.text('仅所选应用通过代理访问网络'), findsNothing);
+    await tester.tap(find.text('应用A'));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有选应用：现在所有应用都走代理'), findsNothing);
+    expect(find.text('仅所选应用通过代理访问网络'), findsOneWidget);
+    // 黑名单是空的：平常的说明
+    await tester.tap(find.text('应用A'));
+    await tester.pumpAndSettle();
+    await pickMode(tester, '黑名单');
+    expect(find.text('所选应用不通过代理访问网络'), findsOneWidget);
+    expect(find.textContaining('还没有选应用'), findsNothing);
   });
 
-  testWidgets('模式为关闭时用文字说明：全部应用都走代理', (tester) async {
-    await pumpPage(tester);
+  testWidgets('全选 / 清空是动作类胶囊（看得见的高 32、13 号 w700），可点的范围不小于 48', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    for (final label in ['全选', '清空']) {
+      final capsule = find.ancestor(of: find.text(label), matching: find.byType(Capsule));
+      expect(capsule, findsOneWidget, reason: label);
+      expect(tester.widget<Text>(find.text(label)).style!.fontSize, 13, reason: label);
+      expect(tester.getSize(capsule).height, greaterThanOrEqualTo(48), reason: label);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
-    expect(find.text('All apps access the network through the proxy'), findsOneWidget);
+  testWidgets('说明和「已选 N、全选、清空」放得下时在同一行（390 宽、中文）', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 700);
+    addTearDown(tester.view.reset);
+    await open(tester);
+    await pickMode(tester, '白名单');
+    await tester.tap(find.text('应用A'));
+    await tester.pumpAndSettle();
+    final note = tester.getRect(find.text('仅所选应用通过代理访问网络'));
+    final pill = tester.getRect(find.ancestor(of: find.text('全选'), matching: find.byType(Capsule)));
+    expect(pill.left, greaterThanOrEqualTo(note.right));
+    expect(pill.center.dy, moreOrLessEquals(note.center.dy, epsilon: 1));
+  });
+
+  group('英文、真实的 Roboto Flex（测试默认字体是方块，量不出真实宽度）', () {
+    setUpAll(() async {
+      final loader = FontLoader('RobotoFlex');
+      for (final weight in [400, 500, 600, 700, 800]) {
+        final bytes = File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 1.3), (360.0, 1.3), (320.0, 2.0), (360.0, 2.0)]) {
+      testWidgets('$width 宽、$scale 倍：说明放不下时独占一行，胶囊换到下一行；不溢出', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 800);
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, locale: const Locale('en'));
+        final en = lookupS(const Locale('en'));
+        await tester.tap(find.descendant(of: find.byKey(const ValueKey('split-mode')), matching: find.text(en.whitelist)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final note = tester.getRect(find.text(en.whitelistNoneSelected));
+        final pill = tester.getRect(find.ancestor(of: find.text(en.selectAllShown), matching: find.byType(Capsule)));
+        // 说明要么和胶囊同一行并且不超过两行，要么独占一行（几乎占满整行宽）
+        final sameRow = pill.left >= note.right - 0.5 && pill.center.dy < note.bottom && pill.center.dy > note.top;
+        if (!sameRow) {
+          expect(pill.top, greaterThanOrEqualTo(note.bottom - 0.5), reason: '胶囊没有换到说明下面');
+          expect(note.width, greaterThan(width - 34 - 80), reason: '说明没有占满一行，宽 ${note.width}');
+        }
+        final lines = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(en.whitelistNoneSelected), matching: find.byType(RichText)),
+        );
+        final oneLine = lines.getMinIntrinsicHeight(double.infinity);
+        if (sameRow) expect(note.height, lessThanOrEqualTo(oneLine * 2 + 1), reason: '同一行时说明超过两行');
+        expect(pill.right, lessThanOrEqualTo(width), reason: '胶囊超出屏幕');
+      });
+    }
+  });
+
+  testWidgets('白名单里一个应用都没选就保存：不拦，直接保存并返回', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(CsSettingsStorage().getPerAppProxyMode(), SplitTunnelingMode.whitelist.value);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('勾了又取消、只在搜索框里输入：都不算有修改，返回不问', (tester) async {
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.blacklist.value);
+    await open(tester);
+    await tester.tap(find.text('应用A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('应用A'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '应用B');
+    await tester.pumpAndSettle();
+    expect(find.text('应用A'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(page, findsNothing);
+  });
+
+  testWidgets('没有修改：返回直接回去', (tester) async {
+    await open(tester);
+    await tester.tap(find.byIcon(CsIcons.arrowBack));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(page, findsNothing);
+  });
+
+  testWidgets('改了没保存：返回先问；「继续编辑」留下，「放弃」回去且不保存；改回原样就不问', (tester) async {
+    await open(tester);
+    await pickMode(tester, '黑名单');
+    await tester.tap(find.text('应用B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CsIcons.arrowBack));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃修改？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(page, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃修改？'), findsOneWidget);
+    await tester.tap(find.text('放弃'));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(CsSettingsStorage().getPerAppProxyMode(), SplitTunnelingMode.off.value);
+
+    // 改了又改回原样：不算修改
+    await tester.tap(find.byKey(const ValueKey('open-page')));
+    await tester.pumpAndSettle();
+    await pickMode(tester, '黑名单');
+    await pickMode(tester, '关闭');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(page, findsNothing);
+  });
+
+  group('保存后的提示', () {
+    Future<FakeFlutterSingBox> vpn(WidgetTester tester, ProxyState? state) async {
+      final fake = FakeFlutterSingBox();
+      final bloc = VpnBloc(singBox: fake);
+      addTearDown(bloc.close);
+      sl.registerSingleton<VpnBloc>(bloc);
+      addTearDown(() => sl.unregister<VpnBloc>());
+      if (state != null) {
+        bloc.add(const VpnInitRequested());
+        await tester.pump();
+        fake.proxyStateController.add(state);
+        await tester.pump();
+        await tester.pump();
+      }
+      return fake;
+    }
+
+    Future<void> saveOnce(WidgetTester tester) async {
+      await pickMode(tester, '黑名单');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('未连接：只说「已保存」，没有「重新连接」', (tester) async {
+      await vpn(tester, null);
+      await open(tester);
+      await saveOnce(tester);
+      expect(find.text('已保存'), findsOneWidget);
+      expect(find.text('重新连接'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('已连接：说「已保存，重新连接后生效」，带「重新连接」；点了就重连', (tester) async {
+      await vpn(tester, const ProxyStarted());
+      var reconnects = 0;
+      await open(tester, onReconnect: () async => reconnects++);
+      await saveOnce(tester);
+      expect(find.text('已保存，重新连接后生效'), findsOneWidget);
+      await tester.tap(find.text('重新连接'));
+      await tester.pumpAndSettle();
+      expect(reconnects, 1);
+    });
+  
+    testWidgets('正在连接：说「已保存，重新连接后生效」，不给「重新连接」（这时点了不会重载）', (tester) async {
+      await vpn(tester, const ProxyStarting());
+      await open(tester);
+      await saveOnce(tester);
+      expect(find.text('已保存，重新连接后生效'), findsOneWidget);
+      expect(find.text('重新连接'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('已连接：点「重新连接」出错了，用提示条报出来，不漏成未处理的异常', (tester) async {
+      await vpn(tester, const ProxyStarted());
+      await open(tester, onReconnect: () async => throw StateError('merge failed'));
+      await saveOnce(tester);
+      await tester.tap(find.text('重新连接'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('连接失败'), findsOneWidget);
+      expect(find.textContaining('merge failed'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    });
   });
 }

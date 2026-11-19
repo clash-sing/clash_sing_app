@@ -50,6 +50,12 @@ final class VpnGroupExpandChanged extends VpnEvent {
   const VpnGroupExpandChanged({required this.group, required this.isExpand});
 }
 
+/// 清掉上一次连接失败的记录（[VpnState.failure]）：换订阅、删订阅时发，
+/// 上一个订阅的失败原因不该留在新订阅的主页上。
+final class VpnFailureCleared extends VpnEvent {
+  const VpnFailureCleared();
+}
+
 /// 内部事件：proxyState 流推送。
 final class _VpnProxyStateUpdated extends VpnEvent {
   final ProxyState status;
@@ -77,5 +83,8 @@ final class _VpnClientStatusUpdated extends VpnEvent {
 /// 内部事件：操作异常。
 final class _VpnErrorOccurred extends VpnEvent {
   final Object error;
-  const _VpnErrorOccurred(this.error);
+
+  /// 这个异常来自 startVpn：是一次连接失败，要记进 [VpnState.failure]。
+  final bool fromStart;
+  const _VpnErrorOccurred(this.error, {this.fromStart = false});
 }

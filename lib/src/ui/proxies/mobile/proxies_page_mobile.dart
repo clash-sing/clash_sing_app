@@ -1,17 +1,112 @@
+import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
-import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
-import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/ui/widgets/empty_state.dart';
-import 'package:clash_sing_app/src/ui/widgets/latency_label.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
-import 'package:collection/collection.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 节点页：顶上一排代理组（选中的是深蓝胶囊），下面是这一组的节点，拼成一组。
+///
+/// 未连接时内核不提供节点列表，这一页只有一句提示。
+/// 主页去节点页时带上要打开的代理组；节点页切过去以后清掉。
+final ValueNotifier<String?> proxiesFocusGroup = ValueNotifier(null);
+
+/// 系统字号是 [textScale] 倍时，节点页的双列还放不放得下节点名。
+///
+/// 双列每块约 164 宽，默认字号下「旗帜 + 四个字 + 三位数延迟」刚好放下。
+/// 字号到 1.15 倍（真机上常见的设置）名字就会被截成「香港…」，所以只在接近默认字号时用双列。
+bool proxiesGridFits(double textScale) => textScale <= 1.05;
+
+/// 节点页「更多操作」面板的内容：视图（单列 / 双列）和排序。点了立即生效。
+class ProxiesViewOptions extends StatelessWidget {
+  const ProxiesViewOptions({
+    super.key,
+    required this.showLayout,
+    required this.grid,
+    required this.sortIndex,
+    required this.sortLabels,
+    required this.onLayout,
+    required this.onSort,
+  });
+
+  /// 是否显示「视图」这一组。双列用不了时（系统字号放大）不显示。
+  final bool showLayout;
+  final bool grid;
+  final int sortIndex;
+  final List<String> sortLabels;
+  final ValueChanged<bool> onLayout;
+  final ValueChanged<int> onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.mut)),
+      ),
+    );
+    Widget label(String text) => FitLabel(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
+    return SafeArea(
+      // 横屏或大字号下面板比屏幕高：可以滚动
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showLayout) ...[
+              heading(l10n.viewMode),
+              SlideGrid(
+                key: const ValueKey('proxies-view'),
+                count: 2,
+                columns: 2,
+                itemHeight: 48,
+                selected: grid ? 1 : 0,
+                labelOf: (i) => i == 0 ? l10n.viewList : l10n.viewGrid,
+                onSelect: (i) => onLayout(i == 1),
+                itemBuilder: (context, i, selected) => label(i == 0 ? l10n.viewList : l10n.viewGrid),
+              ),
+              const SizedBox(height: 16),
+            ],
+            heading(l10n.sortBy),
+            SlideGrid(
+              key: const ValueKey('proxies-sort'),
+              count: sortLabels.length,
+              itemHeight: 48,
+              selected: sortIndex,
+              labelOf: (i) => sortLabels[i],
+              onSelect: onSort,
+              itemBuilder: (context, i, selected) => label(sortLabels[i]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class ProxiesPageMobile extends StatefulWidget {
   const ProxiesPageMobile({super.key});
@@ -23,97 +118,312 @@ class ProxiesPageMobile extends StatefulWidget {
 class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     with TickerProviderStateMixin {
   TabController? _tabController;
+  final _tabsScroll = ScrollController();
+
+  /// 点了自动选节点的分组里的节点：让上面那句说明晃一下。
+  final _autoGroupNudge = Nudge();
+
+  bool get _connected => context.read<VpnBloc>().state.proxyState is ProxyStarted;
 
   @override
-  void dispose() {
-    _tabController?.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    proxiesFocusGroup.addListener(_applyFocus);
+    latencyVerdicts.tick.addListener(_onLatencyVerdict);
+  }
+
+  /// 测速的超时过了：没有结果的节点从「--」换成「超时」，重画一次。
+  void _onLatencyVerdict() {
+    if (mounted) setState(() {});
+  }
+
+  /// 切到主页选的那个代理组。它不是分组（是单个节点）或还没加载到时不动。
+  void _applyFocus() {
+    final tag = proxiesFocusGroup.value;
+    final controller = _tabController;
+    if (tag == null || controller == null || !mounted) return;
+    final index = context.read<ProxiesCubit>().state.groups.indexWhere(
+      (g) => g.tag == tag,
+    );
+    proxiesFocusGroup.value = null;
+    if (index >= 0 && index != controller.index) controller.index = index;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final state = context.watch<ProxiesCubit>().state;
-    _syncTabController(state.groups.length);
-    final controller = _tabController;
-    return SafeArea(
-      // 顶部交给 AppBar 自己避让状态栏：否则状态栏那一条露出页面底色，和 AppBar 颜色不一致
-      top: false,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(S.of(context).proxyManagement),
-          actions: [
-            IconButton(
-              icon: SettingsStorage().proxiesViewMode == 0
-                  ? Icon(Icons.grid_view)
-                  : Icon(Icons.list),
-              tooltip: SettingsStorage().proxiesViewMode == 0
-                  ? S.of(context).switchToListView
-                  : S.of(context).switchToGridView,
-              onPressed: () {
-                if (SettingsStorage().proxiesViewMode == 0) {
-                  SettingsStorage().proxiesViewMode = 1;
-                } else {
-                  SettingsStorage().proxiesViewMode = 0;
-                }
-                setState(() {}); // 更新 UI
-              },
-            ),
-            IconButton(
-              icon: Icon(Icons.speed),
-              tooltip: S.of(context).testGroupLatency,
-              // 对当前 Tab 对应的分组测速
-              onPressed: () {
-                if (controller == null) return;
-                final index = controller.index < state.groups.length ? controller.index : 0;
-                context
-                    .read<ProxiesCubit>()
-                    .testGroup(groupTag: state.groups[index].tag);
-              },
-            ),
-            PopupMenuButton<ProxiesSortMode>(
-              icon: Icon(Icons.sort),
-              tooltip: S.of(context).sortBy,
-              initialValue: SettingsStorage().proxiesSortMode,
-              onSelected: (mode) {
-                SettingsStorage().proxiesSortMode = mode;
-                setState(() {}); // 更新列表排序
-              },
-              itemBuilder: (context) => buildProxiesSortMenuItems(
-                context: context,
-                currentMode: SettingsStorage().proxiesSortMode,
-              ),
-            ),
-          ],
-          bottom: controller == null
-              ? null
-              : TabBar(
-                  controller: controller,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [for (final group in state.groups) Tab(text: group.tag)],
-                ),
-        ),
-        body: controller == null
-            ? _buildEmptyView(context)
-            : TabBarView(
-                controller: controller,
-                children: [for (final group in state.groups) _buildGroupPage(state, group)],
-              ),
+  void dispose() {
+    proxiesFocusGroup.removeListener(_applyFocus);
+    latencyVerdicts.tick.removeListener(_onLatencyVerdict);
+    _tabController?.dispose();
+    _tabsScroll.dispose();
+    _autoGroupNudge.dispose();
+    super.dispose();
+  }
+
+  List<GlobalKey> _tabKeys = [];
+
+  void _onTabChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // 左右滑到屏幕外的代理组时，顶上的标签跟着滚到看得见的地方
+    final index = _tabController?.index ?? 0;
+    final target = index < _tabKeys.length
+        ? _tabKeys[index].currentContext
+        : null;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.5,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : Motion.select,
+        curve: Motion.slide,
+      );
+    }
+  }
+
+  /// 排序和视图：一个底部面板。点了立即生效，面板不关，点外面关闭。
+  Future<void> _showViewOptions(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          final modes = ProxiesSortMode.values;
+          void changed() {
+            setSheet(() {});
+            if (mounted) setState(() {});
+          }
+
+          return ProxiesViewOptions(
+            // 系统字号放大后双列用不了（见 proxiesGridFits）：不显示这一组，免得选了没反应
+            showLayout: proxiesGridFits(MediaQuery.textScalerOf(sheetContext).scale(1)),
+            grid: SettingsStorage().proxiesViewMode == 0,
+            sortIndex: modes.indexOf(SettingsStorage().proxiesSortMode),
+            sortLabels: [for (final m in modes) _sortLabel(sheetContext, m)],
+            onLayout: (grid) {
+              SettingsStorage().proxiesViewMode = grid ? 0 : 1;
+              changed();
+            },
+            onSort: (i) {
+              SettingsStorage().proxiesSortMode = modes[i];
+              changed();
+            },
+          );
+        },
       ),
     );
   }
 
-  /// 没有任何分组时的占位：还没有订阅就引导去添加，否则只说明没有节点
-  Widget _buildEmptyView(BuildContext context) {
-    final hasProfile = context.select<ProfileCubit, bool>(
-      (cubit) => cubit.state.profileId > 0,
+  @override
+  Widget build(BuildContext context) {
+    // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
+    latencyVerdicts.useScope((
+      context.select<ProfileCubit, int>((c) => c.state.profileId),
+      context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStarted),
+    ));
+    final state = context.watch<ProxiesCubit>().state;
+    _syncTabController(state.groups.length);
+    final controller = _tabController;
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
+              child: PageTitle(
+                title: l10n.navProxies,
+                actions: controller == null
+                    ? const []
+                    : [
+                        // 低频的设置（怎么排、怎么摆）收进「…」；高频的测速带着字
+                        // 两颗键和下面的列表一起 200ms 淡入（连上以后才有）
+                        _Appear(
+                          child: RoundIconButton(
+                            key: const ValueKey('proxies-more'),
+                            icon: CsIcons.moreHoriz,
+                            tooltip: l10n.moreActions,
+                            onTap: () => _showViewOptions(context),
+                          ),
+                        ),
+                        _Appear(
+                          child: Capsule(
+                          key: const ValueKey('proxies-test'),
+                          size: CapsuleSize.header,
+                          grow: false,
+                          padding: const EdgeInsets.only(left: 12, right: 15),
+                          // 面板底色、正文色的字：深蓝只留给「选中」，这一页选中的是代理组标签和节点
+                          color: tone.card,
+                          semanticLabel: l10n.testLatency,
+                          // 对当前 Tab 对应的分组测速
+                          onTap: () {
+                            // 没连接：测不了。引到电源键上，不弹「请先启动代理」
+                            if (!_connected) return hintPower(context, l10n.tapPowerHint);
+                            final index = controller.index < state.groups.length ? controller.index : 0;
+                            context.read<ProxiesCubit>().testGroup(groupTag: state.groups[index].tag);
+                            markLatencyTesting();
+                            // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
+                            latencyVerdicts.markTested(
+                              state.groups[index].tag,
+                              nodeCount: {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length,
+                            );
+                            // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
+                            SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 测速时图标摆一下，延迟数字变淡
+                              SweepIcon(icon: CsIcons.speed, size: 19, color: tone.ink),
+                              const SizedBox(width: 6),
+                              // 上提的比例是真机上量的（这一档自带）：不提时只低约 0.7，按默认比例提会偏高
+                              CapsuleLabel(l10n.speedTestShort, size: CapsuleSize.header, color: tone.ink),
+                            ],
+                          ),
+                        ),
+                        ),
+                      ],
+              ),
+            ),
+            // 连上 / 断开时，这一页的内容整块换：新的 200ms 淡入，旧的立即撤掉
+            // （旧的那一份还连着已经释放的标签控制器，不能留着淡出）
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+                reverseDuration: Duration.zero,
+                layoutBuilder: (current, previous) =>
+                    Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                child: controller == null
+                    ? KeyedSubtree(
+                        key: const ValueKey('proxies-offline'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+              // 没有代理组时说明原因，不留白屏：
+              // - 一个订阅都没有：节点要导入订阅才有（这时电源键是去添加订阅，不说「连接」）
+              // - 连上了但配置里没有代理组：暂无节点（不说「连接后才能看到」）
+              // - 有订阅、没连接：连接后才能看到
+              Expanded(
+                child: _buildNoGroups(
+                  hasProfile: context.select<ProfileCubit, bool>((c) => c.state.profileId > 0),
+                  connected: context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStarted),
+                ),
+              ),
+                          ],
+                        ),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('proxies-online'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+              _buildGroupTabs(state, controller),
+              Expanded(
+                // 换代理组时这一组的列表 200ms 淡入（和网页稿一致，不做左右滑动翻页）
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : Motion.fade,
+                  reverseDuration: Duration.zero,
+                  child: KeyedSubtree(
+                    key: ValueKey(controller.index),
+                    child: _buildGroupPage(
+                      state,
+                      state.groups[controller.index.clamp(
+                        0,
+                        state.groups.length - 1,
+                      )],
+                    ),
+                  ),
+                ),
+              ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
-    return EmptyState(
-      icon: Icons.dns_outlined,
-      title: S.of(context).noProxies,
-      tip: S.of(context).noProxiesTip,
-      actionLabel: hasProfile ? null : S.of(context).addSubscription,
-      onAction: hasProfile ? null : () => context.push(AppRouter.editSub),
+  }
+
+  Widget _buildNoGroups({required bool hasProfile, required bool connected}) {
+    final l10n = S.of(context);
+    if (!hasProfile) return _buildOffline(title: l10n.noProxies, tip: l10n.noProxiesTip);
+    if (connected) return _buildOffline(title: l10n.noProxies);
+    return _buildOffline();
+  }
+
+  /// 没有代理组时页面中间的两行字。不给 [title] 时是「连接后才能看到节点」加电源键的提示。
+  Widget _buildOffline({String? title, String? tip}) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, barClearanceOf(context) + 40),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            title ?? l10n.connectToSeeProxies,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: tone.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 「右下角的电源键」只在手机主框架里成立
+          if (title != null ? tip != null : MobileShellScope.has(context))
+            Text(
+              title != null ? tip! : l10n.tapPowerHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: tone.mut),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 顶上一排代理组：选中的是深蓝胶囊，换组时胶囊滑过去。
+  Widget _buildGroupTabs(ProxiesState state, TabController controller) {
+    return SizedBox(
+      // 系统字号调大时跟着长高，不裁字
+      height: scaledExtent(context, 48),
+      child: EdgeFade(
+        // 还能往哪一头滚，哪一头渐隐：最边上的一项不被一刀切掉
+        child: SingleChildScrollView(
+        controller: _tabsScroll,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: SlideStrip(
+          count: state.groups.length,
+          selected: controller.index.clamp(0, state.groups.length - 1),
+          gap: 2,
+          onSelect: controller.animateTo,
+          labelOf: (i) => state.groups[i].tag,
+          itemBuilder: (context, i, selected) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            child: CjkLift(
+              text: state.groups[i].tag,
+              fontSize: AppType.s13,
+              child: Text(
+                state.groups[i].tag,
+                key: i < _tabKeys.length ? _tabKeys[i] : null,
+                maxLines: 1,
+                style: const TextStyle(fontSize: AppType.s13),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ),
     );
   }
 
@@ -125,99 +435,218 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       return;
     }
     if (_tabController?.length == length) return;
+    _tabKeys = List.generate(length, (_) => GlobalKey());
     // 重建时尽量保留当前停留在的 Tab
-    final preservedIndex = _tabController == null ? 0 : _tabController!.index.clamp(0, length - 1);
+    final preservedIndex = _tabController == null
+        ? 0
+        : _tabController!.index.clamp(0, length - 1);
     _tabController?.dispose();
-    _tabController = TabController(length: length, vsync: this, initialIndex: preservedIndex);
+    _tabController = TabController(
+      length: length,
+      vsync: this,
+      initialIndex: preservedIndex,
+    )..addListener(_onTabChanged);
+    // 页面第一次建好时，主页可能已经带了要打开的代理组
+    WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocus());
   }
 
-  /// 构建单个分组页：选中信息栏 + 节点列表
+  /// 构建单个分组页：选中链路（读数）+ 节点列表
   Widget _buildGroupPage(ProxiesState state, ClientGroup group) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSelectedInfoView(context, state, group),
-        Expanded(child: _buildGroupItemsView(group)),
+        const SizedBox(height: 2),
+        // 自动选节点的分组：先说清楚，不等人点了才知道
+        if (!group.selectable)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+            child: Shake(
+              signal: _autoGroupNudge,
+              child: Text(
+                S.of(context).autoGroupHint,
+                key: const ValueKey('auto-group-note'),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTone.of(context).mut),
+              ),
+            ),
+          ),
+        // 换节点时深蓝从旧的一块滑到新的一块（自动选节点的分组换了节点也一样）
+        Expanded(
+          // key 带组名：同一个位置换成另一个组时是一个新的范围，不会从旧组的选中项滑到新组的
+          child: SelectionSlide(
+            key: ValueKey('slide-${group.tag}'),
+            selectedId: group.selected,
+            child: _buildGroupItemsView(group),
+          ),
+        ),
       ],
     );
   }
 
   /// 递归解析选中链：若该节点本身是分组，则继续向下取分组中选中的节点。
   /// 返回 (tag 链, 最终节点)，链末位为实际节点的 tag，前面是途经的嵌套分组 tag
+  /// 按名字查代理组、查节点的表。按列表对象缓存：每一块都要查，一组几千个节点时
+  /// 不为每一块把全部节点扫一遍。同名的取第一个（和原来按顺序找的结果一样）。
+  static final _groupTable = Expando<Map<String, ClientGroup>>();
+  static final _itemTable = Expando<Map<String, ClientGroupItem>>();
+
+  Map<String, ClientGroup> _groupsByTag(ProxiesState state) => _groupTable[state.groups] ??= () {
+    final table = <String, ClientGroup>{};
+    for (final g in state.groups) {
+      table.putIfAbsent(g.tag, () => g);
+    }
+    return table;
+  }();
+
+  Map<String, ClientGroupItem> _itemsByTag(ProxiesState state) => _itemTable[state.groupItems] ??= () {
+    final table = <String, ClientGroupItem>{};
+    for (final i in state.groupItems) {
+      table.putIfAbsent(i.tag, () => i);
+    }
+    return table;
+  }();
+
   (List<String>, ClientGroupItem?) _resolveSelectedItem(
     ProxiesState state,
     String tag,
     Set<String> visited,
   ) {
-    final nestedGroup = state.groups.firstWhereOrNull((g) => g.tag == tag);
+    final nestedGroup = _groupsByTag(state)[tag];
     // 非分组 / 分组未选中 / 出现环（如 A→B→A）：到达链末端
-    if (nestedGroup == null || nestedGroup.selected.isEmpty || !visited.add(tag)) {
-      final item = state.groupItems.firstWhereOrNull((item) => item.tag == tag);
-      return ([tag], item);
+    if (nestedGroup == null ||
+        nestedGroup.selected.isEmpty ||
+        !visited.add(tag)) {
+      return ([tag], _itemsByTag(state)[tag]);
     }
-    final (subTags, subItem) = _resolveSelectedItem(state, nestedGroup.selected, visited);
+    final (subTags, subItem) = _resolveSelectedItem(
+      state,
+      nestedGroup.selected,
+      visited,
+    );
     return ([tag, ...subTags], subItem);
   }
 
-  /// 当前选中节点的紧凑信息栏（类型 + 链路 + 延迟）
-  Widget _buildSelectedInfoView(BuildContext context, ProxiesState state, ClientGroup group) {
-    final (tags, selectedItem) = group.selected.isNotEmpty
-        ? _resolveSelectedItem(state, group.selected, {})
-        : (const <String>[], null);
-    if (selectedItem == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-      child: Row(
-        children: [
-          const SizedBox(width: 4),
-          Flexible(
-            // 嵌套分组场景显示链路：途经分组 tag / 最终节点 tag
-            child: Text(tags.join(' / '), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            decoration: BoxDecoration(
-              color: Theme.of(context).splashColor,
-              borderRadius: BorderRadius.circular(4.0),
+  /// 分组内节点列表，按排序规则和视图模式显示双列或单列
+  Widget _buildGroupItemsView(ClientGroup group) {
+    // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
+    final sortedItems = sortGroupItems(
+      group.items,
+      SettingsStorage().proxiesSortMode,
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final bottom = barClearanceOf(context);
+    // 系统字号放大后双列放不下节点名，退回单列
+    final roomy = proxiesGridFits(scale);
+    if (SettingsStorage().proxiesViewMode == 0 && roomy) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // 手机上两列；宽窗口（桌面）按宽度多排几列
+          final columns = (constraints.maxWidth / 315).floor().clamp(2, 6);
+          return GridView.builder(
+            key: PageStorageKey('proxies-${group.tag}'),
+            padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              // 行高固定，不随宽度比例变：大字号下文字不会被裁
+              mainAxisExtent: 48 * scale.clamp(1.0, 1.6),
+              crossAxisSpacing: Tiles.gap,
+              mainAxisSpacing: Tiles.gap,
             ),
-            child: LatencyLabel(
-              urlTestTime: selectedItem.urlTestTime,
-              urlTestDelay: selectedItem.urlTestDelay,
+            itemCount: sortedItems.length,
+            itemBuilder: (context, index) => _buildItem(
+              group,
+              sortedItems[index],
+              tileRadius(
+                index: index,
+                count: sortedItems.length,
+                columns: columns,
+              ),
+              compact: true,
             ),
-          ),
-        ],
+          );
+        },
+      );
+    }
+    return ListView.separated(
+      key: PageStorageKey('proxies-${group.tag}'),
+      padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+      itemCount: sortedItems.length,
+      separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+      itemBuilder: (context, index) => _buildItem(
+        group,
+        sortedItems[index],
+        tileRadius(index: index, count: sortedItems.length),
       ),
     );
   }
 
-  /// 分组内节点列表，按排序规则和视图模式显示网格或列表
-  Widget _buildGroupItemsView(ClientGroup group) {
-    // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final sortedItems = sortGroupItems(group.items, SettingsStorage().proxiesSortMode);
-    if (SettingsStorage().proxiesViewMode == 0) {
-      return GridView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 315,
-          childAspectRatio: 4,
-          crossAxisSpacing: 4,
-          mainAxisSpacing: 4,
-        ),
-        itemCount: sortedItems.length,
-        itemBuilder: (context, index) =>
-            _ProxyItem(context: context, group: group, item: sortedItems[index]),
+  /// 每个代理组里重名的主行（「|」前面的部分）。按节点列表对象缓存：一组几千个节点时，
+  /// 不为每一块重新扫一遍。
+  static final _sharedPrimaryCache = Expando<Set<String>>();
+
+  Set<String> _sharedPrimaries(ClientGroup group) {
+    final items = group.items;
+    if (items == null) return const {};
+    return _sharedPrimaryCache[items] ??= () {
+      final seen = <String>{};
+      final shared = <String>{};
+      for (final i in items) {
+        final primary = splitNodeName(i.tag).primary;
+        if (!seen.add(primary)) shared.add(primary);
+      }
+      return shared;
+    }();
+  }
+
+  Widget _buildItem(
+    ClientGroup group,
+    ClientGroupItem item,
+    BorderRadius radius, {
+    bool compact = false,
+  }) {
+    return SelectionReveal(
+      id: item.tag,
+      // 状态跟着节点走，不跟着位置走：按延迟重新排序后不会在新旧两个位置各铺一次
+      key: ValueKey('${group.tag}/${item.tag}'),
+      selected: group.selected == item.tag,
+      builder: (context, selected) {
+        // 「落到哪个节点」只写在真正选中的那一块上：深蓝滑过别的块时，那一块只是换颜色
+        final chosen = selected && group.selected == item.tag;
+        final state = context.read<ProxiesCubit>().state;
+        // 这一项是分组时它最后落到哪个节点。延迟每一块都要用（选没选中都一样）；
+        // 「→ 落点」只写在选中的那一块上
+        final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
+        // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
+        final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
+        return ProxyTile(
+        name: item.tag,
+        delay: shown.delay,
+        // 发起过测速、内核的超时过了还没有结果：测过但失败了，写「超时」（见 LatencyVerdicts）
+        tested: shown.time != 0 ||
+            latencyVerdicts.timedOut(group.tag, urlTestTime: shown.time),
+        selected: selected,
+        via: chosen && chain.length >= 2 ? chain.last : null,
+        compact: compact,
+        showSuffix: compact && _sharedPrimaries(group).contains(splitNodeName(item.tag).primary),
+        radius: radius,
+        onTap: () {
+          final l10n = S.of(context);
+          // 没连接：选不了。引到电源键上，不弹「请先启动代理」
+          if (!_connected) return hintPower(context, l10n.tapPowerHint);
+          if (group.selectable) {
+            context.read<ProxiesCubit>().selectProxy(groupTag: group.tag, outboundTag: item.tag);
+            return;
+          }
+          // 自动选节点的分组：列表上面一直写着「这个分组自动选节点，不能手动选」，点了让那句话
+          // 晃一下，不另弹提示。系统关了动画时晃不了，把话写出来；否则给读屏播报一句
+          _autoGroupNudge.fire();
+          if (MediaQuery.disableAnimationsOf(context)) {
+            SnackBarUtil.show(l10n.autoGroupHint);
+          } else {
+            SemanticsService.sendAnnouncement(View.of(context), l10n.autoGroupHint, Directionality.of(context));
+          }
+        },
       );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      itemCount: sortedItems.length,
-      itemBuilder: (context, index) => _ProxyItem(
-        context: context,
-        group: group,
-        item: sortedItems[index],
-        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
-      ),
-      separatorBuilder: (context, index) => const SizedBox(height: 4),
+      },
     );
   }
 }
@@ -229,99 +658,26 @@ String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
   ProxiesSortMode.delay => S.of(context).sortByDelay,
 };
 
-/// 排序菜单项行尾的提示图标
-IconData _sortHintIcon(ProxiesSortMode mode) => switch (mode) {
-  ProxiesSortMode.def => Icons.reorder,
-  ProxiesSortMode.name => Icons.sort_by_alpha,
-  ProxiesSortMode.delay => Icons.speed,
-};
+/// 出现时 200ms 淡入。
+class _Appear extends StatelessWidget {
+  const _Appear({required this.child});
 
-/// 构建排序菜单项列表：内容水平居中，[currentMode] 对应项行首显示勾选图标。
-///
-/// 不使用 [CheckedPopupMenuItem]：它的勾选图标放在 ListTile.leading 槽位，
-/// 未选中时仅透明不移除，常驻的 24x24 占位会把 child 挤向右侧导致无法居中。
-/// 这里改用 [PopupMenuItem] 自行排布：Center 在菜单项的宽松约束下撑满整行实现居中，
-/// 行首勾选图标配等宽占位（18px），保证三项文字列对齐。
-List<PopupMenuEntry<ProxiesSortMode>> buildProxiesSortMenuItems({
-  required BuildContext context,
-  required ProxiesSortMode currentMode,
-}) {
-  return [
-    for (final mode in ProxiesSortMode.values)
-      PopupMenuItem<ProxiesSortMode>(
-        key: ValueKey('sort-item-${mode.mode}'),
-        padding: EdgeInsets.zero,
-        value: mode,
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (mode == currentMode) const Icon(Icons.done, size: 18) else const SizedBox(width: 18),
-              const SizedBox(width: 8),
-              Text(_sortLabel(context, mode)),
-              const SizedBox(width: 8),
-              Icon(_sortHintIcon(mode), size: 16, color: Theme.of(context).hintColor),
-            ],
-          ),
-        ),
-      ),
-  ];
-}
-
-class _ProxyItem extends StatelessWidget {
-  const _ProxyItem({
-    required this.context,
-    required this.group,
-    required this.item,
-    EdgeInsets? padding,
-  }) : padding = padding ?? const EdgeInsets.symmetric(horizontal: 8.0);
-
-  final BuildContext context;
-  final ClientGroup group;
-  final ClientGroupItem item;
-  final EdgeInsets padding;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: group.selected == item.tag
-          ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 1)
-          : Theme.of(context).colorScheme.surfaceBright,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: group.selectable
-            ? () => context
-                  .read<ProxiesCubit>()
-                  .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-            : null,
-        child: Container(
-          padding: padding,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.tag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).splashColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4.0),
-                ),
-                child: LatencyLabel(
-                  urlTestTime: item.urlTestTime,
-                  urlTestDelay: item.urlTestDelay,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+    builder: (context, t, child) => Opacity(opacity: t, child: child),
+    child: child,
+  );
+}
+
+/// 节点页的一块上显示谁的延迟。[finalItem] 是这一项（一个分组）最后落到的节点；这一项本身
+/// 就是节点时为 null。分组这一项自己没有测速记录、最终节点有的话，用最终节点的。
+({int time, int delay}) latencyShownFor(ClientGroupItem item, ClientGroupItem? finalItem) {
+  if (item.urlTestTime == 0 && finalItem != null && finalItem.urlTestTime != 0) {
+    return (time: finalItem.urlTestTime, delay: finalItem.urlTestDelay);
   }
+  return (time: item.urlTestTime, delay: item.urlTestDelay);
 }

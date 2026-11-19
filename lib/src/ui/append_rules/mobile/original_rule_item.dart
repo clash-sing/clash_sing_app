@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/rule_definition.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,165 +12,198 @@ import 'package:material_ui/material_ui.dart';
 List<String>? _strList(Object? value) =>
     value is List ? value.map((e) => e.toString()).toList() : null;
 
-class OriginalRuleItem extends StatelessWidget {
-  const OriginalRuleItem({required this.routeRule, super.key});
-  final Rule routeRule;
+/// 订阅自带规则里的一行：一种匹配类型、它的全部值、去向。
+class OriginalRuleRow {
+  const OriginalRuleRow({required this.type, required this.values, required this.target});
 
-  @override
-  Widget build(BuildContext context) {
-    final domain = _strList(routeRule.domain);
-    final domainSuffix = _strList(routeRule.domainSuffix);
-    final domainKeyword = _strList(routeRule.domainKeyword);
-    final domainRegex = _strList(routeRule.domainRegex);
-    final sourceIpCidr = _strList(routeRule.sourceIpCidr);
-    final ipCidr = _strList(routeRule.ipCidr);
-    final processName = _strList(routeRule.processName);
-    final packageName = _strList(routeRule.packageName);
-    final ruleSet = _strList(routeRule.ruleSet);
+  /// 规则类型的键（`domain_suffix` 等）。
+  final String type;
+  final List<String> values;
 
-    final List<Widget> children = [];
-    if (domain?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: domain!.join(', '),
-          ruleType: 'domain'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-    if (domainSuffix?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: domainSuffix!.join(', '),
-          ruleType: 'domain_suffix'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-    if (domainKeyword?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: domainKeyword!.join(', '),
-          ruleType: 'domain_keyword'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-    if (domainRegex?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: domainRegex!.join(', '),
-          ruleType: 'domain_regex'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-    if (sourceIpCidr?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: sourceIpCidr!.join(', '),
-          ruleType: 'source_ip_cidr'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
+  /// 去向：出站或代理组的名字；没有出站时是动作（reject 等）。
+  final String target;
+}
 
-    // TODO: 添加规则："source_ip_is_private": false,
-
-    if (ipCidr?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: ipCidr!.join(', '),
-          ruleType: 'ip_cidr'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-
-    if (routeRule.ipIsPrivate != null) {
-      children.add(
-        _buildRule(
-          rule: routeRule.ipIsPrivate.toString(),
-          ruleType: 'ip_is_private'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-
-    if (processName?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: processName!.join(', '),
-          ruleType: 'process_name'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-
-    if (packageName?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: packageName!.join(', '),
-          ruleType: 'package_name'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-
-    if (ruleSet?.isNotEmpty == true) {
-      children.add(
-        _buildRule(
-          rule: ruleSet!.join(', '),
-          ruleType: 'rule_set'.toUpperCase(),
-          outbound: routeRule.outbound!,
-          context: context,
-        ),
-      );
-    }
-
-    if (children.isEmpty) {
-      return const SizedBox.shrink();
-    } else {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
-        ),
-      );
+/// 把一条订阅自带的规则拆成若干行（一种匹配类型一行）。
+List<OriginalRuleRow> originalRuleRows(Rule rule) {
+  final target = rule.outbound ?? rule.action ?? '';
+  final rows = <OriginalRuleRow>[];
+  void add(String type, List<String>? values) {
+    if (values != null && values.isNotEmpty) {
+      rows.add(OriginalRuleRow(type: type, values: values, target: target));
     }
   }
 
-  Widget _buildRule({
-    required String rule,
-    required String ruleType,
-    required String outbound,
-    required BuildContext context,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(rule, style: Theme.of(context).textTheme.bodyLarge),
-        Row(
-          children: [
-            Text(ruleType, style: TextStyle(color: Theme.of(context).disabledColor)),
-            SizedBox(width: 8),
-            Text(outbound),
-          ],
-        ),
-      ],
+  add(RuleRegistry.domain, _strList(rule.domain));
+  add(RuleRegistry.domainSuffix, _strList(rule.domainSuffix));
+  add(RuleRegistry.domainKeyword, _strList(rule.domainKeyword));
+  add(RuleRegistry.domainRegex, _strList(rule.domainRegex));
+  add(RuleRegistry.sourceIpCidr, _strList(rule.sourceIpCidr));
+  // TODO: 添加规则："source_ip_is_private": false,
+  add(RuleRegistry.ipCidr, _strList(rule.ipCidr));
+  if (rule.ipIsPrivate != null) add('ip_is_private', [rule.ipIsPrivate.toString()]);
+  add('process_name', _strList(rule.processName));
+  add(RuleRegistry.packageName, _strList(rule.packageName));
+  add('rule_set', _strList(rule.ruleSet));
+  return rows;
+}
+
+/// 订阅自带规则的一块。
+///
+/// 收起时一行：类型（中文名）、前两个值、去向；值多于两个时写「等 N 个」。
+/// 点一下在原地展开，列出全部的值（一行一个，长的值不再截断）；再点收起。
+class OriginalRuleTile extends StatefulWidget {
+  const OriginalRuleTile({super.key, required this.row, required this.radius});
+
+  final OriginalRuleRow row;
+  final BorderRadius radius;
+
+  @override
+  State<OriginalRuleTile> createState() => _OriginalRuleTileState();
+}
+
+class _OriginalRuleTileState extends State<OriginalRuleTile> {
+  bool _open = false;
+
+  /// 正在收起：这期间继续画展开的那些值（高度在收），收完才换回一行摘要。
+  /// 一点收起就换成摘要的话，摘要下面是一块空白，然后才合上。
+  bool _closing = false;
+  Timer? _closingTimer;
+
+  @override
+  void dispose() {
+    _closingTimer?.cancel();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final still = MediaQuery.disableAnimationsOf(context);
+    _closingTimer?.cancel();
+    setState(() {
+      _open = !_open;
+      _closing = !_open && !still;
+    });
+    if (_open) {
+      revealAfterExpand(context);
+    } else if (_closing) {
+      _closingTimer = Timer(Motion.close, () {
+        if (mounted) setState(() => _closing = false);
+      });
+    }
+  }
+
+  String _typeLabel(BuildContext context) {
+    final config = RuleRegistry.rules[widget.row.type];
+    if (config != null) return config.getLabel(context);
+    final l10n = S.of(context);
+    // 这三种不在「可添加的规则类型」里，但订阅里会有
+    return switch (widget.row.type) {
+      'ip_is_private' => l10n.ruleLabelIpIsPrivate,
+      'process_name' => l10n.ruleLabelProcessName,
+      'rule_set' => l10n.ruleLabelRuleSet,
+      _ => widget.row.type.toUpperCase(),
+    };
+  }
+
+  String _targetLabel(S l10n) => switch (widget.row.target.toLowerCase()) {
+    'direct' => l10n.direct,
+    'reject' || 'block' => l10n.block,
+    _ => widget.row.target,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    // 「是不是局域网地址」这种开关型的规则，值写成「是 / 否」
+    final values = widget.row.type == 'ip_is_private'
+        ? [for (final v in widget.row.values) v == 'true' ? l10n.yes : l10n.no]
+        : widget.row.values;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final summary = values.length > 2
+        ? l10n.andMore('${values[0]}, ${values[1]}', values.length)
+        : values.join(', ');
+    // 值可能有几千个：展开只排前 80 个，其余写个数。一次排几千行会卡住
+    const cap = 80;
+    final expandedText = values.length > cap
+        ? '${values.take(cap).join('\n')}\n${l10n.moreValues(values.length - cap)}'
+        : values.join('\n');
+    final valueStyle = TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: tone.ink);
+    return Tile(
+      radius: widget.radius,
+      padding: const EdgeInsets.fromLTRB(18, 9, 12, 10),
+      minHeight: 48,
+      expanded: _open,
+      // 读屏：类型，值，去向。最后那段小字单独读只是一个词，听不出是去向
+      semanticLabel: [
+        _typeLabel(context),
+        (_open ? expandedText : summary).replaceAll('\n', l10n.a11ySeparator),
+        l10n.a11yRuleTarget(_targetLabel(l10n)),
+      ].join(l10n.a11ySeparator),
+      onTap: _toggle,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_typeLabel(context), style: TextStyle(fontSize: 11, color: tone.mut)),
+                AnimatedSize(
+                  duration: still ? Duration.zero : (_open ? Motion.open : Motion.close),
+                  curve: Motion.slide,
+                  alignment: Alignment.topLeft,
+                  child: _closing
+                      // 只占一行的高度（收起后的高度），展开的值从上往下画出去，由外面收着的高度裁掉
+                      ? SizedBox(
+                          width: double.infinity,
+                          height: MediaQuery.textScalerOf(context).scale(13) * 1.45,
+                          child: OverflowBox(
+                            alignment: Alignment.topLeft,
+                            minHeight: 0,
+                            maxHeight: double.infinity,
+                            child: Text(expandedText, style: valueStyle),
+                          ),
+                        )
+                      : Text(
+                          _open ? expandedText : summary,
+                          maxLines: _open ? null : 1,
+                          overflow: _open ? TextOverflow.visible : TextOverflow.ellipsis,
+                          style: valueStyle,
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 96),
+                  child: Text(
+                    _targetLabel(l10n),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
+                  ),
+                ),
+                ...[
+                  const SizedBox(width: 2),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: still ? Duration.zero : (_open ? Motion.open : Motion.close),
+                    curve: Motion.slide,
+                    child: Icon(CsIcons.expandMore, size: 20, color: tone.mut),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

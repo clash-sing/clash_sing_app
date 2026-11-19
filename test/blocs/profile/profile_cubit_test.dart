@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +109,33 @@ void main() {
 
     expect(cubit.state.profileId, aId);
     expect(vpn.events, [isA<VpnReloadRequested>()]);
+  });
+
+  test('上一次连接失败的记录：对同一个订阅重新合并配置（改设置、改规则、更新成功都走 select）不清', () async {
+    final id = await addProfile('A');
+    final failed = _FakeVpnBloc(const VpnState(failure: VpnErrorKind.ruleSetDownload));
+    final cubit = ProfileCubit(vpnBloc: failed, initialProfileId: id);
+    addTearDown(cubit.close);
+    await cubit.select(id);
+    expect(failed.events.whereType<VpnFailureCleared>(), isEmpty);
+  });
+
+  test('上一次连接失败的记录：换订阅、删订阅时请 VpnBloc 清掉；没有失败记录时不发', () async {
+    final failed = _FakeVpnBloc(const VpnState(failure: VpnErrorKind.ruleSetDownload));
+    final cubit = ProfileCubit(vpnBloc: failed, initialProfileId: 0);
+    addTearDown(cubit.close);
+    final id = await addProfile('A');
+    await cubit.select(id);
+    expect(failed.events, [isA<VpnFailureCleared>()]);
+    failed.events.clear();
+    await cubit.deleteSelected();
+    expect(failed.events, [isA<VpnFailureCleared>()]);
+
+    final clean = _FakeVpnBloc(const VpnState());
+    final cubit2 = ProfileCubit(vpnBloc: clean, initialProfileId: 0);
+    addTearDown(cubit2.close);
+    await cubit2.select(id);
+    expect(clean.events, isEmpty);
   });
 
   test('删除且无选中、运行中：停止内核并清零 profileId', () async {

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -10,8 +11,16 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/append_rules_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/user_rule_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +43,7 @@ class _Harness {
 }
 
 void main() {
+  var merges = 0;
   // 本文件各用例构建的内存库（tearDown 逐个关闭，避免 drift 并存告警）
   final openedDbs = <AppDatabase>[];
 
@@ -45,9 +55,13 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
+    // 自动生效只合并配置：不真的合并，数一下次数
+    merges = 0;
+    RuleApplier.debugMergeOnly = () async => merges++;
   });
 
   tearDown(() async {
+    RuleApplier.debugMergeOnly = null;
     sl.reset();
     // 关闭本用例的内存库：drift 对同类库并存告警，逐用例关闭即不触发
     for (final db in openedDbs) {
@@ -92,18 +106,25 @@ void main() {
     if (!condition()) fail('等待超时: 删除落库未完成');
   }
 
+  /// 最近一次 pumpPage 用的 ProfileCubit：记录「让规则生效」被调了几次。
+  late _RecordingProfileCubit lastProfileCubit;
+
   Future<void> pumpPage(
     WidgetTester tester, {
     int? profileId,
     int initialProfileId = 0,
+    bool switchScope = false,
+    bool inShell = false,
+    bool mobileShell = false,
     SubscriptionItemCubit? subscriptionItemCubit,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
-    final profileCubit = ProfileCubit(
+    final profileCubit = _RecordingProfileCubit(
       vpnBloc: vpnBloc,
       initialProfileId: initialProfileId,
     );
+    lastProfileCubit = profileCubit;
     addTearDown(profileCubit.close);
     final itemCubit = subscriptionItemCubit ?? SubscriptionItemCubit();
     addTearDown(itemCubit.close);
@@ -115,13 +136,33 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: AppendRulesPage(profileId: profileId),
+        home: BlocProvider<ProfileCubit>.value(
+          value: profileCubit,
+          child: mobileShell
+              ? MobileShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
+              : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell),
+        ),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('底部给悬浮栏留的位置：手机主框架里才留；桌面侧栏里的这一页（没有悬浮栏）不留', (tester) async {
+    await bootstrapDb(tester);
+    double clearance() => tester.getSize(find.byKey(const ValueKey('rules-bottom-clearance'))).height;
+
+    // 桌面侧栏：inShell 为真，但外面没有手机主框架
+    await pumpPage(tester, inShell: true);
+    expect(clearance(), 16);
+  });
+
+  testWidgets('底部给悬浮栏留的位置：手机主框架里留出底部栏的高度', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, inShell: true, mobileShell: true);
+    expect(tester.getSize(find.byKey(const ValueKey('rules-bottom-clearance'))).height, kBarClearance);
+  });
 
   testWidgets('删除确认对话框可读取 AppendRulesCubit（overlay 上下文回归，全局域）', (
     tester,
@@ -144,19 +185,336 @@ void main() {
       findsOneWidget,
     );
 
-    // 选中规则 → 顶部出现删除按钮
-    await tester.tap(find.byType(Checkbox).first);
+    // 点一下规则那一块 → 原地展开，里面有「删除」
+    await tester.tap(find.text('example.com'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.delete));
+    await tester.tap(find.byKey(const ValueKey('rule-delete')));
     await tester.pumpAndSettle();
 
     // 对话框内的「删除」按钮需要拿到页面级 Cubit（overlay 无法读祖先 Provider）
-    await tester.tap(find.text(S.of(tester.element(find.byType(AppendRulesPage))).delete));
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
     await tester.pumpAndSettle();
     await waitFor(tester, () => h.rules.globalRules().isEmpty);
 
+    // 让「生效」的合并等待走完
+    await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expect(h.rules.globalRules(), isEmpty);
+  });
+
+  testWidgets('自己加的规则用和订阅自带规则同一套叫法（类型名、去向名），不显示存储值', (tester) async {
+    final h = await bootstrapDb(tester);
+    await tester.runAsync(
+      () => h.rules.add(
+        target: 'match',
+        ruleType: 'domain',
+        value: 'shown.example.com',
+      ),
+    );
+    await pumpPage(tester);
+    final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+
+    expect(find.text(l10n.ruleLabelDomain), findsOneWidget);
+    expect(find.text(l10n.ruleTargetProxy), findsOneWidget);
+    expect(find.text('DOMAIN'), findsNothing);
+    expect(find.text('match'), findsNothing);
+  });
+
+  testWidgets('点一条规则在原地展开；改去向立即落库并自动生效；没有「应用」按钮', (tester) async {
+    final h = await bootstrapDb(tester);
+    await tester.runAsync(
+      () => h.rules.add(target: 'direct', ruleType: 'domain', value: 'edit.example.com'),
+    );
+    await pumpPage(tester, initialProfileId: 1);
+    final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+
+    expect(find.byKey(const ValueKey('apply-rules')), findsNothing);
+    expect(find.byKey(const ValueKey('rule-edit-target')), findsNothing);
+
+    await tester.tap(find.text('edit.example.com'));
+    await tester.pumpAndSettle();
+    final grid = find.byKey(const ValueKey('rule-edit-target'));
+    expect(grid, findsOneWidget);
+
+    await tester.tap(find.descendant(of: grid, matching: find.text(l10n.block)));
+    await tester.pump();
+    await waitFor(tester, () => h.rules.globalRules().single.target == 'reject');
+    await waitFor(tester, () => merges > 0);
+
+    expect(h.rules.globalRules().single.target, 'reject');
+    expect(merges, 1);
+    expect(lastProfileCubit.applied, 0, reason: '自动生效不走会重载内核的那条路');
+  });
+
+  testWidgets('添加规则展开时，下面第一条自己加的规则是新的一组的开头（上边大圆角）；收起后接回去（上边小圆角）', (tester) async {
+    final h = await bootstrapDb(tester);
+    await tester.runAsync(() async {
+      await h.rules.add(target: 'direct', ruleType: 'domain', value: 'first.example.com');
+      await h.rules.add(target: 'direct', ruleType: 'domain', value: 'second.example.com');
+    });
+    await pumpPage(tester, initialProfileId: 1);
+    const outer = Radius.circular(Tiles.outer), inner = Radius.circular(Tiles.inner);
+    final ids = h.rules.globalRules().map((e) => e.id).toList();
+    // 列表里的顺序：按画面上从上到下
+    final tiles = find.byType(UserRuleTile);
+    BorderRadius radiusOf(int i) => tester.widget<UserRuleTile>(tiles.at(i)).radius;
+    expect(tiles, findsNWidgets(ids.length));
+
+    // 收着：表单那一块和下面的规则连成一组，第一条的上边是小圆角
+    expect(radiusOf(0).topLeft, inner);
+    expect(radiusOf(0).topRight, inner);
+    expect(radiusOf(1).bottomLeft, outer);
+
+    // 展开：表单自己收了尾（去向三格下边是大圆角），后面隔着「取消」「添加」两颗胶囊。
+    // 下面的规则是另一组，第一条是这一组的开头
+    await tester.tap(find.byKey(const ValueKey('add-rule')));
+    await tester.pumpAndSettle();
+    expect(radiusOf(0).topLeft, outer);
+    expect(radiusOf(0).topRight, outer);
+    expect(radiusOf(0).bottomLeft, inner);
+    expect(radiusOf(1).bottomLeft, outer);
+
+    // 收起：接回去
+    await tester.tap(find.byKey(const ValueKey('rule-cancel')));
+    await tester.pumpAndSettle();
+    expect(radiusOf(0).topLeft, inner);
+    expect(radiusOf(0).topRight, inner);
+  });
+
+  testWidgets('添加规则：点「取消」收起时，表单留到收完才撤掉', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const ValueKey('add-rule')));
+    await tester.pumpAndSettle();
+    final cancel = find.byKey(const ValueKey('rule-cancel'));
+    expect(cancel, findsOneWidget);
+
+    await tester.tap(cancel);
+    await tester.pump();
+    expect(cancel, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(cancel, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(cancel, findsNothing);
+  });
+
+  testWidgets('删除一条规则后自动生效', (tester) async {
+    final h = await bootstrapDb(tester);
+    await tester.runAsync(
+      () => h.rules.add(target: 'direct', ruleType: 'domain', value: 'gone.example.com'),
+    );
+    await pumpPage(tester, initialProfileId: 1);
+
+    await tester.tap(find.text('gone.example.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rule-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, () => h.rules.globalRules().isEmpty);
+    await waitFor(tester, () => merges > 0);
+
+    expect(merges, 1);
+  });
+
+  group('多选删除', () {
+    Future<dynamic> three(WidgetTester tester) async {
+      final h = await bootstrapDb(tester);
+      await tester.runAsync(() async {
+        for (final v in ['a.example.com', 'b.example.com', 'c.example.com']) {
+          await h.rules.add(target: 'direct', ruleType: 'domain', value: v);
+        }
+      });
+      await pumpPage(tester, initialProfileId: 1);
+      return h;
+    }
+
+    testWidgets('选两条一次删掉：只确认一次，只生效一次，没选的那条留着', (tester) async {
+      final h = await three(tester);
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      // 多选时点规则是选它，不是展开
+      await tester.tap(find.text('a.example.com'));
+      await tester.tap(find.text('c.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rule-delete')), findsNothing);
+      final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+      expect(find.text(l10n.rulesSelectedCount(2)), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('rules-delete-selected')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.confirmDeleteRules(2)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => h.rules.globalRules().length == 1);
+      await waitFor(tester, () => merges > 0);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect([for (final r in h.rules.globalRules()) r.value], ['b.example.com']);
+      expect(merges, 1);
+      // 删完退出多选
+      expect(find.byKey(const ValueKey('rules-delete-selected')), findsNothing);
+      expect(find.text('b.example.com'), findsOneWidget);
+    });
+
+    testWidgets('全选、取消全选；一条都没选时「删除」点不了', (tester) async {
+      final h = await three(tester);
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+      await tester.tap(find.byKey(const ValueKey('rules-delete-selected')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('confirm-ok')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('rules-select-all')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.rulesSelectedCount(3)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rules-select-all')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.rulesSelectedCount(0)), findsOneWidget);
+      expect(h.rules.globalRules(), hasLength(3));
+    });
+
+    testWidgets('点「完成」退出多选：什么都不删，规则又能展开', (tester) async {
+      final h = await three(tester);
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('a.example.com'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rules-delete-selected')), findsNothing);
+      await tester.tap(find.text('a.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rule-delete')), findsOneWidget);
+      expect(h.rules.globalRules(), hasLength(3));
+    });
+
+    testWidgets('只有一条规则：不出「多选」（单条删除就够）', (tester) async {
+      final h = await bootstrapDb(tester);
+      await tester.runAsync(() => h.rules.add(target: 'direct', ruleType: 'domain', value: 'only.example.com'));
+      await pumpPage(tester, initialProfileId: 1);
+      expect(find.byKey(const ValueKey('rules-select')), findsNothing);
+    });
+  });
+
+  testWidgets('改的是别的订阅的规则（不是当前选中的订阅）：不为它重启当前连接', (tester) async {
+    final h = await bootstrapDb(tester);
+    late int other;
+    await tester.runAsync(() async {
+      other = await h.profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'B', url: 'https://example.com/b'),
+        configJson: '{}',
+      );
+      await h.rules.add(profileId: other, target: 'direct', ruleType: 'domain', value: 'other.example.com');
+    });
+    // 当前选中的订阅是另一个 id
+    await pumpPage(tester, profileId: other, initialProfileId: other + 100);
+
+    await tester.tap(find.text('other.example.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rule-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, () => h.rules.rulesOf(other).isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(lastProfileCubit.applied, 0);
+    expect(merges, 0);
+  });
+
+  testWidgets('有待生效的改动：顶部有一条不会消失的提示和「重新连接」；点了以后重载，提示消失', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, initialProfileId: 1);
+    expect(find.byKey(const ValueKey('rules-pending')), findsNothing);
+    // 一页里只有一个深蓝的动作：没有改动时是「+」；有改动时让给「重新连接」，「+」退成中性色
+    Color markColor() =>
+        (tester.widget<Container>(find.byKey(const ValueKey('add-rule-mark'))).decoration as BoxDecoration).color!;
+    Color markInk() => tester
+        .widget<Icon>(find.descendant(of: find.byKey(const ValueKey('add-rule-mark')), matching: find.byType(Icon)))
+        .color!;
+    final pageTone = AppTone.of(tester.element(find.byKey(const ValueKey('add-rule-mark'))));
+    expect(markColor(), pageTone.sel);
+    expect(markInk(), pageTone.onSel);
+
+    final applier = RuleApplier.of(lastProfileCubit, null);
+    applier.pending.value = true;
+    await tester.pump();
+    // 提示是原地展开的：第一帧高度是 0，走几步才露出来
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('rules-pending')), findsOneWidget);
+    // 不会自己消失
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.byKey(const ValueKey('rules-pending')), findsOneWidget);
+
+    expect(markColor(), pageTone.page);
+    expect(markInk(), pageTone.ink);
+
+    // 「重新连接」是动作类胶囊（高 32、13 号 w700），深蓝底
+    final reconnect = tester.widget<Capsule>(find.byKey(const ValueKey('rules-reconnect')));
+    expect(reconnect.color, AppTone.of(tester.element(find.byKey(const ValueKey('rules-reconnect')))).sel);
+    expect(
+      tester
+          .widget<Text>(find.descendant(of: find.byKey(const ValueKey('rules-reconnect')), matching: find.byType(Text)))
+          .style!
+          .fontSize,
+      13,
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('rules-reconnect'))).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(find.byKey(const ValueKey('rules-reconnect')));
+    await waitFor(tester, () => merges > 0);
+    // 请内核重载以后要等一小段确认时间，没有报错才撤提示
+    await tester.pump(RuleApplier.defaultReloadSettle);
+    // 提示是原地收起的（280ms）：收完才撤掉
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // 这一页的测试没有接内核：点了以后合并一次，没有东西可重载，提示撤掉。
+    // 重载命令和等内核确认的部分在 rule_applier_test.dart 里测
+    expect(merges, 1);
+    expect(find.byKey(const ValueKey('rules-pending')), findsNothing);
+  });
+
+  testWidgets('从设置页进来的规则页（不在底部导航里）：有返回键，也能在「全局规则 / 本订阅规则」之间切换', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, initialProfileId: 1, switchScope: true);
+
+    expect(find.byKey(const ValueKey('rule-scope')), findsOneWidget);
+    expect(find.byIcon(CsIcons.arrowBack), findsOneWidget);
+  });
+
+  testWidgets('看着「本订阅规则」时当前订阅换了（桌面侧栏会留着这一页）：跟着换到新的当前订阅，不停在上一个订阅上', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, profileId: 1, initialProfileId: 1, switchScope: true);
+    AppendRulesPageMobile page() => tester.widget<AppendRulesPageMobile>(find.byType(AppendRulesPageMobile));
+    expect(page().profileId, 1);
+
+    lastProfileCubit.switchTo(2);
+    await tester.pumpAndSettle();
+    expect(page().profileId, 2);
+  });
+
+  testWidgets('看着「全局规则」时当前订阅换了：不受影响，仍是全局规则', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, initialProfileId: 2, switchScope: true);
+    lastProfileCubit.switchTo(3);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppendRulesPageMobile>(find.byType(AppendRulesPageMobile)).profileId, isNull);
+  });
+
+  testWidgets('自己加的规则值很长：收起时最多两行，展开后显示全文', (tester) async {
+    final h = await bootstrapDb(tester);
+    final long = '${List.filled(12, 'very-long-label').join('.')}.example.com';
+    await tester.runAsync(() => h.rules.add(target: 'direct', ruleType: 'domain', value: long));
+    await pumpPage(tester);
+
+    expect(tester.widget<Text>(find.text(long)).maxLines, 2);
+    await tester.tap(find.text(long));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(long)).maxLines, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('带 profileId 只显示该订阅层规则，全局层规则不显示', (tester) async {
@@ -224,14 +582,16 @@ void main() {
     });
     await pumpPage(tester, profileId: profileId);
 
-    await tester.tap(find.byType(Checkbox).first);
+    await tester.tap(find.text('per.example.com'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.delete));
+    await tester.tap(find.byKey(const ValueKey('rule-delete')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.of(tester.element(find.byType(AppendRulesPage))).delete));
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
     await tester.pumpAndSettle();
     await waitFor(tester, () => h.rules.rulesOf(profileId).isEmpty);
 
+    // 让「生效」的合并等待走完
+    await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expect(h.rules.rulesOf(profileId), isEmpty);
     expect(h.rules.globalRules(), hasLength(1));
@@ -298,4 +658,19 @@ void main() {
 
     expect(find.text('original.example.com'), findsOneWidget);
   });
+}
+
+/// 不真的合并配置、重载内核：只数「让规则生效」被调了几次。
+class _RecordingProfileCubit extends ProfileCubit {
+  _RecordingProfileCubit({required super.vpnBloc, required super.initialProfileId});
+
+  int applied = 0;
+
+  @override
+  Future<void> select(int profileId) async {
+    applied++;
+  }
+
+  /// 当前订阅换成了 [profileId]（在别的页面上换的）。
+  void switchTo(int profileId) => emit(state.copyWith(profileId: profileId));
 }

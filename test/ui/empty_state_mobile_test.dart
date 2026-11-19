@@ -17,11 +17,12 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/fake_flutter_sing_box.dart';
 import '../helpers/noop_flutter_sing_box.dart';
 
 /// 手机端空状态测试：没有数据的页面要说明原因并给出下一步，不留白屏。
-/// 1. 节点页没有分组：显示说明；还没有订阅时另给「添加订阅」按钮；
-/// 2. 订阅页没有订阅：显示说明与「添加订阅」按钮。
+/// 1. 节点页没连接（还没有代理组）：写明连接后才能看到；
+/// 2. 订阅页没有订阅：有一块「还没有订阅」，点它去添加。
 void main() {
   final openedDbs = <AppDatabase>[];
 
@@ -46,10 +47,20 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  Future<void> pumpProxies(WidgetTester tester, {required int profileId}) async {
+  Future<void> pumpProxies(WidgetTester tester, {required int profileId, bool connected = false}) async {
     usePhoneViewport(tester);
-    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
-    addTearDown(vpnBloc.close);
+    final fake = FakeFlutterSingBox();
+    final vpnBloc = VpnBloc(singBox: fake);
+    addTearDown(() async {
+      await vpnBloc.close();
+      await fake.dispose();
+    });
+    if (connected) {
+      vpnBloc.add(const VpnInitRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+    }
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: profileId);
     addTearDown(profileCubit.close);
     final proxiesCubit = _EmptyProxiesCubit();
@@ -108,28 +119,34 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  Finder addSubscriptionButton() => find.widgetWithText(FilledButton, 'Add subscription');
-
-  testWidgets('节点页：还没有订阅时显示说明和「添加订阅」按钮', (tester) async {
+  testWidgets('节点页：一个订阅都没有时写「暂无节点，导入订阅后显示在这里」，不说「按电源键连接」', (tester) async {
     await pumpProxies(tester, profileId: 0);
 
     expect(find.text('No nodes yet'), findsOneWidget);
     expect(find.text('Nodes appear here after you import a subscription.'), findsOneWidget);
-    expect(addSubscriptionButton(), findsOneWidget);
+    expect(find.text('Connect to see proxies'), findsNothing);
   });
 
-  testWidgets('节点页：已有订阅但没有分组时只显示说明，不给「添加订阅」按钮', (tester) async {
+  testWidgets('节点页：有订阅、没连接、没有代理组时写明「连接后才能看到节点」，不留白屏', (tester) async {
     await pumpProxies(tester, profileId: 1);
 
-    expect(find.text('No nodes yet'), findsOneWidget);
-    expect(addSubscriptionButton(), findsNothing);
+    expect(find.byKey(const ValueKey('proxies-offline')), findsOneWidget);
+    expect(find.text('Connect to see proxies'), findsOneWidget);
   });
 
-  testWidgets('订阅页：没有订阅时显示说明和「添加订阅」按钮', (tester) async {
+  testWidgets('节点页：连上了但配置里没有代理组时写「暂无节点」，不留白屏，也不再说「连接后才能看到」', (tester) async {
+    await pumpProxies(tester, profileId: 1, connected: true);
+
+    expect(find.text('No nodes yet'), findsOneWidget);
+    expect(find.text('Connect to see proxies'), findsNothing);
+  });
+
+  testWidgets('订阅页：没有订阅时有一块「还没有订阅」，点它去添加', (tester) async {
     await pumpEmptySubs(tester);
 
-    expect(find.text('No Subscriptions'), findsOneWidget);
-    expect(addSubscriptionButton(), findsOneWidget);
+    expect(find.text('No subscriptions yet'), findsOneWidget);
+    expect(find.text('Add one to connect'), findsOneWidget);
+    expect(find.byKey(const ValueKey('empty-tile')), findsOneWidget);
   });
 }
 

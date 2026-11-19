@@ -79,6 +79,37 @@ class SettingsStorage {
     }
   }
 
+  /// 上次连接时用的节点、代理组、出站模式。未连接时主页用它们写「连接后使用」。
+  ///
+  /// 记的是哪个订阅下的：换了订阅或删了订阅以后，旧订阅的节点不能再拿出来写。
+  ///
+  /// 节点可以没有：这个订阅只用过直连时，记着的只有模式。
+  ({String? node, String? group, String? mode})? lastUsedFor(int profileId) {
+    if (storage.getInt(_Keys.lastProfile) != profileId) return null;
+    final node = storage.getString(_Keys.lastNode);
+    final mode = storage.getString(_Keys.lastMode);
+    if (node == null && mode == null) return null;
+    return (node: node, group: storage.getString(_Keys.lastGroup), mode: mode);
+  }
+
+  void rememberLast({required int profileId, required String node, String? group, String? mode}) {
+    storage.setInt(_Keys.lastProfile, profileId);
+    storage.setString(_Keys.lastNode, node);
+    group == null ? storage.removeValue(_Keys.lastGroup) : storage.setString(_Keys.lastGroup, group);
+    mode == null ? storage.removeValue(_Keys.lastMode) : storage.setString(_Keys.lastMode, mode);
+  }
+
+  /// 只换出站模式（节点和代理组留着）。直连模式下没有当前节点，用它记「最后用的是直连」。
+  /// 记着的是别的订阅（或者什么都没记）时：换成这个订阅，只有模式，不带着别人的节点。
+  void rememberLastMode({required int profileId, required String mode}) {
+    if (storage.getInt(_Keys.lastProfile) != profileId) {
+      storage.setInt(_Keys.lastProfile, profileId);
+      storage.removeValue(_Keys.lastNode);
+      storage.removeValue(_Keys.lastGroup);
+    }
+    storage.setString(_Keys.lastMode, mode);
+  }
+
   int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode);
   set proxiesViewMode(int viewMode) {
     assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: grid, 1: list
@@ -108,6 +139,15 @@ class SettingsStorage {
   /// 退出 App 默认会一并停止;开启后退出时保留后台运行。
   bool get keepProxyOnExit => storage.getBool(_Keys.keepProxyOnExit);
   set keepProxyOnExit(bool value) => storage.setBool(_Keys.keepProxyOnExit, value);
+
+  /// 有没有成功连上过。没连上过时主页底板上常驻一句「按右下角的电源键连接」；
+  /// 连上过一次就不再常驻（见 `PowerHintHost`）。
+  bool get everConnected => storage.getBool(_Keys.everConnected);
+  set everConnected(bool value) => storage.setBool(_Keys.everConnected, value);
+
+  /// 主页的出口 IP 是否遮蔽（截图分享时不露出地址）。默认显示。
+  bool get hideExitIp => storage.getBool(_Keys.hideExitIp);
+  set hideExitIp(bool value) => storage.setBool(_Keys.hideExitIp, value);
 
   /// 启动时是否自动检查新版本(默认开启)。
   /// 仅在发现新版本时弹窗提醒,检查失败完全静默。
@@ -146,7 +186,13 @@ class _Keys {
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
+  static const String hideExitIp = 'hide_exit_ip';
+  static const String everConnected = 'ever_connected';
   static const String keepProxyOnExit = 'keep_proxy_on_exit';
   static const String lastRunVersion = 'last_run_version';
+  static const String lastProfile = 'last_profile';
+  static const String lastNode = 'last_node';
+  static const String lastGroup = 'last_group';
+  static const String lastMode = 'last_mode';
   // static const String appVersion = 'app_version';
 }
