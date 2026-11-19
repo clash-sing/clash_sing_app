@@ -301,5 +301,7 @@
   "splitTunnelingOffDesc": "所有應用程式都透過代理存取網路",
   "@splitTunnelingOffDesc": {},
   "noLogs": "尚無日誌",
-  "@noLogs": {}
+  "@noLogs": {},
+  "startProxyFirst": "請先啟動代理服務",
+  "unsupportedSubscriptionFile": "只能選 json、yaml、yml、txt 檔案"
 }

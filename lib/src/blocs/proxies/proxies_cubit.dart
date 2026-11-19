@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'dart:async';
 
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
@@ -62,7 +63,10 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     final allGroupItems = _buildGroupItems(singBox);
 
     final allGroups = <ClientGroup>[];
+    // 配置里每个分组的成员（含直连）：用来核对内核报的选中项是不是这一组的
+    final members = <String, Set<String>>{};
     for (final outboundGroup in singBox.groups) {
+      members[outboundGroup.tag] = {...?outboundGroup.groupOutbounds};
       // outbounds 字段只存在于 selector/urltest 判别子类上，经扩展统一收窄访问
       final itmes = outboundGroup.groupOutbounds
           // 成员里的直连出站不在 allGroupItems 里（_buildGroupItems 不收直连），
@@ -81,23 +85,52 @@ class ProxiesCubit extends Cubit<ProxiesState> {
       allGroups.add(group);
     }
 
-    for (final group in _groupCubit.state.groups) {
-      final targetGroup = allGroups.firstWhereOrNull((g) => g.tag == group.tag);
-      if (targetGroup != null) {
-        targetGroup.type = group.type;
-        targetGroup.selectable = group.selectable;
-        targetGroup.isExpand = group.isExpand;
-        targetGroup.selected = group.selected;
-        for (final item in group.items ?? []) {
-          final targetItem = allGroupItems.firstWhereOrNull(
-            (i) => i.tag == item.tag,
-          );
-          if (targetItem != null) {
-            targetItem.urlTestTime = item.urlTestTime;
-            targetItem.urlTestDelay = item.urlTestDelay;
-          }
+    // 内核报的分组状态（选中项、延迟）盖到配置里的分组上。
+    // 要用内核报的全部分组，不能只用 GroupCubit 的：GroupCubit 只给「默认组 → 它选中的
+    // 嵌套组 …」这一条链路，节点页显示的是全部分组。只盖链路上的话，别的分组的选中项
+    // 永远是空的——看不到当前用的是哪个节点，点了也没有任何变化。
+    //
+    // 内核报的可能还是上一个订阅的分组（换订阅时先发布新 id，再合并配置、重载内核），而分组
+    // 常常同名。所以每一组先核对：它的选中项和成员都得是当前配置里这一组的成员，对不上就
+    // 整组当作过期的，不认（两个来源都核对）。核对看的是内容：内容恰好对得上的过期数据
+    // 分不出来，会显示到内核重载完、推来新状态为止。
+    bool matchesConfig(ClientGroup group) {
+      final own = members[group.tag];
+      if (own == null) return false;
+      if (group.selected.isNotEmpty && !own.contains(group.selected)) return false;
+      return (group.items ?? const <ClientGroupItem>[]).every((item) => own.contains(item.tag));
+    }
+
+    void applyDelays(ClientGroup group) {
+      for (final item in group.items ?? []) {
+        final targetItem = allGroupItems.firstWhereOrNull(
+          (i) => i.tag == item.tag,
+        );
+        if (targetItem != null) {
+          targetItem.urlTestTime = item.urlTestTime;
+          targetItem.urlTestDelay = item.urlTestDelay;
         }
       }
+    }
+
+    final live = _vpnBloc.state.proxyState is ProxyStarted
+        ? (_vpnBloc.state.groups ?? const <ClientGroup>[])
+        : const <ClientGroup>[];
+    // 类型和能不能选一律以当前配置为准，两个来源都不从内核取：配置才是这个订阅的定义，
+    // 内核报的可能是上一个订阅的。从内核取的只有选中项、延迟，和选中链路上的展开状态。
+    for (final group in live) {
+      final targetGroup = allGroups.firstWhereOrNull((g) => g.tag == group.tag);
+      if (targetGroup == null || !matchesConfig(group)) continue;
+      targetGroup.selected = group.selected;
+      applyDelays(group);
+    }
+    // 当前选中链路上的分组放在后面，以它为准
+    for (final group in _groupCubit.state.groups) {
+      final targetGroup = allGroups.firstWhereOrNull((g) => g.tag == group.tag);
+      if (targetGroup == null || !matchesConfig(group)) continue;
+      targetGroup.isExpand = group.isExpand;
+      targetGroup.selected = group.selected;
+      applyDelays(group);
     }
 
     _emitIfChanged(
@@ -136,7 +169,7 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     if (_vpnBloc.state.proxyState is ProxyStarted) {
       _vpnBloc.add(VpnOutboundChanged(group: groupTag, outbound: outboundTag));
     } else {
-      SnackBarUtil.show('请先启动代理服务');
+      _hintStartFirst();
     }
   }
 
@@ -147,8 +180,16 @@ class ProxiesCubit extends Cubit<ProxiesState> {
         _groupCubit.testGroup(groupTag: tag);
       }
     } else {
-      SnackBarUtil.show('请先启动代理服务');
+      _hintStartFirst();
     }
+  }
+
+  /// 没连接时点了节点或测速。手机节点页在调用前已经把人引到电源键上，走不到这里；
+  /// TV 和桌面会走到。这里没有 BuildContext，借提示条所在的那一层取翻译，取不到就不弹。
+  void _hintStartFirst() {
+    final context = SnackBarUtil.messengerContext;
+    if (context == null) return;
+    SnackBarUtil.show(S.of(context).startProxyFirst);
   }
 
   void _emitIfChanged(ProxiesState next) {

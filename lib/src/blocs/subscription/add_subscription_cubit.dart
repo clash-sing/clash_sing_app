@@ -16,6 +16,17 @@ import 'dart:convert';
 
 part 'add_subscription_state.dart';
 
+/// 文件名的扩展名是不是本地订阅支持的（json、yaml、yml、txt）。
+///
+/// Android 上选文件时不能把扩展名交给系统去过滤：系统把 .yaml 登记成
+/// `application/octet-stream`，按扩展名换出来的类型对不上，文件在选择器里是灰的、点不了
+/// （在 Android 17 真机上见到）。所以 Android 上不过滤，选完用这个函数判断。
+bool isLocalSubscriptionFileName(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot == name.length - 1) return false;
+  return FlutterSingBoxConstants.localSubscriptionFileExtensions.contains(name.substring(dot + 1).toLowerCase());
+}
+
 /// 添加/编辑订阅中枢：表单数据态 + 校验 + 保存。
 /// `GlobalKey<FormState>` 由页面持有，页面完成 validate/save 后再调用保存方法。
 class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
