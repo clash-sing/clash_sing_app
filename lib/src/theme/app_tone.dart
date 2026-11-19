@@ -212,7 +212,7 @@ class AppTone extends ThemeExtension<AppTone> {
   }
 }
 
-/// 动效用的曲线和时长（规格见 `.impeccable/prototype/`）。
+/// 动效用的曲线和时长。
 abstract final class Motion {
   /// 滑动、展开、收起：平稳起步，减速到位，不回弹。来回用同一条。
   static const Curve slide = Cubic(0.2, 0, 0, 1);

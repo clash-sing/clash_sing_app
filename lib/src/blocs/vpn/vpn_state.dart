@@ -17,6 +17,10 @@ final class VpnState extends Equatable {
   /// 抛错。别的命令报错只走一次性的 [error]，不算连接失败。
   final VpnErrorKind? failure;
 
+  /// 这一次的 [error] 是不是连接失败本身（和 [error] 一样是一次性的）。提示条靠它决定
+  /// 写不写「连接失败：」：[failure] 会一直留着，之后别的命令出错不该带这个前缀。
+  final bool errorIsFailure;
+
   const VpnState({
     this.proxyState = const ProxyStopped(),
     this.clashMode,
@@ -24,6 +28,7 @@ final class VpnState extends Equatable {
     this.clientStatus,
     this.error,
     this.failure,
+    this.errorIsFailure = false,
   });
 
   /// error 参与 props：bloc 会丢弃与当前状态相等的新状态
@@ -39,6 +44,7 @@ final class VpnState extends Equatable {
     clientStatus,
     error,
     failure,
+    errorIsFailure,
   ];
 
   /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
@@ -52,6 +58,7 @@ final class VpnState extends Equatable {
     Object? clientStatus = _unset,
     Object? error,
     Object? failure = _unset,
+    bool errorIsFailure = false,
   }) {
     final nextProxyState = proxyState ?? this.proxyState;
     if (nextProxyState is ProxyStopped) {
@@ -79,6 +86,7 @@ final class VpnState extends Equatable {
               ? this.failure
               : failure as VpnErrorKind?,
       },
+      errorIsFailure: error != null && errorIsFailure,
     );
   }
 }

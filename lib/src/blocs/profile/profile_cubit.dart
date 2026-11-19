@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -41,6 +42,8 @@ class ProfileCubit extends Cubit<ProfileState> {
     await MergeSingboxConfig.merge();
     if (_vpnBloc.state.proxyState is ProxyStarted) {
       _vpnBloc.add(const VpnReloadRequested());
+      // 刚合并的配置里带着最新的附加规则，内核这就重载：规则页的「待生效」可以撤了
+      RuleApplier.of(this, _vpnBloc).reloadedElsewhere();
     }
   }
 

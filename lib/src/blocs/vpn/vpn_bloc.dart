@@ -126,6 +126,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
               proxyState: status,
               error: status.errMessage,
               failure: VpnErrorText.kindOf(status.errMessage!),
+              errorIsFailure: true,
             ),
       );
     } else {
@@ -156,6 +157,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
         state.copyWith(
           error: event.error,
           failure: VpnErrorText.kindOf('${event.error}'),
+          errorIsFailure: true,
         ),
       );
     } else {

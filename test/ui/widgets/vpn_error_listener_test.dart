@@ -96,6 +96,48 @@ void main() {
     expect(find.textContaining('stopVpn failed'), findsOneWidget);
   });
 
+  testWidgets('连接失败过以后停着，又来一条别的命令的错（这里是断开失败）：只写原因，不带「连接失败」', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+
+    fake.proxyStateController.add(const ProxyStarted());
+    await tester.runAsync(() => pumpEventQueue());
+    fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(bloc.state.failure, isNotNull, reason: '前提：记着一次连接失败');
+
+    fake.throwOnStop = true;
+    bloc.add(const VpnStopRequested());
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(bloc.state.failure, isNotNull, reason: '失败记录还留着（页头靠它）');
+    expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    expect(find.textContaining('连接失败：Bad state'), findsNothing);
+    expect(find.textContaining('连接失败：stopVpn'), findsNothing);
+  });
+
+  testWidgets('连着两次启动都失败：第二次照样写「连接失败：」', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+    fake.throwOnStart = true;
+    for (var i = 0; i < 2; i++) {
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('连接失败：'), findsOneWidget, reason: '第 ${i + 1} 次');
+      scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+      await tester.pump();
+      // error 是一次性的：中间来一次别的状态更新把它清掉
+      bloc.add(const VpnFailureCleared());
+      await tester.runAsync(() => pumpEventQueue());
+    }
+  });
+
   testWidgets('规则集下载失败弹出本地化提示（state 保留原文）', (tester) async {
     await initBloc(tester);
     await pumpListener(tester);
