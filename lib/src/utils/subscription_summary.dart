@@ -57,7 +57,6 @@ SubscriptionSummary? summarizeSubscription({
   DateTime? now,
 }) {
   final hasTotal = totalBytes != null && totalBytes > 0;
-  if (!hasTotal && usedBytes == null && expireAt == null) return null;
   if (!hasTotal && expireAt == null && (usedBytes ?? 0) == 0) return null;
 
   var traffic = TrafficKind.unlimited;

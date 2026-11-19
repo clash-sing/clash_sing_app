@@ -210,8 +210,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           onPopInvokedWithResult: (didPop, result) {
             // 扫码层开着时，返回是关扫码层（它自己管）
             if (didPop || showScanner) return;
-            // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页
-            if (_saving || state.isLoading) return;
+            // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
+            // 但要说一句：网慢时要等一会儿，按了返回没有任何反应会以为卡住了
+            if (_saving || state.isLoading) {
+              SnackBarUtil.show(S.of(context).a11ySaving);
+              return;
+            }
             _confirmLeave();
           },
           child: _buildForm(state, cubit),

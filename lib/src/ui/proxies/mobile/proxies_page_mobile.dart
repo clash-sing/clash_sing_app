@@ -21,7 +21,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -485,18 +484,38 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 递归解析选中链：若该节点本身是分组，则继续向下取分组中选中的节点。
   /// 返回 (tag 链, 最终节点)，链末位为实际节点的 tag，前面是途经的嵌套分组 tag
+  /// 按名字查代理组、查节点的表。按列表对象缓存：每一块都要查，一组几千个节点时
+  /// 不为每一块把全部节点扫一遍。同名的取第一个（和原来按顺序找的结果一样）。
+  static final _groupTable = Expando<Map<String, ClientGroup>>();
+  static final _itemTable = Expando<Map<String, ClientGroupItem>>();
+
+  Map<String, ClientGroup> _groupsByTag(ProxiesState state) => _groupTable[state.groups] ??= () {
+    final table = <String, ClientGroup>{};
+    for (final g in state.groups) {
+      table.putIfAbsent(g.tag, () => g);
+    }
+    return table;
+  }();
+
+  Map<String, ClientGroupItem> _itemsByTag(ProxiesState state) => _itemTable[state.groupItems] ??= () {
+    final table = <String, ClientGroupItem>{};
+    for (final i in state.groupItems) {
+      table.putIfAbsent(i.tag, () => i);
+    }
+    return table;
+  }();
+
   (List<String>, ClientGroupItem?) _resolveSelectedItem(
     ProxiesState state,
     String tag,
     Set<String> visited,
   ) {
-    final nestedGroup = state.groups.firstWhereOrNull((g) => g.tag == tag);
+    final nestedGroup = _groupsByTag(state)[tag];
     // 非分组 / 分组未选中 / 出现环（如 A→B→A）：到达链末端
     if (nestedGroup == null ||
         nestedGroup.selected.isEmpty ||
         !visited.add(tag)) {
-      final item = state.groupItems.firstWhereOrNull((item) => item.tag == tag);
-      return ([tag], item);
+      return ([tag], _itemsByTag(state)[tag]);
     }
     final (subTags, subItem) = _resolveSelectedItem(
       state,

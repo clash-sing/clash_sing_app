@@ -58,10 +58,10 @@ class VpnErrorListener extends StatelessWidget {
                   S.of(localizationsContext).vpnPermissionDenied,
                 VpnErrorKind.ruleSetDownload =>
                   S.of(localizationsContext).vpnRuleSetDownloadFailed,
-                // 连接真的失败了（记着失败原因）才写「连接失败：」。已连接时一条命令出错
-                // （切节点、切模式、断开失败），连接还在，只写原因
+                // 这一条错误就是连接失败本身才写「连接失败：」。别的命令出错（切节点、切模式、
+                // 断开失败）只写原因；上一次连接失败的记录还留着时也一样
                 VpnErrorKind.other =>
-                  state.failure != null ? S.of(localizationsContext).connectFailedWith(reason) : reason,
+                  state.errorIsFailure ? S.of(localizationsContext).connectFailedWith(reason) : reason,
               };
         SnackBarUtil.showError(message);
       },

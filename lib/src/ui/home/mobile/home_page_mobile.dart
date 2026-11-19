@@ -1017,7 +1017,11 @@ class _HomePageMobileState extends State<HomePageMobile>
   }
 
   List<GroupOption> _groupOptions(HomeProxiesState state) {
-    final groups = context.read<GroupCubit>().state.groups;
+    // 先按名字建一张表：出站多、代理组也多时，不为每一项把全部代理组扫一遍
+    final selectedOf = <String, String>{};
+    for (final g in context.read<GroupCubit>().state.groups) {
+      selectedOf.putIfAbsent(g.tag, () => g.selected);
+    }
     return [
       for (final item in state.allOutbounds)
         GroupOption(
@@ -1025,10 +1029,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           label: item.groupOutbounds?.isNotEmpty == true
               ? '${item.tag} (${item.groupOutbounds!.length})'
               : item.tag,
-          current: groups
-              .where((g) => g.tag == item.tag)
-              .map((g) => g.selected)
-              .firstOrNull,
+          current: selectedOf[item.tag],
         ),
     ];
   }

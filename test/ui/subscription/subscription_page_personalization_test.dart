@@ -867,6 +867,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('放弃修改？'), findsNothing);
       expect(find.byType(SubscriptionPageMobile), findsOneWidget);
+      // 不是没反应：说一句正在保存
+      expect(find.text('正在保存'), findsOneWidget);
       // 保存失败回来以后：返回照常先问
       await tester.runAsync(() async {
         pending.completeError(const FormatException('x'));

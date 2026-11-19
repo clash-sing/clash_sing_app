@@ -383,6 +383,18 @@ void main() {
     });
   });
 
+  test('内核已经由别处重载过（换订阅、订阅更新、改设置都会合并并重载）：「待生效」撤掉，不再让人多断一次', () {
+    fakeAsync((async) {
+      final applier = make();
+      connect(async);
+      applier.request();
+      async.flushMicrotasks();
+      expect(applier.pending.value, isTrue);
+      applier.reloadedElsewhere();
+      expect(applier.pending.value, isFalse);
+    });
+  });
+
   group('合并失败', () {
     test('不留下「要重载」的标志：下一次普通改动只合并，不会擅自重载内核', () {
       fakeAsync((async) {
