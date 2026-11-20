@@ -467,6 +467,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     return Tile(
       key: key,
       radius: radius,
+      solid: true,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       onTap: onTap,
       // 三块并排时每块很窄：放不下先整行缩小（有下限），还放不下就图标在上、字在下
@@ -787,7 +788,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         key: const ValueKey('allow-insecure'),
         count: 3,
         columns: 3,
-        itemHeight: 48,
+        itemHeight: pointerExtent(48),
         joinTop: true,
         joinBottom: true,
         selected: state.allowInsecure == null ? 0 : (state.allowInsecure! ? 1 : 2),

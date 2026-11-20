@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
@@ -43,7 +44,7 @@ class HomeGroupPicker extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onSelect;
 
-  static const double itemHeight = 52;
+  static double get itemHeight => pointerExtent(52);
 
   /// 最多露出六行整的和半行。那半行是故意留的：告诉人下面还有。
   static const double maxRows = 6.5;

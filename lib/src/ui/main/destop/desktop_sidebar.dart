@@ -1,11 +1,14 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
+import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +27,12 @@ class DesktopSidebar extends StatelessWidget {
     this.onLogs,
     this.logsSelected = false,
     this.status,
+    this.dense,
   });
+
+  /// 按鼠标的尺寸排（导航项矮一些，没选中的平时没有底色）。默认跟着平台：电脑上是，
+  /// 走这个框架的平板不是。
+  final bool? dense;
 
   /// 现在在第几页（主页、节点、订阅、附加规则、设置）。
   final int index;
@@ -66,6 +74,7 @@ class DesktopSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dense = this.dense ?? isDesktopPlatform;
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final items = [
@@ -133,21 +142,27 @@ class DesktopSidebar extends StatelessWidget {
                   SlideGrid(
                     count: items.length,
                     selected: logsSelected && onLogs != null ? items.length - 1 : index,
-                    itemHeight: _itemHeight,
+                    itemHeight: dense ? PointerDensity.row : _itemHeight,
+                    gap: dense ? PointerDensity.gap : Tiles.gap,
+                    radius: dense ? PointerDensity.radius : null,
+                    flat: dense,
                     labelOf: (i) => items[i].$3,
                     onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
                     itemBuilder: (context, i, selected) => Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 16),
                       child: Row(
                         children: [
-                          Icon(selected ? items[i].$2 : items[i].$1, size: 20),
-                          const SizedBox(width: 12),
+                          Icon(selected ? items[i].$2 : items[i].$1, size: dense ? 18 : 20),
+                          SizedBox(width: dense ? 10 : 12),
                           Expanded(
                             child: Text(
                               items[i].$3,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: AppType.s14, fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontSize: dense ? AppType.s13 : AppType.s14,
+                                fontWeight: dense ? FontWeight.w600 : FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -164,6 +179,31 @@ class DesktopSidebar extends StatelessWidget {
                   child: status,
                 ),
               const SizedBox(height: margin),
+              if (dense) ...[
+                // 鼠标操作的平台：一条细线，下面一行是状态词和开关。不要悬浮的底和大圆键
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 3, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: LayoutBuilder(
+                            builder: (context, box) =>
+                                StatusWord(word: word, failed: phase == ConnectionPhase.failed, maxWidth: box.maxWidth),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
+                    ],
+                  ),
+                ),
+              ] else
               // 状态词和电源键：和手机的悬浮栏同一种底、同一颗键
               DecoratedBox(
                 decoration: ShapeDecoration(

@@ -2227,6 +2227,48 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'搜索（节点页搜节点，日志页搜日志）'**
   String get shortcutSearch;
+
+  /// No description provided for @last60s.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 60 秒'**
+  String get last60s;
+
+  /// No description provided for @modeRuleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按订阅里的规则决定每个连接走哪里'**
+  String get modeRuleHint;
+
+  /// No description provided for @modeGlobalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都走代理'**
+  String get modeGlobalHint;
+
+  /// No description provided for @modeDirectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都不走代理'**
+  String get modeDirectHint;
+
+  /// No description provided for @outboundMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'出站模式'**
+  String get outboundMode;
+
+  /// No description provided for @networkSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'网速'**
+  String get networkSpeed;
+
+  /// No description provided for @allGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部代理组'**
+  String get allGroups;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

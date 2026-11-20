@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
@@ -17,7 +18,11 @@ class SearchBox extends StatefulWidget {
     this.focusNode,
     this.onSubmitted,
     this.onArrowDown,
+    this.dense = false,
   });
+
+  /// 按鼠标的尺寸排：矮一些（[PointerDensity.control]）。
+  final bool dense;
 
   final TextEditingController controller;
   final String hint;
@@ -80,7 +85,8 @@ class _SearchBoxState extends State<SearchBox> {
     final onSubmitted = widget.onSubmitted;
     _focus.onKeyEvent = _onKey;
     // 系统字号调大时跟着长高，不裁字
-    final height = scaledExtent(context, SearchBox.height);
+    final dense = widget.dense;
+    final height = scaledExtent(context, dense ? PointerDensity.control : SearchBox.height);
     return FieldFrame(
       radius: SearchBox._radius,
       child: ValueListenableBuilder<TextEditingValue>(
@@ -91,28 +97,38 @@ class _SearchBoxState extends State<SearchBox> {
           onChanged: onChanged,
           onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: dense ? 13 : 14, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
             fillColor: tone.card,
             hintText: hint,
-            hintStyle: TextStyle(fontSize: 14, color: tone.mut),
+            hintStyle: TextStyle(fontSize: dense ? 13 : 14, color: tone.mut),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            prefixIcon: Icon(CsIcons.search, size: 20, color: tone.mut),
-            prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: height),
+            contentPadding: EdgeInsets.symmetric(vertical: dense ? 7 : 12),
+            prefixIcon: Icon(CsIcons.search, size: dense ? 16 : 20, color: tone.mut),
+            prefixIconConstraints: BoxConstraints(minWidth: dense ? 34 : 44, minHeight: height),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(
-                    icon: Icon(CsIcons.close, size: 18, color: tone.mut),
+                    icon: Icon(CsIcons.close, size: dense ? 14 : 18, color: tone.mut),
+                    padding: dense ? EdgeInsets.zero : null,
+                    constraints: dense ? BoxConstraints.tightFor(width: 30, height: height) : null,
+                    // 不压这一项的话按钮自己再撑回 48 宽
+                    style: dense
+                        ? IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: Size(30, height),
+                            padding: EdgeInsets.zero,
+                          )
+                        : null,
                     tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
                     onPressed: () {
                       controller.clear();
                       onChanged('');
                     },
                   ),
-            suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: height),
+            suffixIconConstraints: BoxConstraints(minWidth: dense ? 34 : 44, minHeight: height),
             // 只用来给底色定圆角，不画线
             border: SearchBox._shape,
             enabledBorder: SearchBox._shape,

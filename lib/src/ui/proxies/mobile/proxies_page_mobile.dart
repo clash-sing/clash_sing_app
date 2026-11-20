@@ -1,4 +1,6 @@
 import 'package:flutter/semantics.dart';
+import 'package:go_router/go_router.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
@@ -54,9 +56,11 @@ bool proxiesGridFits(double textScale, {double columnWidth = kProxiesPhoneColumn
 const double kProxiesPhoneColumn = 164;
 
 /// 宽 [width] 的列表区排几列、每列多宽：手机上两列；宽窗口按宽度多排几列。
-(int, double) proxiesColumnsFor(double width) {
-  final columns = (width / 315).floor().clamp(2, 6);
-  return (columns, (width - 28 - Tiles.gap * (columns - 1)) / columns);
+(int, double) proxiesColumnsFor(double width, {bool dense = false}) {
+  // 鼠标的尺寸下一格只有一行字，列可以窄一些
+  final columns = (width / (dense ? 240 : 315)).floor().clamp(2, 6);
+  final gap = dense ? PointerDensity.gap : Tiles.gap;
+  return (columns, (width - 28 - gap * (columns - 1)) / columns);
 }
 
 /// 节点页「更多操作」面板的内容：视图（单列 / 双列）和排序。点了立即生效。
@@ -105,7 +109,7 @@ class ProxiesViewOptions extends StatelessWidget {
                 key: const ValueKey('proxies-view'),
                 count: 2,
                 columns: 2,
-                itemHeight: 48,
+                itemHeight: pointerExtent(48),
                 selected: grid ? 1 : 0,
                 labelOf: (i) => i == 0 ? l10n.viewList : l10n.viewGrid,
                 onSelect: (i) => onLayout(i == 1),
@@ -117,7 +121,7 @@ class ProxiesViewOptions extends StatelessWidget {
             SlideGrid(
               key: const ValueKey('proxies-sort'),
               count: sortLabels.length,
-              itemHeight: 48,
+              itemHeight: pointerExtent(48),
               selected: sortIndex,
               labelOf: (i) => sortLabels[i],
               onSelect: onSort,
@@ -131,7 +135,15 @@ class ProxiesViewOptions extends StatelessWidget {
 }
 
 class ProxiesPageMobile extends StatefulWidget {
-  const ProxiesPageMobile({super.key});
+  const ProxiesPageMobile({super.key, this.embedded = false, this.group});
+
+  /// 嵌在别的页里（电脑上主页的下半页）：没有页面标题和工具栏；只管 [group] 这一个代理组，
+  /// 上面一行写组名和项数，右边是「测速」和去节点页的入口；下面是单列的节点。
+  /// 别的代理组、搜索、排序、多列都在节点页。
+  final bool embedded;
+
+  /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到就是第一个。
+  final String? group;
 
   @override
   State<ProxiesPageMobile> createState() => _ProxiesPageMobileState();
@@ -150,6 +162,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 桌面上的能力（搜索、工具栏、右键菜单）：跟着平台走，窗口拖窄了也在；
   /// 宽屏的平板走桌面主框架时也有。
   bool get _desktop => isDesktopPlatform || DesktopShellScope.has(context);
+
+  /// 按鼠标的尺寸排（见 [PointerDensity]）：只跟平台走。平板走桌面主框架时仍按手指的尺寸。
+  bool get _dense => isDesktopPlatform;
 
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
@@ -203,17 +218,18 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final modes = ProxiesSortMode.values;
     final sort = SettingsStorage().proxiesSortMode;
     final grid = SettingsStorage().proxiesViewMode == 0;
+    final barSize = _dense ? CapsuleSize.action : CapsuleSize.header;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      padding: EdgeInsets.fromLTRB(14, _dense ? 2 : 6, 14, _dense ? 4 : 6),
       child: LayoutBuilder(
         builder: (context, box) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
-          final showLayout = proxiesGridFits(scale, columnWidth: proxiesColumnsFor(box.maxWidth + 28).$2);
+          final showLayout = proxiesGridFits(scale, columnWidth: proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$2);
           // 窄的时候先让出视图切换，再让出排序；搜索框一直在
           final roomForSort = box.maxWidth >= 380;
           final roomForLayout = showLayout && box.maxWidth >= 480;
           // 手机上是两列，叫「双列」；宽窗口按宽度排三到六列，叫「多列」
-          final gridLabel = proxiesColumnsFor(box.maxWidth + 28).$1 > 2 ? l10n.viewMulti : l10n.viewGrid;
+          final gridLabel = proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$1 > 2 ? l10n.viewMulti : l10n.viewGrid;
           // 排序或视图让出去了：留一颗「…」，进原来的面板，不让它们没有入口
           final overflow = !roomForSort || (showLayout && !roomForLayout);
           return Row(
@@ -228,6 +244,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       controller: _search,
                       focusNode: _searchFocus,
                       hint: l10n.searchProxies,
+                      dense: _dense,
                       onChanged: (v) => setState(() => _query = v),
                       // 回车：选现在列出来的第一个
                       onSubmitted: () {
@@ -246,7 +263,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 Builder(
                   builder: (anchor) => Capsule(
                     key: const ValueKey('proxies-sort-inline'),
-                    size: CapsuleSize.header,
+                    size: barSize,
                     grow: false,
                     padding: const EdgeInsets.only(left: 14, right: 8),
                     color: tone.card,
@@ -264,7 +281,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleLabel('${l10n.sortBy} ${_sortLabel(context, sort)}', size: CapsuleSize.header, color: tone.ink),
+                        CapsuleLabel('${l10n.sortBy} ${_sortLabel(context, sort)}', size: barSize, color: tone.ink),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
@@ -275,13 +292,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 const SizedBox(width: 8),
                 Capsule(
                   key: const ValueKey('proxies-view-inline'),
-                  size: CapsuleSize.header,
+                  size: barSize,
                   grow: false,
                   color: tone.card,
                   // 写的是现在的样子；点一下换成另一种
                   semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
                   onTap: () => setState(() => SettingsStorage().proxiesViewMode = grid ? 1 : 0),
-                  child: CapsuleLabel(grid ? gridLabel : l10n.viewList, size: CapsuleSize.header, color: tone.ink),
+                  child: CapsuleLabel(grid ? gridLabel : l10n.viewList, size: barSize, color: tone.ink),
                 ),
               ],
               if (overflow) ...[
@@ -322,9 +339,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   @override
   void initState() {
     super.initState();
-    proxiesFocusGroup.addListener(_applyFocus);
-    proxiesSearchRequest.addListener(_focusSearch);
-    proxiesTestRequest.addListener(_testFromShortcut);
+    // 嵌入的那一份不接这些：「打开哪个代理组」、F5、Ctrl+F 都是给完整的节点页的。
+    // 两份都接的话，先响应的一份把请求拿走，节点页就收不到了
+    if (!widget.embedded) {
+      proxiesFocusGroup.addListener(_applyFocus);
+      proxiesSearchRequest.addListener(_focusSearch);
+      proxiesTestRequest.addListener(_testFromShortcut);
+    }
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
   }
 
@@ -427,9 +448,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     _syncTabController(state.groups.length);
     final controller = _tabController;
     final l10n = S.of(context);
-    final tone = AppTone.of(context);
     _shownState = state;
     _shownController = controller;
+    // 嵌入时只管指定的那一组：控制器对到它（测速、选节点都按控制器现在指的组）
+    if (widget.embedded && controller != null && widget.group != null) {
+      final want = state.groups.indexWhere((g) => g.tag == widget.group);
+      if (want >= 0 && want != controller.index) controller.index = want;
+    }
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -437,6 +462,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!widget.embedded)
             Padding(
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
               child: PageTitle(
@@ -456,29 +482,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                             onTap: () => _showViewOptions(context),
                           ),
                         ),
-                        _Appear(
-                          child: Capsule(
-                          key: const ValueKey('proxies-test'),
-                          size: CapsuleSize.header,
-                          grow: false,
-                          padding: const EdgeInsets.only(left: 12, right: 15),
-                          // 面板底色、正文色的字：深蓝只留给「选中」，这一页选中的是代理组标签和节点
-                          color: tone.card,
-                          semanticLabel: l10n.testLatency,
-                          // 对当前 Tab 对应的分组测速
-                          onTap: () => _testCurrentGroup(state, controller),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 测速时图标摆一下，延迟数字变淡
-                              SweepIcon(icon: CsIcons.speed, size: 19, color: tone.ink),
-                              const SizedBox(width: 6),
-                              // 上提的比例是真机上量的（这一档自带）：不提时只低约 0.7，按默认比例提会偏高
-                              CapsuleLabel(l10n.speedTestShort, size: CapsuleSize.header, color: tone.ink),
-                            ],
-                          ),
-                        ),
-                        ),
+                        _Appear(child: _testCapsule(state, controller)),
                       ],
               ),
             ),
@@ -514,8 +518,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-              if (_desktop) _buildToolbar(context),
-              _buildGroupTabs(state, controller),
+              if (_desktop && !widget.embedded) _buildToolbar(context),
+              if (widget.embedded)
+                _buildEmbeddedHeader(state, controller)
+              else
+                _buildGroupTabs(state, controller),
               Expanded(
                 // 换代理组时这一组的列表 200ms 淡入（和网页稿一致，不做左右滑动翻页）
                 child: AnimatedSwitcher(
@@ -542,6 +549,79 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 嵌入时列表上面的一行：这一组的名字和项数，右边「测速」和去节点页看全部代理组的入口。
+  Widget _buildEmbeddedHeader(ProxiesState state, TabController controller) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    final shown = state.groups[controller.index.clamp(0, state.groups.length - 1)];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.proxyGroupNamed(shown.tag, shown.items?.length ?? 0),
+              key: const ValueKey('proxies-embedded-group'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _testCapsule(state, controller),
+          const SizedBox(width: 6),
+          Capsule(
+            key: const ValueKey('proxies-all-groups'),
+            size: CapsuleSize.header,
+            grow: false,
+            padding: const EdgeInsets.only(left: 14, right: 8),
+            color: tone.card,
+            semanticLabel: l10n.allGroups,
+            onTap: () {
+              // 节点页打开的就是这一组
+              proxiesFocusGroup.value = shown.tag;
+              context.go(AppRouter.proxies);
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CapsuleLabel(l10n.allGroups, size: CapsuleSize.header, color: tone.ink),
+                Icon(CsIcons.chevronRight, size: 18, color: tone.mut),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 「测速」：给现在这一组测速。
+  Widget _testCapsule(ProxiesState state, TabController controller) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    return Capsule(
+      key: const ValueKey('proxies-test'),
+      size: CapsuleSize.header,
+      grow: false,
+      padding: const EdgeInsets.only(left: 12, right: 15),
+      // 面板底色、正文色的字：深蓝只留给「选中」，这一页选中的是代理组标签和节点
+      color: tone.card,
+      semanticLabel: l10n.testLatency,
+      // 对当前 Tab 对应的分组测速
+      onTap: () => _testCurrentGroup(state, controller),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 测速时图标摆一下，延迟数字变淡
+          SweepIcon(icon: CsIcons.speed, size: 19, color: tone.ink),
+          const SizedBox(width: 6),
+          // 上提的比例是真机上量的（这一档自带）：不提时只低约 0.7，按默认比例提会偏高
+          CapsuleLabel(l10n.speedTestShort, size: CapsuleSize.header, color: tone.ink),
+        ],
       ),
     );
   }
@@ -588,7 +668,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   Widget _buildGroupTabs(ProxiesState state, TabController controller) {
     return SizedBox(
       // 系统字号调大时跟着长高，不裁字
-      height: scaledExtent(context, 48),
+      height: scaledExtent(context, _dense ? PointerDensity.row : 48),
       child: EdgeFade(
         // 还能往哪一头滚，哪一头渐隐：最边上的一项不被一刀切掉
         child: SingleChildScrollView(
@@ -599,10 +679,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           count: state.groups.length,
           selected: controller.index.clamp(0, state.groups.length - 1),
           gap: 2,
+          minTouchHeight: _dense ? PointerDensity.control : 48,
           onSelect: controller.animateTo,
           labelOf: (i) => state.groups[i].tag,
           itemBuilder: (context, i, selected) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            padding: EdgeInsets.symmetric(horizontal: _dense ? 11 : 13, vertical: _dense ? 5 : 9),
             child: CjkLift(
               text: state.groups[i].tag,
               fontSize: AppType.s13,
@@ -746,20 +827,21 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         key: PageStorageKey('proxies-${group.tag}'),
         padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
         itemCount: sortedItems.length,
-        separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+        separatorBuilder: (context, index) => SizedBox(height: _dense ? PointerDensity.gap : Tiles.gap),
         itemBuilder: (context, index) => _buildItem(
           group,
           sortedItems[index],
-          tileRadius(index: index, count: sortedItems.length),
+          _dense ? PointerDensity.radius : tileRadius(index: index, count: sortedItems.length),
         ),
       );
     }
 
-    if (SettingsStorage().proxiesViewMode == 0) {
+    // 嵌入时一律单列
+    if (SettingsStorage().proxiesViewMode == 0 && !widget.embedded) {
       return LayoutBuilder(
         builder: (context, constraints) {
           // 手机上两列；宽窗口（桌面）按宽度多排几列
-          final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth);
+          final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
           if (!proxiesGridFits(scale, columnWidth: columnWidth)) return list();
           return GridView.builder(
@@ -768,19 +850,21 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               // 行高固定，不随宽度比例变：大字号下文字不会被裁
-              mainAxisExtent: 48 * scale.clamp(1.0, 1.6),
-              crossAxisSpacing: Tiles.gap,
-              mainAxisSpacing: Tiles.gap,
+              mainAxisExtent: (_dense ? PointerDensity.cell : 48) * scale.clamp(1.0, 1.6),
+              crossAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
+              mainAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
             ),
             itemCount: sortedItems.length,
             itemBuilder: (context, index) => _buildItem(
               group,
               sortedItems[index],
-              tileRadius(
-                index: index,
-                count: sortedItems.length,
-                columns: columns,
-              ),
+              _dense
+                  ? PointerDensity.radius
+                  : tileRadius(
+                      index: index,
+                      count: sortedItems.length,
+                      columns: columns,
+                    ),
               compact: true,
             ),
           );
@@ -819,6 +903,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       // 状态跟着节点走，不跟着位置走：按延迟重新排序后不会在新旧两个位置各铺一次
       key: ValueKey('${group.tag}/${item.tag}'),
       selected: group.selected == item.tag,
+      // 鼠标的尺寸下没选中的行没有底色：取消选中时直接换
+      instantOff: _dense,
       builder: (context, selected) {
         // 「落到哪个节点」只写在真正选中的那一块上：深蓝滑过别的块时，那一块只是换颜色
         final chosen = selected && group.selected == item.tag;
@@ -843,6 +929,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         selected: selected,
         via: chosen && chain.length >= 2 ? chain.last : null,
         compact: compact,
+        dense: _dense,
+        type: item.type,
         showSuffix: compact && _sharedPrimaries(group).contains(splitNodeName(item.tag).primary),
         radius: radius,
         onTap: () => _pick(group, item),

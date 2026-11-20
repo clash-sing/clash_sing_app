@@ -1184,4 +1184,26 @@ class SEn extends S {
 
   @override
   String get shortcutSearch => 'Search (proxies, or logs on the log page)';
+
+  @override
+  String get last60s => 'Last 60 seconds';
+
+  @override
+  String get modeRuleHint =>
+      'Each connection follows the rules in your subscription';
+
+  @override
+  String get modeGlobalHint => 'All connections go through the proxy';
+
+  @override
+  String get modeDirectHint => 'No connection goes through the proxy';
+
+  @override
+  String get outboundMode => 'Outbound mode';
+
+  @override
+  String get networkSpeed => 'Speed';
+
+  @override
+  String get allGroups => 'All groups';
 }

@@ -180,6 +180,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       controller: _search,
                       focusNode: _searchFocus,
                       hint: l10n.searchLogs,
+                      dense: isDesktopPlatform,
                       onChanged: (v) => setState(() => _query = v),
                     ),
                   ),
@@ -325,7 +326,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         // 日志是读数：一条一段，中间一条细线，没有底色
         separatorBuilder: (BuildContext context, int index) =>
-            Divider(height: 13, thickness: 1, color: AppTone.of(context).track),
+            // 鼠标操作的平台上行距收紧：一屏多看几行
+            Divider(height: isDesktopPlatform ? 9 : 13, thickness: 1, color: AppTone.of(context).track),
         itemCount: logs.length,
         itemBuilder: (BuildContext context, int index) {
           final singBoxLog = logs[index];
