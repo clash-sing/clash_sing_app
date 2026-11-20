@@ -142,7 +142,7 @@ class ProxiesPageMobile extends StatefulWidget {
   /// 别的代理组、搜索、排序、多列都在节点页。
   final bool embedded;
 
-  /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到就是第一个。
+  /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到时不动（停在控制器现在指的那一组）。
   final String? group;
 
   @override

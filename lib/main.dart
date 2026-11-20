@@ -153,11 +153,13 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
-  const options = WindowOptions(
-    size: Size(856, 700),
-    minimumSize: Size(400, 600),
+  final options = WindowOptions(
+    size: const Size(856, 700),
+    minimumSize: const Size(400, 600),
     title: 'Clash Sing',
-    titleBarStyle: TitleBarStyle.normal,
+    // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
+    // （侧栏给它们让出地方，那一条兼做拖动区）。别的平台暂时还是系统标题栏
+    titleBarStyle: io.Platform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
     await windowManager.show();

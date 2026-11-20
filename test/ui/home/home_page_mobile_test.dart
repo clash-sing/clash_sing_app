@@ -18,6 +18,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter/services.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -47,7 +48,7 @@ class _FakeVpnBloc extends VpnBloc {
 }
 
 class _FakeProfileCubit extends ProfileCubit {
-  _FakeProfileCubit(VpnBloc vpn) : super(vpnBloc: vpn, initialProfileId: 1);
+  _FakeProfileCubit(VpnBloc vpn, {int profileId = 1}) : super(vpnBloc: vpn, initialProfileId: profileId);
 }
 
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
@@ -105,8 +106,13 @@ class _Rig {
 
   /// 放在桌面主框架里（品牌、状态词、电源键都在侧栏）。
   bool desktop = false;
-  _Rig({Future<IpModel?> Function()? ipLoader, SubscriptionItemEntry? entry, String groupTag = 'proxy'}) {
-    profile = _FakeProfileCubit(vpn);
+  _Rig({
+    Future<IpModel?> Function()? ipLoader,
+    SubscriptionItemEntry? entry,
+    String groupTag = 'proxy',
+    int profileId = 1,
+  }) {
+    profile = _FakeProfileCubit(vpn, profileId: profileId);
     subscription = _FakeSubscriptionItemCubit(
       SubscriptionItemsState(
         items: {1: entry ?? SubscriptionItemEntry(singBox: _fixture(groupTag), syncStatus: SyncStatus.success)},
@@ -269,7 +275,7 @@ void main() {
     expect(tester.getRect(find.byKey(const ValueKey('home-subscription'))).left, 14);
   });
 
-  group('鼠标操作的平台上的主页：左边状态，右边节点', () {
+  group('鼠标操作的平台上的主页：三层', () {
     const status = ValueKey('home-status');
     const nodes = ValueKey('home-nodes');
 
@@ -357,7 +363,29 @@ void main() {
       }
     });
 
-    testWidgets('平板（触控）走同一个框架：还是原来的一列，没有右边的节点栏', (tester) async {
+    testWidgets('没有订阅：只有「还没有订阅」和下面的说明，中间不留一排空的格子', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(700, 700);
+        addTearDown(tester.view.reset);
+        final rig = _Rig(profileId: 0)
+          ..desktop = true
+          ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+        addTearDown(rig.dispose);
+        await tester.pumpWidget(rig.page());
+        await tester.pumpAndSettle();
+        expect(find.byType(NoSubscriptionTile), findsOneWidget);
+        expect(find.byKey(status), findsNothing);
+        // 「还没有订阅」下面紧接着就是节点那一层（中间只有一条线）
+        final gap = tester.getRect(find.byKey(nodes)).top - tester.getRect(find.byType(NoSubscriptionTile)).bottom;
+        expect(gap, lessThan(40));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('平板（触控）走同一个框架：还是原来的一列，没有下半页的节点列表', (tester) async {
       await open(tester, 800);
       expect(find.byKey(nodes), findsNothing);
       expect(find.byKey(const ValueKey('nodes-stub')), findsNothing);

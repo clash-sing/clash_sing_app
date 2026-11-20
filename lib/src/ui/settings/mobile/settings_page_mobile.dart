@@ -67,6 +67,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
   }
 
   final _listKey = GlobalKey();
+  final _detailKey = GlobalKey();
 
   String _getThemeString(ThemeMode themeMode) {
     switch (themeMode) {
@@ -385,8 +386,21 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
           ],
         );
           // 窗口拖过两栏的界线时，列表（滚动位置）和右栏（正在输的字）还是原来那一份
+          final keptDetail = KeyedSubtree(
+            key: _detailKey,
+            child: widget.detailPane ?? const GlobalSettingsPageMobile(embedded: true),
+          );
           final keptList = KeyedSubtree(key: _listKey, child: list);
-          if (!two) return keptList;
+          // 单栏时右栏不显示，但留在树里（不占地方、不接点击）：拖回两栏时输到一半的字还在
+          if (!two) {
+            return Stack(
+              children: [
+                if (isDesktopPlatform && DesktopShellScope.has(context))
+                  Offstage(child: keptDetail),
+                keptList,
+              ],
+            );
+          }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -401,7 +415,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                   alignment: AlignmentDirectional.topStart,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
-                    child: widget.detailPane ?? const GlobalSettingsPageMobile(embedded: true),
+                    child: keptDetail,
                   ),
                 ),
               ),

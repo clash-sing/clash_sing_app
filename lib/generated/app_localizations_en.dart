@@ -1189,8 +1189,7 @@ class SEn extends S {
   String get last60s => 'Last 60 seconds';
 
   @override
-  String get modeRuleHint =>
-      'Each connection follows the rules in your subscription';
+  String get modeRuleHint => 'Each connection follows the routing rules';
 
   @override
   String get modeGlobalHint => 'All connections go through the proxy';

@@ -19,6 +19,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// 鼠标操作的平台（Windows、macOS、Linux）上的尺寸和底色：行高按鼠标定，没选中的项平时
 /// 不画底色，鼠标移上去才有。触控的平台（手机、平板）不变：可点的高度不小于 48，每一项有底色。
@@ -189,7 +190,7 @@ void main() {
     });
   });
 
-  group('审查后补的', () {
+  group('小的高度、原地取消选中、平时没有底色', () {
     Future<void> onWindows(Future<void> Function() body) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -276,7 +277,7 @@ void main() {
     });
   });
 
-  group('第二轮审查后补的', () {
+  group('键盘焦点和原地取消选中', () {
     testWidgets('电脑上能点的块在「选中色」和「面板色」之间换：键盘焦点留在这一块上', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -390,5 +391,124 @@ void main() {
       expect(find.byType(PowerButton), findsOneWidget);
       expect(find.byType(ConnectSwitch), findsNothing);
     });
+  });
+
+  group('窗口没有独立标题栏时的侧栏', () {
+    Widget bar({required bool inset}) => Row(
+      children: [
+        DesktopSidebar(
+          index: 0,
+          onDestination: (_) {},
+          phase: ConnectionPhase.idle,
+          hasSubscription: true,
+          onPower: () {},
+          dense: true,
+          titleBarInset: inset,
+        ),
+        const Expanded(child: SizedBox()),
+      ],
+    );
+
+    testWidgets('最上面一条给窗口的三个按钮让位：不写应用名，这一条能拖动窗口；导航项在它下面', (tester) async {
+      await pump(tester, bar(inset: true));
+      expect(find.text('Clash Sing'), findsNothing);
+      final strip = find.byType(DragToMoveArea);
+      expect(strip, findsOneWidget);
+      expect(tester.getRect(strip).height, greaterThanOrEqualTo(28));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('slide-grid-item-0'))).top,
+        greaterThanOrEqualTo(tester.getRect(strip).bottom),
+      );
+    });
+
+    testWidgets('有系统标题栏时：侧栏顶上写应用名，没有拖动条', (tester) async {
+      await pump(tester, bar(inset: false));
+      expect(find.text('Clash Sing'), findsOneWidget);
+      expect(find.byType(DragToMoveArea), findsNothing);
+    });
+  });
+
+  group('连接开关的各种状态', () {
+    testWidgets('正在连接：点了没有反应，读屏说它现在不可用', (tester) async {
+      var taps = 0;
+      // 滑块上那一圈一直在转：不能等它停，直接建好看一帧
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Center(child: ConnectSwitch(phase: ConnectionPhase.connecting, onTap: () => taps++)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(ConnectSwitch));
+      expect(taps, 0);
+      expect(tester.getSemantics(find.byType(ConnectSwitch)).flagsCollection.isEnabled, Tristate.isFalse);
+    });
+
+    testWidgets('没有订阅：读屏名称是「添加订阅」，不是「连接」；仍然能点', (tester) async {
+      var taps = 0;
+      await pump(
+        tester,
+        Center(child: ConnectSwitch(phase: ConnectionPhase.idle, enabled: false, onTap: () => taps++)),
+      );
+      expect(tester.getSemantics(find.byType(ConnectSwitch)).label, '添加订阅');
+      await tester.tap(find.byType(ConnectSwitch));
+      expect(taps, 1);
+    });
+
+    testWidgets('键盘聚焦时有看得见的焦点框；回车触发', (tester) async {
+      var taps = 0;
+      await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () => taps++)));
+      expect(find.byKey(const ValueKey('connect-switch-focus')), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('connect-switch-focus')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(taps, 1);
+    });
+
+    testWidgets('被提示（没连接时点了节点）：开关鼓一下', (tester) async {
+      await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () {})));
+      double scale() => tester
+          .widget<ScaleTransition>(find.descendant(of: find.byType(ConnectSwitch), matching: find.byType(ScaleTransition)))
+          .scale
+          .value;
+      expect(scale(), 1);
+      powerNudge.fire();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(scale(), greaterThan(1));
+      await tester.pumpAndSettle();
+      expect(scale(), 1);
+    });
+  });
+
+  testWidgets('电脑上真正的按钮（标了 solid 的块）平时也有底色', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(
+        tester,
+        Column(
+          children: [
+            Tile(key: const ValueKey('btn'), radius: BorderRadius.zero, solid: true, onTap: () {}, child: const Text('删除')),
+          ],
+        ),
+      );
+      final tone = AppTone.of(tester.element(find.byKey(const ValueKey('btn'))));
+      final fill = tester
+          .widgetList<DecoratedBox>(find.descendant(of: find.byKey(const ValueKey('btn')), matching: find.byType(DecoratedBox)))
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((d) => d.color != null)
+          .color;
+      expect(fill, tone.card);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

@@ -86,10 +86,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
-    // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离
+    // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 鼠标操作的平台上那里是连接开关，位置不同
+    final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);
-    final fromStart = DesktopSidebar.powerCenter.dx + (rtl ? pad.right : pad.left);
-    final origin = Offset(rtl ? fromStart : width - fromStart, DesktopSidebar.powerCenter.dy + pad.bottom);
+    final fromStart = center.dx + (rtl ? pad.right : pad.left);
+    final origin = Offset(rtl ? fromStart : width - fromStart, center.dy + pad.bottom);
 
     void power() {
       if (!hasSubscription) {
@@ -163,7 +165,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页和设置是两栏的（左状态右节点、左设置右全局设置）：也用满宽度
+                          // 鼠标操作的平台上主页（一排格子加整宽的列表）和设置（两栏）也用满宽度
                           maxWidth: _logs ||
                                   index == MainPageDesktop.proxiesBranch ||
                                   (isDesktopPlatform &&
