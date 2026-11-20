@@ -20,23 +20,40 @@ void main() {
   );
   final many = [for (var i = 0; i < 300; i++) GroupOption(tag: 't$i', label: '节点 $i')];
 
-  testWidgets('主页给的裁剪量比能露出的高度还大（展开着的时候字号变小了）：不报错，高度不为负', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        locale: const Locale('zh'),
-        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-        supportedLocales: S.supportedLocales,
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.topCenter,
-            child: HomeGroupPicker(open: true, options: many, selected: 0, onSelect: (_) {}, trim: 2000),
-          ),
-        ),
+  Widget trimmed(double trim, {int selected = 0}) => MaterialApp(
+    theme: lightTheme,
+    locale: const Locale('zh'),
+    localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+    supportedLocales: S.supportedLocales,
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: HomeGroupPicker(open: true, options: many, selected: selected, onSelect: (_) {}, trim: trim),
       ),
-    );
+    ),
+  );
+
+  testWidgets('主页给的裁剪量比能露出的高度还大：不报错，高度是 0，不为负', (tester) async {
+    await tester.pumpWidget(trimmed(2000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('主页让它矮到不足一行：就是那么高，不自己撑回一行（撑回去页面会多滚，把代理组一行顶出屏幕）', (tester) async {
+    // 六行半是 52 × 6.5 + 4 × 6 = 362；裁掉 332 剩 30
+    await tester.pumpWidget(trimmed(332));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(HomeGroupPicker)).height - 4, closeTo(30, 0.5));
+  });
+
+  testWidgets('只露出一行、选中项在列表中段：展开后选中的那一行在看得见的地方', (tester) async {
+    // 裁掉 310 剩 52，正好一行；选中第 11 行
+    await tester.pumpWidget(trimmed(310, selected: 22));
+    await tester.pumpAndSettle();
+    final view = tester.getRect(find.byType(HomeGroupPicker));
+    final item = tester.getRect(find.text('节点 22'));
+    expect(item.top, greaterThanOrEqualTo(view.top - 0.5));
+    expect(item.bottom, lessThanOrEqualTo(view.bottom + 0.5));
   });
 
   testWidgets('300 项时树里只有看得见的几行（加上下各留的两行），不是 300 个', (tester) async {

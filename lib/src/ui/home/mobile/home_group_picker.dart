@@ -129,7 +129,9 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
     final p = _scroll.position;
     if (!p.hasContentDimensions) return;
     final row = widget.selected ~/ 2;
-    final target = row * (_itemHeight + Tiles.gap) - _itemHeight;
+    // 选中的那一行上面留一行（看得出上面还有）；可视区不到两行时少留，选中行要整行在里面
+    final lead = (p.viewportDimension - _itemHeight).clamp(0.0, _itemHeight);
+    final target = row * (_itemHeight + Tiles.gap) - lead;
     _scroll.jumpTo(target.clamp(0.0, p.maxScrollExtent));
   }
 
@@ -167,9 +169,9 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
     final tone = AppTone.of(context);
     _scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     // 主页让它矮多少，是从列表实际露出的高度里减（项不多时列表本来就不到上限）。
-    // 裁剪量是展开那一刻定的：之后字号变小，它可能比列表还高，所以至少留一行
+    // 不自己留下限：主页是按这个高度算页面停在哪里的，这里多撑一点，页面就多滚一点
     final full = HomeGroupPicker.listHeight(widget.options.length, _scale);
-    final maxHeight = math.max(full - widget.trim, math.min(full, _itemHeight));
+    final maxHeight = math.max(full - widget.trim, 0.0);
     // 内容高度、能露出的高度变了（项数变了、字号变了、主页让它矮一点）：滚动位置不一定动，
     // 这一帧排完再按新的尺寸算一次要建哪几行、哪一头渐隐
     WidgetsBinding.instance.addPostFrameCallback((_) {
