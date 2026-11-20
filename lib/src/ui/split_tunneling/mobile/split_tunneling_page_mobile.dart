@@ -169,7 +169,13 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       bottomNavigationBar: MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
           // 搜索时键盘开着：保存按钮跟着键盘上移，不被盖住
-          padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + MediaQuery.viewInsetsOf(context).bottom),
+          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
+          padding: EdgeInsets.fromLTRB(
+            14,
+            6,
+            14,
+            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: PressScale(
             child: FilledButton(
               key: const ValueKey('save-split-tunneling'),

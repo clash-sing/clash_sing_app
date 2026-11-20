@@ -791,7 +791,9 @@ void main() {
       final style = tester.widget<Text>(find.descendant(of: note, matching: find.byType(Text))).style!;
       expect((style.fontSize, style.fontWeight), (12, FontWeight.w700));
       // 靠左，和输入框里的字对齐
-      expect(tester.getTopLeft(find.descendant(of: note, matching: find.byType(Text))).dx, lessThan(60));
+      // 靠左：和输入框的字同一条左边（测试窗口比 600 宽时页面内容居中，所以按输入框量）
+      final fieldLeft = tester.getTopLeft(find.byType(TextField).first).dx;
+      expect(tester.getTopLeft(find.descendant(of: note, matching: find.byType(Text))).dx - fieldLeft, lessThan(40));
 
       // 正在敲「htt…」：不提醒
       await tester.enterText(link, 'htt');

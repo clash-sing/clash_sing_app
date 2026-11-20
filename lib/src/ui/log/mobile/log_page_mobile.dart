@@ -59,7 +59,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final l10n = S.of(context);
     final cubit = context.read<LogCubit>();
     return Scaffold(
-      body: MobileContent(child: SafeArea(
+      body: MobileContent(wide: true, child: SafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -526,7 +526,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       // 保存只有一个入口：底部的整行按钮，拇指够得着
       bottomNavigationBar: MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + MediaQuery.viewInsetsOf(context).bottom),
+          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
+          padding: EdgeInsets.fromLTRB(
+            14,
+            6,
+            14,
+            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: PressScale(
             child: FilledButton(
             key: const ValueKey('save-subscription'),
