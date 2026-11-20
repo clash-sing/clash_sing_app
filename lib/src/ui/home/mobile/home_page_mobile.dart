@@ -551,7 +551,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 228),
-                child: const ClashModeSwitch(itemHeight: PointerDensity.control),
+                child: ClashModeSwitch(itemHeight: PointerDensity.control),
               ),
               if (modeHint != null)
                 Padding(
