@@ -171,6 +171,45 @@ class _PressableState extends State<Pressable> {
   }
 }
 
+/// 里面有东西拿到键盘焦点时，外面画一圈深蓝的框。
+///
+/// 给自己不画焦点框的控件用（设置页的行是 ListTile，它的焦点只是一层很淡的底色，看不出来）。
+/// 只在用键盘的时候画：用鼠标点了以后不留着一圈框。
+class FocusOutline extends StatefulWidget {
+  const FocusOutline({super.key, required this.radius, required this.child});
+
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  State<FocusOutline> createState() => _FocusOutlineState();
+}
+
+class _FocusOutlineState extends State<FocusOutline> {
+  bool _has = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final show = _has && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Focus(
+      // 只看里面有没有焦点，自己不要焦点
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) {
+        if (mounted && _has != v) setState(() => _has = v);
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: widget.radius,
+          border: show ? Border.all(color: AppTone.of(context).sel, width: 2) : null,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// 鼠标在不在上面，交给 [builder] 决定怎么画（触控设备上一直是「不在」）。
 class HoverBuilder extends StatefulWidget {
   const HoverBuilder({super.key, required this.builder});

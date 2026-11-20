@@ -23,6 +23,16 @@ class EscToBack extends StatelessWidget {
         if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
         final navigator = navigatorKey.currentState;
         if (navigator == null || !navigator.canPop()) return KeyEventResult.ignored;
+        // 最上面是一个不让点外面关掉的弹出层（正在执行的操作）：Esc 也不关它
+        Route<dynamic>? top;
+        navigator.popUntil((route) {
+          top = route;
+          return true;
+        });
+        final current = top;
+        if (current is ModalRoute && current is PopupRoute && !current.barrierDismissible) {
+          return KeyEventResult.ignored;
+        }
         navigator.maybePop();
         return KeyEventResult.handled;
       },

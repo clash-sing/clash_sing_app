@@ -94,9 +94,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        if (!context.read<LogCubit>().state.isListening) {
-          context.read<LogCubit>().beginListening();
-        }
+        // 常驻的那一份（桌面）由连接状态带着开始收；这里再开会把用户按下的暂停取消掉
+        final cubit = context.read<LogCubit>();
+        if (!cubit.resident && !cubit.state.isListening) cubit.beginListening();
       }
     });
   }
@@ -116,6 +116,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final cubit = context.read<LogCubit>();
     // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
     final inShell = DesktopShellScope.has(context);
+    // 搜索、复制全部、每行的时间、断开后保留上一次的日志：鼠标操作的平台才有
+    final desk = isDesktopPlatform;
     final page = Scaffold(
       backgroundColor: inShell ? Colors.transparent : null,
       body: MobileContent(wide: true, child: SafeArea(
@@ -135,15 +137,20 @@ class _LogPageMobileState extends State<LogPageMobile> {
                         onTap: () => Navigator.of(context).maybePop(),
                       ),
                 actions: [
-                  // 复制现在列出来的这些行（搜索、级别筛过以后的）
-                  if (hasLogs)
+                  // 复制现在列出来的这些行（搜索、级别筛过以后的）。只在鼠标操作的平台
+                  if (desk && hasLogs)
                     Capsule(
                       key: const ValueKey('logs-copy-all'),
                       size: CapsuleSize.header,
                       grow: false,
                       color: tone.card,
                       semanticLabel: l10n.copyAll,
-                      onTap: () => copyText(context, logsAsText(filterLogs(cubit.state.logs, _query))),
+                      onTap: () {
+                        final rows = filterLogs(cubit.state.logs, _query);
+                        // 筛完一行都没有：不往剪贴板里写空的，也不说「已复制」
+                        if (rows.isEmpty) return;
+                        copyText(context, logsAsText(rows));
+                      },
                       child: CapsuleLabel(l10n.copyAll, size: CapsuleSize.header, color: tone.ink),
                     ),
                   if (hasLogs)
@@ -168,7 +175,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                 ],
               ),
             ),
-            if (hasLogs)
+            if (desk && hasLogs)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                 child: Align(
@@ -189,7 +196,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
             Expanded(
               child: IndexedStack(
                 // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写「服务未运行」
-                index: running || hasLogs ? 1 : 0,
+                index: running || (desk && hasLogs) ? 1 : 0,
                 children: [
                   Center(
                     child: Text(
@@ -344,7 +351,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
               style: const TextStyle(fontSize: 12, height: 1.45),
               children: [
                 // 收到这一行的时间：认出「刚才那一次」靠它。等宽数字，上下行对齐
-                if (singBoxLog.time != null)
+                if (isDesktopPlatform && singBoxLog.time != null)
                   TextSpan(
                     text: '${logTimeLabel(singBoxLog.time)}  ',
                     style: TextStyle(

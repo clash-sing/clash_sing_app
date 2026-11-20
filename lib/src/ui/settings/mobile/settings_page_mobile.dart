@@ -2,6 +2,7 @@
 // 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
 import 'dart:io' as io show Platform;
 
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/ui/global_settings/mobile/global_settings_page_mobile.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
@@ -299,6 +300,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                     );
                     if (picked == null) return;
                     SettingsStorage().logLevel = picked.$1;
+                    // 桌面上常驻的那一份日志：马上按新的级别收，不等下一次连接
+                    if (isDesktopPlatform) DesktopLog.cubit.refreshLevels();
                     if (sl<ProfileCubit>().state.profileId > 0) {
                       final profileCubit = sl<ProfileCubit>();
                       profileCubit.select(profileCubit.state.profileId);
@@ -396,7 +399,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
             return Stack(
               children: [
                 if (isDesktopPlatform && DesktopShellScope.has(context))
-                  Offstage(child: keptDetail),
+                  // 看不见的时候也不接键盘焦点
+                  ExcludeFocus(child: Offstage(child: keptDetail)),
                 keptList,
               ],
             );
@@ -404,7 +408,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: 360, child: keptList),
+              // 两栏各是一组：Tab 先走完左边，再到右边
+              SizedBox(width: 360, child: FocusTraversalGroup(child: keptList)),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: SizedBox(width: 1, child: ColoredBox(color: AppTone.of(context).track)),
@@ -415,7 +420,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                   alignment: AlignmentDirectional.topStart,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
-                    child: keptDetail,
+                    child: FocusTraversalGroup(child: keptDetail),
                   ),
                 ),
               ),
@@ -532,7 +537,10 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                     color: isDesktopPlatform ? Colors.transparent : tone.card,
                     borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: children.length),
                     clipBehavior: Clip.antiAlias, // 让波纹不超出这一块的圆角
-                    child: children[i],
+                    // 鼠标操作的平台：键盘聚焦到这一行时外面一圈框（行自己的焦点底色太淡，看不出）
+                    child: isDesktopPlatform
+                        ? FocusOutline(radius: PointerDensity.radius, child: children[i])
+                        : children[i],
                   ),
                 ),
               ),

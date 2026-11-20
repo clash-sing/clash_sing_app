@@ -511,4 +511,31 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('一行里的控件拿到键盘焦点时，这一行外面有一圈看得见的框（设置页的行用）', (tester) async {
+    await pump(
+      tester,
+      Column(
+        children: [
+          FocusOutline(
+            key: const ValueKey('row'),
+            radius: const BorderRadius.all(Radius.circular(18)),
+            child: ListTile(title: const Text('应用主题'), onTap: () {}),
+          ),
+        ],
+      ),
+    );
+    BoxBorder? ring() => tester
+        .widgetList<DecoratedBox>(find.descendant(of: find.byKey(const ValueKey('row')), matching: find.byType(DecoratedBox)))
+        .map((b) => b.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.border)
+        .firstWhere((b) => b != null, orElse: () => null);
+    expect(ring(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final border = ring();
+    expect(border, isNotNull);
+    expect((border! as Border).top.width, 2);
+  });
 }

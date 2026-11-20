@@ -178,8 +178,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                           index: _logs ? 1 : 0,
                           sizing: StackFit.expand,
                           children: [
-                            TabFade(index: index, child: _shell),
-                            if (_logsBuilt) const LogPage() else const SizedBox.shrink(),
+                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点
+                            ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            if (_logsBuilt)
+                              ExcludeFocus(excluding: !_logs, child: const LogPage())
+                            else
+                              const SizedBox.shrink(),
                           ],
                         ),
                       ),

@@ -354,6 +354,9 @@ void main() {
           expect(order[i].left, greaterThanOrEqualTo(order[i - 1].right), reason: '第 $i 格');
         }
         expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
+        // 出口那一格最宽：要写得下一个完整的 IPv4 地址和刷新键
+        expect(order[1].width, greaterThan(order[2].width + 40));
+        expect(order[1].width, greaterThan(215));
         final cells = tester.getRect(find.byKey(status));
         final list = tester.getRect(find.byKey(nodes));
         expect(list.top, greaterThanOrEqualTo(cells.bottom));

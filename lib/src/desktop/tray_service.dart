@@ -39,6 +39,9 @@ class TrayService {
 
   /// 菜单里随连接状态变的那几项现在是什么样（见 [sync]）；null 是还没给过。
   TrayMenuModel? _model;
+
+  /// 已经成功装进托盘的那一份。
+  TrayMenuModel? _synced;
   Future<void> Function(TrayPowerAction action)? _onPower;
   Future<void> Function(String mode)? _onMode;
   String _showWindowLabel = 'Show Window';
@@ -108,13 +111,16 @@ class TrayService {
   }) {
     _onPower = onPower;
     _onMode = onMode;
-    if (!_initialized || model == _model) return;
+    if (!_initialized || model == _synced) return;
     _model = model;
     try {
       _trayIcon?.setTooltip(model.tooltip);
       _disposeMenu();
       _trayIcon?.setContextMenu(_buildMenu());
+      // 成功了才记下：失败的话下一次同样的状态还会再试
+      _synced = model;
     } catch (error, stackTrace) {
+      _synced = null;
       AppLogger.w('刷新托盘菜单失败', error: error, stackTrace: stackTrace);
     }
   }
@@ -124,10 +130,14 @@ class TrayService {
     await windowManager.hide();
   }
 
-  /// 恢复并聚焦窗口。
+  /// 恢复并聚焦窗口。失败只记日志：调它的地方（从托盘发起连接）不该因为窗口没叫出来就中断。
   Future<void> showWindow() async {
-    await windowManager.show();
-    await windowManager.focus();
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (error, stackTrace) {
+      AppLogger.w('恢复窗口失败', error: error, stackTrace: stackTrace);
+    }
   }
 
   /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
