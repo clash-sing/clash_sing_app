@@ -355,6 +355,25 @@ void main() {
       }
     });
 
+    testWidgets('只有一行的组：放得下就整行露出来，不多裁；放不下时代理组这一行顶着上边', (tester) async {
+      for (var height = 250.0; height <= 700; height += 5) {
+        await open(tester, height: height, nodes: 2);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(groupTile);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        final tileTop = tester.getRect(groupTile).top;
+        final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+        expect(tileTop, greaterThanOrEqualTo(top - 0.5), reason: '屏幕高 $height：代理组一行被滚出去了');
+        if (shown < 52 - 0.5) {
+          expect(tileTop, lessThanOrEqualTo(top + 4.5), reason: '屏幕高 $height：列表只露出 $shown，页面却没有让到头');
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('展开着的时候把系统字号调小：不报错，展开区至少还有一行', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -362,6 +381,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(groupTile);
       await tester.pumpAndSettle();
+      // 前提：1.6 倍时裁掉的比 1.0 倍的整张列表（六行半 362）还多，否则这条测试没测到东西
+      final shownBig = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      expect((52 * 1.6 * 6.5 + 4 * 6) - shownBig, greaterThan(362 - 52));
       tester.platformDispatcher.textScaleFactorTestValue = 1.0;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
