@@ -44,8 +44,8 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
   if (bloc.state.proxyState is! ProxyStopped) return;
   final done = Completer<void>();
   final sub = bloc.stream.listen((s) {
-    // 上一次失败留下的记录不算：看这一次状态变化带没带错误
-    if ((s.proxyState is! ProxyStopped || s.error != null) && !done.isCompleted) done.complete();
+    // 只认连接失败本身的报错：上一次失败留下的记录、别的命令（例如切出站模式）的报错都不算
+    if ((s.proxyState is! ProxyStopped || s.errorIsFailure) && !done.isCompleted) done.complete();
   });
   final timer = Timer(const Duration(seconds: 3), () {
     if (!done.isCompleted) done.complete();

@@ -136,7 +136,7 @@ class LogCubit extends Cubit<LogState> {
               SingBoxLog(
                 log: isMobile
                     // 开头确实是级别名才切掉；不是的（内核没带前缀的行）原样留着
-                  ? (replaceAnsiLog.toUpperCase().startsWith(logLevel.name.toUpperCase())
+                  ? (_hasLevelPrefix(replaceAnsiLog, logLevel.name)
                         ? replaceAnsiLog.substring(logLevel.name.length)
                         : replaceAnsiLog)
                   : replaceAnsiLog,
@@ -159,5 +159,12 @@ class LogCubit extends Cubit<LogState> {
     await _subscription?.cancel();
     _subscription = null;
     return super.close();
+  }
+
+  /// [line] 的开头是不是级别名 [name] 这个词：后面紧跟着字母的（Information…）是正文，不是前缀。
+  static bool _hasLevelPrefix(String line, String name) {
+    if (!line.toUpperCase().startsWith(name.toUpperCase())) return false;
+    if (line.length == name.length) return true;
+    return !RegExp(r'[A-Za-z]').hasMatch(line[name.length]);
   }
 }
