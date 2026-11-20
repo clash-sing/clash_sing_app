@@ -105,10 +105,13 @@ class ContextMenuRegion extends StatelessWidget {
         for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected,
       },
       child: Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
-          SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
-        },
+        // 没有菜单项时不接这两个键：让它们传给外面
+        shortcuts: none
+            ? const <ShortcutActivator, Intent>{}
+            : const {
+                SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
+                SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
+              },
         child: Actions(
           actions: {
             _OpenContextMenuIntent: CallbackAction<_OpenContextMenuIntent>(

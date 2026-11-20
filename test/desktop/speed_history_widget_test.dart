@@ -35,6 +35,8 @@ void main() {
   testWidgets('格子窄：下行、上行两个数各占一行，都写得全；上一次连接留下的读数不显示', (tester) async {
     final vpn = _FakeVpnBloc();
     addTearDown(vpn.close);
+    LiveTraffic.fresh.value = false;
+    addTearDown(() => LiveTraffic.fresh.value = false);
     vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
     await tester.pumpWidget(
       BlocProvider<VpnBloc>.value(
@@ -52,7 +54,11 @@ void main() {
     // 刚建好时手上那一条状态可能是上一次连接留下的：不显示
     expect(find.textContaining('941.9', findRichText: true), findsNothing);
     // 这一次连接自己的第一条状态到了才显示
-    vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
+    // 应用里由常驻的绑定在每次状态变化时报一次；测试里自己报
+    final before = vpn.state;
+    final after = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664));
+    LiveTraffic.track(before, after);
+    vpn.push(after);
     await tester.pump();
     await tester.pump();
     final lines = tester.renderObjectList<RenderParagraph>(

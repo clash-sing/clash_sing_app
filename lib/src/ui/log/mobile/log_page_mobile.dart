@@ -157,7 +157,14 @@ class _LogPageMobileState extends State<LogPageMobile> {
                     RoundIconButton(
                       icon: CsIcons.deleteSweep,
                       tooltip: l10n.clearLogs,
-                      onTap: cubit.clearLogs,
+                      onTap: () {
+                        cubit.clearLogs();
+                        // 清空以后搜索框不在了：搜索词也清掉，不然新来的日志被一个看不见的条件筛着
+                        if (_query.isNotEmpty) {
+                          _search.clear();
+                          setState(() => _query = '');
+                        }
+                      },
                     ),
                   RoundIconButton(
                     icon: CsIcons.filterList,

@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -108,9 +109,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                 padding: const EdgeInsets.all(3),
                 child: ScaleTransition(
                   scale: _scale,
-                  child: Opacity(
-                    opacity: widget.enabled ? 1 : 0.45,
-                    child: AnimatedContainer(
+                  child: AnimatedContainer(
                       key: const ValueKey('connect-switch-track'),
                       duration: duration,
                       curve: Motion.slide,
@@ -138,8 +137,11 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                             color: on ? tone.onSel : tone.page,
                             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
                           ),
-                          // 还没到位：滑块上转一圈
-                          child: busy
+                          // 还没到位：滑块上转一圈。没有订阅：画一个加号（点了去添加订阅）。
+                          // 不用整体变淡来表示：变淡以后轨道和底色分不开
+                          child: !widget.enabled
+                              ? Icon(CsIcons.add, size: 14, color: tone.mut)
+                              : busy
                               ? Padding(
                                   padding: const EdgeInsets.all(4),
                                   child: still
@@ -156,7 +158,6 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                         ),
                       ),
                     ),
-                  ),
                 ),
               ),
             ),

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -54,6 +55,7 @@ class _DesktopLogBindingState extends State<DesktopLogBinding> {
   }
 
   void _onState(VpnState previous, VpnState state) {
+    LiveTraffic.track(previous, state);
     if (previous.proxyState is ProxyStopped && state.proxyState is! ProxyStopped) _startIfActive(state.proxyState);
     final error = state.error;
     if (error != null && state.errorIsFailure && error != previous.error) {
