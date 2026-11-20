@@ -154,6 +154,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+
+  /// 包着节点列表：从搜索框按向下键，焦点交给它里面的第一块。
+  final _resultsFocus = FocusNode(skipTraversal: true, canRequestFocus: false);
   String _query = '';
 
   /// 现在看的是哪一组、有哪些组：给快捷键触发的测速用（按钮自己手里有）。
@@ -209,6 +212,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 窄的时候先让出视图切换，再让出排序；搜索框一直在
           final roomForSort = box.maxWidth >= 380;
           final roomForLayout = showLayout && box.maxWidth >= 480;
+          // 手机上是两列，叫「双列」；宽窗口按宽度排三到六列，叫「多列」
+          final gridLabel = proxiesColumnsFor(box.maxWidth + 28).$1 > 2 ? l10n.viewMulti : l10n.viewGrid;
+          // 排序或视图让出去了：留一颗「…」，进原来的面板，不让它们没有入口
+          final overflow = !roomForSort || (showLayout && !roomForLayout);
           return Row(
             children: [
               Expanded(
@@ -224,11 +231,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       onChanged: (v) => setState(() => _query = v),
                       // 回车：选现在列出来的第一个
                       onSubmitted: () {
-                        final first = _firstShown;
+                        // 搜索框是空的时候不选：按一下回车不该把节点换了
+                        final first = _query.trim().isEmpty ? null : _firstShown;
                         if (first != null) _pick(first.$1, first.$2);
                       },
-                      // 向下：从搜索框走进结果里
-                      onArrowDown: () => _searchFocus.focusInDirection(TraversalDirection.down),
+                      // 向下：直接走到结果的第一块（中间隔着代理组标签那一排，不在那里停）
+                      onArrowDown: () => _resultsFocus.traversalDescendants.firstOrNull?.requestFocus(),
                     ),
                   ),
                 ),
@@ -244,8 +252,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     color: tone.card,
                     semanticLabel: '${l10n.sortBy}${l10n.a11ySeparator}${_sortLabel(context, sort)}',
                     onTap: () {
-                      final box = anchor.findRenderObject()! as RenderBox;
-                      showContextMenuAt(anchor, box.localToGlobal(box.size.bottomLeft(const Offset(0, 4))), [
+                      showMenuBelow(anchor, [
                         for (final mode in modes)
                           ContextMenuItem(
                             label: _sortLabel(context, mode),
@@ -272,9 +279,18 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   grow: false,
                   color: tone.card,
                   // 写的是现在的样子；点一下换成另一种
-                  semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? l10n.viewGrid : l10n.viewList}',
+                  semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
                   onTap: () => setState(() => SettingsStorage().proxiesViewMode = grid ? 1 : 0),
-                  child: CapsuleLabel(grid ? l10n.viewGrid : l10n.viewList, size: CapsuleSize.header, color: tone.ink),
+                  child: CapsuleLabel(grid ? gridLabel : l10n.viewList, size: CapsuleSize.header, color: tone.ink),
+                ),
+              ],
+              if (overflow) ...[
+                const SizedBox(width: 8),
+                RoundIconButton(
+                  key: const ValueKey('proxies-more'),
+                  icon: CsIcons.moreHoriz,
+                  tooltip: l10n.moreActions,
+                  onTap: () => _showViewOptions(context),
                 ),
               ],
             ],
@@ -336,6 +352,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     proxiesTestRequest.removeListener(_testFromShortcut);
     _search.dispose();
     _searchFocus.dispose();
+    _resultsFocus.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     _tabController?.dispose();
     _tabsScroll.dispose();
@@ -508,13 +525,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   reverseDuration: Duration.zero,
                   child: KeyedSubtree(
                     key: ValueKey(controller.index),
-                    child: _buildGroupPage(
+                    child: Focus(focusNode: _resultsFocus, child: _buildGroupPage(
                       state,
                       state.groups[controller.index.clamp(
                         0,
                         state.groups.length - 1,
                       )],
-                    ),
+                    )),
                   ),
                 ),
               ),

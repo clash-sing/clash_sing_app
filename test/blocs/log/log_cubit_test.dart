@@ -118,4 +118,69 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state.logs.map((l) => l.level), [LogLevel.error]);
   });
+
+  test('每一行带着收到它的时间', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final at = DateTime(2000, 1, 2, 3, 4, 5);
+    final cubit = LogCubit(singBox: fake, now: () => at);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    fake.logController.add([const ClientLog(level: 4, message: 'INFO hello')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs.single.time, at);
+  });
+
+  test('暂停期间来的日志直接丢掉，不在后台攒着；继续以后只收新的', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    cubit.pauseListening();
+    fake.logController.add([for (var i = 0; i < 100; i++) ClientLog(level: 4, message: 'INFO paused $i')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs, isEmpty);
+
+    cubit.beginListening();
+    await pumpEventQueue();
+    expect(cubit.state.logs, isEmpty, reason: '暂停期间的不补回来');
+    fake.logController.add([const ClientLog(level: 4, message: 'INFO after')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs.single.log, contains('after'));
+  });
+
+  test('在设置里改了日志级别：重算以后新级别的行收得到，原来关掉的级别仍然关着', () async {
+    SettingsStorage().logLevel = LogLevel.warn;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    cubit.onFilterChanged(LogLevel.error, false);
+    expect(cubit.state.levelFilters.keys, isNot(contains(LogLevel.debug)));
+
+    SettingsStorage().logLevel = LogLevel.debug;
+    cubit.refreshLevels();
+    expect(cubit.state.levelFilters[LogLevel.debug], isTrue);
+    expect(cubit.state.levelFilters[LogLevel.error], isFalse, reason: '用户关掉的保留');
+
+    fake.logController.add([const ClientLog(level: 5, message: 'DEBUG detail')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs.single.level, LogLevel.debug);
+  });
+
+  test('应用自己加的一行（连接失败的原因）：不受级别筛选和暂停影响', () {
+    SettingsStorage().logLevel = LogLevel.fatal;
+    final cubit = LogCubit(singBox: NoopFlutterSingBox());
+    addTearDown(cubit.close);
+    cubit.beginListening();
+    cubit.pauseListening();
+    cubit.addLocal('listen tcp 127.0.0.1:7890: bind: address already in use');
+    expect(cubit.state.logs.single.log, contains('address already in use'));
+    expect(cubit.state.logs.single.level, LogLevel.error);
+    expect(cubit.state.logs.single.time, isNotNull);
+  });
 }

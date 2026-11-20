@@ -29,8 +29,17 @@ void main() {
     expect(filterLogs(logs, 'nothing-here'), isEmpty);
   });
 
-  test('复制全部：一行一条，前面是级别', () {
+  test('复制全部：一行一条，时间、级别、内容', () {
     expect(logsAsText(logs.take(2).toList()),
         'INFO router: found process path: example\nERROR dns: exchange failed for example.com');
+    expect(
+      logsAsText([SingBoxLog(level: LogLevel.error, log: 'boom', time: DateTime(2000, 1, 2, 3, 4, 5))]),
+      '03:04:05 ERROR boom',
+    );
+  });
+
+  test('时间写成 时:分:秒，补零', () {
+    expect(logTimeLabel(DateTime(2000, 1, 2, 9, 8, 7)), '09:08:07');
+    expect(logTimeLabel(null), '');
   });
 }

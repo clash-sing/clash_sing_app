@@ -1174,11 +1174,14 @@ class SEn extends S {
   String get viewLogs => 'View logs';
 
   @override
-  String get copy => 'Copy';
-
-  @override
   String get copyName => 'Copy name';
 
   @override
   String get copyAddress => 'Copy address';
+
+  @override
+  String get viewMulti => 'Columns';
+
+  @override
+  String get shortcutSearch => 'Search (proxies, or logs on the log page)';
 }

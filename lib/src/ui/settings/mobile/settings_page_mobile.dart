@@ -162,7 +162,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                   ListTile(
                     key: const ValueKey('settings-shortcuts'),
                     title: Text(S.of(context).keyboardShortcuts),
-                    trailing: Icon(CsIcons.expandMore, size: 22, color: AppTone.of(context).mut),
+                    // 打开的是一张一览，不是原地展开：不用向下的箭头
+                    trailing: _go(context),
                     onTap: () => showShortcutsSheet(context),
                   ),
                   ListTile(

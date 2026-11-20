@@ -73,6 +73,7 @@ TrayMenuModel trayMenuModelOf({
   required ClientClashMode? clashMode,
   required S l10n,
   VpnErrorKind? failure,
+  String? failureReason,
 }) {
   final (label, enabled, action) = switch (phase) {
     ConnectionPhase.connected => (l10n.actionDisconnect, true, TrayPowerAction.disconnect),
@@ -99,7 +100,10 @@ TrayMenuModel trayMenuModelOf({
     ConnectionPhase.failed => switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-      _ => l10n.connectFailed,
+      // 系统对提示文字有长度上限（Windows 是 127 个字符）：原因只取开头一段
+      _ => failureReason == null || failureReason.isEmpty
+          ? l10n.connectFailed
+          : l10n.connectFailedWith(failureReason.length > 80 ? '${failureReason.substring(0, 80)}…' : failureReason),
     },
   };
   final current = modes.where((m) => m.checked).firstOrNull;

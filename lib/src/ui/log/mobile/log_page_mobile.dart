@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
@@ -37,9 +39,22 @@ List<SingBoxLog> filterLogs(List<SingBoxLog> logs, String query) {
   ];
 }
 
-/// 把日志拼成纯文本（一行一条，前面是级别），复制用。
-String logsAsText(List<SingBoxLog> logs) =>
-    [for (final log in logs) '${log.level == null ? '' : '${log.level!.name} '}${log.log}'].join('\n');
+/// 一行日志前面的时间：时:分:秒。没有时间（旧数据）返回空串。
+String logTimeLabel(DateTime? time) {
+  if (time == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
+}
+
+/// 把日志拼成纯文本（一行一条：时间、级别、内容），复制用。
+String logsAsText(List<SingBoxLog> logs) => [
+  for (final log in logs)
+    [
+      if (log.time != null) logTimeLabel(log.time),
+      if (log.level != null) log.level!.name,
+      log.log,
+    ].join(' '),
+].join('\n');
 
 /// 让日志页的搜索框拿到焦点（桌面的 Ctrl+F）：数值每加一次请求一次。
 final ValueNotifier<int> logSearchRequest = ValueNotifier(0);
@@ -101,7 +116,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final cubit = context.read<LogCubit>();
     // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
     final inShell = DesktopShellScope.has(context);
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: inShell ? Colors.transparent : null,
       body: MobileContent(wide: true, child: SafeArea(
         bottom: false,
@@ -190,6 +205,14 @@ class _LogPageMobileState extends State<LogPageMobile> {
           ],
         ),
       )),
+    );
+    // 整窗的日志页（窗口窄的时候从设置进来的）：主框架被它盖着，听不到键。这一页自己接 Ctrl+F
+    if (inShell || !isDesktopPlatform) return page;
+    return DesktopShortcuts(
+      onCommand: (command) {
+        if (command == DesktopCommand.search) _focusSearch();
+      },
+      child: page,
     );
   }
 
@@ -318,6 +341,15 @@ class _LogPageMobileState extends State<LogPageMobile> {
             TextSpan(
               style: const TextStyle(fontSize: 12, height: 1.45),
               children: [
+                // 收到这一行的时间：认出「刚才那一次」靠它。等宽数字，上下行对齐
+                if (singBoxLog.time != null)
+                  TextSpan(
+                    text: '${logTimeLabel(singBoxLog.time)}  ',
+                    style: TextStyle(
+                      color: AppTone.of(context).mut,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 if (levelColor != null && singBoxLog.level != null)
                   TextSpan(
                     text: '${singBoxLog.level!.name} ',

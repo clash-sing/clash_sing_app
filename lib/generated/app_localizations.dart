@@ -2204,12 +2204,6 @@ abstract class S {
   /// **'看日志'**
   String get viewLogs;
 
-  /// No description provided for @copy.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制'**
-  String get copy;
-
   /// No description provided for @copyName.
   ///
   /// In zh, this message translates to:
@@ -2221,6 +2215,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'复制地址'**
   String get copyAddress;
+
+  /// No description provided for @viewMulti.
+  ///
+  /// In zh, this message translates to:
+  /// **'多列'**
+  String get viewMulti;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索（节点页搜节点，日志页搜日志）'**
+  String get shortcutSearch;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

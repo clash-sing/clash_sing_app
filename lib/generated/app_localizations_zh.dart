@@ -1145,13 +1145,16 @@ class SZh extends S {
   String get viewLogs => '看日志';
 
   @override
-  String get copy => '复制';
-
-  @override
   String get copyName => '复制名称';
 
   @override
   String get copyAddress => '复制地址';
+
+  @override
+  String get viewMulti => '多列';
+
+  @override
+  String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2294,11 +2297,14 @@ class SZhHant extends SZh {
   String get viewLogs => '查看日誌';
 
   @override
-  String get copy => '複製';
-
-  @override
   String get copyName => '複製名稱';
 
   @override
   String get copyAddress => '複製位址';
+
+  @override
+  String get viewMulti => '多列';
+
+  @override
+  String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
 }

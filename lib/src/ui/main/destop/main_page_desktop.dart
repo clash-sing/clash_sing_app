@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
@@ -192,7 +193,11 @@ class _SidebarStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (phase == ConnectionPhase.failed) {
-      return DesktopStatus(failure: failure ?? VpnErrorKind.other, onLogs: onLogs);
+      return ValueListenableBuilder<String?>(
+        valueListenable: DesktopLog.failureReason,
+        builder: (context, reason, _) =>
+            DesktopStatus(failure: failure ?? VpnErrorKind.other, reason: reason, onLogs: onLogs),
+      );
     }
     if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
     final l10n = S.of(context);
