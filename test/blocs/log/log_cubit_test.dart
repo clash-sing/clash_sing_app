@@ -256,8 +256,10 @@ void main() {
     fake.logController.add([
       const ClientLog(level: 4, message: 'PING'),
       const ClientLog(level: 4, message: 'connection closed'),
+      const ClientLog(level: 4, message: 'Information unavailable'),
     ]);
     await pumpEventQueue();
+    expect(cubit.state.logs[4].log, 'Information unavailable', reason: '开头只是碰巧和级别名一样的正文不切');
     expect(cubit.state.logs[2].log, 'PING');
     expect(cubit.state.logs[3].log, 'connection closed');
   });
