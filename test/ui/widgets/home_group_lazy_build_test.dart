@@ -20,6 +20,25 @@ void main() {
   );
   final many = [for (var i = 0; i < 300; i++) GroupOption(tag: 't$i', label: '节点 $i')];
 
+  testWidgets('主页给的裁剪量比能露出的高度还大（展开着的时候字号变小了）：不报错，高度不为负', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('zh'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: HomeGroupPicker(open: true, options: many, selected: 0, onSelect: (_) {}, trim: 2000),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('300 项时树里只有看得见的几行（加上下各留的两行），不是 300 个', (tester) async {
     await tester.pumpWidget(app(many, 0));
     await tester.pumpAndSettle();

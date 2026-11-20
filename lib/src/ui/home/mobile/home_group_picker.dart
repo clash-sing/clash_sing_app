@@ -46,8 +46,18 @@ class HomeGroupPicker extends StatefulWidget {
   static const double itemHeight = 52;
 
   /// 最多露出六行整的和半行。那半行是故意留的：告诉人下面还有。
-  /// 屏幕放不下这么多时，主页会让它矮一些（见 [trim]）。
-  static const double maxHeight = itemHeight * 6.5 + Tiles.gap * 6;
+  static const double maxRows = 6.5;
+
+  /// [count] 项、系统字号 [scale] 倍时，列表不被裁的话露出多高：项不多时是全部，多了是
+  /// [maxRows] 行。只有行高跟着字号放大，行与行之间的缝不变。主页算页面停在哪里用的也是它。
+  static double listHeight(int count, double scale) {
+    final rows = (count + 1) ~/ 2;
+    if (rows <= 0) return 0;
+    final item = itemHeight * scale;
+    final all = rows * item + (rows - 1) * Tiles.gap;
+    final most = item * maxRows + Tiles.gap * maxRows.floor();
+    return math.min(all, most);
+  }
 
   @override
   State<HomeGroupPicker> createState() => _HomeGroupPickerState();
@@ -156,7 +166,10 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     _scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    final maxHeight = HomeGroupPicker.maxHeight * _scale - widget.trim;
+    // 主页让它矮多少，是从列表实际露出的高度里减（项不多时列表本来就不到上限）。
+    // 裁剪量是展开那一刻定的：之后字号变小，它可能比列表还高，所以至少留一行
+    final full = HomeGroupPicker.listHeight(widget.options.length, _scale);
+    final maxHeight = math.max(full - widget.trim, math.min(full, _itemHeight));
     // 内容高度、能露出的高度变了（项数变了、字号变了、主页让它矮一点）：滚动位置不一定动，
     // 这一帧排完再按新的尺寸算一次要建哪几行、哪一头渐隐
     WidgetsBinding.instance.addPostFrameCallback((_) {

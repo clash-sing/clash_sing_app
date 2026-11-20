@@ -75,7 +75,7 @@ class _FakeGroupCubit extends GroupCubit {
   void testGroup({String? groupTag}) {}
 }
 
-const _nodeCount = 14;
+int _nodeCount = 14;
 
 /// 一个 selector 组加 14 个节点：展开的代理组有 7 行，超过它最多露出的三行半。
 SingBox _fixture([String groupTag = 'proxy']) => SingBox.fromJson({
@@ -202,7 +202,10 @@ void main() {
     SubscriptionItemEntry? entry,
     String groupTag = 'proxy',
     Locale? locale,
+    int nodes = 14,
   }) async {
+    _nodeCount = nodes;
+    addTearDown(() => _nodeCount = 14);
     phone(tester, height: height);
     final rig = _Rig(ipLoader: ipLoader, entry: entry, groupTag: groupTag);
     if (locale != null) rig.locale = locale;
@@ -282,7 +285,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(pageScroll(tester).pixels, greaterThan(0), reason: '前提：展开后页面往上走了');
       final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
-      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-on']) {
+      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-tile']) {
         final rect = tester.getRect(find.byKey(ValueKey(key)));
         // 滚出去了（最多剩下面 12 的空白边）；或者整行都在
         final hidden = rect.bottom <= top + 12.5;
@@ -307,10 +310,59 @@ void main() {
         expect(shown, lessThanOrEqualTo(52 * 6.5 + 4 * 6 + 0.5));
         // 当前节点和代理组那一行都还在屏幕里
         final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
-        expect(tester.getRect(find.byKey(const ValueKey('node-on'))).top, greaterThanOrEqualTo(top - 0.5));
+        expect(tester.getRect(find.byKey(const ValueKey('node-tile'))).top, greaterThanOrEqualTo(top - 0.5));
         expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1));
       });
     }
+
+    /// 最上面露出来的那一块是整块（或者整块滚出去了），代理组一行还在屏幕里。
+    void expectWholeRows(WidgetTester tester, String why) {
+      final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-tile']) {
+        final rect = tester.getRect(find.byKey(ValueKey(key)));
+        final hidden = rect.bottom <= top + 12.5;
+        final whole = rect.top >= top - 0.5;
+        expect(hidden || whole, isTrue, reason: '$why：$key 被切掉了一截：$rect，可见范围从 $top 起');
+      }
+      expect(tester.getRect(groupTile).top, greaterThanOrEqualTo(top - 0.5), reason: '$why：代理组一行被滚出去了');
+      expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1), reason: why);
+    }
+
+    testWidgets('组不多（四行）时也停在一行的边上：裁掉的是列表实际的高度，不是上限', (tester) async {
+      for (var height = 480.0; height <= 800; height += 10) {
+        await open(tester, height: height, nodes: 8);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        expectWholeRows(tester, '屏幕高 $height');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('很矮的屏幕：展开后代理组这一行仍在屏幕里，列表有多少地方用多少', (tester) async {
+      for (var height = 400.0; height <= 600; height += 10) {
+        await open(tester, height: height, nodes: 47);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        expect(tester.getRect(groupTile).top, greaterThanOrEqualTo(top - 0.5), reason: '屏幕高 $height：代理组一行被滚出去了');
+        expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1), reason: '屏幕高 $height');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('大字号（1.6 倍）、屏幕够高：第七行露出半行', (tester) async {
+      await open(tester, height: 1400);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      const row = 52 * 1.6;
+      expect(shown, closeTo(row * 6.5 + 4 * 6, 1));
+    });
 
     testWidgets('屏幕够高时露出六行半，不再多', (tester) async {
       await open(tester, height: 1000);
