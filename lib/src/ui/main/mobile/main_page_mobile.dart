@@ -113,7 +113,7 @@ class MainPageMobile extends StatelessWidget {
                   child: MobileShellScope(
                     // 小平板竖屏、折叠屏内屏：页面内容最宽 600、居中；底色和遮罩仍盖满整屏
                     child: MobileContent(
-                      child: _TabFade(index: navigationShell.currentIndex, child: navigationShell),
+                      child: TabFade(index: navigationShell.currentIndex, child: navigationShell),
                     ),
                   ),
                 ),
@@ -164,17 +164,17 @@ class MainPageMobile extends StatelessWidget {
 }
 
 /// 切到另一个页面时，新页面 160ms 淡入。
-class _TabFade extends StatefulWidget {
-  const _TabFade({required this.index, required this.child});
+class TabFade extends StatefulWidget {
+  const TabFade({super.key, required this.index, required this.child});
 
   final int index;
   final Widget child;
 
   @override
-  State<_TabFade> createState() => _TabFadeState();
+  State<TabFade> createState() => TabFadeState();
 }
 
-class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+class TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 160),
@@ -182,9 +182,9 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
   );
 
   @override
-  void didUpdateWidget(_TabFade old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+  void didUpdateWidget(TabFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
   }
 
   @override

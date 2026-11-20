@@ -410,12 +410,30 @@ class _HomePageMobileState extends State<HomePageMobile>
             padding: EdgeInsets.fromLTRB(14, 12, 14, barClearanceOf(context)),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+                // 桌面主框架里宽度由框架来限（靠着侧栏排）：这里再居中一次，内容会比别的页偏右
+                constraints: BoxConstraints(maxWidth: DesktopShellScope.has(context) ? double.infinity : _contentMaxWidth),
                 child: Column(
                   key: _contentKey,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    KeyedSubtree(key: _headerKey, child: KeyedSubtree(key: const ValueKey('home-header'), child: _buildHeader(phase))),
+                    // 桌面主框架里品牌、状态词都在侧栏：这里换成和别的页一样的页面标题
+                    KeyedSubtree(
+                      key: _headerKey,
+                      child: KeyedSubtree(
+                        key: const ValueKey('home-header'),
+                        child: DesktopShellScope.has(context)
+                            // 别的页标题栏比内容每边宽出 edgeInset；这一页的内容边距是定死的，标题往外挪同样多，
+                            // 各页标题的左边才在同一条线上
+                            ? Transform.translate(
+                                offset: Offset(
+                                  Directionality.of(context) == TextDirection.rtl ? PageTitle.edgeInset : -PageTitle.edgeInset,
+                                  0,
+                                ),
+                                child: PageTitle(title: S.of(context).navHome),
+                              )
+                            : _buildHeader(phase),
+                      ),
+                    ),
                     if (hasSub)
                       KeyedSubtree(key: _stripKey, child: KeyedSubtree(key: const ValueKey('home-strip'), child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
                         // 出口 IP 的状态只有这一行用：它变了只重建这一行，不带着整页
@@ -432,7 +450,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                       _buildUnfold(),
                     ],
                     // 不在手机主框架里（桌面、宽屏）时没有悬浮栏：电源键放在主页里
-                    if (!MobileShellScope.has(context))
+                    if (!MobileShellScope.has(context) && !DesktopShellScope.has(context))
                       Padding(
                         padding: const EdgeInsets.only(top: 16, right: 2),
                         child: Align(

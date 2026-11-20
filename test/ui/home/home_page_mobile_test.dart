@@ -26,6 +26,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,6 +101,9 @@ VpnState _connected() => VpnState(
 
 class _Rig {
   Locale locale = const Locale('zh');
+
+  /// 放在桌面主框架里（品牌、状态词、电源键都在侧栏）。
+  bool desktop = false;
   _Rig({Future<IpModel?> Function()? ipLoader, SubscriptionItemEntry? entry, String groupTag = 'proxy'}) {
     profile = _FakeProfileCubit(vpn);
     subscription = _FakeSubscriptionItemCubit(
@@ -179,7 +183,7 @@ class _Rig {
       locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
-      home: const MobileShellScope(child: HomePageMobile()),
+      home: desktop ? const DesktopShellScope(child: HomePageMobile()) : const MobileShellScope(child: HomePageMobile()),
     ),
   );
 }
@@ -240,6 +244,24 @@ void main() {
     }
     return pixels;
   }
+
+  testWidgets('在桌面主框架里：主页不画自己的页头和电源键（都在侧栏），换成和别的页一样的标题', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 700);
+    addTearDown(tester.view.reset);
+    final rig = _Rig()..desktop = true;
+    addTearDown(rig.dispose);
+    rig.vpn.push(_connected());
+    await tester.pump();
+    await tester.pumpWidget(rig.page());
+    await tester.pumpAndSettle();
+    expect(find.byType(PowerButton), findsNothing);
+    expect(find.text('Clash Sing'), findsNothing);
+    expect(find.text('已连接'), findsNothing);
+    expect(find.text('主页'), findsOneWidget);
+    // 内容不自己居中：左边贴着页面边距
+    expect(tester.getRect(find.byKey(const ValueKey('home-subscription'))).left, 14);
+  });
 
   group('代理组开合时页面跟着走', () {
     testWidgets('内容比屏幕矮、展开后超出：每一帧出站模式一排都在悬浮栏上方，页面贴着底；收起后回到原位', (tester) async {
