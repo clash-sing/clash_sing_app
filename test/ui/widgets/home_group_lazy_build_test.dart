@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,7 @@ void main() {
   );
   final many = [for (var i = 0; i < 300; i++) GroupOption(tag: 't$i', label: '节点 $i')];
 
-  Widget trimmed(double trim, {int selected = 0}) => MaterialApp(
+  Widget trimmed(double trim, {int selected = 0, ValueChanged<int>? onSelect}) => MaterialApp(
     theme: lightTheme,
     locale: const Locale('zh'),
     localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
@@ -28,15 +29,43 @@ void main() {
     home: Scaffold(
       body: Align(
         alignment: Alignment.topCenter,
-        child: HomeGroupPicker(open: true, options: many, selected: selected, onSelect: (_) {}, trim: trim),
+        child: HomeGroupPicker(open: true, options: many, selected: selected, onSelect: onSelect ?? (_) {}, trim: trim),
       ),
     ),
   );
 
-  testWidgets('主页给的裁剪量比能露出的高度还大：不报错，高度是 0，不为负', (tester) async {
-    await tester.pumpWidget(trimmed(2000));
+  /// 展开区里那个滚动区看得见的高度。
+  double viewport(WidgetTester tester) => tester
+      .state<ScrollableState>(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Scrollable)).first)
+      .position
+      .viewportDimension;
+
+  testWidgets('主页给的裁剪量比能露出的高度还大：不报错，高度是 0；看不见的选项键盘够不着', (tester) async {
+    final picked = <int>[];
+    await tester.pumpWidget(trimmed(2000, onSelect: picked.add));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(viewport(tester), 0);
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+    expect(picked, isEmpty);
+  });
+
+  test('展开后列表变矮了（字号调小、订阅更新后项少了）：裁剪量收到至少留一行；没变矮就不动', () {
+    // 没变：原样
+    expect(HomeGroupPicker.trimWithin(150, listThen: 362, listNow: 362, item: 52), 150);
+    // 只剩一行 52：裁 150 会裁没，收到 0
+    expect(HomeGroupPicker.trimWithin(150, listThen: 362, listNow: 52, item: 52), 0);
+    // 剩三行 164：最多裁到剩一行
+    expect(HomeGroupPicker.trimWithin(150, listThen: 362, listNow: 164, item: 52), 112);
+    // 变高了也重新约束，但原来的量还放得下就不变
+    expect(HomeGroupPicker.trimWithin(40, listThen: 164, listNow: 362, item: 52), 40);
+    // 空了
+    expect(HomeGroupPicker.trimWithin(150, listThen: 362, listNow: 0, item: 52), 0);
   });
 
   testWidgets('主页让它矮到不足一行：就是那么高，不自己撑回一行（撑回去页面会多滚，把代理组一行顶出屏幕）', (tester) async {
@@ -50,10 +79,12 @@ void main() {
     // 裁掉 310 剩 52，正好一行；选中第 11 行
     await tester.pumpWidget(trimmed(310, selected: 22));
     await tester.pumpAndSettle();
+    expect(viewport(tester), closeTo(52, 0.5));
+    // 可视区：展开区的下面 52（上面是一道 4 的缝）；选中的那一格：以字为中心的 52
     final view = tester.getRect(find.byType(HomeGroupPicker));
-    final item = tester.getRect(find.text('节点 22'));
-    expect(item.top, greaterThanOrEqualTo(view.top - 0.5));
-    expect(item.bottom, lessThanOrEqualTo(view.bottom + 0.5));
+    final center = tester.getCenter(find.text('节点 22')).dy;
+    expect(center - 26, greaterThanOrEqualTo(view.bottom - 52 - 0.5));
+    expect(center + 26, lessThanOrEqualTo(view.bottom + 0.5));
   });
 
   testWidgets('300 项时树里只有看得见的几行（加上下各留的两行），不是 300 个', (tester) async {

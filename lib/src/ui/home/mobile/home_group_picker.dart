@@ -59,6 +59,15 @@ class HomeGroupPicker extends StatefulWidget {
     return math.min(all, most);
   }
 
+  /// 展开期间列表的高度变了（字号调小、订阅更新后项少了）：主页的裁剪量是按展开那一刻的
+  /// 高度 [listThen] 定的，对现在的高度 [listNow] 可能太大，收到「至少留一行」。高度没变时
+  /// 原样返回：那是主页算好的，页面停在哪里靠的就是它。
+  static double trimWithin(double trim, {required double listThen, required double listNow, required double item}) {
+    if (listNow == listThen) return trim;
+    final keep = math.min(listNow, item);
+    return trim.clamp(0.0, math.max(0.0, listNow - keep));
+  }
+
   @override
   State<HomeGroupPicker> createState() => _HomeGroupPickerState();
 }
@@ -184,7 +193,12 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
         child: SingleChildScrollView(
           controller: _scroll,
           physics: const ClampingScrollPhysics(),
-          child: SlideGrid(
+          // 一点都露不出来时（很矮的屏幕），看不见的选项不接键盘焦点，也不进读屏
+          child: ExcludeFocus(
+           excluding: maxHeight < 1,
+           child: ExcludeSemantics(
+            excluding: maxHeight < 1,
+            child: SlideGrid(
             count: widget.options.length,
             columns: 2,
             selected: widget.selected,
@@ -217,6 +231,8 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
                 ),
               );
             },
+          ),
+           ),
           ),
         ),
     );
