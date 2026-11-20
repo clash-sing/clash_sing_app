@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -18,7 +19,14 @@ class TrayBinding extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字
+      ValueListenableBuilder<String?>(
+        valueListenable: DesktopLog.failureReason,
+        builder: (context, _, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final vpn = context.watch<VpnBloc>().state;
     final hasSubscription = powerOperable(
       profileId: context.select<ProfileCubit, int>((c) => c.state.profileId),
@@ -35,6 +43,7 @@ class TrayBinding extends StatelessWidget {
         l10n: S.of(context),
         // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
         failure: vpn.failure,
+        failureReason: DesktopLog.failureReason.value,
       ),
       onPower: (action) async {
         if (!context.mounted) return;

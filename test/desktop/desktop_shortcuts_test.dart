@@ -19,6 +19,8 @@ void main() {
       expect(desktopCommandFor(LogicalKeyboardKey.keyN, primary: true), DesktopCommand.addSubscription);
       expect(desktopCommandFor(LogicalKeyboardKey.keyF, primary: true), DesktopCommand.search);
       expect(desktopCommandFor(LogicalKeyboardKey.keyL, primary: true), DesktopCommand.openLogs);
+      // 日志是侧栏的第六项：6 也认
+      expect(desktopCommandFor(LogicalKeyboardKey.digit6, primary: true), DesktopCommand.openLogs);
       expect(desktopCommandFor(LogicalKeyboardKey.enter, primary: true), DesktopCommand.togglePower);
     });
 

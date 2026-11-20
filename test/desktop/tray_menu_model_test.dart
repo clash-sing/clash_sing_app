@@ -77,4 +77,20 @@ void main() {
       'Clash Sing · 规则集下载失败',
     );
   });
+
+  test('提示文字：别的失败写具体原因；太长就截短（系统对提示文字有长度上限）', () {
+    String tip(String? reason) => trayMenuModelOf(
+      phase: ConnectionPhase.failed,
+      hasSubscription: true,
+      clashMode: null,
+      l10n: l10n,
+      failure: VpnErrorKind.other,
+      failureReason: reason,
+    ).tooltip;
+    expect(tip('bind: address already in use'), 'Clash Sing · 连接失败：bind: address already in use');
+    expect(tip(null), 'Clash Sing · 连接失败');
+    final long = tip('x' * 300);
+    expect(long.length, lessThan(127));
+    expect(long, endsWith('…'));
+  });
 }

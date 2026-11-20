@@ -32,5 +32,8 @@ final class LogState extends Equatable {
 class SingBoxLog {
   final String log;
   final LogLevel? level;
-  const SingBoxLog({required this.log, required this.level});
+
+  /// 应用收到这一行的时间（内核的日志行自己不带时间）。排查时要靠它认出「刚才那一次」。
+  final DateTime? time;
+  const SingBoxLog({required this.log, required this.level, this.time});
 }

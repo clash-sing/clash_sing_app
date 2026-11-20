@@ -19,6 +19,7 @@ class DesktopStatus extends StatelessWidget {
     this.uplink,
     this.downlink,
     this.failure,
+    this.reason,
     this.onLogs,
   });
 
@@ -35,6 +36,9 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
+  /// 没连上的具体原因（一行）。有固定说法的两类不用它；其余的失败写它，没有才写「连接失败」。
+  final String? reason;
+
   /// 失败时「看日志」点了做什么。
   final VoidCallback? onLogs;
 
@@ -45,10 +49,12 @@ class DesktopStatus extends StatelessWidget {
     final small = TextStyle(fontSize: AppType.s12, height: 1.35, color: tone.mut);
     final failure = this.failure;
     if (failure != null) {
+      final detail = this.reason;
       final reason = switch (failure) {
         VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
         VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-        VpnErrorKind.other => l10n.connectFailed,
+        // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
+        VpnErrorKind.other => detail == null || detail.isEmpty ? l10n.connectFailed : detail,
       };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,7 +66,7 @@ class DesktopStatus extends StatelessWidget {
             child: Text(
               reason,
               key: const ValueKey('desktop-status-failure'),
-              maxLines: 3,
+              maxLines: 4,
               overflow: TextOverflow.ellipsis,
               style: small.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
             ),
@@ -71,8 +77,9 @@ class DesktopStatus extends StatelessWidget {
               onPressed: onLogs,
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size(0, 36),
+                // 可点的高度按 48 算（平板也走这个框架）
+                tapTargetSize: MaterialTapTargetSize.padded,
                 foregroundColor: tone.ink,
                 textStyle: const TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w700),
               ),
@@ -97,13 +104,22 @@ class DesktopStatus extends StatelessWidget {
             semanticsLabel: '${l10n.selectedProxy}${l10n.a11ySeparator}${spokenNodeName(node, l10n.a11ySeparator)}',
             style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
           ),
-        Text(
-          [?mode, if (up != null && down != null) '↑ $up  ↓ $down'].join(' · '),
-          key: const ValueKey('desktop-status-line'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
+        if (mode != null)
+          Text(mode!, key: const ValueKey('desktop-status-mode'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+        if (up != null && down != null)
+          // 下行在前：放不下时被省略的是上行。读屏不读箭头
+          Semantics(
+            label: l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
+            child: ExcludeSemantics(
+              child: Text(
+                '↓ $down   ↑ $up',
+                key: const ValueKey('desktop-status-speed'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -576,10 +577,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                           top,
                           invalid: _linkInvalid,
                           TextFormField(
-                            // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应
-                            onFieldSubmitted: (_) {
-                              if (!state.isLoading) _save(cubit);
-                            },
+                            // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                            // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                            onFieldSubmitted: isDesktopPlatform
+                                ? (_) {
+                                    if (!state.isLoading) _save(cubit);
+                                  }
+                                : null,
                         // subscription link
                         key: const ValueKey('subscription-link'),
                         controller: _controllerSubscriptionLink,
@@ -704,10 +708,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       _framed(
                         editing ? mid : bottom,
                         TextFormField(
-                          // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应
-                          onFieldSubmitted: (_) {
-                            if (!state.isLoading) _save(cubit);
-                          },
+                          // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                          // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                          onFieldSubmitted: isDesktopPlatform
+                              ? (_) {
+                                  if (!state.isLoading) _save(cubit);
+                                }
+                              : null,
                         // subscription name
                         key: const ValueKey('subscription-name'),
                         controller: _controllerName,

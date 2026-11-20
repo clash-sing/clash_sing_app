@@ -40,7 +40,8 @@ DesktopCommand? desktopCommandFor(
     LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => DesktopCommand.settings,
     LogicalKeyboardKey.keyN => DesktopCommand.addSubscription,
     LogicalKeyboardKey.keyF => DesktopCommand.search,
-    LogicalKeyboardKey.keyL => DesktopCommand.openLogs,
+    // 日志是侧栏的第六项，也认 6
+    LogicalKeyboardKey.keyL || LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => DesktopCommand.openLogs,
     LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => DesktopCommand.togglePower,
     _ => null,
   };

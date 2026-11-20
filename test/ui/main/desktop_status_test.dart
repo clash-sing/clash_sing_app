@@ -20,7 +20,8 @@ void main() {
   testWidgets('连着：节点名（只取主行）、出站模式、上下行网速', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a | IEPL', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('规则 · ↑ 1.2 KB/s  ↓ 3.4 MB/s'), findsOneWidget);
+    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
   });
 
   testWidgets('网速还没有：只写出站模式', (tester) async {
@@ -49,5 +50,25 @@ void main() {
     await pump(tester, const DesktopStatus(node: 'a-very-long-node-name-that-does-not-fit-in-the-sidebar-at-all', mode: '规则'));
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(DesktopStatus)).width, lessThanOrEqualTo(176));
+  });
+
+  testWidgets('没连上、不是有固定说法的那两类：写具体原因，不重复「连接失败」', (tester) async {
+    await pump(
+      tester,
+      const DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use'),
+    );
+    expect(find.text('bind: address already in use'), findsOneWidget);
+    expect(find.text('连接失败'), findsNothing);
+  });
+
+  testWidgets('没连上、拿不到原因：才写「连接失败」', (tester) async {
+    await pump(tester, const DesktopStatus(failure: VpnErrorKind.other));
+    expect(find.text('连接失败'), findsOneWidget);
+  });
+
+  testWidgets('网速：下行在前（放不下时被省略的是上行）', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+    expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
+    expect(find.text('规则'), findsOneWidget);
   });
 }

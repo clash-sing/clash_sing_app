@@ -16,19 +16,26 @@ class ContextMenuItem {
   final VoidCallback onSelected;
 }
 
-/// 在 [position]（屏幕坐标）弹出一个菜单，返回选了第几项；没选返回 null。
-Future<void> showContextMenuAt(BuildContext context, Offset position, List<ContextMenuItem> items) async {
+/// 在 [position]（屏幕坐标）弹出一个菜单；选了哪一项就调它的回调。
+Future<void> showContextMenuAt(BuildContext context, Offset position, List<ContextMenuItem> items) {
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  return _show(context, RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size), items);
+}
+
+Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenuItem> items) async {
   final tone = AppTone.of(context);
   final picked = await showMenu<int>(
     context: context,
-    position: RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size),
+    position: position,
     items: [
       for (final (i, item) in items.indexed)
         PopupMenuItem<int>(
           value: i,
           height: 40,
-          child: Row(
+          // 一组里选一个：把「是不是当前这一项」读给读屏（对勾只是画出来的）
+          child: Semantics(
+            selected: item.checked,
+            child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (item.checked != null)
@@ -42,10 +49,21 @@ Future<void> showContextMenuAt(BuildContext context, Offset position, List<Conte
               ),
             ],
           ),
+          ),
         ),
     ],
   );
   if (picked != null) items[picked].onSelected();
+}
+
+/// 在 [anchor] 这个部件的下沿弹出菜单（按钮点开的菜单用）：菜单的一条边和按钮对齐。
+Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items) {
+  final box = anchor.findRenderObject()! as RenderBox;
+  final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
+  final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+  // 给一个和按钮同宽、贴在它下面的零高矩形：框架按它的左右两边决定菜单往哪边对齐
+  final rect = Rect.fromLTWH(topLeft.dx, topLeft.dy + box.size.height + 4, box.size.width, 0);
+  return _show(anchor, RelativeRect.fromRect(rect, Offset.zero & overlay.size), items);
 }
 
 /// 给 [child] 加右键菜单。

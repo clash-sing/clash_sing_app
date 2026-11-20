@@ -477,7 +477,8 @@
   "shortcutBack": "返回上一頁",
   "noMatchingLogs": "沒有符合的日誌",
   "viewLogs": "查看日誌",
-  "copy": "複製",
   "copyName": "複製名稱",
-  "copyAddress": "複製位址"
+  "copyAddress": "複製位址",
+  "viewMulti": "多列",
+  "shortcutSearch": "搜尋（節點頁搜節點，日誌頁搜日誌）"
 }

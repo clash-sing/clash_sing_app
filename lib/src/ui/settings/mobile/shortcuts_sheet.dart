@@ -3,7 +3,7 @@ import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 键盘快捷键一览（桌面的设置页里）：每行一条，左边做什么，右边按什么。
+/// 键盘快捷键一览（桌面的设置页里）：窗口中间的对话框，每行一条，左边做什么，右边按什么。
 ///
 /// 快捷键看不见，不列出来等于没有。内容和 [desktopCommandFor] 是同一份：写法由
 /// [desktopShortcutLabel] 给，这里只配上说明。
@@ -22,7 +22,7 @@ void showShortcutsSheet(BuildContext context) {
         (l10n.appendRules, desktopShortcutLabel(DesktopCommand.rules)),
         (l10n.navSettings, desktopShortcutLabel(DesktopCommand.settings)),
         (l10n.shortcutToggle, desktopShortcutLabel(DesktopCommand.togglePower)),
-        (l10n.searchProxies, desktopShortcutLabel(DesktopCommand.search)),
+        (l10n.shortcutSearch, desktopShortcutLabel(DesktopCommand.search)),
         (l10n.testLatency, desktopShortcutLabel(DesktopCommand.testLatency)),
         (l10n.addSubscription, desktopShortcutLabel(DesktopCommand.addSubscription)),
         (l10n.logs, desktopShortcutLabel(DesktopCommand.openLogs)),
@@ -62,8 +62,9 @@ void showShortcutsSheet(BuildContext context) {
                             ),
                             const SizedBox(width: 12),
                             DecoratedBox(
+                              // 键帽只描边、不填底色：这套界面里有底色的都能点，它不能点
                               decoration: BoxDecoration(
-                                color: tone.card,
+                                border: Border.all(color: tone.mut.withValues(alpha: 0.5)),
                                 borderRadius: const BorderRadius.all(Radius.circular(8)),
                               ),
                               child: Padding(
