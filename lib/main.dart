@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
@@ -274,7 +275,10 @@ class _MyAppState extends State<MyApp> with WindowListener {
                     // 托盘菜单跟着连接状态走（手机上什么都不做）
                     child: TrayBinding(
                       // 桌面上连上就开始收日志
-                      child: DesktopLogBinding(child: EscToBack(navigatorKey: navigatorKey, child: child!)),
+                      child: DesktopLogBinding(
+                        // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
+                        child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                      ),
                     ),
                   );
                 },

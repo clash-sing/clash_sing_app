@@ -55,6 +55,13 @@ bool proxiesGridFits(double textScale, {double columnWidth = kProxiesPhoneColumn
 /// 手机双列时每一块大约多宽。
 const double kProxiesPhoneColumn = 164;
 
+/// 现在用不用多列。
+///
+/// 手机和平板只看字号（和这一页一直以来的规则一样：默认字号下再窄的手机也是双列）。
+/// 鼠标操作的平台列数跟着窗口宽度变，所以看这一列实际多宽。
+bool proxiesUseGrid({required double textScale, required double columnWidth, required bool desktop}) =>
+    desktop ? proxiesGridFits(textScale, columnWidth: columnWidth) : proxiesGridFits(textScale);
+
 /// 宽 [width] 的列表区排几列、每列多宽：手机上两列；宽窗口按宽度多排几列。
 (int, double) proxiesColumnsFor(double width, {bool dense = false}) {
   // 鼠标的尺寸下一格只有一行字，列可以窄一些
@@ -142,7 +149,7 @@ class ProxiesPageMobile extends StatefulWidget {
   /// 别的代理组、搜索、排序、多列都在节点页。
   final bool embedded;
 
-  /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到时不动（停在控制器现在指的那一组）。
+  /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到时什么组都不显示。
   final String? group;
 
   @override
@@ -205,8 +212,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
   }
 
-  /// 搜索框里按回车选哪一个：现在列出来的第一个（见下面列节点的地方）。
-  (ClientGroup, ClientGroupItem)? _firstShown;
 
   /// 桌面的工具栏：搜索框，右边是排序和单列 / 双列。
   ///
@@ -224,7 +229,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       child: LayoutBuilder(
         builder: (context, box) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
-          final showLayout = proxiesGridFits(scale, columnWidth: proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$2);
+          final showLayout = proxiesUseGrid(
+            textScale: scale,
+            columnWidth: proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$2,
+            desktop: _dense,
+          );
           // 窄的时候先让出视图切换，再让出排序；搜索框一直在
           final roomForSort = box.maxWidth >= 380;
           final roomForLayout = showLayout && box.maxWidth >= 480;
@@ -249,7 +258,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       // 回车：选现在列出来的第一个
                       onSubmitted: () {
                         // 搜索框是空的时候不选：按一下回车不该把节点换了
-                        final first = _query.trim().isEmpty ? null : _firstShown;
+                        final first = _query.trim().isEmpty ? null : _firstMatchNow();
                         if (first != null) _pick(first.$1, first.$2);
                       },
                       // 向下：直接走到结果的第一块（中间隔着代理组标签那一排，不在那里停）
@@ -354,6 +363,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     if (mounted) setState(() {});
   }
 
+  /// 现在这一组里，按现在的排序和搜索词，排第一的是谁。回车时现算：输入和回车落在同一帧时，
+  /// 列表还没按新的搜索词重建，上一帧记下的第一项是旧的。
+  (ClientGroup, ClientGroupItem)? _firstMatchNow() {
+    final controller = _tabController;
+    final groups = context.read<ProxiesCubit>().state.groups;
+    if (controller == null || groups.isEmpty) return null;
+    final group = groups[controller.index.clamp(0, groups.length - 1)];
+    final items = filterGroupItems(sortGroupItems(group.items, SettingsStorage().proxiesSortMode), _search.text);
+    return items.isEmpty ? null : (group, items.first);
+  }
+
   /// 切到主页选的那个代理组。它不是分组（是单个节点）或还没加载到时不动。
   void _applyFocus() {
     final tag = proxiesFocusGroup.value;
@@ -405,6 +425,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 排序和视图：一个底部面板。点了立即生效，面板不关，点外面关闭。
   Future<void> _showViewOptions(BuildContext context) async {
+    final box = this.context.findRenderObject();
+    final pageWidth = box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -418,8 +440,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           }
 
           return ProxiesViewOptions(
-            // 系统字号放大后双列用不了（见 proxiesGridFits）：不显示这一组，免得选了没反应
-            showLayout: proxiesGridFits(MediaQuery.textScalerOf(sheetContext).scale(1)),
+            // 多列用不了时（见 proxiesUseGrid）不显示这一组，免得选了没反应。和列表用同一条判断：
+            // 电脑上按这一页现在多宽算
+            showLayout: proxiesUseGrid(
+              textScale: MediaQuery.textScalerOf(sheetContext).scale(1),
+              columnWidth: proxiesColumnsFor(pageWidth, dense: _dense).$2,
+              desktop: _dense,
+            ),
             grid: SettingsStorage().proxiesViewMode == 0,
             sortIndex: modes.indexOf(SettingsStorage().proxiesSortMode),
             sortLabels: [for (final m in modes) _sortLabel(sheetContext, m)],
@@ -451,8 +478,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     _shownState = state;
     _shownController = controller;
     // 嵌入时只管指定的那一组：控制器对到它（测速、选节点都按控制器现在指的组）
-    if (widget.embedded && controller != null && widget.group != null) {
-      final want = state.groups.indexWhere((g) => g.tag == widget.group);
+    // 找不到要显示的那一组（直连、默认出站不是分组）：什么组都不显示，不拿别的组顶上
+    var missing = false;
+    if (widget.embedded && controller != null) {
+      final want = widget.group == null ? -1 : state.groups.indexWhere((g) => g.tag == widget.group);
+      missing = want < 0;
       if (want >= 0 && want != controller.index) controller.index = want;
     }
     return Scaffold(
@@ -494,7 +524,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 reverseDuration: Duration.zero,
                 layoutBuilder: (current, previous) =>
                     Stack(fit: StackFit.expand, children: [...previous, ?current]),
-                child: controller == null
+                child: controller == null || missing
                     ? KeyedSubtree(
                         key: const ValueKey('proxies-offline'),
                         child: Column(
@@ -721,7 +751,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       initialIndex: preservedIndex,
     )..addListener(_onTabChanged);
     // 页面第一次建好时，主页可能已经带了要打开的代理组
-    WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocus());
+    // 嵌入的那一份不接这个请求（它是给完整的节点页的）
+    if (!widget.embedded) WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocus());
   }
 
   /// 构建单个分组页：选中链路（读数）+ 节点列表
@@ -809,7 +840,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     // 搜索只在桌面的工具栏里有；筛完顺序不变
     final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;
-    _firstShown = sortedItems.isEmpty ? null : (group, sortedItems.first);
     if (searching && sortedItems.isEmpty) {
       return Align(
         alignment: const Alignment(0, -0.6),
@@ -843,7 +873,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 手机上两列；宽窗口（桌面）按宽度多排几列
           final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
-          if (!proxiesGridFits(scale, columnWidth: columnWidth)) return list();
+          if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return list();
           return GridView.builder(
             key: PageStorageKey('proxies-${group.tag}'),
             padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),

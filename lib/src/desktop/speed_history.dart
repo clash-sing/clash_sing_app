@@ -57,6 +57,10 @@ class SpeedHistory extends StatefulWidget {
 
 class _SpeedHistoryState extends State<SpeedHistory> {
   final _samples = SpeedSamples();
+
+  /// 这一次连接有没有收到过它自己的状态。连接状态里留着上一次连接最后一条流量状态，
+  /// 新连接刚连上时读到的是那一条：不显示，也不记成一个点。
+  bool _fresh = false;
   final _tick = ValueNotifier(0);
 
   @override
@@ -65,16 +69,19 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     super.dispose();
   }
 
-  void _onState(VpnState state) {
+  void _onState(VpnState previous, VpnState state) {
     final status = state.clientStatus;
     if (state.proxyState is! ProxyStarted) {
-      if (_samples.length > 0) {
+      if (_samples.length > 0 || _fresh) {
         _samples.clear();
+        _fresh = false;
         _tick.value++;
       }
       return;
     }
-    if (status == null || !status.trafficAvailable) return;
+    // 状态对象换了才算这一次连接自己的
+    if (previous.proxyState is ProxyStarted && !identical(previous.clientStatus, status)) _fresh = true;
+    if (!_fresh || status == null || !status.trafficAvailable) return;
     _samples.add(down: status.downlink, up: status.uplink);
     _tick.value++;
   }
@@ -84,7 +91,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    final live = status != null && status.trafficAvailable;
+    final live = _fresh && status != null && status.trafficAvailable;
     String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
     final number = TextStyle(
       fontSize: 14,
@@ -100,9 +107,16 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     );
     return BlocListener<VpnBloc, VpnState>(
       // 内核每秒报一次状态：每来一次记一个点
-      listenWhen: (previous, current) =>
-          previous.clientStatus != current.clientStatus || previous.proxyState != current.proxyState,
-      listener: (context, state) => _onState(state),
+      // listener 拿不到上一个状态：在 listenWhen 里处理（它每次状态变化都会被调用一次）
+      listenWhen: (previous, current) {
+        if (!identical(previous.clientStatus, current.clientStatus) || previous.proxyState != current.proxyState) {
+          final was = _fresh;
+          _onState(previous, current);
+          if (was != _fresh && mounted) setState(() {});
+        }
+        return false;
+      },
+      listener: (context, state) {},
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

@@ -65,4 +65,31 @@ void main() {
     expect(find.text('dialog'), findsNothing);
     expect(find.text('second'), findsOneWidget);
   });
+
+  testWidgets('开着一个不让点外面关掉的对话框（正在执行的操作）：Esc 也不关它', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        builder: (context, child) => EscToBack(navigatorKey: navigatorKey, child: child!),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => const AlertDialog(content: Text('working')),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('working'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('working'), findsOneWidget);
+  });
 }

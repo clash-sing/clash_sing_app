@@ -13,7 +13,21 @@ import 'package:material_ui/material_ui.dart';
 /// 前置门的顺序与成败处理和改动前的首页连接按钮一致，每一步之后都检查 context 是否还在。
 ///
 /// [beforePrompt] 在前置门要弹对话框之前调用：从托盘发起连接时用它把窗口叫出来。
+/// 前置检查还在走的时候（可能开着对话框、在等订阅更新）又来一次：不再走第二遍。
+/// 托盘、侧栏、快捷键都从这里进；这一段里连接状态还是「未连接」，挡不住重复的请求。
+bool _connecting = false;
+
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
+  if (_connecting) return;
+  _connecting = true;
+  try {
+    await _runConnect(context, beforePrompt: beforePrompt);
+  } finally {
+    _connecting = false;
+  }
+}
+
+Future<void> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   await notificationPermissionChecker(context);
   if (!context.mounted) return;
   // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，

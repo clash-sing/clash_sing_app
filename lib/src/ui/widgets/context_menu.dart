@@ -18,14 +18,21 @@ class ContextMenuItem {
 
 /// 在 [position]（屏幕坐标）弹出一个菜单；选了哪一项就调它的回调。
 Future<void> showContextMenuAt(BuildContext context, Offset position, List<ContextMenuItem> items) {
-  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final overlay = _rootOverlay(context);
   return _show(context, RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size), items);
 }
+
+/// 最外层导航器的那一层：菜单开在它上面，位置也按它算（给的都是屏幕坐标）。
+RenderBox _rootOverlay(BuildContext context) =>
+    Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
 
 Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenuItem> items) async {
   final tone = AppTone.of(context);
   final picked = await showMenu<int>(
     context: context,
+    // 开在最外层的导航器上：菜单开着的时候，下面的页面不再是最上面的一页，
+    // 页面级的快捷键（连接、换页、测速）就不会在菜单背后生效
+    useRootNavigator: true,
     position: position,
     items: [
       for (final (i, item) in items.indexed)
@@ -59,7 +66,7 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
 /// 在 [anchor] 这个部件的下沿弹出菜单（按钮点开的菜单用）：菜单的一条边和按钮对齐。
 Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bool alignEnd = false}) {
   final box = anchor.findRenderObject()! as RenderBox;
-  final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
+  final overlay = _rootOverlay(anchor);
   final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
   // 给一个和按钮同宽、贴在它下面的零高矩形：框架按它的左右两边决定菜单往哪边对齐
   final top = topLeft.dy + box.size.height;
@@ -81,7 +88,7 @@ Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bo
 ///
 /// 三种打开方式是同一份菜单：鼠标右键点；键盘焦点在里面时按菜单键或 Shift+F10；
 /// 读屏的自定义操作（每一项一个）。左键、回车仍归 [child] 自己。
-/// [items] 为空时不加任何东西。
+/// [items] 为空时什么都不做（但包的层数不变）。
 class ContextMenuRegion extends StatelessWidget {
   const ContextMenuRegion({super.key, required this.items, required this.child});
 
@@ -90,7 +97,9 @@ class ContextMenuRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return child;
+    // 没有菜单项时也包同样的几层（只是什么都不做）：菜单项时有时无的地方（出口地址遮蔽以后
+    // 没有「复制地址」），里面的控件不会因为外面多一层少一层而被重建、丢掉键盘焦点
+    final none = items.isEmpty;
     return Semantics(
       customSemanticsActions: {
         for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected,
@@ -106,7 +115,7 @@ class ContextMenuRegion extends StatelessWidget {
               onInvoke: (_) {
                 // 键盘打开：菜单出在这一块的中间
                 final box = context.findRenderObject();
-                if (box is RenderBox && box.attached) {
+                if (!none && box is RenderBox && box.attached) {
                   showContextMenuAt(context, box.localToGlobal(box.size.center(Offset.zero)), items);
                 }
                 return null;
@@ -114,8 +123,10 @@ class ContextMenuRegion extends StatelessWidget {
             ),
           },
           child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onSecondaryTapUp: (details) => showContextMenuAt(context, details.globalPosition, items),
+            behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
+            // 右键不是读屏的操作（读屏走上面的自定义操作）：不在语义树里留一个没有名字的可点节点
+            excludeFromSemantics: true,
+            onSecondaryTapUp: none ? null : (details) => showContextMenuAt(context, details.globalPosition, items),
             child: child,
           ),
         ),

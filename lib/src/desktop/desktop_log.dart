@@ -15,7 +15,7 @@ abstract final class DesktopLog {
   static LogCubit? _cubit;
 
   /// 应用拿着的那一份；第一次用到时才建。
-  static LogCubit get cubit => _cubit ??= LogCubit();
+  static LogCubit get cubit => _cubit ??= LogCubit(resident: true);
 
   /// 测试里换成自己的（或者清掉）。
   @visibleForTesting

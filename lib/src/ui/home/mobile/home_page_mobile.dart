@@ -630,7 +630,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     // 没连上时只有一行高的内容（出口）：不留出站模式那一句话的地方
                     // 订阅那一格在的时候它有三行（名字、用量、到期），也要这么高
                     height: connected || (profileId > 0 && box.maxWidth >= _fourCells)
-                        ? MediaQuery.textScalerOf(context).scale(124).clamp(124.0, 250.0)
+                        ? MediaQuery.textScalerOf(context).scale(128).clamp(128.0, 256.0)
                         : MediaQuery.textScalerOf(context).scale(84).clamp(84.0, 170.0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -642,7 +642,15 @@ class _HomePageMobileState extends State<HomePageMobile>
                             if (c.key != const ValueKey('home-subscription') || box.maxWidth >= _fourCells) c,
                         ].indexed) ...[
                           if (i > 0) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: line(vertical: true)),
-                          Expanded(child: c),
+                          // 出口那一格最宽：要写得下一个完整的 IPv4 地址和旁边的刷新键
+                          Expanded(
+                            flex: switch (c.key) {
+                              const ValueKey('home-strip') => 6,
+                              const ValueKey('home-speed') => 4,
+                              _ => 5,
+                            },
+                            child: c,
+                          ),
                         ],
                       ],
                     ),
@@ -1012,7 +1020,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
           ContextMenuRegion(
             items: [
-              if (!(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
+              if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
                 ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
             ],
             child: Capsule(

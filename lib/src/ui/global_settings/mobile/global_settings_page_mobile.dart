@@ -82,7 +82,9 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                         borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: items.length),
                         clipBehavior: Clip.antiAlias,
                         // 输入框那两块：聚焦时整块一圈深蓝框，圆角和这一块的底色一样
-                        child: items[i] is _InlineField
+                        child: items[i] is! _InlineField && isDesktopPlatform
+                            ? FocusOutline(radius: PointerDensity.radius, child: items[i])
+                            : items[i] is _InlineField
                             ? FieldFrame(
                                 radius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: items.length),
                                 child: items[i],

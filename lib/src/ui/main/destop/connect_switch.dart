@@ -67,6 +67,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     final duration = still ? Duration.zero : Motion.select;
     // 还没到位的时候不接点击：那一下既连不上也断不开
     final onTap = busy ? null : widget.onTap;
+    // 关着的轨道：比侧栏的底色深得多（对比要到 3:1），不然这颗最要紧的控件看不出形状
+    final off = Color.alphaBlend(tone.mut.withValues(alpha: 0.72), tone.page);
     return Semantics(
       container: true,
       button: true,
@@ -121,8 +123,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                         color: on
                             ? tone.sel
                             : failed
-                            ? Color.alphaBlend(tone.bad.withValues(alpha: 0.28), tone.track)
-                            : tone.track,
+                            ? Color.alphaBlend(tone.bad.withValues(alpha: 0.6), off)
+                            : off,
                       ),
                       child: AnimatedAlign(
                         duration: duration,

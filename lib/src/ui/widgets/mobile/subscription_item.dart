@@ -371,7 +371,7 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
                     );
                   }),
                   // 复制订阅链接：本地文件的订阅没有链接可复制
-                  if (!isLocalFileSubscription(profile.url))
+                  if (isDesktopPlatform && !isLocalFileSubscription(profile.url))
                     (r) => row(r, CsIcons.contentPaste, l10n.copyLink, () {
                       Navigator.pop(sheetContext);
                       if (context.mounted) copyText(context, profile.url);

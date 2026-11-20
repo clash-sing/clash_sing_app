@@ -102,4 +102,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PopupMenuItem<int>), findsNothing);
   });
+
+  testWidgets('菜单开在最外层的导航器上：它开着的时候，下面那一页不再是「最上面的一页」', (tester) async {
+    final rootKey = GlobalKey<NavigatorState>();
+    late BuildContext inner;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: rootKey,
+        home: Scaffold(
+          // 一个嵌套的导航器：桌面主框架里每一页都在自己的分支导航器里
+          body: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (context) {
+                inner = context;
+                return const Center(child: Text('page'));
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final root = rootKey.currentState!;
+    Route<dynamic>? top() {
+      Route<dynamic>? r;
+      root.popUntil((route) {
+        r = route;
+        return true;
+      });
+      return r;
+    }
+
+    final before = top();
+    showContextMenuAt(inner, const Offset(40, 40), [ContextMenuItem(label: '复制', onSelected: () {})]);
+    await tester.pumpAndSettle();
+    expect(find.text('复制'), findsOneWidget);
+    expect(top(), isNot(same(before)), reason: '菜单没有开在最外层的导航器上');
+  });
 }

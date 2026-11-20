@@ -17,7 +17,7 @@ class LogCubit extends Cubit<LogState> {
   final FlutterSingBox _singBox;
   StreamSubscription<List<ClientLog>>? _subscription;
 
-  LogCubit({FlutterSingBox? singBox, DateTime Function()? now})
+  LogCubit({FlutterSingBox? singBox, DateTime Function()? now, this.resident = false})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _now = now ?? DateTime.now,
       super(_initialState());
@@ -29,6 +29,12 @@ class LogCubit extends Cubit<LogState> {
   /// 不用订阅自己的暂停：日志流是广播流，暂停期间的事件会在订阅里一直攒着，没有上限；
   /// 桌面上这一份是常驻的，暂停以后离开日志页，会一直攒到下一次回来。
   bool _paused = false;
+
+  /// 常驻的那一份（桌面：从开始连接就收，断开以后留着，日志页开很久）。它暂停时直接丢掉
+  /// 新来的行，并且最多留 [maxLogs] 行：否则暂停着离开日志页会一直攒，内存只增不减。
+  /// 随页面新建的那一份（手机、平板、TV）不是这样：暂停用订阅自己的暂停，继续以后补回来；
+  /// 不设行数上限。
+  final bool resident;
 
   static LogState _initialState() {
     final logLevel = SettingsStorage().logLevel;
@@ -46,13 +52,21 @@ class LogCubit extends Cubit<LogState> {
   }
 
   void beginListening() {
-    _subscription ??= _singBox.logStream.listen(_onLogs);
+    if (_subscription == null) {
+      _subscription = _singBox.logStream.listen(_onLogs);
+    } else if (!resident) {
+      _subscription!.resume();
+    }
     _paused = false;
     emit(state.copyWith(isListening: true));
   }
 
   void pauseListening() {
-    _paused = true;
+    if (resident) {
+      _paused = true;
+    } else {
+      _subscription?.pause();
+    }
     emit(state.copyWith(isListening: false));
   }
 
@@ -79,7 +93,7 @@ class LogCubit extends Cubit<LogState> {
     final all = [...state.logs, ...added];
     emit(
       state.copyWith(
-        logs: all.length > maxLogs ? all.sublist(all.length - maxLogs) : all,
+        logs: resident && all.length > maxLogs ? all.sublist(all.length - maxLogs) : all,
       ),
     );
   }
@@ -94,7 +108,7 @@ class LogCubit extends Cubit<LogState> {
     emit(state.copyWith(levelFilters: newLevelFilters));
   }
 
-  /// 最多留这么多行；超过以后丢最旧的。日志页在桌面上会开很久，不设上限内存只增不减。
+  /// 常驻的那一份最多留这么多行；超过以后丢最旧的。
   static const int maxLogs = 5000;
 
   void _onLogs(List<ClientLog> newLogs) {
@@ -103,28 +117,33 @@ class LogCubit extends Cubit<LogState> {
     final time = _now();
     // 一批日志攒成一次状态更新：每行发一次的话，每行都要复制整张表、重建一次列表
     final added = <SingBoxLog>[];
-    for (final log in newLogs) {
-      final replaceAnsiLog = isMobile
-          ? log.message.replaceAll(ansiEscapeRegex, '')
-          : log.message;
-      if (log.level >= 0) {
-        final logLevel = LogLevel.values[7 - log.level];
-        if (state.levelFilters[logLevel] == true) {
-          added.add(
-            SingBoxLog(
-              log: isMobile
-                  ? replaceAnsiLog.substring(logLevel.name.length)
-                  : replaceAnsiLog,
-              level: logLevel,
-              time: time,
-            ),
-          );
+    // 一条认不出（级别越界等）时，它前面已经收下的行照样留下
+    try {
+      for (final log in newLogs) {
+        final replaceAnsiLog = isMobile
+            ? log.message.replaceAll(ansiEscapeRegex, '')
+            : log.message;
+        // 级别在已知范围之外的（内核以后加了新级别）当成没有级别的一行，不让它把这一批打断
+        if (log.level >= 0 && 7 - log.level >= 0 && 7 - log.level < LogLevel.values.length) {
+          final logLevel = LogLevel.values[7 - log.level];
+          if (state.levelFilters[logLevel] == true) {
+            added.add(
+              SingBoxLog(
+                log: isMobile
+                    ? replaceAnsiLog.substring(logLevel.name.length)
+                    : replaceAnsiLog,
+                level: logLevel,
+                time: time,
+              ),
+            );
+          }
+        } else {
+          added.add(SingBoxLog(log: replaceAnsiLog, level: null, time: time));
         }
-      } else {
-        added.add(SingBoxLog(log: replaceAnsiLog, level: null, time: time));
       }
+    } finally {
+      _append(added);
     }
-    _append(added);
   }
 
   @override

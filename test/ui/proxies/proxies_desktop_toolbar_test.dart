@@ -188,7 +188,7 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,
-          home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true)),
+          home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: 'proxy')),
         ),
       ),
     );
@@ -233,5 +233,53 @@ void main() {
     expect(find.textContaining('second'), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
+  });
+
+  Future<void> pumpEmbedded(WidgetTester tester, String? group) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(700, 700);
+    addTearDown(tester.view.reset);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: group)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('嵌入的那一份拿不到要显示的代理组（直连、默认出站不是分组）：不显示别的组，也没有测速', (tester) async {
+    for (final group in [null, 'not-a-group']) {
+      await pumpEmbedded(tester, group);
+      expect(find.byType(ProxyTile), findsNothing, reason: '$group');
+      expect(find.byKey(const ValueKey('proxies-test')), findsNothing, reason: '$group');
+      expect(find.byKey(const ValueKey('proxies-embedded-group')), findsNothing, reason: '$group');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('嵌入的那一份建好以后（帧末也算）不拿走「打开哪个代理组」的请求', (tester) async {
+    addTearDown(() => proxiesFocusGroup.value = null);
+    proxiesFocusGroup.value = 'second';
+    await pumpEmbedded(tester, 'proxy');
+    expect(proxiesFocusGroup.value, 'second');
+  });
+
+  test('手机和平板：双列只看字号（默认字号下再窄的手机也是双列）；电脑：看这一列实际多宽', () {
+    expect(proxiesUseGrid(textScale: 1.0, columnWidth: 140, desktop: false), isTrue);
+    expect(proxiesUseGrid(textScale: 1.15, columnWidth: 300, desktop: false), isFalse);
+    expect(proxiesUseGrid(textScale: 1.5, columnWidth: 300, desktop: true), isTrue);
+    expect(proxiesUseGrid(textScale: 1.0, columnWidth: 120, desktop: true), isFalse);
   });
 }

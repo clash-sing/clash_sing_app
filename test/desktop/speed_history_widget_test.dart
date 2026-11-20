@@ -32,7 +32,7 @@ ClientStatus _status({required int down, required int up}) => ClientStatus(
 /// 主页格子里的网速：格子窄的时候两个数各占一行，不被截断。
 void main() {
   // 测试字体每个字都是方块，比真字体宽得多：这里的 200 相当于真机上更窄的格子
-  testWidgets('格子窄：下行、上行两个数各占一行，都写得全', (tester) async {
+  testWidgets('格子窄：下行、上行两个数各占一行，都写得全；上一次连接留下的读数不显示', (tester) async {
     final vpn = _FakeVpnBloc();
     addTearDown(vpn.close);
     vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
@@ -48,6 +48,12 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
+    // 刚建好时手上那一条状态可能是上一次连接留下的：不显示
+    expect(find.textContaining('941.9', findRichText: true), findsNothing);
+    // 这一次连接自己的第一条状态到了才显示
+    vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
+    await tester.pump();
     await tester.pump();
     final lines = tester.renderObjectList<RenderParagraph>(
       find.descendant(of: find.byType(SpeedHistory), matching: find.byType(RichText)),
