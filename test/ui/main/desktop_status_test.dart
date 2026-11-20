@@ -1,0 +1,53 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 侧栏里电源键上面的读数：连着时写走哪里，没连上时写为什么。
+void main() {
+  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+    MaterialApp(
+      theme: lightTheme,
+      locale: const Locale('zh'),
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: S.supportedLocales,
+      home: Scaffold(body: Center(child: SizedBox(width: 176, child: child))),
+    ),
+  );
+
+  testWidgets('连着：节点名（只取主行）、出站模式、上下行网速', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a | IEPL', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+    expect(find.text('node-a'), findsOneWidget);
+    expect(find.text('规则 · ↑ 1.2 KB/s  ↓ 3.4 MB/s'), findsOneWidget);
+  });
+
+  testWidgets('网速还没有：只写出站模式', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
+    expect(find.text('全局'), findsOneWidget);
+  });
+
+  testWidgets('什么都没有（没连）：不占地方', (tester) async {
+    await pump(tester, const DesktopStatus());
+    expect(tester.getSize(find.byType(DesktopStatus)).height, 0);
+  });
+
+  testWidgets('没连上：写原因，不写节点和网速；「看日志」点了回调', (tester) async {
+    var opened = 0;
+    await pump(
+      tester,
+      DesktopStatus(failure: VpnErrorKind.ruleSetDownload, node: 'node-a', mode: '规则', onLogs: () => opened++),
+    );
+    expect(find.text('规则集下载失败'), findsOneWidget);
+    expect(find.text('node-a'), findsNothing);
+    await tester.tap(find.text('看日志'));
+    expect(opened, 1);
+  });
+
+  testWidgets('很长的节点名：截断，不撑破侧栏', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'a-very-long-node-name-that-does-not-fit-in-the-sidebar-at-all', mode: '规则'));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(DesktopStatus)).width, lessThanOrEqualTo(176));
+  });
+}

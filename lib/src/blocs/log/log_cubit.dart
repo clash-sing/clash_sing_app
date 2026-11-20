@@ -59,41 +59,41 @@ class LogCubit extends Cubit<LogState> {
     emit(state.copyWith(levelFilters: newLevelFilters));
   }
 
+  /// 最多留这么多行；超过以后丢最旧的。日志页在桌面上会开很久，不设上限内存只增不减。
+  static const int maxLogs = 5000;
+
   void _onLogs(List<ClientLog> newLogs) {
     if (newLogs.isEmpty) return;
+    final isMobile = io.Platform.isAndroid || io.Platform.isIOS;
+    // 一批日志攒成一次状态更新：每行发一次的话，每行都要复制整张表、重建一次列表
+    final added = <SingBoxLog>[];
     for (final log in newLogs) {
-      final isMobile = io.Platform.isAndroid || io.Platform.isIOS;
       final replaceAnsiLog = isMobile
           ? log.message.replaceAll(ansiEscapeRegex, '')
           : log.message;
       if (log.level >= 0) {
         final logLevel = LogLevel.values[7 - log.level];
         if (state.levelFilters[logLevel] == true) {
-          emit(
-            state.copyWith(
-              logs: [
-                ...state.logs,
-                SingBoxLog(
-                  log: isMobile
-                      ? replaceAnsiLog.substring(logLevel.name.length)
-                      : replaceAnsiLog,
-                  level: logLevel,
-                ),
-              ],
+          added.add(
+            SingBoxLog(
+              log: isMobile
+                  ? replaceAnsiLog.substring(logLevel.name.length)
+                  : replaceAnsiLog,
+              level: logLevel,
             ),
           );
         }
       } else {
-        emit(
-          state.copyWith(
-            logs: [
-              ...state.logs,
-              SingBoxLog(log: replaceAnsiLog, level: null),
-            ],
-          ),
-        );
+        added.add(SingBoxLog(log: replaceAnsiLog, level: null));
       }
     }
+    if (added.isEmpty) return;
+    final all = [...state.logs, ...added];
+    emit(
+      state.copyWith(
+        logs: all.length > maxLogs ? all.sublist(all.length - maxLogs) : all,
+      ),
+    );
   }
 
   @override

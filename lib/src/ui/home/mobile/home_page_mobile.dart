@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -637,9 +638,12 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 出口 IP 是一块小胶囊：点它遮蔽，再点显示。被遮蔽的是地址，所以直接点地址，
           // 不另外放一颗键。有底色表示能点；里面的小眼睛说明点了会怎样。
           // 最多占半行（IPv6 很长），右边的网速或提示靠右
-          // 右键复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时不复制
-          CopyOnSecondaryTap(
-            text: hideIp || loading || failed ? null : ipState.ipInfo?.ip,
+          // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
+          ContextMenuRegion(
+            items: [
+              if (!(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
+                ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
+            ],
             child: Capsule(
             key: const ValueKey('exit-ip-chip'),
             // 读数类：看得见的胶囊高 26（系统字号调大时跟着长高），可点的高度 48

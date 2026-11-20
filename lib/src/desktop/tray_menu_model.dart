@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -35,6 +36,7 @@ class TrayMenuModel {
     required this.powerEnabled,
     required this.powerAction,
     required this.modes,
+    required this.tooltip,
   });
 
   final String powerLabel;
@@ -44,16 +46,21 @@ class TrayMenuModel {
   /// 出站模式。只在连着时有。
   final List<TrayModeItem> modes;
 
+  /// 鼠标停在托盘图标上显示的文字：应用名、连没连上、什么模式。窗口收起以后，
+  /// 这是不开菜单就能看到状态的唯一地方。
+  final String tooltip;
+
   @override
   bool operator ==(Object other) =>
       other is TrayMenuModel &&
       other.powerLabel == powerLabel &&
       other.powerEnabled == powerEnabled &&
       other.powerAction == powerAction &&
+      other.tooltip == tooltip &&
       listEquals(other.modes, modes);
 
   @override
-  int get hashCode => Object.hash(powerLabel, powerEnabled, powerAction, Object.hashAll(modes));
+  int get hashCode => Object.hash(powerLabel, powerEnabled, powerAction, tooltip, Object.hashAll(modes));
 }
 
 /// 按连接阶段算托盘菜单。
@@ -65,6 +72,7 @@ TrayMenuModel trayMenuModelOf({
   required bool hasSubscription,
   required ClientClashMode? clashMode,
   required S l10n,
+  VpnErrorKind? failure,
 }) {
   final (label, enabled, action) = switch (phase) {
     ConnectionPhase.connected => (l10n.actionDisconnect, true, TrayPowerAction.disconnect),
@@ -83,5 +91,23 @@ TrayMenuModel trayMenuModelOf({
             ),
         ]
       : const <TrayModeItem>[];
-  return TrayMenuModel(powerLabel: label, powerEnabled: enabled, powerAction: action, modes: modes);
+  final word = switch (phase) {
+    ConnectionPhase.idle => l10n.notConnected,
+    ConnectionPhase.connecting => l10n.connecting,
+    ConnectionPhase.connected => l10n.connected,
+    ConnectionPhase.disconnecting => l10n.disconnecting,
+    ConnectionPhase.failed => switch (failure) {
+      VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
+      VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+      _ => l10n.connectFailed,
+    },
+  };
+  final current = modes.where((m) => m.checked).firstOrNull;
+  return TrayMenuModel(
+    powerLabel: label,
+    powerEnabled: enabled,
+    powerAction: action,
+    modes: modes,
+    tooltip: [l10n.appTitle, word, ?current?.label].join(' · '),
+  );
 }

@@ -1,18 +1,22 @@
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 搜索框：一颗胶囊，左边放大镜，有字时右边一颗清空键。聚焦是整块一圈的深蓝框。
 ///
 /// 用在列表很长、要按名字找的地方（节点、日志）。只管输入；筛什么由外面决定。
-class SearchBox extends StatelessWidget {
+class SearchBox extends StatefulWidget {
   const SearchBox({
     super.key,
     required this.controller,
     required this.hint,
     required this.onChanged,
     this.focusNode,
+    this.onSubmitted,
+    this.onArrowDown,
   });
 
   final TextEditingController controller;
@@ -20,21 +24,72 @@ class SearchBox extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final FocusNode? focusNode;
 
+  /// 按回车。
+  final VoidCallback? onSubmitted;
+
+  /// 按向下键（从搜索框走到结果里）。
+  final VoidCallback? onArrowDown;
+
   static const double height = 44;
   static const _radius = BorderRadius.all(Radius.circular(height / 2));
   static const _shape = OutlineInputBorder(borderSide: BorderSide.none, borderRadius: _radius);
 
   @override
+  State<SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<SearchBox> {
+  /// 外面没给焦点节点时自己用的那一个。
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  TextEditingController get controller => widget.controller;
+  ValueChanged<String> get onChanged => widget.onChanged;
+
+  @override
+  void dispose() {
+    _focus.onKeyEvent = null;
+    _own?.dispose();
+    super.dispose();
+  }
+
+  /// 键挂在输入框自己的焦点节点上：方向键会被输入框里面的文字编辑先拿走，挂在外面收不到。
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Esc：有字先清空；没字了再把焦点放掉。两种都不往外传（外面的 Esc 是返回上一页）
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (controller.text.isNotEmpty) {
+        controller.clear();
+        onChanged('');
+      } else {
+        node.unfocus();
+      }
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown && widget.onArrowDown != null) {
+      widget.onArrowDown!();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final hint = widget.hint;
+    final onSubmitted = widget.onSubmitted;
+    _focus.onKeyEvent = _onKey;
+    // 系统字号调大时跟着长高，不裁字
+    final height = scaledExtent(context, SearchBox.height);
     return FieldFrame(
-      radius: _radius,
+      radius: SearchBox._radius,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) => TextField(
           controller: controller,
-          focusNode: focusNode,
+          focusNode: _focus,
           onChanged: onChanged,
+          onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
           textInputAction: TextInputAction.search,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
@@ -43,10 +98,10 @@ class SearchBox extends StatelessWidget {
             fillColor: tone.card,
             hintText: hint,
             hintStyle: TextStyle(fontSize: 14, color: tone.mut),
-            constraints: const BoxConstraints(minHeight: height, maxHeight: height),
+            constraints: BoxConstraints(minHeight: height, maxHeight: height),
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             prefixIcon: Icon(CsIcons.search, size: 20, color: tone.mut),
-            prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: height),
+            prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: height),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(
@@ -57,11 +112,11 @@ class SearchBox extends StatelessWidget {
                       onChanged('');
                     },
                   ),
-            suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: height),
+            suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: height),
             // 只用来给底色定圆角，不画线
-            border: _shape,
-            enabledBorder: _shape,
-            focusedBorder: _shape,
+            border: SearchBox._shape,
+            enabledBorder: SearchBox._shape,
+            focusedBorder: SearchBox._shape,
           ),
         ),
       ),

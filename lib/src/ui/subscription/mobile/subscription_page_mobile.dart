@@ -576,6 +576,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                           top,
                           invalid: _linkInvalid,
                           TextFormField(
+                            // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应
+                            onFieldSubmitted: (_) {
+                              if (!state.isLoading) _save(cubit);
+                            },
                         // subscription link
                         key: const ValueKey('subscription-link'),
                         controller: _controllerSubscriptionLink,
@@ -700,6 +704,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       _framed(
                         editing ? mid : bottom,
                         TextFormField(
+                          // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应
+                          onFieldSubmitted: (_) {
+                            if (!state.isLoading) _save(cubit);
+                          },
                         // subscription name
                         key: const ValueKey('subscription-name'),
                         controller: _controllerName,

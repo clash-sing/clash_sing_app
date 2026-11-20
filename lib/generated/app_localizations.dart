@@ -2197,6 +2197,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'没有匹配的日志'**
   String get noMatchingLogs;
+
+  /// No description provided for @viewLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'看日志'**
+  String get viewLogs;
+
+  /// No description provided for @copy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get copy;
+
+  /// No description provided for @copyName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制名称'**
+  String get copyName;
+
+  /// No description provided for @copyAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制地址'**
+  String get copyAddress;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

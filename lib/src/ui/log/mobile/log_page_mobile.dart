@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
@@ -40,6 +41,9 @@ List<SingBoxLog> filterLogs(List<SingBoxLog> logs, String query) {
 String logsAsText(List<SingBoxLog> logs) =>
     [for (final log in logs) '${log.level == null ? '' : '${log.level!.name} '}${log.log}'].join('\n');
 
+/// 让日志页的搜索框拿到焦点（桌面的 Ctrl+F）：数值每加一次请求一次。
+final ValueNotifier<int> logSearchRequest = ValueNotifier(0);
+
 class LogPageMobile extends StatefulWidget {
   const LogPageMobile({super.key});
 
@@ -50,17 +54,25 @@ class LogPageMobile extends StatefulWidget {
 class _LogPageMobileState extends State<LogPageMobile> {
   /// 搜索：只看含这几个字的行。
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   String _query = '';
+
+  void _focusSearch() {
+    if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
+  }
 
   @override
   void dispose() {
+    logSearchRequest.removeListener(_focusSearch);
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    logSearchRequest.addListener(_focusSearch);
     // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
     // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
     // 故延迟到第一帧渲染完成后再开始监听
@@ -87,7 +99,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final cubit = context.read<LogCubit>();
+    // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
+    final inShell = DesktopShellScope.has(context);
     return Scaffold(
+      backgroundColor: inShell ? Colors.transparent : null,
       body: MobileContent(wide: true, child: SafeArea(
         bottom: false,
         child: Column(
@@ -97,11 +112,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
               child: PageTitle(
                 title: l10n.logs,
-                leading: RoundIconButton(
-                  icon: CsIcons.arrowBack,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
+                leading: inShell
+                    ? null
+                    : RoundIconButton(
+                        icon: CsIcons.arrowBack,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
                 actions: [
                   // 复制现在列出来的这些行（搜索、级别筛过以后的）
                   if (hasLogs)
@@ -146,6 +163,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                     child: SearchBox(
                       key: const ValueKey('logs-search'),
                       controller: _search,
+                      focusNode: _searchFocus,
                       hint: l10n.searchLogs,
                       onChanged: (v) => setState(() => _query = v),
                     ),
@@ -154,7 +172,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
               ),
             Expanded(
               child: IndexedStack(
-                index: running ? 1 : 0,
+                // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写「服务未运行」
+                index: running || hasLogs ? 1 : 0,
                 children: [
                   Center(
                     child: Text(

@@ -54,7 +54,9 @@ class GlobalSettingsPageMobile extends StatelessWidget {
               data: Theme.of(context).copyWith(
                 splashFactory: NoSplash.splashFactory,
                 highlightColor: Colors.transparent,
-                hoverColor: Colors.transparent,
+                // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
+        hoverColor: AppTone.of(context).ink.withValues(alpha: 0.05),
+        focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
               ),
               child: Column(
                 children: [

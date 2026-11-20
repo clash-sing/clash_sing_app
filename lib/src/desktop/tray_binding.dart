@@ -28,12 +28,20 @@ class TrayBinding extends StatelessWidget {
         ? connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null)
         : ConnectionPhase.idle;
     TrayService.instance.sync(
-      trayMenuModelOf(phase: phase, hasSubscription: hasSubscription, clashMode: vpn.clashMode, l10n: S.of(context)),
+      trayMenuModelOf(
+        phase: phase,
+        hasSubscription: hasSubscription,
+        clashMode: vpn.clashMode,
+        l10n: S.of(context),
+        // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
+        failure: vpn.failure,
+      ),
       onPower: (action) async {
         if (!context.mounted) return;
         switch (action) {
           case TrayPowerAction.connect:
-            await requestConnect(context);
+            // 窗口可能收在托盘里：前置检查要弹对话框时先把窗口叫出来
+            await requestConnect(context, beforePrompt: TrayService.instance.showWindow);
           case TrayPowerAction.disconnect:
             requestDisconnect(context);
         }

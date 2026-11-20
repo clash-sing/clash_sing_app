@@ -19,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 /// 本函数**不接收调用点 context**：检测（status CLI 子进程）存在异步间隙，
 /// 间隙里调用点 element 可能失活——对话框改用 root navigator 的
 /// [navigatorKey] context，服务状态刷新走 get_it，均不依赖调用点存活。
-Future<void> ensureHelperUpdated({bool Function()? isWindows}) async {
+Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Function()? beforePrompt}) async {
   // 平台判定可注入（默认真实平台）：测试注入 true 才能在非 Windows 宿主
   // 驱动对话框流程（与 ExitProxyService 的 isWindows 注入同模式）；
   // 此前测试在 macOS 上被首行短路静默跳过全部断言
@@ -47,6 +47,9 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows}) async {
   if (dialogContext == null || !dialogContext.mounted) return;
 
   // true = 走完重启流程（成败都算，服务状态可能已变化）；false/null = 跳过
+  // 要弹对话框了：窗口收在托盘里的话先叫出来，否则对话框弹在看不见的窗口里
+  await beforePrompt?.call();
+  if (!dialogContext.mounted) return;
   final bool? restarted = await showDialog<bool>(
     context: dialogContext,
     barrierDismissible: false,

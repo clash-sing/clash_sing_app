@@ -1169,4 +1169,16 @@ class SEn extends S {
 
   @override
   String get noMatchingLogs => 'No matching logs';
+
+  @override
+  String get viewLogs => 'View logs';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get copyName => 'Copy name';
+
+  @override
+  String get copyAddress => 'Copy address';
 }

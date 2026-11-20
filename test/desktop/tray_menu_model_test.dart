@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations_zh.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,6 +54,27 @@ void main() {
       make() ==
           trayMenuModelOf(phase: ConnectionPhase.connected, hasSubscription: true, clashMode: modes('Global'), l10n: l10n),
       isFalse,
+    );
+  });
+
+  test('提示文字：应用名、连没连上、什么模式；没连上时写原因的类别', () {
+    expect(
+      trayMenuModelOf(phase: ConnectionPhase.connected, hasSubscription: true, clashMode: modes('global'), l10n: l10n).tooltip,
+      'Clash Sing · 已连接 · 全局',
+    );
+    expect(
+      trayMenuModelOf(phase: ConnectionPhase.idle, hasSubscription: true, clashMode: null, l10n: l10n).tooltip,
+      'Clash Sing · 未连接',
+    );
+    expect(
+      trayMenuModelOf(
+        phase: ConnectionPhase.failed,
+        hasSubscription: true,
+        clashMode: null,
+        l10n: l10n,
+        failure: VpnErrorKind.ruleSetDownload,
+      ).tooltip,
+      'Clash Sing · 规则集下载失败',
     );
   });
 }

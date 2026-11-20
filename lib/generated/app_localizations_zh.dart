@@ -1140,6 +1140,18 @@ class SZh extends S {
 
   @override
   String get noMatchingLogs => '没有匹配的日志';
+
+  @override
+  String get viewLogs => '看日志';
+
+  @override
+  String get copy => '复制';
+
+  @override
+  String get copyName => '复制名称';
+
+  @override
+  String get copyAddress => '复制地址';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2277,4 +2289,16 @@ class SZhHant extends SZh {
 
   @override
   String get noMatchingLogs => '沒有符合的日誌';
+
+  @override
+  String get viewLogs => '查看日誌';
+
+  @override
+  String get copy => '複製';
+
+  @override
+  String get copyName => '複製名稱';
+
+  @override
+  String get copyAddress => '複製位址';
 }
