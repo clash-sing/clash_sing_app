@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -20,39 +22,59 @@ bool _connecting = false;
 
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   // 手机和平板只有一个入口（电源键），保持原来的行为
-  if (!isDesktopPlatform) return _runConnect(context, beforePrompt: beforePrompt);
+  if (!isDesktopPlatform) {
+    await _runConnect(context, beforePrompt: beforePrompt);
+    return;
+  }
   if (_connecting) return;
   _connecting = true;
   try {
     final bloc = context.read<VpnBloc>();
-    await _runConnect(context, beforePrompt: beforePrompt);
-    // 请求发出去到状态变成「连接中」之间还有一小段：这一段里也不接第二次。最多等三秒
-    if (bloc.state.proxyState is ProxyStopped && bloc.state.failure == null) {
-      await bloc.stream
-          .firstWhere((s) => s.proxyState is! ProxyStopped || s.failure != null)
-          .timeout(const Duration(seconds: 3), onTimeout: () => bloc.state);
-    }
+    final sent = await _runConnect(context, beforePrompt: beforePrompt);
+    // 请求发出去到状态有反应（变成「连接中」，或者报了错）之间还有一小段：这一段里也不接第二次。
+    // 没有发出请求就不等；最多等三秒
+    if (sent) await _awaitReaction(bloc);
   } finally {
     _connecting = false;
   }
 }
 
-Future<void> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
+/// 等连接状态对这一次请求有反应。到时或者有反应了都收掉订阅，不留着。
+Future<void> _awaitReaction(VpnBloc bloc) async {
+  if (bloc.state.proxyState is! ProxyStopped) return;
+  final done = Completer<void>();
+  final sub = bloc.stream.listen((s) {
+    // 上一次失败留下的记录不算：看这一次状态变化带没带错误
+    if ((s.proxyState is! ProxyStopped || s.error != null) && !done.isCompleted) done.complete();
+  });
+  final timer = Timer(const Duration(seconds: 3), () {
+    if (!done.isCompleted) done.complete();
+  });
+  try {
+    await done.future;
+  } finally {
+    timer.cancel();
+    await sub.cancel();
+  }
+}
+
+Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   await notificationPermissionChecker(context);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
   // 成败都放行继续连接（详见 helper_update_gate.dart）
   await ensureHelperUpdated(beforePrompt: beforePrompt);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   // 服务运行前置门：服务被手动停止（如经 services.msc）则
   // 引导 UAC 重新启动，成败都放行继续连接
   // （详见 service_running_gate.dart）
   await ensureServiceRunning(beforePrompt: beforePrompt);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
   await ensureSubscriptionFresh();
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   context.read<VpnBloc>().add(const VpnStartRequested());
+  return true;
 }
 
 /// 首页发起断开。
