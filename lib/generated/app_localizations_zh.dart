@@ -1160,7 +1160,7 @@ class SZh extends S {
   String get last60s => '最近 60 秒';
 
   @override
-  String get modeRuleHint => '按订阅里的规则决定每个连接走哪里';
+  String get modeRuleHint => '按规则决定每个连接走哪里';
 
   @override
   String get modeGlobalHint => '全部连接都走代理';
@@ -2333,7 +2333,7 @@ class SZhHant extends SZh {
   String get last60s => '最近 60 秒';
 
   @override
-  String get modeRuleHint => '按訂閱裡的規則決定每個連線走哪裡';
+  String get modeRuleHint => '按規則決定每個連線走哪裡';
 
   @override
   String get modeGlobalHint => '全部連線都走代理';

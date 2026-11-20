@@ -116,20 +116,24 @@ class _SpeedHistoryState extends State<SpeedHistory> {
                   )
                 : null,
             child: ExcludeSemantics(
-              child: Row(
-                children: [
-                  Flexible(child: reading('↓', live ? speed(status.downlink) : '--')),
-                  const SizedBox(width: 12),
-                  Flexible(child: reading('↑', live ? speed(status.uplink) : '--')),
-                ],
+              // 格子够宽时两个数并排；窄的时候各占一行，都写得全
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final down = reading('↓', live ? speed(status.downlink) : '--');
+                  final up = reading('↑', live ? speed(status.uplink) : '--');
+                  if (box.maxWidth >= 230) {
+                    return Row(children: [Flexible(child: down), const SizedBox(width: 14), Flexible(child: up)]);
+                  }
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [down, up]);
+                },
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           // 只是画：读屏已经有上面那一句
           ExcludeSemantics(
             child: SizedBox(
-              height: 30,
+              height: 24,
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: _BarsPainter(_samples, _tick, down: tone.sel, up: tone.mut, base: tone.track),

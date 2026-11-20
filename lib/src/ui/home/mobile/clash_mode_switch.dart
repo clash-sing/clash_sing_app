@@ -23,7 +23,7 @@ String clashModeLabel(S l10n, String mode) {
 class ClashModeSwitch extends StatefulWidget {
   const ClashModeSwitch({super.key, this.itemHeight});
 
-  /// 一格多高。不给就是主页拼块里的那一档；放在标题那一行里（电脑上）时给矮的。
+  /// 一格多高。不给就是主页拼块里的那一档；放在主页那一排格子里（电脑上）时给矮的。
   final double? itemHeight;
 
   @override

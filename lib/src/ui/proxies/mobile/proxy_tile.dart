@@ -83,7 +83,7 @@ class ProxyTile extends StatelessWidget {
           selected: selected,
           adapt: false,
           onTap: onTap,
-          // 这一行不够宽（主页右边那一栏）时不写类型：名字优先
+          // 这一行不够宽（窗口窄的时候）时不写类型：名字优先
           child: LayoutBuilder(builder: (context, box) => _denseBody(tone, dark, showType: box.maxWidth >= 420)),
         ),
       );

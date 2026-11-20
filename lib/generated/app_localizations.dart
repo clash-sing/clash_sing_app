@@ -2237,7 +2237,7 @@ abstract class S {
   /// No description provided for @modeRuleHint.
   ///
   /// In zh, this message translates to:
-  /// **'按订阅里的规则决定每个连接走哪里'**
+  /// **'按规则决定每个连接走哪里'**
   String get modeRuleHint;
 
   /// No description provided for @modeGlobalHint.

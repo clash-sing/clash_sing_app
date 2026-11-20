@@ -58,7 +58,7 @@ bool _windowsServicePromptShown = false;
 class HomePageMobile extends StatefulWidget {
   const HomePageMobile({super.key, this.nodesPane});
 
-  /// 鼠标操作的平台上主页右边那一栏。不给就是嵌入的节点列表；测试里换成占位。
+  /// 鼠标操作的平台上主页下半页的节点列表。不给就是嵌入的那一份；测试里换成占位。
   final Widget? nodesPane;
 
   @override
@@ -403,7 +403,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           listener: (context, state) => _rememberLast(context),
         ),
       ],
-      // 鼠标操作的平台、在桌面主框架里：左边状态、右边节点（见 _buildDesktop）
+      // 鼠标操作的平台、在桌面主框架里：从上到下三层（见 _buildDesktop）
       child: isDesktopPlatform && DesktopShellScope.has(context)
           ? _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub)
           : Scaffold(
@@ -504,7 +504,8 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 层与层之间只用细线分开，不用色块：
   /// 1. 现在走哪个节点：节点名是这一页最大的字，也是这一页的标题；同一行最右边是延迟。
   /// 2. 一排格子：出站模式（下面一句话说它现在做什么）、出口、网速、订阅。每一格同一种写法。
-  /// 3. 换节点：代理组标签加「测速」，下面整宽的列表，一直展开着，点一下就换。占掉剩下的高度。
+  /// 3. 换节点：正在用的那一个代理组，上面一行是组名和「测速」，下面整宽的列表，点一下就换。
+  ///    占掉剩下的高度。
   Widget _buildDesktop({
     required int profileId,
     required ConnectionPhase phase,
@@ -576,7 +577,8 @@ class _HomePageMobileState extends State<HomePageMobile>
               builder: (context, ipState) => _buildStrip(
                 phase,
                 ipState,
-                width: ((box.maxWidth - 72) / 0.46).clamp(0.0, double.infinity),
+                // 刷新键 36 加间隔 8，再留一点余量
+                width: ((box.maxWidth - 56) / 0.46).clamp(0.0, double.infinity),
                 bare: true,
                 speed: false,
               ),
@@ -608,7 +610,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   padding: EdgeInsets.fromLTRB(14, 16, 14, 12),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(width: 360, child: NoSubscriptionTile()),
+                    child: SizedBox(width: 300, child: NoSubscriptionTile()),
                   ),
                 )
               else
@@ -616,7 +618,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                   padding: const EdgeInsets.fromLTRB(14, 22, 14, 18),
                   child: KeyedSubtree(key: const ValueKey('home-header'), child: nodeHero),
                 ),
-              // 第二层：一排格子，格与格之间一条竖线
+              // 第二层：一排格子，格与格之间一条竖线。一格都没有（没有订阅）时整层不画
+              if (cells.isNotEmpty) ...[
               Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -625,9 +628,10 @@ class _HomePageMobileState extends State<HomePageMobile>
                   // 高度定死（跟着系统字号长）：格子里有按宽度排版的部件，不能让这一排自己去量高度
                   child: SizedBox(
                     // 没连上时只有一行高的内容（出口）：不留出站模式那一句话的地方
-                    height: connected
-                        ? MediaQuery.textScalerOf(context).scale(120).clamp(120.0, 192.0)
-                        : MediaQuery.textScalerOf(context).scale(84).clamp(84.0, 134.0),
+                    // 订阅那一格在的时候它有三行（名字、用量、到期），也要这么高
+                    height: connected || (profileId > 0 && box.maxWidth >= _fourCells)
+                        ? MediaQuery.textScalerOf(context).scale(124).clamp(124.0, 250.0)
+                        : MediaQuery.textScalerOf(context).scale(84).clamp(84.0, 170.0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -635,7 +639,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                           for (final c in cells)
                             // 放不下四格时订阅那一格让出去（订阅名写在节点名下面那一行，订阅页里有全部）。
                             // 网速是活的读数，留着
-                            if (c.key != const ValueKey('home-subscription') || box.maxWidth >= 760) c,
+                            if (c.key != const ValueKey('home-subscription') || box.maxWidth >= _fourCells) c,
                         ].indexed) ...[
                           if (i > 0) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: line(vertical: true)),
                           Expanded(child: c),
@@ -645,6 +649,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   ),
                 ),
               ),
+              ],
               Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
               const SizedBox(height: 6),
               // 第三层：换节点
@@ -660,6 +665,9 @@ class _HomePageMobileState extends State<HomePageMobile>
       ),
     );
   }
+
+  /// 内容区到这么宽才放得下四格（出口那一格要写得下完整的 IPv4 地址）。再窄订阅那一格让出去。
+  static const double _fourCells = 900;
 
   /// 电脑上主页第一层的「当前节点」：小标题，节点名（这一页最大的字），一行事实（协议、
   /// 来自哪个订阅），延迟。
@@ -679,6 +687,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     var color = tone.ink;
     Widget? latency;
     var facts = '';
+    String? spokenDelay;
     final entry = _watchEntry(profileId);
     if (connected && direct) {
       title = l10n.selectedProxy;
@@ -689,12 +698,18 @@ class _HomePageMobileState extends State<HomePageMobile>
       name = node?.tag ?? pendingName!;
       // 这一页的「测速」在下面的节点列表里，记的是代理组的名字（手机主页的测速记的是另一个键）
       final groupTag = context.read<HomeProxiesCubit>().getSelectedGroup();
+      final homeGroupTag = context.read<HomeProxiesCubit>().state.defaultGroup;
       final tested = node != null &&
           (node.urlTestTime != 0 ||
               latencyVerdicts.timedOut(_homeLatencyKey(groupTag), urlTestTime: node.urlTestTime) ||
-              (groupTag != null && latencyVerdicts.timedOut(groupTag, urlTestTime: node.urlTestTime)));
+              (groupTag != null && latencyVerdicts.timedOut(groupTag, urlTestTime: node.urlTestTime)) ||
+              // 这一页的列表测的是默认组；当前节点挂在里层的组下时两个名字不同
+              (homeGroupTag != null && latencyVerdicts.timedOut(homeGroupTag, urlTestTime: node.urlTestTime)));
       // 还没测过就不写（不放一个「--」在标题那一行）
-      if (tested) latency = LatencyText(delay: node.urlTestDelay, tested: true, size: 20);
+      if (tested) {
+        latency = LatencyText(delay: node.urlTestDelay, tested: true, size: 20);
+        spokenDelay = spokenLatency(l10n, delay: node.urlTestDelay, tested: true);
+      }
       // 协议和订阅名：这个节点是什么、从哪里来
       final from = context.select<SubscriptionItemCubit, String?>((c) => c.state.items[profileId]?.profile?.name);
       facts = [if (node != null && node.type.isNotEmpty) node.type, ?from].join(' · ');
@@ -724,10 +739,14 @@ class _HomePageMobileState extends State<HomePageMobile>
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Semantics(
           container: true,
+          // 看得见的都读得到：节点名、延迟、协议和订阅名、订阅更新失败
           label: [
             title,
             name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
             ?secondary,
+            ?spokenDelay,
+            if (facts.isNotEmpty) facts,
+            if (entry?.syncStatus == SyncStatus.error) l10n.syncFailed,
           ].nonNulls.join(l10n.a11ySeparator),
           child: ExcludeSemantics(
             child: Column(
@@ -1653,8 +1672,8 @@ class _MiniButton extends StatelessWidget {
         onTap: onTap,
         semanticLabel: tooltip,
         child: SizedBox(
-          width: 48,
-          height: 48,
+          width: pointerExtent(48),
+          height: pointerExtent(48),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Container(

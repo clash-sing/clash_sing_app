@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -12,7 +14,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 桌面（宽窗口）的侧栏：品牌、五个导航项、底部的状态词和电源键。
+/// 桌面（宽窗口）的侧栏：品牌、导航项、底部的状态词和电源键（鼠标操作的平台上是连接开关）。
 ///
 /// 和手机的悬浮底部栏是同一件东西换了个形状：导航项是一列拼块，选中的是深蓝，换页时
 /// 深蓝滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
@@ -28,7 +30,12 @@ class DesktopSidebar extends StatelessWidget {
     this.logsSelected = false,
     this.status,
     this.dense,
+    this.titleBarInset,
   });
+
+  /// 窗口没有独立的标题栏、内容顶到最上面（现在只有 macOS）：侧栏最上面一条给窗口的三个
+  /// 按钮让位，不写应用名（系统菜单栏里有），整条能拖动窗口。默认跟着平台。
+  final bool? titleBarInset;
 
   /// 按鼠标的尺寸排（导航项矮一些，没选中的平时没有底色）。默认跟着平台：电脑上是，
   /// 走这个框架的平板不是。
@@ -72,9 +79,14 @@ class DesktopSidebar extends StatelessWidget {
     margin + _barPad + PowerButton.size / 2,
   );
 
+  /// 连接开关的中心离侧栏左边、窗口下边的距离（鼠标操作的平台上底色从这里铺开）。
+  /// 开关那一行：右边留 3，开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
+  static const Offset switchCenter = Offset(width - margin - 3 - 28, margin + 18);
+
   @override
   Widget build(BuildContext context) {
     final dense = this.dense ?? isDesktopPlatform;
+    final titleBarInset = this.titleBarInset ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final items = [
@@ -106,6 +118,11 @@ class DesktopSidebar extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (titleBarInset)
+                // macOS：这一条是窗口的顶，红黄绿三个按钮在它的左边。不写应用名（系统菜单栏里有），
+                // 整条能拖动窗口
+                const DragToMoveArea(child: SizedBox(height: 30, width: double.infinity))
+              else
               // 品牌一行：和页面标题同一条基线
               SizedBox(
                 height: 44,
