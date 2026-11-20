@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +22,7 @@ class DesktopSidebar extends StatelessWidget {
     required this.phase,
     required this.hasSubscription,
     required this.onPower,
+    this.onLogs,
   });
 
   /// 现在在第几页（主页、节点、订阅、附加规则、设置）。
@@ -31,6 +33,9 @@ class DesktopSidebar extends StatelessWidget {
   /// 没有订阅时电源键变淡，点了去添加订阅。
   final bool hasSubscription;
   final VoidCallback onPower;
+
+  /// 打开日志页。日志是排查问题时反复要看的东西，桌面上不埋在设置里。不给就不显示这一项。
+  final VoidCallback? onLogs;
 
   /// 侧栏的宽度。
   static const double width = 216;
@@ -111,7 +116,10 @@ class DesktopSidebar extends StatelessWidget {
               // 窗口很矮时导航项自己滚，底部那一条不动
               Expanded(
                 child: SingleChildScrollView(
-                  child: SlideGrid(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  SlideGrid(
                     count: items.length,
                     selected: index,
                     itemHeight: _itemHeight,
@@ -134,6 +142,35 @@ class DesktopSidebar extends StatelessWidget {
                         ],
                       ),
                     ),
+                  ),
+                      if (onLogs != null) ...[
+                        const SizedBox(height: margin),
+                        // 不是一页，是去别处：单独一块，带右箭头
+                        Tile(
+                          key: const ValueKey('sidebar-logs'),
+                          radius: const BorderRadius.all(Radius.circular(Tiles.outer)),
+                          minHeight: _itemHeight,
+                          padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
+                          semanticLabel: l10n.logs,
+                          onTap: onLogs,
+                          child: Row(
+                            children: [
+                              Icon(CsIcons.reorder, size: 20, color: tone.mut),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  l10n.logs,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: AppType.s14, fontWeight: FontWeight.w700, color: tone.ink),
+                                ),
+                              ),
+                              Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

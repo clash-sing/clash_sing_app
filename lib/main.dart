@@ -29,6 +29,7 @@ import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
+import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/ui/widgets/esc_to_back.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
@@ -267,7 +268,8 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       systemNavigationBarContrastEnforced: false,
                     ),
                     // 桌面上按 Esc 返回上一页
-                    child: EscToBack(navigatorKey: navigatorKey, child: child!),
+                    // 托盘菜单跟着连接状态走（手机上什么都不做）
+                    child: TrayBinding(child: EscToBack(navigatorKey: navigatorKey, child: child!)),
                   );
                 },
               ),

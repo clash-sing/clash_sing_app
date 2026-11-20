@@ -1,0 +1,95 @@
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 桌面的键盘命令：换页、添加订阅、搜节点、测速、连接或断开、看日志。
+void main() {
+  group('按键对应哪个命令', () {
+    test('主修饰键加数字：换页', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.digit1, primary: true), DesktopCommand.home);
+      expect(desktopCommandFor(LogicalKeyboardKey.digit2, primary: true), DesktopCommand.proxies);
+      expect(desktopCommandFor(LogicalKeyboardKey.digit5, primary: true), DesktopCommand.settings);
+      expect(DesktopCommand.proxies.branch, 1);
+      expect(DesktopCommand.settings.branch, 4);
+      expect(DesktopCommand.openLogs.branch, isNull);
+    });
+
+    test('主修饰键加字母、回车', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.keyN, primary: true), DesktopCommand.addSubscription);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyF, primary: true), DesktopCommand.searchProxies);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyL, primary: true), DesktopCommand.openLogs);
+      expect(desktopCommandFor(LogicalKeyboardKey.enter, primary: true), DesktopCommand.togglePower);
+    });
+
+    test('F5 不用修饰键；别的键不带主修饰键不是命令（打字不受影响）', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.f5, primary: false), DesktopCommand.testLatency);
+      expect(desktopCommandFor(LogicalKeyboardKey.digit1, primary: false), isNull);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyF, primary: false), isNull);
+      expect(desktopCommandFor(LogicalKeyboardKey.enter, primary: false), isNull);
+    });
+
+    test('带 Shift、Alt 的组合不认', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.keyN, primary: true, shift: true), isNull);
+      expect(desktopCommandFor(LogicalKeyboardKey.digit1, primary: true, alt: true), isNull);
+      expect(desktopCommandFor(LogicalKeyboardKey.f5, primary: false, shift: true), isNull);
+    });
+
+    test('写法：Windows 是 Ctrl+，macOS 是 ⌘', () {
+      expect(desktopShortcutLabel(DesktopCommand.proxies, macOS: false), 'Ctrl+2');
+      expect(desktopShortcutLabel(DesktopCommand.proxies, macOS: true), '⌘2');
+      expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: false), 'F5');
+    });
+  });
+
+  group('在主框架上听键', () {
+    Future<List<DesktopCommand>> pump(WidgetTester tester) async {
+      final got = <DesktopCommand>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(
+            macOS: false,
+            onCommand: got.add,
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(title: Text('dialog'))),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return got;
+    }
+
+    Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    testWidgets('Ctrl+2、F5：回调对应的命令', (tester) async {
+      final got = await pump(tester);
+      await ctrl(tester, LogicalKeyboardKey.digit2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      expect(got, [DesktopCommand.proxies, DesktopCommand.testLatency]);
+    });
+
+    testWidgets('开着对话框时不响应', (tester) async {
+      final got = await pump(tester);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await ctrl(tester, LogicalKeyboardKey.digit2);
+      expect(got, isEmpty);
+    });
+
+    testWidgets('部件撤掉以后不再听键', (tester) async {
+      final got = await pump(tester);
+      await tester.pumpWidget(const SizedBox());
+      await ctrl(tester, LogicalKeyboardKey.digit2);
+      expect(got, isEmpty);
+    });
+  });
+}

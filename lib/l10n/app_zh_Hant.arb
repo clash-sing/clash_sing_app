@@ -463,5 +463,17 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "連接",
+  "actionDisconnect": "斷開",
+  "searchProxies": "搜尋節點",
+  "noMatchingProxies": "沒有符合的節點",
+  "copied": "已複製",
+  "copyLink": "複製連結",
+  "copyAll": "複製全部",
+  "searchLogs": "搜尋日誌",
+  "keyboardShortcuts": "鍵盤快速鍵",
+  "shortcutToggle": "連接或斷開",
+  "shortcutBack": "返回上一頁",
+  "noMatchingLogs": "沒有符合的日誌"
 }

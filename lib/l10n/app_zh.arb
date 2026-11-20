@@ -546,5 +546,17 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "连接",
+  "actionDisconnect": "断开",
+  "searchProxies": "搜索节点",
+  "noMatchingProxies": "没有匹配的节点",
+  "copied": "已复制",
+  "copyLink": "复制链接",
+  "copyAll": "复制全部",
+  "searchLogs": "搜索日志",
+  "keyboardShortcuts": "键盘快捷键",
+  "shortcutToggle": "连接或断开",
+  "shortcutBack": "返回上一页",
+  "noMatchingLogs": "没有匹配的日志"
 }

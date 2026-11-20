@@ -2,6 +2,7 @@
 // 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
 import 'dart:io' as io show Platform;
 
+import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -158,6 +159,12 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                 context,
                 header: S.of(context).desktopSection,
                 children: [
+                  ListTile(
+                    key: const ValueKey('settings-shortcuts'),
+                    title: Text(S.of(context).keyboardShortcuts),
+                    trailing: Icon(CsIcons.expandMore, size: 22, color: AppTone.of(context).mut),
+                    onTap: () => showShortcutsSheet(context),
+                  ),
                   ListTile(
                     title: Text(S.of(context).minimizeToTrayTitle),
                     subtitle: Text(S.of(context).minimizeToTraySubtitle),

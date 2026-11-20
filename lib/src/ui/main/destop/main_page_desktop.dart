@@ -1,7 +1,9 @@
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
@@ -49,10 +51,49 @@ class MainPageDesktop extends StatelessWidget {
     final fromStart = DesktopSidebar.powerCenter.dx + (rtl ? pad.right : pad.left);
     final origin = Offset(rtl ? fromStart : width - fromStart, DesktopSidebar.powerCenter.dy + pad.bottom);
 
+    void power() {
+      if (!hasSubscription) {
+        context.push(AppRouter.editSub);
+      } else if (phase == ConnectionPhase.connected) {
+        requestDisconnect(context);
+      } else if (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed) {
+        requestConnect(context);
+      }
+    }
+
+    void run(DesktopCommand command) {
+      final branch = command.branch;
+      if (branch != null) return navigationShell.goBranch(branch, initialLocation: branch == index);
+      switch (command) {
+        case DesktopCommand.addSubscription:
+          context.push(AppRouter.editSub);
+        case DesktopCommand.openLogs:
+          context.push(AppRouter.log);
+        case DesktopCommand.togglePower:
+          power();
+        case DesktopCommand.searchProxies:
+          if (index == _proxiesBranch) {
+            proxiesSearchRequest.value++;
+          } else {
+            // 先换到节点页，等它排完这一帧，搜索框才在
+            navigationShell.goBranch(_proxiesBranch);
+            WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);
+            WidgetsBinding.instance.ensureVisualUpdate();
+          }
+        case DesktopCommand.testLatency:
+          // 只在节点页上测：别的页上看不到结果
+          if (index == _proxiesBranch) proxiesTestRequest.value++;
+        default:
+          break;
+      }
+    }
+
     // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
     return PhaseAnnouncer(
       phase: phase,
-      child: Scaffold(
+      child: DesktopShortcuts(
+        onCommand: run,
+        child: Scaffold(
         backgroundColor: Colors.transparent,
         body: WashBackground(
           phase: phase,
@@ -70,15 +111,8 @@ class MainPageDesktop extends StatelessWidget {
                   ),
                   phase: phase,
                   hasSubscription: hasSubscription,
-                  onPower: () {
-                    if (!hasSubscription) {
-                      context.push(AppRouter.editSub);
-                    } else if (phase == ConnectionPhase.connected) {
-                      requestDisconnect(context);
-                    } else {
-                      requestConnect(context);
-                    }
-                  },
+                  onPower: power,
+                  onLogs: () => context.push(AppRouter.log),
                 ),
               ),
               Expanded(
@@ -97,6 +131,7 @@ class MainPageDesktop extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

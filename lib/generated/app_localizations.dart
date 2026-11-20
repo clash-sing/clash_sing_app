@@ -2125,6 +2125,78 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'确认删除这 {count} 条规则吗？'**
   String confirmDeleteRules(int count);
+
+  /// No description provided for @actionConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get actionConnect;
+
+  /// No description provided for @actionDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开'**
+  String get actionDisconnect;
+
+  /// No description provided for @searchProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索节点'**
+  String get searchProxies;
+
+  /// No description provided for @noMatchingProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的节点'**
+  String get noMatchingProxies;
+
+  /// No description provided for @copied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制'**
+  String get copied;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制链接'**
+  String get copyLink;
+
+  /// No description provided for @copyAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制全部'**
+  String get copyAll;
+
+  /// No description provided for @searchLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索日志'**
+  String get searchLogs;
+
+  /// No description provided for @keyboardShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'键盘快捷键'**
+  String get keyboardShortcuts;
+
+  /// No description provided for @shortcutToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接或断开'**
+  String get shortcutToggle;
+
+  /// No description provided for @shortcutBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回上一页'**
+  String get shortcutBack;
+
+  /// No description provided for @noMatchingLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的日志'**
+  String get noMatchingLogs;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

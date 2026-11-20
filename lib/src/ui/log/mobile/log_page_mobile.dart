@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -21,6 +24,22 @@ String logLevelLabel(S l10n, LogLevel level) {
   final gloss = l10n.logLevelGloss(level.level);
   return gloss.isEmpty ? level.name : '${level.name}（$gloss）';
 }
+
+/// 日志页的搜索：留下内容或级别名里含 [query] 的行，不分大小写，顺序不变。
+/// 空的搜索词留下全部。
+List<SingBoxLog> filterLogs(List<SingBoxLog> logs, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return logs;
+  return [
+    for (final log in logs)
+      if (log.log.toLowerCase().contains(q) || (log.level?.name.toLowerCase().contains(q) ?? false)) log,
+  ];
+}
+
+/// 把日志拼成纯文本（一行一条，前面是级别），复制用。
+String logsAsText(List<SingBoxLog> logs) =>
+    [for (final log in logs) '${log.level == null ? '' : '${log.level!.name} '}${log.log}'].join('\n');
+
 class LogPageMobile extends StatefulWidget {
   const LogPageMobile({super.key});
 
@@ -29,6 +48,16 @@ class LogPageMobile extends StatefulWidget {
 }
 
 class _LogPageMobileState extends State<LogPageMobile> {
+  /// 搜索：只看含这几个字的行。
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +103,17 @@ class _LogPageMobileState extends State<LogPageMobile> {
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
                 actions: [
+                  // 复制现在列出来的这些行（搜索、级别筛过以后的）
+                  if (hasLogs)
+                    Capsule(
+                      key: const ValueKey('logs-copy-all'),
+                      size: CapsuleSize.header,
+                      grow: false,
+                      color: tone.card,
+                      semanticLabel: l10n.copyAll,
+                      onTap: () => copyText(context, logsAsText(filterLogs(cubit.state.logs, _query))),
+                      child: CapsuleLabel(l10n.copyAll, size: CapsuleSize.header, color: tone.ink),
+                    ),
                   if (hasLogs)
                     RoundIconButton(
                       icon: CsIcons.deleteSweep,
@@ -96,6 +136,22 @@ class _LogPageMobileState extends State<LogPageMobile> {
                 ],
               ),
             ),
+            if (hasLogs)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: SearchBox(
+                      key: const ValueKey('logs-search'),
+                      controller: _search,
+                      hint: l10n.searchLogs,
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: IndexedStack(
                 index: running ? 1 : 0,
@@ -210,6 +266,17 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    final logs = filterLogs(logState.logs, _query);
+    // 搜索没有结果：说一句，不留一整页空白
+    if (logs.isEmpty) {
+      return Align(
+        alignment: const Alignment(0, -0.3),
+        child: Text(
+          S.of(context).noMatchingLogs,
+          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+        ),
+      );
+    }
     return SelectionArea(
       child: ListView.separated(
         // 最后一行不落在系统导航键下面
@@ -217,9 +284,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
         // 日志是读数：一条一段，中间一条细线，没有底色
         separatorBuilder: (BuildContext context, int index) =>
             Divider(height: 13, thickness: 1, color: AppTone.of(context).track),
-        itemCount: logState.logs.length,
+        itemCount: logs.length,
         itemBuilder: (BuildContext context, int index) {
-          final singBoxLog = logState.logs[index];
+          final singBoxLog = logs[index];
           Color? levelColor = switch (singBoxLog.level) {
             LogLevel.trace => Theme.of(context).colorScheme.onSurface,
             LogLevel.debug => appColors.logDebug,
