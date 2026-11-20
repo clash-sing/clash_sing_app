@@ -6,7 +6,6 @@ import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +22,8 @@ class DesktopSidebar extends StatelessWidget {
     required this.hasSubscription,
     required this.onPower,
     this.onLogs,
+    this.logsSelected = false,
+    this.status,
   });
 
   /// 现在在第几页（主页、节点、订阅、附加规则、设置）。
@@ -34,8 +35,16 @@ class DesktopSidebar extends StatelessWidget {
   final bool hasSubscription;
   final VoidCallback onPower;
 
-  /// 打开日志页。日志是排查问题时反复要看的东西，桌面上不埋在设置里。不给就不显示这一项。
+  /// 打开日志。日志是排查问题时反复要看的东西，桌面上是和另外五项并排的一页，
+  /// 不埋在设置里。不给就没有这一项。
   final VoidCallback? onLogs;
+
+  /// 现在看的是日志（这时 [index] 指的那一页被它盖着，不标为选中）。
+  final bool logsSelected;
+
+  /// 电源键那一条上面的读数：当前节点、出站模式、网速，或者上一次为什么没连上。
+  /// 每一页都看得到，不用回主页。
+  final Widget? status;
 
   /// 侧栏的宽度。
   static const double width = 216;
@@ -65,6 +74,8 @@ class DesktopSidebar extends StatelessWidget {
       (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.navProfiles),
       (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.appendRules),
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
+      // 日志的图标没有实心的一份：选中时靠深蓝底区分
+      if (onLogs != null) (CsIcons.reorder, CsIcons.reorder, l10n.logs),
     ];
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
@@ -121,10 +132,10 @@ class DesktopSidebar extends StatelessWidget {
                     children: [
                   SlideGrid(
                     count: items.length,
-                    selected: index,
+                    selected: logsSelected && onLogs != null ? items.length - 1 : index,
                     itemHeight: _itemHeight,
                     labelOf: (i) => items[i].$3,
-                    onSelect: onDestination,
+                    onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
                     itemBuilder: (context, i, selected) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
@@ -143,37 +154,15 @@ class DesktopSidebar extends StatelessWidget {
                       ),
                     ),
                   ),
-                      if (onLogs != null) ...[
-                        const SizedBox(height: margin),
-                        // 不是一页，是去别处：单独一块，带右箭头
-                        Tile(
-                          key: const ValueKey('sidebar-logs'),
-                          radius: const BorderRadius.all(Radius.circular(Tiles.outer)),
-                          minHeight: _itemHeight,
-                          padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
-                          semanticLabel: l10n.logs,
-                          onTap: onLogs,
-                          child: Row(
-                            children: [
-                              Icon(CsIcons.reorder, size: 20, color: tone.mut),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  l10n.logs,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: AppType.s14, fontWeight: FontWeight.w700, color: tone.ink),
-                                ),
-                              ),
-                              Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ),
+              if (status != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, margin, 8, 0),
+                  child: status,
+                ),
               const SizedBox(height: margin),
               // 状态词和电源键：和手机的悬浮栏同一种底、同一颗键
               DecoratedBox(

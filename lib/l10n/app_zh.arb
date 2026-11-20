@@ -558,5 +558,9 @@
   "keyboardShortcuts": "键盘快捷键",
   "shortcutToggle": "连接或断开",
   "shortcutBack": "返回上一页",
-  "noMatchingLogs": "没有匹配的日志"
+  "noMatchingLogs": "没有匹配的日志",
+  "viewLogs": "看日志",
+  "copy": "复制",
+  "copyName": "复制名称",
+  "copyAddress": "复制地址"
 }

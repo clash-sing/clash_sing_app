@@ -15,6 +15,8 @@ void main() {
     ValueChanged<int>? onDestination,
     VoidCallback? onPower,
     VoidCallback? onLogs,
+    bool logsSelected = false,
+    Widget? status,
     double height = 700,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -36,6 +38,8 @@ void main() {
                 hasSubscription: hasSubscription,
                 onPower: onPower ?? () {},
                 onLogs: onLogs,
+                logsSelected: logsSelected,
+                status: status,
               ),
               const Expanded(child: SizedBox()),
             ],
@@ -92,14 +96,32 @@ void main() {
     expect(rect.top, greaterThanOrEqualTo(0));
   });
 
-  testWidgets('日志入口：给了回调才有，点一下回调；不算在五个导航项里（不会变成选中）', (tester) async {
+  testWidgets('日志是并排的第六项：给了回调才有；点了回调，不走换页', (tester) async {
     await pump(tester);
-    expect(find.byKey(const ValueKey('sidebar-logs')), findsNothing);
+    expect(find.text('日志'), findsNothing);
     var opened = 0;
-    await pump(tester, onLogs: () => opened++);
-    await tester.tap(find.byKey(const ValueKey('sidebar-logs')));
-    await tester.pump(const Duration(milliseconds: 300));
+    final picked = <int>[];
+    await pump(tester, onLogs: () => opened++, onDestination: picked.add);
+    await tester.tap(find.text('日志'));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(opened, 1);
+    expect(picked, isEmpty);
+  });
+
+  testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, index: 2, onLogs: () {}, logsSelected: true);
+    expect(tester.getSemantics(find.bySemanticsLabel('日志')), isSemantics(label: '日志', isSelected: true));
+    expect(tester.getSemantics(find.bySemanticsLabel('订阅')), isSemantics(label: '订阅', isSelected: false));
+    handle.dispose();
+  });
+
+  testWidgets('状态读数放在电源键上面', (tester) async {
+    await pump(tester, status: const Text('status-here'));
+    expect(
+      tester.getRect(find.text('status-here')).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byKey(power)).top),
+    );
   });
 
   testWidgets('读屏：导航项是按钮，选中的那一项标为已选中', (tester) async {

@@ -475,5 +475,9 @@
   "keyboardShortcuts": "鍵盤快速鍵",
   "shortcutToggle": "連接或斷開",
   "shortcutBack": "返回上一頁",
-  "noMatchingLogs": "沒有符合的日誌"
+  "noMatchingLogs": "沒有符合的日誌",
+  "viewLogs": "查看日誌",
+  "copy": "複製",
+  "copyName": "複製名稱",
+  "copyAddress": "複製位址"
 }

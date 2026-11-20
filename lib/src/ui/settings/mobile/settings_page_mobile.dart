@@ -260,6 +260,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               context,
               header: S.of(context).logs,
               children: [
+                // 桌面主框架里日志是侧栏的一项：同一件事只留一个入口
+                if (!DesktopShellScope.has(context))
                 ListTile(
                   title: Text(S.of(context).proxyLogs),
                   trailing: _go(context),
@@ -400,7 +402,9 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
       data: Theme.of(context).copyWith(
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
-        hoverColor: Colors.transparent,
+        // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
+        hoverColor: AppTone.of(context).ink.withValues(alpha: 0.05),
+        focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),

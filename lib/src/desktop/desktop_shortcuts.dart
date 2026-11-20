@@ -11,7 +11,7 @@ enum DesktopCommand {
   rules,
   settings,
   addSubscription,
-  searchProxies,
+  search,
   testLatency,
   togglePower,
   openLogs;
@@ -39,7 +39,7 @@ DesktopCommand? desktopCommandFor(
     LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => DesktopCommand.rules,
     LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => DesktopCommand.settings,
     LogicalKeyboardKey.keyN => DesktopCommand.addSubscription,
-    LogicalKeyboardKey.keyF => DesktopCommand.searchProxies,
+    LogicalKeyboardKey.keyF => DesktopCommand.search,
     LogicalKeyboardKey.keyL => DesktopCommand.openLogs,
     LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => DesktopCommand.togglePower,
     _ => null,
@@ -57,7 +57,7 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.rules => withPrimary('4'),
     DesktopCommand.settings => withPrimary('5'),
     DesktopCommand.addSubscription => withPrimary('N'),
-    DesktopCommand.searchProxies => withPrimary('F'),
+    DesktopCommand.search => withPrimary('F'),
     DesktopCommand.openLogs => withPrimary('L'),
     DesktopCommand.togglePower => withPrimary('Enter'),
     DesktopCommand.testLatency => 'F5',
@@ -94,6 +94,12 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     super.dispose();
   }
 
+  /// 键盘焦点是不是在一个输入框里。
+  bool get _editing {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    return focused != null && focused.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent || !mounted) return false;
     if (ModalRoute.of(context)?.isCurrent != true) return false;
@@ -106,6 +112,9 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       alt: keyboard.isAltPressed,
     );
     if (command == null) return false;
+    // 正在输入框里打字时，Ctrl+Enter 不拿来连接、断开：这个组合在输入框里常被当作「提交」，
+    // 按下去把连接断了是意外
+    if (command == DesktopCommand.togglePower && _editing) return false;
     widget.onCommand(command);
     return true;
   }

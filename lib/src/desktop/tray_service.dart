@@ -86,7 +86,8 @@ class TrayService {
   Future<void> localize(S localizations) async {
     if (!_initialized) return;
     try {
-      _trayIcon?.setTooltip(localizations.appTitle);
+      // 有状态以后提示文字由 sync 给（带着连没连上）；这里只在还没有状态时写应用名
+      if (_model == null) _trayIcon?.setTooltip(localizations.appTitle);
       _showWindowLabel = localizations.trayShowWindow;
       _exitLabel = localizations.trayExit;
       _showWindowItem?.label = _showWindowLabel;
@@ -110,6 +111,7 @@ class TrayService {
     if (!_initialized || model == _model) return;
     _model = model;
     try {
+      _trayIcon?.setTooltip(model.tooltip);
       _disposeMenu();
       _trayIcon?.setContextMenu(_buildMenu());
     } catch (error, stackTrace) {

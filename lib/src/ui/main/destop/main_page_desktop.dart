@@ -1,14 +1,21 @@
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
-import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/ui/log/mobile/log_page_mobile.dart' show logSearchRequest;
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/phase_announcer.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -19,8 +26,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 页面用的是和手机同一批；差别在框架：导航从底部栏换成侧栏，电源键跟着进了侧栏，
 /// 所以每一页都在。页面底色由这里统一画（连上时品牌色从电源键铺开，盖满整窗，
-/// 侧栏一起换色）。
-class MainPageDesktop extends StatelessWidget {
+/// 侧栏一起换色）。日志在这里是并排的一页，不是盖住整窗的二级页面：看着日志也能重连。
+class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
 
@@ -29,7 +36,32 @@ class MainPageDesktop extends StatelessWidget {
   static const double contentMaxWidth = 640;
 
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
-  static const int _proxiesBranch = 1;
+  static const int proxiesBranch = 1;
+
+  @override
+  State<MainPageDesktop> createState() => _MainPageDesktopState();
+}
+
+class _MainPageDesktopState extends State<MainPageDesktop> {
+  /// 现在看的是日志。
+  bool _logs = false;
+
+  /// 日志页建过没有：第一次打开才建，之后留着（搜索词、滚到哪里不丢）。
+  bool _logsBuilt = false;
+
+  StatefulNavigationShell get _shell => widget.navigationShell;
+
+  void _showLogs() => setState(() {
+    _logs = true;
+    _logsBuilt = true;
+  });
+
+  void _go(int branch) {
+    final same = !_logs && branch == _shell.currentIndex;
+    if (_logs) setState(() => _logs = false);
+    // 点当前这一项回到这一页的起点
+    _shell.goBranch(branch, initialLocation: same);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +75,7 @@ class MainPageDesktop extends StatelessWidget {
     final phase = hasSubscription
         ? connectionPhaseOf(proxyState, hasError: failure != null)
         : ConnectionPhase.idle;
-    final index = navigationShell.currentIndex;
+    final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
     // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离
@@ -63,26 +95,29 @@ class MainPageDesktop extends StatelessWidget {
 
     void run(DesktopCommand command) {
       final branch = command.branch;
-      if (branch != null) return navigationShell.goBranch(branch, initialLocation: branch == index);
+      if (branch != null) return _go(branch);
       switch (command) {
         case DesktopCommand.addSubscription:
           context.push(AppRouter.editSub);
         case DesktopCommand.openLogs:
-          context.push(AppRouter.log);
+          _showLogs();
         case DesktopCommand.togglePower:
           power();
-        case DesktopCommand.searchProxies:
-          if (index == _proxiesBranch) {
+        case DesktopCommand.search:
+          // 在日志页找的是日志；别的页找的是节点
+          if (_logs) {
+            logSearchRequest.value++;
+          } else if (index == MainPageDesktop.proxiesBranch) {
             proxiesSearchRequest.value++;
           } else {
             // 先换到节点页，等它排完这一帧，搜索框才在
-            navigationShell.goBranch(_proxiesBranch);
+            _go(MainPageDesktop.proxiesBranch);
             WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);
             WidgetsBinding.instance.ensureVisualUpdate();
           }
         case DesktopCommand.testLatency:
           // 只在节点页上测：别的页上看不到结果
-          if (index == _proxiesBranch) proxiesTestRequest.value++;
+          if (!_logs && index == MainPageDesktop.proxiesBranch) proxiesTestRequest.value++;
         default:
           break;
       }
@@ -94,45 +129,83 @@ class MainPageDesktop extends StatelessWidget {
       child: DesktopShortcuts(
         onCommand: run,
         child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: WashBackground(
-          phase: phase,
-          origin: origin,
-          child: Row(
-            children: [
-              // 侧栏自己一层：换页、电源键转圈时只重画它
-              RepaintBoundary(
-                child: DesktopSidebar(
-                  index: index,
-                  onDestination: (i) => navigationShell.goBranch(
-                    i,
-                    // 点当前这一项回到这一页的起点
-                    initialLocation: i == index,
+          backgroundColor: Colors.transparent,
+          body: WashBackground(
+            phase: phase,
+            origin: origin,
+            child: Row(
+              children: [
+                // 侧栏自己一层：换页、电源键转圈时只重画它
+                RepaintBoundary(
+                  child: DesktopSidebar(
+                    index: index,
+                    onDestination: _go,
+                    phase: phase,
+                    hasSubscription: hasSubscription,
+                    onPower: power,
+                    onLogs: _showLogs,
+                    logsSelected: _logs,
+                    status: _SidebarStatus(phase: phase, failure: failure, onLogs: _showLogs),
                   ),
-                  phase: phase,
-                  hasSubscription: hasSubscription,
-                  onPower: power,
-                  onLogs: () => context.push(AppRouter.log),
                 ),
-              ),
-              Expanded(
-                child: DesktopShellScope(
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: index == _proxiesBranch ? double.infinity : contentMaxWidth,
+                Expanded(
+                  child: DesktopShellScope(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: _logs || index == MainPageDesktop.proxiesBranch
+                              ? double.infinity
+                              : MainPageDesktop.contentMaxWidth,
+                        ),
+                        // 两份都留在树里：从日志回来，原来那一页的滚动位置、展开的状态都在
+                        child: IndexedStack(
+                          index: _logs ? 1 : 0,
+                          sizing: StackFit.expand,
+                          children: [
+                            TabFade(index: index, child: _shell),
+                            if (_logsBuilt) const LogPage() else const SizedBox.shrink(),
+                          ],
+                        ),
                       ),
-                      child: TabFade(index: index, child: navigationShell),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-      ),
+    );
+  }
+}
+
+/// 侧栏里电源键上面那几行读数：从各个状态里取数，交给 [DesktopStatus] 写出来。
+/// 网速每秒变一次：只有它自己重建。
+class _SidebarStatus extends StatelessWidget {
+  const _SidebarStatus({required this.phase, required this.failure, required this.onLogs});
+
+  final ConnectionPhase phase;
+  final VpnErrorKind? failure;
+  final VoidCallback onLogs;
+
+  @override
+  Widget build(BuildContext context) {
+    if (phase == ConnectionPhase.failed) {
+      return DesktopStatus(failure: failure ?? VpnErrorKind.other, onLogs: onLogs);
+    }
+    if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
+    final l10n = S.of(context);
+    final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
+    final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
+    final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
+    final traffic = status != null && status.trafficAvailable;
+    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
+    return DesktopStatus(
+      node: node,
+      mode: mode == null ? null : clashModeLabel(l10n, mode),
+      uplink: traffic ? speed(status.uplink) : null,
+      downlink: traffic ? speed(status.downlink) : null,
     );
   }
 }

@@ -475,5 +475,9 @@
   "keyboardShortcuts": "Keyboard shortcuts",
   "shortcutToggle": "Connect or disconnect",
   "shortcutBack": "Go back",
-  "noMatchingLogs": "No matching logs"
+  "noMatchingLogs": "No matching logs",
+  "viewLogs": "View logs",
+  "copy": "Copy",
+  "copyName": "Copy name",
+  "copyAddress": "Copy address"
 }

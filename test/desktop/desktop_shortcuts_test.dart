@@ -17,7 +17,7 @@ void main() {
 
     test('主修饰键加字母、回车', () {
       expect(desktopCommandFor(LogicalKeyboardKey.keyN, primary: true), DesktopCommand.addSubscription);
-      expect(desktopCommandFor(LogicalKeyboardKey.keyF, primary: true), DesktopCommand.searchProxies);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyF, primary: true), DesktopCommand.search);
       expect(desktopCommandFor(LogicalKeyboardKey.keyL, primary: true), DesktopCommand.openLogs);
       expect(desktopCommandFor(LogicalKeyboardKey.enter, primary: true), DesktopCommand.togglePower);
     });
@@ -83,6 +83,24 @@ void main() {
       await tester.pumpAndSettle();
       await ctrl(tester, LogicalKeyboardKey.digit2);
       expect(got, isEmpty);
+    });
+
+    testWidgets('焦点在输入框里：Ctrl+Enter 不连接、不断开；别的命令照常', (tester) async {
+      final got = <DesktopCommand>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(
+            macOS: false,
+            onCommand: got.add,
+            child: const Scaffold(body: TextField(autofocus: true)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await ctrl(tester, LogicalKeyboardKey.enter);
+      expect(got, isEmpty);
+      await ctrl(tester, LogicalKeyboardKey.digit2);
+      expect(got, [DesktopCommand.proxies]);
     });
 
     testWidgets('部件撤掉以后不再听键', (tester) async {

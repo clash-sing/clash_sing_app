@@ -11,17 +11,19 @@ import 'package:material_ui/material_ui.dart';
 /// 首页发起连接：依次走完前置门，再向 [VpnBloc] 发启动事件。
 ///
 /// 前置门的顺序与成败处理和改动前的首页连接按钮一致，每一步之后都检查 context 是否还在。
-Future<void> requestConnect(BuildContext context) async {
+///
+/// [beforePrompt] 在前置门要弹对话框之前调用：从托盘发起连接时用它把窗口叫出来。
+Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   await notificationPermissionChecker(context);
   if (!context.mounted) return;
   // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
   // 成败都放行继续连接（详见 helper_update_gate.dart）
-  await ensureHelperUpdated();
+  await ensureHelperUpdated(beforePrompt: beforePrompt);
   if (!context.mounted) return;
   // 服务运行前置门：服务被手动停止（如经 services.msc）则
   // 引导 UAC 重新启动，成败都放行继续连接
   // （详见 service_running_gate.dart）
-  await ensureServiceRunning();
+  await ensureServiceRunning(beforePrompt: beforePrompt);
   if (!context.mounted) return;
   // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
   await ensureSubscriptionFresh();

@@ -1,4 +1,6 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
@@ -43,7 +45,19 @@ final ValueNotifier<int> proxiesTestRequest = ValueNotifier(0);
 ///
 /// 双列每块约 164 宽，默认字号下「旗帜 + 四个字 + 三位数延迟」刚好放下。
 /// 字号到 1.15 倍（真机上常见的设置）名字就会被截成「香港…」，所以只在接近默认字号时用双列。
-bool proxiesGridFits(double textScale) => textScale <= 1.05;
+bool proxiesGridFits(double textScale, {double columnWidth = kProxiesPhoneColumn}) =>
+    // 每一列折算到默认字号下有多宽：手机双列（约 164）在 1.05 倍以内放得下；
+    // 桌面一列两三百宽，字号放大到 1.5 倍也放得下，不该跟着退回单列
+    columnWidth / textScale >= kProxiesPhoneColumn / 1.05;
+
+/// 手机双列时每一块大约多宽。
+const double kProxiesPhoneColumn = 164;
+
+/// 宽 [width] 的列表区排几列、每列多宽：手机上两列；宽窗口按宽度多排几列。
+(int, double) proxiesColumnsFor(double width) {
+  final columns = (width / 315).floor().clamp(2, 6);
+  return (columns, (width - 28 - Tiles.gap * (columns - 1)) / columns);
+}
 
 /// 节点页「更多操作」面板的内容：视图（单列 / 双列）和排序。点了立即生效。
 class ProxiesViewOptions extends StatelessWidget {
@@ -133,6 +147,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   bool get _connected => context.read<VpnBloc>().state.proxyState is ProxyStarted;
 
+  /// 桌面上的能力（搜索、工具栏、右键菜单）：跟着平台走，窗口拖窄了也在；
+  /// 宽屏的平板走桌面主框架时也有。
+  bool get _desktop => isDesktopPlatform || DesktopShellScope.has(context);
+
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
@@ -169,19 +187,28 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
   }
 
-  /// 桌面的工具栏：搜索、排序、视图直接摆出来。手机上地方不够，排序和视图在「…」面板里。
+  /// 搜索框里按回车选哪一个：现在列出来的第一个（见下面列节点的地方）。
+  (ClientGroup, ClientGroupItem)? _firstShown;
+
+  /// 桌面的工具栏：搜索框，右边是排序和单列 / 双列。
+  ///
+  /// 排序和视图是设一次就不常动的偏好：做成和「测速」一样的面板色胶囊，不用深蓝。
+  /// 这一页的深蓝只留给「正在用的」：代理组标签和选中的节点。
   Widget _buildToolbar(BuildContext context) {
     final l10n = S.of(context);
+    final tone = AppTone.of(context);
     final modes = ProxiesSortMode.values;
-    final showLayout = proxiesGridFits(MediaQuery.textScalerOf(context).scale(1));
-    Widget label(String text) => FitLabel(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
+    final sort = SettingsStorage().proxiesSortMode;
+    final grid = SettingsStorage().proxiesViewMode == 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
       child: LayoutBuilder(
         builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final showLayout = proxiesGridFits(scale, columnWidth: proxiesColumnsFor(box.maxWidth + 28).$2);
           // 窄的时候先让出视图切换，再让出排序；搜索框一直在
-          final roomForSort = box.maxWidth >= 420;
-          final roomForLayout = showLayout && box.maxWidth >= 580;
+          final roomForSort = box.maxWidth >= 380;
+          final roomForLayout = showLayout && box.maxWidth >= 480;
           return Row(
             children: [
               Expanded(
@@ -195,40 +222,59 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       focusNode: _searchFocus,
                       hint: l10n.searchProxies,
                       onChanged: (v) => setState(() => _query = v),
+                      // 回车：选现在列出来的第一个
+                      onSubmitted: () {
+                        final first = _firstShown;
+                        if (first != null) _pick(first.$1, first.$2);
+                      },
+                      // 向下：从搜索框走进结果里
+                      onArrowDown: () => _searchFocus.focusInDirection(TraversalDirection.down),
                     ),
                   ),
                 ),
               ),
               if (roomForSort) ...[
                 const SizedBox(width: 12),
-                SizedBox(
-                  width: 72.0 * modes.length,
-                  child: SlideGrid(
+                Builder(
+                  builder: (anchor) => Capsule(
                     key: const ValueKey('proxies-sort-inline'),
-                    count: modes.length,
-                    columns: modes.length,
-                    itemHeight: SearchBox.height,
-                    selected: modes.indexOf(SettingsStorage().proxiesSortMode),
-                    labelOf: (i) => '${l10n.sortBy} ${_sortLabel(context, modes[i])}',
-                    onSelect: (i) => setState(() => SettingsStorage().proxiesSortMode = modes[i]),
-                    itemBuilder: (context, i, selected) => label(_sortLabel(context, modes[i])),
+                    size: CapsuleSize.header,
+                    grow: false,
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    color: tone.card,
+                    semanticLabel: '${l10n.sortBy}${l10n.a11ySeparator}${_sortLabel(context, sort)}',
+                    onTap: () {
+                      final box = anchor.findRenderObject()! as RenderBox;
+                      showContextMenuAt(anchor, box.localToGlobal(box.size.bottomLeft(const Offset(0, 4))), [
+                        for (final mode in modes)
+                          ContextMenuItem(
+                            label: _sortLabel(context, mode),
+                            checked: mode == sort,
+                            onSelected: () => setState(() => SettingsStorage().proxiesSortMode = mode),
+                          ),
+                      ]);
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CapsuleLabel('${l10n.sortBy} ${_sortLabel(context, sort)}', size: CapsuleSize.header, color: tone.ink),
+                        Icon(CsIcons.expandMore, size: 18, color: tone.mut),
+                      ],
+                    ),
                   ),
                 ),
               ],
               if (roomForLayout) ...[
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 72.0 * 2,
-                  child: SlideGrid(
-                    key: const ValueKey('proxies-view-inline'),
-                    count: 2,
-                    columns: 2,
-                    itemHeight: SearchBox.height,
-                    selected: SettingsStorage().proxiesViewMode == 0 ? 1 : 0,
-                    labelOf: (i) => i == 0 ? l10n.viewList : l10n.viewGrid,
-                    onSelect: (i) => setState(() => SettingsStorage().proxiesViewMode = i == 1 ? 0 : 1),
-                    itemBuilder: (context, i, selected) => label(i == 0 ? l10n.viewList : l10n.viewGrid),
-                  ),
+                Capsule(
+                  key: const ValueKey('proxies-view-inline'),
+                  size: CapsuleSize.header,
+                  grow: false,
+                  color: tone.card,
+                  // 写的是现在的样子；点一下换成另一种
+                  semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? l10n.viewGrid : l10n.viewList}',
+                  onTap: () => setState(() => SettingsStorage().proxiesViewMode = grid ? 1 : 0),
+                  child: CapsuleLabel(grid ? l10n.viewGrid : l10n.viewList, size: CapsuleSize.header, color: tone.ink),
                 ),
               ],
             ],
@@ -236,6 +282,25 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         },
       ),
     );
+  }
+
+  /// 点了一个节点（或者在搜索框里按了回车）。
+  void _pick(ClientGroup group, ClientGroupItem item) {
+    final l10n = S.of(context);
+    // 没连接：选不了。引到电源键上，不弹「请先启动代理」
+    if (!_connected) return hintPower(context, l10n.tapPowerHint);
+    if (group.selectable) {
+      context.read<ProxiesCubit>().selectProxy(groupTag: group.tag, outboundTag: item.tag);
+      return;
+    }
+    // 自动选节点的分组：列表上面一直写着「这个分组自动选节点，不能手动选」，点了让那句话
+    // 晃一下，不另弹提示。系统关了动画时晃不了，把话写出来；否则给读屏播报一句
+    _autoGroupNudge.fire();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      SnackBarUtil.show(l10n.autoGroupHint);
+    } else {
+      SemanticsService.sendAnnouncement(View.of(context), l10n.autoGroupHint, Directionality.of(context));
+    }
   }
 
   @override
@@ -365,7 +430,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         // 低频的设置（怎么排、怎么摆）收进「…」；高频的测速带着字
                         // 两颗键和下面的列表一起 200ms 淡入（连上以后才有）
                         // 桌面的工具栏里排序和视图已经摆出来了，不再要这颗「…」
-                        if (!DesktopShellScope.has(context))
+                        if (!_desktop)
                         _Appear(
                           child: RoundIconButton(
                             key: const ValueKey('proxies-more'),
@@ -432,7 +497,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-              if (DesktopShellScope.has(context)) _buildToolbar(context),
+              if (_desktop) _buildToolbar(context),
               _buildGroupTabs(state, controller),
               Expanded(
                 // 换代理组时这一组的列表 200ms 淡入（和网页稿一致，不做左右滑动翻页）
@@ -644,8 +709,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       SettingsStorage().proxiesSortMode,
     );
     // 搜索只在桌面的工具栏里有；筛完顺序不变
-    final searching = DesktopShellScope.has(context) && _query.trim().isNotEmpty;
+    final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;
+    _firstShown = sortedItems.isEmpty ? null : (group, sortedItems.first);
     if (searching && sortedItems.isEmpty) {
       return Align(
         alignment: const Alignment(0, -0.6),
@@ -658,12 +724,27 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final bottom = barClearanceOf(context);
     // 系统字号放大后双列放不下节点名，退回单列
-    final roomy = proxiesGridFits(scale);
-    if (SettingsStorage().proxiesViewMode == 0 && roomy) {
+    Widget list() {
+      return ListView.separated(
+        key: PageStorageKey('proxies-${group.tag}'),
+        padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+        itemCount: sortedItems.length,
+        separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+        itemBuilder: (context, index) => _buildItem(
+          group,
+          sortedItems[index],
+          tileRadius(index: index, count: sortedItems.length),
+        ),
+      );
+    }
+
+    if (SettingsStorage().proxiesViewMode == 0) {
       return LayoutBuilder(
         builder: (context, constraints) {
           // 手机上两列；宽窗口（桌面）按宽度多排几列
-          final columns = (constraints.maxWidth / 315).floor().clamp(2, 6);
+          final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth);
+          // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
+          if (!proxiesGridFits(scale, columnWidth: columnWidth)) return list();
           return GridView.builder(
             key: PageStorageKey('proxies-${group.tag}'),
             padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
@@ -689,17 +770,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         },
       );
     }
-    return ListView.separated(
-      key: PageStorageKey('proxies-${group.tag}'),
-      padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
-      itemCount: sortedItems.length,
-      separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
-      itemBuilder: (context, index) => _buildItem(
-        group,
-        sortedItems[index],
-        tileRadius(index: index, count: sortedItems.length),
-      ),
-    );
+    return list();
   }
 
   /// 每个代理组里重名的主行（「|」前面的部分）。按节点列表对象缓存：一组几千个节点时，
@@ -740,9 +811,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
-        // 右键复制节点名（左键是选节点）
-        return CopyOnSecondaryTap(
-          text: item.tag,
+        // 右键菜单：复制名称（左键是选节点）。只在桌面上有
+        return ContextMenuRegion(
+          items: [
+            if (_desktop)
+              ContextMenuItem(label: S.of(context).copyName, onSelected: () => copyText(context, item.tag)),
+          ],
           child: ProxyTile(
         name: item.tag,
         delay: shown.delay,
@@ -754,23 +828,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         compact: compact,
         showSuffix: compact && _sharedPrimaries(group).contains(splitNodeName(item.tag).primary),
         radius: radius,
-        onTap: () {
-          final l10n = S.of(context);
-          // 没连接：选不了。引到电源键上，不弹「请先启动代理」
-          if (!_connected) return hintPower(context, l10n.tapPowerHint);
-          if (group.selectable) {
-            context.read<ProxiesCubit>().selectProxy(groupTag: group.tag, outboundTag: item.tag);
-            return;
-          }
-          // 自动选节点的分组：列表上面一直写着「这个分组自动选节点，不能手动选」，点了让那句话
-          // 晃一下，不另弹提示。系统关了动画时晃不了，把话写出来；否则给读屏播报一句
-          _autoGroupNudge.fire();
-          if (MediaQuery.disableAnimationsOf(context)) {
-            SnackBarUtil.show(l10n.autoGroupHint);
-          } else {
-            SemanticsService.sendAnnouncement(View.of(context), l10n.autoGroupHint, Directionality.of(context));
-          }
-        },
+        onTap: () => _pick(group, item),
       ),
         );
       },
