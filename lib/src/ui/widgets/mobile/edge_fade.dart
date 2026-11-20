@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 横着滚的一排（节点页的代理组标签、规则页的规则类型）：还能往哪一头滚，哪一头就渐隐。
@@ -40,8 +41,11 @@ class EdgeFadeState extends State<EdgeFade> {
     final position = _position;
     if (position == null || !position.hasPixels || !position.hasContentDimensions) return;
     final delta = event.scrollDelta;
-    // 横着的滚动（触控板、按着 Shift）框架自己会处理
-    if (delta.dy == 0 || delta.dx.abs() >= delta.dy.abs()) return;
+    // 只管纯竖向的滚轮。带横向分量的（触控板）和按着 Shift 的，框架自己会按横向处理：
+    // 这里再转一次，到头的时候会往反方向走，还会把外面页面该得的那一下占掉
+    if (delta.dy == 0 || delta.dx != 0) return;
+    final modifiers = ScrollConfiguration.of(context).pointerAxisModifiers;
+    if (HardwareKeyboard.instance.logicalKeysPressed.any(modifiers.contains)) return;
     final target = (position.pixels + delta.dy).clamp(position.minScrollExtent, position.maxScrollExtent);
     if (target == position.pixels) return;
     GestureBinding.instance.pointerSignalResolver.register(event, (_) => position.jumpTo(target));

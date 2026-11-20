@@ -92,6 +92,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   final _stripKey = GlobalKey();
   final _subscriptionKey = GlobalKey();
   final _nodeKey = GlobalKey();
+  final _groupRowKey = GlobalKey();
 
   /// 代理组开合的进度。时长和曲线跟展开区自己的动画一样，两边同一帧起步。
   late final AnimationController _groupC = AnimationController(
@@ -135,32 +136,43 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (options.isEmpty) return 0;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final item = HomeGroupPicker.itemHeight * scale;
-    final rows = (options.length + 1) ~/ 2;
-    final list = math.min(rows * item + (rows - 1) * Tiles.gap, HomeGroupPicker.maxHeight * scale);
+    final list = HomeGroupPicker.listHeight(options.length, scale);
     // 展开到头时页面滚到哪里（展开区上面还有一道缝）
     final end = closedMax > 0 ? closedMax + list + Tiles.gap : list + Tiles.gap - slack;
     if (end <= 0) return 0;
-    // 可以停的位置：不动；页头整行滚出去、出口那一行顶着上边；页头和出口那一行都滚出去、
-    // 订阅块上面留着页面的边距（内容上面本来有 12 的边距，出口那一行下半截是空的）；
-    // 订阅块也滚出去、当前节点那一块顶着上边（上面只留块与块之间的那道缝）
     double? topOf(GlobalKey key) {
       final box = key.currentContext?.findRenderObject();
       return box is RenderBox ? box.localToGlobal(Offset.zero, ancestor: content).dy : null;
     }
 
+    // 可以停的位置：不动；页头整行滚出去、出口那一行顶着上边；再往后是某一块顶着上边，
+    // 它上面只留块与块之间的那道缝（内容上面本来有 12 的边距；留 12 的话上一行的下沿会
+    // 露出一条边）：订阅块，然后是当前节点那一块（它自己带着上面的缝）
     final strip = topOf(_stripKey), subscription = topOf(_subscriptionKey), node = topOf(_nodeKey);
-    final stops = <double>[0, if (strip != null) strip + 12, ?subscription, if (node != null) node + 12 - Tiles.gap];
+    final stops = <double>[
+      0,
+      if (strip != null) strip + 12,
+      if (subscription != null) subscription + 12 - Tiles.gap,
+      if (node != null) node + 12,
+    ];
     stops.sort();
     // 不超过 end 的最远一处：停在那里，展开区被裁掉的最少
     final stop = stops.lastWhere((s) => s <= end + 0.5);
     final trim = end - stop;
     if (trim <= 0) return 0;
-    // 裁完至少还露出两行（小屏放宽到一行半）；连这也不够，就不裁，按最多能露出的高度走
+    // 裁完至少还露出两行（小屏放宽到一行半）
     for (final rowsShown in [2.0, 1.5]) {
       final least = math.min(list, item * rowsShown + Tiles.gap * (rowsShown.ceil() - 1));
       if (list - trim >= least - 0.5) return trim;
     }
-    return 0;
+    // 很矮的屏幕（横屏、矮窗口）连一行半也放不下：再让一步，代理组这一行顶着上边，
+    // 列表有多少地方用多少。不能不裁：那样页面会一直滚到这一行也出了屏幕
+    final row = topOf(_groupRowKey);
+    if (row != null) {
+      final last = row + 12 - Tiles.gap;
+      if (last <= end + 0.5) return math.max(0.0, end - last);
+    }
+    return trim;
   }
 
   void _onGroupStatus(AnimationStatus status) {
@@ -1004,7 +1016,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildGroupRow(state, view),
+                KeyedSubtree(key: _groupRowKey, child: _buildGroupRow(state, view)),
                 _buildGroupPicker(view),
                 // 代理组那一行不显示时（直连等），不留两道缝
                 if (view.$1.isNotEmpty) const SizedBox(height: Tiles.gap),
