@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
@@ -211,7 +212,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
                 key: const ValueKey('split-mode'),
                 count: 3,
                 columns: 3,
-                itemHeight: 48,
+                itemHeight: pointerExtent(48),
                 selected: _modes.indexOf(state.mode).clamp(0, 2),
                 labelOf: (i) => labels[i],
                 onSelect: (i) => cubit.updateMode(_modes[i]),

@@ -57,12 +57,23 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
 }
 
 /// 在 [anchor] 这个部件的下沿弹出菜单（按钮点开的菜单用）：菜单的一条边和按钮对齐。
-Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items) {
+Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bool alignEnd = false}) {
   final box = anchor.findRenderObject()! as RenderBox;
   final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
   final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
   // 给一个和按钮同宽、贴在它下面的零高矩形：框架按它的左右两边决定菜单往哪边对齐
-  final rect = Rect.fromLTWH(topLeft.dx, topLeft.dy + box.size.height + 4, box.size.width, 0);
+  final top = topLeft.dy + box.size.height;
+  if (alignEnd) {
+    // 菜单的右边和这个部件的右边对齐（一行右边的下拉）。框架的规则：给的位置「左边距大于
+    // 右边距」时菜单靠右边距摆。所以右边距给实际的值，左边距给整个宽度（一定更大）
+    final right = overlay.size.width - (topLeft.dx + box.size.width);
+    return _show(
+      anchor,
+      RelativeRect.fromLTRB(overlay.size.width, top + 2, right, overlay.size.height - top - 2),
+      items,
+    );
+  }
+  final rect = Rect.fromLTWH(topLeft.dx, top + 4, box.size.width, 0);
   return _show(anchor, RelativeRect.fromRect(rect, Offset.zero & overlay.size), items);
 }
 

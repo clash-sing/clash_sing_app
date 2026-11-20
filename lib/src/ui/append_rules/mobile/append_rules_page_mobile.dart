@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -155,7 +156,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   key: const ValueKey('rule-scope'),
                   count: 2,
                   columns: 2,
-                  itemHeight: 48,
+                  itemHeight: pointerExtent(48),
                   selected: profileId == null ? 0 : 1,
                   labelOf: (i) => i == 0
                       ? l10n.appendRulesGlobalTitle

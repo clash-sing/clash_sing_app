@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -117,7 +118,7 @@ class _SlideScope extends InheritedWidget {
 ///
 /// [builder] 按给它的 `selected` 画出对应的样子。过渡期间另一种样子多画一份；这要求
 /// [builder] 画出来的东西换样子时自己不带颜色渐变（`Tile` 的底色就是直接换的）。
-/// 能点、能聚焦、读屏读到的始终是同一份（同一个元素）：换选中状态时它原地换样子，
+/// 能点、能聚焦、读屏读到的始终是同一份（同一个元素；[builder] 两种样子的部件树形状要一样）：换选中状态时它原地换样子，
 /// 键盘焦点和读屏的焦点都留在它上面；多画的那一份只是一张画。
 class SelectionReveal extends StatefulWidget {
   const SelectionReveal({
@@ -125,7 +126,14 @@ class SelectionReveal extends StatefulWidget {
     this.id,
     required this.selected,
     required this.builder,
+    this.instantOff,
   });
+
+  /// 原地变成「没选中」时不做铺开，直接换。没选中的样子没有底色（透明）时用：铺开是把
+  /// 新样子盖在旧样子上，新样子透明的话旧的深蓝会从下面露出来，两层字叠在一起。
+  ///
+  /// 不给：鼠标操作的平台上是（那里没选中的块都没有底色），触控的平台上不是。
+  final bool? instantOff;
 
   /// 在 [SelectionSlide] 里用时必须给：和 [SelectionSlide.selectedId] 对应。
   final Object? id;
@@ -214,6 +222,14 @@ class _SelectionRevealState extends State<SelectionReveal>
       // 等这一帧排完，由 SelectionSlide 决定是滑还是各自铺开
       _pending = true;
     } else {
+      _reveal();
+    }
+  }
+
+  void _reveal() {
+    if ((widget.instantOff ?? isDesktopPlatform) && !widget.selected) {
+      _c.value = 1;
+    } else {
       _c.forward(from: 0);
     }
   }
@@ -231,7 +247,7 @@ class _SelectionRevealState extends State<SelectionReveal>
         _topLeft = rect.topLeft;
       } else if (_pending) {
         // 不滑：这一项自己换了状态，原地铺开
-        _c.forward(from: 0);
+        _reveal();
       }
       _pending = false;
     });

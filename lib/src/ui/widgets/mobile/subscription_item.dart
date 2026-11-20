@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -138,8 +139,8 @@ class SubscriptionItem extends StatelessWidget {
                 ExcludeSemantics(
                 // 和平时那颗「…」键占的地方一样大（48）：更新开始、结束时这一块的高度不跳
                 child: SizedBox(
-                  width: 48,
-                  height: 48,
+                  width: pointerExtent(48),
+                  height: pointerExtent(48),
                   child: Center(
                     child: SizedBox.square(
                       dimension: 18,

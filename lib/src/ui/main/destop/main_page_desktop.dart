@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -34,10 +36,15 @@ class MainPageDesktop extends StatefulWidget {
 
   /// 单列的页面（主页、订阅、附加规则、设置）最宽这么多，靠着侧栏排。
   /// 拼块拉满整窗的话，左边的字和右边的箭头、开关隔着一千多像素，对不上是哪一行的。
+  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制。
   static const double contentMaxWidth = 640;
 
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
   static const int proxiesBranch = 1;
+
+  /// 主页、设置是导航里的第几页。
+  static const int homeBranch = 0;
+  static const int settingsBranch = 4;
 
   @override
   State<MainPageDesktop> createState() => _MainPageDesktopState();
@@ -151,11 +158,16 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                 ),
                 Expanded(
                   child: DesktopShellScope(
-                    child: Align(
+                    child: _Sheet(
+                      child: Align(
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: _logs || index == MainPageDesktop.proxiesBranch
+                          // 鼠标操作的平台上主页和设置是两栏的（左状态右节点、左设置右全局设置）：也用满宽度
+                          maxWidth: _logs ||
+                                  index == MainPageDesktop.proxiesBranch ||
+                                  (isDesktopPlatform &&
+                                      (index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch))
                               ? double.infinity
                               : MainPageDesktop.contentMaxWidth,
                         ),
@@ -169,6 +181,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -214,3 +227,37 @@ class _SidebarStatus extends StatelessWidget {
     );
   }
 }
+
+/// 鼠标操作的平台上，页面内容放在一张比窗口底色亮一些的面上。
+///
+/// 窗口的底色跟着连接状态换（那是「连没连上」的信号），侧栏直接在它上面；内容在这张面上，
+/// 颜色稳一些，字和细线都更清楚。面的颜色是「窗口底色上盖一层白」，所以它也跟着状态微微
+/// 变，但始终比底色亮。触控的平台（平板走这个框架时）没有这张面。
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.child});
+
+  final Widget child;
+
+  static const _radius = BorderRadius.all(Radius.circular(18));
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktopPlatform) return child;
+    final tone = AppTone.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = Color.alphaBlend(Colors.white.withValues(alpha: dark ? 0.05 : 0.66), tone.page);
+    return Padding(
+      // 靠侧栏的那一边不留（侧栏自己有留白）
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 10, 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: _radius,
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+        ),
+        child: ClipRRect(borderRadius: _radius, child: child),
+      ),
+    );
+  }
+}
+

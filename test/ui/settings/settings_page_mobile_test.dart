@@ -7,6 +7,8 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/mobile/settings_page_mobile.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,5 +102,108 @@ void main() {
     await tester.tap(find.text(l10n.allowInsecureTitle));
     await tester.pumpAndSettle();
     expect(find.text(l10n.allowInsecureSubtitle), findsOneWidget);
+  });
+
+  group('鼠标操作的平台上的设置页', () {
+    Future<SettingsCubit> open(WidgetTester tester, {double width = 600, bool shell = false}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 700);
+      addTearDown(tester.view.reset);
+      final bloc = VpnBloc(singBox: NoopFlutterSingBox());
+      addTearDown(bloc.close);
+      sl.registerSingleton<VpnBloc>(bloc);
+      addTearDown(() => sl.unregister<VpnBloc>());
+      final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: 0);
+      addTearDown(profileCubit.close);
+      sl.registerSingleton<ProfileCubit>(profileCubit);
+      addTearDown(() => sl.unregister<ProfileCubit>());
+      final settings = SettingsCubit();
+      addTearDown(settings.close);
+      const page = SettingsPageMobile(detailPane: SizedBox.expand(key: ValueKey('detail-stub')));
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: bloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SettingsCubit>.value(value: settings),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('zh'),
+            home: shell ? const DesktopShellScope(child: page) : page,
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return settings;
+    }
+
+    testWidgets('应用主题：现在的值写在这一行右边，点了在原地出下拉菜单，不从底部弹面板', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final settings = await open(tester);
+        expect(find.text('系统默认'), findsWidgets);
+        await tester.tap(find.text('应用主题'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.byWidgetPredicate((w) => w is PopupMenuItem), findsNWidgets(3));
+        await tester.tap(find.text('深色').last);
+        await tester.pumpAndSettle();
+        expect(settings.state.themeMode, ThemeMode.dark);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('窗口够宽：「全局设置」直接排在右边一栏，左边不再有进它的那一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, width: 900, shell: true);
+        expect(find.byKey(const ValueKey('detail-stub')), findsOneWidget);
+        expect(find.byKey(const ValueKey('settings-global')), findsNothing);
+        final list = tester.getRect(find.byKey(const ValueKey('settings-list')));
+        final detail = tester.getRect(find.byKey(const ValueKey('detail-stub')));
+        expect(detail.left, greaterThanOrEqualTo(list.right));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('两栏时点应用主题：菜单的右边和这一行的右边对齐，不盖到右边一栏上', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, width: 1100, shell: true);
+        final list = tester.getRect(find.byKey(const ValueKey('settings-list')));
+        await tester.tap(find.text('应用主题'));
+        await tester.pumpAndSettle();
+        final items = find.byWidgetPredicate((w) => w is PopupMenuItem);
+        expect(items, findsNWidgets(3));
+        expect(tester.getRect(items.first).right, lessThanOrEqualTo(list.right));
+        expect(tester.getRect(items.first).right, greaterThan(list.right - 40));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('窗口窄：还是一栏，「全局设置」是一行，点了整页打开', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, width: 600, shell: true);
+        expect(find.byKey(const ValueKey('detail-stub')), findsNothing);
+        expect(find.byKey(const ValueKey('settings-global')), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('手机和平板：点应用主题还是从底部弹面板；宽窗口也没有右边一栏', (tester) async {
+      await open(tester, width: 900, shell: true);
+      expect(find.byKey(const ValueKey('detail-stub')), findsNothing);
+      await tester.tap(find.text('应用主题'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
   });
 }

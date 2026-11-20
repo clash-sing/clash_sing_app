@@ -1155,6 +1155,27 @@ class SZh extends S {
 
   @override
   String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
+
+  @override
+  String get last60s => '最近 60 秒';
+
+  @override
+  String get modeRuleHint => '按订阅里的规则决定每个连接走哪里';
+
+  @override
+  String get modeGlobalHint => '全部连接都走代理';
+
+  @override
+  String get modeDirectHint => '全部连接都不走代理';
+
+  @override
+  String get outboundMode => '出站模式';
+
+  @override
+  String get networkSpeed => '网速';
+
+  @override
+  String get allGroups => '全部代理组';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2307,4 +2328,25 @@ class SZhHant extends SZh {
 
   @override
   String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
+
+  @override
+  String get last60s => '最近 60 秒';
+
+  @override
+  String get modeRuleHint => '按訂閱裡的規則決定每個連線走哪裡';
+
+  @override
+  String get modeGlobalHint => '全部連線都走代理';
+
+  @override
+  String get modeDirectHint => '全部連線都不走代理';
+
+  @override
+  String get outboundMode => '出站模式';
+
+  @override
+  String get networkSpeed => '網速';
+
+  @override
+  String get allGroups => '全部代理組';
 }

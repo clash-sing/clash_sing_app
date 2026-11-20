@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
@@ -20,8 +21,16 @@ class ProxyTile extends StatelessWidget {
     this.compact = false,
     this.via,
     this.showSuffix = false,
+    this.dense = false,
+    this.type,
     this.onTap,
   });
+
+  /// 按鼠标的尺寸排：一行（单列高 36，多列高 34），没选中时平时没有底色、鼠标移上去才有。
+  final bool dense;
+
+  /// 节点的类型（协议名）。只在 [dense] 的单列里写，占固定的一列。
+  final String? type;
 
   final String name;
 
@@ -51,16 +60,39 @@ class ProxyTile extends StatelessWidget {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final dark = selected;
+    // 读屏：名字，落到哪个节点（分组），延迟
+    final label = [
+      spokenNodeName(name, l10n.a11ySeparator),
+      if (via != null) l10n.a11yVia(via!),
+      spokenLatency(l10n, delay: delay, tested: tested),
+    ].join(l10n.a11ySeparator);
+    if (dense) {
+      final height = compact ? PointerDensity.cell : PointerDensity.row;
+      return HoverBuilder(
+        builder: (context, hovered) => Tile(
+          radius: radius,
+          semanticLabel: label,
+          color: dark
+              ? tone.sel
+              : hovered
+              ? tone.card
+              : tone.card.withValues(alpha: 0),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          // 系统字号调大时跟着长高
+          minHeight: MediaQuery.textScalerOf(context).scale(height).clamp(height, height * 1.6),
+          selected: selected,
+          adapt: false,
+          onTap: onTap,
+          // 这一行不够宽（主页右边那一栏）时不写类型：名字优先
+          child: LayoutBuilder(builder: (context, box) => _denseBody(tone, dark, showType: box.maxWidth >= 420)),
+        ),
+      );
+    }
     // 双列：两行。第一行名字用满块宽，第二行左边是落到的节点（分组才有）、右边是延迟。
     // 延迟和名字排在同一行时，带国旗和编号的真实节点名只剩四五个字，分不出是哪个节点
     return Tile(
       radius: radius,
-      // 读屏：名字，落到哪个节点（分组），延迟
-      semanticLabel: [
-        spokenNodeName(name, l10n.a11ySeparator),
-        if (via != null) l10n.a11yVia(via!),
-        spokenLatency(l10n, delay: delay, tested: tested),
-      ].join(l10n.a11ySeparator),
+      semanticLabel: label,
       color: dark ? tone.sel : tone.card,
       // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
       padding: EdgeInsets.fromLTRB(
@@ -75,6 +107,67 @@ class ProxyTile extends StatelessWidget {
       child: compact
           ? _compactBody(context, tone, dark)
           : _wideBody(tone, dark),
+    );
+  }
+
+  /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。
+  Widget _denseBody(AppTone tone, bool dark, {required bool showType}) {
+    final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
+    final parts = splitNodeName(name);
+    final tail = via != null
+        ? '→ ${splitNodeName(via!).primary}'
+        : compact && !showSuffix
+        ? null
+        : parts.secondary;
+    return Row(
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: parts.primary,
+              children: [
+                if (tail != null && tail.isNotEmpty)
+                  TextSpan(
+                    text: '  $tail',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
+            strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.3,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: dark ? tone.onSel : tone.ink,
+            ),
+          ),
+        ),
+        if (!compact && showType && type != null) ...[
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 96,
+            child: Text(
+              type!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
+          ),
+        ],
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: compact ? 0 : 52),
+          child: Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12, onSel: dark),
+          ),
+        ),
+      ],
     );
   }
 
