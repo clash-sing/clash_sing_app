@@ -1,4 +1,6 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -30,6 +32,12 @@ import 'package:material_ui/material_ui.dart';
 /// 未连接时内核不提供节点列表，这一页只有一句提示。
 /// 主页去节点页时带上要打开的代理组；节点页切过去以后清掉。
 final ValueNotifier<String?> proxiesFocusGroup = ValueNotifier(null);
+
+/// 让节点页的搜索框拿到焦点（桌面的 Ctrl+F）：数值每加一次请求一次。
+final ValueNotifier<int> proxiesSearchRequest = ValueNotifier(0);
+
+/// 让节点页给当前这一组测速（桌面的 F5）：数值每加一次请求一次。
+final ValueNotifier<int> proxiesTestRequest = ValueNotifier(0);
 
 /// 系统字号是 [textScale] 倍时，节点页的双列还放不放得下节点名。
 ///
@@ -125,10 +133,117 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   bool get _connected => context.read<VpnBloc>().state.proxyState is ProxyStarted;
 
+  /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _query = '';
+
+  /// 现在看的是哪一组、有哪些组：给快捷键触发的测速用（按钮自己手里有）。
+  ProxiesState? _shownState;
+  TabController? _shownController;
+
+  void _testFromShortcut() {
+    final state = _shownState, controller = _shownController;
+    if (!mounted || state == null || controller == null || state.groups.isEmpty) return;
+    _testCurrentGroup(state, controller);
+  }
+
+  /// 对当前标签对应的分组测速。
+  void _testCurrentGroup(ProxiesState state, TabController controller) {
+    final l10n = S.of(context);
+    // 没连接：测不了。引到电源键上，不弹「请先启动代理」
+    if (!_connected) return hintPower(context, l10n.tapPowerHint);
+    final index = controller.index < state.groups.length ? controller.index : 0;
+    context.read<ProxiesCubit>().testGroup(groupTag: state.groups[index].tag);
+    markLatencyTesting();
+    // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
+    latencyVerdicts.markTested(
+      state.groups[index].tag,
+      nodeCount: {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length,
+    );
+    // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
+    SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
+  }
+
+  void _focusSearch() {
+    if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
+  }
+
+  /// 桌面的工具栏：搜索、排序、视图直接摆出来。手机上地方不够，排序和视图在「…」面板里。
+  Widget _buildToolbar(BuildContext context) {
+    final l10n = S.of(context);
+    final modes = ProxiesSortMode.values;
+    final showLayout = proxiesGridFits(MediaQuery.textScalerOf(context).scale(1));
+    Widget label(String text) => FitLabel(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // 窄的时候先让出视图切换，再让出排序；搜索框一直在
+          final roomForSort = box.maxWidth >= 420;
+          final roomForLayout = showLayout && box.maxWidth >= 580;
+          return Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: SearchBox(
+                      key: const ValueKey('proxies-search'),
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      hint: l10n.searchProxies,
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                ),
+              ),
+              if (roomForSort) ...[
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 72.0 * modes.length,
+                  child: SlideGrid(
+                    key: const ValueKey('proxies-sort-inline'),
+                    count: modes.length,
+                    columns: modes.length,
+                    itemHeight: SearchBox.height,
+                    selected: modes.indexOf(SettingsStorage().proxiesSortMode),
+                    labelOf: (i) => '${l10n.sortBy} ${_sortLabel(context, modes[i])}',
+                    onSelect: (i) => setState(() => SettingsStorage().proxiesSortMode = modes[i]),
+                    itemBuilder: (context, i, selected) => label(_sortLabel(context, modes[i])),
+                  ),
+                ),
+              ],
+              if (roomForLayout) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 72.0 * 2,
+                  child: SlideGrid(
+                    key: const ValueKey('proxies-view-inline'),
+                    count: 2,
+                    columns: 2,
+                    itemHeight: SearchBox.height,
+                    selected: SettingsStorage().proxiesViewMode == 0 ? 1 : 0,
+                    labelOf: (i) => i == 0 ? l10n.viewList : l10n.viewGrid,
+                    onSelect: (i) => setState(() => SettingsStorage().proxiesViewMode = i == 1 ? 0 : 1),
+                    itemBuilder: (context, i, selected) => label(i == 0 ? l10n.viewList : l10n.viewGrid),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     proxiesFocusGroup.addListener(_applyFocus);
+    proxiesSearchRequest.addListener(_focusSearch);
+    proxiesTestRequest.addListener(_testFromShortcut);
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
   }
 
@@ -152,6 +267,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   @override
   void dispose() {
     proxiesFocusGroup.removeListener(_applyFocus);
+    proxiesSearchRequest.removeListener(_focusSearch);
+    proxiesTestRequest.removeListener(_testFromShortcut);
+    _search.dispose();
+    _searchFocus.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     _tabController?.dispose();
     _tabsScroll.dispose();
@@ -227,6 +346,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final controller = _tabController;
     final l10n = S.of(context);
     final tone = AppTone.of(context);
+    _shownState = state;
+    _shownController = controller;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -243,6 +364,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     : [
                         // 低频的设置（怎么排、怎么摆）收进「…」；高频的测速带着字
                         // 两颗键和下面的列表一起 200ms 淡入（连上以后才有）
+                        // 桌面的工具栏里排序和视图已经摆出来了，不再要这颗「…」
+                        if (!DesktopShellScope.has(context))
                         _Appear(
                           child: RoundIconButton(
                             key: const ValueKey('proxies-more'),
@@ -261,20 +384,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                           color: tone.card,
                           semanticLabel: l10n.testLatency,
                           // 对当前 Tab 对应的分组测速
-                          onTap: () {
-                            // 没连接：测不了。引到电源键上，不弹「请先启动代理」
-                            if (!_connected) return hintPower(context, l10n.tapPowerHint);
-                            final index = controller.index < state.groups.length ? controller.index : 0;
-                            context.read<ProxiesCubit>().testGroup(groupTag: state.groups[index].tag);
-                            markLatencyTesting();
-                            // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
-                            latencyVerdicts.markTested(
-                              state.groups[index].tag,
-                              nodeCount: {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length,
-                            );
-                            // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
-                            SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
-                          },
+                          onTap: () => _testCurrentGroup(state, controller),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -322,6 +432,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+              if (DesktopShellScope.has(context)) _buildToolbar(context),
               _buildGroupTabs(state, controller),
               Expanded(
                 // 换代理组时这一组的列表 200ms 淡入（和网页稿一致，不做左右滑动翻页）
@@ -528,10 +639,22 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 分组内节点列表，按排序规则和视图模式显示双列或单列
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final sortedItems = sortGroupItems(
+    final allItems = sortGroupItems(
       group.items,
       SettingsStorage().proxiesSortMode,
     );
+    // 搜索只在桌面的工具栏里有；筛完顺序不变
+    final searching = DesktopShellScope.has(context) && _query.trim().isNotEmpty;
+    final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;
+    if (searching && sortedItems.isEmpty) {
+      return Align(
+        alignment: const Alignment(0, -0.6),
+        child: Text(
+          S.of(context).noMatchingProxies,
+          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+        ),
+      );
+    }
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final bottom = barClearanceOf(context);
     // 系统字号放大后双列放不下节点名，退回单列
@@ -617,7 +740,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
-        return ProxyTile(
+        // 右键复制节点名（左键是选节点）
+        return CopyOnSecondaryTap(
+          text: item.tag,
+          child: ProxyTile(
         name: item.tag,
         delay: shown.delay,
         // 发起过测速、内核的超时过了还没有结果：测过但失败了，写「超时」（见 LatencyVerdicts）
@@ -645,7 +771,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             SemanticsService.sendAnnouncement(View.of(context), l10n.autoGroupHint, Directionality.of(context));
           }
         },
-      );
+      ),
+        );
       },
     );
   }

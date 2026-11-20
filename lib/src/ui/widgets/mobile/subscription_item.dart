@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -368,6 +369,12 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
                       extra: AppRouter.fromSubscriptionsPage,
                     );
                   }),
+                  // 复制订阅链接：本地文件的订阅没有链接可复制
+                  if (!isLocalFileSubscription(profile.url))
+                    (r) => row(r, CsIcons.contentPaste, l10n.copyLink, () {
+                      Navigator.pop(sheetContext);
+                      if (context.mounted) copyText(context, profile.url);
+                    }, key: const ValueKey('profile_copy_link')),
                   // 订阅主页链接（响应头 profile-web-page-url，随抓取更新列）：有值才显示
                   if (profile.webPageUrl != null)
                     (r) => row(

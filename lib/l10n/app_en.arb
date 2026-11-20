@@ -463,5 +463,17 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "Connect",
+  "actionDisconnect": "Disconnect",
+  "searchProxies": "Search proxies",
+  "noMatchingProxies": "No matching proxies",
+  "copied": "Copied",
+  "copyLink": "Copy link",
+  "copyAll": "Copy all",
+  "searchLogs": "Search logs",
+  "keyboardShortcuts": "Keyboard shortcuts",
+  "shortcutToggle": "Connect or disconnect",
+  "shortcutBack": "Go back",
+  "noMatchingLogs": "No matching logs"
 }

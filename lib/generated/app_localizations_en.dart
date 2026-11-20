@@ -1133,4 +1133,40 @@ class SEn extends S {
     );
     return '$_temp0';
   }
+
+  @override
+  String get actionConnect => 'Connect';
+
+  @override
+  String get actionDisconnect => 'Disconnect';
+
+  @override
+  String get searchProxies => 'Search proxies';
+
+  @override
+  String get noMatchingProxies => 'No matching proxies';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get copyAll => 'Copy all';
+
+  @override
+  String get searchLogs => 'Search logs';
+
+  @override
+  String get keyboardShortcuts => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutToggle => 'Connect or disconnect';
+
+  @override
+  String get shortcutBack => 'Go back';
+
+  @override
+  String get noMatchingLogs => 'No matching logs';
 }

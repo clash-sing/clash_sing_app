@@ -14,6 +14,7 @@ void main() {
     bool hasSubscription = true,
     ValueChanged<int>? onDestination,
     VoidCallback? onPower,
+    VoidCallback? onLogs,
     double height = 700,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -34,6 +35,7 @@ void main() {
                 phase: phase,
                 hasSubscription: hasSubscription,
                 onPower: onPower ?? () {},
+                onLogs: onLogs,
               ),
               const Expanded(child: SizedBox()),
             ],
@@ -88,6 +90,16 @@ void main() {
     final rect = tester.getRect(find.byKey(power));
     expect(rect.bottom, lessThanOrEqualTo(260));
     expect(rect.top, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('日志入口：给了回调才有，点一下回调；不算在五个导航项里（不会变成选中）', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const ValueKey('sidebar-logs')), findsNothing);
+    var opened = 0;
+    await pump(tester, onLogs: () => opened++);
+    await tester.tap(find.byKey(const ValueKey('sidebar-logs')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opened, 1);
   });
 
   testWidgets('读屏：导航项是按钮，选中的那一项标为已选中', (tester) async {

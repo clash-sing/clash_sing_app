@@ -1,0 +1,115 @@
+import 'dart:io' as io;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 桌面主框架里的键盘命令。
+enum DesktopCommand {
+  home,
+  proxies,
+  subscriptions,
+  rules,
+  settings,
+  addSubscription,
+  searchProxies,
+  testLatency,
+  togglePower,
+  openLogs;
+
+  /// 换到第几页；不是换页的命令返回 null。
+  int? get branch => index <= DesktopCommand.settings.index ? index : null;
+}
+
+/// 这一下按键是哪个命令；不是快捷键返回 null。
+///
+/// [primary] 是平台的主修饰键按着没有（Windows、Linux 是 Ctrl，macOS 是 Command）。
+/// 带 Shift、Alt 的组合不认：留给系统和输入法。
+DesktopCommand? desktopCommandFor(
+  LogicalKeyboardKey key, {
+  required bool primary,
+  bool shift = false,
+  bool alt = false,
+}) {
+  if (shift || alt) return null;
+  if (!primary) return key == LogicalKeyboardKey.f5 ? DesktopCommand.testLatency : null;
+  return switch (key) {
+    LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => DesktopCommand.home,
+    LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => DesktopCommand.proxies,
+    LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => DesktopCommand.subscriptions,
+    LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => DesktopCommand.rules,
+    LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => DesktopCommand.settings,
+    LogicalKeyboardKey.keyN => DesktopCommand.addSubscription,
+    LogicalKeyboardKey.keyF => DesktopCommand.searchProxies,
+    LogicalKeyboardKey.keyL => DesktopCommand.openLogs,
+    LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => DesktopCommand.togglePower,
+    _ => null,
+  };
+}
+
+/// 快捷键的写法，给设置页的列表用：「Ctrl+1」「⌘1」「F5」。
+String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
+  final mac = macOS ?? io.Platform.isMacOS;
+  String withPrimary(String key) => mac ? '⌘$key' : 'Ctrl+$key';
+  return switch (command) {
+    DesktopCommand.home => withPrimary('1'),
+    DesktopCommand.proxies => withPrimary('2'),
+    DesktopCommand.subscriptions => withPrimary('3'),
+    DesktopCommand.rules => withPrimary('4'),
+    DesktopCommand.settings => withPrimary('5'),
+    DesktopCommand.addSubscription => withPrimary('N'),
+    DesktopCommand.searchProxies => withPrimary('F'),
+    DesktopCommand.openLogs => withPrimary('L'),
+    DesktopCommand.togglePower => withPrimary('Enter'),
+    DesktopCommand.testLatency => 'F5',
+  };
+}
+
+/// 在桌面主框架上听键盘命令。
+///
+/// 只在主框架是最上面的一页时响应：开着二级页面、对话框、底部面板时不抢键
+/// （那时候 Ctrl+N 之类应该没有反应，而不是在后面偷偷换页）。
+class DesktopShortcuts extends StatefulWidget {
+  const DesktopShortcuts({super.key, required this.onCommand, required this.child, this.macOS});
+
+  final ValueChanged<DesktopCommand> onCommand;
+  final Widget child;
+
+  /// 测试里指定平台；不给就看实际平台。
+  final bool? macOS;
+
+  @override
+  State<DesktopShortcuts> createState() => _DesktopShortcutsState();
+}
+
+class _DesktopShortcutsState extends State<DesktopShortcuts> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final mac = widget.macOS ?? io.Platform.isMacOS;
+    final command = desktopCommandFor(
+      event.logicalKey,
+      primary: mac ? keyboard.isMetaPressed : keyboard.isControlPressed,
+      shift: keyboard.isShiftPressed,
+      alt: keyboard.isAltPressed,
+    );
+    if (command == null) return false;
+    widget.onCommand(command);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

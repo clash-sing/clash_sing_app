@@ -1104,6 +1104,42 @@ class SZh extends S {
   String confirmDeleteRules(int count) {
     return '确认删除这 $count 条规则吗？';
   }
+
+  @override
+  String get actionConnect => '连接';
+
+  @override
+  String get actionDisconnect => '断开';
+
+  @override
+  String get searchProxies => '搜索节点';
+
+  @override
+  String get noMatchingProxies => '没有匹配的节点';
+
+  @override
+  String get copied => '已复制';
+
+  @override
+  String get copyLink => '复制链接';
+
+  @override
+  String get copyAll => '复制全部';
+
+  @override
+  String get searchLogs => '搜索日志';
+
+  @override
+  String get keyboardShortcuts => '键盘快捷键';
+
+  @override
+  String get shortcutToggle => '连接或断开';
+
+  @override
+  String get shortcutBack => '返回上一页';
+
+  @override
+  String get noMatchingLogs => '没有匹配的日志';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2205,4 +2241,40 @@ class SZhHant extends SZh {
   String confirmDeleteRules(int count) {
     return '確認刪除這 $count 條規則嗎？';
   }
+
+  @override
+  String get actionConnect => '連接';
+
+  @override
+  String get actionDisconnect => '斷開';
+
+  @override
+  String get searchProxies => '搜尋節點';
+
+  @override
+  String get noMatchingProxies => '沒有符合的節點';
+
+  @override
+  String get copied => '已複製';
+
+  @override
+  String get copyLink => '複製連結';
+
+  @override
+  String get copyAll => '複製全部';
+
+  @override
+  String get searchLogs => '搜尋日誌';
+
+  @override
+  String get keyboardShortcuts => '鍵盤快速鍵';
+
+  @override
+  String get shortcutToggle => '連接或斷開';
+
+  @override
+  String get shortcutBack => '返回上一頁';
+
+  @override
+  String get noMatchingLogs => '沒有符合的日誌';
 }
