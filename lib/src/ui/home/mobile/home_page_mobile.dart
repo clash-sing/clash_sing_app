@@ -123,6 +123,9 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 展开区这一次比最多能露出的高度矮多少。
   double _groupTrim = 0;
 
+  /// 定下 [_groupTrim] 时的系统字号倍率。
+  double _groupTrimScale = 1;
+
   /// 展开后页面要往上走一段，走到哪里停由展开区的高度决定。按最多能露出的高度算，页面可能
   /// 停在某一行的中间，最上面露出来的那一行被切掉一截。所以把展开区矮一点，让页面正好停在
   /// 一行的边上。
@@ -175,6 +178,16 @@ class _HomePageMobileState extends State<HomePageMobile>
     return trim;
   }
 
+  /// 现在给展开区的裁剪量。它是展开那一刻按当时的字号定的；展开着的时候字号变了，
+  /// 列表的高度跟着变，原来的裁剪量可能比现在的列表还高：这时收到「至少留一行」。
+  double _trimNow(int count) {
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    if (scale == _groupTrimScale) return _groupTrim;
+    final list = HomeGroupPicker.listHeight(count, scale);
+    final keep = math.min(list, HomeGroupPicker.itemHeight * scale);
+    return _groupTrim.clamp(0.0, math.max(0.0, list - keep));
+  }
+
   void _onGroupStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed && status != AnimationStatus.dismissed) return;
     // 走完的那一帧排完版以后再放手
@@ -224,6 +237,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               : 0.0;
           // 从收起的状态展开：顺便定下展开区这一次矮多少（收起期间保持不变）
           _groupTrim = _trimFor(slack: slack, closedMax: position.maxScrollExtent);
+          _groupTrimScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
           return slack;
         },
       );
@@ -1212,7 +1226,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final (options, value) = view;
     return HomeGroupPicker(
       open: _groupOpen,
-      trim: _groupTrim,
+      trim: _trimNow(options.length),
       options: options,
       selected: options.indexWhere((o) => o.tag == value),
       onSelect: (i) {

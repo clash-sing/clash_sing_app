@@ -340,8 +340,11 @@ void main() {
     });
 
     testWidgets('很矮的屏幕：展开后代理组这一行仍在屏幕里，列表有多少地方用多少', (tester) async {
-      for (var height = 400.0; height <= 600; height += 10) {
+      for (var height = 250.0; height <= 600; height += 5) {
         await open(tester, height: height, nodes: 47);
+        await tester.pumpAndSettle();
+        // 收起时内容就比屏幕高：先把代理组一行滚进来
+        await tester.ensureVisible(groupTile);
         await tester.pumpAndSettle();
         await tester.tap(groupTile);
         await tester.pumpAndSettle();
@@ -350,6 +353,19 @@ void main() {
         expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1), reason: '屏幕高 $height');
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('展开着的时候把系统字号调小：不报错，展开区至少还有一行', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, height: 560, nodes: 47);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(HomeGroupPicker)).height - 4, greaterThanOrEqualTo(52 - 0.5));
     });
 
     testWidgets('大字号（1.6 倍）、屏幕够高：第七行露出半行', (tester) async {
