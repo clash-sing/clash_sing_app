@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -92,7 +93,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       }
       return;
     }
-    if (!LiveTraffic.fresh.value || status == null || !status.trafficAvailable) return;
+    if ((isDesktopPlatform && !LiveTraffic.fresh.value) || status == null || !status.trafficAvailable) return;
     _samples.add(down: status.downlink, up: status.uplink);
     _tick.value++;
   }
@@ -102,7 +103,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    final live = LiveTraffic.fresh.value && status != null && status.trafficAvailable;
+    final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
     String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
     final number = TextStyle(
       fontSize: 14,

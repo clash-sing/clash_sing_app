@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -37,6 +38,9 @@ void main() {
     addTearDown(vpn.close);
     LiveTraffic.fresh.value = false;
     addTearDown(() => LiveTraffic.fresh.value = false);
+    // 「等这一次连接自己的状态」只在鼠标操作的平台做
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
     await tester.pumpWidget(
       BlocProvider<VpnBloc>.value(
@@ -70,5 +74,6 @@ void main() {
     }
     expect(find.textContaining('941.9', findRichText: true), findsOneWidget);
     expect(find.textContaining('236', findRichText: true), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

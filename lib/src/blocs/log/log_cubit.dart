@@ -135,12 +135,12 @@ class LogCubit extends Cubit<LogState> {
             added.add(
               SingBoxLog(
                 log: isMobile
-                    // 内容比级别名还短的行（不带级别名）原样留着，不去切它
-                  ? (replaceAnsiLog.length >= logLevel.name.length
+                    // 开头确实是级别名才切掉；不是的（内核没带前缀的行）原样留着
+                  ? (replaceAnsiLog.toUpperCase().startsWith(logLevel.name.toUpperCase())
                         ? replaceAnsiLog.substring(logLevel.name.length)
                         : replaceAnsiLog)
-                    : replaceAnsiLog,
-                level: logLevel,
+                  : replaceAnsiLog,
+              level: logLevel,
                 time: time,
               ),
             );

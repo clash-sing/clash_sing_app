@@ -251,6 +251,15 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state.logs, hasLength(2));
     expect(cubit.state.logs.last.log, contains('after'));
+    expect(cubit.state.logs.last.log, isNot(contains('INFO')), reason: '带级别名前缀的行照样去掉前缀');
+    // 没带级别名前缀的行（哪怕和级别名一样长或更长）：一个字都不切
+    fake.logController.add([
+      const ClientLog(level: 4, message: 'PING'),
+      const ClientLog(level: 4, message: 'connection closed'),
+    ]);
+    await pumpEventQueue();
+    expect(cubit.state.logs[2].log, 'PING');
+    expect(cubit.state.logs[3].log, 'connection closed');
   });
 
   test('随页面新建的那一份：连按两次暂停，再按一次继续就恢复', () async {
