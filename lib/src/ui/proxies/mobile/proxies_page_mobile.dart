@@ -425,8 +425,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 排序和视图：一个底部面板。点了立即生效，面板不关，点外面关闭。
   Future<void> _showViewOptions(BuildContext context) async {
-    final box = this.context.findRenderObject();
-    final pageWidth = box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
+    // 这一页现在多宽。面板开着的时候窗口可能被拉宽拉窄：每次重建面板时现量
+    double pageWidthNow() {
+      final box = this.context.findRenderObject();
+      return box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
+    }
+
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -444,7 +448,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             // 电脑上按这一页现在多宽算
             showLayout: proxiesUseGrid(
               textScale: MediaQuery.textScalerOf(sheetContext).scale(1),
-              columnWidth: proxiesColumnsFor(pageWidth, dense: _dense).$2,
+              columnWidth: proxiesColumnsFor(pageWidthNow(), dense: _dense).$2,
               desktop: _dense,
             ),
             grid: SettingsStorage().proxiesViewMode == 0,

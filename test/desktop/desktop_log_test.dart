@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -130,5 +131,30 @@ void main() {
     await pump(tester, enabled: false);
     await push(tester, const VpnState(proxyState: ProxyStarting()));
     expect(cubit.state.isListening, isFalse);
+  });
+
+  testWidgets('流量状态新不新：刚连上时不算新，连着的时候来了新的一条才算；断开就不算', (tester) async {
+    LiveTraffic.fresh.value = false;
+    addTearDown(() => LiveTraffic.fresh.value = false);
+    await pump(tester);
+    ClientStatus status() => ClientStatus(
+      memory: 0,
+      goroutines: 0,
+      connectionsIn: 0,
+      connectionsOut: 0,
+      trafficAvailable: true,
+      uplink: 1,
+      downlink: 2,
+      uplinkTotal: 0,
+      downlinkTotal: 0,
+    );
+    final stale = status();
+    // 上一次连接留下的状态还在，这一次刚连上
+    await push(tester, VpnState(proxyState: const ProxyStarted(), clientStatus: stale));
+    expect(LiveTraffic.fresh.value, isFalse);
+    await push(tester, VpnState(proxyState: const ProxyStarted(), clientStatus: status()));
+    expect(LiveTraffic.fresh.value, isTrue);
+    await push(tester, const VpnState());
+    expect(LiveTraffic.fresh.value, isFalse);
   });
 }

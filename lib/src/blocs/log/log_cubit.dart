@@ -17,12 +17,16 @@ class LogCubit extends Cubit<LogState> {
   final FlutterSingBox _singBox;
   StreamSubscription<List<ClientLog>>? _subscription;
 
-  LogCubit({FlutterSingBox? singBox, DateTime Function()? now, this.resident = false})
+  LogCubit({FlutterSingBox? singBox, DateTime Function()? now, this.resident = false, bool? stripLevelPrefix})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _now = now ?? DateTime.now,
+      _stripLevelPrefix = stripLevelPrefix ?? (io.Platform.isAndroid || io.Platform.isIOS),
       super(_initialState());
 
   final DateTime Function() _now;
+
+  /// 手机上内核给的每一行开头带着级别名和颜色码：去掉。默认按平台；测试里可以指定。
+  final bool _stripLevelPrefix;
 
   /// 暂停着：收到的日志直接丢掉。
   ///
@@ -64,7 +68,8 @@ class LogCubit extends Cubit<LogState> {
   void pauseListening() {
     if (resident) {
       _paused = true;
-    } else {
+    } else if (!(_subscription?.isPaused ?? true)) {
+      // 已经暂停着就不再叠一层：订阅的暂停是计数的，叠了两层要继续两次才恢复
       _subscription?.pause();
     }
     emit(state.copyWith(isListening: false));
@@ -113,7 +118,7 @@ class LogCubit extends Cubit<LogState> {
 
   void _onLogs(List<ClientLog> newLogs) {
     if (newLogs.isEmpty || _paused) return;
-    final isMobile = io.Platform.isAndroid || io.Platform.isIOS;
+    final isMobile = _stripLevelPrefix;
     final time = _now();
     // 一批日志攒成一次状态更新：每行发一次的话，每行都要复制整张表、重建一次列表
     final added = <SingBoxLog>[];
@@ -130,7 +135,10 @@ class LogCubit extends Cubit<LogState> {
             added.add(
               SingBoxLog(
                 log: isMobile
-                    ? replaceAnsiLog.substring(logLevel.name.length)
+                    // 内容比级别名还短的行（不带级别名）原样留着，不去切它
+                  ? (replaceAnsiLog.length >= logLevel.name.length
+                        ? replaceAnsiLog.substring(logLevel.name.length)
+                        : replaceAnsiLog)
                     : replaceAnsiLog,
                 level: logLevel,
                 time: time,

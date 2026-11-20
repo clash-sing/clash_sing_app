@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
@@ -456,6 +457,9 @@ void main() {
         Center(child: ConnectSwitch(phase: ConnectionPhase.idle, enabled: false, onTap: () => taps++)),
       );
       expect(tester.getSemantics(find.byType(ConnectSwitch)).label, '添加订阅');
+      // 不靠整体变淡来表示（变淡以后轨道看不清）：滑块上画一个加号
+      expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byType(Opacity)), findsNothing);
+      expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add)), findsOneWidget);
       await tester.tap(find.byType(ConnectSwitch));
       expect(taps, 1);
     });

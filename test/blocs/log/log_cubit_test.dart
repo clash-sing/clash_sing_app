@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -232,6 +233,39 @@ void main() {
     // 认不出级别的那一条也不丢：当成没有级别的一行
     expect(cubit.state.logs.last.log, 'weird');
     expect(cubit.state.logs.last.level, isNull);
+  });
+
+  test('手机上一行日志的内容比级别名还短：不报错，这一批后面的行也照样收', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake, stripLevelPrefix: true);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    fake.logController.add([
+      const ClientLog(level: 4, message: 'IN'),
+      const ClientLog(level: 4, message: 'INFO after'),
+    ]);
+    await pumpEventQueue();
+    expect(cubit.state.logs, hasLength(2));
+    expect(cubit.state.logs.last.log, contains('after'));
+  });
+
+  test('随页面新建的那一份：连按两次暂停，再按一次继续就恢复', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final controller = StreamController<List<ClientLog>>();
+    final cubit = LogCubit(singBox: _SingleSingBox(controller.stream));
+    addTearDown(cubit.close);
+    addTearDown(controller.close);
+    cubit.beginListening();
+    cubit.pauseListening();
+    cubit.pauseListening();
+    cubit.beginListening();
+    controller.add([const ClientLog(level: 4, message: 'INFO back')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs.single.log, contains('back'));
   });
 }
 

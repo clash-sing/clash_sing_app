@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
@@ -18,10 +19,19 @@ import 'package:material_ui/material_ui.dart';
 bool _connecting = false;
 
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
+  // 手机和平板只有一个入口（电源键），保持原来的行为
+  if (!isDesktopPlatform) return _runConnect(context, beforePrompt: beforePrompt);
   if (_connecting) return;
   _connecting = true;
   try {
+    final bloc = context.read<VpnBloc>();
     await _runConnect(context, beforePrompt: beforePrompt);
+    // 请求发出去到状态变成「连接中」之间还有一小段：这一段里也不接第二次。最多等三秒
+    if (bloc.state.proxyState is ProxyStopped && bloc.state.failure == null) {
+      await bloc.stream
+          .firstWhere((s) => s.proxyState is! ProxyStopped || s.failure != null)
+          .timeout(const Duration(seconds: 3), onTimeout: () => bloc.state);
+    }
   } finally {
     _connecting = false;
   }

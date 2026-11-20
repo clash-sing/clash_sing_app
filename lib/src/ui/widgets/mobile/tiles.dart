@@ -189,6 +189,23 @@ class _FocusOutlineState extends State<FocusOutline> {
   bool _has = false;
 
   @override
+  void initState() {
+    super.initState();
+    // 焦点没动、只是从用鼠标换成用键盘（或反过来）时，框也要跟着出现或撤掉
+    FocusManager.instance.addHighlightModeListener(_onMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onMode);
+    super.dispose();
+  }
+
+  void _onMode(FocusHighlightMode mode) {
+    if (mounted && _has) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final show = _has && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Focus(

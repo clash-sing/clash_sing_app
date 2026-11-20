@@ -1743,7 +1743,8 @@ class _SpeedText extends StatelessWidget {
     final status = context.select<VpnBloc, ClientStatus?>(
       (bloc) => bloc.state.clientStatus,
     );
-    if (status == null || !status.trafficAvailable) {
+    // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
+    if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) {
       return const SizedBox.shrink();
     }
     String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';

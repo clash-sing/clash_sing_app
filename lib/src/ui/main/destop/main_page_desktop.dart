@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
@@ -223,7 +224,8 @@ class _SidebarStatus extends StatelessWidget {
     final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
     final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    final traffic = status != null && status.trafficAvailable;
+    // 新连接等它自己的第一条流量状态（见 LiveTraffic）
+    final traffic = LiveTraffic.fresh.value && status != null && status.trafficAvailable;
     String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
     return DesktopStatus(
       node: node,

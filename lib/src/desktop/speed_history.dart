@@ -43,6 +43,24 @@ class SpeedSamples {
   }
 }
 
+/// 手上的流量状态是不是这一次连接自己的。
+///
+/// 连接状态里留着上一次连接最后一条流量状态：新连接刚连上、它自己的第一条还没到时，读到的
+/// 是那一条。鼠标操作的平台上常驻的绑定（见 DesktopLogBinding）每次状态变化都来报一次；
+/// 图表、侧栏、窄窗口的读数都看这里，不各判各的。
+abstract final class LiveTraffic {
+  static final ValueNotifier<bool> fresh = ValueNotifier(false);
+
+  static void track(VpnState previous, VpnState current) {
+    if (current.proxyState is! ProxyStarted) {
+      fresh.value = false;
+    } else if (previous.proxyState is ProxyStarted && !identical(previous.clientStatus, current.clientStatus)) {
+      // 连着的时候状态对象换了：是这一次连接自己的
+      fresh.value = true;
+    }
+  }
+}
+
 /// 此刻的网速和最近一分钟的走势。
 ///
 /// 主页那一排格子里的一格。上面是下行、上行两个数；下面一排细柱，一秒一根，深色是下行，
@@ -57,10 +75,6 @@ class SpeedHistory extends StatefulWidget {
 
 class _SpeedHistoryState extends State<SpeedHistory> {
   final _samples = SpeedSamples();
-
-  /// 这一次连接有没有收到过它自己的状态。连接状态里留着上一次连接最后一条流量状态，
-  /// 新连接刚连上时读到的是那一条：不显示，也不记成一个点。
-  bool _fresh = false;
   final _tick = ValueNotifier(0);
 
   @override
@@ -69,19 +83,16 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     super.dispose();
   }
 
-  void _onState(VpnState previous, VpnState state) {
+  void _onState(VpnState state) {
     final status = state.clientStatus;
     if (state.proxyState is! ProxyStarted) {
-      if (_samples.length > 0 || _fresh) {
+      if (_samples.length > 0) {
         _samples.clear();
-        _fresh = false;
         _tick.value++;
       }
       return;
     }
-    // 状态对象换了才算这一次连接自己的
-    if (previous.proxyState is ProxyStarted && !identical(previous.clientStatus, status)) _fresh = true;
-    if (!_fresh || status == null || !status.trafficAvailable) return;
+    if (!LiveTraffic.fresh.value || status == null || !status.trafficAvailable) return;
     _samples.add(down: status.downlink, up: status.uplink);
     _tick.value++;
   }
@@ -91,7 +102,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    final live = _fresh && status != null && status.trafficAvailable;
+    final live = LiveTraffic.fresh.value && status != null && status.trafficAvailable;
     String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
     final number = TextStyle(
       fontSize: 14,
@@ -107,16 +118,13 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     );
     return BlocListener<VpnBloc, VpnState>(
       // 内核每秒报一次状态：每来一次记一个点
-      // listener 拿不到上一个状态：在 listenWhen 里处理（它每次状态变化都会被调用一次）
-      listenWhen: (previous, current) {
-        if (!identical(previous.clientStatus, current.clientStatus) || previous.proxyState != current.proxyState) {
-          final was = _fresh;
-          _onState(previous, current);
-          if (was != _fresh && mounted) setState(() {});
-        }
-        return false;
+      // 新不新由 LiveTraffic 判断（常驻的绑定先于这里收到同一次状态变化）
+      listenWhen: (previous, current) =>
+          !identical(previous.clientStatus, current.clientStatus) || previous.proxyState != current.proxyState,
+      listener: (context, state) {
+        _onState(state);
+        if (mounted) setState(() {});
       },
-      listener: (context, state) {},
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
