@@ -102,7 +102,7 @@ void main() {
     await vpn.close();
   });
 
-  Future<void> pump(WidgetTester tester, {double width = 700}) async {
+  Future<void> pump(WidgetTester tester, {double width = 700, double textScale = 1}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 700);
     addTearDown(tester.view.reset);
@@ -119,6 +119,12 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,
+          builder: textScale == 1
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: child!,
+                ),
           home: const DesktopShellScope(child: ProxiesPageMobile()),
         ),
       ),
@@ -213,6 +219,56 @@ void main() {
       await pump(tester, width: 700);
       final normal = tester.getRect(find.byType(ProxyTile).first);
       expect(normal.right, greaterThan(700 - 30));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('窗口很宽（最大化）：单列时工具栏右边的视图键和行的右边对齐；多列时工具栏仍占满', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1600);
+      final row = tester.getRect(find.byType(ProxyTile).first);
+      final view = tester.getRect(find.byKey(const ValueKey('proxies-view-inline')));
+      expect(view.right, moreOrLessEquals(row.right, epsilon: 0.5));
+      // 普通宽度下行占满，工具栏也占满
+      await pump(tester, width: 700);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+      // 多列：列跟着窗口排满，工具栏不收
+      SettingsStorage().proxiesViewMode = 0;
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, width: 1600);
+      expect(tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right, greaterThan(1600 - 30));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好多列但列表放不下多列时，工具栏没有视图键', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 0;
+      await pump(tester, width: 960, textScale: 1.6);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好单列而列表放得下多列时，工具栏有视图键', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1920, textScale: 1.85);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

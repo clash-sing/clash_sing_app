@@ -225,6 +225,24 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 排序和视图是设一次就不常动的偏好：做成和「测速」一样的面板色胶囊，不用深蓝。
   /// 这一页的深蓝只留给「正在用的」：代理组标签和选中的节点。
   Widget _buildToolbar(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, full) {
+        // 单列的表有宽度上限时，工具栏的右边跟着表的右边收，排序和视图不留在窗口最右
+        final tableLike =
+            _dense &&
+            !(SettingsStorage().proxiesViewMode == 0 &&
+                proxiesUseGrid(
+                  textScale: MediaQuery.textScalerOf(context).scale(1),
+                  columnWidth: proxiesColumnsFor(full.maxWidth, dense: _dense).$2,
+                  desktop: _dense,
+                ));
+        return _buildToolbarRow(context, tableLike ? math.max(0.0, full.maxWidth - _tableMaxWidth) : 0.0);
+      },
+    );
+  }
+
+  /// 工具栏那一行。[extraEnd] 是右边多留出来的宽度。
+  Widget _buildToolbarRow(BuildContext context, double extraEnd) {
     final l10n = S.of(context);
     final tone = AppTone.of(context);
     final modes = ProxiesSortMode.values;
@@ -232,20 +250,21 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final grid = SettingsStorage().proxiesViewMode == 0;
     final barSize = _dense ? CapsuleSize.action : CapsuleSize.header;
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, _dense ? 2 : 6, 14, _dense ? 4 : 6),
+      padding: EdgeInsetsDirectional.fromSTEB(14, _dense ? 2 : 6, 14 + extraEnd, _dense ? 4 : 6),
       child: LayoutBuilder(
         builder: (context, box) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
+          // 多列能不能用按整个列表区的宽度算（和列表是同一条判断）：右边留出来的 extraEnd 要加回去
           final showLayout = proxiesUseGrid(
             textScale: scale,
-            columnWidth: proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$2,
+            columnWidth: proxiesColumnsFor(box.maxWidth + 28 + extraEnd, dense: _dense).$2,
             desktop: _dense,
           );
           // 窄的时候先让出视图切换，再让出排序；搜索框一直在
           final roomForSort = box.maxWidth >= 380;
           final roomForLayout = showLayout && box.maxWidth >= 480;
           // 手机上是两列，叫「双列」；宽窗口按宽度排三到六列，叫「多列」
-          final gridLabel = proxiesColumnsFor(box.maxWidth + 28, dense: _dense).$1 > 2 ? l10n.viewMulti : l10n.viewGrid;
+          final gridLabel = proxiesColumnsFor(box.maxWidth + 28 + extraEnd, dense: _dense).$1 > 2 ? l10n.viewMulti : l10n.viewGrid;
           // 排序或视图让出去了：留一颗「…」，进原来的面板，不让它们没有入口
           final overflow = !roomForSort || (showLayout && !roomForLayout);
           return Row(

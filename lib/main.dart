@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -48,6 +49,7 @@ import 'package:mmkv/mmkv.dart';
 import 'dart:io' as io;
 
 import 'package:path/path.dart' as p;
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -155,9 +157,24 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
+  const minimumSize = Size(400, 600);
+  // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
+  Size? available;
+  Offset? origin;
+  try {
+    final display = await screenRetriever.getPrimaryDisplay();
+    available = display.visibleSize;
+    origin = display.visiblePosition;
+  } catch (_) {}
+  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
+  // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
+  final position = available == null || available.isEmpty || origin == null
+      ? null
+      : initialWindowPosition(size: size, origin: origin, available: available);
   final options = WindowOptions(
-    size: const Size(856, 700),
-    minimumSize: const Size(400, 600),
+    size: size,
+    minimumSize: minimumSize,
     title: 'Clash Sing',
     // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
     // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
@@ -165,6 +182,7 @@ Future<void> _initDesktopWindow() async {
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
+    if (position != null) await windowManager.setPosition(position);
     await windowManager.show();
     await windowManager.focus();
   });

@@ -35,6 +35,7 @@ dependencies:
   flutter_svg: ^2.2.4
   path: ^1.9.1
   window_manager: ^0.5.2
+  screen_retriever: ^0.2.0
   win32: ^6.3.0
   ffi: ^2.1.0
   tray_manager: ^0.8.0
