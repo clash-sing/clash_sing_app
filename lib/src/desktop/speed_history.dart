@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -100,6 +101,22 @@ abstract final class LiveTraffic {
   }
 }
 
+/// 两个网速用同一个单位写（取大的那个的单位）：「2.5 MB」和「0.2 MB」一眼比得出大小，
+/// 「2.5 MB」和「219.8 KB」比不出。返回（下行的数，上行的数，单位）。
+(String, String, String) pairSpeeds({required int down, required int up}) {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  final top = math.max(down, up);
+  var i = 0;
+  var div = 1.0;
+  // 到 1000 就进下一个单位：读数最多三位整数（「1023.9 KB」写不下）
+  while (i < units.length - 1 && top >= div * 1000) {
+    div *= 1024;
+    i++;
+  }
+  String write(int v) => i == 0 ? '$v' : (v / div).toStringAsFixed(1);
+  return (write(down), write(up), units[i]);
+}
+
 /// 此刻的网速和最近一分钟的走势。
 ///
 /// 主页那一排格子里的一格。上面是下行、上行两个数；下面一排细柱，一秒一根，深色是下行，
@@ -121,7 +138,7 @@ class SpeedHistory extends StatefulWidget {
   /// 曲线最右边留多宽：「此刻」那个圆点画在离右边这么远的地方，不贴着边被裁掉。
   static const double waveTail = 18;
 
-  /// 主页最上面那一条里的排法：数字更大，两个数并排靠右，不画下面的柱子（那里有整条的曲线）。
+  /// 主页最上面那一条里的排法：两个数并排靠右、用同一个单位，不画下面的柱子（那里有整条的曲线）。
   final bool hero;
 
   @override
@@ -223,13 +240,30 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
     // 数字做大、单位做小：这是一个读数，先读到的是数
     final number = TextStyle(
-      fontSize: widget.hero ? 26 : 18,
+      fontSize: 18,
       fontWeight: FontWeight.w700,
       color: tone.ink,
       height: 1.15,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final small = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
+    final small = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      // 主页那一种画在状态带上
+      color: widget.hero ? DesktopLook.onBand(tone) : tone.mut,
+    );
+    Widget paired(String mark, String value, String unit) => Text.rich(
+      TextSpan(
+        text: '$mark ',
+        style: small,
+        children: [
+          TextSpan(text: value, style: number),
+          TextSpan(text: ' $unit/s', style: small),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     Widget reading(String mark, int? bytes) {
       // 「2.5 MB」拆成数和单位
       final parts = bytes == null ? const ['--'] : BytesFormat.format(bytes, decimals: 1).split(' ');
@@ -303,8 +337,14 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
                   // 鼠标停在曲线上：两个读数换成那一秒的（原始的数，不是平滑以后的）
                   final ago = widget.hero ? LiveTraffic.scrub.value : null;
                   final at = ago != null && ago < _samples.length ? _samples.length - 1 - ago : null;
-                  final down = reading('↓', at != null ? _samples.downAt(at) : (live ? status.downlink : null));
-                  final up = reading('↑', at != null ? _samples.upAt(at) : (live ? status.uplink : null));
+                  final downBytes = at != null ? _samples.downAt(at) : (live ? status.downlink : null);
+                  final upBytes = at != null ? _samples.upAt(at) : (live ? status.uplink : null);
+                  // 状态带上两个读数并排：用同一个单位
+                  final pair = widget.hero && downBytes != null && upBytes != null
+                      ? pairSpeeds(down: downBytes, up: upBytes)
+                      : null;
+                  final down = pair != null ? paired('↓', pair.$1, pair.$3) : reading('↓', downBytes);
+                  final up = pair != null ? paired('↑', pair.$2, pair.$3) : reading('↑', upBytes);
                   if (widget.hero || box.maxWidth >= 260) {
                     return Row(
                       mainAxisAlignment: widget.hero ? MainAxisAlignment.end : MainAxisAlignment.start,

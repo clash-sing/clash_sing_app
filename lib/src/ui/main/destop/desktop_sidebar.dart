@@ -161,7 +161,8 @@ class DesktopSidebar extends StatelessWidget {
                   SlideGrid(
                     count: items.length,
                     selected: logsSelected && onLogs != null ? items.length - 1 : index,
-                    itemHeight: dense ? PointerDensity.row : _itemHeight,
+                    // 系统字号调大时跟着长高
+                    itemHeight: dense ? scaledExtent(context, PointerDensity.row) : _itemHeight,
                     gap: dense ? PointerDensity.gap : Tiles.gap,
                     radius: dense ? PointerDensity.radius : null,
                     flat: dense,

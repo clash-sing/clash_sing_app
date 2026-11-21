@@ -23,14 +23,21 @@ abstract final class DesktopLook {
     tone.page,
   );
 
-  /// 鼠标停着的行、平按钮的底：品牌的面板色，淡一档。
-  static Color hover(AppTone tone) => tone.card.withValues(alpha: 0.5);
+  /// 鼠标停着的行、平按钮的底：[fill] 淡一档。
+  static Color hover(AppTone tone) => fill(tone).withValues(alpha: _dark(tone) ? 0.6 : 0.5);
 
-  /// 列表里选中的行：品牌的面板色，上面的名字是深蓝的粗体。
-  /// 不用再深一档的栏色：已连接的浅色下，行里的小字（类型、延迟）压在栏色上不到 4.5:1。
+  /// 列表里选中的行：[fill]，上面的名字是深蓝的粗体。
+  /// 浅色不用再深一档的栏色：已连接的浅色下，行里的小字（类型、延迟）压在栏色上不到 4.5:1。
   /// 实心的深蓝只留给侧栏的当前页、分段选择、开着的开关。
-  static Color selectedFill(AppTone tone) => tone.card;
+  static Color selectedFill(AppTone tone) => fill(tone);
 
-  /// 细线。
-  static Color line(AppTone tone) => tone.track;
+  /// 画在内容面上的填充（选中的行、输入框、搜索框、读数的胶囊）。
+  /// 浅色用面板色。深色的内容面是页面色提亮一点，正好落在面板色上，两者分不开：
+  /// 深色改用再亮一档的栏色。
+  static Color fill(AppTone tone) => _dark(tone) ? tone.bar : tone.card;
+
+  /// 状态带上的小字：正文色淡一档。带的底比内容面深，灰字压在上面对比度不够稳。
+  static Color onBand(AppTone tone) => tone.ink.withValues(alpha: 0.74);
+
+  static bool _dark(AppTone tone) => tone.page.computeLuminance() < 0.2;
 }

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -101,7 +102,8 @@ class _SearchBoxState extends State<SearchBox> {
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: tone.card,
+            // 鼠标操作的平台：框画在内容面上，用那里分得开的填充色
+            fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             hintText: hint,
             hintStyle: TextStyle(fontSize: dense ? 13 : 14, color: tone.mut),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),

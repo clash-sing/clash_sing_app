@@ -1210,4 +1210,67 @@ class SEn extends S {
   String secondsAgo(int count) {
     return '${count}s ago';
   }
+
+  @override
+  String get defaultGroupLabel => 'Default group';
+
+  @override
+  String get groupManual => 'Manual';
+
+  @override
+  String get groupAuto => 'Auto';
+
+  @override
+  String itemsCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return 'Show nodes in $name';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return 'Auto-selected by $name';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return 'Via $name';
+  }
+
+  @override
+  String get windowMinimize => 'Minimize';
+
+  @override
+  String get windowMaximize => 'Maximize';
+
+  @override
+  String get windowRestore => 'Restore';
+
+  @override
+  String get windowClose => 'Close';
+
+  @override
+  String get nodeInUse => 'In use';
+
+  @override
+  String remainingShort(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Expires in $days days',
+      one: 'Expires in 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dataUsedUp => 'Data used up';
 }

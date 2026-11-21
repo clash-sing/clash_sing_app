@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -36,6 +37,9 @@ class _FakeProxiesCubit extends ProxiesCubit {
 
   final picked = <(String, String)>[];
 
+  /// 测试里换一套代理组。
+  List<ClientGroup>? groupsOverride;
+
   static final _items = [
     for (var i = 0; i < 6; i++)
       ClientGroupItem(tag: 'node-$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
@@ -47,7 +51,9 @@ class _FakeProxiesCubit extends ProxiesCubit {
   ];
 
   @override
-  ProxiesState get state => ProxiesState(
+  ProxiesState get state => groupsOverride != null
+      ? ProxiesState(groups: groupsOverride!, groupItems: {for (final g in groupsOverride!) ...?g.items})
+      : ProxiesState(
     groups: [
       ClientGroup(
         tag: 'proxy',
@@ -281,5 +287,115 @@ void main() {
     expect(proxiesUseGrid(textScale: 1.15, columnWidth: 300, desktop: false), isFalse);
     expect(proxiesUseGrid(textScale: 1.5, columnWidth: 300, desktop: true), isTrue);
     expect(proxiesUseGrid(textScale: 1.0, columnWidth: 120, desktop: true), isFalse);
+  });
+
+  ClientGroupItem it(String tag, String type) => ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
+
+  testWidgets('主页里的代理组：表头写明是默认代理组、手动选择；嵌套的组在类型一栏写「自动选择」，行尾有去看它的入口；节点写协议、没有入口', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'mix', type: OutboundType.selector, selectable: true, selected: 'auto', isExpand: false,
+            items: [it('auto', OutboundType.urltest), it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'mix');
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      expect(find.descendant(of: header, matching: find.text('默认代理组')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('手动选择')), findsOneWidget);
+      final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
+      expect(tiles.map((t) => t.name), ['auto', 'node-0']);
+      expect(tiles[0].type, '自动选择');
+      // 主页里选中的组不写「→ 落到的节点」：状态带已经写了是哪个节点、经哪个组选的
+      expect(tiles[0].selected, isTrue);
+      expect(tiles[0].via, isNull);
+      // 实际在用的那个节点（选中的组落到的）有一个标记，读屏也读得到；别的行没有
+      expect(tiles.where((t) => t.inUse).map((t) => t.name), ['node-0']);
+      expect(find.bySemanticsLabel(RegExp('node-0.*正在使用')), findsOneWidget);
+      expect(find.byKey(const ValueKey('proxy-in-use')), findsOneWidget);
+      expect(tiles[0].isGroup, isTrue);
+      expect(tiles[1].type, OutboundType.socks);
+      expect(tiles[1].isGroup, isFalse);
+      expect(find.byKey(const ValueKey('proxy-open-auto')), findsOneWidget);
+      expect(find.byKey(const ValueKey('proxy-open-node-0')), findsNothing);
+      // 读屏读得到这个入口，名称里带组名
+      expect(find.bySemanticsLabel(RegExp('查看 auto 里的节点')), findsOneWidget);
+      // 点入口：告诉节点页打开那个组
+      await tester.tap(find.byKey(const ValueKey('proxy-open-auto')));
+      expect(proxiesFocusGroup.value, 'auto');
+      proxiesFocusGroup.value = null;
+      // 点这一行本身仍是「让这个组走它」
+      await tester.tap(find.text('node-0'));
+      expect(proxies.picked, [('mix', 'node-0')]);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('默认组自己是自动选择：表头写「自动选择」，有一句不能手动选的说明，行不能点', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks), it('node-1', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'auto');
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      expect(find.descendant(of: header, matching: find.text('自动选择')), findsOneWidget);
+      expect(find.byKey(const ValueKey('auto-group-note')), findsOneWidget);
+      // 行标成「不能选」（鼠标移上去不变色），但仍能聚焦、点了让那句说明晃一下，不换节点
+      for (final t in tester.widgetList<ProxyTile>(find.byType(ProxyTile))) {
+        expect(t.inert, isTrue, reason: t.name);
+        expect(t.onTap, isNotNull, reason: t.name);
+      }
+      await tester.tap(find.text('node-1'), warnIfMissed: false);
+      expect(proxies.picked, isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('主页里的代理组表头：窗口很窄、组名很长、字号放大时不溢出', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: '一个名字特别特别长的默认代理组用来撑开表头', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [for (var i = 0; i < 120; i++) it('node-$i', OutboundType.socks)]),
+      ];
+      for (final width in [360.0, 440.0, 520.0]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 700);
+        addTearDown(tester.view.reset);
+        vpn.push(const VpnState(proxyState: ProxyStarted()));
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<VpnBloc>.value(value: vpn),
+              BlocProvider<ProfileCubit>.value(value: profile),
+              BlocProvider<ProxiesCubit>.value(value: proxies),
+            ],
+            child: MaterialApp(
+              theme: lightTheme,
+              locale: const Locale('zh'),
+              localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+              supportedLocales: S.supportedLocales,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+                child: child!,
+              ),
+              home: const DesktopShellScope(
+                child: ProxiesPageMobile(embedded: true, group: '一个名字特别特别长的默认代理组用来撑开表头'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '宽 $width');
+        await tester.pumpWidget(const SizedBox());
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

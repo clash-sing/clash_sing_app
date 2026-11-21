@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'dart:io' as io;
@@ -61,7 +62,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                 splashFactory: NoSplash.splashFactory,
                 highlightColor: Colors.transparent,
                 // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
-        hoverColor: isDesktopPlatform ? tone.card : AppTone.of(context).ink.withValues(alpha: 0.05),
+        hoverColor: isDesktopPlatform ? DesktopLook.fill(tone) : AppTone.of(context).ink.withValues(alpha: 0.05),
         focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
               ),
               child: Column(
@@ -78,7 +79,11 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                     PressScale(
                       child: Material(
                         // 鼠标操作的平台：输入框是真正的控件，留着底色；别的行平时没有底色
-                        color: isDesktopPlatform && items[i] is! _InlineField ? Colors.transparent : tone.card,
+                        color: !isDesktopPlatform
+                            ? tone.card
+                            : items[i] is! _InlineField
+                            ? Colors.transparent
+                            : DesktopLook.fill(tone),
                         borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: items.length),
                         clipBehavior: Clip.antiAlias,
                         // 输入框那两块：聚焦时整块一圈深蓝框，圆角和这一块的底色一样

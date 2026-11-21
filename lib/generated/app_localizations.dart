@@ -2275,6 +2275,96 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'{count} 秒前'**
   String secondsAgo(int count);
+
+  /// No description provided for @defaultGroupLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认代理组'**
+  String get defaultGroupLabel;
+
+  /// No description provided for @groupManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动选择'**
+  String get groupManual;
+
+  /// No description provided for @groupAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动选择'**
+  String get groupAuto;
+
+  /// No description provided for @itemsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项'**
+  String itemsCount(int count);
+
+  /// No description provided for @viewGroupNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看 {name} 里的节点'**
+  String viewGroupNodes(String name);
+
+  /// No description provided for @viaAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 {name} 自动选择'**
+  String viaAuto(String name);
+
+  /// No description provided for @viaGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 {name}'**
+  String viaGroup(String name);
+
+  /// No description provided for @windowMinimize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化'**
+  String get windowMinimize;
+
+  /// No description provided for @windowMaximize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大化'**
+  String get windowMaximize;
+
+  /// No description provided for @windowRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'还原'**
+  String get windowRestore;
+
+  /// No description provided for @windowClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get windowClose;
+
+  /// No description provided for @nodeInUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在使用'**
+  String get nodeInUse;
+
+  /// No description provided for @remainingShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余 {amount}'**
+  String remainingShort(String amount);
+
+  /// No description provided for @expiresInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天后到期'**
+  String expiresInDays(int days);
+
+  /// No description provided for @dataUsedUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'流量已用完'**
+  String get dataUsedUp;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

@@ -467,7 +467,7 @@ String spokenLatency(S l10n, {required int delay, required bool tested}) =>
 
 /// 节点名读给读屏的说法：名字里的「|」是分隔符，读成停顿。
 String spokenNodeName(String name, [String separator = '，']) =>
-    name.split('|').map((part) => part.trim()).where((part) => part.isNotEmpty).join(separator);
+    displayNodeName(name).split('|').map((part) => part.trim()).where((part) => part.isNotEmpty).join(separator);
 
 /// 订阅那一块读给读屏的一句话。画面上是分开的几段大小字，照着读是
 /// 「87.3，GB，剩余流量，共 100 GB，103，天…」，数字和它的意思对不上。

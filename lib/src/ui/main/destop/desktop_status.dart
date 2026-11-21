@@ -21,7 +21,18 @@ class DesktopStatus extends StatelessWidget {
     this.failure,
     this.reason,
     this.onLogs,
+    this.showReason = true,
   });
+
+  /// 失败时写不写原因。原因已经写在页面中间时（主页）传 false：这里只留「看日志」。
+  final bool showReason;
+
+  /// 没连上时写给人看的原因。[detail] 是内核给的那一行；拿不到时为 null（由调用的地方决定写什么）。
+  static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
+    VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
+    VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+    VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
+  };
 
   /// 当前节点的名字。
   final String? node;
@@ -49,18 +60,14 @@ class DesktopStatus extends StatelessWidget {
     final small = TextStyle(fontSize: AppType.s12, height: 1.35, color: tone.mut);
     final failure = this.failure;
     if (failure != null) {
-      final detail = this.reason;
-      final reason = switch (failure) {
-        VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
-        VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-        // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
-        VpnErrorKind.other => detail == null || detail.isEmpty ? l10n.connectFailed : detail,
-      };
+      // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
+      final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 出现时读给读屏：提示条消失以后，这里是唯一还留着原因的地方
+          // 出现时读给读屏：提示条消失以后，原因留在这里（主页上留在页面中间，这里不写）
+          if (showReason)
           Semantics(
             liveRegion: true,
             child: Text(

@@ -1181,6 +1181,63 @@ class SZh extends S {
   String secondsAgo(int count) {
     return '$count 秒前';
   }
+
+  @override
+  String get defaultGroupLabel => '默认代理组';
+
+  @override
+  String get groupManual => '手动选择';
+
+  @override
+  String get groupAuto => '自动选择';
+
+  @override
+  String itemsCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return '查看 $name 里的节点';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return '经 $name 自动选择';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return '经 $name';
+  }
+
+  @override
+  String get windowMinimize => '最小化';
+
+  @override
+  String get windowMaximize => '最大化';
+
+  @override
+  String get windowRestore => '还原';
+
+  @override
+  String get windowClose => '关闭';
+
+  @override
+  String get nodeInUse => '正在使用';
+
+  @override
+  String remainingShort(String amount) {
+    return '剩余 $amount';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return '$days 天后到期';
+  }
+
+  @override
+  String get dataUsedUp => '流量已用完';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2359,4 +2416,61 @@ class SZhHant extends SZh {
   String secondsAgo(int count) {
     return '$count 秒前';
   }
+
+  @override
+  String get defaultGroupLabel => '預設代理組';
+
+  @override
+  String get groupManual => '手動選擇';
+
+  @override
+  String get groupAuto => '自動選擇';
+
+  @override
+  String itemsCount(int count) {
+    return '$count 項';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return '查看 $name 裡的節點';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return '經 $name 自動選擇';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return '經 $name';
+  }
+
+  @override
+  String get windowMinimize => '最小化';
+
+  @override
+  String get windowMaximize => '最大化';
+
+  @override
+  String get windowRestore => '還原';
+
+  @override
+  String get windowClose => '關閉';
+
+  @override
+  String get nodeInUse => '正在使用';
+
+  @override
+  String remainingShort(String amount) {
+    return '剩餘 $amount';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return '$days 天後到期';
+  }
+
+  @override
+  String get dataUsedUp => '流量已用完';
 }

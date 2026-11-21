@@ -80,6 +80,19 @@ void main() {
       expect(card, findsOneWidget);
     });
 
+    testWidgets('鼠标的平台：系统文字放大时导航项跟着长高', (tester) async {
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: sidebar(dense: true),
+          ),
+        ),
+      );
+      expect(tester.getSize(item).height, 54);
+    });
+
     testWidgets('触控的平台：行高不小于 46，每一项都有底色', (tester) async {
       await pump(tester, sidebar(dense: false));
       expect(tester.getSize(item).height, greaterThanOrEqualTo(46));
@@ -131,6 +144,109 @@ void main() {
       );
       expect(name.text.style!.color, tone.sel);
       expect(name.text.style!.fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('鼠标的平台：系统文字放大时，延迟那一格和类型一栏跟着变宽，数字不被缩回去', (tester) async {
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: tile(dense: true, delay: 1234, tested: true),
+          ),
+        ),
+      );
+      final box = tester.getSize(
+        find.ancestor(of: find.byType(LatencyText), matching: find.byType(FittedBox)).first,
+      );
+      expect(box.width, greaterThanOrEqualTo(ProxyTile.latencyWidth * 1.5));
+      final type = tester.getSize(find.ancestor(of: find.text('Shadowsocks'), matching: find.byType(SizedBox)).first);
+      expect(type.width, greaterThanOrEqualTo(96 * 1.5));
+    });
+
+    testWidgets('鼠标的平台：带「正在使用」标记的行，名字和别的行在同一个位置（标记不挤名字，也不让这一行偏上）', (tester) async {
+      Widget row(bool inUse) => ProxyTile(
+        key: ValueKey('row-$inUse'),
+        name: 'node-a',
+        delay: 120,
+        tested: true,
+        radius: const BorderRadius.all(Radius.circular(8)),
+        dense: true,
+        inUse: inUse,
+        type: 'Shadowsocks',
+        onTap: () {},
+      );
+      await pump(tester, Column(children: [row(false), row(true)]));
+      Rect nameIn(bool inUse) {
+        final tile = find.byKey(ValueKey('row-$inUse'));
+        final name = tester.getRect(find.descendant(of: tile, matching: find.byType(RichText)).first);
+        return name.shift(-tester.getRect(tile).topLeft);
+      }
+
+      expect(nameIn(true).top, nameIn(false).top);
+      expect(nameIn(true).left, nameIn(false).left);
+      final dot = tester.getRect(find.byKey(const ValueKey('proxy-in-use')));
+      final tile = tester.getRect(find.byKey(const ValueKey('row-true')));
+      expect(dot.center.dy, closeTo(tile.center.dy, 0.6));
+      expect(dot.left, greaterThanOrEqualTo(tile.left));
+    });
+
+    testWidgets('鼠标的平台、深色：拼块的底（真正的按钮、鼠标停着的）用内容面上分得开的填充色，不用面板色', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 700);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  Tile(
+                    key: const ValueKey('solid'),
+                    radius: BorderRadius.zero,
+                    color: AppTone.of(context).card,
+                    solid: true,
+                    onTap: () {},
+                    child: const Text('当前订阅'),
+                  ),
+                  Tile(key: const ValueKey('flat'), radius: BorderRadius.zero, onTap: () {}, child: const Text('一行')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      Color fill(String key) => tester
+          .widgetList<DecoratedBox>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(DecoratedBox)))
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((d) => d.color != null)
+          .color!;
+      final tone = AppTone.of(tester.element(find.byKey(const ValueKey('solid'))));
+      expect(DesktopLook.fill(tone), isNot(tone.card));
+      expect(fill('solid'), DesktopLook.fill(tone));
+      expect(fill('flat').a, 0);
+      await hover(tester, find.byKey(const ValueKey('flat')));
+      expect(fill('flat'), DesktopLook.fill(tone));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('鼠标的平台：键盘焦点落在选中的一行上，焦点框是深蓝的（这一行的底是淡的）', (tester) async {
+      await pump(tester, tile(dense: true, selected: true));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final tone = AppTone.of(tester.element(find.byType(ProxyTile)));
+      final ring = tester
+          .widgetList<DecoratedBox>(find.descendant(of: find.byType(ProxyTile), matching: find.byType(DecoratedBox)))
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((d) => d.border != null);
+      expect((ring.border! as Border).top.color, tone.sel);
     });
 
     testWidgets('鼠标的平台：延迟数字前面是三格信号——格数越多越快；超时和没测过的一格都不亮', (tester) async {

@@ -1,4 +1,9 @@
+import 'dart:math' as math;
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -67,27 +72,68 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
     }
   }
 
+  /// 这三颗按钮本身没有读屏名称：包一层，读成一个带名称的按钮。
+  Widget _named(String? label, VoidCallback onPressed, Widget Function(VoidCallback onPressed) build) => Semantics(
+    container: true,
+    button: true,
+    label: label,
+    onTap: onPressed,
+    excludeSemantics: true,
+    child: build(onPressed),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
     final brightness = Theme.of(context).brightness;
+    final l10n = Localizations.of<S>(context, S);
     return Column(
       children: [
-        SizedBox(
+        // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
+        ValueListenableBuilder<int>(
+          valueListenable: DesktopDialogRoute.open,
+          builder: (context, open, child) => AnimatedContainer(
+            duration: Motion.fade,
+            foregroundDecoration: BoxDecoration(
+              // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
+              color: DesktopDialogRoute.scrim.withValues(
+                alpha: 1 - math.pow(1 - DesktopDialogRoute.scrim.a, open.clamp(0, 4)).toDouble(),
+              ),
+            ),
+            child: child,
+          ),
+          child: SizedBox(
           key: const ValueKey('window-caption'),
           height: WindowCaptionBar.height,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Expanded(child: DragToMoveArea(child: SizedBox.expand())),
-              WindowCaptionButton.minimize(brightness: brightness, onPressed: () => _run(windowManager.minimize)),
+              _named(
+                l10n?.windowMinimize,
+                () => _run(windowManager.minimize),
+                (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
+              ),
               if (_maximized)
-                WindowCaptionButton.unmaximize(brightness: brightness, onPressed: () => _run(windowManager.unmaximize))
+                _named(
+                  l10n?.windowRestore,
+                  () => _run(windowManager.unmaximize),
+                  (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
+                )
               else
-                WindowCaptionButton.maximize(brightness: brightness, onPressed: () => _run(windowManager.maximize)),
-              WindowCaptionButton.close(brightness: brightness, onPressed: () => _run(windowManager.close)),
+                _named(
+                  l10n?.windowMaximize,
+                  () => _run(windowManager.maximize),
+                  (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+                ),
+              _named(
+                l10n?.windowClose,
+                () => _run(windowManager.close),
+                (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
+              ),
             ],
           ),
+        ),
         ),
         Expanded(child: widget.child),
       ],
