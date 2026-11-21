@@ -564,7 +564,9 @@ Future<bool> showConfirmSheet(
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Capsule(
+                          // 两颗键的先后按平台的习惯（见 primaryActionFirst）
+                          ...() {
+                            final cancelKey = Capsule(
                             key: const ValueKey('confirm-cancel'),
                             size: CapsuleSize.header,
                             grow: false,
@@ -573,9 +575,8 @@ Future<bool> showConfirmSheet(
                             autofocus: destructive,
                             onTap: () => Navigator.pop(dialogContext, false),
                             child: Text(cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel),
-                          ),
-                          const SizedBox(width: 8),
-                          Capsule(
+                          );
+                            final okKey = Capsule(
                             key: const ValueKey('confirm-ok'),
                             size: CapsuleSize.header,
                             grow: false,
@@ -586,7 +587,11 @@ Future<bool> showConfirmSheet(
                               style: TextStyle(color: destructive ? tone.page : tone.onSel),
                               child: Text(confirmLabel),
                             ),
-                          ),
+                          );
+                            return primaryActionFirst
+                                ? [okKey, const SizedBox(width: 8), cancelKey]
+                                : [cancelKey, const SizedBox(width: 8), okKey];
+                          }(),
                         ],
                       ),
                     ],

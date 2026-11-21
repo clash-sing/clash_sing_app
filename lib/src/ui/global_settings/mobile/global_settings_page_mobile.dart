@@ -176,7 +176,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                   ],
                 ),
               ),
-              actions: [
+              actions: dialogActions([
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
@@ -188,7 +188,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                   },
                   child: Text(MaterialLocalizations.of(context).okButtonLabel),
                 ),
-              ],
+              ]),
             ),
           ),
         );
@@ -217,7 +217,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(isDense: true, border: OutlineInputBorder()),
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
@@ -233,7 +233,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                 },
                 child: Text(MaterialLocalizations.of(context).okButtonLabel),
               ),
-            ],
+            ]),
           ),
         );
       },

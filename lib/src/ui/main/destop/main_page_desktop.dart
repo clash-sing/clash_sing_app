@@ -89,7 +89,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
-    // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 触控的平台上底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 鼠标操作的平台上底色直接渐变，这个位置用不上。
     // 鼠标操作的平台上那里是连接开关，位置不同
     final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);

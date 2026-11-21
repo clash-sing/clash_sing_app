@@ -90,9 +90,10 @@ void main() {
       final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
       expect(save.width, lessThan(200));
       expect(save.height, lessThanOrEqualTo(40));
-      expect(save.right, greaterThan(520 - 40));
+      // Windows 的习惯：主动作在前，取消在最右
       final cancel = tester.getRect(find.byKey(const ValueKey('cancel-subscription')));
-      expect(cancel.right, lessThanOrEqualTo(save.left));
+      expect(cancel.right, greaterThan(520 - 40));
+      expect(save.right, lessThanOrEqualTo(cancel.left));
       expect((cancel.center.dy - save.center.dy).abs(), lessThan(2));
       expect(find.byIcon(CsIcons.arrowBack), findsNothing);
       // 读屏：输入框的名称里有它的标签（标签在框的外面，也要读得到），填了字以后也在

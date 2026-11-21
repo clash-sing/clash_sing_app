@@ -456,6 +456,12 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
   return _showSubscriptionSheet(context, profileId, profile);
 }
 
+/// 「打开订阅主页（example.com）」。取不出主机名时不带括号。
+String _openSiteLabel(S l10n, String url) {
+  final host = Uri.tryParse(url)?.host ?? '';
+  return host.isEmpty ? l10n.a11yOpenSubscriptionSite : '${l10n.a11yOpenSubscriptionSite}（$host）';
+}
+
 /// 鼠标操作的平台上一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页
 /// （有的话）、删除。
 List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId) {
@@ -487,7 +493,7 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
       if (profile.webPageUrl != null)
         // 写上是哪个网站：只写「打开订阅主页」，人不知道会打开什么
         ContextMenuItem(
-          label: '${l10n.a11yOpenSubscriptionSite}（${Uri.tryParse(profile.webPageUrl!)?.host ?? profile.webPageUrl!}）',
+          label: _openSiteLabel(l10n, profile.webPageUrl!),
           onSelected: () => launchUrl(Uri.parse(profile.webPageUrl!)),
         ),
       ContextMenuItem(

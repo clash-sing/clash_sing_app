@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/semantics.dart';
@@ -33,13 +34,12 @@ final Nudge powerNudge = Nudge();
 ///
 /// 电源键鼓一下，不弹提示挡着屏幕。鼓一下只有看得见、开着动画的人能收到：系统关了动画时
 /// 把 [hint]（「按右下角的电源键连接」）写出来，否则只给读屏播报一句。「右下角」只在手机
-/// 主框架里成立；宽屏的电源键在主页内容里，在别的页上看不到，那里写一句「请先启动代理服务」。
+/// 主框架里成立；宽屏上写一句话（鼠标操作的平台写「连接后才能用」，和界面上别处的说法一致）。
 void hintPower(BuildContext context, String hint) {
   powerNudge.fire();
   if (!MobileShellScope.has(context)) {
-    // 宽屏（桌面布局）：电源键在主页的内容里，在别的页上看不到它鼓，读屏也收不到。
-    // 写一句「请先启动代理服务」（和原来一样）
-    SnackBarUtil.show(S.of(context).startProxyFirst);
+    // 宽屏（桌面布局）：连接开关在侧栏里。它鼓一下读屏收不到，所以也写一句
+    SnackBarUtil.show(isDesktopPlatform ? S.of(context).connectFirst : S.of(context).startProxyFirst);
     return;
   }
   if (MediaQuery.disableAnimationsOf(context)) {

@@ -15,22 +15,37 @@ class ContentSwap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSize(
-      duration: Motion.select,
-      curve: Motion.slide,
-      alignment: AlignmentDirectional.topStart,
-      child: AnimatedSwitcher(
-        duration: Motion.fade,
-        // 新旧两份都顶着左上角。高度只跟着新的那一份走；退场的那一份原位淡出，不撑着高度
-        layoutBuilder: (current, previous) => Stack(
-          alignment: AlignmentDirectional.topStart,
-          clipBehavior: Clip.none,
-          children: [
-            for (final p in previous) Positioned(left: 0, right: 0, top: 0, child: ExcludeSemantics(child: p)),
-            ?current,
-          ],
+    // 退场的那一份要照它原来的宽度排（见下），所以先量这一块最宽能有多宽
+    return LayoutBuilder(
+      builder: (context, box) => AnimatedSize(
+        duration: Motion.select,
+        curve: Motion.slide,
+        alignment: AlignmentDirectional.topStart,
+        child: AnimatedSwitcher(
+          duration: Motion.fade,
+          // 新旧两份都顶着起始的那个角。高度只跟着新的那一份走；退场的那一份原位淡出，不撑着高度
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.topStart,
+            clipBehavior: Clip.none,
+            children: [
+              // 退场的那一份不参与定大小，也不被新的那一份的宽度压窄（长名字换成短名字时，旧的不能
+              // 在淡出的这一小段里被重新折行）：最宽和这一块原来能用的宽度一样，原来折两行的仍是两行
+              for (final p in previous)
+                PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  child: ExcludeSemantics(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.hasBoundedWidth ? box.maxWidth : double.infinity),
+                      child: p,
+                    ),
+                  ),
+                ),
+              ?current,
+            ],
+          ),
+          child: KeyedSubtree(key: ValueKey(id), child: child),
         ),
-        child: KeyedSubtree(key: ValueKey(id), child: child),
       ),
     );
   }

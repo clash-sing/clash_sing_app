@@ -130,7 +130,7 @@ class ProxyTile extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               // 写了宽度的两栏跟着系统字号变宽（列头用同一个算法）：不然数字被缩回去
-              final body = _denseBody(tone, showType: box.maxWidth >= 420, scale: scaledExtent(context, 1));
+              final body = _denseBody(context, tone, showType: box.maxWidth >= 420, scale: scaledExtent(context, 1));
               if (!inUse && !selected) return body;
               // 行首的留白里放标记，不占名字的位置，每一行的名字仍然对齐。
               // 选中的行：一条深蓝的竖条（选中和鼠标停着只差一点底色，要有不靠底色的表示）。
@@ -218,7 +218,7 @@ class ProxyTile extends StatelessWidget {
   }
 
   /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。
-  Widget _denseBody(AppTone tone, {required bool showType, required double scale}) {
+  Widget _denseBody(BuildContext context, AppTone tone, {required bool showType, required double scale}) {
     // 这一行的底是淡的（选中也是）：字不反白
     final muted = tone.mut;
     final parts = splitNodeName(name);
@@ -252,6 +252,12 @@ class ProxyTile extends StatelessWidget {
                     text: '  $tail',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
                   ),
+                // 实际在用的那一行：行首的圆点之外，字里也写出来
+                if (inUse)
+                  TextSpan(
+                    text: '  ${S.of(context).nodeInUse}',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                  ),
               ],
             ),
             maxLines: 1,
@@ -279,8 +285,14 @@ class ProxyTile extends StatelessWidget {
           ),
         ],
         const SizedBox(width: 8),
-        if (compact)
+        // 没测过延迟：不画（多列的格子里也一样）
+        if (compact && !tested)
+          const SizedBox.shrink()
+        else if (compact)
           LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12)
+        // 没测过延迟：这一栏空着（位置照留）。每一行都画三格不亮的信号加「--」，一屏全是不带信息的记号
+        else if (!tested)
+          SizedBox(width: LatencySignal.width + ProxyTile.signalGap + ProxyTile.latencyWidth * scale)
         else ...[
           // 三格信号在数字前面。数字那一格宽度定死、靠右：位数不同的行，信号格仍在同一条竖线上
           LatencySignal(delay: delay, tested: tested),

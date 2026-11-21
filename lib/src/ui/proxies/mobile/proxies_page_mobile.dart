@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
@@ -551,6 +553,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+              // 鼠标操作的平台、没连接：列表看得到，但换节点和测延迟要连接后才行。说一句，给一颗「连接」
+              // 只在停着的时候给：连接中、断开中不写（这时再点「连接」会重发一次启动）。平板不给
+              if (_dense && !widget.embedded && context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStopped))
+                _buildNotConnectedNote(),
               if (_desktop && !widget.embedded) _buildToolbar(context),
               if (widget.embedded)
                 _buildEmbeddedHeader(state, controller)
@@ -586,6 +592,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
+  static bool _isGroupType(String type) => type == OutboundType.selector || type == OutboundType.urltest;
+
   /// 嵌入时列表上面的一行：有多少个节点（自动选择的组多一个标记），右边「测速」和去节点页看全部代理组的入口。
   Widget _buildEmbeddedHeader(ProxiesState state, TabController controller) {
     final l10n = S.of(context);
@@ -603,7 +611,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               child: LayoutBuilder(
                 builder: (context, box) {
                   final scale = MediaQuery.textScalerOf(context).scale(1);
-                  final count = l10n.nodesCount(shown.items?.length ?? 0);
+                  // 只数节点：嵌套的代理组不算（订阅页写的也是节点数）
+                  final count = l10n.nodesCount(
+                    (shown.items ?? const []).where((i) => !_isGroupType(i.type)).length,
+                  );
                   // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点
                   final pill = !shown.selectable && box.maxWidth >= 150 * scale;
                   return Row(
@@ -699,15 +710,61 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
+  Widget _buildNotConnectedNote() {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: DecoratedBox(
+        key: const ValueKey('proxies-not-connected'),
+        decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 6, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(l10n.nodesNotConnectedNote, style: TextStyle(fontSize: 12, height: 1.4, color: tone.ink)),
+              ),
+              const SizedBox(width: 10),
+              Capsule(
+                key: const ValueKey('proxies-connect'),
+                size: CapsuleSize.header,
+                grow: false,
+                color: tone.sel,
+                onTap: () => requestConnect(context),
+                child: DefaultTextStyle.merge(style: TextStyle(color: tone.onSel), child: Text(l10n.actionConnect)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildNoGroups({required bool hasProfile, required bool connected}) {
     final l10n = S.of(context);
+    // 鼠标操作的平台、还没有订阅：说这一页是做什么的，给一颗去添加订阅的键（主按钮在主页，这里是次要的）
+    if (!hasProfile && _dense) {
+      return _buildOffline(
+        title: l10n.nodesNeedSubscription,
+        tip: l10n.nodesNeedSubscriptionTip,
+        action: Capsule(
+          key: const ValueKey('proxies-add-subscription'),
+          size: CapsuleSize.header,
+          grow: false,
+          color: DesktopLook.fill(AppTone.of(context)),
+          onTap: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
+          child: Text(l10n.addSubscription),
+        ),
+      );
+    }
     if (!hasProfile) return _buildOffline(title: l10n.noProxies, tip: l10n.noProxiesTip);
     if (connected) return _buildOffline(title: l10n.noProxies);
     return _buildOffline();
   }
 
   /// 没有代理组时页面中间的两行字。不给 [title] 时是「连接后才能看到节点」加电源键的提示。
-  Widget _buildOffline({String? title, String? tip}) {
+  Widget _buildOffline({String? title, String? tip, Widget? action}) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     return Padding(
@@ -732,6 +789,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: tone.mut),
             ),
+          if (action != null) ...[const SizedBox(height: 16), action],
         ],
       ),
     );
@@ -896,6 +954,37 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final bottom = barClearanceOf(context);
     // 系统字号放大后双列放不下节点名，退回单列
     Widget list() {
+      // 嵌在主页里的：代理组和节点分成两段，各有一个小标题（组在前）。混在一起时两种行只差一个
+      // 小方块，要换节点的人得先自己分清哪些不是节点。只有一种时不分段
+      final groups = sortedItems.where((i) => _isGroupType(i.type)).toList();
+      final sectioned = widget.embedded && _dense && groups.isNotEmpty && groups.length < sortedItems.length;
+      if (sectioned) {
+        final nodes = sortedItems.where((i) => !_isGroupType(i.type)).toList();
+        final l10n = S.of(context);
+        final entries = <Object>[
+          (const ValueKey('proxies-section-groups'), l10n.proxyGroup),
+          ...groups,
+          (const ValueKey('proxies-section-nodes'), l10n.nodesSection),
+          ...nodes,
+        ];
+        final caption = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTone.of(context).mut);
+        return ListView.separated(
+          key: PageStorageKey('proxies-${group.tag}'),
+          padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+          itemCount: entries.length,
+          separatorBuilder: (context, index) => SizedBox(height: PointerDensity.gap),
+          itemBuilder: (context, index) => switch (entries[index]) {
+            (final ValueKey<String> key, final String text) => Padding(
+              // 第二段的标题上面多留一些：两段分得开
+              padding: EdgeInsetsDirectional.fromSTEB(10, index == 0 ? 2 : 12, 10, 4),
+              // 每一行的读屏名称里不带这个标题：标题自己是一个标题节点
+              child: Semantics(header: true, child: Text(text, key: key, style: caption)),
+            ),
+            final ClientGroupItem item => _buildItem(group, item, PointerDensity.rowRadius),
+            _ => const SizedBox.shrink(),
+          },
+        );
+      }
       return ListView.separated(
         key: PageStorageKey('proxies-${group.tag}'),
         padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
@@ -1045,7 +1134,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
-        final isGroup = item.type == OutboundType.selector || item.type == OutboundType.urltest;
+        final isGroup = _isGroupType(item.type);
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有
         return ContextMenuRegion(
           items: [

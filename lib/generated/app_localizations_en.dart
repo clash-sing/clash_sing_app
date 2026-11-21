@@ -665,6 +665,33 @@ class SEn extends S {
   String get noSubscriptionsYet => 'No subscriptions yet';
 
   @override
+  String get firstRunHint =>
+      'Add a subscription to connect. Your provider gives you the subscription link.';
+
+  @override
+  String shortcutHint(String keys) {
+    return 'Shortcut $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => 'Subscription added. You can connect now';
+
+  @override
+  String get nodesNeedSubscription =>
+      'Nodes from your subscription appear here';
+
+  @override
+  String get nodesNeedSubscriptionTip =>
+      'Add a subscription, then pick nodes and test latency here.';
+
+  @override
+  String get nodesNotConnectedNote =>
+      'Not connected. Connect to switch nodes and test latency.';
+
+  @override
+  String get nodesSection => 'Nodes';
+
+  @override
   String get addOneToConnect => 'Add one to connect';
 
   @override
@@ -993,6 +1020,12 @@ class SEn extends S {
 
   @override
   String get startProxyFirst => 'Start the proxy first';
+
+  @override
+  String get connectFirst => 'Connect first';
+
+  @override
+  String get exitIpShort => 'Exit IP';
 
   @override
   String detectedServiceStatus(String status) {

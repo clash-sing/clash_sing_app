@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,6 +127,41 @@ void main() {
   }
 
   final search = find.byKey(const ValueKey('proxies-search'));
+
+  testWidgets('平板（触控，走同一个框架）：没连接时没有那一条说明', (tester) async {
+    await pump(tester);
+    vpn.push(const VpnState());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('proxies-not-connected')), findsNothing);
+  });
+
+  testWidgets('没连接、列表在：上面有一条说明（连接后才能换节点和测延迟）和一颗「连接」；连上以后没有', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(tester);
+      final note = find.byKey(const ValueKey('proxies-not-connected'));
+      expect(note, findsNothing);
+      vpn.push(const VpnState());
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      expect(find.descendant(of: note, matching: find.textContaining('连接后才能')), findsOneWidget);
+      final connect = find.byKey(const ValueKey('proxies-connect'));
+      expect(tester.getSemantics(connect).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      // 在工具栏的上面
+      expect(tester.getRect(note).bottom, lessThanOrEqualTo(tester.getRect(search).top));
+      // 连接中、断开中不写这一条（这时再点「连接」会重发一次启动）
+      vpn.push(const VpnState(proxyState: ProxyStarting()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(note, findsNothing);
+      vpn.push(const VpnState(proxyState: ProxyStopping()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(note, findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('搜索框是空的时候按回车：不换节点', (tester) async {
     await pump(tester);
@@ -304,7 +340,21 @@ void main() {
       ];
       await pumpEmbedded(tester, 'mix');
       final header = find.byKey(const ValueKey('proxies-embedded-group'));
-      expect(find.descendant(of: header, matching: find.text('节点 · 2 个')), findsOneWidget);
+      // 代理组和节点分成两段，各有一个小标题；组在前
+      final groupsCaption = find.byKey(const ValueKey('proxies-section-groups'));
+      final nodesCaption = find.byKey(const ValueKey('proxies-section-nodes'));
+      expect(tester.widget<Text>(groupsCaption).data, '代理组');
+      expect(tester.widget<Text>(nodesCaption).data, '节点');
+      expect(tester.getRect(groupsCaption).bottom, lessThanOrEqualTo(tester.getRect(find.text('auto')).top));
+      expect(tester.getRect(find.text('auto')).bottom, lessThanOrEqualTo(tester.getRect(nodesCaption).top));
+      expect(
+        tester.getRect(nodesCaption).bottom,
+        lessThanOrEqualTo(tester.getRect(find.textContaining('node-0', findRichText: true)).top),
+      );
+      // 实际在用的那一行，看得见的字里也写「正在使用」（不只是一个小圆点）
+      expect(find.textContaining('正在使用', findRichText: true), findsOneWidget);
+      // 只数节点：嵌套的组不算
+      expect(find.descendant(of: header, matching: find.text('节点 · 1 个')), findsOneWidget);
       expect(find.descendant(of: header, matching: find.text('默认代理组')), findsNothing);
       expect(find.descendant(of: header, matching: find.text('mix')), findsNothing);
       // 手动选择是平常的情形，不写；自动选择才写（它决定了下面的行能不能点）
@@ -338,7 +388,7 @@ void main() {
       expect(proxiesFocusGroup.value, 'auto');
       proxiesFocusGroup.value = null;
       // 点这一行本身仍是「让这个组走它」
-      await tester.tap(find.text('node-0'));
+      await tester.tap(find.textContaining('node-0', findRichText: true));
       expect(proxies.picked, [('mix', 'node-0')]);
     } finally {
       debugDefaultTargetPlatformOverride = null;

@@ -12,6 +12,13 @@ bool get isDesktopPlatform =>
       _ => false,
     };
 
+/// 对话框里主动作排在「取消」的前面还是后面，按平台的习惯：Windows 是主动作在前、取消在最后；
+/// macOS 和 Linux 是取消在前、主动作在最后。
+bool get primaryActionFirst => defaultTargetPlatform == TargetPlatform.windows;
+
+/// 对话框底部的一排按钮，按「取消在前、主动作在后」写好传进来；Windows 上倒过来排。
+List<T> dialogActions<T>(List<T> actions) => primaryActionFirst ? actions.reversed.toList() : actions;
+
 /// 一个按手指定的高度（可点的行、块、按钮），在鼠标操作的平台上是多少（见
 /// [PointerMetrics.extent]）。触控的平台原样返回。
 double pointerExtent(double touch) => isDesktopPlatform ? PointerMetrics.current.extent(touch) : touch;

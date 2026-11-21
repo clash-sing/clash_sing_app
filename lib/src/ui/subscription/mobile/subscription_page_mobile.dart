@@ -378,7 +378,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           closeOwnRoute(context);
           if (first) {
             // 第一个订阅加好了：下一步是连接。说一句，并让电源键鼓一下（等底部栏回来再鼓）
-            SnackBarUtil.show(onPhone ? l10n.addedTapPower : l10n.subscriptionAdded);
+            // 鼠标操作的平台：把下一步说出来
+            SnackBarUtil.show(
+              onPhone
+                  ? l10n.addedTapPower
+                  : isDesktopPlatform
+                  ? l10n.subscriptionAddedNext
+                  : l10n.subscriptionAdded,
+            );
             Future<void>.delayed(const Duration(milliseconds: 450), powerNudge.fire);
           }
         } else if (!stale()) {
@@ -602,7 +609,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         onPressed: state.isLoading ? null : () => _save(cubit),
-        child: CjkLift(text: l10n.save, fontSize: 14, child: Text(l10n.save)),
+        // 鼠标操作的平台：添加时写「添加」，编辑时写「保存」
+        child: CjkLift(
+          text: !editing && isDesktopPlatform ? l10n.add : l10n.save,
+          fontSize: 14,
+          child: Text(!editing && isDesktopPlatform ? l10n.add : l10n.save),
+        ),
       ),
     );
     return Scaffold(
@@ -620,7 +632,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
               ? save
               : Row(
                   mainAxisAlignment: MainAxisAlignment.end,
+                  // 两颗键的先后按平台的习惯（见 primaryActionFirst）
                   children: [
+                    if (primaryActionFirst) ...[save, const SizedBox(width: 8)],
                     Capsule(
                       key: const ValueKey('cancel-subscription'),
                       size: CapsuleSize.header,
@@ -629,8 +643,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       onTap: () => Navigator.of(context).maybePop(),
                       child: Text(l10n.cancel),
                     ),
-                    const SizedBox(width: 8),
-                    save,
+                    if (!primaryActionFirst) ...[const SizedBox(width: 8), save],
                   ],
                 ),
         ),

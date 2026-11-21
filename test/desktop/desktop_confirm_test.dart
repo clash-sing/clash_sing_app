@@ -49,8 +49,9 @@ void main() {
       final ok = tester.getRect(find.byKey(const ValueKey('confirm-ok')));
       final cancel = tester.getRect(find.byKey(const ValueKey('confirm-cancel')));
       expect(ok.width, lessThan(160));
-      expect(cancel.right, lessThanOrEqualTo(ok.left));
-      expect(ok.right, greaterThan(panel.right - 40));
+      // Windows 的习惯：主动作在前，取消在最右
+      expect(ok.right, lessThanOrEqualTo(cancel.left));
+      expect(cancel.right, greaterThan(panel.right - 40));
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('confirm-panel')), findsNothing);
@@ -149,6 +150,20 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
       }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('macOS：取消在前，主动作在最右', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await openHeld(tester, destructive: false);
+      final ok = tester.getRect(find.byKey(const ValueKey('confirm-ok')));
+      final cancel = tester.getRect(find.byKey(const ValueKey('confirm-cancel')));
+      expect(cancel.right, lessThanOrEqualTo(ok.left));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
