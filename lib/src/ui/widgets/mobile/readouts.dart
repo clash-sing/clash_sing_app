@@ -79,6 +79,62 @@ class _SweepIconState extends State<SweepIcon> with SingleTickerProviderStateMix
   );
 }
 
+/// 延迟的三格信号：格数越多越快，和手机信号的读法一样。
+///
+/// 分档用的是 [LatencyText] 给数字上色的同一组界线，不另立标准：快三格，中两格，慢一格；
+/// 超时和没测过的一格都不亮。它是颜色之外的第二种表示（分不清红绿的人也看得出来）。
+/// 只是画：读屏读的是旁边的数字。
+class LatencySignal extends StatelessWidget {
+  const LatencySignal({super.key, required this.delay, required this.tested});
+
+  final int delay;
+  final bool tested;
+
+  /// 画出来多宽：三格各 3，中间两道缝各 2。
+  static const double width = 13;
+
+  static int barsFor(int delay, {required bool tested}) => !tested || delay <= 0
+      ? 0
+      : delay < LatencyText.fastBelow
+      ? 3
+      : delay < LatencyText.mediumBelow
+      ? 2
+      : 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final bars = barsFor(delay, tested: tested);
+    final color = bars == 3
+        ? tone.fast
+        : bars == 2
+        ? tone.medium
+        : tone.slow;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: 12,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final (i, h) in const [5.0, 8.0, 12.0].indexed)
+              Container(
+                key: ValueKey(i < bars ? 'signal-on-$i' : 'signal-off-$i'),
+                width: 3,
+                height: h,
+                decoration: BoxDecoration(
+                  color: i < bars ? color : tone.track,
+                  borderRadius: const BorderRadius.all(Radius.circular(1)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class LatencyText extends StatelessWidget {
   const LatencyText({
     super.key,

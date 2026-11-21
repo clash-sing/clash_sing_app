@@ -1,6 +1,6 @@
 import 'dart:io' as io;
 
-import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
@@ -13,9 +13,14 @@ import 'app_tone.dart';
 
 // NotoColorEmoji 由 EmojiFontLoader 在启动时注册，
 // Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
-// Android/iOS/macOS 系统自带 emoji 回退，无需处理。
+// Android/iOS 系统自带 emoji 回退，无需处理。
+// 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个系统字体，见 DesktopLook.fontFallback。
 final List<String> _emojiFallback = io.Platform.isWindows
-    ? const [EmojiFontLoader.fontFamily, 'Segoe UI Emoji']
+    ? DesktopLook.fontFallback(TargetPlatform.windows)
+    : io.Platform.isMacOS
+    ? DesktopLook.fontFallback(TargetPlatform.macOS)
+    : io.Platform.isLinux
+    ? DesktopLook.fontFallback(TargetPlatform.linux)
     : const <String>[];
 
 /// 大数、延迟这类「一眼要读到的数」的样式：特粗、等宽数字。

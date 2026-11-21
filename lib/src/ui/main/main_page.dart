@@ -25,7 +25,7 @@ class MainPage extends StatelessWidget {
 }
 
 /// macOS 上窗口没有独立的标题栏。窄窗口走手机框架时没有侧栏：顶上留一条给红黄绿三个按钮，
-/// 这一条能拖动窗口。别的平台原样返回。
+/// 这一条能拖动窗口。别的平台原样返回（Windows 的顶条包在应用最外层，见 main.dart）。
 Widget _macTitleInset(BuildContext context, Widget child) {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) return child;
   return ColoredBox(

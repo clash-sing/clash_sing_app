@@ -11,7 +11,10 @@ import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -86,13 +89,13 @@ void main() {
 
   group('节点行', () {
     // 放在一列里：和列表里一样，高度由这一行自己定
-    Widget tile({required bool dense, bool selected = false}) => Column(
+    Widget tile({required bool dense, bool selected = false, int delay = 120, bool tested = true}) => Column(
       children: [SizedBox(
         width: 500,
         child: ProxyTile(
           name: 'node-a | example',
-          delay: 120,
-          tested: true,
+          delay: delay,
+          tested: tested,
           radius: const BorderRadius.all(Radius.circular(8)),
           dense: dense,
           selected: selected,
@@ -116,13 +119,41 @@ void main() {
       expect(fillOf(tester).a, 0);
       await hover(tester, find.byType(ProxyTile));
       final tone = AppTone.of(tester.element(find.byType(ProxyTile)));
-      expect(fillOf(tester), tone.card);
+      expect(fillOf(tester), DesktopLook.hover(tone));
     });
 
-    testWidgets('鼠标的平台：选中的一行仍是深蓝', (tester) async {
+    testWidgets('鼠标的平台：选中的一行是品牌的淡蓝底加深蓝的粗体字（实心深蓝留给侧栏和分段选择）', (tester) async {
       await pump(tester, tile(dense: true, selected: true));
       final tone = AppTone.of(tester.element(find.byType(ProxyTile)));
-      expect(fillOf(tester), tone.sel);
+      expect(fillOf(tester), DesktopLook.selectedFill(tone));
+      final name = tester.widget<RichText>(
+        find.descendant(of: find.byType(ProxyTile), matching: find.byType(RichText)).first,
+      );
+      expect(name.text.style!.color, tone.sel);
+      expect(name.text.style!.fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('鼠标的平台：延迟数字前面是三格信号——格数越多越快；超时和没测过的一格都不亮', (tester) async {
+      int lit() => tester
+          .widgetList<Container>(find.descendant(of: find.byType(LatencySignal), matching: find.byType(Container)))
+          .where((c) => c.key is ValueKey<String> && (c.key! as ValueKey<String>).value.startsWith('signal-on'))
+          .length;
+      Future<int> at(int delay, {bool tested = true}) async {
+        await pump(tester, tile(dense: true, delay: delay, tested: tested));
+        return lit();
+      }
+      expect(await at(32), 3);
+      expect(await at(LatencyText.fastBelow), 2);
+      expect(await at(LatencyText.mediumBelow - 1), 2);
+      expect(await at(LatencyText.mediumBelow), 1);
+      expect(await at(0), 0);
+      expect(await at(80, tested: false), 0);
+    });
+
+    testWidgets('鼠标的平台：数字位数不同的两行，信号格在同一条竖线上', (tester) async {
+      await pump(tester, Column(children: [tile(dense: true, delay: 32), tile(dense: true, delay: 1238), tile(dense: true, delay: 0)]));
+      final xs = tester.widgetList(find.byType(LatencySignal)).map((w) => tester.getTopLeft(find.byWidget(w)).dx).toSet();
+      expect(xs, hasLength(1));
     });
 
     testWidgets('触控的平台：高度不小于 48，有底色，不写类型', (tester) async {
@@ -541,5 +572,112 @@ void main() {
     final border = ring();
     expect(border, isNotNull);
     expect((border! as Border).top.width, 2);
+  });
+
+  group('桌面的画法', () {
+    testWidgets('次要按钮（标题栏那一档的胶囊）在鼠标的平台平时没有底，鼠标移上去才有；读数那一档照旧有底', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) {
+              final tone = AppTone.of(context);
+              return Row(
+                children: [
+                  Capsule(
+                    key: const ValueKey('btn'),
+                    bodyKey: const ValueKey('btn-body'),
+                    size: CapsuleSize.header,
+                    grow: false,
+                    color: tone.card,
+                    onTap: () {},
+                    child: const Text('测速'),
+                  ),
+                  Capsule(
+                    bodyKey: const ValueKey('chip-body'),
+                    size: CapsuleSize.readout,
+                    grow: false,
+                    color: tone.card,
+                    onTap: () {},
+                    child: const Text('已隐藏'),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+        Color fill(String key) =>
+            ((tester.widget<Container>(find.byKey(ValueKey(key))).decoration! as ShapeDecoration).color)!;
+        final tone = AppTone.of(tester.element(find.byKey(const ValueKey('btn'))));
+        expect(fill('btn-body').a, 0);
+        expect(fill('chip-body'), tone.card);
+        await hover(tester, find.byKey(const ValueKey('btn')));
+        expect(fill('btn-body').a, greaterThan(0));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    test('选中的一行上面的小字（类型、三档延迟）对那一行的底，四组色调下都不低于 4.5:1', () {
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance(), lb = b.computeLuminance();
+        return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+      }
+      for (final brightness in Brightness.values) {
+        for (final connected in [false, true]) {
+          final tone = AppTone.resolve(brightness, connected: connected);
+          final fill = Color.alphaBlend(DesktopLook.selectedFill(tone), DesktopLook.sheet(tone, brightness));
+          for (final c in [tone.mut, tone.fast, tone.medium, tone.slow]) {
+            expect(contrast(c, fill), greaterThanOrEqualTo(4.5), reason: '$brightness 已连接=$connected $c');
+          }
+        }
+      }
+    });
+
+    testWidgets('不能点的次要按钮：鼠标移上去也不画底（画了底像是能点）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => Row(
+              children: [
+                Capsule(
+                  key: const ValueKey('dead'),
+                  bodyKey: const ValueKey('dead-body'),
+                  size: CapsuleSize.header,
+                  grow: false,
+                  color: AppTone.of(context).card,
+                  onTap: null,
+                  child: const Text('保存'),
+                ),
+              ],
+            ),
+          ),
+        );
+        await hover(tester, find.byKey(const ValueKey('dead')));
+        final fill = (tester.widget<Container>(find.byKey(const ValueKey('dead-body'))).decoration! as ShapeDecoration).color!;
+        expect(fill.a, 0);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('设置页的开关在鼠标的平台和连接开关是同一种画法：关着是实心的灰轨道，没有描边', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pump(tester, const Center(child: CsSwitch(value: false)));
+        final deco = tester
+            .widgetList<Container>(find.descendant(of: find.byType(CsSwitch), matching: find.byType(Container)))
+            .map((c) => c.decoration)
+            .whereType<ShapeDecoration>()
+            .first;
+        expect((deco.shape as StadiumBorder).side, BorderSide.none);
+        expect(deco.color!.a, 1);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   });
 }

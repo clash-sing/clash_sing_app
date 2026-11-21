@@ -5,9 +5,43 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 图的量程：不小于 [bytes] 的最近一个「整」数（1、2、5 乘以 10 的若干次方，单位 KB 或 MB）。
+/// 量程是整数，换量程的次数少，图不会跟着每一个新数上下抖。
+int niceCeiling(num bytes) {
+  if (bytes <= 0) return 1024;
+  final unit = bytes < 1024 * 1024 ? 1024 : 1024 * 1024;
+  final v = bytes / unit;
+  final e = math.pow(10, (math.log(v) / math.ln10).floor()).toDouble();
+  final m = v / e;
+  final step = m <= 1
+      ? 1
+      : m <= 2
+      ? 2
+      : m <= 5
+      ? 5
+      : 10;
+  // 「1000 KB」写成 1 MB
+  if (unit == 1024 && step * e >= 1000) return 1024 * 1024;
+  return math.max(1024, (step * e * unit).round());
+}
+
+/// 画曲线前把每秒的数平滑一下（指数平均）：走势连贯，尖峰削矮一些但还在。
+/// 只用于画线；读数和鼠标悬停给的都是原始的数。
+List<double> smoothSpeeds(List<num> raw, {double k = 0.55}) {
+  if (raw.isEmpty) return const [];
+  final out = <double>[];
+  var v = raw.first.toDouble();
+  for (final x in raw) {
+    v += (x - v) * k;
+    out.add(v);
+  }
+  return out;
+}
 
 /// 最近一段时间每秒的上下行速度（字节每秒）。只留最近 [capacity] 个。
 class SpeedSamples {
@@ -52,6 +86,10 @@ class SpeedSamples {
 abstract final class LiveTraffic {
   static final ValueNotifier<bool> fresh = ValueNotifier(false);
 
+  /// 鼠标停在曲线上的那一秒：几秒前（0 是最新的一秒）。没有停着是 null。
+  /// 曲线写它，上面的两个读数读它：停着的时候读数换成那一秒的。
+  static final ValueNotifier<int?> scrub = ValueNotifier(null);
+
   static void track(VpnState previous, VpnState current) {
     if (current.proxyState is! ProxyStarted) {
       fresh.value = false;
@@ -68,18 +106,95 @@ abstract final class LiveTraffic {
 /// 叠在上面浅色的是上行。
 /// 量程跟着这一分钟里最大的一个走。断开以后清空。
 class SpeedHistory extends StatefulWidget {
-  const SpeedHistory({super.key});
+  const SpeedHistory({super.key, this.hero = false}) : waveFill = null, waveLine = null;
+
+  /// 只画最近一分钟下行的曲线：线上面空着，线下面用 [fill] 填满（主页那条状态带的下边：
+  /// 带和下面那张面的分界就是这条线）。没有数据时是贴着底的一条平线。
+  const SpeedHistory.wave({super.key, required Color fill, required Color line})
+    : hero = false,
+      waveFill = fill,
+      waveLine = line;
+
+  final Color? waveFill;
+  final Color? waveLine;
+
+  /// 曲线最右边留多宽：「此刻」那个圆点画在离右边这么远的地方，不贴着边被裁掉。
+  static const double waveTail = 18;
+
+  /// 主页最上面那一条里的排法：数字更大，两个数并排靠右，不画下面的柱子（那里有整条的曲线）。
+  final bool hero;
 
   @override
   State<SpeedHistory> createState() => _SpeedHistoryState();
 }
 
-class _SpeedHistoryState extends State<SpeedHistory> {
+class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderStateMixin {
   final _samples = SpeedSamples();
   final _tick = ValueNotifier(0);
 
+  // —— 只有曲线用 ——
+  /// 新来的一秒从右边滑进来：0 到 1。不在滑的时候是 1。
+  final _slide = ValueNotifier<double>(1);
+  Ticker? _ticker;
+
+  /// 现在画的量程（字节每秒）。换量程时在滑动的那一秒里平滑地过去。
+  double _scale = 1024;
+  double _scaleFrom = 1024;
+  double _scaleTo = 1024;
+
+  bool get _wave => widget.waveFill != null;
+
+  @override
+  void initState() {
+    super.initState();
+    LiveTraffic.scrub.addListener(_onScrub);
+    if (_wave) {
+      _ticker = createTicker((elapsed) {
+        final t = (elapsed.inMicroseconds / 1e6).clamp(0.0, 1.0);
+        _scale = _scaleFrom + (_scaleTo - _scaleFrom) * Curves.easeOut.transform(t);
+        _slide.value = t;
+        if (t >= 1) _ticker?.stop();
+      });
+    }
+  }
+
+  void _onScrub() {
+    // 读数那一份跟着换；曲线那一份只重画
+    if (!mounted) return;
+    if (_wave) {
+      _tick.value++;
+    } else if (widget.hero) {
+      setState(() {});
+    }
+  }
+
+  /// 来了一个新数（或清空了）：曲线从上一秒滑到这一秒，量程跟着换。
+  void _advance() {
+    if (!_wave) return;
+    final smooth = smoothSpeeds([for (var i = 0; i < _samples.length; i++) _samples.downAt(i)]);
+    _scaleTo = niceCeiling(smooth.fold<double>(0, math.max)).toDouble();
+    final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length < 2;
+    _ticker?.stop();
+    if (still) {
+      _scale = _scaleFrom = _scaleTo;
+      _slide.value = 1;
+    } else {
+      _scaleFrom = _scale;
+      _slide.value = 0;
+      _ticker?.start();
+    }
+  }
+
   @override
   void dispose() {
+    LiveTraffic.scrub.removeListener(_onScrub);
+    // 鼠标还停在曲线上时曲线被撤掉：系统不会再报「移开」，自己清掉，不留着旧的「几秒前」。
+    // 放到这一帧之后：现在正在收拾部件树，不能让别的部件重建
+    if (_wave && LiveTraffic.scrub.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => LiveTraffic.scrub.value = null);
+    }
+    _ticker?.dispose();
+    _slide.dispose();
     _tick.dispose();
     super.dispose();
   }
@@ -89,12 +204,14 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     if (state.proxyState is! ProxyStarted) {
       if (_samples.length > 0) {
         _samples.clear();
+        _advance();
         _tick.value++;
       }
       return;
     }
     if ((isDesktopPlatform && !LiveTraffic.fresh.value) || status == null || !status.trafficAvailable) return;
     _samples.add(down: status.downlink, up: status.uplink);
+    _advance();
     _tick.value++;
   }
 
@@ -104,19 +221,32 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     final l10n = S.of(context);
     final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
     final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
-    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
+    // 数字做大、单位做小：这是一个读数，先读到的是数
     final number = TextStyle(
-      fontSize: 14,
+      fontSize: widget.hero ? 26 : 18,
       fontWeight: FontWeight.w700,
       color: tone.ink,
+      height: 1.15,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final arrow = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
-    Widget reading(String mark, String value) => Text.rich(
-      TextSpan(text: '$mark ', style: arrow, children: [TextSpan(text: value, style: number)]),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+    final small = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
+    Widget reading(String mark, int? bytes) {
+      // 「2.5 MB」拆成数和单位
+      final parts = bytes == null ? const ['--'] : BytesFormat.format(bytes, decimals: 1).split(' ');
+      return Text.rich(
+        TextSpan(
+          text: '$mark ',
+          style: small,
+          children: [
+            TextSpan(text: parts.first, style: number),
+            if (parts.length > 1) TextSpan(text: ' ${parts.sublist(1).join(' ')}/s', style: small),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
     return BlocListener<VpnBloc, VpnState>(
       // 内核每秒报一次状态：每来一次记一个点
       // 新不新由 LiveTraffic 判断（常驻的绑定先于这里收到同一次状态变化）
@@ -126,7 +256,35 @@ class _SpeedHistoryState extends State<SpeedHistory> {
         _onState(state);
         if (mounted) setState(() {});
       },
-      child: Column(
+      child: _wave
+          ? ExcludeSemantics(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final step = (box.maxWidth - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
+                  return MouseRegion(
+                    onHover: (e) {
+                      if (_samples.length == 0 || step <= 0) return;
+                      final ago = ((box.maxWidth - SpeedHistory.waveTail - e.localPosition.dx) / step).round();
+                      LiveTraffic.scrub.value = ago.clamp(0, _samples.length - 1);
+                    },
+                    onExit: (_) => LiveTraffic.scrub.value = null,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _WavePainter(
+                          this,
+                          Listenable.merge([_tick, _slide]),
+                          fill: widget.waveFill!,
+                          line: widget.waveLine!,
+                          mark: tone.ink,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            )
+          : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -142,16 +300,35 @@ class _SpeedHistoryState extends State<SpeedHistory> {
               // 格子够宽时两个数并排；窄的时候各占一行，都写得全
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final down = reading('↓', live ? speed(status.downlink) : '--');
-                  final up = reading('↑', live ? speed(status.uplink) : '--');
-                  if (box.maxWidth >= 230) {
-                    return Row(children: [Flexible(child: down), const SizedBox(width: 14), Flexible(child: up)]);
+                  // 鼠标停在曲线上：两个读数换成那一秒的（原始的数，不是平滑以后的）
+                  final ago = widget.hero ? LiveTraffic.scrub.value : null;
+                  final at = ago != null && ago < _samples.length ? _samples.length - 1 - ago : null;
+                  final down = reading('↓', at != null ? _samples.downAt(at) : (live ? status.downlink : null));
+                  final up = reading('↑', at != null ? _samples.upAt(at) : (live ? status.uplink : null));
+                  if (widget.hero || box.maxWidth >= 260) {
+                    return Row(
+                      mainAxisAlignment: widget.hero ? MainAxisAlignment.end : MainAxisAlignment.start,
+                      children: [Flexible(child: down), const SizedBox(width: 14), Flexible(child: up)],
+                    );
                   }
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [down, up]);
                 },
               ),
             ),
           ),
+          // 主页最上面那一条里不画柱子：那里有整条的曲线。这一行平时空着，鼠标停在曲线上时写「几秒前」
+          if (widget.hero)
+            SizedBox(
+              height: 14,
+              child: Builder(
+                builder: (context) {
+                  final ago = LiveTraffic.scrub.value;
+                  if (ago == null || ago <= 0 || ago >= _samples.length) return const SizedBox.shrink();
+                  return Text(l10n.secondsAgo(ago), textAlign: TextAlign.end, style: small);
+                },
+              ),
+            ),
+          if (!widget.hero) ...[
           const SizedBox(height: 6),
           // 只是画：读屏已经有上面那一句
           ExcludeSemantics(
@@ -164,10 +341,144 @@ class _SpeedHistoryState extends State<SpeedHistory> {
               ),
             ),
           ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// 最近一分钟下行的曲线：一条平滑、从右往左流的线，线下面用 [fill] 填满。
+///
+/// 它不是一张要读数的图：没有刻度，没有图例。它让人一眼看出数据在走、大致的起伏；
+/// 精确的数在上面的两个读数里，鼠标停在线上时读数换成那一秒的。
+class _WavePainter extends CustomPainter {
+  _WavePainter(this.state, Listenable repaint, {required this.fill, required this.line, required this.mark})
+    : super(repaint: repaint);
+
+  final _SpeedHistoryState state;
+  final Color fill;
+  final Color line;
+
+  /// 鼠标停着时那条竖线的颜色。
+  final Color mark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final samples = state._samples;
+    final n = samples.length;
+    // 线留一点余量，不贴着上下边被裁掉
+    final base = size.height - 1.5;
+    const top = 8.0;
+    final head = size.width - SpeedHistory.waveTail;
+    final step = head / (SpeedSamples.capacity - 1);
+    final top0 = Path();
+    Offset? now;
+    final ys = <double>[];
+    if (n < 2) {
+      top0
+        ..moveTo(0, base)
+        ..lineTo(size.width, base);
+      if (n == 1) now = Offset(head, base);
+    } else {
+      final smooth = smoothSpeeds([for (var i = 0; i < n; i++) samples.downAt(i)]);
+      final scale = math.max(state._scale, 1.0);
+      double y(double v) => base - math.min(1.0, v / scale) * (base - top);
+      final t = state._slide.value;
+      final e = Curves.easeInOut.transform(t);
+      // 新来的一秒从右边滑进来：旧的点整体往左走，最右边那个点从上一秒的值走到这一秒的值
+      final pts = <Offset>[
+        for (var i = 0; i < n - 1; i++) Offset(head - (n - 1 - i) * step + (1 - t) * step, y(smooth[i])),
+        Offset(head, y(smooth[n - 2] + (smooth[n - 1] - smooth[n - 2]) * e)),
+      ];
+      for (var i = 0; i < n; i++) {
+        ys.add(y(smooth[i]));
+      }
+      top0.moveTo(0, base);
+      if (pts.first.dx > 0) top0.lineTo(pts.first.dx, pts.first.dy >= base - 0.5 ? base : pts.first.dy);
+      _monotone(top0, pts);
+      top0.lineTo(size.width, pts.last.dy);
+      now = pts.last;
+    }
+    final area = Path.from(top0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(area, Paint()..color = fill);
+    // 线越旧越淡
+    canvas.drawPath(
+      top0,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [line.withValues(alpha: line.a * 0.2), line.withValues(alpha: line.a * 0.8), line],
+          stops: const [0, 0.55, 1],
+        ).createShader(Offset.zero & size)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    if (now != null) {
+      // 此刻：每来一个新数，外面一圈光晕散开一次
+      final t = state._slide.value;
+      if (t < 0.7 && n >= 2) {
+        final a = t / 0.7;
+        canvas.drawCircle(now, 5 + a * 11, Paint()..color = line.withValues(alpha: line.a * 0.22 * (1 - a)));
+      }
+      canvas.drawCircle(now, 6, Paint()..color = fill);
+      canvas.drawCircle(now, 3.6, Paint()..color = line);
+    }
+    // 鼠标停着的那一秒：一条竖线和线上的一个点
+    final ago = LiveTraffic.scrub.value;
+    if (ago != null && ago > 0 && ago < n && ys.isNotEmpty) {
+      final x = (head - ago * step).roundToDouble() + 0.5;
+      final yy = ys[n - 1 - ago];
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), Paint()..color = mark.withValues(alpha: 0.4));
+      canvas.drawCircle(Offset(x, yy), 6, Paint()..color = fill);
+      canvas.drawCircle(Offset(x, yy), 4, Paint()..color = line);
+    }
+  }
+
+  /// 不过冲的平滑曲线（单调三次）：两个点之间不会鼓出比它们更高或更低的包。
+  static void _monotone(Path path, List<Offset> p) {
+    final n = p.length;
+    if (n < 2) return;
+    path.lineTo(p.first.dx, p.first.dy);
+    if (n == 2) {
+      path.lineTo(p[1].dx, p[1].dy);
+      return;
+    }
+    final dx = [for (var i = 0; i < n - 1; i++) p[i + 1].dx - p[i].dx];
+    final s = [for (var i = 0; i < n - 1; i++) dx[i] == 0 ? 0.0 : (p[i + 1].dy - p[i].dy) / dx[i]];
+    final m = List<double>.filled(n, 0);
+    m[0] = s[0];
+    m[n - 1] = s[n - 2];
+    for (var i = 1; i < n - 1; i++) {
+      m[i] = s[i - 1] * s[i] <= 0 ? 0 : (s[i - 1] + s[i]) / 2;
+    }
+    for (var i = 0; i < n - 1; i++) {
+      if (s[i] == 0) {
+        m[i] = 0;
+        m[i + 1] = 0;
+        continue;
+      }
+      final a = m[i] / s[i];
+      final b = m[i + 1] / s[i];
+      final h = a * a + b * b;
+      if (h > 9) {
+        final k = 3 / math.sqrt(h);
+        m[i] = k * a * s[i];
+        m[i + 1] = k * b * s[i];
+      }
+    }
+    for (var i = 0; i < n - 1; i++) {
+      final d = dx[i] / 3;
+      path.cubicTo(p[i].dx + d, p[i].dy + m[i] * d, p[i + 1].dx - d, p[i + 1].dy - m[i + 1] * d, p[i + 1].dx, p[i + 1].dy);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) => old.fill != fill || old.line != line || old.mark != mark;
 }
 
 class _BarsPainter extends CustomPainter {

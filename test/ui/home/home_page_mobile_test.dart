@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
@@ -275,7 +276,7 @@ void main() {
     expect(tester.getRect(find.byKey(const ValueKey('home-subscription'))).left, 14);
   });
 
-  group('鼠标操作的平台上的主页：三层', () {
+  group('鼠标操作的平台上的主页：状态带、一排、节点', () {
     const status = ValueKey('home-status');
     const nodes = ValueKey('home-nodes');
 
@@ -296,29 +297,39 @@ void main() {
 
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-    testWidgets('窗口够宽：最上面是当前节点（这一页的标题就是它，不另写「主页」）；下面一排四格（模式、出口、网速、订阅）；再下面是整宽的节点', (tester) async {
+    testWidgets('窗口够宽：最上面一条是当前节点（左，这一页最大的字）和网速（右，同一条里）；下面一排是出站模式和出口；再下面是整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await open(tester, 900);
         final node = rectOf(tester, 'home-node');
+        final speed = rectOf(tester, 'home-speed');
         final cells = tester.getRect(find.byKey(status));
         final list = tester.getRect(find.byKey(nodes));
-        // 第一层：节点名顶着页面上边，占一整行；页面不再另写标题
         expect(node.top, lessThan(40));
-        expect(node.width, greaterThan(800));
         expect(find.text('主页'), findsNothing);
-        // 节点名上面没有小标题：它自己就是标题，说明写在它下面
         expect(find.byKey(const ValueKey('home-node-facts')), findsOneWidget);
-        expect(rectOf(tester, 'home-node-facts').top, greaterThan(node.top + 20));
-        // 第二层：四格并排，同一种写法（小标题、内容）
+        // 这一条是状态带：不在白面上，底是连接状态的颜色；它的下边是网速的曲线
+        final band = rectOf(tester, 'home-band');
+        expect(band.top, 0);
+        expect(band.width, 900);
+        expect(band.contains(node.center), isTrue);
+        expect(band.contains(speed.center), isTrue);
+        final wave = rectOf(tester, 'home-wave');
+        expect(wave.bottom, band.bottom);
+        expect(wave.width, band.width);
+        final tone = AppTone.of(tester.element(find.byKey(const ValueKey('home-band'))));
+        final fill = tester.widget<DecoratedBox>(find.byKey(const ValueKey('home-band'))).decoration as BoxDecoration;
+        expect((fill.gradient! as LinearGradient).colors, [tone.bar, tone.card]);
+                // 网速和节点名在同一条里，靠右
+        expect(speed.left, greaterThanOrEqualTo(node.right));
+        expect(speed.center.dy, inInclusiveRange(node.top, node.bottom));
+        // 第二层：出站模式在左，出口在右；订阅不在主页另占一格（订阅名写在节点名上面那一行）
         expect(cells.top, greaterThanOrEqualTo(node.bottom));
-        final order = ['home-mode', 'home-strip', 'home-speed', 'home-subscription'].map((k) => rectOf(tester, k)).toList();
-        for (var i = 1; i < order.length; i++) {
-          expect(order[i].left, greaterThanOrEqualTo(order[i - 1].right), reason: '第 $i 格');
-        }
-        for (final r in order) {
-          expect(cells.contains(r.center), isTrue);
-        }
+        expect(cells.height, lessThan(70));
+        expect(rectOf(tester, 'home-strip').left, greaterThan(rectOf(tester, 'home-mode').right));
+        expect(cells.contains(rectOf(tester, 'home-mode').center), isTrue);
+        expect(cells.contains(rectOf(tester, 'home-strip').center), isTrue);
+        expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
         expect(find.byKey(const ValueKey('home-mode-hint')), findsOneWidget);
         // 第三层：节点用满宽度，占掉剩下的高度
         expect(list.top, greaterThanOrEqualTo(cells.bottom));
@@ -345,18 +356,31 @@ void main() {
       }
     });
 
-    testWidgets('默认大小的窗口（内容区约 610 宽）：网速在；订阅那一格让出去，订阅名写在节点名下面那一行', (tester) async {
+    for (final width in [494.0, 520.0, 560.0]) {
+      testWidgets('桌面框架最窄的一段（内容区 $width 宽）：第二排不溢出，出口在出站模式右边', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await open(tester, width);
+          expect(tester.takeException(), isNull);
+          expect(rectOf(tester, 'home-strip').left, greaterThanOrEqualTo(rectOf(tester, 'home-mode').right));
+          expect(rectOf(tester, 'home-strip').right, lessThanOrEqualTo(width));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
+    testWidgets('默认大小的窗口（内容区约 610 宽）：放得下，不溢出；网速、出站模式、出口都在', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await open(tester, 610);
-        final order = ['home-mode', 'home-strip', 'home-speed'].map((k) => rectOf(tester, k)).toList();
-        for (var i = 1; i < order.length; i++) {
-          expect(order[i].left, greaterThanOrEqualTo(order[i - 1].right), reason: '第 $i 格');
+        expect(tester.takeException(), isNull);
+        for (final k in ['home-node', 'home-speed', 'home-mode', 'home-strip']) {
+          expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
         }
-        expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
-        // 出口那一格最宽：要写得下一个完整的 IPv4 地址和刷新键
-        expect(order[1].width, greaterThan(order[2].width + 40));
-        expect(order[1].width, greaterThan(215));
+        // 出口在出站模式右边，都在这一排里
+        expect(rectOf(tester, 'home-strip').left, greaterThan(rectOf(tester, 'home-mode').right));
+        expect(tester.getRect(find.byKey(status)).contains(rectOf(tester, 'home-strip').center), isTrue);
         final cells = tester.getRect(find.byKey(status));
         final list = tester.getRect(find.byKey(nodes));
         expect(list.top, greaterThanOrEqualTo(cells.bottom));

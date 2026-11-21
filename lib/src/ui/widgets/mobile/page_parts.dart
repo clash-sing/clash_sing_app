@@ -396,12 +396,18 @@ class CsSwitch extends StatelessWidget {
         width: 44,
         height: 26,
         // 描边 2 也占内边距：1 + 2 = 3，圆钮才是代码写的大小
-        padding: const EdgeInsets.all(1),
-        // 关闭态：灰色描边加灰色圆钮（对面板不低于 3:1），不靠一层很淡的底色
-        decoration: ShapeDecoration(
-          shape: StadiumBorder(side: BorderSide(color: Color.lerp(tone.mut, tone.sel, t)!, width: 2)),
-          color: Color.lerp(tone.sel.withValues(alpha: 0), tone.sel, t),
-        ),
+        padding: EdgeInsets.all(isDesktopPlatform ? 3 : 1),
+        // 关闭态：灰色描边加灰色圆钮（对面板不低于 3:1），不靠一层很淡的底色。
+        // 鼠标操作的平台和侧栏的连接开关是同一种画法：关着是实心的灰轨道、亮的滑块，没有描边
+        decoration: isDesktopPlatform
+            ? ShapeDecoration(
+                shape: const StadiumBorder(),
+                color: Color.lerp(Color.alphaBlend(tone.mut.withValues(alpha: 0.72), tone.page), tone.sel, t),
+              )
+            : ShapeDecoration(
+                shape: StadiumBorder(side: BorderSide(color: Color.lerp(tone.mut, tone.sel, t)!, width: 2)),
+                color: Color.lerp(tone.sel.withValues(alpha: 0), tone.sel, t),
+              ),
         child: AnimatedAlign(
           duration: Motion.fade,
           curve: Motion.slide,
@@ -412,11 +418,14 @@ class CsSwitch extends StatelessWidget {
             child: Center(
               child: AnimatedContainer(
                 duration: Motion.fade,
-                width: value ? 20 : 14,
-                height: value ? 20 : 14,
+                width: value || isDesktopPlatform ? 20 : 14,
+                height: value || isDesktopPlatform ? 20 : 14,
                 child: Container(
                   key: const ValueKey('cs-switch-thumb'),
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(tone.mut, tone.onSel, t)),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color.lerp(isDesktopPlatform ? tone.page : tone.mut, tone.onSel, t),
+                  ),
                 ),
               ),
             ),

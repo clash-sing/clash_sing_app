@@ -1,5 +1,6 @@
 import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -870,6 +871,19 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       );
     }
 
+    // 鼠标操作的平台的单列是一张表：上面一行列头，下面一条线。多列退回单列时也一样
+    Widget table() {
+      if (!_dense) return list();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 列表左右各 14，每一行里左右各 10：和行里判断写不写类型用同一个宽度
+          LayoutBuilder(builder: (context, box) => _buildColumnHeader(showType: box.maxWidth - 48 >= 420)),
+          Expanded(child: list()),
+        ],
+      );
+    }
+
     // 嵌入时一律单列
     if (SettingsStorage().proxiesViewMode == 0 && !widget.embedded) {
       return LayoutBuilder(
@@ -877,7 +891,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 手机上两列；宽窗口（桌面）按宽度多排几列
           final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
-          if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return list();
+          if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return table();
           return GridView.builder(
             key: PageStorageKey('proxies-${group.tag}'),
             padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
@@ -905,7 +919,39 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         },
       );
     }
-    return list();
+    return table();
+  }
+
+  /// 单列列表的列头：名称、类型、延迟，和下面每一行的三列对齐。
+  Widget _buildColumnHeader({required bool showType}) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final style = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
+    return ExcludeSemantics(
+      // 每一行的读屏名称已经是「名字，延迟」：列头只给看的人
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l10n.colName, style: style)),
+                  if (showType) ...[const SizedBox(width: 12), SizedBox(width: 96, child: Text(l10n.colType, style: style))],
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: LatencySignal.width + ProxyTile.signalGap + ProxyTile.latencyWidth,
+                    child: Text(l10n.colLatency, textAlign: TextAlign.end, style: style),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 1, child: ColoredBox(color: DesktopLook.line(tone))),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 每个代理组里重名的主行（「|」前面的部分）。按节点列表对象缓存：一组几千个节点时，

@@ -123,8 +123,9 @@ class DesktopSidebar extends StatelessWidget {
                 // 整条能拖动窗口
                 const DragToMoveArea(child: SizedBox(height: 30, width: double.infinity))
               else
-              // 品牌一行：和页面标题同一条基线
-              SizedBox(
+              // 品牌一行：和页面标题同一条基线。没有系统标题栏的平台（Windows）上这一行能拖动窗口
+              _Draggable(
+                child: SizedBox(
                 height: 44,
                 child: Row(
                   children: [
@@ -148,6 +149,7 @@ class DesktopSidebar extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
               ),
               const SizedBox(height: 10),
               // 窗口很矮时导航项自己滚，底部那一条不动
@@ -257,4 +259,15 @@ class DesktopSidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Windows 上没有系统标题栏：包住的这一块能拖动窗口。别的平台原样返回。
+class _Draggable extends StatelessWidget {
+  const _Draggable({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? DragToMoveArea(child: child) : child;
 }
