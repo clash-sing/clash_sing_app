@@ -16,13 +16,18 @@ import 'app_tone.dart';
 // Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
 // Android/iOS 系统自带 emoji 回退，无需处理。
 // 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个系统字体，见 DesktopLook.fontFallback。
-final List<String> _emojiFallback = io.Platform.isWindows
-    ? DesktopLook.fontFallback(TargetPlatform.windows)
+final TargetPlatform? _desktopHost = io.Platform.isWindows
+    ? TargetPlatform.windows
     : io.Platform.isMacOS
-    ? DesktopLook.fontFallback(TargetPlatform.macOS)
+    ? TargetPlatform.macOS
     : io.Platform.isLinux
-    ? DesktopLook.fontFallback(TargetPlatform.linux)
-    : const <String>[];
+    ? TargetPlatform.linux
+    : null;
+final List<String> _emojiFallback = _desktopHost == null ? const <String>[] : DesktopLook.fontFallback(_desktopHost);
+// 繁体界面的那一份：汉字换成繁体的系统字体
+final List<String> _emojiFallbackHant = _desktopHost == null
+    ? const <String>[]
+    : DesktopLook.traditionalFontFallback(_desktopHost);
 
 /// 大数、延迟这类「一眼要读到的数」的样式：特粗、等宽数字。
 abstract final class AppType {
@@ -120,7 +125,7 @@ ColorScheme _scheme(Brightness brightness, AppTone t) => ColorScheme(
   surfaceTint: const Color(0x00000000),
 );
 
-TextTheme _textTheme(ColorScheme scheme) {
+TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
   final base = ThemeData(brightness: scheme.brightness).textTheme;
   TextStyle? bold(TextStyle? style) =>
       style?.copyWith(fontWeight: FontWeight.w700);
@@ -137,15 +142,16 @@ TextTheme _textTheme(ColorScheme scheme) {
       .apply(
         // 拉丁字符和数字用 Roboto Flex（只打包了这部分），中文落到系统字体
         fontFamily: 'RobotoFlex',
-        fontFamilyFallback: _emojiFallback,
+        fontFamilyFallback: traditional ? _emojiFallbackHant : _emojiFallback,
         bodyColor: scheme.onSurface,
         displayColor: scheme.onSurface,
       );
 }
 
-ThemeData _buildTheme(Brightness brightness, AppTone tone) {
+ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = false}) {
   final scheme = _scheme(brightness, tone);
-  final textTheme = _textTheme(scheme);
+  final textTheme = _textTheme(scheme, traditional: traditional);
+  final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
   const stadium = StadiumBorder();
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
   OutlineInputBorder inputBorder(Color color, double width) => OutlineInputBorder(
@@ -189,10 +195,26 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
     ),
     dividerTheme: DividerThemeData(color: tone.track, thickness: 1, space: 1),
     listTileTheme: ListTileThemeData(
+      // 鼠标操作的平台：行用箭头光标，和别的行、按钮一样（手形只给文字链接）。触控的平台不改
+      mouseCursor: WidgetStateProperty.resolveWith((_) => isDesktopPlatform ? SystemMouseCursors.basic : null),
       iconColor: tone.ink,
-      // 和拼块里的字一致：标题 14 粗体，说明 11 灰字
-      titleTextStyle: TextStyle(fontFamily: 'RobotoFlex', fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: tone.ink),
-      subtitleTextStyle: TextStyle(fontFamily: 'RobotoFlex', fontSize: 11, height: 1.35, color: tone.mut),
+      // 和拼块里的字一致：标题 14 粗体，说明 11 灰字。
+      // 这两个样式不和 textTheme 合并，回退表要自己带上，汉字才和别处落到同一个系统字体
+      titleTextStyle: TextStyle(
+        fontFamily: 'RobotoFlex',
+        fontFamilyFallback: fallback,
+        fontSize: 14,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: tone.ink,
+      ),
+      subtitleTextStyle: TextStyle(
+        fontFamily: 'RobotoFlex',
+        fontFamilyFallback: fallback,
+        fontSize: 11,
+        height: 1.35,
+        color: tone.mut,
+      ),
       contentPadding: const EdgeInsets.only(left: 18, right: 12),
       minVerticalPadding: 10,
       minTileHeight: 52,
@@ -357,13 +379,14 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
 }
 
 /// 一套完整的主题。[connected] 决定用未连接还是已连接的那一组色调。
-/// 四份主题各建一次：同一份主题每次拿到的是同一个对象，
+/// 明暗、是否连接、是否繁体的每种组合用到时建一次并缓存：同一份主题每次拿到的是同一个对象，
 /// 根部的 AnimatedTheme 才不会在无关的重建里空跑一遍渐变。
-final Map<(Brightness, bool), ThemeData> _themes = {};
+final Map<(Brightness, bool, bool), ThemeData> _themes = {};
 
-ThemeData appTheme(Brightness brightness, {required bool connected}) => _themes.putIfAbsent(
-  (brightness, connected),
-  () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected)),
+/// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字落到哪个系统字体）。
+ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
+  (brightness, connected, traditional),
+  () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected), traditional: traditional),
 );
 
 final ThemeData lightTheme = appTheme(Brightness.light, connected: false);
