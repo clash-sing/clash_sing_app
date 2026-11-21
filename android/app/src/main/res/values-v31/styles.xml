@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 及以上（系统是浅色时）：启动画面由系统画，默认用启动图标。自适应图标的前景是
+         靠左靠下摆的特写，系统按图标的遮罩（常见是圆形）裁它，再放到同色的底上，遮罩的边界
+         看不见，猫像是被切掉一块。这里改用主题图标的单色层（完整、居中的全身的猫），和旧系统的启动页
+         （launch_background.xml）一致 -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/colorBackground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_monochrome</item>
+    </style>
+</resources>
