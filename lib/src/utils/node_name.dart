@@ -9,10 +9,49 @@ class NodeName {
   final String? secondary;
 }
 
+/// 显示时不画的旗：每一项是拼成这面旗的两个区域指示符（按字母写）。
+const _hiddenFlags = {'TW'};
+
+/// 节点名在界面上显示时的样子：去掉不画的旗（连同它后面的空白）。只用在显示上，不改节点名本身。
+///
+/// 旗是两个「区域指示符」拼成的。连着的指示符按两个一对来认，不会把前一面旗的后半个和
+/// 后一面旗的前半个错拼成一面。
+String displayNodeName(String name) {
+  const first = 0x1F1E6; // 区域指示符 A
+  const last = 0x1F1FF; // 区域指示符 Z
+  bool indicator(int r) => r >= first && r <= last;
+  final runes = name.runes.toList();
+  if (!runes.any(indicator)) return name;
+  final out = <int>[];
+  var changed = false;
+  for (var i = 0; i < runes.length; i++) {
+    final r = runes[i];
+    if (indicator(r) && i + 1 < runes.length && indicator(runes[i + 1])) {
+      final code = String.fromCharCodes([0x41 + r - first, 0x41 + runes[i + 1] - first]);
+      i++;
+      if (_hiddenFlags.contains(code)) {
+        changed = true;
+        // 旗后面的空白一起去掉
+        while (i + 1 < runes.length && String.fromCharCode(runes[i + 1]).trim().isEmpty) {
+          i++;
+        }
+        continue;
+      }
+      out
+        ..add(r)
+        ..add(runes[i]);
+      continue;
+    }
+    out.add(r);
+  }
+  return changed ? String.fromCharCodes(out).trim() : name;
+}
+
 /// 把机场常见的「地区 编号 | 说明 | 说明」拆成主行和副行。
 ///
 /// 只认「|」这一种分隔符。拆分只用在显示上，不改节点名本身。
-NodeName splitNodeName(String name) {
+NodeName splitNodeName(String raw) {
+  final name = displayNodeName(raw);
   final parts = name.split('|').map((e) => e.trim()).toList();
   if (parts.length < 2 || parts.first.isEmpty) return NodeName(name.trim());
   final rest = parts.skip(1).where((e) => e.isNotEmpty).toList();

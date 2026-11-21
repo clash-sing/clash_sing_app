@@ -22,6 +22,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -206,6 +207,54 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('subscription_more')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile_web_page_url')), findsNothing);
+  });
+
+  testWidgets('鼠标操作的平台：「…」在旁边弹出菜单，不从底部升起面板；菜单里有更新、编辑、删除', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final profiles = await bootstrapDb(tester);
+      final id = profiles.getProfiles().single.id;
+      await pumpItem(tester, id);
+      await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('subscription_more')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      final l10n = S.of(tester.element(find.text('订阅A').first));
+      for (final label in [l10n.syncSubscription, l10n.editSubscription, l10n.deleteSubscription]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台：一个订阅是一行——名字在左，用量在中间，更新、编辑、更多三颗小键在行尾', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(760, 600);
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final profiles = await bootstrapDb(tester);
+      final id = profiles.getProfiles().single.id;
+      await pumpItem(tester, id);
+      await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      final name = tester.getRect(find.text('订阅A'));
+      final keys = ['subscription_sync', 'subscription_edit', 'subscription_more'].map((k) => tester.getRect(find.byKey(ValueKey(k)))).toList();
+      for (var i = 1; i < keys.length; i++) {
+        expect(keys[i].left, greaterThanOrEqualTo(keys[i - 1].right - 1));
+        expect((keys[i].center.dy - keys[0].center.dy).abs(), lessThan(1));
+      }
+      expect(keys.first.left, greaterThan(name.right));
+      final readout = tester.getRect(find.byType(SubscriptionReadout));
+      expect(readout.left, greaterThan(name.right));
+      expect(readout.right, lessThanOrEqualTo(keys.first.left));
+      // 一行：整条不高
+      expect(tester.getSize(find.byType(SubscriptionItem)).height, lessThan(72));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('订阅条目用和首页同一套两格读数', (tester) async {

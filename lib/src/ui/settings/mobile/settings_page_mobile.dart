@@ -2,6 +2,7 @@
 // 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
 import 'dart:io' as io show Platform;
 
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/ui/global_settings/mobile/global_settings_page_mobile.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -485,7 +486,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
         // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
-        hoverColor: isDesktopPlatform ? tone.card : AppTone.of(context).ink.withValues(alpha: 0.05),
+        hoverColor: isDesktopPlatform ? DesktopLook.fill(tone) : AppTone.of(context).ink.withValues(alpha: 0.05),
         focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
         // 鼠标操作的平台：行矮一些
         listTileTheme: isDesktopPlatform

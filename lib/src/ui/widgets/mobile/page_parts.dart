@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -451,6 +454,50 @@ void closeOwnRoute(BuildContext context) {
   navigator.pop();
 }
 
+/// 一块放选项的面板（节点页的排序和视图、日志的级别）。
+///
+/// 触控的平台：从底部升起（手指够得着）。鼠标操作的平台：窗口中间的一块小面板，
+/// 没有东西从底部滑上来；点外面或按 Esc 关掉。
+Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder builder}) async {
+  if (!isDesktopPlatform) {
+    return showModalBottomSheet<T>(
+      context: context,
+      // 从整屏弹出，不被悬浮底部栏盖住
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: builder,
+    );
+  }
+  DesktopDialogRoute.open.value++;
+  try {
+    return await showDialog<T>(
+      context: context,
+      useRootNavigator: true,
+      barrierColor: DesktopDialogRoute.scrim,
+      builder: (dialogContext) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Material(
+              key: const ValueKey('panel-dialog'),
+              color: DesktopLook.sheet(AppTone.of(dialogContext), Theme.of(dialogContext).brightness),
+              elevation: 12,
+              shadowColor: const Color(0x66051A48),
+              borderRadius: const BorderRadius.all(Radius.circular(18)),
+              clipBehavior: Clip.antiAlias,
+              // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
+              child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
+            ),
+          ),
+        ),
+      ),
+    );
+  } finally {
+    if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
+  }
+}
+
 /// 需要再确认一次的操作（删除等）：从底部升起一个面板，两块并排——「取消」和确认。
 /// 确认的那一块是红色（[destructive]）或深蓝。点了确认返回 true。
 Future<bool> showConfirmSheet(
@@ -461,6 +508,82 @@ Future<bool> showConfirmSheet(
   String? cancelLabel,
   bool destructive = false,
 }) async {
+  // 鼠标操作的平台：屏幕中间的一块小对话框，两颗正常大小的按钮在右下角。没有东西从底部升起
+  if (isDesktopPlatform) {
+    DesktopDialogRoute.open.value++;
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        useRootNavigator: true,
+        barrierColor: DesktopDialogRoute.scrim,
+        builder: (dialogContext) {
+          final tone = AppTone.of(dialogContext);
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Material(
+                key: const ValueKey('confirm-panel'),
+                color: DesktopLook.sheet(tone, Theme.of(dialogContext).brightness),
+                elevation: 12,
+                shadowColor: const Color(0x66051A48),
+                borderRadius: const BorderRadius.all(Radius.circular(18)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink)),
+                      ),
+                      if (message != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                        ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Capsule(
+                            key: const ValueKey('confirm-cancel'),
+                            size: CapsuleSize.header,
+                            grow: false,
+                            color: tone.card,
+                            // 危险的确认：回车落在取消上，不会一按就删
+                            autofocus: destructive,
+                            onTap: () => Navigator.pop(dialogContext, false),
+                            child: Text(cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+                          ),
+                          const SizedBox(width: 8),
+                          Capsule(
+                            key: const ValueKey('confirm-ok'),
+                            size: CapsuleSize.header,
+                            grow: false,
+                            autofocus: !destructive,
+                            color: destructive ? tone.bad : tone.sel,
+                            onTap: () => Navigator.pop(dialogContext, true),
+                            child: DefaultTextStyle.merge(
+                              style: TextStyle(color: destructive ? tone.page : tone.onSel),
+                              child: Text(confirmLabel),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      return ok ?? false;
+    } finally {
+      if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
+    }
+  }
   final ok = await showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,

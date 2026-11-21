@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -196,7 +197,11 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   key: ValueKey('slide-grid-card-$i'),
                   rect: rectOf(i),
                   child: DecoratedBox(
-                    decoration: BoxDecoration(color: tone.card, borderRadius: radiusOf(i)),
+                    decoration: BoxDecoration(
+                      // 平的一组里这是鼠标停着的底：用内容面上分得开的那一种
+                      color: _flat ? DesktopLook.fill(tone) : tone.card,
+                      borderRadius: radiusOf(i),
+                    ),
                   ),
                 ),
               // 深蓝是画出来的，跟着动画重画，不重建也不重新排版。这一组在 LayoutBuilder 里面：

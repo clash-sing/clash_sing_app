@@ -50,7 +50,11 @@ class Capsule extends StatelessWidget {
     this.grow = true,
     this.semanticLabel,
     this.tapHint,
+    this.autofocus = false,
   });
+
+  /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
+  final bool autofocus;
 
   final CapsuleSize size;
 
@@ -90,6 +94,7 @@ class Capsule extends StatelessWidget {
       minTouch: pointerExtent(48),
       semanticLabel: semanticLabel,
       tapHint: tapHint,
+      autofocus: autofocus,
       onTap: onTap,
       child: Container(
         key: bodyKey,

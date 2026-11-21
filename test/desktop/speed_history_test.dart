@@ -3,6 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 主页网速图背后的数据：最近一段时间每秒的上下行速度。
 void main() {
+  test('两个网速用同一个单位写（取大的那个的单位）', () {
+    expect(pairSpeeds(down: 2621440, up: 225075), ('2.5', '0.2', 'MB'));
+    expect(pairSpeeds(down: 512, up: 204800), ('0.5', '200.0', 'KB'));
+    expect(pairSpeeds(down: 0, up: 0), ('0', '0', 'B'));
+    expect(pairSpeeds(down: 3 * 1024 * 1024 * 1024, up: 1024), ('3.0', '0.0', 'GB'));
+    // 到 1000 就进下一个单位：不出现四位整数（「1023.9 KB」写不下，「1024.0 KB」是错的）
+    expect(pairSpeeds(down: 1023 * 1024, up: 0), ('1.0', '0.0', 'MB'));
+    expect(pairSpeeds(down: 1048570, up: 0), ('1.0', '0.0', 'MB'));
+    expect(pairSpeeds(down: 999, up: 0), ('999', '0', 'B'));
+  });
+
   speedCurveTests();
 
   test('只留最近 60 个；新的在最后', () {

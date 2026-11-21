@@ -231,14 +231,12 @@ class _LogPageMobileState extends State<LogPageMobile> {
     );
   }
 
-  /// 选要看哪些级别的日志：底部面板，每个级别一块，选中是深蓝；可以连着点几个。
+  /// 选要看哪些级别的日志：一块面板（见 showPanelSheet），每个级别一块，选中是深蓝；可以连着点几个。
   void _showLevelFilter(BuildContext context) {
     // 在页面上下文捕获 Cubit：面板位于 overlay，无法读取页面级 BlocProvider
     final logCubit = context.read<LogCubit>();
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
+    showPanelSheet<void>(
+      context,
       builder: (sheetContext) {
         final tone = AppTone.of(sheetContext);
         return SafeArea(
@@ -275,7 +273,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
                                   selected: state.levelFilters[level] ?? false,
                                   builder: (context, on) => Tile(
                                   radius: radius,
-                                  color: on ? tone.sel : tone.card,
+                                  // 鼠标操作的平台：可以多选的清单，选中的打勾，不把整行涂成深蓝
+                                  color: on && !isDesktopPlatform ? tone.sel : tone.card,
                                   selected: on,
                                   minHeight: 48,
                                   // 切换后不关闭面板，过滤立即生效；点面板外面关闭
@@ -287,12 +286,12 @@ class _LogPageMobileState extends State<LogPageMobile> {
                                           logLevelLabel(S.of(context), level),
                                           style: TextStyle(
                                             fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: on ? tone.onSel : tone.ink,
+                                            fontWeight: isDesktopPlatform ? (on ? FontWeight.w700 : FontWeight.w500) : FontWeight.w700,
+                                            color: on && !isDesktopPlatform ? tone.onSel : tone.ink,
                                           ),
                                         ),
                                       ),
-                                      if (on) Icon(CsIcons.check, size: 20, color: tone.onSel),
+                                      if (on) Icon(CsIcons.check, size: 20, color: isDesktopPlatform ? tone.sel : tone.onSel),
                                     ],
                                   ),
                                   ),

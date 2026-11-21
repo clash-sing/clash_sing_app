@@ -1,6 +1,5 @@
 import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
-import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -424,7 +423,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }
   }
 
-  /// 排序和视图：一个底部面板。点了立即生效，面板不关，点外面关闭。
+  /// 排序和视图：一块面板（手机上从底部升起，鼠标操作的平台上在窗口中间）。点了立即生效，
+  /// 面板不关，点外面关闭。
   Future<void> _showViewOptions(BuildContext context) async {
     // 这一页现在多宽。面板开着的时候窗口可能被拉宽拉窄：每次重建面板时现量
     double pageWidthNow() {
@@ -432,10 +432,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       return box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
+    await showPanelSheet<void>(
+      context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheet) {
           final modes = ProxiesSortMode.values;
@@ -597,13 +595,77 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
       child: Row(
         children: [
+          // 这一组是什么：默认代理组，叫什么，手动选还是自动选，有多少项
           Expanded(
-            child: Text(
-              l10n.proxyGroupNamed(shown.tag, shown.items?.length ?? 0),
+            child: KeyedSubtree(
               key: const ValueKey('proxies-embedded-group'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
+              // 这一段有多宽就排多少：极窄时先不写「默认代理组」和项数，再窄连标记也让出去，只留组名
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final roomy = box.maxWidth >= 230 * scale;
+                  final pill = box.maxWidth >= 110 * scale;
+                  return Row(
+                children: [
+                  // 窄窗口、长组名、大字号时每一段都能截断，不把这一行撑破；先让出去的是组名
+                  if (roomy) ...[
+                  Flexible(
+                    child: Text(
+                      l10n.defaultGroupLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    flex: 3,
+                    child: Text(
+                      shown.tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.ink),
+                    ),
+                  ),
+                  if (pill) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
+                      // 自动选择是深色的标记：它决定了下面的行能不能点
+                      color: shown.selectable ? tone.card : tone.sel,
+                    ),
+                    child: Text(
+                      shown.selectable ? l10n.groupManual : l10n.groupAuto,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: AppType.s10,
+                        fontWeight: FontWeight.w700,
+                        color: shown.selectable ? tone.sel : tone.onSel,
+                      ),
+                    ),
+                  ),
+                  ],
+                  if (roomy) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      l10n.itemsCount(shown.items?.length ?? 0),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
+                    ),
+                  ),
+                  ],
+                ],
+              );
+                },
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -871,7 +933,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       );
     }
 
-    // 鼠标操作的平台的单列是一张表：上面一行列头，下面一条线。多列退回单列时也一样
+    // 鼠标操作的平台的单列是一张表：上面一行列头（列头下面不画线）。多列退回单列时也一样
     Widget table() {
       if (!_dense) return list();
       return Column(
@@ -938,16 +1000,16 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               child: Row(
                 children: [
                   Expanded(child: Text(l10n.colName, style: style)),
-                  if (showType) ...[const SizedBox(width: 12), SizedBox(width: 96, child: Text(l10n.colType, style: style))],
+                  if (showType) ...[const SizedBox(width: 12), SizedBox(width: scaledExtent(context, ProxyTile.typeWidth), child: Text(l10n.colType, style: style))],
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: LatencySignal.width + ProxyTile.signalGap + ProxyTile.latencyWidth,
+                    width: LatencySignal.width + ProxyTile.signalGap + scaledExtent(context, ProxyTile.latencyWidth),
                     child: Text(l10n.colLatency, textAlign: TextAlign.end, style: style),
                   ),
+                  const SizedBox(width: ProxyTile.openWidth),
                 ],
               ),
             ),
-            SizedBox(height: 1, child: ColoredBox(color: DesktopLook.line(tone))),
           ],
         ),
       ),
@@ -972,6 +1034,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }();
   }
 
+  /// 这个组选中的是另一个组时，最后落到的节点名；选中的本来就是节点时没有。
+  String? _landing(ProxiesState state, ClientGroup group) {
+    final (chain, item) = _resolveSelectedItem(state, group.selected, {});
+    // 链的末端仍是一个组（里层的组没有选中项，或者配置里有环）：没有落到节点
+    final landed = item != null && item.type != OutboundType.selector && item.type != OutboundType.urltest;
+    return chain.length >= 2 && landed ? chain.last : null;
+  }
+
   Widget _buildItem(
     ClientGroup group,
     ClientGroupItem item,
@@ -994,6 +1064,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
+        final isGroup = item.type == OutboundType.selector || item.type == OutboundType.urltest;
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有
         return ContextMenuRegion(
           items: [
@@ -1007,12 +1078,35 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         tested: shown.time != 0 ||
             latencyVerdicts.timedOut(group.tag, urlTestTime: shown.time),
         selected: selected,
-        via: chosen && chain.length >= 2 ? chain.last : null,
+        // 嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
+        via: chosen && chain.length >= 2 && !widget.embedded ? chain.last : null,
+        // 嵌在主页里的：选中的是一个组时，给它落到的那个节点一个标记（列表里高亮的是组，
+        // 状态带写的是节点，两者靠这个标记对上）
+        inUse: widget.embedded && _dense && group.selected != item.tag && _landing(state, group) == item.tag,
         compact: compact,
         dense: _dense,
-        type: item.type,
+        // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
+        type: !(_dense && isGroup)
+            ? item.type
+            : item.type == OutboundType.urltest
+            ? S.of(context).groupAuto
+            : S.of(context).groupManual,
+        isGroup: _dense && isGroup,
+        reserveOpen: _dense && !compact,
+        openLabel: S.of(context).viewGroupNodes(item.tag),
+        // 行尾的「›」：去节点页看这个组里面（点行本身是让这一组走它）
+        onOpen: !(_dense && isGroup)
+            ? null
+            : () {
+                proxiesFocusGroup.value = item.tag;
+                // 嵌在主页里的：先记下要打开哪个组，再去节点页（那一页会接这个请求）
+                if (widget.embedded) GoRouter.maybeOf(context)?.go(AppRouter.proxies);
+              },
         showSuffix: compact && _sharedPrimaries(group).contains(splitNodeName(item.tag).primary),
         radius: radius,
+        // 鼠标操作的平台上，自动选节点的组里的行标成「不能选」（鼠标移上去不变色）。仍能聚焦、
+        // 能点：点了让列表上面那句「不能手动选」晃一下（见 _pick）
+        inert: _dense && !group.selectable,
         onTap: () => _pick(group, item),
       ),
         );

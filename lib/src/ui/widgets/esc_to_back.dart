@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +31,11 @@ class EscToBack extends StatelessWidget {
           return true;
         });
         final current = top;
-        if (current is ModalRoute && current is PopupRoute && !current.barrierDismissible) {
+        // 对话框形式的二级页面例外：它不让点外面关（里面可能填了东西），但 Esc 是「返回」，照常处理
+        if (current is ModalRoute &&
+            current is PopupRoute &&
+            !current.barrierDismissible &&
+            current is! DesktopDialogRoute) {
           return KeyEventResult.ignored;
         }
         navigator.maybePop();

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
@@ -60,7 +61,16 @@ class Pressable extends StatefulWidget {
     this.minTouch,
     this.tapHint,
     this.focusRadius = const BorderRadius.all(Radius.circular(Tiles.inner)),
+    this.focusColor,
+    this.autofocus = false,
   });
+
+  /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
+  final bool autofocus;
+
+  /// 键盘聚焦时描边的颜色。不给时：选中的用选中底上的文字色（选中是实心深蓝），其余用深蓝。
+  /// 选中但底不是深蓝的块（鼠标操作的平台上的行）要自己给。
+  final Color? focusColor;
 
   /// 点了会怎样，只读给读屏（「点按两次即可……」）。名称说的是内容时，用它说动作。
   final String? tapHint;
@@ -115,6 +125,7 @@ class _PressableState extends State<Pressable> {
       // 键盘和鼠标也要能用：Tab 能聚焦（有描边），回车或空格触发，鼠标悬停略微变淡
       child: FocusableActionDetector(
         enabled: enabled,
+        autofocus: widget.autofocus,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
@@ -149,7 +160,9 @@ class _PressableState extends State<Pressable> {
                 // 已选中的块本身就是深蓝：焦点框换成它上面的文字色，才看得见
                 border: _focused
                     ? Border.all(
-                        color: widget.selected == true ? AppTone.of(context).onSel : AppTone.of(context).sel,
+                        color:
+                            widget.focusColor ??
+                            (widget.selected == true ? AppTone.of(context).onSel : AppTone.of(context).sel),
                         width: 2,
                       )
                     : null,
@@ -297,12 +310,14 @@ class Tile extends StatelessWidget {
     final card = AppTone.of(context).card;
     final flat = !solid && (color == null || color == card);
     final clear = card.withValues(alpha: 0);
+    // 画出来的底：面板色换成内容面上分得开的那一种（深色下面板色和内容面几乎同色）
+    final paint = color == null || color == card ? DesktopLook.fill(AppTone.of(context)) : color!;
     final tappable = onTap != null || onLongPress != null;
-    if (!tappable) return _build(context, fill: flat ? clear : (color ?? card));
+    if (!tappable) return _build(context, fill: flat ? clear : paint);
     // 能点的块不管现在是哪种颜色，外面都包同一层：颜色在「选中」和「没选中」之间换时
     // 部件树的形状不变，键盘焦点留在这一块上
     return HoverBuilder(
-      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? card : clear) : (color ?? card)),
+      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? paint : clear) : paint),
     );
   }
 
@@ -346,6 +361,8 @@ class Tile extends StatelessWidget {
       selected: selected,
       expanded: expanded,
       focusRadius: radius,
+      // 焦点框按这一块实际的底色选：深蓝底上用浅的，别的底上用深蓝
+      focusColor: fill == AppTone.of(context).sel ? AppTone.of(context).onSel : AppTone.of(context).sel,
       child: body,
     );
   }
