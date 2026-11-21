@@ -55,4 +55,52 @@ void main() {
     expect(find.text('node-a'), findsNothing);
     expect(find.text('node-b'), findsOneWidget);
   });
+
+  testWidgets('长的换成短的：退场的那一份不被新的宽度压窄（淡出的这一小段里不重新折行）', (tester) async {
+    Widget host2(Object id, String text) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [ContentSwap(id: id, child: Text(text))],
+          ),
+        ),
+      ),
+    );
+    const long = 'a-rather-long-node-name-for-the-band';
+    await tester.pumpWidget(host2('a', long));
+    final before = tester.getSize(find.text(long));
+    await tester.pumpWidget(host2('b', 'b'));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getSize(find.text(long)), before);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('原来折成两行的长名字换成短的：退场的那一份仍是两行那么宽，不伸出这一块', (tester) async {
+    Widget host3(Object id, String text) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [ContentSwap(id: id, child: Text(text, maxLines: 2))],
+            ),
+          ),
+        ),
+      ),
+    );
+    const long = 'a rather long node name that needs two lines in the band';
+    await tester.pumpWidget(host3('a', long));
+    final before = tester.getRect(find.text(long));
+    expect(before.width, lessThanOrEqualTo(200));
+    await tester.pumpWidget(host3('b', 'b'));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getRect(find.text(long)), before);
+    await tester.pumpAndSettle();
+  });
 }

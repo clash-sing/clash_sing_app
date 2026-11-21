@@ -653,6 +653,29 @@ class SZh extends S {
   String get noSubscriptionsYet => '还没有订阅';
 
   @override
+  String get firstRunHint => '添加一个订阅以后就能连接。订阅链接由你的服务商提供。';
+
+  @override
+  String shortcutHint(String keys) {
+    return '快捷键 $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => '订阅已添加，现在可以连接了';
+
+  @override
+  String get nodesNeedSubscription => '这里会列出订阅里的节点';
+
+  @override
+  String get nodesNeedSubscriptionTip => '添加订阅以后，在这里挑节点、测延迟。';
+
+  @override
+  String get nodesNotConnectedNote => '还没有连接。连接后才能换节点和测延迟。';
+
+  @override
+  String get nodesSection => '节点';
+
+  @override
   String get addOneToConnect => '添加一个订阅，才能连接';
 
   @override
@@ -972,6 +995,12 @@ class SZh extends S {
 
   @override
   String get startProxyFirst => '请先启动代理服务';
+
+  @override
+  String get connectFirst => '连接后才能用';
+
+  @override
+  String get exitIpShort => '出口 IP';
 
   @override
   String detectedServiceStatus(String status) {
@@ -1907,6 +1936,29 @@ class SZhHant extends SZh {
   String get noSubscriptionsYet => '還沒有訂閱';
 
   @override
+  String get firstRunHint => '新增一個訂閱以後就能連線。訂閱連結由你的服務商提供。';
+
+  @override
+  String shortcutHint(String keys) {
+    return '快速鍵 $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => '訂閱已新增，現在可以連線了';
+
+  @override
+  String get nodesNeedSubscription => '這裡會列出訂閱裡的節點';
+
+  @override
+  String get nodesNeedSubscriptionTip => '新增訂閱以後，在這裡挑節點、測延遲。';
+
+  @override
+  String get nodesNotConnectedNote => '還沒有連線。連線後才能換節點和測延遲。';
+
+  @override
+  String get nodesSection => '節點';
+
+  @override
   String get addOneToConnect => '新增一個訂閱，才能連線';
 
   @override
@@ -2226,6 +2278,12 @@ class SZhHant extends SZh {
 
   @override
   String get startProxyFirst => '請先啟動代理服務';
+
+  @override
+  String get connectFirst => '連線後才能使用';
+
+  @override
+  String get exitIpShort => '出口 IP';
 
   @override
   String detectedServiceStatus(String status) {

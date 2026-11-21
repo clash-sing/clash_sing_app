@@ -324,6 +324,8 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
+    // 鼠标操作的平台：鼠标停一会儿才出提示，扫过一排图标键时不逐个弹出来
+    tooltipTheme: isDesktopPlatform ? const TooltipThemeData(waitDuration: Duration(milliseconds: 500)) : null,
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
       color: tone.page,

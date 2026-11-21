@@ -95,6 +95,14 @@ class Capsule extends StatelessWidget {
       semanticLabel: semanticLabel,
       tapHint: tapHint,
       autofocus: autofocus,
+      // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
+      focusColor: !isDesktopPlatform
+          ? null
+          : fill == AppTone.of(context).sel
+          ? AppTone.of(context).onSel
+          : fill == AppTone.of(context).bad
+          ? AppTone.of(context).page
+          : null,
       onTap: onTap,
       child: Container(
         key: bodyKey,

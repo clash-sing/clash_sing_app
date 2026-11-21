@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
@@ -415,7 +417,8 @@ class _HomePageMobileState extends State<HomePageMobile>
       child: isDesktopPlatform && DesktopShellScope.has(context)
           // 连上、断开时换版式：旧的淡出，新的淡入
           ? MorphSwitch(
-              stateKey: connected && profileId > 0,
+              // 和 _buildDesktop 里选版式的条件一致：连着就是已连接的版式
+              stateKey: connected,
               child: _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub),
             )
           : Scaffold(
@@ -530,8 +533,11 @@ class _HomePageMobileState extends State<HomePageMobile>
     Widget line() => SizedBox(height: 1, child: ColoredBox(color: tone.track));
     // 连接失败：没连接的版式里状态是红的
     final failed = !connected && context.select<VpnBloc, bool>((b) => b.state.failure != null);
+    // 还没有订阅：和没连接是同一个版式，主动作是添加订阅。连着的时候订阅没了（被删掉）不走这里：
+    // 那时要看得见「已连接」和「断开」
+    if (profileId <= 0 && !connected) return _buildDesktopEmpty();
     // 没连接是另一种版式，不是已连接的灰色版
-    if (!connected && profileId > 0) return _buildDesktopIdle(profileId: profileId, phase: phase, failed: failed);
+    if (!connected) return _buildDesktopIdle(profileId: profileId, phase: phase, failed: failed);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
     final modeHint = switch (mode?.toLowerCase()) {
       'rule' => l10n.modeRuleHint,
@@ -540,7 +546,8 @@ class _HomePageMobileState extends State<HomePageMobile>
       _ => null,
     };
     // 在这里建好（它要订阅状态）：不能放进下面按宽度排版的回调里
-    final nodeHero = profileId > 0 ? _deskNode(profileId) : const SizedBox.shrink();
+    // 连着的时候订阅没了（profileId 是 0）也照画：状态词和内核报的节点都还在，只是没有订阅那一行
+    final nodeHero = _deskNode(profileId);
     // 主页只管正在用的那一个代理组（和手机主页一样）；别的组在节点页
     final homeGroup = context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
     return Scaffold(
@@ -552,15 +559,6 @@ class _HomePageMobileState extends State<HomePageMobile>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 第一层：左边是连接状态（这一页最大的字）、走的哪个节点、订阅还剩多少；右边是断开和此刻的网速
-              if (profileId <= 0)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(14, 16, 14, 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(width: 300, child: NoSubscriptionTile()),
-                  ),
-                )
-              else
                 // 状态带：这一条不在白面上，底是已连接的颜色。
                 // 它和下面那张面的分界就是最近一分钟的网速曲线；没有流量时是一条平线
                 DecoratedBox(
@@ -602,7 +600,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                             const SizedBox(height: 10),
                             SizedBox(
                               // 两个读数连同单位要写得全（最宽是「999.9 KB/s」两个并排）
-                              width: (box.maxWidth * 0.3).clamp(196.0, 224.0),
+                              // 系统文字放大时这一栏跟着变宽
+                              width: scaledExtent(context, (box.maxWidth * 0.3).clamp(196.0, 224.0)),
                               child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
                             ),
                           ],
@@ -652,7 +651,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                             const SizedBox(width: 14),
                           ],
                           Expanded(
-                            // 那一句说明要有地方才写（不到 660 宽时只剩几个字，不如不写）
+                            // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
                             child: !connected || modeHint == null || box.maxWidth < 660
                                 ? const SizedBox.shrink()
                                 : Text(
@@ -664,7 +663,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                   ),
                           ),
                           const SizedBox(width: 12),
-                          ExcludeSemantics(child: Text('${l10n.exitShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
+                          ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
                           KeyedSubtree(
                             key: const ValueKey('home-strip'),
                             child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
@@ -685,6 +684,18 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
                 ),
+                // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
+                if (connected && modeHint != null && box.maxWidth < 660)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 19, 8),
+                    child: Text(
+                      modeHint,
+                      key: const ValueKey('home-mode-hint'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: tone.mut, height: 1.4),
+                    ),
+                  ),
               ],
               Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
               const SizedBox(height: 6),
@@ -696,6 +707,69 @@ class _HomePageMobileState extends State<HomePageMobile>
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 鼠标操作的平台上还没有订阅时的主页：第一次打开看到的就是它。
+  ///
+  /// 和没连接的那一页是同一个版式（加了订阅以后只换字和按钮，位置不跳）：标志，「还没有订阅」，
+  /// 一句话说下一步和订阅从哪里来，一颗「添加订阅」，下面一行小字写快捷键。
+  Widget _buildDesktopEmpty() {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: KeyedSubtree(
+          key: const ValueKey('home-empty'),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SvgPicture.asset(
+                    'assets/images/logo.svg',
+                    width: 72,
+                    height: 72,
+                    colorFilter: ColorFilter.mode(tone.mut, BlendMode.srcIn),
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    l10n.noSubscriptionsYet,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: tone.ink),
+                  ),
+                  const SizedBox(height: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Text(
+                      l10n.firstRunHint,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: tone.mut, height: 1.5),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  _IdleConnectButton(
+                    key: const ValueKey('home-empty-add'),
+                    label: l10n.addSubscription,
+                    busy: false,
+                    onTap: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.shortcutHint(desktopShortcutLabel(DesktopCommand.addSubscription, macOS: mac)),
+                    style: TextStyle(fontSize: 11, color: tone.mut),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -722,7 +796,8 @@ class _HomePageMobileState extends State<HomePageMobile>
         : phase == ConnectionPhase.connecting
         ? l10n.connecting
         : phase == ConnectionPhase.disconnecting
-        ? l10n.disconnecting
+        // 写状态（「正在断开」），不写成动作
+        ? l10n.a11yDisconnecting
         : l10n.notConnected;
     final quiet = TextStyle(fontSize: 12, color: tone.mut, height: 1.4);
     return Scaffold(
@@ -890,7 +965,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                       ),
                     ),
                     const SizedBox(width: 12),
-                    ExcludeSemantics(child: Text('${l10n.exitShort}  ', style: quiet)),
+                    ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: quiet)),
                     KeyedSubtree(
                       key: const ValueKey('home-strip'),
                       child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
@@ -1993,6 +2068,7 @@ class _SubSyncFailed extends StatelessWidget {
         Pressable(
           key: const ValueKey('home-sub-retry'),
           semanticLabel: l10n.retry,
+          link: true,
           onTap: busy
               ? null
               : () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n),

@@ -740,7 +740,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('连接中'), findsNothing);
-        expect(find.text('断开连接'), findsOneWidget);
+        // 写的是状态（「正在断开」），不是动作
+        expect(find.text('正在断开'), findsOneWidget);
+        expect(find.text('断开连接'), findsNothing);
         rig.vpn.push(const VpnState());
         await tester.pumpAndSettle();
         // 出口还在（没连接时它是本机的出口），在这一页的底下
@@ -792,7 +794,7 @@ void main() {
       }
     });
 
-    testWidgets('没有订阅：只有「还没有订阅」和下面的说明，中间不留一排空的格子', (tester) async {
+    testWidgets('没有订阅：和没连接是同一个版式——标志、「还没有订阅」、一句说明、一颗「添加订阅」；没有状态带和列表', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         tester.view.devicePixelRatio = 1;
@@ -804,11 +806,46 @@ void main() {
         addTearDown(rig.dispose);
         await tester.pumpWidget(rig.page());
         await tester.pumpAndSettle();
-        expect(find.byType(NoSubscriptionTile), findsOneWidget);
+        final page = tester.getRect(find.byKey(const ValueKey('home-empty')));
+        final title = tester.getRect(find.text('还没有订阅'));
+        final add = find.byKey(const ValueKey('home-empty-add'));
+        expect(title.center.dx, closeTo(page.center.dx, 1));
+        expect(tester.getRect(add).center.dx, closeTo(page.center.dx, 1));
+        expect(tester.getRect(add).top, greaterThan(title.bottom));
+        expect(find.descendant(of: add, matching: find.text('添加订阅')), findsOneWidget);
+        expect(tester.getSemantics(add).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        // 说明里写了订阅从哪里来；按钮下面写了快捷键
+        expect(find.textContaining('服务商'), findsOneWidget);
+        expect(find.textContaining('Ctrl'), findsOneWidget);
+        // 手机上的那一小块、状态带、列表都没有
+        expect(find.byType(NoSubscriptionTile), findsNothing);
+        expect(find.byKey(const ValueKey('home-band')), findsNothing);
         expect(find.byKey(status), findsNothing);
-        // 「还没有订阅」下面紧接着就是节点那一层（中间只有一条线）
-        final gap = tester.getRect(find.byKey(nodes)).top - tester.getRect(find.byType(NoSubscriptionTile)).bottom;
-        expect(gap, lessThan(40));
+        expect(find.byKey(nodes), findsNothing);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('连着的时候订阅没了：主页仍是已连接的版式，看得见「已连接」和「断开」', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(900, 700);
+        addTearDown(tester.view.reset);
+        final rig = _Rig(profileId: 0)
+          ..desktop = true
+          ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+        addTearDown(rig.dispose);
+        rig.vpn.push(_connected());
+        await tester.pump();
+        await tester.pumpWidget(rig.page());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('home-empty')), findsNothing);
+        expect(tester.widget<Text>(find.byKey(const ValueKey('home-state'))).data, '已连接');
+        expect(find.byKey(const ValueKey('home-disconnect')), findsOneWidget);
+        expect(tester.takeException(), isNull);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

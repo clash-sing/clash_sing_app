@@ -79,7 +79,8 @@ class DesktopSidebar extends StatelessWidget {
     margin + _barPad + PowerButton.size / 2,
   );
 
-  /// 连接开关的中心离侧栏左边、窗口下边的距离（鼠标操作的平台上底色从这里铺开）。
+  /// 连接开关的中心离侧栏左边、窗口下边的距离。鼠标操作的平台上底色不再从这里铺开（直接渐变），
+  /// 这个位置现在只用来算开关在哪。
   /// 开关那一行：右边留 3，开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
   static const Offset switchCenter = Offset(width - margin - 3 - 28, margin + 18);
 
@@ -102,7 +103,7 @@ class DesktopSidebar extends StatelessWidget {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
       ConnectionPhase.connected => l10n.connected,
-      ConnectionPhase.disconnecting => l10n.disconnecting,
+      ConnectionPhase.disconnecting => dense ? l10n.a11yDisconnecting : l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
     // 安全区在外面：横放的手机、平板侧边有挖孔或系统栏时，侧栏整个让开，自己的宽度不被吃掉

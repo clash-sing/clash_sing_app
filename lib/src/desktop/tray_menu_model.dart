@@ -79,7 +79,7 @@ TrayMenuModel trayMenuModelOf({
     ConnectionPhase.connected => (l10n.actionDisconnect, true, TrayPowerAction.disconnect),
     // 连接中能取消：点了就停下这一次连接
     ConnectionPhase.connecting => (l10n.actionCancelConnect, true, TrayPowerAction.disconnect),
-    ConnectionPhase.disconnecting => (l10n.disconnecting, false, TrayPowerAction.connect),
+    ConnectionPhase.disconnecting => (l10n.a11yDisconnecting, false, TrayPowerAction.connect),
     ConnectionPhase.idle || ConnectionPhase.failed => (l10n.actionConnect, hasSubscription, TrayPowerAction.connect),
   };
   final modes = phase == ConnectionPhase.connected && clashMode != null
@@ -97,7 +97,7 @@ TrayMenuModel trayMenuModelOf({
     ConnectionPhase.idle => l10n.notConnected,
     ConnectionPhase.connecting => l10n.connecting,
     ConnectionPhase.connected => l10n.connected,
-    ConnectionPhase.disconnecting => l10n.disconnecting,
+    ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
     ConnectionPhase.failed => switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,

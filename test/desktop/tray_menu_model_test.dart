@@ -41,7 +41,7 @@ void main() {
 
   test('断开中：写正在做什么，不能点；不给出站模式', () {
     final m = trayMenuModelOf(phase: ConnectionPhase.disconnecting, hasSubscription: true, clashMode: modes('Rule'), l10n: l10n);
-    expect((m.powerLabel, m.powerEnabled), ('断开连接', false));
+    expect((m.powerLabel, m.powerEnabled), ('正在断开', false));
     expect(m.modes, isEmpty);
   });
 

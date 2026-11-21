@@ -259,6 +259,90 @@ void main() {
       }
     });
 
+    testWidgets('鼠标的平台：行和按钮用箭头光标，文字链接式的动作才用手形；行在鼠标停着时不整体变淡', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pump(
+          tester,
+          Column(
+            children: [
+              Tile(key: const ValueKey('row'), radius: const BorderRadius.all(Radius.circular(8)), onTap: () {}, child: const Text('row')),
+              Pressable(key: const ValueKey('link'), link: true, onTap: () {}, child: const Text('retry')),
+            ],
+          ),
+        );
+        MouseCursor cursorOf(String key) => tester
+            .widget<FocusableActionDetector>(
+              find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(FocusableActionDetector)),
+            )
+            .mouseCursor;
+        expect(cursorOf('row'), SystemMouseCursors.basic);
+        expect(cursorOf('link'), SystemMouseCursors.click);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.text('row')));
+        await tester.pumpAndSettle();
+        final dim = tester.widget<Opacity>(
+          find.descendant(of: find.byKey(const ValueKey('row')), matching: find.byType(Opacity)).first,
+        );
+        expect(dim.opacity, 1);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('实心深蓝的胶囊：键盘焦点框用它上面的字色（和底同色的框看不见）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        late AppTone tone;
+        await pump(
+          tester,
+          Builder(
+            builder: (context) {
+              tone = AppTone.of(context);
+              return Capsule(size: CapsuleSize.header, grow: false, color: tone.sel, autofocus: true, onTap: () {}, child: const Text('ok'));
+            },
+          ),
+        );
+        await tester.pump();
+        // 用键盘把焦点放上去：框真的画出来了，颜色是它上面的字色
+        FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+        await tester.pumpAndSettle();
+        final box = tester
+            .widgetList<DecoratedBox>(find.descendant(of: find.byType(Capsule), matching: find.byType(DecoratedBox)))
+            .map((b) => b.decoration)
+            .whereType<BoxDecoration>()
+            .firstWhere((d) => d.border != null);
+        expect((box.border! as Border).top.color, tone.onSel);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('鼠标的平台：没测过延迟的行不画信号格和「--」（读屏仍读未测速）；测过的照常画，列仍然对齐', (tester) async {
+      Widget row(String name, {required bool tested, int delay = 0}) => ProxyTile(
+        key: ValueKey(name),
+        name: name,
+        delay: delay,
+        tested: tested,
+        radius: const BorderRadius.all(Radius.circular(8)),
+        dense: true,
+        onTap: () {},
+      );
+      await pump(tester, Column(children: [row('none', tested: false), row('ok', tested: true, delay: 120)]));
+      final none = find.byKey(const ValueKey('none'));
+      final ok = find.byKey(const ValueKey('ok'));
+      expect(find.descendant(of: none, matching: find.byType(LatencySignal)), findsNothing);
+      expect(find.descendant(of: none, matching: find.byType(LatencyText)), findsNothing);
+      expect(find.descendant(of: ok, matching: find.byType(LatencySignal)), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('none.*未测速')), findsOneWidget);
+      // 名字的宽度两行一样：空着的那一栏仍占着位置
+      double nameWidth(Finder f) => tester.getRect(find.descendant(of: f, matching: find.byType(RichText)).first).width;
+      expect(nameWidth(none), nameWidth(ok));
+    });
+
     testWidgets('鼠标的平台、深色：拼块的底（真正的按钮、鼠标停着的）用内容面上分得开的填充色，不用面板色', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {

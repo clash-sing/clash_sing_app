@@ -90,7 +90,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
       excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: !blocked,
-        mouseCursor: blocked ? MouseCursor.defer : SystemMouseCursors.click,
+        mouseCursor: blocked ? MouseCursor.defer : SystemMouseCursors.basic,
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onTap?.call())},
         onShowFocusHighlight: (v) {
           if (mounted && _focused != v) setState(() => _focused = v);

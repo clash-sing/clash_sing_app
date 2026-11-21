@@ -63,7 +63,17 @@ class Pressable extends StatefulWidget {
     this.focusRadius = const BorderRadius.all(Radius.circular(Tiles.inner)),
     this.focusColor,
     this.autofocus = false,
+    this.link = false,
+    this.hoverDim = true,
   });
+
+  /// 这是一处文字链接式的动作（一行字里的「重试」这类）：鼠标操作的平台上用手形光标。
+  /// 别的（按钮、列表行、开关）在那里用箭头：手形是给链接的，整屏都是手形是网页的习惯。
+  final bool link;
+
+  /// 鼠标停着时整块略微变淡。自己有悬停底色的（列表行）传 false：再变淡一层，行里的小字
+  /// 对比度就不够了。
+  final bool hoverDim;
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
@@ -126,7 +136,11 @@ class _PressableState extends State<Pressable> {
       child: FocusableActionDetector(
         enabled: enabled,
         autofocus: widget.autofocus,
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        mouseCursor: !enabled
+            ? MouseCursor.defer
+            : isDesktopPlatform && !widget.link
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) => widget.onTap?.call(),
@@ -168,7 +182,7 @@ class _PressableState extends State<Pressable> {
                     : null,
               ),
               child: Opacity(
-                opacity: _hovered && !_down ? 0.9 : 1,
+                opacity: _hovered && !_down && widget.hoverDim ? 0.9 : 1,
                 child: widget.minTouch == null
                     ? widget.child
                     : ConstrainedBox(
@@ -371,6 +385,8 @@ class Tile extends StatelessWidget {
       focusRadius: radius,
       // 焦点框按这一块实际的底色选：深蓝底上用浅的，别的底上用深蓝
       focusColor: fill == AppTone.of(context).sel ? AppTone.of(context).onSel : AppTone.of(context).sel,
+      // 鼠标操作的平台上行有自己的悬停底色
+      hoverDim: !isDesktopPlatform,
       child: body,
     );
   }

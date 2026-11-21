@@ -1358,6 +1358,48 @@ abstract class S {
   /// **'还没有订阅'**
   String get noSubscriptionsYet;
 
+  /// No description provided for @firstRunHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一个订阅以后就能连接。订阅链接由你的服务商提供。'**
+  String get firstRunHint;
+
+  /// No description provided for @shortcutHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷键 {keys}'**
+  String shortcutHint(String keys);
+
+  /// No description provided for @subscriptionAddedNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅已添加，现在可以连接了'**
+  String get subscriptionAddedNext;
+
+  /// No description provided for @nodesNeedSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里会列出订阅里的节点'**
+  String get nodesNeedSubscription;
+
+  /// No description provided for @nodesNeedSubscriptionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅以后，在这里挑节点、测延迟。'**
+  String get nodesNeedSubscriptionTip;
+
+  /// No description provided for @nodesNotConnectedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有连接。连接后才能换节点和测延迟。'**
+  String get nodesNotConnectedNote;
+
+  /// No description provided for @nodesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点'**
+  String get nodesSection;
+
   /// No description provided for @addOneToConnect.
   ///
   /// In zh, this message translates to:
@@ -1903,6 +1945,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'请先启动代理服务'**
   String get startProxyFirst;
+
+  /// No description provided for @connectFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才能用'**
+  String get connectFirst;
+
+  /// No description provided for @exitIpShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP'**
+  String get exitIpShort;
 
   /// No description provided for @detectedServiceStatus.
   ///

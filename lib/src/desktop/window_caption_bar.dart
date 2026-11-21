@@ -108,7 +108,16 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Expanded(child: DragToMoveArea(child: SizedBox.expand())),
+              // 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
+              // 不接的话这个菜单就没有入口
+              Expanded(
+                child: GestureDetector(
+                  key: const ValueKey('window-caption-drag'),
+                  behavior: HitTestBehavior.translucent,
+                  onSecondaryTap: () => _run(windowManager.popUpWindowMenu),
+                  child: const DragToMoveArea(child: SizedBox.expand()),
+                ),
+              ),
               _named(
                 l10n?.windowMinimize,
                 () => _run(windowManager.minimize),
