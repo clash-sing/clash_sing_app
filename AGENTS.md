@@ -94,7 +94,7 @@ dependency_overrides:
 - 依赖 Inno Setup ≥ 7.0.2（官方 `ChineseSimplified.isl`）。CI 从官方 GitHub Release 静默安装并锁定 7.1.0——choco 社区包滞留 6.x 不可用。脚本内 `Find-ISCC` 在多版本并存时自动选版本最高者（windows-latest runner 预装 6.x，"命中即返回"会误选旧版导致编译失败）。
 - 直接 `ISCC setup.iss` 也能编译，但版本号会兜底为 `0.0.0` 与 App 不一致——仅限调试安装包脚本本身时使用。
 - `scripts/logo/gen_logo.py`：由 `scripts/logo/` 下的两份矢量源生成应用里的标志和各平台的图标（用法见文件开头）。
-- `scripts/app_icon.ps1`：从 logo 资源生成各平台图标。
+- `scripts/app_icon.ps1`：旧脚本，只写两个 Windows ico（`windows/runner/resources/app_icon.ico`、`assets/desktop/logo.ico`）和 Android TV 横幅（`tv_banner.png`），会覆盖 `gen_logo.py` 的产物；入库的图标用 `gen_logo.py` 生成。
 - Android 平台目录另有 `android/AGENTS.md`，记录签名、mmkv 模块替换、ABI splits 等平台细节。
 
 ## Architecture
