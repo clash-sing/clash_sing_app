@@ -3,6 +3,7 @@
   "appTitle": "Clash Sing",
   "homepage": "Homepage",
   "subscriptions": "Subscriptions",
+  "subscriptionLabel": "Subscription",
   "settings": "Settings",
   "addSubscription": "Add subscription",
   "editSubscription": "Edit subscription",

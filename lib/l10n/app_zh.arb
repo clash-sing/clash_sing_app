@@ -3,6 +3,7 @@
   "appTitle": "Clash Sing",
   "homepage": "主页",
   "subscriptions": "订阅",
+  "subscriptionLabel": "订阅",
   "settings": "设置",
   "addSubscription": "添加订阅",
   "editSubscription": "编辑订阅",

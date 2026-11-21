@@ -116,6 +116,12 @@ abstract class S {
   /// **'订阅'**
   String get subscriptions;
 
+  /// No description provided for @subscriptionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅'**
+  String get subscriptionLabel;
+
   /// No description provided for @settings.
   ///
   /// In zh, this message translates to:

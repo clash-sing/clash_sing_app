@@ -27,6 +27,8 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' show syncFromSubscriptionsPage;
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
+import 'package:clash_sing_app/src/ui/widgets/morph_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
@@ -411,7 +413,11 @@ class _HomePageMobileState extends State<HomePageMobile>
       ],
       // 鼠标操作的平台、在桌面主框架里：从上到下三层（见 _buildDesktop）
       child: isDesktopPlatform && DesktopShellScope.has(context)
-          ? _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub)
+          // 连上、断开时换版式：旧的淡出，新的淡入
+          ? MorphSwitch(
+              stateKey: connected && profileId > 0,
+              child: _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub),
+            )
           : Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -757,14 +763,14 @@ class _HomePageMobileState extends State<HomePageMobile>
                             ],
                             Flexible(
                               child: Text(
-                                title,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: failed ? tone.bad : tone.ink,
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: failed ? tone.bad : tone.ink,
+                                  ),
                                 ),
-                              ),
                             ),
                             // 右边留同样宽：状态词仍在正中，从「未连接」换成「连接中」时字不横跳
                             if (connecting && !MediaQuery.disableAnimationsOf(context)) const SizedBox(width: 26),
@@ -805,20 +811,32 @@ class _HomePageMobileState extends State<HomePageMobile>
                           // 连接后会用哪个：一行小字，不是这一页的标题
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 420),
-                            child: Text.rich(
-                              TextSpan(
-                                text: '${l10n.willUse}  ',
-                                children: [
-                                  TextSpan(
-                                    text: displayNodeName(willName),
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
+                            // 读屏仍然读成一句
+                            child: MergeSemantics(
+                              child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // 极窄、字又放大时这一段也能截断，不把这一行撑破
+                                Flexible(
+                                  child: Text(
+                                    '${l10n.willUse}  ',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
                                   ),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
+                                ),
+                                Flexible(
+                                  flex: 4,
+                                  child: Text(
+                                      displayNodeName(willName),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone.ink, height: 1.4),
+                                    ),
+                                ),
+                              ],
+                            ),
                             ),
                           ),
                         ],
@@ -1002,37 +1020,47 @@ class _HomePageMobileState extends State<HomePageMobile>
                     const SizedBox(width: 9),
                     Flexible(
                       child: Text(
-                        l10n.connected,
-                        key: const ValueKey('home-state'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: tone.sel, height: 1.2),
-                      ),
+                          l10n.connected,
+                          key: const ValueKey('home-state'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: tone.sel, height: 1.2),
+                        ),
                     ),
                   ],
                 ),
                 // 和下面的节点名隔开：两行粗体贴在一起会读成一块
                 const SizedBox(height: 10),
                 // 走的哪个节点：小一级，写全名，放不下折成两行
-                Text(
-                  parts.primary,
-                  key: const ValueKey('home-node-name'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
+                // 在下面的列表里换了节点：这两行原位淡一下换成新的（见 ContentSwap），不移动
+                ContentSwap(
+                  id: '${parts.primary}\n$under',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        parts.primary,
+                        key: const ValueKey('home-node-name'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
+                      ),
+                      // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
+                      if (under.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            under,
+                            key: const ValueKey('home-node-facts'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: quiet,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
-                if (under.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                    under,
-                    key: const ValueKey('home-node-facts'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: quiet,
-                  ),
-                  ),
                 if (profile != null)
                   Padding(
                     // 订阅是另一组：和上面的节点隔开一段
@@ -1048,7 +1076,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                           Flexible(
                             child: Text.rich(
                               TextSpan(
-                                text: '${l10n.subscriptions}  ',
+                                text: '${l10n.subscriptionLabel}  ',
                                 children: [
                                   TextSpan(
                                     text: profile.name,

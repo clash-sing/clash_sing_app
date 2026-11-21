@@ -131,3 +131,40 @@ class DesktopStatus extends StatelessWidget {
     );
   }
 }
+
+/// 侧栏底部那一块（[DesktopStatus]）出现、撤掉、换成另一种时的过渡。
+///
+/// 连上以后节点名和出站模式出现在状态词的上面：高度平滑地长出来，内容淡入，不是一下子把
+/// 上面的导航顶开。断开、连接失败时沿原路收回或换成另一种。[kind] 是这一块现在是哪一种
+/// （没有、读数、失败原因）：种类没变、只是内容在变（节点换了、网速在跳）时不做过渡。
+/// 系统关了动画时直接换。
+class StatusReveal extends StatelessWidget {
+  const StatusReveal({super.key, required this.kind, required this.child});
+
+  final Object kind;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: Motion.select,
+      curve: Motion.slide,
+      // 这一块贴着下面的状态词：从下沿往上长
+      alignment: AlignmentDirectional.bottomStart,
+      clipBehavior: Clip.hardEdge,
+      child: AnimatedSwitcher(
+        duration: Motion.fade,
+        // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
+        layoutBuilder: (current, previous) => Stack(
+          alignment: AlignmentDirectional.bottomStart,
+          children: [
+            for (final p in previous) Positioned(left: 0, right: 0, bottom: 0, child: ExcludeSemantics(child: p)),
+            ?current,
+          ],
+        ),
+        child: KeyedSubtree(key: ValueKey(kind), child: child),
+      ),
+    );
+  }
+}
