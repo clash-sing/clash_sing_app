@@ -1,0 +1,128 @@
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 同一页的两种版式之间换（[stateKey] 变了）时的过渡。
+///
+/// 只做淡出淡入：旧的先淡出，新的随后淡入。没有移动、缩放。
+///
+/// 离场的那一份就是原来的那一份（整份搬过去，不重建）：它的滚动位置和里面的状态都留到淡出为止。
+/// 系统关了动画时直接换。途中 [stateKey] 又变了：从当前的新版式重新起步。
+///
+/// 过渡按「画出来的帧」走，不按墙上的钟走：换版式的那一刻界面线程常常正忙（连接、断开时
+/// 要做的事都挤在这一下），一帧隔了几百毫秒才来。按钟走的话这段时间也算数，等画面恢复时
+/// 过渡已经走完，人只看到一下跳变。这里每一帧最多只算三帧的时间。
+class MorphSwitch extends StatefulWidget {
+  const MorphSwitch({super.key, required this.stateKey, required this.child});
+
+  /// 是哪一种版式。相等就只是普通的重建，不做过渡。
+  final Object stateKey;
+  final Widget child;
+
+  @override
+  State<MorphSwitch> createState() => _MorphSwitchState();
+}
+
+class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin {
+  /// 一帧最多算这么多进度（三帧的时间）。隔得更久才来的一帧也只算这么多：卡住的时间不算数，
+  /// 帧率低的时候每一步也不会跨得太大。
+  static const _cap = Duration(milliseconds: 48);
+
+  /// 自己数帧来推 [_controller]（见类的说明）。
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _lastTick = Duration.zero;
+
+  void _onTick(Duration elapsed) {
+    var delta = elapsed - _lastTick;
+    _lastTick = elapsed;
+    if (delta > _cap) delta = _cap;
+    final next = _controller.value + delta.inMicroseconds / Motion.unfold.inMicroseconds;
+    if (next >= 1) _ticker.stop();
+    _controller.value = next.clamp(0.0, 1.0);
+  }
+
+  void _play() {
+    _ticker.stop();
+    _lastTick = Duration.zero;
+    _controller.value = 0;
+    _ticker.start();
+  }
+
+  late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.unfold)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) setState(_finish);
+    });
+
+  /// 新版式那一份的钥匙：每换一次版式换一把。离场时旧的那一把跟着旧版式走，元素整份搬过去。
+  GlobalKey _incomingKey = GlobalKey();
+  GlobalKey? _outgoingKey;
+
+  /// 正在离场的旧版式（过渡期间留着）。
+  Widget? _outgoing;
+
+  void _finish() {
+    _outgoing = null;
+    _outgoingKey = null;
+  }
+
+  @override
+  void didUpdateWidget(MorphSwitch old) {
+    super.didUpdateWidget(old);
+    if (old.stateKey == widget.stateKey) return;
+    _ticker.stop();
+    _finish();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _incomingKey = GlobalKey();
+      return;
+    }
+    _outgoing = old.child;
+    _outgoingKey = _incomingKey;
+    _incomingKey = GlobalKey();
+    _play();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outgoing = _outgoing;
+    final running = outgoing != null;
+    final fadeIn = running
+        ? CurvedAnimation(parent: _controller, curve: const Interval(0.35, 1, curve: Curves.easeOut))
+        : kAlwaysCompleteAnimation;
+    // 不在过渡中也是同样的几层：过渡结束时新版式那一份不被重建
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        // 新的随后淡入。还看不清的时候不接点击
+        AnimatedBuilder(
+          animation: fadeIn,
+          builder: (context, child) => IgnorePointer(ignoring: fadeIn.value < 0.5, child: child),
+          child: FadeTransition(
+            opacity: fadeIn,
+            child: KeyedSubtree(key: _incomingKey, child: widget.child),
+          ),
+        ),
+        // 旧的不再接点击，也不进读屏
+        if (running)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: FadeTransition(
+                  opacity: ReverseAnimation(
+                    CurvedAnimation(parent: _controller, curve: const Interval(0, 0.55, curve: Curves.easeIn)),
+                  ),
+                  child: KeyedSubtree(key: _outgoingKey, child: outgoing),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -229,6 +229,16 @@ class _SidebarStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
+    final kind = phase == ConnectionPhase.failed
+        ? 'failed'
+        : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
+        ? 'on'
+        : 'none';
+    return StatusReveal(kind: kind, child: _content(context));
+  }
+
+  Widget _content(BuildContext context) {
     if (phase == ConnectionPhase.failed) {
       return ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,

@@ -19,6 +19,9 @@ class SZh extends S {
   String get subscriptions => '订阅';
 
   @override
+  String get subscriptionLabel => '订阅';
+
+  @override
   String get settings => '设置';
 
   @override
@@ -1268,6 +1271,9 @@ class SZhHant extends SZh {
 
   @override
   String get subscriptions => '訂閱';
+
+  @override
+  String get subscriptionLabel => '訂閱';
 
   @override
   String get settings => '設定';

@@ -542,7 +542,10 @@ void main() {
         final rig = await open(tester, 610);
         rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
+        // 从已连接换到没连接的版式有一段过渡：等它走完
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         expect(find.text('连接中'), findsOneWidget);
         final button = find.byKey(const ValueKey('home-idle-connect'));
         expect(find.descendant(of: button, matching: find.text('取消')), findsOneWidget);
@@ -685,6 +688,27 @@ void main() {
         await tester.tap(retry, warnIfMissed: false);
         await tester.pump();
         expect(rig.subscription.synced, isEmpty);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('连上的那一下：旧的淡出、新的淡入，途中两种版式都在；走完只剩已连接的', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, 900);
+        rig.vpn.push(const VpnState());
+        await tester.pumpAndSettle();
+        rig.vpn.push(_connected());
+        await tester.pump();
+        for (var i = 0; i < 15; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(find.byKey(const ValueKey('home-idle')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-band')), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('home-idle')), findsNothing);
+        expect(tester.takeException(), isNull);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

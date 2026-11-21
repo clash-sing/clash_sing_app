@@ -1,0 +1,37 @@
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 一小块内容换成另一份时的最小过渡：原位淡出淡入，不移动；两份高度不同时高度平滑地变。
+///
+/// 用在「人在别处做了一个动作，这里的字跟着变」的地方（在列表里换了节点，上面状态带里的
+/// 节点名跟着换）：字直接跳变，人不一定注意到它变了；淡一下就够，不需要更大的动作。
+/// [id] 相等时只是普通的重建，不做过渡。系统关了动画时直接换。
+class ContentSwap extends StatelessWidget {
+  const ContentSwap({super.key, required this.id, required this.child});
+
+  final Object id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: Motion.select,
+      curve: Motion.slide,
+      alignment: AlignmentDirectional.topStart,
+      child: AnimatedSwitcher(
+        duration: Motion.fade,
+        // 新旧两份都顶着左上角。高度只跟着新的那一份走；退场的那一份原位淡出，不撑着高度
+        layoutBuilder: (current, previous) => Stack(
+          alignment: AlignmentDirectional.topStart,
+          clipBehavior: Clip.none,
+          children: [
+            for (final p in previous) Positioned(left: 0, right: 0, top: 0, child: ExcludeSemantics(child: p)),
+            ?current,
+          ],
+        ),
+        child: KeyedSubtree(key: ValueKey(id), child: child),
+      ),
+    );
+  }
+}

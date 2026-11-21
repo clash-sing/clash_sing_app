@@ -81,4 +81,51 @@ void main() {
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
     expect(find.text('规则'), findsOneWidget);
   });
+
+  group('侧栏底部那一块出现和撤掉', () {
+    Widget host(Object kind, Widget child, {bool still = false}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomLeft,
+            child: SizedBox(width: 200, child: StatusReveal(kind: kind, child: child)),
+          ),
+        ),
+      ),
+    );
+    const block = SizedBox(key: ValueKey('block'), height: 60, child: Text('node-a'));
+
+    testWidgets('连上以后那一块是慢慢长出来的，不是一下子把上面的内容顶开；撤掉时也一样', (tester) async {
+      await tester.pumpWidget(host('none', const SizedBox.shrink()));
+      expect(tester.getSize(find.byType(StatusReveal)).height, 0);
+      await tester.pumpWidget(host('on', block));
+      await tester.pump(const Duration(milliseconds: 120));
+      final mid = tester.getSize(find.byType(StatusReveal)).height;
+      expect(mid, inExclusiveRange(0, 60));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 60);
+      await tester.pumpWidget(host('none', const SizedBox.shrink()));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.getSize(find.byType(StatusReveal)).height, inExclusiveRange(0, 60));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 0);
+      expect(find.text('node-a'), findsNothing);
+    });
+
+    testWidgets('内容变了、种类没变（节点换了、网速在跳）：不做过渡', (tester) async {
+      await tester.pumpWidget(host('on', block));
+      await tester.pumpWidget(host('on', const SizedBox(height: 60, child: Text('node-b'))));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('node-a'), findsNothing);
+      expect(find.text('node-b'), findsOneWidget);
+    });
+
+    testWidgets('系统关了动画：直接出现', (tester) async {
+      await tester.pumpWidget(host('none', const SizedBox.shrink(), still: true));
+      await tester.pumpWidget(host('on', block, still: true));
+      await tester.pump();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 60);
+    });
+  });
 }
