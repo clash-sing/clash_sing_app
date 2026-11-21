@@ -256,6 +256,27 @@ void main() {
       expect(find.byType(ProxyTile), findsWidgets);
       expect(find.byType(GridView), findsNothing);
       expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
+      // 退回单列的表有宽度上限：工具栏的右边跟着行的右边收
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-sort-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好单列、列表也放不下多列时，工具栏的右边跟着行的右边收', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 960, textScale: 1.6);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-sort-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -269,6 +290,15 @@ void main() {
       expect(find.byType(ProxyTile), findsWidgets);
       expect(find.byType(GridView), findsNothing);
       expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
+      // 单列的表有宽度上限：视图键的右边和行的右边对齐
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+      // 点它：真的切到多列
+      await tester.tap(find.byKey(const ValueKey('proxies-view-inline')));
+      await tester.pumpAndSettle();
+      expect(find.byType(GridView), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -282,6 +312,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('proxies-more')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('proxies-sort')), findsOneWidget, reason: '宽 $width');
+      expect(find.byKey(const ValueKey('proxies-view')), findsOneWidget, reason: '宽 $width');
       await tester.pumpWidget(const SizedBox());
     }
   });
