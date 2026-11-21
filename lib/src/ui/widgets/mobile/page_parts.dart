@@ -516,8 +516,9 @@ void closeOwnRoute(BuildContext context) {
 /// 一块放选项的面板（节点页的排序和视图、日志的级别）。
 ///
 /// 触控的平台：从底部升起（手指够得着）。鼠标操作的平台：窗口中间的一块小面板，
-/// 没有东西从底部滑上来；点外面或按 Esc 关掉。
-Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder builder}) async {
+/// 没有东西从底部滑上来；点外面或按 Esc 关掉。[label] 是这块小面板读给读屏的名字
+/// （面板的标题）：给了，读屏进入时播报它。触控的平台用不上。
+Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder builder, String? label}) async {
   if (!isDesktopPlatform) {
     return showModalBottomSheet<T>(
       context: context,
@@ -548,9 +549,11 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
                 side: DesktopLook.edge(AppTone.of(dialogContext)),
               ),
               clipBehavior: Clip.antiAlias,
-              // 对读屏是一个对话框：朗读范围收在里面
+              // 对读屏是一个对话框：朗读范围收在里面。有名字时打开就读出名字
               child: Semantics(
                 scopesRoute: true,
+                namesRoute: label != null,
+                label: label,
                 explicitChildNodes: true,
                 // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
                 child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
@@ -610,6 +613,14 @@ Future<bool> showConfirmSheet(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // 标题和说明放不下时自己滚动，两颗键留在下面：说明里带着很长的名字、字号很大、
+                      // 窗口很矮时不把键挤到窗口外面
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                       Semantics(
                         header: true,
                         child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink)),
@@ -619,9 +630,17 @@ Future<bool> showConfirmSheet(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
                         ),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                      // 一行放不下（按钮上的词很长、字号很大）时换行，先后不变
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           // 两颗键的先后按平台的习惯（见 primaryActionFirst）
                           ...() {
@@ -652,9 +671,7 @@ Future<bool> showConfirmSheet(
                               color: destructive ? tone.page : tone.onSel,
                             ),
                           );
-                            return primaryActionFirst
-                                ? [okKey, const SizedBox(width: 8), cancelKey]
-                                : [cancelKey, const SizedBox(width: 8), okKey];
+                            return primaryActionFirst ? [okKey, cancelKey] : [cancelKey, okKey];
                           }(),
                         ],
                       ),

@@ -413,6 +413,40 @@ void main() {
     }
   });
 
+  testWidgets('嵌套的组行尾的入口：点哪一行的，请求打开的就是哪个组（两个嵌套的组各点一次，组名各是各的）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => proxiesFocusGroup.value = null);
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'mix', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [it('auto', OutboundType.urltest), it('manual', OutboundType.selector), it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'manual', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'mix');
+      final requested = <String?>[];
+      void record() => requested.add(proxiesFocusGroup.value);
+      proxiesFocusGroup.addListener(record);
+      addTearDown(() => proxiesFocusGroup.removeListener(record));
+
+      expect(proxiesFocusGroup.value, isNull);
+      await tester.tap(find.byKey(const ValueKey('proxy-open-manual')));
+      expect(proxiesFocusGroup.value, 'manual');
+      await tester.tap(find.byKey(const ValueKey('proxy-open-auto')));
+      expect(proxiesFocusGroup.value, 'auto');
+      expect(requested, ['manual', 'auto'], reason: '每点一次发一次请求，组名是那一行自己的');
+      // 入口不是「让这一组走它」：没有选节点
+      expect(proxies.picked, isEmpty);
+      // 入口的读屏名称里带的也是各自的组名
+      expect(find.bySemanticsLabel(RegExp('查看 manual 里的节点')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('查看 auto 里的节点')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('默认组自己是自动选择：表头写「自动选择」，有一句不能手动选的说明，行不能点', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {

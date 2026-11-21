@@ -36,6 +36,10 @@ bool _sent = false;
 /// 最近一次接受连接请求的时刻。
 DateTime? _requestedAt;
 
+/// 鼠标操作的平台上，这一次请求最近是从哪个入口发起的（侧栏、主页、托盘都能发起）。
+/// 前置检查里取消以后可以换一个入口再连：检查走完时看的是它还在不在，启动请求也从它发。
+BuildContext? _requestContext;
+
 /// 订阅新鲜度那一道前置检查：测试里可以换。
 @visibleForTesting
 Future<void> Function() freshGate = ensureSubscriptionFresh;
@@ -91,6 +95,7 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
     if (_abandoned) {
       _abandoned = false;
       _requestedAt = connectClock();
+      _requestContext = context;
       connectPreparing.value = true;
     }
     return;
@@ -99,6 +104,7 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
   _abandoned = false;
   _sent = false;
   _requestedAt = connectClock();
+  _requestContext = context;
   connectPreparing.value = true;
   try {
     final bloc = context.read<VpnBloc>();
@@ -110,6 +116,7 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
     _connecting = false;
     _abandoned = false;
     _sent = false;
+    _requestContext = null;
     connectPreparing.value = false;
   }
 }
@@ -135,23 +142,26 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
 }
 
 Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
+  // 鼠标操作的平台：看最近一次发起这次请求的入口；别的平台就是调用方
+  BuildContext? entry() => isDesktopPlatform ? _requestContext : context;
+  bool gone() => !(entry()?.mounted ?? false);
   await notificationPermissionChecker(context);
-  if (!context.mounted || _abandoned) return false;
+  if (gone() || _abandoned) return false;
   // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
   // 成败都放行继续连接（详见 helper_update_gate.dart）
   await ensureHelperUpdated(beforePrompt: beforePrompt);
-  if (!context.mounted || _abandoned) return false;
+  if (gone() || _abandoned) return false;
   // 服务运行前置门：服务被手动停止（如经 services.msc）则
   // 引导 UAC 重新启动，成败都放行继续连接
   // （详见 service_running_gate.dart）
   await ensureServiceRunning(beforePrompt: beforePrompt);
-  if (!context.mounted || _abandoned) return false;
+  if (gone() || _abandoned) return false;
   // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
   await freshGate();
-  if (!context.mounted || _abandoned) return false;
+  if (gone() || _abandoned) return false;
   _sent = true;
   _startSentAt = connectClock();
-  context.read<VpnBloc>().add(const VpnStartRequested());
+  entry()!.read<VpnBloc>().add(const VpnStartRequested());
   return true;
 }
 

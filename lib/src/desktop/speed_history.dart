@@ -282,6 +282,15 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
       );
     }
 
+    // 鼠标停在曲线上：两个读数和读屏的那一句都换成那一秒的（原始的数，不是平滑以后的）
+    final ago = widget.hero ? LiveTraffic.scrub.value : null;
+    final at = ago != null && ago < _samples.length ? _samples.length - 1 - ago : null;
+    final downBytes = at != null ? _samples.downAt(at) : (live ? status.downlink : null);
+    final upBytes = at != null ? _samples.upAt(at) : (live ? status.uplink : null);
+    final spoken = downBytes != null && upBytes != null
+        ? l10n.a11ySpeed(BytesFormat.format(upBytes, decimals: 1), BytesFormat.format(downBytes, decimals: 1))
+        : null;
+
     return BlocListener<VpnBloc, VpnState>(
       // 内核每秒报一次状态：每来一次记一个点
       // 新不新由 LiveTraffic 判断（常驻的绑定先于这里收到同一次状态变化）
@@ -325,21 +334,12 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
         children: [
           // 读屏：读成一句，不读箭头；不设 liveRegion（每秒都在变）
           Semantics(
-            label: live
-                ? l10n.a11ySpeed(
-                    BytesFormat.format(status.uplink, decimals: 1),
-                    BytesFormat.format(status.downlink, decimals: 1),
-                  )
-                : null,
+            // 停在以前的某一秒上：把「几秒前」也读出来
+            label: spoken != null && at != null && ago! > 0 ? '$spoken, ${l10n.secondsAgo(ago)}' : spoken,
             child: ExcludeSemantics(
               // 格子够宽时两个数并排；窄的时候各占一行，都写得全
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // 鼠标停在曲线上：两个读数换成那一秒的（原始的数，不是平滑以后的）
-                  final ago = widget.hero ? LiveTraffic.scrub.value : null;
-                  final at = ago != null && ago < _samples.length ? _samples.length - 1 - ago : null;
-                  final downBytes = at != null ? _samples.downAt(at) : (live ? status.downlink : null);
-                  final upBytes = at != null ? _samples.upAt(at) : (live ? status.uplink : null);
                   // 状态带上两个读数并排：用同一个单位
                   final pair = widget.hero && downBytes != null && upBytes != null
                       ? pairSpeeds(down: downBytes, up: upBytes)
@@ -365,7 +365,8 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
                 builder: (context) {
                   final ago = LiveTraffic.scrub.value;
                   if (ago == null || ago <= 0 || ago >= _samples.length) return const SizedBox.shrink();
-                  return Text(l10n.secondsAgo(ago), textAlign: TextAlign.end, style: small);
+                  // 读屏已经在上面那一句里读了
+                  return ExcludeSemantics(child: Text(l10n.secondsAgo(ago), textAlign: TextAlign.end, style: small));
                 },
               ),
             ),
@@ -416,11 +417,18 @@ class _WavePainter extends CustomPainter {
     final top0 = Path();
     Offset? now;
     final ys = <double>[];
-    if (n < 2) {
+    if (n == 0) {
       top0
         ..moveTo(0, base)
         ..lineTo(size.width, base);
-      if (n == 1) now = Offset(head, base);
+    } else if (n == 1) {
+      // 只有一秒：右端点按这一秒的数定高，线从左下角连过去
+      final scale = math.max(state._scale, 1.0);
+      now = Offset(head, base - math.min(1.0, samples.downAt(0) / scale) * (base - top));
+      top0
+        ..moveTo(0, base)
+        ..lineTo(now.dx, now.dy)
+        ..lineTo(size.width, now.dy);
     } else {
       final smooth = smoothSpeeds([for (var i = 0; i < n; i++) samples.downAt(i)]);
       final scale = math.max(state._scale, 1.0);
@@ -472,7 +480,8 @@ class _WavePainter extends CustomPainter {
     // 鼠标停着的那一秒：一条竖线和线上的一个点
     final ago = LiveTraffic.scrub.value;
     if (ago != null && ago > 0 && ago < n && ys.isNotEmpty) {
-      final x = (head - ago * step).roundToDouble() + 0.5;
+      // 曲线在滑的时候旧的点整体偏右：标记跟着偏同样多，圆点落在线上
+      final x = (head - ago * step).roundToDouble() + 0.5 + (1 - state._slide.value) * step;
       final yy = ys[n - 1 - ago];
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), Paint()..color = mark.withValues(alpha: 0.4));
       canvas.drawCircle(Offset(x, yy), 6, Paint()..color = fill);

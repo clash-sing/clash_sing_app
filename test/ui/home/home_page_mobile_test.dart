@@ -68,7 +68,7 @@ class _FakeProfileCubit extends ProfileCubit {
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
   _FakeSubscriptionItemCubit(this._state);
 
-  final SubscriptionItemsState _state;
+  SubscriptionItemsState _state;
 
   @override
   SubscriptionItemsState get state => _state;
@@ -79,10 +79,18 @@ class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
   /// 页面要求更新的订阅，按先后。
   final synced = <int>[];
 
+  /// 给了就让更新挂着：条目先变成「更新中」（和真的一样，上一次的失败原因留着），这个完成了才算结束。
+  Completer<bool>? hold;
+
   @override
   Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
     synced.add(profileId);
-    return true;
+    final pending = hold;
+    if (pending == null) return true;
+    final entry = _state.items[profileId]!;
+    _state = SubscriptionItemsState(items: {..._state.items, profileId: entry.copyWith(syncStatus: SyncStatus.loading)});
+    emit(_state);
+    return pending.future;
   }
 }
 
@@ -799,16 +807,35 @@ void main() {
           entry: SubscriptionItemEntry(
             profile: ProfileEntry(id: 1, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
             singBox: _fixture(),
-            syncStatus: SyncStatus.loading,
+            syncStatus: SyncStatus.error,
             failure: SyncFailure.timeout,
           ),
         );
-        expect(find.byKey(const ValueKey('home-sub-failed')), findsOneWidget);
+        // 从「更新失败」出发：那一行在，「重试」能点
+        final line = find.byKey(const ValueKey('home-sub-failed'));
         final retry = find.byKey(const ValueKey('home-sub-retry'));
+        expect(line, findsOneWidget);
+        expect(tester.getSemantics(retry).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        final top = tester.getTopLeft(line);
+
+        // 点「重试」，更新挂着：条目从「失败」变成「更新中」，每一帧那一行都在原处
+        final hold = Completer<bool>();
+        rig.subscription.hold = hold;
+        await tester.tap(retry);
+        expect(rig.subscription.synced, [1]);
+        expect(rig.subscription.state.entryOf(1)!.syncStatus, SyncStatus.loading);
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(line, findsOneWidget, reason: '重试开始后第 ${i + 1} 帧那一行不见了');
+          expect(tester.getTopLeft(line), top);
+        }
+        // 在途时「重试」不能点，再点不发第二次
         expect(tester.getSemantics(retry).getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
         await tester.tap(retry, warnIfMissed: false);
         await tester.pump();
-        expect(rig.subscription.synced, isEmpty);
+        expect(rig.subscription.synced, [1], reason: '更新还没结束时又发了一次');
+        hold.complete(false);
+        await tester.pump();
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

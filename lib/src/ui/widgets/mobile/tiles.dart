@@ -321,7 +321,10 @@ class Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shrink = adapt && isDesktopPlatform;
-    if (!shrink) return _build(context, fill: color ?? Theme.of(context).colorScheme.surfaceContainerLow);
+    // 触控的平台照旧变淡。鼠标操作的平台上不按鼠标的尺寸收的块（节点行）自己画悬停底色，不变淡
+    if (!shrink) {
+      return _build(context, fill: color ?? Theme.of(context).colorScheme.surfaceContainerLow, hoverDim: !isDesktopPlatform);
+    }
     // 鼠标操作的平台：底色只留给选中的、鼠标停着的、真正的按钮（[solid]）。没有指定颜色、
     // 或指定的就是面板底色的块，平时不画底色；能点的，鼠标移上去才画。指定了别的颜色
     // （深蓝的选中、警告）的照画
@@ -331,15 +334,16 @@ class Tile extends StatelessWidget {
     // 画出来的底：面板色换成内容面上分得开的那一种（深色下面板色和内容面几乎同色）
     final paint = color == null || color == card ? DesktopLook.fill(AppTone.of(context)) : color!;
     final tappable = onTap != null || onLongPress != null;
-    if (!tappable) return _build(context, fill: flat ? clear : paint);
+    if (!tappable) return _build(context, fill: flat ? clear : paint, hoverDim: false);
     // 能点的块不管现在是哪种颜色，外面都包同一层：颜色在「选中」和「没选中」之间换时
     // 部件树的形状不变，键盘焦点留在这一块上
+    // 平时没有底色的行，鼠标移上去换底色；一直有底色的块（实心的、选中的）底色不变，改成整块变淡
     return HoverBuilder(
-      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? paint : clear) : paint),
+      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? paint : clear) : paint, hoverDim: !flat),
     );
   }
 
-  Widget _build(BuildContext context, {required Color fill}) {
+  Widget _build(BuildContext context, {required Color fill, required bool hoverDim}) {
     final shrink = adapt && isDesktopPlatform;
     final minHeight = shrink ? pointerExtent(this.minHeight) : this.minHeight;
     // 鼠标操作的平台上一行就是一行，不再连成一片拼块：四个角一样
@@ -383,10 +387,15 @@ class Tile extends StatelessWidget {
       selected: selected,
       expanded: expanded,
       focusRadius: radius,
-      // 焦点框按这一块实际的底色选：深蓝底上用浅的，别的底上用深蓝
-      focusColor: fill == AppTone.of(context).sel ? AppTone.of(context).onSel : AppTone.of(context).sel,
-      // 鼠标操作的平台上行有自己的悬停底色
-      hoverDim: !isDesktopPlatform,
+      // 鼠标操作的平台、以及已经按鼠标的尺寸排好的块（选中时底是淡的）：焦点框按这一块实际的
+      // 底色选，深蓝底上用浅的，别的底上用深蓝。触控的平台上别的块不指定（按选中与否决定）
+      focusColor: adapt && !isDesktopPlatform
+          ? null
+          : fill == AppTone.of(context).sel
+          ? AppTone.of(context).onSel
+          : AppTone.of(context).sel,
+      // 自己有悬停底色的行不再变淡
+      hoverDim: hoverDim,
       child: body,
     );
   }

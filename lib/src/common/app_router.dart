@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
@@ -138,6 +139,8 @@ class AppRouter {
             state,
             // 添加只有两三个输入框；编辑的字段多
             maxHeight: id == null ? 348 : 680,
+            // 和页面自己的标题同一句
+            label: (context) => id == null ? S.of(context).addSubscription : S.of(context).editSubscription,
             child: SubscriptionPage(
               profileId: id,
               fromSubscriptionsPage: origin.fromSubscriptionsPage,
@@ -152,7 +155,13 @@ class AppRouter {
             path: 'append_rules',
             pageBuilder: (BuildContext context, GoRouterState state) {
               final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-              return _formPage(state, maxHeight: 680, child: AppendRulesPage(profileId: id));
+              return _formPage(
+                state,
+                maxHeight: 680,
+                label: (context) =>
+                    id == null ? S.of(context).appendRulesGlobalTitle : S.of(context).appendRulesProfileTitle,
+                child: AppendRulesPage(profileId: id),
+              );
             },
           ),
         ],
@@ -169,6 +178,7 @@ class AppRouter {
           return _formPage(
             state,
             maxHeight: 680,
+            label: (context) => S.of(context).appendRules,
             child: const AppendRulesPage(switchScope: true),
           );
         },
@@ -199,8 +209,14 @@ class AppRouter {
 /// 表单这类二级页面的页面对象。
 ///
 /// 触控的平台：和 go_router 默认生成的一样（MaterialPage，带 key、name、参数、恢复 id），
-/// 转场和返回手势都不变。鼠标操作的平台：一块对话框（见 [DesktopDialogPage]）。
-Page<void> _formPage(GoRouterState state, {required Widget child, required double maxHeight}) {
+/// 转场和返回手势都不变。鼠标操作的平台：一块对话框（见 [DesktopDialogPage]），[label] 是它读给
+/// 读屏的名字。
+Page<void> _formPage(
+  GoRouterState state, {
+  required Widget child,
+  required double maxHeight,
+  required String Function(BuildContext context) label,
+}) {
   final name = state.name ?? state.path;
   final arguments = <String, String>{...state.pathParameters, ...state.uri.queryParameters};
   if (!isDesktopPlatform) {
@@ -212,5 +228,12 @@ Page<void> _formPage(GoRouterState state, {required Widget child, required doubl
       child: child,
     );
   }
-  return DesktopDialogPage<void>(key: state.pageKey, name: name, arguments: arguments, maxHeight: maxHeight, child: child);
+  return DesktopDialogPage<void>(
+    key: state.pageKey,
+    name: name,
+    arguments: arguments,
+    maxHeight: maxHeight,
+    label: label,
+    child: child,
+  );
 }

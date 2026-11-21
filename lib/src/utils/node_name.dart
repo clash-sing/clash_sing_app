@@ -12,7 +12,7 @@ class NodeName {
 /// 显示时不画的旗：每一项是拼成这面旗的两个区域指示符（按字母写）。
 const _hiddenFlags = {'TW'};
 
-/// 节点名在界面上显示时的样子：去掉不画的旗（连同它后面的空白）。只用在显示上，不改节点名本身。
+/// 节点名在界面上显示时的样子：去掉不画的旗（连同它后面多出来的空白）。只用在显示上，不改节点名本身。
 ///
 /// 旗是两个「区域指示符」拼成的。连着的指示符按两个一对来认，不会把前一面旗的后半个和
 /// 后一面旗的前半个错拼成一面。
@@ -31,9 +31,12 @@ String displayNodeName(String name) {
       i++;
       if (_hiddenFlags.contains(code)) {
         changed = true;
-        // 旗后面的空白一起去掉
-        while (i + 1 < runes.length && String.fromCharCode(runes[i + 1]).trim().isEmpty) {
-          i++;
+        // 旗后面的空白：前面没有字、或者前面已经是空白时才一起去掉；
+        // 否则它是旗前旗后两个词之间唯一的空白，去掉了两个词就并成一个
+        if (out.isEmpty || String.fromCharCode(out.last).trim().isEmpty) {
+          while (i + 1 < runes.length && String.fromCharCode(runes[i + 1]).trim().isEmpty) {
+            i++;
+          }
         }
         continue;
       }
@@ -53,6 +56,11 @@ String displayNodeName(String name) {
 NodeName splitNodeName(String raw) {
   final name = displayNodeName(raw);
   final parts = name.split('|').map((e) => e.trim()).toList();
+  // 第一段是去掉旗以后才空出来的：主行取第一个非空的段，不以分隔符开头
+  if (parts.first.isEmpty && !raw.trimLeft().startsWith('|')) {
+    final kept = parts.where((e) => e.isNotEmpty).toList();
+    if (kept.isNotEmpty) return NodeName(kept.first, kept.length < 2 ? null : kept.skip(1).join(' · '));
+  }
   if (parts.length < 2 || parts.first.isEmpty) return NodeName(name.trim());
   final rest = parts.skip(1).where((e) => e.isNotEmpty).toList();
   return NodeName(parts.first, rest.isEmpty ? null : rest.join(' · '));

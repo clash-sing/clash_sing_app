@@ -254,6 +254,53 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台：右键菜单和「…」菜单的每一项都一样，按顺序是更新、编辑、复制链接、订阅主页、删除', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final profiles = await bootstrapDb(tester, webPageUrl: 'https://panel.example.com');
+      final id = profiles.getProfiles().single.id;
+      await pumpItem(tester, id);
+      await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      final l10n = S.of(tester.element(find.text('订阅A').first));
+      List<String?> menuLabels() => tester
+          .widgetList<Text>(find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.byType(Text)))
+          .map((text) => text.data)
+          .toList();
+
+      await tester.tap(find.byKey(const ValueKey('subscription_more')));
+      await tester.pumpAndSettle();
+      final fromMore = menuLabels();
+      expect(fromMore, [
+        l10n.syncSubscription,
+        l10n.editSubscription,
+        l10n.copyLink,
+        '${l10n.a11yOpenSubscriptionSite}（panel.example.com）',
+        l10n.deleteSubscription,
+      ]);
+      // 关掉这一份（点菜单外面），再用右键打开
+      await tester.tapAt(const Offset(4, 596));
+      await tester.pumpAndSettle();
+      expect(find.byType(PopupMenuItem<int>), findsNothing);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('订阅A').first),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(menuLabels(), fromMore);
+
+      // 订阅主页那一项打开的是这个订阅的主页
+      await tester.tap(find.textContaining('panel.example.com'));
+      await tester.pumpAndSettle();
+      expect(launchedUrls, ['https://panel.example.com']);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('鼠标操作的平台：一个订阅是一行——名字在左，用量在中间，更新、编辑、更多三颗小键在行尾', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(760, 600);

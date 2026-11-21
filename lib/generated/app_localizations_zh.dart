@@ -1226,9 +1226,6 @@ class SZh extends S {
   }
 
   @override
-  String get defaultGroupLabel => '默认代理组';
-
-  @override
   String get groupManual => '手动选择';
 
   @override
@@ -1237,11 +1234,6 @@ class SZh extends S {
   @override
   String nodesCount(int count) {
     return '节点 · $count 个';
-  }
-
-  @override
-  String itemsCount(int count) {
-    return '$count 项';
   }
 
   @override
@@ -2509,9 +2501,6 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get defaultGroupLabel => '預設代理組';
-
-  @override
   String get groupManual => '手動選擇';
 
   @override
@@ -2520,11 +2509,6 @@ class SZhHant extends SZh {
   @override
   String nodesCount(int count) {
     return '節點 · $count 個';
-  }
-
-  @override
-  String itemsCount(int count) {
-    return '$count 項';
   }
 
   @override

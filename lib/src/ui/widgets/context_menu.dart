@@ -50,9 +50,14 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                   width: 26,
                   child: item.checked! ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
-              Text(
-                item.label,
-                style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+              // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略
+              Flexible(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                ),
               ),
             ],
           ),

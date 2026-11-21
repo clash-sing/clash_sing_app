@@ -220,6 +220,93 @@ void main() {
     }
   });
 
+  /// 放一条三项个性化都设过的订阅，返回它的编号。
+  Future<int> seedPersonalized(WidgetTester tester, ProfileRepository profiles) async {
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+          userAgent: 'ProfileUA',
+          testUrl: 'https://example.com/latency',
+          allowInsecure: true,
+        ),
+        configJson: '{}',
+      );
+    });
+    return profileId;
+  }
+
+  /// 改名字再保存，等名字落库：保存走完了。个性化那一节里的东西不碰。
+  Future<void> renameAndSave(WidgetTester tester, ProfileRepository profiles, int profileId) async {
+    await tester.ensureVisible(find.byKey(const ValueKey('subscription-name')));
+    await tester.enterText(find.byKey(const ValueKey('subscription-name')), 'B');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-subscription')));
+    await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
+  }
+
+  testWidgets('鼠标操作的平台、个性化设置收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      // 设过值的订阅默认展开：先收起
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      expect(find.text('ProfileUA'), findsOneWidget);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('ProfileUA'), findsNothing);
+      expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
+
+      await renameAndSave(tester, profiles, profileId);
+      final row = profiles.getProfile(profileId)!;
+      expect(row.userAgent, 'ProfileUA', reason: '收起着保存，User-Agent 变了');
+      expect(row.testUrl, 'https://example.com/latency', reason: '收起着保存，测试 URL 变了');
+      expect(row.allowInsecure, isTrue, reason: '收起着保存，证书校验变了');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、展开改了三项再收起保存：落库的是改后的值（收起的输入框照样交值）', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      await tester.enterText(find.widgetWithText(TextFormField, 'ProfileUA'), 'EditedUA');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'https://example.com/latency'),
+        'https://example.com/edited',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('allow-insecure')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('allow-insecure')), matching: find.text('关闭')));
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('EditedUA'), findsNothing);
+
+      await renameAndSave(tester, profiles, profileId);
+      final row = profiles.getProfile(profileId)!;
+      expect(row.userAgent, 'EditedUA', reason: '收起以后保存，改过的 User-Agent 没有落库');
+      expect(row.testUrl, 'https://example.com/edited', reason: '收起以后保存，改过的测试 URL 没有落库');
+      expect(row.allowInsecure, isFalse, reason: '收起以后保存，改过的证书校验没有落库');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
     final profiles = await bootstrapDb(tester);
     late int profileId;

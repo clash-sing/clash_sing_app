@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 二级页面（添加和编辑订阅这类表单）在不同平台上怎么出现。
@@ -10,9 +11,20 @@ import 'package:material_ui/material_ui.dart';
 /// 两三个输入框把整个界面换掉。点外面不关（表单里可能填了东西）；Esc 走页面自己的返回
 /// （见 EscToBack），页面不让返回时照样不返回。
 class DesktopDialogPage<T> extends Page<T> {
-  const DesktopDialogPage({required this.child, this.maxHeight = 640, super.key, super.name, super.arguments});
+  const DesktopDialogPage({
+    required this.child,
+    this.maxHeight = 640,
+    this.label,
+    super.key,
+    super.name,
+    super.arguments,
+  });
 
   final Widget child;
+
+  /// 这块对话框读给读屏的名字（一般就是里面那一页的标题）：给了，读屏进入时播报它。
+  /// 写成函数：名字是界面语言的文案，到对话框自己构建时才取。
+  final String Function(BuildContext context)? label;
 
   /// 对话框最高多高。字段少的表单给小一点，不留一大片空白。
   final double maxHeight;
@@ -34,15 +46,32 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   /// 它看这个数，自己跟着压暗（见 WindowCaptionBar）。
   static final ValueNotifier<int> open = ValueNotifier(0);
 
+  /// 把 [open] 加上 [delta]（不减到零以下）。
+  ///
+  /// 页面是声明出来的时候（路由表、Navigator 的 pages），导航器在构建期里调 didPush、didAdd、
+  /// dispose。看这个数的部件在导航器外面，构建期里不能让它重画：这时等这一帧结束再改。
+  static void _publish(int delta) {
+    void apply() {
+      final next = open.value + delta;
+      open.value = next < 0 ? 0 : next;
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
+    } else {
+      apply();
+    }
+  }
+
   @override
   TickerFuture didPush() {
-    open.value++;
+    _publish(1);
     return super.didPush();
   }
 
   @override
   void didAdd() {
-    open.value++;
+    _publish(1);
     super.didAdd();
   }
 
@@ -58,15 +87,19 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   void _release() {
     if (_released) return;
     _released = true;
-    if (open.value > 0) open.value--;
+    _publish(-1);
   }
 
   @override
   void dispose() {
     // 没有经过 didPop 就被撤掉（整棵导航树换掉）时也要还回去
     _release();
+    _curved?.dispose();
     super.dispose();
   }
+
+  /// 过渡用的曲线：它在父动画上挂着监听，所以只建一次（父动画换了才重建），路由销毁时释放。
+  CurvedAnimation? _curved;
 
   /// 压暗后面界面的那一层颜色。顶条用同一个。
   static const Color scrim = Color(0x520A0E1E);
@@ -88,9 +121,12 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final tone = AppTone.of(context);
-    // 对读屏是一个对话框：焦点和朗读范围收在里面
+    final label = _page.label?.call(context);
+    // 对读屏是一个对话框：焦点和朗读范围收在里面。有名字时打开就读出名字
     return Semantics(
       scopesRoute: true,
+      namesRoute: label != null,
+      label: label,
       explicitChildNodes: true,
       child: SafeArea(
       child: Center(
@@ -124,7 +160,11 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    final curved = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Motion.depart);
+    if (_curved?.parent != animation) {
+      _curved?.dispose();
+      _curved = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Motion.depart);
+    }
+    final curved = _curved!;
     return FadeTransition(
       opacity: curved,
       child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(curved), child: child),

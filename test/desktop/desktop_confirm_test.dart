@@ -6,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Future<bool?> open(WidgetTester tester, {required bool destructive}) async {
-    bool? result;
+  /// 打开确认框。返回的列表在确认框关掉以后才有一项：它的返回值。
+  Future<List<bool?>> open(WidgetTester tester, {required bool destructive}) async {
+    final result = <bool?>[];
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
@@ -15,12 +16,14 @@ void main() {
           body: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
-                result = await showConfirmSheet(
-                  context,
-                  title: '删除订阅？',
-                  message: '这个操作不能撤销。',
-                  confirmLabel: '删除',
-                  destructive: destructive,
+                result.add(
+                  await showConfirmSheet(
+                    context,
+                    title: '删除订阅？',
+                    message: '这个操作不能撤销。',
+                    confirmLabel: '删除',
+                    destructive: destructive,
+                  ),
                 );
               },
               child: const Text('打开'),
@@ -40,7 +43,8 @@ void main() {
     addTearDown(tester.view.reset);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      await open(tester, destructive: true);
+      final result = await open(tester, destructive: true);
+      expect(result, isEmpty);
       expect(find.byType(BottomSheet), findsNothing);
       final panel = tester.getRect(find.byKey(const ValueKey('confirm-panel')));
       expect(panel.width, lessThanOrEqualTo(380));
@@ -60,6 +64,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('confirm-panel')), findsNothing);
+      // 危险的操作点了确认：返回的是「确认」
+      expect(result, [true]);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -163,12 +169,16 @@ void main() {
   testWidgets('macOS：取消在前，主动作在最右', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     try {
-      await openHeld(tester, destructive: false);
+      final result = await openHeld(tester, destructive: false);
       final ok = tester.getRect(find.byKey(const ValueKey('confirm-ok')));
       final cancel = tester.getRect(find.byKey(const ValueKey('confirm-cancel')));
       expect(cancel.right, lessThanOrEqualTo(ok.left));
+      expect(result, isEmpty);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      // Esc 是取消：确认框关掉，返回的不是「确认」（焦点在确认键上也一样）
+      expect(find.byKey(const ValueKey('confirm-panel')), findsNothing);
+      expect(result, [false]);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
