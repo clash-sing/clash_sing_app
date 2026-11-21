@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
@@ -275,7 +276,12 @@ class _MyAppState extends State<MyApp> with WindowListener {
           // 手机宽度下整套界面按屏宽等比放大，比例和设计稿（340 宽）一致
           return DesignScale(
             child: AnimatedTheme(
-              data: appTheme(Theme.of(context).brightness, connected: connected),
+              data: appTheme(
+                Theme.of(context).brightness,
+                connected: connected,
+                // 鼠标操作的平台上汉字写明用哪个系统字体：繁体界面用繁体的那一个
+                traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
+              ),
               duration: Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
               child: Builder(

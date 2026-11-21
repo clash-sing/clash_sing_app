@@ -17,6 +17,20 @@ abstract final class DesktopLook {
     _ => const ['Noto Sans CJK SC', 'Noto Color Emoji'],
   };
 
+  /// 繁体界面用的那一份：汉字换成同一家族的繁体字体（字形按繁体的写法），其余和 [fontFallback] 一样。
+  static List<String> traditionalFontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {
+    TargetPlatform.windows => const ['Microsoft JhengHei UI', EmojiFontLoader.fontFamily, 'Segoe UI Emoji'],
+    TargetPlatform.macOS => const ['PingFang TC', 'Apple Color Emoji'],
+    _ => const ['Noto Sans CJK TC', 'Noto Color Emoji'],
+  };
+
+  /// 这个界面语言的汉字是不是繁体：写明 Hant 的；没有写字形、地区是台港澳的。
+  static bool usesTraditionalHan(Locale locale) {
+    if (locale.languageCode != 'zh') return false;
+    if (locale.scriptCode != null) return locale.scriptCode == 'Hant';
+    return const {'TW', 'HK', 'MO'}.contains(locale.countryCode);
+  }
+
   /// 内容面：白里留一点窗口的底色。窗口的底色（跟着连接状态换的那一层）留在边上和侧栏里。
   static Color sheet(AppTone tone, Brightness brightness) => Color.alphaBlend(
     const Color(0xFFFFFFFF).withValues(alpha: brightness == Brightness.dark ? 0.05 : 0.78),
