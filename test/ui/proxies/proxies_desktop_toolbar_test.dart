@@ -147,6 +147,8 @@ void main() {
       expect(find.descendant(of: note, matching: find.textContaining('连接后才能')), findsOneWidget);
       final connect = find.byKey(const ValueKey('proxies-connect'));
       expect(tester.getSemantics(connect).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      // 和别的按钮同一个字重
+      expect(tester.widget<Text>(find.descendant(of: connect, matching: find.byType(Text))).style?.fontWeight, FontWeight.w700);
       // 在工具栏的上面
       expect(tester.getRect(note).bottom, lessThanOrEqualTo(tester.getRect(search).top));
       // 连接中、断开中不写这一条（这时再点「连接」会重发一次启动）
@@ -198,6 +200,22 @@ void main() {
     expect(find.byKey(const ValueKey('proxies-sort-inline')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-more')), findsNothing);
+  });
+
+  testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1600);
+      final wide = tester.getRect(find.byType(ProxyTile).first);
+      expect(wide.width, lessThanOrEqualTo(900));
+      expect(wide.left, lessThan(30));
+      await pump(tester, width: 700);
+      final normal = tester.getRect(find.byType(ProxyTile).first);
+      expect(normal.right, greaterThan(700 - 30));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('窗口窄到放不下排序和视图：它们让出去，留一颗「…」能进原来的面板', (tester) async {

@@ -17,6 +17,7 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
+import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -128,6 +129,9 @@ class _Rig {
 
   /// 放在桌面主框架里（品牌、状态词、电源键都在侧栏）。
   bool desktop = false;
+
+  /// 用深色主题搭页面。
+  bool dark = false;
   _Rig({
     Future<IpModel?> Function()? ipLoader,
     SubscriptionItemEntry? entry,
@@ -211,7 +215,7 @@ class _Rig {
       BlocProvider<WindowsServiceCubit>.value(value: windowsService),
     ],
     child: MaterialApp(
-      theme: lightTheme,
+      theme: dark ? darkTheme : lightTheme,
       locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
@@ -604,6 +608,123 @@ void main() {
         expect(rig.vpn.events.whereType<VpnStopRequested>(), hasLength(1));
         rig.vpn.push(const VpnState());
         await tester.pumpAndSettle();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('点了「连接」、前置检查还没走完：已经写「连接中」，按钮是「取消」；取消后检查走完也不发启动请求', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      var now = DateTime.now();
+      connectClock = () => now;
+      final gate = Completer<void>();
+      freshGate = () => gate.future;
+      addTearDown(() {
+        connectClock = DateTime.now;
+        freshGate = ensureSubscriptionFresh;
+      });
+      try {
+        final rig = await open(tester, 610);
+        rig.vpn.push(const VpnState());
+        await tester.pumpAndSettle();
+        rig.vpn.events.clear();
+        final button = find.byKey(const ValueKey('home-idle-connect'));
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(rig.vpn.events.whereType<VpnStartRequested>(), isEmpty);
+        expect(find.text('连接中'), findsOneWidget);
+        expect(find.descendant(of: button, matching: find.text('取消')), findsOneWidget);
+        // 双击的第二下落在刚换出来的「取消」上：不算
+        now = now.add(const Duration(milliseconds: 200));
+        await tester.tap(button);
+        await tester.pump();
+        expect(find.text('连接中'), findsOneWidget);
+        now = now.add(const Duration(seconds: 1));
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('未连接'), findsOneWidget);
+        expect(find.descendant(of: button, matching: find.text('连接')), findsOneWidget);
+        gate.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(rig.vpn.events.whereType<VpnStartRequested>(), isEmpty);
+        expect(rig.vpn.events.whereType<VpnStopRequested>(), isEmpty);
+        await tester.pumpAndSettle();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('前置检查里取消以后又点「连接」：接着原来那一次走，只发一次启动请求', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      var now = DateTime.now();
+      connectClock = () => now;
+      final gate = Completer<void>();
+      var gateCalls = 0;
+      freshGate = () {
+        gateCalls++;
+        return gate.future;
+      };
+      addTearDown(() {
+        connectClock = DateTime.now;
+        freshGate = ensureSubscriptionFresh;
+      });
+      try {
+        final rig = await open(tester, 610);
+        rig.vpn.push(const VpnState());
+        await tester.pumpAndSettle();
+        rig.vpn.events.clear();
+        final button = find.byKey(const ValueKey('home-idle-connect'));
+        await tester.tap(button);
+        await tester.pump();
+        now = now.add(const Duration(seconds: 1));
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('未连接'), findsOneWidget);
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('连接中'), findsOneWidget);
+        gate.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(gateCalls, 1);
+        expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
+        // 请求发出去、内核还没有反应的这一小段：仍然写「连接中」
+        expect(find.text('连接中'), findsOneWidget);
+        rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
+        await tester.pump();
+        expect(connectPreparing.value, isFalse);
+        rig.vpn.push(const VpnState());
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 4));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('深色、没连接：出口那一行的刷新键有看得见的底（不和内容面同色）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(610, 700);
+        addTearDown(tester.view.reset);
+        final rig = _Rig()
+          ..desktop = true
+          ..dark = true
+          ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+        addTearDown(rig.dispose);
+        await tester.pumpWidget(rig.page());
+        await tester.pumpAndSettle();
+        final body = find.byKey(const ValueKey('exit-ip-refresh-body'));
+        expect(body, findsOneWidget);
+        final tone = AppTone.of(tester.element(body));
+        final fill = (tester.widget<Container>(body).decoration as BoxDecoration).color;
+        expect(fill, isNot(tone.card));
+        expect(fill, DesktopLook.fill(tone));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

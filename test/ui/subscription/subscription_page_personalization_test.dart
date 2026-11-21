@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -165,6 +166,59 @@ void main() {
     }
     if (!condition()) fail('等待超时: 保存落库未完成');
   }
+
+  testWidgets('鼠标操作的平台、这个订阅没有个性化的值：这一节默认收起，只有一行标题；点一下展开，再点收起', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      expect(toggle, findsOneWidget);
+      expect(find.descendant(of: toggle, matching: find.text('个性化设置')), findsOneWidget);
+      expect(find.text('User-Agent'), findsNothing);
+      expect(find.text('本订阅的附加规则'), findsNothing);
+      // 读屏：是一颗按钮，报「已收起」
+      expect(
+        tester.getSemantics(toggle),
+        isSemantics(isButton: true, hasTapAction: true, hasExpandedState: true, isExpanded: false),
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('User-Agent'), findsOneWidget);
+      expect(find.text('本订阅的附加规则'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('User-Agent'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、这个订阅设过个性化的值：这一节默认展开（设过的东西不藏起来）', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub', userAgent: 'ProfileUA'),
+        configJson: '{}',
+      );
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      expect(find.byKey(const ValueKey('subscription-advanced-toggle')), findsOneWidget);
+      expect(find.text('ProfileUA'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
     final profiles = await bootstrapDb(tester);

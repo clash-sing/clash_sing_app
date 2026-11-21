@@ -214,6 +214,65 @@ class NoSubscriptionTile extends StatelessWidget {
   }
 }
 
+/// 鼠标操作的平台上的空状态：一句标题、一句说明、一颗带字的实心按钮，三样居中。
+///
+/// 节点页和订阅页在还没有订阅时都用它，按钮的样子和主页那颗「添加订阅」一致：
+/// 同一个动作在三页上是同一种东西。
+class EmptyAction extends StatelessWidget {
+  const EmptyAction({
+    super.key,
+    required this.title,
+    this.tip,
+    required this.actionKey,
+    required this.actionLabel,
+    required this.onAction,
+    this.bottomInset = 40,
+  });
+
+  final String title;
+  final String? tip;
+  final Key actionKey;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  /// 下面留多少：内容看起来在页面中间偏上一点。
+  final double bottomInset;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final tip = this.tip;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+            ),
+            if (tip != null) ...[
+              const SizedBox(height: 4),
+              Text(tip, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: tone.mut)),
+            ],
+            const SizedBox(height: 16),
+            Capsule(
+              key: actionKey,
+              size: CapsuleSize.header,
+              grow: false,
+              color: tone.sel,
+              onTap: onAction,
+              child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 「下三角」的选项：从底部升起一个面板，里面是一组拼块，当前项是深蓝。
 ///
 /// 选了返回一条记录（值本身可以是 null，例如「跟随系统」）；没选就关掉返回 null。
@@ -574,7 +633,11 @@ Future<bool> showConfirmSheet(
                             // 危险的确认：回车落在取消上，不会一按就删
                             autofocus: destructive,
                             onTap: () => Navigator.pop(dialogContext, false),
-                            child: Text(cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+                            child: CapsuleLabel(
+                              cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                              size: CapsuleSize.header,
+                              color: tone.ink,
+                            ),
                           );
                             final okKey = Capsule(
                             key: const ValueKey('confirm-ok'),
@@ -583,9 +646,10 @@ Future<bool> showConfirmSheet(
                             autofocus: !destructive,
                             color: destructive ? tone.bad : tone.sel,
                             onTap: () => Navigator.pop(dialogContext, true),
-                            child: DefaultTextStyle.merge(
-                              style: TextStyle(color: destructive ? tone.page : tone.onSel),
-                              child: Text(confirmLabel),
+                            child: CapsuleLabel(
+                              confirmLabel,
+                              size: CapsuleSize.header,
+                              color: destructive ? tone.page : tone.onSel,
                             ),
                           );
                             return primaryActionFirst

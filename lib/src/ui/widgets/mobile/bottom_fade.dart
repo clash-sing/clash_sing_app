@@ -1,0 +1,68 @@
+import 'package:material_ui/material_ui.dart';
+
+/// 竖着滚的一块：下面还有内容时下沿渐隐，看得出还能往下滚；滚到底就不渐隐。
+///
+/// 给不常显示滚动条的地方用（对话框里的表单）：内容被下面的按钮栏一刀切掉时，
+/// 看不出下面还有东西。
+class BottomFade extends StatefulWidget {
+  const BottomFade({super.key, required this.child, this.extent = 24});
+
+  /// 里面要有一个竖向的可滚动组件。
+  final Widget child;
+
+  /// 渐隐的那一段有多高。
+  final double extent;
+
+  @override
+  State<BottomFade> createState() => _BottomFadeState();
+}
+
+class _BottomFadeState extends State<BottomFade> {
+  bool _fade = false;
+
+  final _childKey = GlobalKey();
+
+  void _update(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return;
+    final more = metrics.pixels < metrics.maxScrollExtent - 2;
+    if (more == _fade) return;
+    // 可能正在排版：等这一帧结束再重建
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && more != _fade) setState(() => _fade = more);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 加上、去掉遮罩时里面的可滚动组件要是同一个（带着它的滚动位置），所以用 GlobalKey 挂着
+    final listened = NotificationListener<ScrollMetricsNotification>(
+      key: _childKey,
+      onNotification: (n) {
+        _update(n.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          _update(n.metrics);
+          return false;
+        },
+        child: widget.child,
+      ),
+    );
+    if (!_fade) return listened;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        final edge = (widget.extent / rect.height).clamp(0.0, 0.5);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Colors.black, Colors.black, Colors.transparent],
+          stops: [0, 1 - edge, 1],
+        ).createShader(rect);
+      },
+      child: listened,
+    );
+  }
+}
