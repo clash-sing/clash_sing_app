@@ -5,7 +5,7 @@ import 'package:flutter/painting.dart';
 
 /// 鼠标操作的平台上的「表达」：字体、表面、控件的画法。
 ///
-/// 品牌（深蓝表示选中、底色跟着连接状态换、一行高的是胶囊、信息的主次）所有平台一样；
+/// 品牌（深蓝表示选中、底色跟着连接状态换、能按的东西是胶囊、信息的主次）所有平台一样；
 /// 这里只定桌面怎么把它画出来。颜色都从 [AppTone] 的角色算出来，不另起一套色值。
 abstract final class DesktopLook {
   /// 汉字和 emoji 落到哪些字体。拉丁字母和数字用应用自带的品牌字体（和手机一样），汉字用
@@ -38,6 +38,12 @@ abstract final class DesktopLook {
 
   /// 状态带上的小字：正文色淡一档。带的底比内容面深，灰字压在上面对比度不够稳。
   static Color onBand(AppTone tone) => tone.ink.withValues(alpha: 0.74);
+
+  /// 弹出来的面（对话框、确认框、菜单）外面的一圈细边。
+  ///
+  /// 深色下这些面和后面被压暗的界面几乎同色，阴影在深色的底上也看不出：靠这一圈分开。
+  /// 浅色下面比后面亮得多，不要边。
+  static BorderSide edge(AppTone tone) => _dark(tone) ? BorderSide(color: tone.track) : BorderSide.none;
 
   static bool _dark(AppTone tone) => tone.page.computeLuminance() < 0.2;
 }

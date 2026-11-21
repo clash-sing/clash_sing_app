@@ -1436,6 +1436,18 @@ abstract class S {
   /// **'更新失败'**
   String get syncFailed;
 
+  /// No description provided for @homeSubSyncFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅上次更新失败'**
+  String get homeSubSyncFailed;
+
+  /// No description provided for @homeSubSyncFailedBecause.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅上次更新失败：{reason}'**
+  String homeSubSyncFailedBecause(String reason);
+
   /// No description provided for @syncFailedBecause.
   ///
   /// In zh, this message translates to:
@@ -2138,6 +2150,12 @@ abstract class S {
   /// **'断开'**
   String get actionDisconnect;
 
+  /// No description provided for @actionCancelConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消连接'**
+  String get actionCancelConnect;
+
   /// No description provided for @searchProxies.
   ///
   /// In zh, this message translates to:
@@ -2293,6 +2311,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'自动选择'**
   String get groupAuto;
+
+  /// No description provided for @nodesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 · {count} 个'**
+  String nodesCount(int count);
 
   /// No description provided for @itemsCount.
   ///

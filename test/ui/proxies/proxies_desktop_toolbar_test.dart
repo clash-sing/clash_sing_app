@@ -208,7 +208,7 @@ void main() {
     expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
   });
 
-  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着组名和项数，有去节点页的入口', (tester) async {
+  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着有多少个节点，有去节点页的入口', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(700, 700);
     addTearDown(tester.view.reset);
@@ -236,7 +236,9 @@ void main() {
     // 没有一排代理组标签：别的组的名字不出现
     expect(find.text('proxy'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-embedded-group')), findsOneWidget);
-    expect(find.textContaining('second'), findsOneWidget);
+    // 表头写有多少个可选的，不写组名
+    expect(find.text('节点 · 2 个'), findsOneWidget);
+    expect(find.textContaining('second'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
   });
@@ -291,7 +293,7 @@ void main() {
 
   ClientGroupItem it(String tag, String type) => ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
 
-  testWidgets('主页里的代理组：表头写明是默认代理组、手动选择；嵌套的组在类型一栏写「自动选择」，行尾有去看它的入口；节点写协议、没有入口', (tester) async {
+  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；没有类型一栏；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       proxies.groupsOverride = [
@@ -302,11 +304,21 @@ void main() {
       ];
       await pumpEmbedded(tester, 'mix');
       final header = find.byKey(const ValueKey('proxies-embedded-group'));
-      expect(find.descendant(of: header, matching: find.text('默认代理组')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('手动选择')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('节点 · 2 个')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('默认代理组')), findsNothing);
+      expect(find.descendant(of: header, matching: find.text('mix')), findsNothing);
+      // 手动选择是平常的情形，不写；自动选择才写（它决定了下面的行能不能点）
+      expect(find.descendant(of: header, matching: find.text('手动选择')), findsNothing);
+      // 没有「类型」一栏：列头不写，行里也不写协议和组的类型
+      expect(find.text('类型'), findsNothing);
+      // 只剩名字和延迟两样，不要列头那一行（节点页有三栏，照常有列头）
+      expect(find.text('名称'), findsNothing);
+      expect(find.text('延迟'), findsNothing);
+      expect(find.text('自动选择'), findsNothing);
+      expect(find.textContaining('socks'), findsNothing);
       final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
       expect(tiles.map((t) => t.name), ['auto', 'node-0']);
-      expect(tiles[0].type, '自动选择');
+      expect(tiles[0].type, isNull);
       // 主页里选中的组不写「→ 落到的节点」：状态带已经写了是哪个节点、经哪个组选的
       expect(tiles[0].selected, isTrue);
       expect(tiles[0].via, isNull);
@@ -315,7 +327,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('node-0.*正在使用')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-in-use')), findsOneWidget);
       expect(tiles[0].isGroup, isTrue);
-      expect(tiles[1].type, OutboundType.socks);
+      expect(tiles[1].type, isNull);
       expect(tiles[1].isGroup, isFalse);
       expect(find.byKey(const ValueKey('proxy-open-auto')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-open-node-0')), findsNothing);
@@ -356,11 +368,11 @@ void main() {
     }
   });
 
-  testWidgets('主页里的代理组表头：窗口很窄、组名很长、字号放大时不溢出', (tester) async {
+  testWidgets('主页里的节点列表表头：窗口很窄、字号放大、带「自动选择」的标记时不溢出', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       proxies.groupsOverride = [
-        ClientGroup(tag: '一个名字特别特别长的默认代理组用来撑开表头', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+        ClientGroup(tag: '一个名字特别特别长的默认代理组用来撑开表头', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
             items: [for (var i = 0; i < 120; i++) it('node-$i', OutboundType.socks)]),
       ];
       for (final width in [360.0, 440.0, 520.0]) {

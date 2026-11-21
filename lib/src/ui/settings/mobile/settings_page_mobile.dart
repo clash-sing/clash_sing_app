@@ -536,11 +536,11 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                   scale: isDesktopPlatform ? 1 : 0.98,
                   child: Material(
                     color: isDesktopPlatform ? Colors.transparent : tone.card,
-                    borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: children.length),
+                    borderRadius: isDesktopPlatform ? PointerDensity.rowRadius : tileRadius(index: i, count: children.length),
                     clipBehavior: Clip.antiAlias, // 让波纹不超出这一块的圆角
                     // 鼠标操作的平台：键盘聚焦到这一行时外面一圈框（行自己的焦点底色太淡，看不出）
                     child: isDesktopPlatform
-                        ? FocusOutline(radius: PointerDensity.radius, child: children[i])
+                        ? FocusOutline(radius: PointerDensity.rowRadius, child: children[i])
                         : children[i],
                   ),
                 ),

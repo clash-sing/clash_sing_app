@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart' show ProfileEntry;
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -146,7 +147,10 @@ class SubscriptionItem extends StatelessWidget {
         iconColor: ink,
         onTap: onTap,
       );
-      return Tile(
+      // 右键：和行尾「…」同一份菜单
+      return ContextMenuRegion(
+        items: subscriptionMenuItems(context, profileId),
+        child: Tile(
         radius: radius,
         color: tone.card,
         solid: current,
@@ -265,6 +269,7 @@ class SubscriptionItem extends StatelessWidget {
             ),
             Unfold(open: failed, child: failureRow),
           ],
+        ),
         ),
       );
     }
@@ -406,9 +411,9 @@ class SubscriptionItem extends StatelessWidget {
   }
 }
 
-/// 在订阅页上更新一个订阅（菜单里的「更新订阅」、失败行的「重试」）。
+/// 在页面上手动更新一个订阅（订阅页菜单里的「更新订阅」、失败行的「重试」；主页上失败那一行的「重试」）。
 ///
-/// 失败不弹提示条：条目自己留着一行「更新失败：原因」，再弹同一句话是重复。
+/// 失败不弹提示条：发起的地方自己留着一行「更新失败：原因」，再弹同一句话是重复。
 /// 成功时画面上没有别的提示，失败时除了条目里那一行也没有别的提示，所以各给读屏播报一句。
 void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
   final view = View.of(context);
@@ -446,8 +451,19 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
   if (profile == null) return Future.value();
   // 鼠标操作的平台：菜单在这一条的右下方弹出，不从窗口底部升起面板
   if (isDesktopPlatform) {
-    final l10n = S.of(context);
-    return showMenuBelow(context, alignEnd: true, [
+    return showMenuBelow(context, alignEnd: true, subscriptionMenuItems(context, profileId));
+  }
+  return _showSubscriptionSheet(context, profileId, profile);
+}
+
+/// 鼠标操作的平台上一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页
+/// （有的话）、删除。
+List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId) {
+  final itemCubit = context.read<SubscriptionItemCubit>();
+  final profile = itemCubit.state.items[profileId]?.profile;
+  if (profile == null) return const [];
+  final l10n = S.of(context);
+  return [
       ContextMenuItem(
         label: l10n.syncSubscription,
         onSelected: () {
@@ -489,8 +505,11 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
           });
         },
       ),
-    ]);
-  }
+  ];
+}
+
+Future<void> _showSubscriptionSheet(BuildContext context, int profileId, ProfileEntry profile) {
+  final itemCubit = context.read<SubscriptionItemCubit>();
   return showModalBottomSheet<void>(
     context: context,
     // 从整屏弹出，不被悬浮底部栏盖住

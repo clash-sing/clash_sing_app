@@ -277,7 +277,11 @@ class Tile extends StatelessWidget {
     this.expanded,
     this.adapt = true,
     this.solid = false,
+    this.button = false,
   });
+
+  /// 这一块是一颗按钮（不是列表里的一行）：鼠标操作的平台上画成胶囊，不用行的小圆角。
+  final bool button;
 
   /// 这是一颗真正的按钮（确认、取消、删除、粘贴这类动作）：鼠标操作的平台上也画底色。
   /// 不给的话，那里只有选中的和鼠标停着的有底色。
@@ -325,7 +329,11 @@ class Tile extends StatelessWidget {
     final shrink = adapt && isDesktopPlatform;
     final minHeight = shrink ? pointerExtent(this.minHeight) : this.minHeight;
     // 鼠标操作的平台上一行就是一行，不再连成一片拼块：四个角一样
-    final radius = shrink ? PointerDensity.radius : this.radius;
+    final radius = !shrink
+        ? this.radius
+        : button
+        ? PointerDensity.radius
+        : PointerDensity.rowRadius;
     // 上下内边距各收 4（不够 4 的收到 0）：一行字的块正好落在收矮以后的高度上
     var padding = this.padding;
     if (shrink) {

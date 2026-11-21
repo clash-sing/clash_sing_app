@@ -101,6 +101,9 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
         context.push(AppRouter.editSub);
       } else if (phase == ConnectionPhase.connected) {
         requestDisconnect(context);
+      } else if (phase == ConnectionPhase.connecting && isDesktopPlatform) {
+        // 连接中再点一次：取消这一次连接。触控的平台不给（那里内核在连接中不接停止的请求）
+        requestCancelConnect(context);
       } else if (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed) {
         requestConnect(context);
       }

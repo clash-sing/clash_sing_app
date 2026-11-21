@@ -107,6 +107,53 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台：确认框对读屏是一个有名字的对话框（打开时读出标题）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final handle = tester.ensureSemantics();
+    try {
+      await openHeld(tester, destructive: true);
+      final node = tester.getSemantics(find.byKey(const ValueKey('confirm-route')));
+      expect(node.flagsCollection.scopesRoute, isTrue);
+      expect(node.flagsCollection.namesRoute, isTrue);
+      expect(node.label, contains('放弃修改？'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    } finally {
+      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台：深色下确认框有一圈细边（面和后面压暗的界面几乎同色），浅色下没有', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final (theme, bordered) in [(darkTheme, true), (lightTheme, false)]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showConfirmSheet(context, title: '放弃修改？', confirmLabel: '放弃'),
+                  child: const Text('打开'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('打开'));
+        await tester.pumpAndSettle();
+        final panel = tester.widget<Material>(find.byKey(const ValueKey('confirm-panel')));
+        final side = (panel.shape! as RoundedRectangleBorder).side;
+        expect(side.style == BorderStyle.solid && side.width > 0, bordered, reason: '${theme.brightness}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('触控的平台：还是从底部升起的面板', (tester) async {
     await open(tester, destructive: false);
     expect(find.byType(BottomSheet), findsOneWidget);

@@ -38,6 +38,151 @@ void main() {
     expect(bloc.state.clientStatus?.uplink, 100);
   });
 
+  group('连接中取消', () {
+    Future<(VpnBloc, List<Object?>)> cancelled() async {
+      final bloc = await createInitializedBloc();
+      fake.proxyStateController.add(const ProxyStarting());
+      await pumpEventQueue();
+      final errors = <Object?>[];
+      final sub = bloc.stream.listen((s) => errors.add(s.error));
+      addTearDown(sub.cancel);
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      expect(fake.calls, contains('stopVpn'));
+      return (bloc, errors);
+    }
+
+    test('被打断的那一次启动随后报的错不算连接失败，也不弹提示（先停下、后到错误）', () async {
+      final (bloc, errors) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStopped>());
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+    });
+
+    test('错误先到、停下后到：同样不算、不弹', () async {
+      final (bloc, errors) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'))
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+    });
+
+    test('取消没有赶上、还是连上了：再发一次停止', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopped())
+        ..add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(2));
+      // 只补一次：之后再连上是新的一次连接
+      fake.proxyStateController
+        ..add(const ProxyStopped())
+        ..add(const ProxyStarting())
+        ..add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(2));
+      expect(bloc.state.proxyState, isA<ProxyStarted>());
+    });
+
+    test('取消以后重新连接：被打断的那一次的错先到，之后这一次的失败照常记', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopped())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'));
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopped(errMessage: 'boom'));
+      await pumpEventQueue();
+      expect(bloc.state.failure, VpnErrorKind.other);
+    });
+
+    test('取消以后马上重新连接，被打断的那一次的错这时才到：不算这一次的失败，状态不动；连上以后不补停止', () async {
+      final (bloc, errors) = await cancelled();
+      fake.proxyStateController.add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStarting>());
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStarted>());
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(1));
+    });
+
+    test('被打断的那一次一直没有回音：过了时限以后不再等，之后的失败照常记，连上也不补停止', () async {
+      var now = DateTime(2000);
+      final bloc = VpnBloc(singBox: fake, clock: () => now);
+      addTearDown(bloc.close);
+      bloc.add(const VpnInitRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStarting());
+      await pumpEventQueue();
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStopped());
+      await pumpEventQueue();
+      now = now.add(const Duration(seconds: 31));
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(1));
+      fake.proxyStateController.add(const ProxyStopped(errMessage: 'boom'));
+      await pumpEventQueue();
+      expect(bloc.state.failure, VpnErrorKind.other);
+    });
+
+    test('取消以后 startVpn 才抛错：不记、不提示', () async {
+      final bloc = await createInitializedBloc();
+      final gate = Completer<void>();
+      fake.startGate = gate;
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStarting());
+      await pumpEventQueue();
+      final errors = <Object?>[];
+      final sub = bloc.stream.listen((s) => errors.add(s.error));
+      addTearDown(sub.cancel);
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStopped());
+      await pumpEventQueue();
+      gate.completeError(StateError('interrupted'));
+      await pumpEventQueue();
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+    });
+
+    test('已连接时断开：不受影响，断开途中的错误照旧只弹提示', () async {
+      final bloc = await createInitializedBloc();
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped(errMessage: 'stop failed'));
+      await pumpEventQueue();
+      expect(bloc.state.error, 'stop failed');
+      expect(bloc.state.failure, isNull);
+    });
+  });
+
   group('failure：只有连接失败才记', () {
     test('启动失败（连接中 → 带 errMessage 的已停止）：记下类别；error 清掉以后还在；再开始连接才清', () async {
       final bloc = await createInitializedBloc();

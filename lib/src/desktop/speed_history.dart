@@ -108,8 +108,9 @@ abstract final class LiveTraffic {
   final top = math.max(down, up);
   var i = 0;
   var div = 1.0;
-  // 到 1000 就进下一个单位：读数最多三位整数（「1023.9 KB」写不下）
-  while (i < units.length - 1 && top >= div * 1000) {
+  // 写出来会到 1000 就进下一个单位：读数最多三位整数（「1023.9 KB」写不下）。
+  // 一位小数四舍五入，所以门槛是 999.95
+  while (i < units.length - 1 && top >= div * (i == 0 ? 1000 : 999.95)) {
     div *= 1024;
     i++;
   }

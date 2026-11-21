@@ -586,7 +586,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
-  /// 嵌入时列表上面的一行：这一组的名字和项数，右边「测速」和去节点页看全部代理组的入口。
+  /// 嵌入时列表上面的一行：有多少个节点（自动选择的组多一个标记），右边「测速」和去节点页看全部代理组的入口。
   Widget _buildEmbeddedHeader(ProxiesState state, TabController controller) {
     final l10n = S.of(context);
     final tone = AppTone.of(context);
@@ -595,37 +595,25 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
       child: Row(
         children: [
-          // 这一组是什么：默认代理组，叫什么，手动选还是自动选，有多少项
+          // 有多少个可选的。组名和「手动选择」不写（节点页里有）；自动选择才写
           Expanded(
             child: KeyedSubtree(
               key: const ValueKey('proxies-embedded-group'),
-              // 这一段有多宽就排多少：极窄时先不写「默认代理组」和项数，再窄连标记也让出去，只留组名
+              // 这一段有多宽就排多少：窄到放不下时先把「自动选择」的标记让出去
               child: LayoutBuilder(
                 builder: (context, box) {
                   final scale = MediaQuery.textScalerOf(context).scale(1);
-                  final roomy = box.maxWidth >= 230 * scale;
-                  final pill = box.maxWidth >= 110 * scale;
+                  final count = l10n.nodesCount(shown.items?.length ?? 0);
+                  // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点
+                  final pill = !shown.selectable && box.maxWidth >= 150 * scale;
                   return Row(
                 children: [
-                  // 窄窗口、长组名、大字号时每一段都能截断，不把这一行撑破；先让出去的是组名
-                  if (roomy) ...[
                   Flexible(
                     child: Text(
-                      l10n.defaultGroupLabel,
+                      count,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       softWrap: false,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  ],
-                  Flexible(
-                    flex: 3,
-                    child: Text(
-                      shown.tag,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.ink),
                     ),
                   ),
@@ -636,29 +624,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     decoration: ShapeDecoration(
                       shape: const StadiumBorder(),
                       // 自动选择是深色的标记：它决定了下面的行能不能点
-                      color: shown.selectable ? tone.card : tone.sel,
+                      color: tone.sel,
                     ),
                     child: Text(
-                      shown.selectable ? l10n.groupManual : l10n.groupAuto,
+                      l10n.groupAuto,
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
                         fontSize: AppType.s10,
                         fontWeight: FontWeight.w700,
-                        color: shown.selectable ? tone.sel : tone.onSel,
+                        color: tone.onSel,
                       ),
-                    ),
-                  ),
-                  ],
-                  if (roomy) ...[
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      l10n.itemsCount(shown.items?.length ?? 0),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),
                     ),
                   ),
                   ],
@@ -928,7 +904,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         itemBuilder: (context, index) => _buildItem(
           group,
           sortedItems[index],
-          _dense ? PointerDensity.radius : tileRadius(index: index, count: sortedItems.length),
+          _dense ? PointerDensity.rowRadius : tileRadius(index: index, count: sortedItems.length),
         ),
       );
     }
@@ -940,7 +916,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 列表左右各 14，每一行里左右各 10：和行里判断写不写类型用同一个宽度
-          LayoutBuilder(builder: (context, box) => _buildColumnHeader(showType: box.maxWidth - 48 >= 420)),
+          // 嵌在主页里的没有列头：那里只有名字和延迟两样，再加一行「名称 / 延迟」只是多一层字。
+          // 协议和组的类型在节点页
+          if (widget.embedded)
+            const SizedBox(height: 6)
+          else
+            LayoutBuilder(builder: (context, box) => _buildColumnHeader(showType: box.maxWidth - 48 >= 420)),
           Expanded(child: list()),
         ],
       );
@@ -969,7 +950,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               group,
               sortedItems[index],
               _dense
-                  ? PointerDensity.radius
+                  ? PointerDensity.rowRadius
                   : tileRadius(
                       index: index,
                       count: sortedItems.length,
@@ -1086,7 +1067,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         compact: compact,
         dense: _dense,
         // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
-        type: !(_dense && isGroup)
+        type: widget.embedded && _dense
+            ? null
+            : !(_dense && isGroup)
             ? item.type
             : item.type == OutboundType.urltest
             ? S.of(context).groupAuto

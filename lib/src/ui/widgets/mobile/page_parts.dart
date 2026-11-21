@@ -484,10 +484,18 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
               color: DesktopLook.sheet(AppTone.of(dialogContext), Theme.of(dialogContext).brightness),
               elevation: 12,
               shadowColor: const Color(0x66051A48),
-              borderRadius: const BorderRadius.all(Radius.circular(18)),
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.all(Radius.circular(18)),
+                side: DesktopLook.edge(AppTone.of(dialogContext)),
+              ),
               clipBehavior: Clip.antiAlias,
-              // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
-              child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
+              // 对读屏是一个对话框：朗读范围收在里面
+              child: Semantics(
+                scopesRoute: true,
+                explicitChildNodes: true,
+                // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
+                child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
+              ),
             ),
           ),
         ),
@@ -526,8 +534,18 @@ Future<bool> showConfirmSheet(
                 color: DesktopLook.sheet(tone, Theme.of(dialogContext).brightness),
                 elevation: 12,
                 shadowColor: const Color(0x66051A48),
-                borderRadius: const BorderRadius.all(Radius.circular(18)),
-                child: Padding(
+                shape: RoundedRectangleBorder(
+                  borderRadius: const BorderRadius.all(Radius.circular(18)),
+                  side: DesktopLook.edge(tone),
+                ),
+                // 对读屏是一个有名字的对话框：打开时读出标题，不是只读到落了焦点的那颗键
+                child: Semantics(
+                  key: const ValueKey('confirm-route'),
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: title,
+                  child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -573,6 +591,7 @@ Future<bool> showConfirmSheet(
                       ),
                     ],
                   ),
+                ),
                 ),
               ),
             ),

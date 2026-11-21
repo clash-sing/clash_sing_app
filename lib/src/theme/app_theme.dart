@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
@@ -206,6 +207,11 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
         backgroundColor: tone.sel,
         foregroundColor: tone.onSel,
         textStyle: textTheme.labelLarge,
+      ).copyWith(
+        // 键盘焦点：深蓝的底上一圈反色的边（默认只叠一层很淡的颜色，看不出来）
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused) ? BorderSide(color: tone.onSel, width: 2) : null,
+        ),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -321,7 +327,8 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
       color: tone.page,
-      shape: rounded,
+      // 鼠标操作的平台、深色：菜单的面和后面的内容面几乎同色，加一圈细边
+      shape: isDesktopPlatform ? rounded.copyWith(side: DesktopLook.edge(tone)) : rounded,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
