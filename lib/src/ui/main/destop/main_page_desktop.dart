@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -166,7 +168,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页（一排格子加整宽的列表）和设置（两栏）也用满宽度
+                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度
                           maxWidth: _logs ||
                                   index == MainPageDesktop.proxiesBranch ||
                                   (isDesktopPlatform &&
@@ -254,10 +256,11 @@ class _Sheet extends StatelessWidget {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = Color.alphaBlend(Colors.white.withValues(alpha: dark ? 0.05 : 0.66), tone.page);
+    final surface = DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light);
     return Padding(
       // 靠侧栏的那一边不留（侧栏自己有留白）
-      padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 10, 10),
+      // Windows 上面是窗口的顶条（WindowCaptionBar，包在应用最外层），已经隔开了：上面不再留
+      padding: EdgeInsetsDirectional.fromSTEB(0, defaultTargetPlatform == TargetPlatform.windows ? 0 : 10, 10, 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: surface,

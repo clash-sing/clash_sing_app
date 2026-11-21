@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -500,10 +501,10 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   /// 鼠标操作的平台上的主页。
   ///
-  /// 手机上节点收在一行里、点开才展开，因为屏幕只有一列宽。电脑的窗口宽，从上到下三层，
-  /// 层与层之间只用细线分开，不用色块：
-  /// 1. 现在走哪个节点：节点名是这一页最大的字，也是这一页的标题；同一行最右边是延迟。
-  /// 2. 一排格子：出站模式（下面一句话说它现在做什么）、出口、网速、订阅。每一格同一种写法。
+  /// 手机上节点收在一行里、点开才展开，因为屏幕只有一列宽。电脑的窗口宽，从上到下三层：
+  /// 1. 状态带：底是连接状态的颜色。左边是现在走哪个节点（这一页最大的字，也是这一页的标题，
+  ///    上面一行小字写协议、订阅、延迟），右边是此刻的网速。带的下边是最近一分钟的网速曲线。
+  /// 2. 一排：出站模式和它的一句说明在左，出口在右。
   /// 3. 换节点：正在用的那一个代理组，上面一行是组名和「测速」，下面整宽的列表，点一下就换。
   ///    占掉剩下的高度。
   Widget _buildDesktop({
@@ -514,25 +515,9 @@ class _HomePageMobileState extends State<HomePageMobile>
   }) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    Widget caption(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut)),
-    );
-    Widget line({bool vertical = false}) => vertical
-        ? SizedBox(width: 1, child: ColoredBox(color: tone.track))
-        : SizedBox(height: 1, child: ColoredBox(color: tone.track));
-    // 一格：上面小标题，下面内容
-    Widget cell(String key, String title, Widget child) => KeyedSubtree(
-      key: ValueKey(key),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [caption(title), child],
-        ),
-      ),
-    );
+    Widget line() => SizedBox(height: 1, child: ColoredBox(color: tone.track));
+    // 连接失败：带的下边那条线是红的
+    final failed = !connected && context.select<VpnBloc, bool>((b) => b.state.failure != null);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
     final modeHint = switch (mode?.toLowerCase()) {
       'rule' => l10n.modeRuleHint,
@@ -540,58 +525,6 @@ class _HomePageMobileState extends State<HomePageMobile>
       'direct' => l10n.modeDirectHint,
       _ => null,
     };
-    final cells = <Widget>[
-      if (connected)
-        cell(
-          'home-mode',
-          l10n.outboundMode,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 228),
-                child: ClashModeSwitch(itemHeight: PointerDensity.control),
-              ),
-              if (modeHint != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    modeHint,
-                    key: const ValueKey('home-mode-hint'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: tone.mut, height: 1.35),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      if (hasSub)
-        cell(
-          'home-strip',
-          l10n.exitShort,
-          // 这一格里只有胶囊和刷新键：胶囊最宽到「这一格减去刷新键」（那边按宽度的 0.46 算上限，折回去）
-          LayoutBuilder(
-            builder: (context, box) => BlocBuilder<HomeConnectCubit, HomeConnectState>(
-              builder: (context, ipState) => _buildStrip(
-                phase,
-                ipState,
-                // 刷新键 36 加间隔 8，再留一点余量
-                width: ((box.maxWidth - 56) / 0.46).clamp(0.0, double.infinity),
-                bare: true,
-                speed: false,
-              ),
-            ),
-          ),
-        ),
-      if (connected) cell('home-speed', '${l10n.networkSpeed} · ${l10n.last60s}', const SpeedHistory()),
-      if (profileId > 0)
-        KeyedSubtree(
-          key: const ValueKey('home-subscription'),
-          child: _deskSubscription(profileId, caption),
-        ),
-    ];
     // 在这里建好（它要订阅状态）：不能放进下面按宽度排版的回调里
     final nodeHero = _deskNode(connected, profileId);
     // 主页只管正在用的那一个代理组（和手机主页一样）；别的组在节点页
@@ -604,7 +537,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           builder: (context, box) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 第一层：现在走哪个节点。它就是这一页的标题（侧栏里已经写着「主页」，不再写一遍）
+              // 第一层：左边是现在走哪个节点（这一页最大的字，也是这一页的标题），右边是此刻的网速
               if (profileId <= 0)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -614,49 +547,113 @@ class _HomePageMobileState extends State<HomePageMobile>
                   ),
                 )
               else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 22, 14, 18),
-                  child: KeyedSubtree(key: const ValueKey('home-header'), child: nodeHero),
+                // 状态带：这一条不在白面上，底是连接状态的颜色（没连是灰，连着是蓝）。
+                // 它和下面那张面的分界就是最近一分钟的网速曲线；没有流量、没连接时是一条平线
+                DecoratedBox(
+                  key: const ValueKey('home-band'),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [tone.bar, tone.card],
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 22, 24, _waveHeight + 10),
+                        child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: KeyedSubtree(key: const ValueKey('home-header'), child: nodeHero)),
+                      if (connected) ...[
+                        const SizedBox(width: 20),
+                        SizedBox(
+                          // 两个读数连同单位要写得全（最宽是「999.9 KB/s」两个并排）
+                          width: (box.maxWidth * 0.4).clamp(236.0, 300.0),
+                          child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
+                        ),
+                      ],
+                    ],
+                  ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: _waveHeight,
+                        child: KeyedSubtree(
+                          key: const ValueKey('home-wave'),
+                          child: SpeedHistory.wave(
+                            fill: DesktopLook.sheet(tone, Theme.of(context).brightness),
+                            line: failed
+                                ? tone.bad
+                                : connected
+                                ? tone.dot
+                                : tone.mut.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              // 第二层：一排格子，格与格之间一条竖线。一格都没有（没有订阅）时整层不画
-              if (cells.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: KeyedSubtree(
-                  key: const ValueKey('home-status'),
-                  // 高度定死（跟着系统字号长）：格子里有按宽度排版的部件，不能让这一排自己去量高度
-                  child: SizedBox(
-                    // 没连上时只有一行高的内容（出口）：不留出站模式那一句话的地方
-                    // 订阅那一格在的时候它有三行（名字、用量、到期），也要这么高
-                    height: connected || (profileId > 0 && box.maxWidth >= _fourCells)
-                        ? MediaQuery.textScalerOf(context).scale(128).clamp(128.0, 256.0)
-                        : MediaQuery.textScalerOf(context).scale(84).clamp(84.0, 170.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, c) in [
-                          for (final c in cells)
-                            // 放不下四格时订阅那一格让出去（订阅名写在节点名下面那一行，订阅页里有全部）。
-                            // 网速是活的读数，留着
-                            if (c.key != const ValueKey('home-subscription') || box.maxWidth >= _fourCells) c,
-                        ].indexed) ...[
-                          if (i > 0) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: line(vertical: true)),
-                          // 出口那一格最宽：要写得下一个完整的 IPv4 地址和旁边的刷新键
+              // 第二层：一排——出站模式和它的一句说明在左，出口在右。没有订阅时整层不画
+              if (hasSub) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 19, 0),
+                  child: KeyedSubtree(
+                    key: const ValueKey('home-status'),
+                    child: SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0),
+                      child: Row(
+                        children: [
+                          if (connected) ...[
+                            // 窄的时候开关跟着收窄，不把出口挤出去
+                            Flexible(
+                              child: KeyedSubtree(
+                                key: const ValueKey('home-mode'),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 228),
+                                  child: ClashModeSwitch(itemHeight: PointerDensity.control),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                          ],
                           Expanded(
-                            flex: switch (c.key) {
-                              const ValueKey('home-strip') => 6,
-                              const ValueKey('home-speed') => 4,
-                              _ => 5,
-                            },
-                            child: c,
+                            // 那一句说明要有地方才写（不到 660 宽时只剩几个字，不如不写）
+                            child: !connected || modeHint == null || box.maxWidth < 660
+                                ? const SizedBox.shrink()
+                                : Text(
+                                    modeHint,
+                                    key: const ValueKey('home-mode-hint'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12, color: tone.mut),
+                                  ),
+                          ),
+                          const SizedBox(width: 12),
+                          ExcludeSemantics(child: Text('${l10n.exitShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
+                          KeyedSubtree(
+                            key: const ValueKey('home-strip'),
+                            child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
+                              builder: (context, ipState) =>
+                                  _buildStrip(
+                                    phase,
+                                    ipState,
+                                    // 胶囊最宽 220（写得下完整的 IPv4）；窄的时候让到 150，长地址截断
+                                    width: (box.maxWidth < 580 ? 150 : 220) / 0.46,
+                                    bare: true,
+                                    speed: false,
+                                    tight: true,
+                                  ),
+                            ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
               ],
               Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
               const SizedBox(height: 6),
@@ -674,11 +671,11 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  /// 内容区到这么宽才放得下四格（出口那一格要写得下完整的 IPv4 地址）。再窄订阅那一格让出去。
-  static const double _fourCells = 900;
+  /// 状态带下边那条网速曲线占多高。
+  static const double _waveHeight = 64;
 
-  /// 电脑上主页第一层的「当前节点」：小标题，节点名（这一页最大的字），一行事实（协议、
-  /// 来自哪个订阅），延迟。
+  /// 电脑上主页第一层的「当前节点」：上面一行小字（协议、来自哪个订阅、延迟），下面是节点名
+  /// （这一页最大的字）。
   /// 取数和手机上那一块（[_buildNode]）是同一套；这里不能点（要换节点，下面就是列表）。
   Widget _deskNode(bool connected, int profileId) {
     final tone = AppTone.of(context);
@@ -715,7 +712,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               (homeGroupTag != null && latencyVerdicts.timedOut(homeGroupTag, urlTestTime: node.urlTestTime)));
       // 还没测过就不写（不放一个「--」在标题那一行）
       if (tested) {
-        latency = LatencyText(delay: node.urlTestDelay, tested: true, size: 20);
+        latency = LatencyText(delay: node.urlTestDelay, tested: true, size: 12);
         spokenDelay = spokenLatency(l10n, delay: node.urlTestDelay, tested: true);
       }
       // 协议和订阅名：这个节点是什么、从哪里来
@@ -761,19 +758,9 @@ class _HomePageMobileState extends State<HomePageMobile>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 名字就是标题：上面不加小标题，说明写在下面那一行
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: NodeLabel(name: name, color: color, fontSize: 24, weight: FontWeight.w800),
-                    ),
-                    // 延迟在这一行的最右边：和下面列表里每一行的延迟在同一条竖线上
-                    if (latency != null) ...[const SizedBox(width: 16), latency],
-                  ],
-                ),
+                // 上面一行小字：这是什么、从哪里来、多快；下面的名字是这一页最大的字
                 Padding(
-                  padding: const EdgeInsets.only(top: 3),
+                  padding: const EdgeInsets.only(bottom: 2),
                   child: Row(
                     children: [
                       Flexible(
@@ -782,10 +769,11 @@ class _HomePageMobileState extends State<HomePageMobile>
                           key: const ValueKey('home-node-facts'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: tone.mut),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone.mut),
                         ),
                       ),
-                      // 当前订阅更新失败要在主页看得到（窄窗口里订阅那一格不在）
+                      if (latency != null) ...[const SizedBox(width: 10), latency],
+                      // 当前订阅更新失败要在主页看得到
                       if (entry?.syncStatus == SyncStatus.error) ...[
                         const SizedBox(width: 8),
                         Flexible(child: SyncNote(status: entry?.syncStatus, failure: entry?.failure)),
@@ -793,67 +781,16 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ],
                   ),
                 ),
+                // 一行写完：窗口窄、名字长时整体缩小，不折成两行
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: NodeLabel(name: name, color: color, fontSize: 34, weight: FontWeight.w800),
+                ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  /// 电脑上主页那一排格子里的「订阅」：名字，下面一行用量和到期。整格能点，去订阅页。
-  Widget _deskSubscription(int profileId, Widget Function(String) caption) {
-    final tone = AppTone.of(context);
-    final l10n = S.of(context);
-    final entry = _watchEntry(profileId);
-    final profile = entry?.profile;
-    final summary = entry != null && profile != null
-        ? summarizeSubscription(
-            usedBytes: entry.usedData,
-            totalBytes: entry.totalData,
-            expireAt: expiryDate(profile.expireAt),
-          )
-        : null;
-    return Tile(
-      key: const ValueKey('subscription-tile'),
-      radius: PointerDensity.radius,
-      // 已经按鼠标的尺寸给了数。左边留 10：和别的两组的小标题对齐
-      adapt: false,
-      color: tone.card.withValues(alpha: 0),
-      padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
-      minHeight: 48,
-      onTap: () => context.go(AppRouter.subs),
-      semanticLabel: subscriptionSpoken(
-        l10n,
-        name: profile?.name ?? l10n.subscriptions,
-        sync: entry?.syncStatus,
-        failure: entry?.failure,
-        summary: summary,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          caption(l10n.subscriptions),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  profile?.name ?? l10n.subscriptions,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: tone.ink),
-                ),
-              ),
-              Icon(CsIcons.chevronRight, size: 18, color: tone.mut),
-              const SizedBox(width: 4),
-              // 当前订阅更新失败要在主页看得到
-              Flexible(child: SyncNote(status: entry?.syncStatus, failure: entry?.failure)),
-            ],
-          ),
-          const SizedBox(height: 2),
-          if (entry != null && profile != null) SubscriptionReadout(summary: summary, small: true),
-        ],
       ),
     );
   }
@@ -959,7 +896,8 @@ class _HomePageMobileState extends State<HomePageMobile>
   }
 
   /// [width]：这一行实际多宽。不给就按屏幕宽算（手机上这一行就是屏幕那么宽）。
-  /// [bare]：不写前面的「出口」两个字（电脑上它是这一组上面的小标题）。
+  /// [bare]：不写前面的「出口」两个字（电脑上由外面写）。
+  /// [tight]：只占内容那么宽（电脑上它靠右排在一排的末尾）。
   /// [speed]：右边写不写网速（电脑上网速另有一块）。
   Widget _buildStrip(
     ConnectionPhase phase,
@@ -967,6 +905,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     double? width,
     bool bare = false,
     bool speed = true,
+    bool tight = false,
   }) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
@@ -1008,6 +947,8 @@ class _HomePageMobileState extends State<HomePageMobile>
       // 这一行的高度就是刷新键可点的高度
       height: pointerExtent(48),
       child: Row(
+        // [tight]：只占内容那么宽（电脑上它靠右排在一排的末尾）
+        mainAxisSize: tight ? MainAxisSize.min : MainAxisSize.max,
         children: [
           if (!bare) ...[
           const SizedBox(width: 4),
@@ -1088,6 +1029,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: () => context.read<HomeConnectCubit>().refresh(),
           ),
 
+          if (!tight) ...[
           const SizedBox(width: 8),
           // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候 200ms 淡入淡出，
           // 和页头的状态词同一拍
@@ -1109,6 +1051,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             ),
           ),
           const SizedBox(width: 4),
+          ],
         ],
       ),
     );

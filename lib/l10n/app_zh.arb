@@ -564,11 +564,13 @@
   "copyAddress": "复制地址",
   "viewMulti": "多列",
   "shortcutSearch": "搜索（节点页搜节点，日志页搜日志）",
-  "last60s": "最近 60 秒",
   "modeRuleHint": "按规则决定每个连接走哪里",
   "modeGlobalHint": "全部连接都走代理",
   "modeDirectHint": "全部连接都不走代理",
-  "outboundMode": "出站模式",
-  "networkSpeed": "网速",
-  "allGroups": "全部代理组"
+  "allGroups": "全部代理组",
+  "colName": "名称",
+  "colType": "类型",
+  "colLatency": "延迟",
+  "secondsAgo": "{count} 秒前",
+  "@secondsAgo": {"placeholders": {"count": {"type": "int"}}}
 }

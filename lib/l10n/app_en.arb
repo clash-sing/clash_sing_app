@@ -481,11 +481,13 @@
   "copyAddress": "Copy address",
   "viewMulti": "Columns",
   "shortcutSearch": "Search (proxies, or logs on the log page)",
-  "last60s": "Last 60 seconds",
   "modeRuleHint": "Each connection follows the routing rules",
   "modeGlobalHint": "All connections go through the proxy",
   "modeDirectHint": "No connection goes through the proxy",
-  "outboundMode": "Outbound mode",
-  "networkSpeed": "Speed",
-  "allGroups": "All groups"
+  "allGroups": "All groups",
+  "colName": "Name",
+  "colType": "Type",
+  "colLatency": "Latency",
+  "secondsAgo": "{count}s ago",
+  "@secondsAgo": {"placeholders": {"count": {"type": "int"}}}
 }

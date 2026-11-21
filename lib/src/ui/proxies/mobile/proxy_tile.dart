@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -9,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 /// 节点列表里的一块。
 ///
 /// 单列：左边是节点名（按「|」拆成主行和副行），右边是延迟；延迟占固定宽度，
-/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行落点和延迟。选中的一块是深蓝。
+/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行落点和延迟。选中的一块是深蓝（鼠标操作的平台的单列里是面板色的底加深蓝粗体的名字）。
 class ProxyTile extends StatelessWidget {
   const ProxyTile({
     super.key,
@@ -55,6 +56,10 @@ class ProxyTile extends StatelessWidget {
   /// 点了做什么。分组不能手动选时，页面传进来的是「提示一下为什么不能选」。
   final VoidCallback? onTap;
 
+  /// 单列时延迟数字那一格多宽、它和信号格之间隔多少。列头用同一组数。
+  static const double latencyWidth = 50;
+  static const double signalGap = 6;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -72,10 +77,11 @@ class ProxyTile extends StatelessWidget {
         builder: (context, hovered) => Tile(
           radius: radius,
           semanticLabel: label,
-          color: dark
-              ? tone.sel
+          // 选中：品牌的面板色（实心深蓝留给侧栏和分段选择）；鼠标停着：淡一档
+          color: selected
+              ? DesktopLook.selectedFill(tone)
               : hovered
-              ? tone.card
+              ? DesktopLook.hover(tone)
               : tone.card.withValues(alpha: 0),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           // 系统字号调大时跟着长高
@@ -84,7 +90,8 @@ class ProxyTile extends StatelessWidget {
           adapt: false,
           onTap: onTap,
           // 这一行不够宽（窗口窄的时候）时不写类型：名字优先
-          child: LayoutBuilder(builder: (context, box) => _denseBody(tone, dark, showType: box.maxWidth >= 420)),
+          // 底是淡的：字不反白。选中的名字是深蓝的粗体
+          child: LayoutBuilder(builder: (context, box) => _denseBody(tone, showType: box.maxWidth >= 420)),
         ),
       );
     }
@@ -111,8 +118,9 @@ class ProxyTile extends StatelessWidget {
   }
 
   /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。
-  Widget _denseBody(AppTone tone, bool dark, {required bool showType}) {
-    final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
+  Widget _denseBody(AppTone tone, {required bool showType}) {
+    // 这一行的底是淡的（选中也是）：字不反白
+    final muted = tone.mut;
     final parts = splitNodeName(name);
     final tail = via != null
         ? '→ ${splitNodeName(via!).primary}'
@@ -141,7 +149,7 @@ class ProxyTile extends StatelessWidget {
               fontSize: 13,
               height: 1.3,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: dark ? tone.onSel : tone.ink,
+              color: selected ? tone.sel : tone.ink,
             ),
           ),
         ),
@@ -158,15 +166,21 @@ class ProxyTile extends StatelessWidget {
           ),
         ],
         const SizedBox(width: 8),
-        ConstrainedBox(
-          constraints: BoxConstraints(minWidth: compact ? 0 : 52),
-          child: Align(
-            alignment: Alignment.centerRight,
-            widthFactor: 1,
-            heightFactor: 1,
-            child: LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12, onSel: dark),
+        if (compact)
+          LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12)
+        else ...[
+          // 三格信号在数字前面。数字那一格宽度定死、靠右：位数不同的行，信号格仍在同一条竖线上
+          LatencySignal(delay: delay, tested: tested),
+          const SizedBox(width: ProxyTile.signalGap),
+          SizedBox(
+            width: ProxyTile.latencyWidth,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

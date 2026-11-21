@@ -481,11 +481,13 @@
   "copyAddress": "複製位址",
   "viewMulti": "多列",
   "shortcutSearch": "搜尋（節點頁搜節點，日誌頁搜日誌）",
-  "last60s": "最近 60 秒",
   "modeRuleHint": "按規則決定每個連線走哪裡",
   "modeGlobalHint": "全部連線都走代理",
   "modeDirectHint": "全部連線都不走代理",
-  "outboundMode": "出站模式",
-  "networkSpeed": "網速",
-  "allGroups": "全部代理組"
+  "allGroups": "全部代理組",
+  "colName": "名稱",
+  "colType": "類型",
+  "colLatency": "延遲",
+  "secondsAgo": "{count} 秒前",
+  "@secondsAgo": {"placeholders": {"count": {"type": "int"}}}
 }

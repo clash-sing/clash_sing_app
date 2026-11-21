@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
@@ -159,8 +160,9 @@ Future<void> _initDesktopWindow() async {
     minimumSize: const Size(400, 600),
     title: 'Clash Sing',
     // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
-    // （侧栏给它们让出地方，那一条兼做拖动区）。别的平台暂时还是系统标题栏
-    titleBarStyle: io.Platform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
+    // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
+    // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
+    titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
     await windowManager.show();
@@ -277,7 +279,13 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面）
+                        child: ColoredBox(
+                          color: AppTone.of(context).page,
+                          child: WindowCaptionBar(
+                            child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                          ),
+                        ),
                       ),
                     ),
                   );

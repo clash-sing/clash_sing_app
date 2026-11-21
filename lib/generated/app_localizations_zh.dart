@@ -1157,9 +1157,6 @@ class SZh extends S {
   String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
 
   @override
-  String get last60s => '最近 60 秒';
-
-  @override
   String get modeRuleHint => '按规则决定每个连接走哪里';
 
   @override
@@ -1169,13 +1166,21 @@ class SZh extends S {
   String get modeDirectHint => '全部连接都不走代理';
 
   @override
-  String get outboundMode => '出站模式';
-
-  @override
-  String get networkSpeed => '网速';
-
-  @override
   String get allGroups => '全部代理组';
+
+  @override
+  String get colName => '名称';
+
+  @override
+  String get colType => '类型';
+
+  @override
+  String get colLatency => '延迟';
+
+  @override
+  String secondsAgo(int count) {
+    return '$count 秒前';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2330,9 +2335,6 @@ class SZhHant extends SZh {
   String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
 
   @override
-  String get last60s => '最近 60 秒';
-
-  @override
   String get modeRuleHint => '按規則決定每個連線走哪裡';
 
   @override
@@ -2342,11 +2344,19 @@ class SZhHant extends SZh {
   String get modeDirectHint => '全部連線都不走代理';
 
   @override
-  String get outboundMode => '出站模式';
-
-  @override
-  String get networkSpeed => '網速';
-
-  @override
   String get allGroups => '全部代理組';
+
+  @override
+  String get colName => '名稱';
+
+  @override
+  String get colType => '類型';
+
+  @override
+  String get colLatency => '延遲';
+
+  @override
+  String secondsAgo(int count) {
+    return '$count 秒前';
+  }
 }

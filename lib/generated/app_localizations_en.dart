@@ -1186,9 +1186,6 @@ class SEn extends S {
   String get shortcutSearch => 'Search (proxies, or logs on the log page)';
 
   @override
-  String get last60s => 'Last 60 seconds';
-
-  @override
   String get modeRuleHint => 'Each connection follows the routing rules';
 
   @override
@@ -1198,11 +1195,19 @@ class SEn extends S {
   String get modeDirectHint => 'No connection goes through the proxy';
 
   @override
-  String get outboundMode => 'Outbound mode';
-
-  @override
-  String get networkSpeed => 'Speed';
-
-  @override
   String get allGroups => 'All groups';
+
+  @override
+  String get colName => 'Name';
+
+  @override
+  String get colType => 'Type';
+
+  @override
+  String get colLatency => 'Latency';
+
+  @override
+  String secondsAgo(int count) {
+    return '${count}s ago';
+  }
 }

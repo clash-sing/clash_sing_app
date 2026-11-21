@@ -2228,12 +2228,6 @@ abstract class S {
   /// **'搜索（节点页搜节点，日志页搜日志）'**
   String get shortcutSearch;
 
-  /// No description provided for @last60s.
-  ///
-  /// In zh, this message translates to:
-  /// **'最近 60 秒'**
-  String get last60s;
-
   /// No description provided for @modeRuleHint.
   ///
   /// In zh, this message translates to:
@@ -2252,23 +2246,35 @@ abstract class S {
   /// **'全部连接都不走代理'**
   String get modeDirectHint;
 
-  /// No description provided for @outboundMode.
-  ///
-  /// In zh, this message translates to:
-  /// **'出站模式'**
-  String get outboundMode;
-
-  /// No description provided for @networkSpeed.
-  ///
-  /// In zh, this message translates to:
-  /// **'网速'**
-  String get networkSpeed;
-
   /// No description provided for @allGroups.
   ///
   /// In zh, this message translates to:
   /// **'全部代理组'**
   String get allGroups;
+
+  /// No description provided for @colName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get colName;
+
+  /// No description provided for @colType.
+  ///
+  /// In zh, this message translates to:
+  /// **'类型'**
+  String get colType;
+
+  /// No description provided for @colLatency.
+  ///
+  /// In zh, this message translates to:
+  /// **'延迟'**
+  String get colLatency;
+
+  /// No description provided for @secondsAgo.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 秒前'**
+  String secondsAgo(int count);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
