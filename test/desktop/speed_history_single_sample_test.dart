@@ -1,0 +1,147 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/noop_flutter_sing_box.dart';
+
+class _FakeVpnBloc extends VpnBloc {
+  _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
+
+  // ignore: invalid_use_of_visible_for_testing_member
+  void push(VpnState s) => emit(s);
+}
+
+ClientStatus _status({required int down, required int up}) => ClientStatus(
+  memory: 0,
+  goroutines: 0,
+  connectionsIn: 0,
+  connectionsOut: 0,
+  trafficAvailable: true,
+  uplink: up,
+  downlink: down,
+  uplinkTotal: 0,
+  downlinkTotal: 0,
+);
+
+const _mb = 1048576;
+
+/// 读数和曲线叠在一起，宽 600；曲线高 48。
+Widget _app(VpnBloc vpn) => BlocProvider<VpnBloc>.value(
+  value: vpn,
+  child: MaterialApp(
+    theme: lightTheme,
+    locale: const Locale('zh'),
+    localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+    supportedLocales: S.supportedLocales,
+    home: const Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 600,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SpeedHistory(hero: true),
+              SizedBox(
+                height: 48,
+                child: SpeedHistory.wave(key: ValueKey('wave'), fill: Color(0xFFFFFFFF), line: Color(0xFF2F5BE0)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/// 建好界面，返回一个「来一秒新数」的函数。
+Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
+  final vpn = _FakeVpnBloc();
+  addTearDown(vpn.close);
+  LiveTraffic.fresh.value = false;
+  LiveTraffic.scrub.value = null;
+  addTearDown(() {
+    LiveTraffic.fresh.value = false;
+    LiveTraffic.scrub.value = null;
+  });
+  debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  var state = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 0, up: 0));
+  vpn.push(state);
+  await tester.pumpWidget(_app(vpn));
+  return (int down) async {
+    final next = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: down, up: 2048));
+    LiveTraffic.track(state, next);
+    vpn.push(next);
+    state = next;
+    await tester.pump();
+  };
+}
+
+/// 曲线这一帧画了什么：描边的那条线，和每一个圆（圆心、半径）。
+({Path? stroke, List<(Offset, double)> circles}) _painted(WidgetTester tester) {
+  Path? stroke;
+  final circles = <(Offset, double)>[];
+  expect(
+    tester.renderObject(find.descendant(of: find.byKey(const ValueKey('wave')), matching: find.byType(CustomPaint))),
+    paints..everything((Symbol method, List<dynamic> args) {
+      if (method == #drawPath && (args[1] as Paint).style == PaintingStyle.stroke) stroke = args[0] as Path;
+      if (method == #drawCircle) circles.add((args[0] as Offset, args[1] as double));
+      return true;
+    }),
+  );
+  return (stroke: stroke, circles: circles);
+}
+
+/// 曲线的右端点（「此刻」那个圆点）的高度对应最新的一秒，只有一个样本时也是。
+void main() {
+  // 曲线高 48：基线在 46.5
+  const base = 48 - 1.5;
+  Offset? nowDot(WidgetTester tester) =>
+      _painted(tester).circles.where((c) => c.$2 == 3.6).map((c) => c.$1).firstOrNull;
+
+  testWidgets('没有样本：贴着基线的一条平线，不画圆点', (tester) async {
+    await _start(tester);
+    await tester.pump();
+    final painted = _painted(tester);
+    expect(painted.stroke!.getBounds().top, base);
+    expect(painted.stroke!.getBounds().bottom, base);
+    expect(nowDot(tester), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('只有一个 1 MB/s 的样本：右端点不在基线上，线连到它', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(_mb);
+    final dot = nowDot(tester);
+    expect(dot, isNotNull);
+    expect(dot!.dy, lessThan(base - 10), reason: '只有一个样本时右端点应按这个样本的速度抬高');
+    expect(dot.dx, 600 - SpeedHistory.waveTail);
+    expect(_painted(tester).stroke!.getBounds().top, dot.dy);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('只有一个速度为 0 的样本：右端点在基线上', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(0);
+    final dot = nowDot(tester);
+    expect(dot, Offset(600 - SpeedHistory.waveTail, base));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('第二个样本到了：右端点从第一个样本的高度接着走', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(_mb);
+    final first = nowDot(tester)!;
+    await tickSecond(_mb);
+    await tester.pump(const Duration(seconds: 2));
+    expect(nowDot(tester)!.dy, closeTo(first.dy, 0.01));
+    debugDefaultTargetPlatformOverride = null;
+  });
+}

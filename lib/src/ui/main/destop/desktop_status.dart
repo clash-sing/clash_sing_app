@@ -147,23 +147,30 @@ class StatusReveal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSize(
-      duration: Motion.select,
-      curve: Motion.slide,
-      // 这一块贴着下面的状态词：从下沿往上长
-      alignment: AlignmentDirectional.bottomStart,
-      clipBehavior: Clip.hardEdge,
-      child: AnimatedSwitcher(
-        duration: Motion.fade,
-        // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
-        layoutBuilder: (current, previous) => Stack(
-          alignment: AlignmentDirectional.bottomStart,
-          children: [
-            for (final p in previous) Positioned(left: 0, right: 0, bottom: 0, child: ExcludeSemantics(child: p)),
-            ?current,
-          ],
+    // 看得见的范围由正在变的外框高度定：收起时里面那一层已经是零高，退场的那一份比它高，
+    // 要画到它外面（所以里面不裁），再由这一层按外框裁掉
+    return ClipRect(
+      child: AnimatedSize(
+        duration: Motion.select,
+        curve: Motion.slide,
+        // 这一块贴着下面的状态词：从下沿往上长
+        alignment: AlignmentDirectional.bottomStart,
+        clipBehavior: Clip.hardEdge,
+        child: AnimatedSwitcher(
+          duration: Motion.fade,
+          // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.bottomStart,
+            clipBehavior: Clip.none,
+            children: [
+              // 退场的那一份不进读屏，也不接键盘焦点
+              for (final p in previous)
+                Positioned(left: 0, right: 0, bottom: 0, child: ExcludeFocus(child: ExcludeSemantics(child: p))),
+              ?current,
+            ],
+          ),
+          child: KeyedSubtree(key: ValueKey(kind), child: child),
         ),
-        child: KeyedSubtree(key: ValueKey(kind), child: child),
       ),
     );
   }

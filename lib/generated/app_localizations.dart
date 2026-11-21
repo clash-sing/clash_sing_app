@@ -2354,12 +2354,6 @@ abstract class S {
   /// **'{count} 秒前'**
   String secondsAgo(int count);
 
-  /// No description provided for @defaultGroupLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认代理组'**
-  String get defaultGroupLabel;
-
   /// No description provided for @groupManual.
   ///
   /// In zh, this message translates to:
@@ -2377,12 +2371,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'节点 · {count} 个'**
   String nodesCount(int count);
-
-  /// No description provided for @itemsCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 项'**
-  String itemsCount(int count);
 
   /// No description provided for @viewGroupNodes.
   ///

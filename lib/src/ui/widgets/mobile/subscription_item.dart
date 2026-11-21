@@ -473,7 +473,10 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
       ContextMenuItem(
         label: l10n.syncSubscription,
         onSelected: () {
-          if (context.mounted) syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
+          if (!context.mounted) return;
+          // 这一条正在更新（行尾的键已经换成进度指示）：不再发起，也不再登记一次结束时的播报
+          if (itemCubit.state.entryOf(profileId)?.syncStatus == SyncStatus.loading) return;
+          syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
         },
       ),
       ContextMenuItem(

@@ -247,6 +247,8 @@ class _SidebarStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 过渡只给鼠标操作的平台；平板走这个框架时这一块直接换
+    if (!isDesktopPlatform) return _content(context);
     // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
     final kind = phase == ConnectionPhase.failed
         ? 'failed'

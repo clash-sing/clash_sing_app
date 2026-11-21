@@ -35,7 +35,12 @@ class MainPageMobile extends StatelessWidget {
   static const double _barMaxWidth = 560;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => isDesktopPlatform
+      // 桌面上连接请求被接受、前置检查还在走的那一段也算连接中（见 withPreparing）：它变了跟着重画
+      ? ValueListenableBuilder<bool>(valueListenable: connectPreparing, builder: (context, _, _) => _build(context))
+      : _build(context);
+
+  Widget _build(BuildContext context) {
     final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
     // 失败留到下一次开始连接或连上为止（见 VpnState.failure）
     final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
@@ -47,7 +52,7 @@ class MainPageMobile extends StatelessWidget {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(proxyState, hasError: hasError)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -92,7 +97,12 @@ class MainPageMobile extends StatelessWidget {
         case DesktopCommand.openLogs:
           context.push(AppRouter.log);
         case DesktopCommand.togglePower:
-          if (phase != ConnectionPhase.connecting && phase != ConnectionPhase.disconnecting) power();
+          if (isDesktopPlatform && phase == ConnectionPhase.connecting) {
+            // 连接中再按一次：取消这一次连接（和宽窗口的侧栏一样）
+            requestCancelConnect(context);
+          } else if (phase != ConnectionPhase.connecting && phase != ConnectionPhase.disconnecting) {
+            power();
+          }
         case DesktopCommand.search:
           navigationShell.goBranch(1);
           WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);

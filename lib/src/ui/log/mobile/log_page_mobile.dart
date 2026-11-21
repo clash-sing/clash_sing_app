@@ -237,6 +237,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final logCubit = context.read<LogCubit>();
     showPanelSheet<void>(
       context,
+      label: S.of(context).logLevel,
       builder: (sheetContext) {
         final tone = AppTone.of(sheetContext);
         return SafeArea(

@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -9,6 +10,15 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart' show ProxyStarting;
 import 'package:material_ui/material_ui.dart';
+
+/// 把算好的菜单交给托盘的那个函数：测试里可以换。
+@visibleForTesting
+void Function(
+  TrayMenuModel model, {
+  required Future<void> Function(TrayPowerAction action) onPower,
+  required Future<void> Function(String mode) onMode,
+})
+traySync = TrayService.instance.sync;
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
 ///
@@ -24,7 +34,13 @@ class TrayBinding extends StatelessWidget {
       // 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字
       ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,
-        builder: (context, _, _) => _build(context),
+        // 鼠标操作的平台：连接请求被接受、前置检查还在走的那一段也算连接中，它变了也要换菜单
+        builder: (context, _, _) => isDesktopPlatform
+            ? ValueListenableBuilder<bool>(
+                valueListenable: connectPreparing,
+                builder: (context, _, _) => _build(context),
+              )
+            : _build(context),
       );
 
   Widget _build(BuildContext context) {
@@ -34,9 +50,9 @@ class TrayBinding extends StatelessWidget {
       state: vpn.proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null)
+        ? withPreparing(connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null))
         : ConnectionPhase.idle;
-    TrayService.instance.sync(
+    traySync(
       trayMenuModelOf(
         phase: phase,
         hasSubscription: hasSubscription,
@@ -53,8 +69,8 @@ class TrayBinding extends StatelessWidget {
             // 窗口可能收在托盘里：前置检查要弹对话框时先把窗口叫出来
             await requestConnect(context, beforePrompt: TrayService.instance.showWindow);
           case TrayPowerAction.disconnect:
-            // 连接中点的是「取消连接」
-            if (context.read<VpnBloc>().state.proxyState is ProxyStarting) {
+            // 连接中点的是「取消连接」（前置检查还在走、内核还停着的那一段也是）
+            if (connectPreparing.value || context.read<VpnBloc>().state.proxyState is ProxyStarting) {
               requestCancelConnect(context);
             } else {
               requestDisconnect(context);

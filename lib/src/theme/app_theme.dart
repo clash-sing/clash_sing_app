@@ -208,10 +208,12 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone) {
         foregroundColor: tone.onSel,
         textStyle: textTheme.labelLarge,
       ).copyWith(
-        // 键盘焦点：深蓝的底上一圈反色的边（默认只叠一层很淡的颜色，看不出来）
-        side: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused) ? BorderSide(color: tone.onSel, width: 2) : null,
-        ),
+        // 鼠标操作的平台，键盘焦点：深蓝的底上一圈反色的边（默认只叠一层很淡的颜色，看不出来）
+        side: !isDesktopPlatform
+            ? null
+            : WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused) ? BorderSide(color: tone.onSel, width: 2) : null,
+              ),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

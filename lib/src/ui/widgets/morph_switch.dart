@@ -53,6 +53,17 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
       if (status == AnimationStatus.completed && mounted) setState(_finish);
     });
 
+  /// 新版式淡入、旧版式淡出各用的曲线。曲线对象在控制器上挂着监听：各建一次，一直用到销毁。
+  late final CurvedAnimation _fadeInCurve = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.35, 1, curve: Curves.easeOut),
+  );
+  late final CurvedAnimation _fadeOutCurve = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0, 0.55, curve: Curves.easeIn),
+  );
+  late final Animation<double> _fadeOut = ReverseAnimation(_fadeOutCurve);
+
   /// 新版式那一份的钥匙：每换一次版式换一把。离场时旧的那一把跟着旧版式走，元素整份搬过去。
   GlobalKey _incomingKey = GlobalKey();
   GlobalKey? _outgoingKey;
@@ -75,6 +86,17 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
       _incomingKey = GlobalKey();
       return;
     }
+    // 键盘焦点在旧版式里：放掉。旧版式整份搬到不接焦点的那一层下面，已经拿着的焦点不会自己放掉
+    final focus = FocusManager.instance.primaryFocus;
+    final leaving = _incomingKey.currentContext;
+    if (focus != null && leaving != null) {
+      var inside = false;
+      focus.context?.visitAncestorElements((element) {
+        inside = element == leaving;
+        return !inside;
+      });
+      if (inside) focus.unfocus();
+    }
     _outgoing = old.child;
     _outgoingKey = _incomingKey;
     _incomingKey = GlobalKey();
@@ -84,6 +106,8 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
   @override
   void dispose() {
     _ticker.dispose();
+    _fadeInCurve.dispose();
+    _fadeOutCurve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -92,9 +116,7 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
   Widget build(BuildContext context) {
     final outgoing = _outgoing;
     final running = outgoing != null;
-    final fadeIn = running
-        ? CurvedAnimation(parent: _controller, curve: const Interval(0.35, 1, curve: Curves.easeOut))
-        : kAlwaysCompleteAnimation;
+    final Animation<double> fadeIn = running ? _fadeInCurve : kAlwaysCompleteAnimation;
     // 不在过渡中也是同样的几层：过渡结束时新版式那一份不被重建
     return Stack(
       fit: StackFit.passthrough,
@@ -108,16 +130,16 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
             child: KeyedSubtree(key: _incomingKey, child: widget.child),
           ),
         ),
-        // 旧的不再接点击，也不进读屏
+        // 旧的不再接点击，也不进读屏；键盘焦点不留在它里面，回车、空格触发不到它的按钮
         if (running)
           Positioned.fill(
             child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: FadeTransition(
-                  opacity: ReverseAnimation(
-                    CurvedAnimation(parent: _controller, curve: const Interval(0, 0.55, curve: Curves.easeIn)),
+              child: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: FadeTransition(
+                    opacity: _fadeOut,
+                    child: KeyedSubtree(key: _outgoingKey, child: outgoing),
                   ),
-                  child: KeyedSubtree(key: _outgoingKey, child: outgoing),
                 ),
               ),
             ),

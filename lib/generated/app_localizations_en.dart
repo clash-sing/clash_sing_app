@@ -1259,9 +1259,6 @@ class SEn extends S {
   }
 
   @override
-  String get defaultGroupLabel => 'Default group';
-
-  @override
   String get groupManual => 'Manual';
 
   @override
@@ -1270,11 +1267,6 @@ class SEn extends S {
   @override
   String nodesCount(int count) {
     return 'Nodes · $count';
-  }
-
-  @override
-  String itemsCount(int count) {
-    return '$count items';
   }
 
   @override

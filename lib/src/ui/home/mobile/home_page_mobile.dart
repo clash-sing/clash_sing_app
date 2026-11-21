@@ -533,11 +533,13 @@ class _HomePageMobileState extends State<HomePageMobile>
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     Widget line() => SizedBox(height: 1, child: ColoredBox(color: tone.track));
-    // 连接失败：没连接的版式里状态是红的
-    final failed = !connected && context.select<VpnBloc, bool>((b) => b.state.failure != null);
-    // 还没有订阅：和没连接是同一个版式，主动作是添加订阅。连着的时候订阅没了（被删掉）不走这里：
-    // 那时要看得见「已连接」和「断开」
-    if (profileId <= 0 && !connected) return _buildDesktopEmpty();
+    // 连接失败：没连接的版式里状态是红的。跟着阶段走：失败后重试、前置检查还在走的那一段
+    // 阶段已经是连接中，标题和原因不再写上一次的失败
+    final failed = phase == ConnectionPhase.failed;
+    // 还没有订阅：和没连接是同一个版式，主动作是添加订阅。只在内核停着时走这里（这时阶段是未连接）。
+    // 内核不在停止状态时订阅没了（被删掉），照内核的阶段显示：连着要看得见「已连接」和「断开」，
+    // 启动中、停止中要看得见状态和「取消」
+    if (profileId <= 0 && phase == ConnectionPhase.idle) return _buildDesktopEmpty();
     // 没连接是另一种版式，不是已连接的灰色版
     if (!connected) return _buildDesktopIdle(profileId: profileId, phase: phase, failed: failed);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
@@ -942,19 +944,25 @@ class _HomePageMobileState extends State<HomePageMobile>
                 child: Row(
                   children: [
                     Expanded(
-                      child: Row(
+                      // 量这一段有多宽：更新失败那一行最多占满它（见下）
+                      child: LayoutBuilder(
+                        builder: (context, room) => Row(
                         children: [
-                          // 后面跟着更新失败那一行时：名字按自己的宽度排、最多 180，那一行用剩下的
+                          // 后面跟着更新失败那一行时：名字最多 180。那一行先按自己的宽度排，名字用剩下的：
+                          // 窗口窄的时候先截断的是名字，「重试」留着
                           if (subName != null && _syncFailedShown(entry))
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 180),
-                              child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 180),
+                                child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                              ),
                             )
                           else if (subName != null)
                             Flexible(child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
                           if (_syncFailedShown(entry)) ...[
                             const SizedBox(width: 8),
-                            Flexible(
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: room.maxWidth > 8 ? room.maxWidth - 8 : 0),
                               child: _SubSyncFailed(
                                 profileId: profileId,
                                 failure: entry?.failure,
@@ -964,6 +972,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                             ),
                           ],
                         ],
+                      ),
                       ),
                     ),
                     const SizedBox(width: 12),

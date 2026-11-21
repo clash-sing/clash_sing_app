@@ -361,11 +361,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       proxiesFocusGroup.addListener(_applyFocus);
       proxiesSearchRequest.addListener(_focusSearch);
       proxiesTestRequest.addListener(_testFromShortcut);
+      // 鼠标操作的平台：连接请求被接受或者收掉了，「还没有连接」那一条跟着重画
+      if (isDesktopPlatform) connectPreparing.addListener(_onLatencyVerdict);
     }
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
   }
 
   /// 测速的超时过了：没有结果的节点从「--」换成「超时」，重画一次。
+  /// 连接请求的准备阶段开始、结束时也用它重画。
   void _onLatencyVerdict() {
     if (mounted) setState(() {});
   }
@@ -390,7 +393,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       (g) => g.tag == tag,
     );
     proxiesFocusGroup.value = null;
-    if (index >= 0 && index != controller.index) controller.index = index;
+    if (index < 0) return;
+    // 指名要看这个组：清掉搜索词，不然这个组的成员可能被上一次的搜索词筛空
+    if (_search.text.isNotEmpty || _query.isNotEmpty) {
+      _search.clear();
+      setState(() => _query = '');
+    }
+    if (index != controller.index) controller.index = index;
   }
 
   @override
@@ -398,6 +407,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     proxiesFocusGroup.removeListener(_applyFocus);
     proxiesSearchRequest.removeListener(_focusSearch);
     proxiesTestRequest.removeListener(_testFromShortcut);
+    connectPreparing.removeListener(_onLatencyVerdict);
     _search.dispose();
     _searchFocus.dispose();
     _resultsFocus.dispose();
@@ -560,7 +570,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                           children: [
               // 鼠标操作的平台、没连接：列表看得到，但换节点和测延迟要连接后才行。说一句，给一颗「连接」
               // 只在停着的时候给：连接中、断开中不写（这时再点「连接」会重发一次启动）。平板不给
-              if (_dense && !widget.embedded && context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStopped))
+              // 连接请求已经被接受、前置检查还在走的那一段也不写（内核还停着，但已经在连）
+              if (_dense &&
+                  !widget.embedded &&
+                  !connectPreparing.value &&
+                  context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStopped))
                 _buildNotConnectedNote(),
               if (_desktop && !widget.embedded) _buildToolbar(context),
               if (widget.embedded)

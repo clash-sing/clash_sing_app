@@ -62,7 +62,8 @@ class ProxyTile extends StatelessWidget {
   final bool inert;
 
   /// 行尾那个位置多宽。列头用同一个数。
-  static const double openWidth = 24;
+  /// 「›」可点的范围宽 36、离行边 2，行自己的留白是 10：留 28，延迟那一列正好让开它。
+  static const double openWidth = 28;
 
   final String name;
 

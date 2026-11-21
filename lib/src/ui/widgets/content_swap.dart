@@ -34,10 +34,13 @@ class ContentSwap extends StatelessWidget {
                 PositionedDirectional(
                   start: 0,
                   top: 0,
-                  child: ExcludeSemantics(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.hasBoundedWidth ? box.maxWidth : double.infinity),
-                      child: p,
+                  // 退场的那一份不进读屏，也不接键盘焦点
+                  child: ExcludeFocus(
+                    child: ExcludeSemantics(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.hasBoundedWidth ? box.maxWidth : double.infinity),
+                        child: p,
+                      ),
                     ),
                   ),
                 ),

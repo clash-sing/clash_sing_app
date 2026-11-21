@@ -420,6 +420,8 @@ void main() {
 
     testWidgets('鼠标的平台：数字位数不同的两行，信号格在同一条竖线上', (tester) async {
       await pump(tester, Column(children: [tile(dense: true, delay: 32), tile(dense: true, delay: 1238), tile(dense: true, delay: 0)]));
+      // 三行都画了信号格，比的才是三行（只画出一格时「同一条竖线」恒成立）
+      expect(find.byType(LatencySignal), findsNWidgets(3));
       final xs = tester.widgetList(find.byType(LatencySignal)).map((w) => tester.getTopLeft(find.byWidget(w)).dx).toSet();
       expect(xs, hasLength(1));
     });

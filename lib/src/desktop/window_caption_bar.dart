@@ -40,12 +40,16 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
     super.initState();
     if (!_active) return;
     windowManager.addListener(this);
+    _listening = true;
     _sync();
   }
 
+  /// 登记过窗口监听没有：销毁时按它摘，不重新判断平台。
+  bool _listening = false;
+
   @override
   void dispose() {
-    if (_active) windowManager.removeListener(this);
+    if (_listening) windowManager.removeListener(this);
     super.dispose();
   }
 
