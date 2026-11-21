@@ -716,6 +716,14 @@ class SEn extends S {
   String get syncFailed => 'Update failed';
 
   @override
+  String get homeSubSyncFailed => 'Last subscription update failed';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return 'Last subscription update failed: $reason';
+  }
+
+  @override
   String syncFailedBecause(String reason) {
     return 'Update failed: $reason';
   }
@@ -1141,6 +1149,9 @@ class SEn extends S {
   String get actionDisconnect => 'Disconnect';
 
   @override
+  String get actionCancelConnect => 'Cancel connection';
+
+  @override
   String get searchProxies => 'Search proxies';
 
   @override
@@ -1219,6 +1230,11 @@ class SEn extends S {
 
   @override
   String get groupAuto => 'Auto';
+
+  @override
+  String nodesCount(int count) {
+    return 'Nodes · $count';
+  }
 
   @override
   String itemsCount(int count) {

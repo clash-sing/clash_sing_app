@@ -12,6 +12,8 @@ void main() {
     expect(pairSpeeds(down: 1023 * 1024, up: 0), ('1.0', '0.0', 'MB'));
     expect(pairSpeeds(down: 1048570, up: 0), ('1.0', '0.0', 'MB'));
     expect(pairSpeeds(down: 999, up: 0), ('999', '0', 'B'));
+    // 四舍五入以后才到 1000 的也进位
+    expect(pairSpeeds(down: 1023960, up: 0), ('1.0', '0.0', 'MB'));
   });
 
   speedCurveTests();

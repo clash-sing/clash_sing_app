@@ -7,7 +7,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 搜索框：一颗胶囊，左边放大镜，有字时右边一颗清空键。聚焦是整块一圈的深蓝框。
+/// 搜索框：一颗胶囊（鼠标操作的平台上是小圆角的一条），左边放大镜，有字时右边一颗清空键。聚焦是整块一圈的深蓝框。
 ///
 /// 用在列表很长、要按名字找的地方（节点、日志）。只管输入；筛什么由外面决定。
 class SearchBox extends StatefulWidget {
@@ -88,8 +88,11 @@ class _SearchBoxState extends State<SearchBox> {
     // 系统字号调大时跟着长高，不裁字
     final dense = widget.dense;
     final height = scaledExtent(context, dense ? PointerDensity.control : SearchBox.height);
+    // 鼠标操作的平台：输入框是小圆角（胶囊留给能按的东西）
+    final radius = dense ? PointerDensity.rowRadius : SearchBox._radius;
+    final shape = dense ? OutlineInputBorder(borderSide: BorderSide.none, borderRadius: radius) : SearchBox._shape;
     return FieldFrame(
-      radius: SearchBox._radius,
+      radius: radius,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) => TextField(
@@ -132,9 +135,9 @@ class _SearchBoxState extends State<SearchBox> {
                   ),
             suffixIconConstraints: BoxConstraints(minWidth: dense ? 34 : 44, minHeight: height),
             // 只用来给底色定圆角，不画线
-            border: SearchBox._shape,
-            enabledBorder: SearchBox._shape,
-            focusedBorder: SearchBox._shape,
+            border: shape,
+            enabledBorder: shape,
+            focusedBorder: shape,
           ),
         ),
       ),

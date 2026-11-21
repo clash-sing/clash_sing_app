@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart' show ProxyStarting;
 import 'package:material_ui/material_ui.dart';
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
@@ -52,7 +53,12 @@ class TrayBinding extends StatelessWidget {
             // 窗口可能收在托盘里：前置检查要弹对话框时先把窗口叫出来
             await requestConnect(context, beforePrompt: TrayService.instance.showWindow);
           case TrayPowerAction.disconnect:
-            requestDisconnect(context);
+            // 连接中点的是「取消连接」
+            if (context.read<VpnBloc>().state.proxyState is ProxyStarting) {
+              requestCancelConnect(context);
+            } else {
+              requestDisconnect(context);
+            }
         }
       },
       onMode: (mode) async {

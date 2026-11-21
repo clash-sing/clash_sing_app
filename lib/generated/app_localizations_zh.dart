@@ -704,6 +704,14 @@ class SZh extends S {
   String get syncFailed => '更新失败';
 
   @override
+  String get homeSubSyncFailed => '订阅上次更新失败';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return '订阅上次更新失败：$reason';
+  }
+
+  @override
   String syncFailedBecause(String reason) {
     return '更新失败：$reason';
   }
@@ -1112,6 +1120,9 @@ class SZh extends S {
   String get actionDisconnect => '断开';
 
   @override
+  String get actionCancelConnect => '取消连接';
+
+  @override
   String get searchProxies => '搜索节点';
 
   @override
@@ -1190,6 +1201,11 @@ class SZh extends S {
 
   @override
   String get groupAuto => '自动选择';
+
+  @override
+  String nodesCount(int count) {
+    return '节点 · $count 个';
+  }
 
   @override
   String itemsCount(int count) {
@@ -1939,6 +1955,14 @@ class SZhHant extends SZh {
   String get syncFailed => '更新失敗';
 
   @override
+  String get homeSubSyncFailed => '訂閱上次更新失敗';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return '訂閱上次更新失敗：$reason';
+  }
+
+  @override
   String syncFailedBecause(String reason) {
     return '更新失敗：$reason';
   }
@@ -2347,6 +2371,9 @@ class SZhHant extends SZh {
   String get actionDisconnect => '斷開';
 
   @override
+  String get actionCancelConnect => '取消連線';
+
+  @override
   String get searchProxies => '搜尋節點';
 
   @override
@@ -2425,6 +2452,11 @@ class SZhHant extends SZh {
 
   @override
   String get groupAuto => '自動選擇';
+
+  @override
+  String nodesCount(int count) {
+    return '節點 · $count 個';
+  }
 
   @override
   String itemsCount(int count) {

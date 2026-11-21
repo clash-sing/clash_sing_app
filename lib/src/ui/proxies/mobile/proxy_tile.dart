@@ -131,8 +131,10 @@ class ProxyTile extends StatelessWidget {
             builder: (context, box) {
               // 写了宽度的两栏跟着系统字号变宽（列头用同一个算法）：不然数字被缩回去
               final body = _denseBody(tone, showType: box.maxWidth >= 420, scale: scaledExtent(context, 1));
-              if (!inUse) return body;
-              // 实际在用的节点：行首的留白里一个小圆点。不占名字的位置，每一行的名字仍然对齐
+              if (!inUse && !selected) return body;
+              // 行首的留白里放标记，不占名字的位置，每一行的名字仍然对齐。
+              // 选中的行：一条深蓝的竖条（选中和鼠标停着只差一点底色，要有不靠底色的表示）。
+              // 实际在用的节点（选的是一个组、组落到它）：一个小圆点
               return Stack(
                 clipBehavior: Clip.none,
                 // 里面那一行拿到的约束和没有这一层时一样：不然它缩到文字的高度，贴在上边
@@ -140,16 +142,26 @@ class ProxyTile extends StatelessWidget {
                 children: [
                   body,
                   PositionedDirectional(
-                    start: -8,
+                    start: selected ? -7 : -8,
                     top: 0,
                     bottom: 0,
                     child: Center(
-                      child: Container(
-                        key: const ValueKey('proxy-in-use'),
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(color: tone.dot, shape: BoxShape.circle),
-                      ),
+                      child: selected
+                          ? Container(
+                              key: const ValueKey('proxy-selected-mark'),
+                              width: 3,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                color: tone.sel,
+                                borderRadius: const BorderRadius.all(Radius.circular(1.5)),
+                              ),
+                            )
+                          : Container(
+                              key: const ValueKey('proxy-in-use'),
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(color: tone.dot, shape: BoxShape.circle),
+                            ),
                     ),
                   ),
                 ],

@@ -8,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 手机上是一颗大的圆电源键：拇指够得着、按得准。电脑上用鼠标，同一件事是一个开关：
 /// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是深蓝。正在连接或断开时滑块已经在
-/// 要去的那一边，上面转着一圈，表示还没到位，这时点了没有反应。连接失败时轨道带一点
+/// 要去的那一边，上面转着一圈，表示还没到位。正在连接时点它是取消这一次连接；正在断开时
+/// 点了没有反应。连接失败时轨道带一点
 /// 报警红。没有订阅时变淡，点了去添加订阅。
 class ConnectSwitch extends StatefulWidget {
   const ConnectSwitch({super.key, required this.phase, required this.onTap, this.enabled = true});
@@ -66,14 +67,15 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     final failed = phase == ConnectionPhase.failed;
     final still = MediaQuery.disableAnimationsOf(context);
     final duration = still ? Duration.zero : Motion.select;
-    // 还没到位的时候不接点击：那一下既连不上也断不开
-    final onTap = busy ? null : widget.onTap;
+    // 正在断开时不接点击；正在连接时接（取消这一次连接）
+    final blocked = phase == ConnectionPhase.disconnecting;
+    final onTap = blocked ? null : widget.onTap;
     // 关着的轨道：比侧栏的底色深得多（对比要到 3:1），不然这颗最要紧的控件看不出形状
     final off = Color.alphaBlend(tone.mut.withValues(alpha: 0.72), tone.page);
     return Semantics(
       container: true,
       button: true,
-      enabled: !busy,
+      enabled: !blocked,
       // 没有订阅时它不是开关（点了去添加订阅）：不报开和关
       toggled: widget.enabled ? phase == ConnectionPhase.connected : null,
       // 名称说点了会怎样；和开关的状态同一个方向（开着说「断开」）
@@ -81,12 +83,14 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
           ? l10n.addSubscription
           : (phase == ConnectionPhase.connected || phase == ConnectionPhase.disconnecting)
           ? l10n.actionDisconnect
+          : phase == ConnectionPhase.connecting
+          ? l10n.actionCancelConnect
           : l10n.actionConnect,
       onTap: onTap,
       excludeSemantics: true,
       child: FocusableActionDetector(
-        enabled: !busy,
-        mouseCursor: busy ? MouseCursor.defer : SystemMouseCursors.click,
+        enabled: !blocked,
+        mouseCursor: blocked ? MouseCursor.defer : SystemMouseCursors.click,
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onTap?.call())},
         onShowFocusHighlight: (v) {
           if (mounted && _focused != v) setState(() => _focused = v);

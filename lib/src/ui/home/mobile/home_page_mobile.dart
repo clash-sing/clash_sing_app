@@ -25,6 +25,8 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' show syncFromSubscriptionsPage;
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
@@ -703,7 +705,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   Widget _buildDesktopIdle({required int profileId, required ConnectionPhase phase, required bool failed}) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final busy = phase == ConnectionPhase.connecting || phase == ConnectionPhase.disconnecting;
+    final connecting = phase == ConnectionPhase.connecting;
     final last = SettingsStorage.instance.lastUsedFor(profileId);
     final lastDirect = _isDirect(last?.mode);
     final willName = lastDirect ? l10n.directNoProxy : last?.node;
@@ -741,10 +743,32 @@ class _HomePageMobileState extends State<HomePageMobile>
                           excludeFromSemantics: true,
                         ),
                         const SizedBox(height: 28),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: failed ? tone.bad : tone.ink),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // 连接还在进行：转圈在状态词旁边，不在「取消」那颗键里（在键里读起来像「正在取消」）
+                            if (connecting && !MediaQuery.disableAnimationsOf(context)) ...[
+                              SizedBox.square(
+                                key: const ValueKey('home-idle-progress'),
+                                dimension: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: tone.mut),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Flexible(
+                              child: Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: failed ? tone.bad : tone.ink,
+                                ),
+                              ),
+                            ),
+                            // 右边留同样宽：状态词仍在正中，从「未连接」换成「连接中」时字不横跳
+                            if (connecting && !MediaQuery.disableAnimationsOf(context)) const SizedBox(width: 26),
+                          ],
                         ),
                         // 连接失败：下面一行写原因
                         ValueListenableBuilder<String?>(
@@ -801,9 +825,16 @@ class _HomePageMobileState extends State<HomePageMobile>
                         const SizedBox(height: 36),
                         _IdleConnectButton(
                           key: const ValueKey('home-idle-connect'),
-                          label: failed ? l10n.retry : l10n.actionConnect,
-                          busy: busy,
-                          onTap: () => requestConnect(context),
+                          // 连接中：这颗键变成「取消」，点了停下这一次连接
+                          label: connecting
+                              ? l10n.cancel
+                              : failed
+                              ? l10n.retry
+                              : l10n.actionConnect,
+                          spokenLabel: connecting ? l10n.actionCancelConnect : null,
+                          cancel: connecting,
+                          busy: phase == ConnectionPhase.disconnecting,
+                          onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
                         ),
                       ],
                     ),
@@ -818,10 +849,24 @@ class _HomePageMobileState extends State<HomePageMobile>
                     Expanded(
                       child: Row(
                         children: [
-                          if (subName != null) Flexible(child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
-                          if (entry?.syncStatus == SyncStatus.error) ...[
+                          // 后面跟着更新失败那一行时：名字按自己的宽度排、最多 180，那一行用剩下的
+                          if (subName != null && _syncFailedShown(entry))
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 180),
+                              child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                            )
+                          else if (subName != null)
+                            Flexible(child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
+                          if (_syncFailedShown(entry)) ...[
                             const SizedBox(width: 8),
-                            Flexible(child: SyncNote(status: entry?.syncStatus, failure: entry?.failure)),
+                            Flexible(
+                              child: _SubSyncFailed(
+                                profileId: profileId,
+                                failure: entry?.failure,
+                                busy: entry?.syncStatus == SyncStatus.loading,
+                                color: tone.mut,
+                              ),
+                            ),
                           ],
                         ],
                       ),
@@ -924,9 +969,14 @@ class _HomePageMobileState extends State<HomePageMobile>
       child: Padding(
         // 左右各 10：和下面列表里每一行的字对齐
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Semantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+        Semantics(
           container: true,
-          // 看得见的都读得到：状态、节点名（含「|」后面的部分）、怎么选出来的、订阅、订阅更新失败
+          // 看得见的都读得到：状态、节点名（含「|」后面的部分）、怎么选出来的、订阅。
+          // 订阅更新失败那一行在这一句的外面：它里面有「重试」，要能单独走到
           label: [
             l10n.connected,
             name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
@@ -934,7 +984,6 @@ class _HomePageMobileState extends State<HomePageMobile>
             profile?.name,
             ?left,
             ?due,
-            if (entry?.syncStatus == SyncStatus.error) l10n.syncFailed,
           ].nonNulls.join(l10n.a11ySeparator),
           child: ExcludeSemantics(
             child: Column(
@@ -962,7 +1011,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                // 和下面的节点名隔开：两行粗体贴在一起会读成一块
+                const SizedBox(height: 10),
                 // 走的哪个节点：小一级，写全名，放不下折成两行
                 Text(
                   parts.primary,
@@ -973,28 +1023,43 @@ class _HomePageMobileState extends State<HomePageMobile>
                 ),
                 // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
                 if (under.isNotEmpty)
-                  Text(
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
                     under,
                     key: const ValueKey('home-node-facts'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: quiet,
                   ),
+                  ),
                 if (profile != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 10),
+                    // 订阅是另一组：和上面的节点隔开一段
+                    padding: const EdgeInsets.only(top: 16),
                     // 流量和到期按自己的宽度排，订阅名用剩下的（放不下就截断：它在订阅页也看得到）。
                     // 这一行比流量和到期还窄时，那两项各占一半、各自截断
                     child: LayoutBuilder(
                       builder: (context, box) => Row(
                         key: const ValueKey('home-sub-line'),
                         children: [
+                          // 写明这一行说的是订阅（光写名字看不出是什么）。这一带重的只有状态词和节点名：
+                          // 订阅名不用粗体深蓝，比旁边的小字深一档
                           Flexible(
-                            child: Text(
-                              profile.name,
+                            child: Text.rich(
+                              TextSpan(
+                                text: '${l10n.subscriptions}  ',
+                                children: [
+                                  TextSpan(
+                                    text: profile.name,
+                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
+                                  ),
+                                ],
+                              ),
+                              key: const ValueKey('home-sub-name'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: quiet.copyWith(fontWeight: FontWeight.w700, color: tone.sel),
+                              style: quiet,
                             ),
                           ),
                           if (left != null || due != null)
@@ -1032,16 +1097,23 @@ class _HomePageMobileState extends State<HomePageMobile>
                       ),
                     ),
                   ),
-                // 当前订阅更新失败要在主页看得到：自己占一行（和上面一行挤在一起时，窄窗口放不下）
-                if (profile != null && entry?.syncStatus == SyncStatus.error)
-                  Padding(
-                    key: const ValueKey('home-sub-failed'),
-                    padding: const EdgeInsets.only(top: 2),
-                    child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
-                  ),
               ],
             ),
           ),
+        ),
+            // 当前订阅更新失败要在主页看得到：自己占一行（和上面一行挤在一起时，窄窗口放不下）
+            if (profile != null && _syncFailedShown(entry))
+              Padding(
+                key: const ValueKey('home-sub-failed'),
+                padding: const EdgeInsets.only(top: 3),
+                child: _SubSyncFailed(
+                  profileId: profileId,
+                  failure: entry?.failure,
+                  busy: entry?.syncStatus == SyncStatus.loading,
+                  color: DesktopLook.onBand(tone),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1782,6 +1854,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           width: 64,
           child: Tile(
             key: const ValueKey('test-tile'),
+            button: true,
             radius: inner,
             padding: EdgeInsets.zero,
             semanticLabel: l10n.testLatency,
@@ -1848,26 +1921,109 @@ class _HomePageMobileState extends State<HomePageMobile>
   }
 }
 
-/// 没连接的主页中间那颗「连接」按钮：深蓝的胶囊，正在连接时里面转一圈、不接点击。
+/// 主页上要不要写「订阅上次更新失败」那一行：失败了，或者失败以后正在重试（重试的这几秒
+/// 这一行留着，不先消失再出现）。
+bool _syncFailedShown(SubscriptionItemEntry? entry) =>
+    entry?.syncStatus == SyncStatus.error || (entry?.syncStatus == SyncStatus.loading && entry?.failure != null);
+
+/// 鼠标操作的平台的主页上，当前订阅上一次更新失败的那一行。
+///
+/// 这是后台的事，不影响现在的连接：写成一行次要色的小字，写明是订阅，旁边能直接重试。
+/// 警报红在主页上留给连接失败、流量用完和到期。
+class _SubSyncFailed extends StatelessWidget {
+  const _SubSyncFailed({required this.profileId, required this.failure, required this.color, this.busy = false});
+
+  /// 正在重试：这一行留着，「重试」暂时不能点。
+  final bool busy;
+
+  final int profileId;
+  final SyncFailure? failure;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final reason = failure;
+    final text = reason == null || reason == SyncFailure.other
+        ? l10n.homeSubSyncFailed
+        : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason));
+    final style = TextStyle(fontSize: 12, height: 1.4, color: color);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(child: Icon(CsIcons.syncProblem, size: 13, color: color)),
+        const SizedBox(width: 4),
+        // 失败是状态变化：读屏要播报
+        Flexible(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Pressable(
+          key: const ValueKey('home-sub-retry'),
+          semanticLabel: l10n.retry,
+          onTap: busy
+              ? null
+              : () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Text(
+              l10n.retry,
+              style: style.copyWith(fontWeight: FontWeight.w700, color: busy ? color : tone.sel),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 没连接的主页中间那颗按钮：深蓝的胶囊写「连接」或「重试」；连接中换成安静的「取消」；
+/// 正在断开时里面转一圈、不接点击。
 class _IdleConnectButton extends StatelessWidget {
-  const _IdleConnectButton({super.key, required this.label, required this.busy, required this.onTap});
+  const _IdleConnectButton({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onTap,
+    this.spokenLabel,
+    this.cancel = false,
+  });
 
   final String label;
+
+  /// 读屏名称和看得见的字不同时给（「取消」读作「取消连接」）。
+  final String? spokenLabel;
+
+  /// 正在断开：转一圈，不能点。
   final bool busy;
+
+  /// 连接中的「取消」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
+  final bool cancel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final ink = cancel ? tone.ink : tone.onSel;
+    final text = Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink));
     return Semantics(
       button: true,
       enabled: !busy,
-      label: label,
+      label: spokenLabel ?? label,
       // 读屏的点按：里面那一层整个被排除了，动作挂在这里
       onTap: busy ? null : onTap,
       child: ExcludeSemantics(
-        child: Material(
-          color: tone.sel,
+        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
+        child: FocusOutline(
+          radius: const BorderRadius.all(Radius.circular(999)),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Material(
+          color: cancel ? DesktopLook.fill(tone) : tone.sel,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -1885,10 +2041,12 @@ class _IdleConnectButton extends StatelessWidget {
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
                         )
-                      : Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.onSel)),
+                      : text,
                 ),
               ),
             ),
+          ),
+        ),
           ),
         ),
       ),

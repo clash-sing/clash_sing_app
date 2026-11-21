@@ -21,6 +21,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -189,6 +190,73 @@ void main() {
       final tile = tester.getRect(find.byKey(const ValueKey('row-true')));
       expect(dot.center.dy, closeTo(tile.center.dy, 0.6));
       expect(dot.left, greaterThanOrEqualTo(tile.left));
+    });
+
+    testWidgets('鼠标的平台：选中的行行首有一条深蓝的竖条（不只靠底色和悬停的行分开），名字的位置不变；没选中的行没有', (tester) async {
+      Widget row(bool selected) => ProxyTile(
+        key: ValueKey('sel-$selected'),
+        name: 'node-a',
+        delay: 120,
+        tested: true,
+        radius: const BorderRadius.all(Radius.circular(8)),
+        dense: true,
+        selected: selected,
+        type: 'Shadowsocks',
+        onTap: () {},
+      );
+      await pump(tester, Column(children: [row(false), row(true)]));
+      Rect nameIn(bool selected) {
+        final tile = find.byKey(ValueKey('sel-$selected'));
+        final name = tester.getRect(find.descendant(of: tile, matching: find.byType(RichText)).first);
+        return name.shift(-tester.getRect(tile).topLeft);
+      }
+
+      expect(nameIn(true).left, nameIn(false).left);
+      expect(nameIn(true).top, nameIn(false).top);
+      final mark = find.byKey(const ValueKey('proxy-selected-mark'));
+      expect(find.descendant(of: find.byKey(const ValueKey('sel-false')), matching: mark), findsNothing);
+      final bar = tester.getRect(find.descendant(of: find.byKey(const ValueKey('sel-true')), matching: mark));
+      final tile = tester.getRect(find.byKey(const ValueKey('sel-true')));
+      expect(bar.width, 3);
+      expect(bar.height, greaterThanOrEqualTo(14));
+      expect(bar.center.dy, closeTo(tile.center.dy, 0.6));
+      expect(bar.left, greaterThanOrEqualTo(tile.left));
+      expect(bar.right, lessThan(tile.left + nameIn(true).left));
+      final tone = AppTone.of(tester.element(mark));
+      expect((tester.widget<Container>(mark).decoration! as BoxDecoration).color, tone.sel);
+    });
+
+    testWidgets('鼠标的平台：列表行和输入框是 8 的圆角；导航项仍是胶囊', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        expect(PointerDensity.rowRadius, const BorderRadius.all(Radius.circular(8)));
+        expect(PointerDensity.radius, BorderRadius.all(Radius.circular(PointerDensity.row / 2)));
+        // 一般的拼块在这里画成一行：用行的圆角，不用传进来的那个
+        await pump(
+          tester,
+          Tile(radius: const BorderRadius.all(Radius.circular(20)), onTap: () {}, child: const Text('row')),
+        );
+        await tester.pumpAndSettle();
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(of: find.byType(Tile), matching: find.byType(DecoratedBox)).first,
+        );
+        expect((box.decoration as BoxDecoration).borderRadius, PointerDensity.rowRadius);
+        // 当按钮用的拼块仍是胶囊
+        await pump(
+          tester,
+          Tile(button: true, radius: const BorderRadius.all(Radius.circular(20)), onTap: () {}, child: const Text('act')),
+        );
+        await tester.pumpAndSettle();
+        final act = tester.widget<DecoratedBox>(
+          find.descendant(of: find.byType(Tile), matching: find.byType(DecoratedBox)).first,
+        );
+        expect((act.decoration as BoxDecoration).borderRadius, PointerDensity.radius);
+        await pump(tester, SearchBox(controller: TextEditingController(), hint: 'find', onChanged: (_) {}, dense: true));
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect((field.decoration!.border! as OutlineInputBorder).borderRadius, PointerDensity.rowRadius);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('鼠标的平台、深色：拼块的底（真正的按钮、鼠标停着的）用内容面上分得开的填充色，不用面板色', (tester) async {
@@ -577,20 +645,29 @@ void main() {
   });
 
   group('连接开关的各种状态', () {
-    testWidgets('正在连接：点了没有反应，读屏说它现在不可用', (tester) async {
+    Widget lone(ConnectionPhase phase, VoidCallback onTap) => MaterialApp(
+      theme: lightTheme,
+      locale: const Locale('zh'),
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: S.supportedLocales,
+      home: Scaffold(body: Center(child: ConnectSwitch(phase: phase, onTap: onTap))),
+    );
+
+    testWidgets('正在连接：能点（取消这一次连接），读屏名称是「取消连接」', (tester) async {
       var taps = 0;
       // 滑块上那一圈一直在转：不能等它停，直接建好看一帧
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: lightTheme,
-          locale: const Locale('zh'),
-          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-          supportedLocales: S.supportedLocales,
-          home: Scaffold(
-            body: Center(child: ConnectSwitch(phase: ConnectionPhase.connecting, onTap: () => taps++)),
-          ),
-        ),
-      );
+      await tester.pumpWidget(lone(ConnectionPhase.connecting, () => taps++));
+      await tester.pump();
+      await tester.tap(find.byType(ConnectSwitch));
+      expect(taps, 1);
+      final node = tester.getSemantics(find.byType(ConnectSwitch));
+      expect(node.flagsCollection.isEnabled, Tristate.isTrue);
+      expect(node.label, '取消连接');
+    });
+
+    testWidgets('正在断开：点了没有反应，读屏说它现在不可用', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(lone(ConnectionPhase.disconnecting, () => taps++));
       await tester.pump();
       await tester.tap(find.byType(ConnectSwitch));
       expect(taps, 0);

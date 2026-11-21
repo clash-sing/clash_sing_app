@@ -20,6 +20,29 @@ import 'package:material_ui/material_ui.dart';
 /// 托盘、侧栏、快捷键都从这里进；这一段里连接状态还是「未连接」，挡不住重复的请求。
 bool _connecting = false;
 
+/// 最近一次把启动请求发出去的时刻。
+DateTime? _startSentAt;
+
+/// 取时刻的函数：测试里可以换。
+@visibleForTesting
+DateTime Function() connectClock = DateTime.now;
+
+/// 发出启动请求后的这一小段不接取消。
+///
+/// 「连接」一发出去，同一个位置的控件就换成「取消」：双击的第二下会落在它上面，变成
+/// 「连接后立刻取消」。只挡这一小段；一直按住回车不放的重复键挡不住。
+const _cancelGuard = Duration(milliseconds: 600);
+
+/// 取消正在进行的这一次连接（只给鼠标操作的平台：别的平台内核在连接中不接停止的请求）。
+void requestCancelConnect(BuildContext context) {
+  final sent = _startSentAt;
+  if (sent != null) {
+    final since = connectClock().difference(sent);
+    if (!since.isNegative && since < _cancelGuard) return;
+  }
+  requestDisconnect(context);
+}
+
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   // 手机和平板只有一个入口（电源键），保持原来的行为
   if (!isDesktopPlatform) {
@@ -73,6 +96,7 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
   await ensureSubscriptionFresh();
   if (!context.mounted) return false;
+  _startSentAt = connectClock();
   context.read<VpnBloc>().add(const VpnStartRequested());
   return true;
 }

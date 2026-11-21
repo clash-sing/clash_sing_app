@@ -88,7 +88,11 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final tone = AppTone.of(context);
-    return SafeArea(
+    // 对读屏是一个对话框：焦点和朗读范围收在里面
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: SafeArea(
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -99,6 +103,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
               decoration: BoxDecoration(
                 color: DesktopLook.sheet(tone, Theme.of(context).brightness),
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
+                border: Border.fromBorderSide(DesktopLook.edge(tone)),
                 boxShadow: const [BoxShadow(color: Color(0x40051A48), blurRadius: 60, offset: Offset(0, 24))],
               ),
               child: ClipRRect(
@@ -112,6 +117,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -150,6 +150,7 @@ class _UserRuleTileState extends State<UserRuleTile> {
                       Tile(
                         key: const ValueKey('rule-delete'),
                         solid: true,
+                        button: true,
                         radius: BorderRadius.only(
                           topLeft: inner,
                           topRight: inner,

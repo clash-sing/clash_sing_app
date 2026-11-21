@@ -396,16 +396,16 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     }
   }
 
-  /// 鼠标操作的平台上表单的排法：每个输入框是单独的一条胶囊，一行那么高，标签写在它上面；
-  /// 不拼成一组大圆角的块。
-  static const _deskRadius = BorderRadius.all(Radius.circular(18));
+  /// 鼠标操作的平台上表单的排法：每个输入框是单独的一条，一行那么高，小圆角（和列表行同一个），
+  /// 标签写在它上面；不拼成一组大圆角的块。
+  static BorderRadius get _deskRadius => PointerDensity.rowRadius;
 
   /// 输入框是一块拼块：面板底色、没有描边，小字标签在框里面；圆角按它在这一组里的位置给。
   /// 鼠标操作的平台：标签不在框里（由 [_framed] 写在上面），框是一行高。
   InputDecoration _deco(BorderRadius radius, {required String label, String? hint, String? suffix}) {
     final tone = AppTone.of(context);
     if (isDesktopPlatform) {
-      const shape = UnderlineInputBorder(borderRadius: _deskRadius, borderSide: BorderSide.none);
+      final shape = UnderlineInputBorder(borderRadius: _deskRadius, borderSide: BorderSide.none);
       return InputDecoration(
         filled: true,
         fillColor: DesktopLook.fill(tone),

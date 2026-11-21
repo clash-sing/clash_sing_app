@@ -23,6 +23,7 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -220,6 +221,30 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('subscription_more')));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
+      final l10n = S.of(tester.element(find.text('订阅A').first));
+      for (final label in [l10n.syncSubscription, l10n.editSubscription, l10n.deleteSubscription]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台：在订阅这一行上点右键，弹出和「…」同一份菜单', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final profiles = await bootstrapDb(tester);
+      final id = profiles.getProfiles().single.id;
+      await pumpItem(tester, id);
+      await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('订阅A').first),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
       final l10n = S.of(tester.element(find.text('订阅A').first));
       for (final label in [l10n.syncSubscription, l10n.editSubscription, l10n.deleteSubscription]) {
         expect(find.text(label), findsOneWidget, reason: label);
