@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -106,6 +107,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       _controllerTestUrl.text = _profile!.testUrl ?? '';
       // 个性化三字段进 Cubit 状态（allowInsecure 非表单控件，须显式初始化）
       context.read<AddSubscriptionCubit>().initPersonalization(_profile!);
+      // 设过的东西不藏起来；为证书来的也直接展开
+      _advancedOpen =
+          widget.focusCertificate ||
+          (_profile!.userAgent ?? '').isNotEmpty ||
+          (_profile!.testUrl ?? '').isNotEmpty ||
+          _profile!.allowInsecure != null;
     }
 
     _controllerInterval.addListener(() {
@@ -458,6 +465,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   /// 留着（改了链接、失败那一行撤掉了也留着）：三格不跟着消失，但选择回到「跟随全局」。
   bool _certOffered = false;
 
+  /// 鼠标操作的平台上「个性化设置」那一节是不是展开着。
+  bool _advancedOpen = false;
+
   /// 「跳过证书校验」的选择是对着哪个链接做的（去掉首尾空白）。
   String _linkForChoice = '';
 
@@ -668,7 +678,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
+              // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
+              child: _fadeEnd(SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                 child: Form(
                   key: _formKey,
@@ -867,13 +878,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                     ],
                   ),
                 ),
-              ),
+              )),
             ),
           ],
         ),
       )),
     );
   }
+
+  static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform ? BottomFade(child: scrollable) : scrollable;
 
   /// 这个订阅的「跳过证书校验」：小标题加三格。
   ///
@@ -921,19 +934,56 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     const outer = Radius.circular(Tiles.outer);
     const mid = BorderRadius.all(inner);
     final gap = _fieldGap;
+    final title = Text(
+      l10n.subscriptionPersonalizationTitle,
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+    );
+    // 鼠标操作的平台：这一节默认收起，只留一行标题。多数人只改名字和链接；这一节里的东西
+    // （User-Agent、测试 URL、证书校验）摊开以后对话框要滚动才看得全。
+    // 收起时里面的输入框仍然建着：保存时照常把值交给 cubit
+    final open = !isDesktopPlatform || _advancedOpen;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
-          child: Semantics(
-            header: true,
-            child: Text(
-              l10n.subscriptionPersonalizationTitle,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+        if (isDesktopPlatform)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Pressable(
+                key: const ValueKey('subscription-advanced-toggle'),
+                expanded: open,
+                focusRadius: PointerDensity.rowRadius,
+                onTap: () => setState(() => _advancedOpen = !_advancedOpen),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      title,
+                      const SizedBox(width: 2),
+                      // 展开时箭头朝上（字体里只有朝下的那一个）
+                      RotatedBox(
+                        quarterTurns: open ? 2 : 0,
+                        child: Icon(CsIcons.expandMore, size: 16, color: tone.mut),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
+            child: Semantics(header: true, child: title),
           ),
-        ),
+        Visibility(
+          visible: open,
+          maintainState: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         _framed(
           const BorderRadius.vertical(top: outer, bottom: inner),
           label: l10n.userAgent,
@@ -984,6 +1034,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 ),
               ),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
+            ],
+          ),
+        ),
             ],
           ),
         ),

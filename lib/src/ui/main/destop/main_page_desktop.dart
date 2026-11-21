@@ -62,6 +62,23 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
 
   StatefulNavigationShell get _shell => widget.navigationShell;
 
+  @override
+  void initState() {
+    super.initState();
+    connectPreparing.addListener(_onPreparing);
+  }
+
+  @override
+  void dispose() {
+    connectPreparing.removeListener(_onPreparing);
+    super.dispose();
+  }
+
+  /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
   void _showLogs() => setState(() {
     _logs = true;
     _logsBuilt = true;
@@ -84,7 +101,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(proxyState, hasError: failure != null)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: failure != null))
         : ConnectionPhase.idle;
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;

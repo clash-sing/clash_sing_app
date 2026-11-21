@@ -284,6 +284,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       _unfold.value = 1;
     }
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
+    connectPreparing.addListener(_onLatencyVerdict);
   }
 
   /// 测速的超时过了：当前节点没有结果时从「--」换成「超时」，重画一次。
@@ -294,6 +295,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   @override
   void dispose() {
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
+    connectPreparing.removeListener(_onLatencyVerdict);
     _groupC.dispose();
     _pageScroll.dispose();
     _justConnectedTimer?.cancel();
@@ -349,7 +351,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 宽屏的电源键在主页里：和手机悬浮栏用同一条判断
     final hasSub = powerOperable(profileId: profileId, state: proxyState);
     final phase = hasSub
-        ? connectionPhaseOf(proxyState, hasError: hasError)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final connected = phase == ConnectionPhase.connected;
 
@@ -2190,11 +2192,13 @@ class _MiniButton extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Container(
+              key: const ValueKey('exit-ip-refresh-body'),
               width: 26,
               height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: tone.card,
+                // 鼠标操作的平台：内容面在深色下就是面板色，用面板色的圆看不见；用控件的底色
+                color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
               ),
               child: SpinWhile(
                 active: spinning,

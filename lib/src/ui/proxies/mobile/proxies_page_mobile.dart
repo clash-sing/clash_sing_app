@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:flutter/semantics.dart';
@@ -174,6 +176,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 按鼠标的尺寸排（见 [PointerDensity]）：只跟平台走。平板走桌面主框架时仍按手指的尺寸。
   bool get _dense => isDesktopPlatform;
+
+  /// 鼠标操作的平台上单列的那张表最宽这么多（含左右各 14 的边）。
+  static const double _tableMaxWidth = 880;
 
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
@@ -732,7 +737,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 grow: false,
                 color: tone.sel,
                 onTap: () => requestConnect(context),
-                child: DefaultTextStyle.merge(style: TextStyle(color: tone.onSel), child: Text(l10n.actionConnect)),
+                child: CapsuleLabel(l10n.actionConnect, size: CapsuleSize.header, color: tone.onSel),
               ),
             ],
           ),
@@ -743,19 +748,15 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   Widget _buildNoGroups({required bool hasProfile, required bool connected}) {
     final l10n = S.of(context);
-    // 鼠标操作的平台、还没有订阅：说这一页是做什么的，给一颗去添加订阅的键（主按钮在主页，这里是次要的）
+    // 鼠标操作的平台、还没有订阅：说这一页是做什么的，给一颗去添加订阅的键（和主页、订阅页同一颗）
     if (!hasProfile && _dense) {
-      return _buildOffline(
+      return EmptyAction(
         title: l10n.nodesNeedSubscription,
         tip: l10n.nodesNeedSubscriptionTip,
-        action: Capsule(
-          key: const ValueKey('proxies-add-subscription'),
-          size: CapsuleSize.header,
-          grow: false,
-          color: DesktopLook.fill(AppTone.of(context)),
-          onTap: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
-          child: Text(l10n.addSubscription),
-        ),
+        actionKey: const ValueKey('proxies-add-subscription'),
+        actionLabel: l10n.addSubscription,
+        onAction: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
+        bottomInset: barClearanceOf(context) + 40,
       );
     }
     if (!hasProfile) return _buildOffline(title: l10n.noProxies, tip: l10n.noProxiesTip);
@@ -764,7 +765,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   }
 
   /// 没有代理组时页面中间的两行字。不给 [title] 时是「连接后才能看到节点」加电源键的提示。
-  Widget _buildOffline({String? title, String? tip, Widget? action}) {
+  Widget _buildOffline({String? title, String? tip}) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     return Padding(
@@ -789,7 +790,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: tone.mut),
             ),
-          if (action != null) ...[const SizedBox(height: 16), action],
         ],
       ),
     );
@@ -952,6 +952,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final bottom = barClearanceOf(context);
+    // 行后面多留的宽度（见 table）
+    var extraEnd = 0.0;
     // 系统字号放大后双列放不下节点名，退回单列
     Widget list() {
       // 嵌在主页里的：代理组和节点分成两段，各有一个小标题（组在前）。混在一起时两种行只差一个
@@ -970,7 +972,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final caption = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTone.of(context).mut);
         return ListView.separated(
           key: PageStorageKey('proxies-${group.tag}'),
-          padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+          padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
           itemCount: entries.length,
           separatorBuilder: (context, index) => SizedBox(height: PointerDensity.gap),
           itemBuilder: (context, index) => switch (entries[index]) {
@@ -987,7 +989,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       }
       return ListView.separated(
         key: PageStorageKey('proxies-${group.tag}'),
-        padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+        padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
         itemCount: sortedItems.length,
         separatorBuilder: (context, index) => SizedBox(height: _dense ? PointerDensity.gap : Tiles.gap),
         itemBuilder: (context, index) => _buildItem(
@@ -1001,6 +1003,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     // 鼠标操作的平台的单列是一张表：上面一行列头（列头下面不画线）。多列退回单列时也一样
     Widget table() {
       if (!_dense) return list();
+      return LayoutBuilder(
+        builder: (context, tableBox) {
+      // 窗口很宽（最大化）时行不跟着拉满：名字在最左、延迟在最右，隔得太远对不上。
+      // 多出来的宽度留在行的后面；列表本身仍然占满，滚动条在窗口边上
+      extraEnd = math.max(0.0, tableBox.maxWidth - _tableMaxWidth);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1010,9 +1017,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           if (widget.embedded)
             const SizedBox(height: 6)
           else
-            LayoutBuilder(builder: (context, box) => _buildColumnHeader(showType: box.maxWidth - 48 >= 420)),
+            LayoutBuilder(
+              builder: (context, box) =>
+                  _buildColumnHeader(showType: box.maxWidth - extraEnd - 48 >= 420, extraEnd: extraEnd),
+            ),
           Expanded(child: list()),
         ],
+      );
+        },
       );
     }
 
@@ -1055,14 +1067,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   }
 
   /// 单列列表的列头：名称、类型、延迟，和下面每一行的三列对齐。
-  Widget _buildColumnHeader({required bool showType}) {
+  Widget _buildColumnHeader({required bool showType, double extraEnd = 0}) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final style = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
     return ExcludeSemantics(
       // 每一行的读屏名称已经是「名字，延迟」：列头只给看的人
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+        padding: EdgeInsetsDirectional.fromSTEB(14, 2, 14 + extraEnd, 4),
         child: Column(
           children: [
             Padding(

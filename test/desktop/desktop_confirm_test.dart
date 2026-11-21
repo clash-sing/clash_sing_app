@@ -49,6 +49,11 @@ void main() {
       final ok = tester.getRect(find.byKey(const ValueKey('confirm-ok')));
       final cancel = tester.getRect(find.byKey(const ValueKey('confirm-cancel')));
       expect(ok.width, lessThan(160));
+      // 两颗键的字重和别的按钮一致
+      for (final k in const ['confirm-ok', 'confirm-cancel']) {
+        final t = tester.widget<Text>(find.descendant(of: find.byKey(ValueKey(k)), matching: find.byType(Text)));
+        expect(t.style?.fontWeight, FontWeight.w700, reason: k);
+      }
       // Windows 的习惯：主动作在前，取消在最右
       expect(ok.right, lessThanOrEqualTo(cancel.left));
       expect(cancel.right, greaterThan(panel.right - 40));
