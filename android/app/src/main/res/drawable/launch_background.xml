@@ -3,11 +3,11 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/colorBackground" />
 
-    <!-- 启动图标现在是自适应图标（XML），不能再放进 <bitmap>；
-         这里直接用它的矢量前景，居中显示 -->
+    <!-- 启动图标是自适应图标（XML），不能放进 <bitmap>，它的前景又带出血、离了桌面的遮罩会被
+         直着切断；这里用主题图标的单色层：一只完整的全身的猫，居中，四周留白 -->
     <item
         android:width="96dp"
         android:height="96dp"
-        android:drawable="@drawable/ic_launcher_foreground"
+        android:drawable="@drawable/ic_launcher_monochrome"
         android:gravity="center" />
 </layer-list>
