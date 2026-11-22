@@ -75,7 +75,7 @@ class _FakeGroupCubit extends GroupCubit {
   void testGroup({String? groupTag}) {}
 }
 
-const _nodeCount = 14;
+int _nodeCount = 14;
 
 /// 一个 selector 组加 14 个节点：展开的代理组有 7 行，超过它最多露出的三行半。
 SingBox _fixture([String groupTag = 'proxy']) => SingBox.fromJson({
@@ -202,7 +202,10 @@ void main() {
     SubscriptionItemEntry? entry,
     String groupTag = 'proxy',
     Locale? locale,
+    int nodes = 14,
   }) async {
+    _nodeCount = nodes;
+    addTearDown(() => _nodeCount = 14);
     phone(tester, height: height);
     final rig = _Rig(ipLoader: ipLoader, entry: entry, groupTag: groupTag);
     if (locale != null) rig.locale = locale;
@@ -282,7 +285,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(pageScroll(tester).pixels, greaterThan(0), reason: '前提：展开后页面往上走了');
       final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
-      for (final key in ['home-header', 'home-strip', 'home-subscription']) {
+      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-tile']) {
         final rect = tester.getRect(find.byKey(ValueKey(key)));
         // 滚出去了（最多剩下面 12 的空白边）；或者整行都在
         final hidden = rect.bottom <= top + 12.5;
@@ -293,23 +296,121 @@ void main() {
       expect(tester.getRect(modes).bottom, closeTo(floor(tester), 1));
     });
 
-    for (final height in [600.0, 620.0, 640.0, 660.0, 680.0, 700.0, 720.0, 760.0, 820.0]) {
-      testWidgets('能少滚就少滚（屏幕高 $height）：只要展开区还能露出两行，页头就留着不滚走', (tester) async {
+    for (final height in [600.0, 620.0, 640.0, 660.0, 680.0, 700.0, 720.0, 760.0, 820.0, 900.0]) {
+      testWidgets('展开区尽量多露（屏幕高 $height）：页面往上让到当前节点那一块顶着上边，展开区至少露出四行', (tester) async {
         await open(tester, height: height);
         await tester.pumpAndSettle();
         await tester.tap(groupTile);
         await tester.pumpAndSettle();
-        final pixels = pageScroll(tester).pixels;
         // 展开区里那一列表露出来多高（上面有一道 4 的缝）
         final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
-        const twoRows = 52 * 2 + 4;
-        if (pixels > 0.5) {
-          // 页面往上走了：说明不走的话展开区连两行都露不出来
-          expect(shown - pixels, lessThan(twoRows), reason: '页面滚了 $pixels，其实不滚也放得下 ${shown - pixels}');
-        }
+        const fourRows = 52 * 4 + 4 * 3;
+        expect(shown, greaterThanOrEqualTo(fourRows - 0.5), reason: '只露出 $shown');
+        // 最多六行半：最后半行告诉人下面还有
+        expect(shown, lessThanOrEqualTo(52 * 6.5 + 4 * 6 + 0.5));
+        // 当前节点和代理组那一行都还在屏幕里
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        expect(tester.getRect(find.byKey(const ValueKey('node-tile'))).top, greaterThanOrEqualTo(top - 0.5));
         expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1));
       });
     }
+
+    /// 最上面露出来的那一块是整块（或者整块滚出去了），代理组一行还在屏幕里。
+    void expectWholeRows(WidgetTester tester, String why) {
+      final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+      for (final key in ['home-header', 'home-strip', 'home-subscription', 'node-tile']) {
+        final rect = tester.getRect(find.byKey(ValueKey(key)));
+        final hidden = rect.bottom <= top + 12.5;
+        final whole = rect.top >= top - 0.5;
+        expect(hidden || whole, isTrue, reason: '$why：$key 被切掉了一截：$rect，可见范围从 $top 起');
+      }
+      expect(tester.getRect(groupTile).top, greaterThanOrEqualTo(top - 0.5), reason: '$why：代理组一行被滚出去了');
+      expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1), reason: why);
+    }
+
+    testWidgets('组不多（四行）时也停在一行的边上：裁掉的是列表实际的高度，不是上限', (tester) async {
+      for (var height = 480.0; height <= 800; height += 10) {
+        await open(tester, height: height, nodes: 8);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        expectWholeRows(tester, '屏幕高 $height');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('很矮的屏幕：展开后代理组这一行仍在屏幕里，列表有多少地方用多少', (tester) async {
+      for (var height = 250.0; height <= 600; height += 5) {
+        await open(tester, height: height, nodes: 47);
+        await tester.pumpAndSettle();
+        // 收起时内容就比屏幕高：先把代理组一行滚进来
+        await tester.ensureVisible(groupTile);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        expect(tester.getRect(groupTile).top, greaterThanOrEqualTo(top - 0.5), reason: '屏幕高 $height：代理组一行被滚出去了');
+        expect(tester.getRect(modes).bottom, lessThanOrEqualTo(floor(tester) + 1), reason: '屏幕高 $height');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('只有一行的组：放得下就整行露出来，不多裁；放不下时代理组这一行顶着上边', (tester) async {
+      for (var height = 250.0; height <= 700; height += 5) {
+        await open(tester, height: height, nodes: 2);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(groupTile);
+        await tester.pumpAndSettle();
+        await tester.tap(groupTile);
+        await tester.pumpAndSettle();
+        final top = tester.getRect(find.byType(SingleChildScrollView).first).top;
+        final tileTop = tester.getRect(groupTile).top;
+        final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+        expect(tileTop, greaterThanOrEqualTo(top - 0.5), reason: '屏幕高 $height：代理组一行被滚出去了');
+        if (shown < 52 - 0.5) {
+          expect(tileTop, lessThanOrEqualTo(top + 4.5), reason: '屏幕高 $height：列表只露出 $shown，页面却没有让到头');
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('展开着的时候把系统字号调小：不报错，展开区至少还有一行', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, height: 560, nodes: 47);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      // 前提：1.6 倍时裁掉的比 1.0 倍的整张列表（六行半 362）还多，否则这条测试没测到东西
+      final shownBig = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      expect((52 * 1.6 * 6.5 + 4 * 6) - shownBig, greaterThan(362 - 52));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(HomeGroupPicker)).height - 4, greaterThanOrEqualTo(52 - 0.5));
+    });
+
+    testWidgets('大字号（1.6 倍）、屏幕够高：第七行露出半行', (tester) async {
+      await open(tester, height: 1400);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      const row = 52 * 1.6;
+      expect(shown, closeTo(row * 6.5 + 4 * 6, 1));
+    });
+
+    testWidgets('屏幕够高时露出六行半，不再多', (tester) async {
+      await open(tester, height: 1000);
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      final shown = tester.getSize(find.byType(HomeGroupPicker)).height - 4;
+      expect(shown, greaterThan(52 * 6));
+      expect(shown, lessThanOrEqualTo(52 * 6.5 + 4 * 6 + 0.5));
+    });
 
     testWidgets(
       '展开是一个连贯的动作：出站模式开始往下走的同时，页面就开始往上走（不是先推到底、再轮到页面动）',
