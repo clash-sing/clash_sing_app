@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
+import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -35,6 +36,16 @@ class TrayService {
   MenuItem? _showWindowItem;
   MenuItem? _exitItem;
   ListenerId? _trayIconListenerId;
+
+  /// 菜单里随连接状态变的那几项现在是什么样（见 [sync]）；null 是还没给过。
+  TrayMenuModel? _model;
+
+  /// 已经成功装进托盘的那一份。
+  TrayMenuModel? _synced;
+  Future<void> Function(TrayPowerAction action)? _onPower;
+  Future<void> Function(String mode)? _onMode;
+  String _showWindowLabel = 'Show Window';
+  String _exitLabel = 'Exit';
 
   /// 每个菜单项的点击监听,销毁时统一反注册并释放。
   final Map<MenuItem, ListenerId> _menuItemListeners = {};
@@ -78,11 +89,39 @@ class TrayService {
   Future<void> localize(S localizations) async {
     if (!_initialized) return;
     try {
-      _trayIcon?.setTooltip(localizations.appTitle);
-      _showWindowItem?.label = localizations.trayShowWindow;
-      _exitItem?.label = localizations.trayExit;
+      // 有状态以后提示文字由 sync 给（带着连没连上）；这里只在还没有状态时写应用名
+      if (_model == null) _trayIcon?.setTooltip(localizations.appTitle);
+      _showWindowLabel = localizations.trayShowWindow;
+      _exitLabel = localizations.trayExit;
+      _showWindowItem?.label = _showWindowLabel;
+      _exitItem?.label = _exitLabel;
     } catch (error, stackTrace) {
       AppLogger.w('刷新托盘文案失败', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// 把菜单里的「连接 / 断开」和出站模式换成 [model] 的样子。
+  ///
+  /// 窗口收进托盘以后，这两件最常做的事不用先把窗口叫出来。内容没变时什么都不做；
+  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有）。失败只记日志，不影响应用。
+  void sync(
+    TrayMenuModel model, {
+    required Future<void> Function(TrayPowerAction action) onPower,
+    required Future<void> Function(String mode) onMode,
+  }) {
+    _onPower = onPower;
+    _onMode = onMode;
+    if (!_initialized || model == _synced) return;
+    _model = model;
+    try {
+      _trayIcon?.setTooltip(model.tooltip);
+      _disposeMenu();
+      _trayIcon?.setContextMenu(_buildMenu());
+      // 成功了才记下：失败的话下一次同样的状态还会再试
+      _synced = model;
+    } catch (error, stackTrace) {
+      _synced = null;
+      AppLogger.w('刷新托盘菜单失败', error: error, stackTrace: stackTrace);
     }
   }
 
@@ -91,10 +130,14 @@ class TrayService {
     await windowManager.hide();
   }
 
-  /// 恢复并聚焦窗口。
+  /// 恢复并聚焦窗口。失败只记日志：调它的地方（从托盘发起连接）不该因为窗口没叫出来就中断。
   Future<void> showWindow() async {
-    await windowManager.show();
-    await windowManager.focus();
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (error, stackTrace) {
+      AppLogger.w('恢复窗口失败', error: error, stackTrace: stackTrace);
+    }
   }
 
   /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
@@ -113,28 +156,58 @@ class TrayService {
     await windowManager.destroy();
   }
 
-  /// 构造托盘右键菜单,初始文案为英文兜底(localize 会随语言覆盖)。
+  /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。
+  /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
   Menu _buildMenu() {
     final menu = Menu.create();
     if (menu == null) {
       throw StateError('创建托盘菜单失败');
     }
-    _showWindowItem = _addItem(menu, 'Show Window', onClick: showWindow);
+    final model = _model;
+    if (model != null) {
+      _addItem(
+        menu,
+        model.powerLabel,
+        enabled: model.powerEnabled,
+        onClick: () async => _onPower?.call(model.powerAction),
+      );
+      if (model.modes.isNotEmpty) {
+        menu.addSeparator();
+        for (final mode in model.modes) {
+          _addItem(
+            menu,
+            mode.label,
+            type: MenuItemType.radio,
+            checked: mode.checked,
+            onClick: () async => _onMode?.call(mode.mode),
+          );
+        }
+      }
+      menu.addSeparator();
+    }
+    _showWindowItem = _addItem(menu, _showWindowLabel, onClick: showWindow);
     menu.addSeparator();
-    _exitItem = _addItem(menu, 'Exit', onClick: quit);
+    _exitItem = _addItem(menu, _exitLabel, onClick: quit);
     _menu = menu;
     return menu;
   }
 
-  /// 创建普通菜单项、挂点击监听并加入菜单,登记监听 id 以便统一释放。
+  /// 创建菜单项、挂点击监听并加入菜单,登记监听 id 以便统一释放。
   MenuItem _addItem(
     Menu menu,
     String label, {
     required Future<void> Function() onClick,
+    MenuItemType type = MenuItemType.normal,
+    bool enabled = true,
+    bool checked = false,
   }) {
-    final item = MenuItem.createWithLabelAndType(label, MenuItemType.normal);
+    final item = MenuItem.createWithLabelAndType(label, type);
     if (item == null) {
       throw StateError('创建菜单项失败: $label');
+    }
+    if (!enabled) item.isEnabled = false;
+    if (type == MenuItemType.radio) {
+      item.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
     }
     final listenerId = item.addListener((event) {
       if (event is MenuItemClickedEvent) {
@@ -169,6 +242,16 @@ class TrayService {
     }
     _trayIconListenerId = null;
 
+    _disposeMenu();
+
+    _icon?.dispose();
+    _icon = null;
+    trayIcon?.dispose();
+    _trayIcon = null;
+  }
+
+  /// 释放菜单项的监听、菜单项和菜单本身。
+  void _disposeMenu() {
     for (final MapEntry(key: item, value: listenerId)
         in _menuItemListeners.entries) {
       item.removeListener(listenerId);
@@ -179,10 +262,5 @@ class TrayService {
     _exitItem = null;
     _menu?.dispose();
     _menu = null;
-
-    _icon?.dispose();
-    _icon = null;
-    trayIcon?.dispose();
-    _trayIcon = null;
   }
 }

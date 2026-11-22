@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -32,7 +35,12 @@ class MainPageMobile extends StatelessWidget {
   static const double _barMaxWidth = 560;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => isDesktopPlatform
+      // 桌面上连接请求被接受、前置检查还在走的那一段也算连接中（见 withPreparing）：它变了跟着重画
+      ? ValueListenableBuilder<bool>(valueListenable: connectPreparing, builder: (context, _, _) => _build(context))
+      : _build(context);
+
+  Widget _build(BuildContext context) {
     final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
     // 失败留到下一次开始连接或连上为止（见 VpnState.failure）
     final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
@@ -44,7 +52,7 @@ class MainPageMobile extends StatelessWidget {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(proxyState, hasError: hasError)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -59,10 +67,57 @@ class MainPageMobile extends StatelessWidget {
       _margin + 6 + PowerButton.size / 2 + inset,
     );
 
+    void power() {
+      if (!hasSubscription) {
+        // 没有订阅：这颗键的读屏名称是「添加订阅」，点了就去添加
+        context.push(AppRouter.editSub);
+      } else if (phase == ConnectionPhase.connected) {
+        requestDisconnect(context);
+      } else {
+        requestConnect(context);
+      }
+    }
+
+    // 桌面上把窗口拖窄以后走的是这个框架：键盘命令照样要有（人还坐在键盘前面）
+    void run(DesktopCommand command) {
+      switch (command) {
+        case DesktopCommand.home:
+          navigationShell.goBranch(0);
+        case DesktopCommand.proxies:
+          navigationShell.goBranch(1);
+        case DesktopCommand.subscriptions:
+          navigationShell.goBranch(2);
+        case DesktopCommand.rules:
+          // 这个框架里规则不占底部栏，是从设置进的那一页
+          context.push(AppRouter.settingsAppendRules);
+        case DesktopCommand.settings:
+          navigationShell.goBranch(4);
+        case DesktopCommand.addSubscription:
+          context.push(AppRouter.editSub);
+        case DesktopCommand.openLogs:
+          context.push(AppRouter.log);
+        case DesktopCommand.togglePower:
+          if (isDesktopPlatform && phase == ConnectionPhase.connecting) {
+            // 连接中再按一次：取消这一次连接（和宽窗口的侧栏一样）
+            requestCancelConnect(context);
+          } else if (phase != ConnectionPhase.connecting && phase != ConnectionPhase.disconnecting) {
+            power();
+          }
+        case DesktopCommand.search:
+          navigationShell.goBranch(1);
+          WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);
+          WidgetsBinding.instance.ensureVisualUpdate();
+        case DesktopCommand.testLatency:
+          if (navigationShell.currentIndex == 1) proxiesTestRequest.value++;
+      }
+    }
+
     // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
     return PhaseAnnouncer(
       phase: phase,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
+      child: _maybeShortcuts(
+        run,
+        AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         // 三键导航时系统栏有自己的底色：跟页面底色一致，不留一条浅灰
@@ -113,7 +168,7 @@ class MainPageMobile extends StatelessWidget {
                   child: MobileShellScope(
                     // 小平板竖屏、折叠屏内屏：页面内容最宽 600、居中；底色和遮罩仍盖满整屏
                     child: MobileContent(
-                      child: _TabFade(index: navigationShell.currentIndex, child: navigationShell),
+                      child: TabFade(index: navigationShell.currentIndex, child: navigationShell),
                     ),
                   ),
                 ),
@@ -138,16 +193,7 @@ class MainPageMobile extends StatelessWidget {
                       ),
                       phase: phase,
                       hasSubscription: hasSubscription,
-                      onPower: () {
-                        if (!hasSubscription) {
-                          // 没有订阅：这颗键的读屏名称是「添加订阅」，点了就去添加
-                          context.push(AppRouter.editSub);
-                        } else if (phase == ConnectionPhase.connected) {
-                          requestDisconnect(context);
-                        } else {
-                          requestConnect(context);
-                        }
-                      },
+                      onPower: power,
                     ),
                   ),
                 ),
@@ -159,22 +205,27 @@ class MainPageMobile extends StatelessWidget {
         ),
       ),
       ),
+      ),
     );
   }
+
+  /// 桌面平台上听键盘命令；手机上原样返回。
+  Widget _maybeShortcuts(ValueChanged<DesktopCommand> run, Widget child) =>
+      isDesktopPlatform ? DesktopShortcuts(onCommand: run, child: child) : child;
 }
 
 /// 切到另一个页面时，新页面 160ms 淡入。
-class _TabFade extends StatefulWidget {
-  const _TabFade({required this.index, required this.child});
+class TabFade extends StatefulWidget {
+  const TabFade({super.key, required this.index, required this.child});
 
   final int index;
   final Widget child;
 
   @override
-  State<_TabFade> createState() => _TabFadeState();
+  State<TabFade> createState() => TabFadeState();
 }
 
-class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+class TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 160),
@@ -182,9 +233,9 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
   );
 
   @override
-  void didUpdateWidget(_TabFade old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+  void didUpdateWidget(TabFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
   }
 
   @override

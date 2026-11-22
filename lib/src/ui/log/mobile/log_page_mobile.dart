@@ -1,3 +1,9 @@
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -21,6 +27,38 @@ String logLevelLabel(S l10n, LogLevel level) {
   final gloss = l10n.logLevelGloss(level.level);
   return gloss.isEmpty ? level.name : '${level.name}（$gloss）';
 }
+
+/// 日志页的搜索：留下内容或级别名里含 [query] 的行，不分大小写，顺序不变。
+/// 空的搜索词留下全部。
+List<SingBoxLog> filterLogs(List<SingBoxLog> logs, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return logs;
+  return [
+    for (final log in logs)
+      if (log.log.toLowerCase().contains(q) || (log.level?.name.toLowerCase().contains(q) ?? false)) log,
+  ];
+}
+
+/// 一行日志前面的时间：时:分:秒。没有时间（旧数据）返回空串。
+String logTimeLabel(DateTime? time) {
+  if (time == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
+}
+
+/// 把日志拼成纯文本（一行一条：时间、级别、内容），复制用。
+String logsAsText(List<SingBoxLog> logs) => [
+  for (final log in logs)
+    [
+      if (log.time != null) logTimeLabel(log.time),
+      if (log.level != null) log.level!.name,
+      log.log,
+    ].join(' '),
+].join('\n');
+
+/// 让日志页的搜索框拿到焦点（桌面的 Ctrl+F）：数值每加一次请求一次。
+final ValueNotifier<int> logSearchRequest = ValueNotifier(0);
+
 class LogPageMobile extends StatefulWidget {
   const LogPageMobile({super.key});
 
@@ -29,18 +67,36 @@ class LogPageMobile extends StatefulWidget {
 }
 
 class _LogPageMobileState extends State<LogPageMobile> {
+  /// 搜索：只看含这几个字的行。
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _query = '';
+
+  void _focusSearch() {
+    if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    logSearchRequest.removeListener(_focusSearch);
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    logSearchRequest.addListener(_focusSearch);
     // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
     // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
     // 故延迟到第一帧渲染完成后再开始监听
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        if (!context.read<LogCubit>().state.isListening) {
-          context.read<LogCubit>().beginListening();
-        }
+        // 常驻的那一份（桌面）由连接状态带着开始收；这里再开会把用户按下的暂停取消掉
+        final cubit = context.read<LogCubit>();
+        if (!cubit.resident && !cubit.state.isListening) cubit.beginListening();
       }
     });
   }
@@ -58,8 +114,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final cubit = context.read<LogCubit>();
-    return Scaffold(
-      body: MobileContent(child: SafeArea(
+    // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
+    final inShell = DesktopShellScope.has(context);
+    // 搜索、复制全部、每行的时间、断开后保留上一次的日志：鼠标操作的平台才有
+    final desk = isDesktopPlatform;
+    final page = Scaffold(
+      backgroundColor: inShell ? Colors.transparent : null,
+      body: MobileContent(wide: true, child: SafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,17 +129,42 @@ class _LogPageMobileState extends State<LogPageMobile> {
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
               child: PageTitle(
                 title: l10n.logs,
-                leading: RoundIconButton(
-                  icon: CsIcons.arrowBack,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
+                leading: inShell
+                    ? null
+                    : RoundIconButton(
+                        icon: CsIcons.arrowBack,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
                 actions: [
+                  // 复制现在列出来的这些行（搜索、级别筛过以后的）。只在鼠标操作的平台
+                  if (desk && hasLogs)
+                    Capsule(
+                      key: const ValueKey('logs-copy-all'),
+                      size: CapsuleSize.header,
+                      grow: false,
+                      color: tone.card,
+                      semanticLabel: l10n.copyAll,
+                      onTap: () {
+                        final rows = filterLogs(cubit.state.logs, _query);
+                        // 筛完一行都没有：不往剪贴板里写空的，也不说「已复制」
+                        if (rows.isEmpty) return;
+                        copyText(context, logsAsText(rows));
+                      },
+                      child: CapsuleLabel(l10n.copyAll, size: CapsuleSize.header, color: tone.ink),
+                    ),
                   if (hasLogs)
                     RoundIconButton(
                       icon: CsIcons.deleteSweep,
                       tooltip: l10n.clearLogs,
-                      onTap: cubit.clearLogs,
+                      onTap: () {
+                        cubit.clearLogs();
+                        // 清空以后搜索框不在了：搜索词也清掉，不然新来的日志被一个看不见的条件筛着
+                        if (_query.isNotEmpty) {
+                          _search.clear();
+                          setState(() => _query = '');
+                        }
+                      },
                     ),
                   RoundIconButton(
                     icon: CsIcons.filterList,
@@ -96,9 +182,28 @@ class _LogPageMobileState extends State<LogPageMobile> {
                 ],
               ),
             ),
+            if (desk && hasLogs)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: SearchBox(
+                      key: const ValueKey('logs-search'),
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      hint: l10n.searchLogs,
+                      dense: isDesktopPlatform,
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: IndexedStack(
-                index: running ? 1 : 0,
+                // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写「服务未运行」
+                index: running || (desk && hasLogs) ? 1 : 0,
                 children: [
                   Center(
                     child: Text(
@@ -116,16 +221,23 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       )),
     );
+    // 整窗的日志页（窗口窄的时候从设置进来的）：主框架被它盖着，听不到键。这一页自己接 Ctrl+F
+    if (inShell || !isDesktopPlatform) return page;
+    return DesktopShortcuts(
+      onCommand: (command) {
+        if (command == DesktopCommand.search) _focusSearch();
+      },
+      child: page,
+    );
   }
 
-  /// 选要看哪些级别的日志：底部面板，每个级别一块，选中是深蓝；可以连着点几个。
+  /// 选要看哪些级别的日志：一块面板（见 showPanelSheet），每个级别一块，选中是深蓝；可以连着点几个。
   void _showLevelFilter(BuildContext context) {
     // 在页面上下文捕获 Cubit：面板位于 overlay，无法读取页面级 BlocProvider
     final logCubit = context.read<LogCubit>();
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
+    showPanelSheet<void>(
+      context,
+      label: S.of(context).logLevel,
       builder: (sheetContext) {
         final tone = AppTone.of(sheetContext);
         return SafeArea(
@@ -162,7 +274,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
                                   selected: state.levelFilters[level] ?? false,
                                   builder: (context, on) => Tile(
                                   radius: radius,
-                                  color: on ? tone.sel : tone.card,
+                                  // 鼠标操作的平台：可以多选的清单，选中的打勾，不把整行涂成深蓝
+                                  color: on && !isDesktopPlatform ? tone.sel : tone.card,
                                   selected: on,
                                   minHeight: 48,
                                   // 切换后不关闭面板，过滤立即生效；点面板外面关闭
@@ -174,12 +287,12 @@ class _LogPageMobileState extends State<LogPageMobile> {
                                           logLevelLabel(S.of(context), level),
                                           style: TextStyle(
                                             fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: on ? tone.onSel : tone.ink,
+                                            fontWeight: isDesktopPlatform ? (on ? FontWeight.w700 : FontWeight.w500) : FontWeight.w700,
+                                            color: on && !isDesktopPlatform ? tone.onSel : tone.ink,
                                           ),
                                         ),
                                       ),
-                                      if (on) Icon(CsIcons.check, size: 20, color: tone.onSel),
+                                      if (on) Icon(CsIcons.check, size: 20, color: isDesktopPlatform ? tone.sel : tone.onSel),
                                     ],
                                   ),
                                   ),
@@ -210,16 +323,28 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    final logs = filterLogs(logState.logs, _query);
+    // 搜索没有结果：说一句，不留一整页空白
+    if (logs.isEmpty) {
+      return Align(
+        alignment: const Alignment(0, -0.3),
+        child: Text(
+          S.of(context).noMatchingLogs,
+          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+        ),
+      );
+    }
     return SelectionArea(
       child: ListView.separated(
         // 最后一行不落在系统导航键下面
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         // 日志是读数：一条一段，中间一条细线，没有底色
         separatorBuilder: (BuildContext context, int index) =>
-            Divider(height: 13, thickness: 1, color: AppTone.of(context).track),
-        itemCount: logState.logs.length,
+            // 鼠标操作的平台上行距收紧：一屏多看几行
+            Divider(height: isDesktopPlatform ? 9 : 13, thickness: 1, color: AppTone.of(context).track),
+        itemCount: logs.length,
         itemBuilder: (BuildContext context, int index) {
-          final singBoxLog = logState.logs[index];
+          final singBoxLog = logs[index];
           Color? levelColor = switch (singBoxLog.level) {
             LogLevel.trace => Theme.of(context).colorScheme.onSurface,
             LogLevel.debug => appColors.logDebug,
@@ -232,6 +357,15 @@ class _LogPageMobileState extends State<LogPageMobile> {
             TextSpan(
               style: const TextStyle(fontSize: 12, height: 1.45),
               children: [
+                // 收到这一行的时间：认出「刚才那一次」靠它。等宽数字，上下行对齐
+                if (isDesktopPlatform && singBoxLog.time != null)
+                  TextSpan(
+                    text: '${logTimeLabel(singBoxLog.time)}  ',
+                    style: TextStyle(
+                      color: AppTone.of(context).mut,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 if (levelColor != null && singBoxLog.level != null)
                   TextSpan(
                     text: '${singBoxLog.level!.name} ',

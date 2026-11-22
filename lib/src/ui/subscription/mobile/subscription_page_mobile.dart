@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -7,6 +10,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -103,6 +107,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       _controllerTestUrl.text = _profile!.testUrl ?? '';
       // 个性化三字段进 Cubit 状态（allowInsecure 非表单控件，须显式初始化）
       context.read<AddSubscriptionCubit>().initPersonalization(_profile!);
+      // 设过的东西不藏起来；为证书来的也直接展开
+      _advancedOpen =
+          widget.focusCertificate ||
+          (_profile!.userAgent ?? '').isNotEmpty ||
+          (_profile!.testUrl ?? '').isNotEmpty ||
+          _profile!.allowInsecure != null;
     }
 
     _controllerInterval.addListener(() {
@@ -375,7 +385,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           closeOwnRoute(context);
           if (first) {
             // 第一个订阅加好了：下一步是连接。说一句，并让电源键鼓一下（等底部栏回来再鼓）
-            SnackBarUtil.show(onPhone ? l10n.addedTapPower : l10n.subscriptionAdded);
+            // 鼠标操作的平台：把下一步说出来
+            SnackBarUtil.show(
+              onPhone
+                  ? l10n.addedTapPower
+                  : isDesktopPlatform
+                  ? l10n.subscriptionAddedNext
+                  : l10n.subscriptionAdded,
+            );
             Future<void>.delayed(const Duration(milliseconds: 450), powerNudge.fire);
           }
         } else if (!stale()) {
@@ -393,9 +410,32 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     }
   }
 
+  /// 鼠标操作的平台上表单的排法：每个输入框是单独的一条，一行那么高，小圆角（和列表行同一个），
+  /// 标签写在它上面；不拼成一组大圆角的块。
+  static BorderRadius get _deskRadius => PointerDensity.rowRadius;
+
   /// 输入框是一块拼块：面板底色、没有描边，小字标签在框里面；圆角按它在这一组里的位置给。
+  /// 鼠标操作的平台：标签不在框里（由 [_framed] 写在上面），框是一行高。
   InputDecoration _deco(BorderRadius radius, {required String label, String? hint, String? suffix}) {
     final tone = AppTone.of(context);
+    if (isDesktopPlatform) {
+      final shape = UnderlineInputBorder(borderRadius: _deskRadius, borderSide: BorderSide.none);
+      return InputDecoration(
+        filled: true,
+        fillColor: DesktopLook.fill(tone),
+        isDense: true,
+        hintText: hint,
+        hintStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: tone.mut),
+        suffixText: suffix,
+        contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        border: shape,
+        enabledBorder: shape,
+        disabledBorder: shape,
+        focusedBorder: shape,
+        errorBorder: shape,
+        focusedErrorBorder: shape,
+      );
+    }
     // 这个边框只用来给底色定圆角，不画线。聚焦和出错的框由外面的 FieldFrame 画
     final shape = UnderlineInputBorder(borderRadius: radius, borderSide: BorderSide.none);
     return InputDecoration(
@@ -425,6 +465,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   /// 留着（改了链接、失败那一行撤掉了也留着）：三格不跟着消失，但选择回到「跟随全局」。
   bool _certOffered = false;
 
+  /// 鼠标操作的平台上「个性化设置」那一节是不是展开着。
+  bool _advancedOpen = false;
+
   /// 「跳过证书校验」的选择是对着哪个链接做的（去掉首尾空白）。
   String _linkForChoice = '';
 
@@ -450,22 +493,66 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   final _intervalInvalid = ValueNotifier(false);
 
   /// 输入框外面的那一圈：聚焦是深蓝框，[invalid] 为真时是红框。圆角和输入框这一块的一致。
-  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid}) => invalid == null
-      ? FieldFrame(radius: radius, child: field)
-      : ValueListenableBuilder<bool>(
-          valueListenable: invalid,
-          builder: (context, bad, child) => FieldFrame(radius: radius, error: bad, child: child!),
-          child: field,
-        );
+  /// 鼠标操作的平台：[label] 写在框的上面。
+  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid, String? label}) {
+    final r = isDesktopPlatform ? _deskRadius : radius;
+    final framed = invalid == null
+        ? FieldFrame(radius: r, child: field)
+        : ValueListenableBuilder<bool>(
+            valueListenable: invalid,
+            builder: (context, bad, child) => FieldFrame(radius: r, error: bad, child: child!),
+            child: field,
+          );
+    if (!isDesktopPlatform || label == null) return framed;
+    // 标签在框的外面：和输入框并成一个读屏节点，输入框的名称里才有它（框里填了字、占位文字
+    // 不在了也一样）
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
+            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTone.of(context).mut)),
+          ),
+          framed,
+        ],
+      ),
+    );
+  }
+
+  /// 输入框之间隔多少。鼠标操作的平台上每个框是单独的一条，隔开一些。
+  static SizedBox get _fieldGap => SizedBox(height: isDesktopPlatform ? 14 : Tiles.gap);
 
   static const _text = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+
+  /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
+  static Widget _slot({required Widget child}) => isDesktopPlatform ? child : Expanded(child: child);
 
   Widget _action(BorderRadius radius, IconData? icon, String label, VoidCallback? onTap, {Key? key}) {
     final tone = AppTone.of(context);
     final color = onTap == null ? tone.mut : tone.ink;
+    // 鼠标操作的平台：一颗小按钮（平时没有底，鼠标移上去才有），不是半行宽的大块
+    if (isDesktopPlatform) {
+      return Capsule(
+        key: key,
+        size: CapsuleSize.header,
+        grow: false,
+        color: tone.card,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 6)],
+            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+          ],
+        ),
+      );
+    }
     return Tile(
       key: key,
       radius: radius,
+      solid: true,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       onTap: onTap,
       // 三块并排时每块很窄：放不下先整行缩小（有下限），还放不下就图标在上、字在下
@@ -521,23 +608,54 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     const mid = BorderRadius.all(inner);
     const top = BorderRadius.vertical(top: outer, bottom: inner);
     const bottom = BorderRadius.vertical(top: inner, bottom: outer);
-    const gap = SizedBox(height: Tiles.gap);
+    final gap = _fieldGap;
+    final save = PressScale(
+      child: FilledButton(
+        key: const ValueKey('save-subscription'),
+        style: FilledButton.styleFrom(
+          // 鼠标操作的平台：正常大小的一颗按钮，在右下角
+          minimumSize: isDesktopPlatform ? const Size(96, 36) : const Size.fromHeight(52),
+          padding: isDesktopPlatform ? const EdgeInsets.symmetric(horizontal: 22) : null,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        onPressed: state.isLoading ? null : () => _save(cubit),
+        // 鼠标操作的平台：添加时写「添加」，编辑时写「保存」
+        child: CjkLift(
+          text: !editing && isDesktopPlatform ? l10n.add : l10n.save,
+          fontSize: 14,
+          child: Text(!editing && isDesktopPlatform ? l10n.add : l10n.save),
+        ),
+      ),
+    );
     return Scaffold(
-      // 保存只有一个入口：底部的整行按钮，拇指够得着
+      // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
       bottomNavigationBar: MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + MediaQuery.viewInsetsOf(context).bottom),
-          child: PressScale(
-            child: FilledButton(
-            key: const ValueKey('save-subscription'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            onPressed: state.isLoading ? null : () => _save(cubit),
-            child: CjkLift(text: l10n.save, fontSize: 14, child: Text(l10n.save)),
+          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
+          padding: EdgeInsets.fromLTRB(
+            14,
+            6,
+            14,
+            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
           ),
-          ),
+          child: !isDesktopPlatform
+              ? save
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  // 两颗键的先后按平台的习惯（见 primaryActionFirst）
+                  children: [
+                    if (primaryActionFirst) ...[save, const SizedBox(width: 8)],
+                    Capsule(
+                      key: const ValueKey('cancel-subscription'),
+                      size: CapsuleSize.header,
+                      grow: false,
+                      color: AppTone.of(context).card,
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: Text(l10n.cancel),
+                    ),
+                    if (!primaryActionFirst) ...[const SizedBox(width: 8), save],
+                  ],
+                ),
         ),
       )),
       body: MobileContent(child: SafeArea(
@@ -549,15 +667,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
               child: PageTitle(
                 title: editing ? l10n.editSubscription : l10n.addSubscription,
-                leading: RoundIconButton(
-                  icon: CsIcons.arrowBack,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
+                // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
+                leading: isDesktopPlatform
+                    ? null
+                    : RoundIconButton(
+                        icon: CsIcons.arrowBack,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
+              // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
+              child: _fadeEnd(SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                 child: Form(
                   key: _formKey,
@@ -568,10 +690,20 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                         signal: _invalid,
                         child: _framed(
                           top,
+                          label: l10n.subscriptionLink,
                           invalid: _linkInvalid,
                           TextFormField(
+                            // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                            // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                            onFieldSubmitted: isDesktopPlatform
+                                ? (_) {
+                                    if (!state.isLoading) _save(cubit);
+                                  }
+                                : null,
                         // subscription link
                         key: const ValueKey('subscription-link'),
+                        // 鼠标操作的平台上添加订阅是一块对话框：打开就能输入。触控的平台不抢焦点（会弹出键盘）
+                        autofocus: isDesktopPlatform && !editing,
                         controller: _controllerSubscriptionLink,
                         enabled: !_isLocalFileSub,
                         // 链接是给机器读的：用 URL 键盘，不做自动更正和联想（会改掉字符）
@@ -634,7 +766,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       gap,
                       Row(
                         children: [
-                          Expanded(
+                          _slot(
                             child: _action(
                               mid,
                               CsIcons.folderOpen,
@@ -668,8 +800,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                           ),
                           if (canScan) ...[
                             const SizedBox(width: Tiles.gap),
-                            Expanded(
-                              child: _action(
+                            _slot(
+                            child: _action(
                                 mid,
                                 CsIcons.qrCodeScanner,
                                 l10n.scanQRCode,
@@ -679,7 +811,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                             ),
                           ],
                           const SizedBox(width: Tiles.gap),
-                          Expanded(
+                          _slot(
                             child: _action(
                               mid,
                               CsIcons.contentPaste,
@@ -693,7 +825,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       gap,
                       _framed(
                         editing ? mid : bottom,
+                        label: l10n.subscriptionName,
                         TextFormField(
+                          // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                          // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                          onFieldSubmitted: isDesktopPlatform
+                              ? (_) {
+                                  if (!state.isLoading) _save(cubit);
+                                }
+                              : null,
                         // subscription name
                         key: const ValueKey('subscription-name'),
                         controller: _controllerName,
@@ -708,6 +848,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       if (editing)
                       _framed(
                         bottom,
+                        label: l10n.updateInterval,
                         invalid: _intervalInvalid,
                         TextFormField(
                         // update interval
@@ -737,13 +878,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                     ],
                   ),
                 ),
-              ),
+              )),
             ),
           ],
         ),
       )),
     );
   }
+
+  static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform ? BottomFade(child: scrollable) : scrollable;
 
   /// 这个订阅的「跳过证书校验」：小标题加三格。
   ///
@@ -766,7 +909,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         key: const ValueKey('allow-insecure'),
         count: 3,
         columns: 3,
-        itemHeight: 48,
+        itemHeight: pointerExtent(48),
         joinTop: true,
         joinBottom: true,
         selected: state.allowInsecure == null ? 0 : (state.allowInsecure! ? 1 : 2),
@@ -790,22 +933,60 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     const inner = Radius.circular(Tiles.inner);
     const outer = Radius.circular(Tiles.outer);
     const mid = BorderRadius.all(inner);
-    const gap = SizedBox(height: Tiles.gap);
+    final gap = _fieldGap;
+    final title = Text(
+      l10n.subscriptionPersonalizationTitle,
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+    );
+    // 鼠标操作的平台：这一节默认收起，只留一行标题。多数人只改名字和链接；这一节里的东西
+    // （User-Agent、测试 URL、证书校验）摊开以后对话框要滚动才看得全。
+    // 收起时里面的输入框仍然建着：保存时照常把值交给 cubit
+    final open = !isDesktopPlatform || _advancedOpen;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
-          child: Semantics(
-            header: true,
-            child: Text(
-              l10n.subscriptionPersonalizationTitle,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+        if (isDesktopPlatform)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Pressable(
+                key: const ValueKey('subscription-advanced-toggle'),
+                expanded: open,
+                focusRadius: PointerDensity.rowRadius,
+                onTap: () => setState(() => _advancedOpen = !_advancedOpen),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      title,
+                      const SizedBox(width: 2),
+                      // 展开时箭头朝上（字体里只有朝下的那一个）
+                      RotatedBox(
+                        quarterTurns: open ? 2 : 0,
+                        child: Icon(CsIcons.expandMore, size: 16, color: tone.mut),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
+            child: Semantics(header: true, child: title),
           ),
-        ),
+        Visibility(
+          visible: open,
+          maintainState: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         _framed(
           const BorderRadius.vertical(top: outer, bottom: inner),
+          label: l10n.userAgent,
           TextFormField(
           // per-subscription user agent
           controller: _controllerUserAgent,
@@ -822,6 +1003,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         gap,
         _framed(
           mid,
+          label: l10n.testUrl,
           TextFormField(
           // per-subscription test url
           controller: _controllerTestUrl,
@@ -852,6 +1034,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                 ),
               ),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
+            ],
+          ),
+        ),
             ],
           ),
         ),

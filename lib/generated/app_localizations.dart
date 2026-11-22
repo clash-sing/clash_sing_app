@@ -116,6 +116,12 @@ abstract class S {
   /// **'订阅'**
   String get subscriptions;
 
+  /// No description provided for @subscriptionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅'**
+  String get subscriptionLabel;
+
   /// No description provided for @settings.
   ///
   /// In zh, this message translates to:
@@ -1352,6 +1358,48 @@ abstract class S {
   /// **'还没有订阅'**
   String get noSubscriptionsYet;
 
+  /// No description provided for @firstRunHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一个订阅以后就能连接。订阅链接由你的服务商提供。'**
+  String get firstRunHint;
+
+  /// No description provided for @shortcutHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷键 {keys}'**
+  String shortcutHint(String keys);
+
+  /// No description provided for @subscriptionAddedNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅已添加，现在可以连接了'**
+  String get subscriptionAddedNext;
+
+  /// No description provided for @nodesNeedSubscription.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里会列出订阅里的节点'**
+  String get nodesNeedSubscription;
+
+  /// No description provided for @nodesNeedSubscriptionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅以后，在这里挑节点、测延迟。'**
+  String get nodesNeedSubscriptionTip;
+
+  /// No description provided for @nodesNotConnectedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有连接。连接后才能换节点和测延迟。'**
+  String get nodesNotConnectedNote;
+
+  /// No description provided for @nodesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点'**
+  String get nodesSection;
+
   /// No description provided for @addOneToConnect.
   ///
   /// In zh, this message translates to:
@@ -1435,6 +1483,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'更新失败'**
   String get syncFailed;
+
+  /// No description provided for @homeSubSyncFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅上次更新失败'**
+  String get homeSubSyncFailed;
+
+  /// No description provided for @homeSubSyncFailedBecause.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅上次更新失败：{reason}'**
+  String homeSubSyncFailedBecause(String reason);
 
   /// No description provided for @syncFailedBecause.
   ///
@@ -1886,6 +1946,18 @@ abstract class S {
   /// **'请先启动代理服务'**
   String get startProxyFirst;
 
+  /// No description provided for @connectFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才能用'**
+  String get connectFirst;
+
+  /// No description provided for @exitIpShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'出口 IP'**
+  String get exitIpShort;
+
   /// No description provided for @detectedServiceStatus.
   ///
   /// In zh, this message translates to:
@@ -2125,6 +2197,246 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'确认删除这 {count} 条规则吗？'**
   String confirmDeleteRules(int count);
+
+  /// No description provided for @actionConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get actionConnect;
+
+  /// No description provided for @actionDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开'**
+  String get actionDisconnect;
+
+  /// No description provided for @actionCancelConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消连接'**
+  String get actionCancelConnect;
+
+  /// No description provided for @searchProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索节点'**
+  String get searchProxies;
+
+  /// No description provided for @noMatchingProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的节点'**
+  String get noMatchingProxies;
+
+  /// No description provided for @copied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制'**
+  String get copied;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制链接'**
+  String get copyLink;
+
+  /// No description provided for @copyAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制全部'**
+  String get copyAll;
+
+  /// No description provided for @searchLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索日志'**
+  String get searchLogs;
+
+  /// No description provided for @keyboardShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'键盘快捷键'**
+  String get keyboardShortcuts;
+
+  /// No description provided for @shortcutToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接或断开'**
+  String get shortcutToggle;
+
+  /// No description provided for @shortcutBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回上一页'**
+  String get shortcutBack;
+
+  /// No description provided for @noMatchingLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的日志'**
+  String get noMatchingLogs;
+
+  /// No description provided for @viewLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'看日志'**
+  String get viewLogs;
+
+  /// No description provided for @copyName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制名称'**
+  String get copyName;
+
+  /// No description provided for @copyAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制地址'**
+  String get copyAddress;
+
+  /// No description provided for @viewMulti.
+  ///
+  /// In zh, this message translates to:
+  /// **'多列'**
+  String get viewMulti;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索（节点页搜节点，日志页搜日志）'**
+  String get shortcutSearch;
+
+  /// No description provided for @modeRuleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按规则决定每个连接走哪里'**
+  String get modeRuleHint;
+
+  /// No description provided for @modeGlobalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都走代理'**
+  String get modeGlobalHint;
+
+  /// No description provided for @modeDirectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都不走代理'**
+  String get modeDirectHint;
+
+  /// No description provided for @allGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部代理组'**
+  String get allGroups;
+
+  /// No description provided for @colName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get colName;
+
+  /// No description provided for @colType.
+  ///
+  /// In zh, this message translates to:
+  /// **'类型'**
+  String get colType;
+
+  /// No description provided for @colLatency.
+  ///
+  /// In zh, this message translates to:
+  /// **'延迟'**
+  String get colLatency;
+
+  /// No description provided for @secondsAgo.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 秒前'**
+  String secondsAgo(int count);
+
+  /// No description provided for @groupManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动选择'**
+  String get groupManual;
+
+  /// No description provided for @groupAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动选择'**
+  String get groupAuto;
+
+  /// No description provided for @nodesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 · {count} 个'**
+  String nodesCount(int count);
+
+  /// No description provided for @viewGroupNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看 {name} 里的节点'**
+  String viewGroupNodes(String name);
+
+  /// No description provided for @viaAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 {name} 自动选择'**
+  String viaAuto(String name);
+
+  /// No description provided for @viaGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 {name}'**
+  String viaGroup(String name);
+
+  /// No description provided for @windowMinimize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化'**
+  String get windowMinimize;
+
+  /// No description provided for @windowMaximize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大化'**
+  String get windowMaximize;
+
+  /// No description provided for @windowRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'还原'**
+  String get windowRestore;
+
+  /// No description provided for @windowClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get windowClose;
+
+  /// No description provided for @nodeInUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在使用'**
+  String get nodeInUse;
+
+  /// No description provided for @remainingShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余 {amount}'**
+  String remainingShort(String amount);
+
+  /// No description provided for @expiresInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天后到期'**
+  String expiresInDays(int days);
+
+  /// No description provided for @dataUsedUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'流量已用完'**
+  String get dataUsedUp;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

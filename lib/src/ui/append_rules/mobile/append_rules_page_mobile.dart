@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -151,11 +152,16 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
             if (canSwitch)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                // 鼠标操作的平台：两项的切换不用拉满整行，靠左、够宽就行
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: isDesktopPlatform ? 280 : double.infinity),
                 child: SlideGrid(
                   key: const ValueKey('rule-scope'),
                   count: 2,
                   columns: 2,
-                  itemHeight: 48,
+                  itemHeight: pointerExtent(48),
                   selected: profileId == null ? 0 : 1,
                   labelOf: (i) => i == 0
                       ? l10n.appendRulesGlobalTitle
@@ -165,6 +171,8 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   itemBuilder: (context, i, selected) => FitLabel(
                     i == 0 ? l10n.appendRulesGlobalTitle : l10n.appendRulesProfileTitle,
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                ),
                   ),
                 ),
               ),

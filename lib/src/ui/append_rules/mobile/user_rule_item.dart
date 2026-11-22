@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -132,7 +133,7 @@ class _UserRuleTileState extends State<UserRuleTile> {
                         key: const ValueKey('rule-edit-target'),
                         count: kRuleTargets.length,
                         columns: kRuleTargets.length,
-                        itemHeight: 48,
+                        itemHeight: pointerExtent(48),
                         joinTop: true,
                         joinBottom: true,
                         selected: kRuleTargets.indexOf(entry.target.toLowerCase()),
@@ -148,6 +149,8 @@ class _UserRuleTileState extends State<UserRuleTile> {
                       const SizedBox(height: Tiles.gap),
                       Tile(
                         key: const ValueKey('rule-delete'),
+                        solid: true,
+                        button: true,
                         radius: BorderRadius.only(
                           topLeft: inner,
                           topRight: inner,

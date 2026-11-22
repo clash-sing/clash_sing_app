@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
@@ -110,7 +111,9 @@ class SettingsStorage {
     storage.setString(_Keys.lastMode, mode);
   }
 
-  int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode);
+  /// 0 是多列（手机上是双列），1 是单列。没设过时：手机和平板默认多列；鼠标操作的平台默认单列
+  /// （一行里有名字、类型、延迟，是桌面上列表的样子）。
+  int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode, defaultValue: isDesktopPlatform ? 1 : 0);
   set proxiesViewMode(int viewMode) {
     assert(viewMode >= 0 && viewMode <= 1, 'viewMode must be 0 or 1'); // 0: grid, 1: list
     storage.setInt(_Keys.proxiesViewMode, viewMode);

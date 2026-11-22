@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,33 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: t) in tones.entries) {
+    final brightness = name.startsWith('深色') ? Brightness.dark : Brightness.light;
+    final sheet = DesktopLook.sheet(t, brightness);
+
+    test('$name：桌面的填充色（选中的行、输入框）在内容面上分得开，上面的字不低于 4.5:1', () {
+      final fill = DesktopLook.fill(t);
+      expect(contrast(fill, sheet), greaterThanOrEqualTo(1.15), reason: '填充对内容面');
+      for (final (label, color) in [('灰字', t.mut), ('字', t.ink), ('选中的名字', t.sel)]) {
+        expect(contrast(color, fill), greaterThanOrEqualTo(4.5), reason: label);
+      }
+      for (final (label, color) in [('快', t.fast), ('中', t.medium), ('慢', t.slow)]) {
+        expect(contrast(color, fill), greaterThanOrEqualTo(4.5), reason: '延迟 $label');
+      }
+    });
+
+    test('$name：桌面的焦点框在填充色和内容面上不低于 3:1', () {
+      expect(contrast(t.sel, DesktopLook.fill(t)), greaterThanOrEqualTo(3.0));
+      expect(contrast(t.sel, sheet), greaterThanOrEqualTo(3.0));
+    });
+
+    test('$name：状态带上的小字和红字不低于 4.5:1（带最深的地方是桌面的填充色；栏色上的小字也要够）', () {
+      expect(contrast(Color.alphaBlend(DesktopLook.onBand(t), DesktopLook.fill(t)), DesktopLook.fill(t)), greaterThanOrEqualTo(4.5));
+      expect(contrast(t.bad, DesktopLook.fill(t)), greaterThanOrEqualTo(4.5), reason: '红字');
+      expect(contrast(t.sel, DesktopLook.fill(t)), greaterThanOrEqualTo(4.5), reason: '状态和订阅名');
+      expect(contrast(Color.alphaBlend(DesktopLook.onBand(t), t.bar), t.bar), greaterThanOrEqualTo(4.5));
+      expect(contrast(Color.alphaBlend(DesktopLook.onBand(t), t.card), t.card), greaterThanOrEqualTo(4.5));
+    });
+
     test('$name：延迟三色在面板和页面上不低于 4.5:1', () {
       for (final (label, color) in [('快', t.fast), ('中', t.medium), ('慢', t.slow)]) {
         expect(contrast(color, t.card), greaterThanOrEqualTo(4.5), reason: '$label 对面板');

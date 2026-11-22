@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +27,19 @@ class SlideGrid extends StatefulWidget {
     this.labelOf,
     this.firstRow,
     this.lastRow,
+    this.gap = Tiles.gap,
+    this.radius,
+    this.flat = false,
   });
+
+  /// 块与块之间的空隙。
+  final double gap;
+
+  /// 每一块都用这个圆角；不给就按位置算（一组拼块连成一片，只有外圈是大圆角）。
+  final BorderRadius? radius;
+
+  /// 没选中的块平时不画底色，鼠标移上去才画（鼠标操作的平台上的导航和列表）。
+  final bool flat;
 
   /// 只建这几行（含两头）；不传就全部建。放在可滚动区域里、项数可能很多时用：
   /// 外面按滚动位置给出看得见的行。深蓝是按坐标画的，不受影响。
@@ -69,6 +83,9 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   /// 深蓝最近一次画在哪里。
   RRect? _lastSlab;
 
+  /// 鼠标停在第几块上（只在 [SlideGrid.flat] 时记）。
+  int _hover = -1;
+
   bool _valid(int i) => i >= 0 && i < widget.count;
 
   @override
@@ -92,6 +109,20 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  /// 鼠标操作的平台上所有「几个里选一个」是同一种画法（侧栏、代理组标签、出站模式）：
+  /// 没选中的只有字，深蓝在字之间滑动。
+  bool get _flat => widget.flat || isDesktopPlatform;
+
+  Widget _hoverable(int i, Widget child) => !_flat
+      ? child
+      : MouseRegion(
+          onEnter: (_) => setState(() => _hover = i),
+          onExit: (_) {
+            if (_hover == i) setState(() => _hover = -1);
+          },
+          child: child,
+        );
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -99,19 +130,21 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
     final columns = widget.columns;
     final itemHeight = widget.itemHeight;
     final selected = widget.selected;
+    final gap = widget.gap;
     final rows = count == 0 ? 0 : (count - 1) ~/ columns + 1;
-    final height = rows * itemHeight + (rows > 0 ? (rows - 1) * Tiles.gap : 0);
+    final height = rows * itemHeight + (rows > 0 ? (rows - 1) * gap : 0);
     final label = Theme.of(context).textTheme.labelLarge!;
     return LayoutBuilder(
       builder: (context, box) {
-        final cellW = (box.maxWidth - Tiles.gap * (columns - 1)) / columns;
+        final cellW = (box.maxWidth - gap * (columns - 1)) / columns;
         Rect rectOf(int i) => Rect.fromLTWH(
-          (i % columns) * (cellW + Tiles.gap),
-          (i ~/ columns) * (itemHeight + Tiles.gap),
+          (i % columns) * (cellW + gap),
+          (i ~/ columns) * (itemHeight + gap),
           cellW,
           itemHeight,
         );
-        BorderRadius radiusOf(int i) => tileRadius(
+        // 鼠标操作的平台上一组格子不再是连成一片的拼块：每一格四个角一样
+        BorderRadius radiusOf(int i) => widget.radius ?? (isDesktopPlatform ? PointerDensity.radius : null) ?? tileRadius(
           index: i,
           count: count,
           columns: columns,
@@ -158,11 +191,17 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
           child: Stack(
             children: [
               for (var i = first; i < end; i++)
+                // 平的一组：只有鼠标停着的那一块画底色
+                if (!_flat || i == _hover)
                 Positioned.fromRect(
                   key: ValueKey('slide-grid-card-$i'),
                   rect: rectOf(i),
                   child: DecoratedBox(
-                    decoration: BoxDecoration(color: tone.card, borderRadius: radiusOf(i)),
+                    decoration: BoxDecoration(
+                      // 平的一组里这是鼠标停着的底：用内容面上分得开的那一种
+                      color: _flat ? DesktopLook.fill(tone) : tone.card,
+                      borderRadius: radiusOf(i),
+                    ),
                   ),
                 ),
               // 深蓝是画出来的，跟着动画重画，不重建也不重新排版。这一组在 LayoutBuilder 里面：
@@ -183,12 +222,15 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   // 按序号挂着：滚动时换了要建的行，留下来的块还是原来那一个（焦点、按下的状态不丢）
                   key: ValueKey('slide-grid-item-$i'),
                   rect: rectOf(i),
-                  child: Pressable(
-                    focusRadius: radiusOf(i),
-                    onTap: () => widget.onSelect(i),
-                    selected: i == selected,
-                    semanticLabel: widget.labelOf?.call(i),
-                    child: content(i, i == selected && !sliding),
+                  child: _hoverable(
+                    i,
+                    Pressable(
+                      focusRadius: radiusOf(i),
+                      onTap: () => widget.onSelect(i),
+                      selected: i == selected,
+                      semanticLabel: widget.labelOf?.call(i),
+                      child: content(i, i == selected && !sliding),
+                    ),
                   ),
                 ),
               // 滑动期间：深蓝盖着的那一部分露出选中的样子。只是一层画，不接点击、不进读屏

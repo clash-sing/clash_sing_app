@@ -1,4 +1,6 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -177,7 +179,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     child: DecoratedBox(
       decoration: ShapeDecoration(shape: const StadiumBorder(), color: color),
       child: SizedBox(
-        height: 48,
+        height: pointerExtent(48),
         child: Center(
           child: CjkLift(
             text: label,
@@ -251,8 +253,8 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                       // 规则类型：一排胶囊，横向滑
                       Container(
                         // 系统字号调大时跟着长高，不裁字
-                        height: scaledExtent(context, 52),
-                        decoration: BoxDecoration(color: tone.card, borderRadius: const BorderRadius.all(inner)),
+                        height: scaledExtent(context, pointerExtent(52)),
+                        decoration: BoxDecoration(color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card, borderRadius: const BorderRadius.all(inner)),
                         child: EdgeFade(
                           child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
@@ -302,7 +304,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           decoration: InputDecoration(
                             filled: true,
-                            fillColor: tone.card,
+                            fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
                             floatingLabelBehavior: FloatingLabelBehavior.always,
                             // 标签写这一种类型怎么匹配，占位写一个例子
                             labelText: _error ?? config.getDesc(context),
@@ -324,7 +326,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                         key: const ValueKey('rule-target'),
                         count: targets.length,
                         columns: targets.length,
-                        itemHeight: 48,
+                        itemHeight: pointerExtent(48),
                         joinTop: true,
                         // 这一组拼块到这里为止（下面是胶囊形的动作）：下边是收尾的大圆角
                         joinBottom: false,

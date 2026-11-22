@@ -1,0 +1,175 @@
+import 'package:clash_sing_app/src/ui/widgets/morph_switch.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 同一页的两种版式之间换：旧的淡出，新的淡入。
+void main() {
+  Widget page(bool second, {bool still = false}) => MaterialApp(
+    home: MediaQuery(
+      data: MediaQueryData(disableAnimations: still, size: const Size(400, 400)),
+      child: Scaffold(
+        body: MorphSwitch(
+          stateKey: second,
+          child: second
+              ? const Align(alignment: Alignment.topLeft, child: Text('only-b'))
+              : const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(key: ValueKey('mark'), width: 40, height: 40),
+                      Text('only-a'),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    ),
+  );
+
+  /// 一小步一小步地走（像真的一帧一帧那样）。
+  Future<void> step(WidgetTester tester, int ms) async {
+    for (var t = 0; t < ms; t += 10) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+  }
+
+  double markWidth(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('mark'))).width;
+
+  double opacityOf(WidgetTester tester, String text) => tester
+      .widget<FadeTransition>(find.ancestor(of: find.text(text), matching: find.byType(FadeTransition)).first)
+      .opacity
+      .value;
+
+  testWidgets('旧的淡出，新的随后淡入；没有缩放；结束后只剩新的', (tester) async {
+    await tester.pumpWidget(page(false));
+    expect(markWidth(tester), 40);
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await step(tester, 150);
+    expect(find.text('only-a'), findsOneWidget);
+    expect(find.text('only-b'), findsOneWidget);
+    expect(markWidth(tester), 40);
+    expect(opacityOf(tester, 'only-a'), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(find.text('only-a'), findsNothing);
+    expect(opacityOf(tester, 'only-b'), 1);
+  });
+
+  testWidgets('离场的那一份是原来的那一份（不重建：滚动位置、里面的状态都还在）', (tester) async {
+    var inits = 0;
+    Widget probe(bool second) => MaterialApp(
+      home: Scaffold(
+        body: MorphSwitch(
+          stateKey: second,
+          child: second ? const Text('next') : _Counted(onInit: () => inits++),
+        ),
+      ),
+    );
+    await tester.pumpWidget(probe(false));
+    expect(inits, 1);
+    await tester.pumpWidget(probe(true));
+    await tester.pump();
+    await step(tester, 100);
+    expect(find.byType(_Counted), findsOneWidget);
+    expect(inits, 1);
+    await tester.pumpAndSettle();
+    expect(find.byType(_Counted), findsNothing);
+  });
+
+  testWidgets('新的一份还看不见的时候不接点击', (tester) async {
+    var taps = 0;
+    Widget probe(bool second) => MaterialApp(
+      home: Scaffold(
+        body: MorphSwitch(
+          stateKey: second,
+          child: second
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => taps++,
+                  child: const SizedBox.expand(),
+                )
+              : const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pumpWidget(probe(false));
+    await tester.pumpWidget(probe(true));
+    await tester.pump();
+    await step(tester, 40);
+    await tester.tapAt(const Offset(100, 100));
+    expect(taps, 0);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(100, 100));
+    expect(taps, 1);
+  });
+
+  testWidgets('画面卡住的那一段不算进过渡：卡完以后接着从原处走，不是一下子跳到头', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await step(tester, 50);
+    // 一帧隔了 900 毫秒才来（界面线程被别的事占住了）
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('only-a'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('only-a'), findsNothing);
+  });
+
+  testWidgets('途中再换回去：不卡住，最后停在最后要的那一种', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await step(tester, 150);
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    expect(find.text('only-a'), findsOneWidget);
+    expect(find.text('only-b'), findsNothing);
+    expect(markWidth(tester), 40);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('过渡途中被移除：不报错', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await step(tester, 100);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('系统关了动画：直接换，没有过渡', (tester) async {
+    await tester.pumpWidget(page(false, still: true));
+    await tester.pumpWidget(page(true, still: true));
+    await tester.pump();
+    expect(find.text('only-a'), findsNothing);
+    expect(find.text('only-b'), findsOneWidget);
+  });
+
+  testWidgets('标记没变、只是内容重建：不做过渡', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(false));
+    await step(tester, 50);
+    expect(markWidth(tester), 40);
+    expect(opacityOf(tester, 'only-a'), 1);
+  });
+}
+
+class _Counted extends StatefulWidget {
+  const _Counted({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_Counted> createState() => _CountedState();
+}
+
+class _CountedState extends State<_Counted> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('first');
+}

@@ -1,92 +1,328 @@
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/theme/cs_icons.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/ui/log/mobile/log_page_mobile.dart' show logSearchRequest;
+import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/phase_announcer.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+/// 桌面（宽窗口）的主框架：左边是侧栏（见 [DesktopSidebar]），右边是页面。
+///
+/// 页面用的是和手机同一批；差别在框架：导航从底部栏换成侧栏，电源键跟着进了侧栏，
+/// 所以每一页都在。页面底色由这里统一画（连上时品牌色从电源键铺开，盖满整窗，
+/// 侧栏一起换色）。日志在这里是并排的一页，不是盖住整窗的二级页面：看着日志也能重连。
 class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
+
+  /// 单列的页面（主页、订阅、附加规则、设置）最宽这么多，靠着侧栏排。
+  /// 拼块拉满整窗的话，左边的字和右边的箭头、开关隔着一千多像素，对不上是哪一行的。
+  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制。
+  static const double contentMaxWidth = 640;
+
+  /// 节点页在第几个分支：它是多列的格子，用满宽度。
+  static const int proxiesBranch = 1;
+
+  /// 主页、设置是导航里的第几页。
+  static const int homeBranch = 0;
+  static const int settingsBranch = 4;
 
   @override
   State<MainPageDesktop> createState() => _MainPageDesktopState();
 }
 
 class _MainPageDesktopState extends State<MainPageDesktop> {
+  /// 现在看的是日志。
+  bool _logs = false;
+
+  /// 日志页建过没有：第一次打开才建，之后留着（搜索词、滚到哪里不丢）。
+  bool _logsBuilt = false;
+
+  StatefulNavigationShell get _shell => widget.navigationShell;
+
+  @override
+  void initState() {
+    super.initState();
+    connectPreparing.addListener(_onPreparing);
+  }
+
+  @override
+  void dispose() {
+    connectPreparing.removeListener(_onPreparing);
+    super.dispose();
+  }
+
+  /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
+  void _showLogs() => setState(() {
+    _logs = true;
+    _logsBuilt = true;
+  });
+
+  void _go(int branch) {
+    final same = !_logs && branch == _shell.currentIndex;
+    if (_logs) setState(() => _logs = false);
+    // 点当前这一项回到这一页的起点
+    _shell.goBranch(branch, initialLocation: same);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            backgroundColor: Theme.of(context).colorScheme.surfaceBright,
-            leading: Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Row(
-                children: [
-                  SvgPicture.asset('assets/images/logo.svg', width: 40, height: 40),
-                  const SizedBox(width: 8),
-                  Text(
-                    S.of(context).appTitle,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+    final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
+    final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
+    // 「没有订阅」只在内核停着时才算数：连着的时候订阅没了，仍然能断开
+    final hasSubscription = powerOperable(
+      profileId: context.select<ProfileCubit, int>((c) => c.state.profileId),
+      state: proxyState,
+    );
+    final phase = hasSubscription
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: failure != null))
+        : ConnectionPhase.idle;
+    final index = _shell.currentIndex;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final width = MediaQuery.sizeOf(context).width;
+    // 触控的平台上底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 鼠标操作的平台上底色直接渐变，这个位置用不上。
+    // 鼠标操作的平台上那里是连接开关，位置不同
+    final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
+    final pad = MediaQuery.paddingOf(context);
+    final fromStart = center.dx + (rtl ? pad.right : pad.left);
+    final origin = Offset(rtl ? fromStart : width - fromStart, center.dy + pad.bottom);
+
+    void power() {
+      if (!hasSubscription) {
+        context.push(AppRouter.editSub);
+      } else if (phase == ConnectionPhase.connected) {
+        requestDisconnect(context);
+      } else if (phase == ConnectionPhase.connecting && isDesktopPlatform) {
+        // 连接中再点一次：取消这一次连接。触控的平台不给（那里内核在连接中不接停止的请求）
+        requestCancelConnect(context);
+      } else if (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed) {
+        requestConnect(context);
+      }
+    }
+
+    void run(DesktopCommand command) {
+      final branch = command.branch;
+      if (branch != null) return _go(branch);
+      switch (command) {
+        case DesktopCommand.addSubscription:
+          context.push(AppRouter.editSub);
+        case DesktopCommand.openLogs:
+          _showLogs();
+        case DesktopCommand.togglePower:
+          power();
+        case DesktopCommand.search:
+          // 在日志页找的是日志；别的页找的是节点
+          if (_logs) {
+            logSearchRequest.value++;
+          } else if (index == MainPageDesktop.proxiesBranch) {
+            proxiesSearchRequest.value++;
+          } else {
+            // 先换到节点页，等它排完这一帧，搜索框才在
+            _go(MainPageDesktop.proxiesBranch);
+            WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);
+            WidgetsBinding.instance.ensureVisualUpdate();
+          }
+        case DesktopCommand.testLatency:
+          // 只在节点页上测：别的页上看不到结果
+          if (!_logs && index == MainPageDesktop.proxiesBranch) proxiesTestRequest.value++;
+        default:
+          break;
+      }
+    }
+
+    // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
+    return PhaseAnnouncer(
+      phase: phase,
+      child: DesktopShortcuts(
+        onCommand: run,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: WashBackground(
+            phase: phase,
+            origin: origin,
+            child: Row(
+              children: [
+                // 侧栏自己一层：换页、电源键转圈时只重画它
+                RepaintBoundary(
+                  child: DesktopSidebar(
+                    index: index,
+                    onDestination: _go,
+                    phase: phase,
+                    hasSubscription: hasSubscription,
+                    onPower: power,
+                    onLogs: _showLogs,
+                    logsSelected: _logs,
+                    status: _SidebarStatus(
+                      phase: phase,
+                      failure: failure,
+                      onLogs: _showLogs,
+                      // 没有选中的订阅时主页不画状态带（连着的时候订阅被删了）：这一块照常写
+                      onHome:
+                          !_logs &&
+                          index == MainPageDesktop.homeBranch &&
+                          context.select<ProfileCubit, int>((c) => c.state.profileId) > 0,
+                    ),
                   ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: DesktopShellScope(
+                    child: _Sheet(
+                      child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度
+                          maxWidth: _logs ||
+                                  index == MainPageDesktop.proxiesBranch ||
+                                  (isDesktopPlatform &&
+                                      (index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch))
+                              ? double.infinity
+                              : MainPageDesktop.contentMaxWidth,
+                        ),
+                        // 两份都留在树里：从日志回来，原来那一页的滚动位置、展开的状态都在
+                        child: IndexedStack(
+                          index: _logs ? 1 : 0,
+                          sizing: StackFit.expand,
+                          children: [
+                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点
+                            ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            if (_logsBuilt)
+                              ExcludeFocus(excluding: !_logs, child: const LogPage())
+                            else
+                              const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            // 扩展模式：图标在左、标签在右
-            extended: true,
-            minExtendedWidth: 180,
-            selectedIndex: widget.navigationShell.currentIndex,
-            onDestinationSelected: (index) {
-              widget.navigationShell.goBranch(
-                index,
-                // 支持点击当前 Tab 回到顶部
-                initialLocation: index == widget.navigationShell.currentIndex,
-              );
-            },
-            // 图标和手机竖屏底部栏用同一套（手机横放时走的是这个布局，图标不能换一套）
-            destinations: [
-              NavigationRailDestination(
-                icon: Icon(CsIcons.home),
-                selectedIcon: Icon(CsIconsFilled.home),
-                label: Text(S.of(context).homepage, style: Theme.of(context).textTheme.titleMedium),
-              ),
-              NavigationRailDestination(
-                icon: Icon(CsIcons.public),
-                selectedIcon: Icon(CsIconsFilled.public),
-                label: Text(
-                  S.of(context).outbounds,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              NavigationRailDestination(
-                icon: Icon(CsIcons.bookmark),
-                selectedIcon: Icon(CsIconsFilled.bookmark),
-                label: Text(
-                  S.of(context).subscriptions,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              NavigationRailDestination(
-                icon: Icon(CsIcons.playlistAdd),
-                selectedIcon: Icon(CsIconsFilled.playlistAdd),
-                label: Text(
-                  S.of(context).appendRules,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              NavigationRailDestination(
-                icon: Icon(CsIcons.settings),
-                selectedIcon: Icon(CsIconsFilled.settings),
-                label: Text(S.of(context).settings, style: Theme.of(context).textTheme.titleMedium),
-              ),
-            ],
           ),
-          Expanded(child: widget.navigationShell),
-        ],
+        ),
       ),
     );
   }
 }
+
+/// 侧栏里电源键上面那几行读数：从各个状态里取数，交给 [DesktopStatus] 写出来。
+/// 网速每秒变一次：只有它自己重建。
+class _SidebarStatus extends StatelessWidget {
+  const _SidebarStatus({required this.phase, required this.failure, required this.onLogs, required this.onHome});
+
+  /// 现在是不是在主页。鼠标操作的平台的主页自己有节点名、出站模式和网速：这一块不重复写。
+  final bool onHome;
+
+  final ConnectionPhase phase;
+  final VpnErrorKind? failure;
+  final VoidCallback onLogs;
+
+  @override
+  Widget build(BuildContext context) {
+    // 过渡只给鼠标操作的平台；平板走这个框架时这一块直接换
+    if (!isDesktopPlatform) return _content(context);
+    // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
+    final kind = phase == ConnectionPhase.failed
+        ? 'failed'
+        : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
+        ? 'on'
+        : 'none';
+    return StatusReveal(kind: kind, child: _content(context));
+  }
+
+  Widget _content(BuildContext context) {
+    if (phase == ConnectionPhase.failed) {
+      return ValueListenableBuilder<String?>(
+        valueListenable: DesktopLog.failureReason,
+        builder: (context, reason, _) =>
+            DesktopStatus(
+              failure: failure ?? VpnErrorKind.other,
+              reason: reason,
+              onLogs: onLogs,
+              // 主页中间已经写了原因：这里不重复
+              showReason: !(onHome && isDesktopPlatform),
+            ),
+      );
+    }
+    if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
+    // 主页上不写：同样的三样（节点、模式、网速）页面里都有，这一块是给别的页面看现状用的
+    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
+    final l10n = S.of(context);
+    final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
+    final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
+    final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
+    // 新连接等它自己的第一条流量状态（见 LiveTraffic）
+    // 只在鼠标操作的平台看这个标记：平板走这个框架时没有报它的那个绑定，照原样显示
+    final traffic = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
+    return DesktopStatus(
+      node: node,
+      mode: mode == null ? null : clashModeLabel(l10n, mode),
+      uplink: traffic ? speed(status.uplink) : null,
+      downlink: traffic ? speed(status.downlink) : null,
+    );
+  }
+}
+
+/// 鼠标操作的平台上，页面内容放在一张比窗口底色亮一些的面上。
+///
+/// 窗口的底色跟着连接状态换（那是「连没连上」的信号），侧栏直接在它上面；内容在这张面上，
+/// 颜色稳一些，字和细线都更清楚。面的颜色是「窗口底色上盖一层白」，所以它也跟着状态微微
+/// 变，但始终比底色亮。触控的平台（平板走这个框架时）没有这张面。
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.child});
+
+  final Widget child;
+
+  static const _radius = BorderRadius.all(Radius.circular(18));
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktopPlatform) return child;
+    final tone = AppTone.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light);
+    return Padding(
+      // 靠侧栏的那一边不留（侧栏自己有留白）
+      // Windows 上面是窗口的顶条（WindowCaptionBar，包在应用最外层），已经隔开了：上面不再留
+      padding: EdgeInsetsDirectional.fromSTEB(0, defaultTargetPlatform == TargetPlatform.windows ? 0 : 10, 10, 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: _radius,
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+        ),
+        child: ClipRRect(borderRadius: _radius, child: child),
+      ),
+    );
+  }
+}
+

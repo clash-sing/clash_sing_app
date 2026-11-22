@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
@@ -43,10 +44,30 @@ class HomeGroupPicker extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onSelect;
 
-  static const double itemHeight = 52;
+  static double get itemHeight => pointerExtent(52);
 
-  /// 最多露出三行整的和半行。那半行是故意留的：告诉人下面还有。
-  static const double maxHeight = itemHeight * 3.5 + Tiles.gap * 3;
+  /// 最多露出六行整的和半行。那半行是故意留的：告诉人下面还有。
+  static const double maxRows = 6.5;
+
+  /// [count] 项、系统字号 [scale] 倍时，列表不被裁的话露出多高：项不多时是全部，多了是
+  /// [maxRows] 行。只有行高跟着字号放大，行与行之间的缝不变。主页算页面停在哪里用的也是它。
+  static double listHeight(int count, double scale) {
+    final rows = (count + 1) ~/ 2;
+    if (rows <= 0) return 0;
+    final item = itemHeight * scale;
+    final all = rows * item + (rows - 1) * Tiles.gap;
+    final most = item * maxRows + Tiles.gap * maxRows.floor();
+    return math.min(all, most);
+  }
+
+  /// 展开期间列表的高度变了（字号调小、订阅更新后项少了）：主页的裁剪量是按展开那一刻的
+  /// 高度 [listThen] 定的，对现在的高度 [listNow] 可能太大，收到「至少留一行」。高度没变时
+  /// 原样返回：那是主页算好的，页面停在哪里靠的就是它。
+  static double trimWithin(double trim, {required double listThen, required double listNow, required double item}) {
+    if (listNow == listThen) return trim;
+    final keep = math.min(listNow, item);
+    return trim.clamp(0.0, math.max(0.0, listNow - keep));
+  }
 
   @override
   State<HomeGroupPicker> createState() => _HomeGroupPickerState();
@@ -118,7 +139,9 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
     final p = _scroll.position;
     if (!p.hasContentDimensions) return;
     final row = widget.selected ~/ 2;
-    final target = row * (_itemHeight + Tiles.gap) - _itemHeight;
+    // 选中的那一行上面留一行（看得出上面还有）；可视区不到两行时少留，选中行要整行在里面
+    final lead = (p.viewportDimension - _itemHeight).clamp(0.0, _itemHeight);
+    final target = row * (_itemHeight + Tiles.gap) - lead;
     _scroll.jumpTo(target.clamp(0.0, p.maxScrollExtent));
   }
 
@@ -155,7 +178,10 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     _scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    final maxHeight = HomeGroupPicker.maxHeight * _scale - widget.trim;
+    // 主页让它矮多少，是从列表实际露出的高度里减（项不多时列表本来就不到上限）。
+    // 不自己留下限：主页是按这个高度算页面停在哪里的，这里多撑一点，页面就多滚一点
+    final full = HomeGroupPicker.listHeight(widget.options.length, _scale);
+    final maxHeight = math.max(full - widget.trim, 0.0);
     // 内容高度、能露出的高度变了（项数变了、字号变了、主页让它矮一点）：滚动位置不一定动，
     // 这一帧排完再按新的尺寸算一次要建哪几行、哪一头渐隐
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -168,7 +194,12 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
         child: SingleChildScrollView(
           controller: _scroll,
           physics: const ClampingScrollPhysics(),
-          child: SlideGrid(
+          // 一点都露不出来时（很矮的屏幕），看不见的选项不接键盘焦点，也不进读屏
+          child: ExcludeFocus(
+           excluding: maxHeight < 1,
+           child: ExcludeSemantics(
+            excluding: maxHeight < 1,
+            child: SlideGrid(
             count: widget.options.length,
             columns: 2,
             selected: widget.selected,
@@ -201,6 +232,8 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
                 ),
               );
             },
+          ),
+           ),
           ),
         ),
     );

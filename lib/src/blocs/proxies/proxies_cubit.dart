@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'dart:async';
 
@@ -189,7 +190,7 @@ class ProxiesCubit extends Cubit<ProxiesState> {
   void _hintStartFirst() {
     final context = SnackBarUtil.messengerContext;
     if (context == null) return;
-    SnackBarUtil.show(S.of(context).startProxyFirst);
+    SnackBarUtil.show(isDesktopPlatform ? S.of(context).connectFirst : S.of(context).startProxyFirst);
   }
 
   void _emitIfChanged(ProxiesState next) {
