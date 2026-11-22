@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/theme/stable_density.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 设计稿的手机宽度。稿子里的字号、间距、圆角都是按这个宽度定的。
@@ -101,17 +102,23 @@ const double kMobileContentMaxWidth = 600;
 /// 包的是页面的内容，不是整个导航器：页面底色、弹出层的遮罩仍然盖满整屏。
 /// 更宽的屏走桌面布局（桌面壳也复用这些页面），不限制。
 class MobileContent extends StatelessWidget {
-  const MobileContent({super.key, required this.child, this.shrinkHeight = false});
+  const MobileContent({super.key, required this.child, this.shrinkHeight = false, this.wide = false});
 
   final Widget child;
 
   /// 高度只占内容那么多。用在页面底部的按钮条上：它不能像页面主体那样撑满整屏。
   final bool shrinkHeight;
 
+  /// 宽窗口下不限宽（日志这类一行很长的内容）。
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
-    final limited = MediaQuery.sizeOf(context).width < kDesignMobileBelow;
-    // 两种情况包同样的结构：窗口宽度跨过界线时不换树形，页面状态不丢
+    // 桌面主框架里的页面由框架限宽、靠着侧栏排；整窗的二级页面（添加订阅、全局设置等）
+    // 在宽窗口下也限宽居中：表单和按钮拉满一千多像素宽没法用
+    final limited = !DesktopShellScope.has(context) &&
+        !(wide && MediaQuery.sizeOf(context).width >= kDesignMobileBelow);
+    // 几种情况包同样的结构：窗口宽度跨过界线时不换树形，页面状态不丢
     return Center(
       heightFactor: shrinkHeight ? 1 : null,
       child: ConstrainedBox(

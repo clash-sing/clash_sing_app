@@ -1,4 +1,6 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -137,8 +139,8 @@ class SubscriptionItem extends StatelessWidget {
                 ExcludeSemantics(
                 // 和平时那颗「…」键占的地方一样大（48）：更新开始、结束时这一块的高度不跳
                 child: SizedBox(
-                  width: 48,
-                  height: 48,
+                  width: pointerExtent(48),
+                  height: pointerExtent(48),
                   child: Center(
                     child: SizedBox.square(
                       dimension: 18,
@@ -368,6 +370,12 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
                       extra: AppRouter.fromSubscriptionsPage,
                     );
                   }),
+                  // 复制订阅链接：本地文件的订阅没有链接可复制
+                  if (isDesktopPlatform && !isLocalFileSubscription(profile.url))
+                    (r) => row(r, CsIcons.contentPaste, l10n.copyLink, () {
+                      Navigator.pop(sheetContext);
+                      if (context.mounted) copyText(context, profile.url);
+                    }, key: const ValueKey('profile_copy_link')),
                   // 订阅主页链接（响应头 profile-web-page-url，随抓取更新列）：有值才显示
                   if (profile.webPageUrl != null)
                     (r) => row(

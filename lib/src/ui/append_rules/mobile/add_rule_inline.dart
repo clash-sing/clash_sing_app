@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -177,7 +178,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     child: DecoratedBox(
       decoration: ShapeDecoration(shape: const StadiumBorder(), color: color),
       child: SizedBox(
-        height: 48,
+        height: pointerExtent(48),
         child: Center(
           child: CjkLift(
             text: label,
@@ -251,7 +252,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                       // 规则类型：一排胶囊，横向滑
                       Container(
                         // 系统字号调大时跟着长高，不裁字
-                        height: scaledExtent(context, 52),
+                        height: scaledExtent(context, pointerExtent(52)),
                         decoration: BoxDecoration(color: tone.card, borderRadius: const BorderRadius.all(inner)),
                         child: EdgeFade(
                           child: SingleChildScrollView(
@@ -324,7 +325,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                         key: const ValueKey('rule-target'),
                         count: targets.length,
                         columns: targets.length,
-                        itemHeight: 48,
+                        itemHeight: pointerExtent(48),
                         joinTop: true,
                         // 这一组拼块到这里为止（下面是胶囊形的动作）：下边是收尾的大圆角
                         joinBottom: false,

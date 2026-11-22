@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -466,6 +467,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
     return Tile(
       key: key,
       radius: radius,
+      solid: true,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       onTap: onTap,
       // 三块并排时每块很窄：放不下先整行缩小（有下限），还放不下就图标在上、字在下
@@ -526,7 +528,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       // 保存只有一个入口：底部的整行按钮，拇指够得着
       bottomNavigationBar: MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + MediaQuery.viewInsetsOf(context).bottom),
+          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
+          padding: EdgeInsets.fromLTRB(
+            14,
+            6,
+            14,
+            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: PressScale(
             child: FilledButton(
             key: const ValueKey('save-subscription'),
@@ -570,6 +578,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                           top,
                           invalid: _linkInvalid,
                           TextFormField(
+                            // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                            // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                            onFieldSubmitted: isDesktopPlatform
+                                ? (_) {
+                                    if (!state.isLoading) _save(cubit);
+                                  }
+                                : null,
                         // subscription link
                         key: const ValueKey('subscription-link'),
                         controller: _controllerSubscriptionLink,
@@ -694,6 +709,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
                       _framed(
                         editing ? mid : bottom,
                         TextFormField(
+                          // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
+                          // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
+                          onFieldSubmitted: isDesktopPlatform
+                              ? (_) {
+                                  if (!state.isLoading) _save(cubit);
+                                }
+                              : null,
                         // subscription name
                         key: const ValueKey('subscription-name'),
                         controller: _controllerName,
@@ -766,7 +788,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         key: const ValueKey('allow-insecure'),
         count: 3,
         columns: 3,
-        itemHeight: 48,
+        itemHeight: pointerExtent(48),
         joinTop: true,
         joinBottom: true,
         selected: state.allowInsecure == null ? 0 : (state.allowInsecure! ? 1 : 2),

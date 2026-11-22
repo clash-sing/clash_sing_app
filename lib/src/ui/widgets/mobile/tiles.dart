@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
@@ -72,7 +73,7 @@ class Pressable extends StatefulWidget {
   final bool? expanded;
 
   /// 可点的范围至少这么大（宽和高）。内容比它小时，内容居中、大小不变，
-  /// 四周多出来的透明部分也能点。触控目标的下限是 48。
+  /// 四周多出来的透明部分也能点。触控目标的下限是 48（鼠标操作的平台是 36）。
   final double? minTouch;
 
   /// 按下时缩到多大。面板 0.98，电源键 0.94，图标按钮 0.92。
@@ -170,6 +171,83 @@ class _PressableState extends State<Pressable> {
   }
 }
 
+/// 里面有东西拿到键盘焦点时，外面画一圈深蓝的框。
+///
+/// 给自己不画焦点框的控件用（设置页的行是 ListTile，它的焦点只是一层很淡的底色，看不出来）。
+/// 只在用键盘的时候画：用鼠标点了以后不留着一圈框。
+class FocusOutline extends StatefulWidget {
+  const FocusOutline({super.key, required this.radius, required this.child});
+
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  State<FocusOutline> createState() => _FocusOutlineState();
+}
+
+class _FocusOutlineState extends State<FocusOutline> {
+  bool _has = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 焦点没动、只是从用鼠标换成用键盘（或反过来）时，框也要跟着出现或撤掉
+    FocusManager.instance.addHighlightModeListener(_onMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onMode);
+    super.dispose();
+  }
+
+  void _onMode(FocusHighlightMode mode) {
+    if (mounted && _has) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final show = _has && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Focus(
+      // 只看里面有没有焦点，自己不要焦点
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) {
+        if (mounted && _has != v) setState(() => _has = v);
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: widget.radius,
+          border: show ? Border.all(color: AppTone.of(context).sel, width: 2) : null,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// 鼠标在不在上面，交给 [builder] 决定怎么画（触控设备上一直是「不在」）。
+class HoverBuilder extends StatefulWidget {
+  const HoverBuilder({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, bool hovered) builder;
+
+  @override
+  State<HoverBuilder> createState() => _HoverBuilderState();
+}
+
+class _HoverBuilderState extends State<HoverBuilder> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: widget.builder(context, _hovered),
+  );
+}
+
 /// 一块拼块面板。[onTap] 不为空时整块能点。
 class Tile extends StatelessWidget {
   const Tile({
@@ -184,10 +262,20 @@ class Tile extends StatelessWidget {
     this.semanticLabel,
     this.selected,
     this.expanded,
+    this.adapt = true,
+    this.solid = false,
   });
+
+  /// 这是一颗真正的按钮（确认、取消、删除、粘贴这类动作）：鼠标操作的平台上也画底色。
+  /// 不给的话，那里只有选中的和鼠标停着的有底色。
+  final bool solid;
 
   /// 会原地展开的：读屏报「已展开 / 已收起」。
   final bool? expanded;
+
+  /// [minHeight] 和上下内边距是按手指定的：鼠标操作的平台上自动收矮（见 [pointerExtent]）。
+  /// 已经按鼠标的尺寸给了数的地方传 false。
+  final bool adapt;
 
   final Widget child;
   final BorderRadius radius;
@@ -201,11 +289,39 @@ class Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = color ?? Theme.of(context).colorScheme.surfaceContainerLow;
+    final shrink = adapt && isDesktopPlatform;
+    if (!shrink) return _build(context, fill: color ?? Theme.of(context).colorScheme.surfaceContainerLow);
+    // 鼠标操作的平台：底色只留给选中的、鼠标停着的、真正的按钮（[solid]）。没有指定颜色、
+    // 或指定的就是面板底色的块，平时不画底色；能点的，鼠标移上去才画。指定了别的颜色
+    // （深蓝的选中、警告）的照画
+    final card = AppTone.of(context).card;
+    final flat = !solid && (color == null || color == card);
+    final clear = card.withValues(alpha: 0);
+    final tappable = onTap != null || onLongPress != null;
+    if (!tappable) return _build(context, fill: flat ? clear : (color ?? card));
+    // 能点的块不管现在是哪种颜色，外面都包同一层：颜色在「选中」和「没选中」之间换时
+    // 部件树的形状不变，键盘焦点留在这一块上
+    return HoverBuilder(
+      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? card : clear) : (color ?? card)),
+    );
+  }
+
+  Widget _build(BuildContext context, {required Color fill}) {
+    final shrink = adapt && isDesktopPlatform;
+    final minHeight = shrink ? pointerExtent(this.minHeight) : this.minHeight;
+    // 鼠标操作的平台上一行就是一行，不再连成一片拼块：四个角一样
+    final radius = shrink ? PointerDensity.radius : this.radius;
+    // 上下内边距各收 4（不够 4 的收到 0）：一行字的块正好落在收矮以后的高度上
+    var padding = this.padding;
+    if (shrink) {
+      final p = padding.resolve(Directionality.of(context));
+      padding = p.copyWith(top: (p.top - 4).clamp(0.0, p.top), bottom: (p.bottom - 4).clamp(0.0, p.bottom));
+    }
     // 底色不做隐式动画，给什么画什么。连接 / 断开时整套配色由根部的 AnimatedTheme 渐变，
     // 这里的颜色每一帧都在变；再套一层隐式动画，每一帧都被换目标、从头起步，
     // 会比底部栏和别的块晚三百毫秒才到位。需要「选中」过渡的块自己负责（SelectionReveal）。
-    // 圆角（拼块里位置变了）和内边距仍然渐变。
+    // 圆角（拼块里位置变了）和内边距仍然渐变。鼠标操作的平台上圆角是固定的（传进来的
+    // [radius] 不用）。
     final body = TweenAnimationBuilder<BorderRadius?>(
       tween: BorderRadiusTween(end: radius),
       duration: Motion.select,
@@ -255,7 +371,14 @@ class TileColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(height: Tiles.gap),
+          if (i > 0)
+            // 鼠标操作的平台：行没有底色，行与行之间用一条细线分开
+            isDesktopPlatform
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: SizedBox(height: 1, child: ColoredBox(color: AppTone.of(context).track)),
+                  )
+                : const SizedBox(height: Tiles.gap),
           children[i](
             tileRadius(
               index: i,

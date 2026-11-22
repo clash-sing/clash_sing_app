@@ -1,0 +1,169 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 鼠标操作的平台上的连接开关（侧栏底部）。
+///
+/// 手机上是一颗大的圆电源键：拇指够得着、按得准。电脑上用鼠标，同一件事是一个开关：
+/// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是深蓝。正在连接或断开时滑块已经在
+/// 要去的那一边，上面转着一圈，表示还没到位，这时点了没有反应。连接失败时轨道带一点
+/// 报警红。没有订阅时变淡，点了去添加订阅。
+class ConnectSwitch extends StatefulWidget {
+  const ConnectSwitch({super.key, required this.phase, required this.onTap, this.enabled = true});
+
+  final ConnectionPhase phase;
+  final VoidCallback onTap;
+
+  /// 没有订阅时为 false：变淡，仍然能点（去添加订阅）。
+  final bool enabled;
+
+  @override
+  State<ConnectSwitch> createState() => _ConnectSwitchState();
+}
+
+class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProviderStateMixin {
+  static const double _width = 46;
+  static const double _height = 26;
+  static const double _knob = 20;
+
+  bool _focused = false;
+
+  /// 被提示时鼓一下（没连接时点了节点、第一个订阅刚加好）：告诉人开关在这里。
+  late final AnimationController _nudge = AnimationController(vsync: this, duration: const Duration(milliseconds: 480));
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.14).chain(CurveTween(curve: Curves.easeOut)), weight: 40),
+    TweenSequenceItem(tween: Tween(begin: 1.14, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 60),
+  ]).animate(_nudge);
+
+  @override
+  void initState() {
+    super.initState();
+    powerNudge.addListener(_onNudge);
+  }
+
+  @override
+  void dispose() {
+    powerNudge.removeListener(_onNudge);
+    _nudge.dispose();
+    super.dispose();
+  }
+
+  void _onNudge() {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    _nudge.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final phase = widget.phase;
+    // 滑块在哪一边：正在连接时已经在右边，正在断开时已经在左边
+    final on = phase == ConnectionPhase.connected || phase == ConnectionPhase.connecting;
+    final busy = phase == ConnectionPhase.connecting || phase == ConnectionPhase.disconnecting;
+    final failed = phase == ConnectionPhase.failed;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final duration = still ? Duration.zero : Motion.select;
+    // 还没到位的时候不接点击：那一下既连不上也断不开
+    final onTap = busy ? null : widget.onTap;
+    // 关着的轨道：比侧栏的底色深得多（对比要到 3:1），不然这颗最要紧的控件看不出形状
+    final off = Color.alphaBlend(tone.mut.withValues(alpha: 0.72), tone.page);
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !busy,
+      // 没有订阅时它不是开关（点了去添加订阅）：不报开和关
+      toggled: widget.enabled ? phase == ConnectionPhase.connected : null,
+      // 名称说点了会怎样；和开关的状态同一个方向（开着说「断开」）
+      label: !widget.enabled
+          ? l10n.addSubscription
+          : (phase == ConnectionPhase.connected || phase == ConnectionPhase.disconnecting)
+          ? l10n.actionDisconnect
+          : l10n.actionConnect,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        enabled: !busy,
+        mouseCursor: busy ? MouseCursor.defer : SystemMouseCursors.click,
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onTap?.call())},
+        onShowFocusHighlight: (v) {
+          if (mounted && _focused != v) setState(() => _focused = v);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // 可点的范围比看得见的轨道大一圈
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: DecoratedBox(
+              // 键盘焦点：轨道外面一圈深蓝
+              decoration: ShapeDecoration(
+                shape: StadiumBorder(
+                  side: _focused ? BorderSide(color: tone.sel, width: 2) : BorderSide.none,
+                ),
+              ),
+              child: Padding(
+                key: _focused ? const ValueKey('connect-switch-focus') : null,
+                padding: const EdgeInsets.all(3),
+                child: ScaleTransition(
+                  scale: _scale,
+                  child: AnimatedContainer(
+                      key: const ValueKey('connect-switch-track'),
+                      duration: duration,
+                      curve: Motion.slide,
+                      width: _width,
+                      height: _height,
+                      padding: const EdgeInsets.all((_height - _knob) / 2),
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(),
+                        // 开着：深蓝。关着：一条灰的轨道。没连上：带一点报警红
+                        color: on
+                            ? tone.sel
+                            : failed
+                            ? Color.alphaBlend(tone.bad.withValues(alpha: 0.6), off)
+                            : off,
+                      ),
+                      child: AnimatedAlign(
+                        duration: duration,
+                        curve: Motion.slide,
+                        alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                        child: Container(
+                          width: _knob,
+                          height: _knob,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: on ? tone.onSel : tone.page,
+                            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
+                          ),
+                          // 还没到位：滑块上转一圈。没有订阅：画一个加号（点了去添加订阅）。
+                          // 不用整体变淡来表示：变淡以后轨道和底色分不开
+                          child: !widget.enabled
+                              ? Icon(CsIcons.add, size: 14, color: tone.mut)
+                              : busy
+                              ? Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: still
+                                      ? Center(
+                                          child: Container(
+                                            width: 6,
+                                            height: 6,
+                                            decoration: BoxDecoration(shape: BoxShape.circle, color: tone.mut),
+                                          ),
+                                        )
+                                      : CircularProgressIndicator(strokeWidth: 2, color: on ? tone.sel : tone.mut),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

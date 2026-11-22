@@ -66,6 +66,19 @@ class MobileShellScope extends InheritedWidget {
   bool updateShouldNotify(MobileShellScope oldWidget) => false;
 }
 
+/// 标记「这里是桌面主框架里面」：左边有侧栏，品牌、状态词、电源键都在侧栏里。
+///
+/// 主页据此不再画自己的页头和电源键；页面内容的宽度由框架来限，页面自己不居中。
+class DesktopShellScope extends InheritedWidget {
+  const DesktopShellScope({super.key, required super.child});
+
+  static bool has(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopShellScope>() != null;
+
+  @override
+  bool updateShouldNotify(DesktopShellScope oldWidget) => false;
+}
+
 /// 可滚动内容底部要留多少空白：在手机主框架里让开悬浮栏和手势条，否则只留一点边距。
 double barClearanceOf(BuildContext context) =>
     (MobileShellScope.has(context) ? kBarClearance : 16) + MediaQuery.paddingOf(context).bottom;

@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
@@ -29,6 +30,9 @@ import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/tray_binding.dart';
+import 'package:clash_sing_app/src/ui/widgets/esc_to_back.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
@@ -150,11 +154,13 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
-  const options = WindowOptions(
-    size: Size(856, 700),
-    minimumSize: Size(400, 600),
+  final options = WindowOptions(
+    size: const Size(856, 700),
+    minimumSize: const Size(400, 600),
     title: 'Clash Sing',
-    titleBarStyle: TitleBarStyle.normal,
+    // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
+    // （侧栏给它们让出地方，那一条兼做拖动区）。别的平台暂时还是系统标题栏
+    titleBarStyle: io.Platform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
     await windowManager.show();
@@ -265,7 +271,15 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       systemNavigationBarIconBrightness: icons,
                       systemNavigationBarContrastEnforced: false,
                     ),
-                    child: child!,
+                    // 桌面上按 Esc 返回上一页
+                    // 托盘菜单跟着连接状态走（手机上什么都不做）
+                    child: TrayBinding(
+                      // 桌面上连上就开始收日志
+                      child: DesktopLogBinding(
+                        // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
+                        child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                      ),
+                    ),
                   );
                 },
               ),

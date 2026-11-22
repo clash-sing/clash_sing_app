@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +17,7 @@ enum CapsuleSize {
 
   const CapsuleSize(this.height, this.fontSize, this.weight, this.padding, this.lineHeight);
 
-  /// 看得见的高度。可点的高度一律是 48。
+  /// 看得见的高度。可点的高度一律是 48（鼠标操作的平台：看得见的最高 32，可点 36）。
   final double height;
   final double fontSize;
   final FontWeight weight;
@@ -79,16 +80,18 @@ class Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = maxWidth;
+    // 鼠标操作的平台：最高 32（标题栏那一档从 38 收下来），可点的高度 36
+    final height = isDesktopPlatform && size.height > PointerDensity.control ? PointerDensity.control : size.height;
     return Pressable(
       scale: 0.96,
       focusRadius: const BorderRadius.all(Radius.circular(999)),
-      minTouch: 48,
+      minTouch: pointerExtent(48),
       semanticLabel: semanticLabel,
       tapHint: tapHint,
       onTap: onTap,
       child: Container(
         key: bodyKey,
-        height: grow ? scaledExtent(context, size.height) : size.height,
+        height: grow ? scaledExtent(context, height) : height,
         constraints: max == null ? null : BoxConstraints(maxWidth: max),
         padding: padding ?? size.padding,
         decoration: ShapeDecoration(shape: const StadiumBorder(), color: color),

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'dart:io' as io;
 
@@ -13,7 +14,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 class GlobalSettingsPageMobile extends StatelessWidget {
-  const GlobalSettingsPageMobile({super.key});
+  const GlobalSettingsPageMobile({super.key, this.embedded = false});
+
+  /// 排在设置页右边一栏里（鼠标操作的平台、窗口够宽）：没有返回键，不自己限宽。
+  final bool embedded;
   @override
   Widget build(BuildContext context) {
     final state = context.watch<GlobalSettingsCubit>().state;
@@ -26,8 +30,10 @@ class GlobalSettingsPageMobile extends StatelessWidget {
       _buildUserAgent(context, state),
       _buildTestUrl(context, state),
     ];
+    Widget frame(Widget child) => embedded ? child : MobileContent(child: child);
     return Scaffold(
-      body: MobileContent(child: SafeArea(
+      backgroundColor: embedded ? Colors.transparent : null,
+      body: frame(SafeArea(
         bottom: false,
         // 标题在列表外面（和日志页、规则页同一个结构）：读屏的顺序是「返回 → 标题」，
         // 放在列表里时是反的
@@ -38,7 +44,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
               child: PageTitle(
                 title: S.of(context).globalSettings,
-                leading: RoundIconButton(
+                leading: embedded ? null : RoundIconButton(
                   icon: CsIcons.arrowBack,
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onTap: () => Navigator.of(context).maybePop(),
@@ -54,20 +60,35 @@ class GlobalSettingsPageMobile extends StatelessWidget {
               data: Theme.of(context).copyWith(
                 splashFactory: NoSplash.splashFactory,
                 highlightColor: Colors.transparent,
-                hoverColor: Colors.transparent,
+                // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
+        hoverColor: isDesktopPlatform ? tone.card : AppTone.of(context).ink.withValues(alpha: 0.05),
+        focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
               ),
               child: Column(
                 children: [
                   for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0) const SizedBox(height: Tiles.gap),
+                    if (i > 0)
+                      // 鼠标操作的平台：两行都没有底色时中间一条细线（和设置页一样）；挨着输入框的留缝
+                      isDesktopPlatform && items[i] is! _InlineField && items[i - 1] is! _InlineField
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
+                            )
+                          : const SizedBox(height: Tiles.gap),
                     PressScale(
                       child: Material(
-                        color: tone.card,
-                        borderRadius: tileRadius(index: i, count: items.length),
+                        // 鼠标操作的平台：输入框是真正的控件，留着底色；别的行平时没有底色
+                        color: isDesktopPlatform && items[i] is! _InlineField ? Colors.transparent : tone.card,
+                        borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: items.length),
                         clipBehavior: Clip.antiAlias,
-                        // 输入框那两块：聚焦时整块一圈深蓝框，圆角跟这一块在组里的位置走
-                        child: items[i] is _InlineField
-                            ? FieldFrame(radius: tileRadius(index: i, count: items.length), child: items[i])
+                        // 输入框那两块：聚焦时整块一圈深蓝框，圆角和这一块的底色一样
+                        child: items[i] is! _InlineField && isDesktopPlatform
+                            ? FocusOutline(radius: PointerDensity.radius, child: items[i])
+                            : items[i] is _InlineField
+                            ? FieldFrame(
+                                radius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: items.length),
+                                child: items[i],
+                              )
                             : items[i],
                       ),
                     ),
