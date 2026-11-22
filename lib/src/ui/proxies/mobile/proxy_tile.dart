@@ -127,6 +127,9 @@ class ProxyTile extends StatelessWidget {
           splitNodeName(name).primary,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          // 行高钉死：名字里有国旗、汉字时，这一行是几种字体拼的，各自的上下比例不一样，
+          // 不钉的话行会高出一个像素，把下面那一行顶出格子
+          strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

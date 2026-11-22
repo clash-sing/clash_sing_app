@@ -91,6 +91,8 @@ class _HomePageMobileState extends State<HomePageMobile>
   final _headerKey = GlobalKey();
   final _stripKey = GlobalKey();
   final _subscriptionKey = GlobalKey();
+  final _nodeKey = GlobalKey();
+  final _groupRowKey = GlobalKey();
 
   /// 代理组开合的进度。时长和曲线跟展开区自己的动画一样，两边同一帧起步。
   late final AnimationController _groupC = AnimationController(
@@ -121,10 +123,15 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 展开区这一次比最多能露出的高度矮多少。
   double _groupTrim = 0;
 
+  /// 定下 [_groupTrim] 时列表不被裁的话有多高。
+  double _groupTrimList = 0;
+
   /// 展开后页面要往上走一段，走到哪里停由展开区的高度决定。按最多能露出的高度算，页面可能
-  /// 停在某一行的中间，最上面露出来的那一行（页头、出口那一行）被切掉一截。所以把展开区
-  /// 矮一点，让页面正好停在一行的边上：要么页头整行在，要么出口那一行整行在，要么它们都
-  /// 滚出去、订阅块顶着上边。
+  /// 停在某一行的中间，最上面露出来的那一行被切掉一截。所以把展开区矮一点，让页面正好停在
+  /// 一行的边上。
+  ///
+  /// 展开区尽量多露：组多的订阅有几十项，只露两三行要滑很久。所以页面往上让到能让的最远
+  /// 一处，最远是当前节点那一块顶着上边（当前节点和代理组这一行留在屏幕里：选的就是它们）。
   double _trimFor({required double slack, required double closedMax}) {
     final content = _contentKey.currentContext?.findRenderObject();
     if (content is! RenderBox) return 0;
@@ -132,34 +139,56 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (options.isEmpty) return 0;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final item = HomeGroupPicker.itemHeight * scale;
-    final rows = (options.length + 1) ~/ 2;
-    final list = math.min(rows * item + (rows - 1) * Tiles.gap, HomeGroupPicker.maxHeight * scale);
+    final list = HomeGroupPicker.listHeight(options.length, scale);
     // 展开到头时页面滚到哪里（展开区上面还有一道缝）
     final end = closedMax > 0 ? closedMax + list + Tiles.gap : list + Tiles.gap - slack;
     if (end <= 0) return 0;
-    // 可以停的位置：不动；页头整行滚出去、出口那一行顶着上边；页头和出口那一行都滚出去、
-    // 订阅块上面留着页面的边距（内容上面本来有 12 的边距，出口那一行下半截是空的）
     double? topOf(GlobalKey key) {
       final box = key.currentContext?.findRenderObject();
       return box is RenderBox ? box.localToGlobal(Offset.zero, ancestor: content).dy : null;
     }
 
-    final strip = topOf(_stripKey), subscription = topOf(_subscriptionKey);
-    final stops = <double>[0, if (strip != null) strip + 12, ?subscription];
+    // 可以停的位置：不动；页头整行滚出去、出口那一行顶着上边；再往后是某一块顶着上边，
+    // 它上面只留块与块之间的那道缝（内容上面本来有 12 的边距；留 12 的话上一行的下沿会
+    // 露出一条边）：订阅块，然后是当前节点那一块（它自己带着上面的缝）
+    final strip = topOf(_stripKey), subscription = topOf(_subscriptionKey), node = topOf(_nodeKey);
+    final stops = <double>[
+      0,
+      if (strip != null) strip + 12,
+      if (subscription != null) subscription + 12 - Tiles.gap,
+      if (node != null) node + 12,
+    ];
     stops.sort();
-    // 能少滚就少滚：先看页头能不能留着（展开区矮一点，但至少露出两行）；不行再让页头整行
-    // 滚出去；再不行连出口那一行也滚出去。这样同一个订阅每次展开停的位置都一样，不会因为
-    // 节点名折了一行、差了几个像素，就一次留着页头、一次把它滚走。
-    // 两行都放不下的小屏：放宽到一行半再找一遍。
+    // 不超过 end 的最远一处：停在那里，展开区被裁掉的最少
+    final stop = stops.lastWhere((s) => s <= end + 0.5);
+    final trim = end - stop;
+    if (trim <= 0) return 0;
+    // 裁完至少还露出两行（小屏放宽到一行半）
     for (final rowsShown in [2.0, 1.5]) {
       final least = math.min(list, item * rowsShown + Tiles.gap * (rowsShown.ceil() - 1));
-      for (final stop in stops) {
-        if (stop > end + 0.5) break;
-        final trim = end - stop;
-        if (list - trim >= least - 0.5) return trim > 0 ? trim : 0;
-      }
+      if (list - trim >= least - 0.5) return trim;
     }
+    // 很矮的屏幕（横屏、矮窗口）连一行半也放不下：再让一步，代理组这一行顶着上边，
+    // 列表有多少地方用多少。不能不裁：那样页面会一直滚到这一行也出了屏幕
+    final row = topOf(_groupRowKey);
+    if (row != null) {
+      final last = row + 12 - Tiles.gap;
+      if (last <= end + 0.5) return math.max(0.0, end - last);
+    }
+    // 不裁也到不了代理组这一行顶着上边的位置：它留在屏幕里，列表整个露出来
     return 0;
+  }
+
+  /// 现在给展开区的裁剪量。它是展开那一刻定的；展开着的时候列表的高度变了（见
+  /// [HomeGroupPicker.trimWithin]），收到至少留一行。
+  double _trimNow(int count) {
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    return HomeGroupPicker.trimWithin(
+      _groupTrim,
+      listThen: _groupTrimList,
+      listNow: HomeGroupPicker.listHeight(count, scale),
+      item: HomeGroupPicker.itemHeight * scale,
+    );
   }
 
   void _onGroupStatus(AnimationStatus status) {
@@ -211,6 +240,10 @@ class _HomePageMobileState extends State<HomePageMobile>
               : 0.0;
           // 从收起的状态展开：顺便定下展开区这一次矮多少（收起期间保持不变）
           _groupTrim = _trimFor(slack: slack, closedMax: position.maxScrollExtent);
+          _groupTrimList = HomeGroupPicker.listHeight(
+            _groupView(context.read<HomeProxiesCubit>().state).$1.length,
+            MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
+          );
           return slack;
         },
       );
@@ -395,7 +428,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                       const NoSubscriptionTile()
                     else ...[
                       KeyedSubtree(key: _subscriptionKey, child: KeyedSubtree(key: const ValueKey('home-subscription'), child: _buildSubscription(profileId))),
-                      _buildNode(connected, profileId),
+                      KeyedSubtree(key: _nodeKey, child: _buildNode(connected, profileId)),
                       _buildUnfold(),
                     ],
                     // 不在手机主框架里（桌面、宽屏）时没有悬浮栏：电源键放在主页里
@@ -1003,7 +1036,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildGroupRow(state, view),
+                KeyedSubtree(key: _groupRowKey, child: _buildGroupRow(state, view)),
                 _buildGroupPicker(view),
                 // 代理组那一行不显示时（直连等），不留两道缝
                 if (view.$1.isNotEmpty) const SizedBox(height: Tiles.gap),
@@ -1199,7 +1232,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final (options, value) = view;
     return HomeGroupPicker(
       open: _groupOpen,
-      trim: _groupTrim,
+      trim: _trimNow(options.length),
       options: options,
       selected: options.indexWhere((o) => o.tag == value),
       onSelect: (i) {

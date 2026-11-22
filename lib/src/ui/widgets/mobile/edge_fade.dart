@@ -1,9 +1,14 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 横着滚的一排（节点页的代理组标签、规则页的规则类型）：还能往哪一头滚，哪一头就渐隐。
 ///
 /// 不渐隐的话，最边上的一项被一刀切掉一半，看不出后面还有。和主页展开的代理组上下渐隐
 /// 是同一种做法。只在「能不能滚」变了的时候重建，滚动途中不动。
+///
+/// 桌面上没有手指：这一排可以按住鼠标拖，鼠标停在上面滚滚轮时横着走（框架默认两样都不行：
+/// 鼠标拖不动可滚动组件，竖着的滚轮只滚竖着的列表）。
 class EdgeFade extends StatefulWidget {
   const EdgeFade({super.key, required this.child, this.extent = 24});
 
@@ -26,6 +31,31 @@ class EdgeFadeState extends State<EdgeFade> {
   bool fadeEnd = false;
 
   final _childKey = GlobalKey();
+
+  /// 里面那个横向可滚动组件的位置，滚轮要用。
+  ScrollPosition? _position;
+
+  /// 竖着的滚轮落在这一排上：这一排还能滚就横着走，并把这一下占住，外面的页面不跟着滚。
+  void _onSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final position = _position;
+    if (position == null || !position.hasPixels || !position.hasContentDimensions) return;
+    final delta = event.scrollDelta;
+    // 只管纯竖向的滚轮。带横向分量的（触控板）和按着 Shift 的，框架自己会按横向处理：
+    // 这里再转一次，到头的时候会往反方向走，还会把外面页面该得的那一下占掉
+    if (delta.dy == 0 || delta.dx != 0) return;
+    final modifiers = ScrollConfiguration.of(context).pointerAxisModifiers;
+    if (HardwareKeyboard.instance.logicalKeysPressed.any(modifiers.contains)) return;
+    final target = (position.pixels + delta.dy).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) => position.jumpTo(target));
+  }
+
+  void _track(BuildContext? context, ScrollMetrics metrics) {
+    if (metrics.axis != Axis.horizontal) return;
+    if (context != null) _position = Scrollable.maybeOf(context)?.position ?? _position;
+    _update(metrics);
+  }
 
   void _update(ScrollMetrics metrics) {
     if (metrics.axis != Axis.horizontal) return;
@@ -50,15 +80,23 @@ class EdgeFadeState extends State<EdgeFade> {
     final listened = NotificationListener<ScrollMetricsNotification>(
       key: _childKey,
       onNotification: (n) {
-        _update(n.metrics);
+        _track(n.context, n.metrics);
         return false;
       },
       child: NotificationListener<ScrollUpdateNotification>(
         onNotification: (n) {
-          _update(n.metrics);
+          _track(n.context, n.metrics);
           return false;
         },
-        child: widget.child,
+        child: Listener(
+          onPointerSignal: _onSignal,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: const {...PointerDeviceKind.values},
+            ),
+            child: widget.child,
+          ),
+        ),
       ),
     );
     if (!fadeStart && !fadeEnd) return listened;
