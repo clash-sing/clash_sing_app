@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
@@ -31,8 +33,8 @@ class PageTitle extends StatelessWidget {
     final tone = AppTone.of(context);
     final cjk = CjkLift.hasCjk(title);
     return ConstrainedBox(
-      // 最少 48；系统字号放大时跟着长高，不裁字
-      constraints: const BoxConstraints(minHeight: 48),
+      // 最少 48（鼠标操作的平台 40）；系统字号放大时跟着长高，不裁字
+      constraints: BoxConstraints(minHeight: isDesktopPlatform ? 40 : 48),
       child: Row(
         children: [
           if (leading != null) ...[
@@ -44,7 +46,8 @@ class PageTitle extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) {
                 final base = TextStyle(
-                  fontSize: leading == null ? 24 : 19,
+                  // 鼠标操作的平台上整页收紧：标题跟着小一号
+                  fontSize: isDesktopPlatform ? (leading == null ? 20 : 16) : (leading == null ? 24 : 19),
                   height: 1.25,
                   color: tone.ink,
                   fontWeight: cjk ? FontWeight.w700 : FontWeight.w800,
@@ -78,13 +81,16 @@ class PageTitle extends StatelessWidget {
 /// 标题栏最靠边的那一个：圆形按钮（看得见的圆 38、可点 48）直接贴着标题栏的边，圆的边
 /// 正好落在页面内容的边上；别的（带字的胶囊等）缩进 [PageTitle.edgeInset]，同样对齐。
 Widget _atEdge(Widget item, {required bool left}) => item is RoundIconButton && item.size == 38
-    ? item
+    // 鼠标的尺寸下圆是 30、可点 36，四周只多出 3：补上差的 2，圆的边仍落在内容的边上
+    ? (isDesktopPlatform
+          ? Padding(padding: EdgeInsets.only(left: left ? 2 : 0, right: left ? 0 : 2), child: item)
+          : item)
     : Padding(
         padding: EdgeInsets.only(left: left ? PageTitle.edgeInset : 0, right: left ? 0 : PageTitle.edgeInset),
         child: item,
       );
 
-/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。
+/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。鼠标操作的平台上圆是 30，可点 36。
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -114,7 +120,10 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final touch = size < 48 ? 48.0 : size;
+    // 鼠标操作的平台：看得见的圆小 8（最小 24），可点的范围 36
+    final size = !isDesktopPlatform || this.size <= 24 ? this.size : (this.size - 8 < 24 ? 24.0 : this.size - 8);
+    final least = pointerExtent(48);
+    final touch = size < least ? least : size;
     return Tooltip(
       message: tooltip,
       // 读屏名称已经在按钮上：提示文字不再单独挂一个同名节点
@@ -205,12 +214,24 @@ class NoSubscriptionTile extends StatelessWidget {
 /// 「下三角」的选项：从底部升起一个面板，里面是一组拼块，当前项是深蓝。
 ///
 /// 选了返回一条记录（值本身可以是 null，例如「跟随系统」）；没选就关掉返回 null。
+/// 给了 [anchor]（点的是哪一行）时，鼠标操作的平台上改成在那一行右边原地出下拉菜单。
 Future<(T,)?> showChoiceSheet<T>(
   BuildContext context, {
   required String title,
   required List<(T, String)> options,
   required T selected,
-}) {
+  BuildContext? anchor,
+}) async {
+  // 鼠标操作的平台、知道是哪一行点的：在那一行右边原地出下拉菜单，不从底部弹面板
+  if (isDesktopPlatform && anchor != null) {
+    (T,)? picked;
+    await showMenuBelow(anchor, [
+      for (final (value, label) in options)
+        ContextMenuItem(label: label, checked: value == selected, onSelected: () => picked = (value,)),
+    ], alignEnd: true);
+    return picked;
+  }
+  if (!context.mounted) return null;
   return showModalBottomSheet<(T,)>(
     context: context,
     // 从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被底部栏盖住
@@ -443,6 +464,7 @@ Future<bool> showConfirmSheet(
           key: key,
           radius: radius,
           color: bg,
+          solid: true,
           padding: EdgeInsets.zero,
           onTap: () => Navigator.pop(sheetContext, value),
           // FitLabel：汉字上提到色块正中，长词放不下时缩小（和其它色块里的词同一套）

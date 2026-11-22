@@ -2,6 +2,10 @@
 // 直接 `show Platform` 会与之冲突，故这里用 `as io` 前缀消歧义。
 import 'dart:io' as io show Platform;
 
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/ui/global_settings/mobile/global_settings_page_mobile.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -25,7 +29,10 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPageMobile extends StatefulWidget {
-  const SettingsPageMobile({super.key});
+  const SettingsPageMobile({super.key, this.detailPane});
+
+  /// 鼠标操作的平台、窗口够宽时右边那一栏。不给就是全局设置；测试里换成占位。
+  final Widget? detailPane;
 
   @override
   State<SettingsPageMobile> createState() => _SettingsPageMobileState();
@@ -59,6 +66,9 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
       }
     });
   }
+
+  final _listKey = GlobalKey();
+  final _detailKey = GlobalKey();
 
   String _getThemeString(ThemeMode themeMode) {
     switch (themeMode) {
@@ -95,7 +105,12 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: ListView(
+        child: LayoutBuilder(
+          builder: (context, box) {
+          // 鼠标操作的平台、在桌面主框架里、放得下两栏：全局设置直接排在右边，不用点进去
+          final two = isDesktopPlatform && DesktopShellScope.has(context) && box.maxWidth >= 720;
+          final list = ListView(
+          key: const ValueKey('settings-list'),
           padding: EdgeInsets.only(top: 12, bottom: barClearanceOf(context)),
           children: [
             Padding(
@@ -107,15 +122,15 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               context,
               header: S.of(context).appearanceAndLanguage,
               children: [
-                ListTile(
-                  title: Text(S.of(context).appTheme),
-                  subtitle: Text(_getThemeString(themeMode)),
-                  trailing: _down(context),
-                  onTap: () async {
+                _choiceRow(
+                  title: S.of(context).appTheme,
+                  value: _getThemeString(themeMode),
+                  onPick: (anchor) async {
                     // await 前捕获 Cubit 引用，避免跨 async gap 使用 context
                     final settingsCubit = context.read<SettingsCubit>();
                     final picked = await showChoiceSheet<ThemeMode>(
                       context,
+                      anchor: anchor,
                       title: S.of(context).chooseTheme,
                       options: [
                         for (final e in ThemeMode.values)
@@ -128,14 +143,14 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                     }
                   },
                 ),
-                ListTile(
-                  title: Text(S.of(context).appLanguage),
-                  subtitle: Text(_getLocaleString(locale)),
-                  trailing: _down(context),
-                  onTap: () async {
+                _choiceRow(
+                  title: S.of(context).appLanguage,
+                  value: _getLocaleString(locale),
+                  onPick: (anchor) async {
                     final settingsCubit = context.read<SettingsCubit>();
                     final picked = await showChoiceSheet<Locale?>(
                       context,
+                      anchor: anchor,
                       title: S.of(context).chooseLanguage,
                       options: [
                         (null, S.of(context).systemDefault),
@@ -158,6 +173,13 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                 context,
                 header: S.of(context).desktopSection,
                 children: [
+                  ListTile(
+                    key: const ValueKey('settings-shortcuts'),
+                    title: Text(S.of(context).keyboardShortcuts),
+                    // 打开的是一张一览，不是原地展开：不用向下的箭头
+                    trailing: _go(context),
+                    onTap: () => showShortcutsSheet(context),
+                  ),
                   ListTile(
                     title: Text(S.of(context).minimizeToTrayTitle),
                     subtitle: Text(S.of(context).minimizeToTraySubtitle),
@@ -219,7 +241,9 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                       context.push(AppRouter.settingsAppendRules);
                     },
                   ),
+                if (!two)
                 ListTile(
+                  key: const ValueKey('settings-global'),
                   title: Text(S.of(context).globalSettings),
                   trailing: _go(context),
                   onTap: () {
@@ -253,21 +277,20 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               context,
               header: S.of(context).logs,
               children: [
+                // 桌面主框架里日志是侧栏的一项：同一件事只留一个入口
+                if (!DesktopShellScope.has(context))
                 ListTile(
                   title: Text(S.of(context).proxyLogs),
                   trailing: _go(context),
                   onTap: () => context.push(AppRouter.log),
                 ),
-                ListTile(
-                  title: Text(S.of(context).logLevel),
-                  subtitle: Text(
-                    SettingsStorage().logLevel?.name ??
-                        S.of(context).defaultValue,
-                  ),
-                  trailing: _down(context),
-                  onTap: () async {
+                _choiceRow(
+                  title: S.of(context).logLevel,
+                  value: SettingsStorage().logLevel?.name ?? S.of(context).defaultValue,
+                  onPick: (anchor) async {
                     final picked = await showChoiceSheet<LogLevel?>(
                       context,
+                      anchor: anchor,
                       title: S.of(context).logLevel,
                       options: [
                         (null, S.of(context).defaultValue),
@@ -277,6 +300,8 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                     );
                     if (picked == null) return;
                     SettingsStorage().logLevel = picked.$1;
+                    // 桌面上常驻的那一份日志：马上按新的级别收，不等下一次连接
+                    if (isDesktopPlatform) DesktopLog.cubit.refreshLevels();
                     if (sl<ProfileCubit>().state.profileId > 0) {
                       final profileCubit = sl<ProfileCubit>();
                       profileCubit.select(profileCubit.state.profileId);
@@ -362,10 +387,76 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               'Clash Sing ${S.of(context).version} ${PubspecReader().version}',
             ),
           ],
+        );
+          // 窗口拖过两栏的界线时，列表（滚动位置）和右栏（正在输的字）还是原来那一份
+          final keptDetail = KeyedSubtree(
+            key: _detailKey,
+            child: widget.detailPane ?? const GlobalSettingsPageMobile(embedded: true),
+          );
+          final keptList = KeyedSubtree(key: _listKey, child: list);
+          // 单栏时右栏不显示，但留在树里（不占地方、不接点击）：拖回两栏时输到一半的字还在
+          if (!two) {
+            return Stack(
+              children: [
+                if (isDesktopPlatform && DesktopShellScope.has(context))
+                  // 看不见的时候也不接键盘焦点
+                  ExcludeFocus(child: Offstage(child: keptDetail)),
+                keptList,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 两栏各是一组：Tab 先走完左边，再到右边
+              SizedBox(width: 360, child: FocusTraversalGroup(child: keptList)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: SizedBox(width: 1, child: ColoredBox(color: AppTone.of(context).track)),
+              ),
+              // 右栏最宽 560：输入框拉得太长不好读
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: FocusTraversalGroup(child: keptDetail),
+                  ),
+                ),
+              ),
+            ],
+          );
+          },
         ),
       ),
     );
   }
+
+  /// 「几个里选一个」的一行。手机上现在的值写在第二行，点了从底部弹面板；鼠标操作的平台上
+  /// 值写在这一行右边，点了在原地出下拉菜单。
+  Widget _choiceRow({
+    required String title,
+    required String value,
+    required Future<void> Function(BuildContext anchor) onPick,
+  }) => Builder(
+    builder: (row) => isDesktopPlatform
+        ? ListTile(
+            title: Text(title),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTone.of(context).ink),
+                ),
+                const SizedBox(width: 2),
+                _down(context),
+              ],
+            ),
+            onTap: () => onPick(row),
+          )
+        : ListTile(title: Text(title), subtitle: Text(value), trailing: _down(context), onTap: () => onPick(row)),
+  );
 
   Widget _go(BuildContext context) =>
       Icon(CsIcons.chevronRight, size: 20, color: AppTone.of(context).mut);
@@ -393,7 +484,18 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
       data: Theme.of(context).copyWith(
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
-        hoverColor: Colors.transparent,
+        // 鼠标停在一行上、键盘焦点落在一行上都要看得出：和别的页的拼块同一个意思
+        hoverColor: isDesktopPlatform ? tone.card : AppTone.of(context).ink.withValues(alpha: 0.05),
+        focusColor: AppTone.of(context).sel.withValues(alpha: 0.14),
+        // 鼠标操作的平台：行矮一些
+        listTileTheme: isDesktopPlatform
+            ? Theme.of(context).listTileTheme.copyWith(
+                dense: true,
+                minTileHeight: PointerDensity.row,
+                minVerticalPadding: 6,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              )
+            : null,
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
@@ -417,16 +519,28 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               ),
             ),
             for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: Tiles.gap),
+              if (i > 0)
+                // 鼠标操作的平台：行没有底色，行与行之间一条细线
+                isDesktopPlatform
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
+                      )
+                    : const SizedBox(height: Tiles.gap),
               // 和拼块一样：按下缩小一点，不要水波纹
               Semantics(
                 container: true,
                 child: PressScale(
+                  // 行没有底色时不做「按下缩小」：缩的是一块看得见的底，没有底就只剩字在抖
+                  scale: isDesktopPlatform ? 1 : 0.98,
                   child: Material(
-                    color: tone.card,
-                    borderRadius: tileRadius(index: i, count: children.length),
+                    color: isDesktopPlatform ? Colors.transparent : tone.card,
+                    borderRadius: isDesktopPlatform ? PointerDensity.radius : tileRadius(index: i, count: children.length),
                     clipBehavior: Clip.antiAlias, // 让波纹不超出这一块的圆角
-                    child: children[i],
+                    // 鼠标操作的平台：键盘聚焦到这一行时外面一圈框（行自己的焦点底色太淡，看不出）
+                    child: isDesktopPlatform
+                        ? FocusOutline(radius: PointerDensity.radius, child: children[i])
+                        : children[i],
                   ),
                 ),
               ),

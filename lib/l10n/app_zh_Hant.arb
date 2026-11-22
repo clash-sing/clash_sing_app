@@ -463,5 +463,29 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "連接",
+  "actionDisconnect": "斷開",
+  "searchProxies": "搜尋節點",
+  "noMatchingProxies": "沒有符合的節點",
+  "copied": "已複製",
+  "copyLink": "複製連結",
+  "copyAll": "複製全部",
+  "searchLogs": "搜尋日誌",
+  "keyboardShortcuts": "鍵盤快速鍵",
+  "shortcutToggle": "連接或斷開",
+  "shortcutBack": "返回上一頁",
+  "noMatchingLogs": "沒有符合的日誌",
+  "viewLogs": "查看日誌",
+  "copyName": "複製名稱",
+  "copyAddress": "複製位址",
+  "viewMulti": "多列",
+  "shortcutSearch": "搜尋（節點頁搜節點，日誌頁搜日誌）",
+  "last60s": "最近 60 秒",
+  "modeRuleHint": "按規則決定每個連線走哪裡",
+  "modeGlobalHint": "全部連線都走代理",
+  "modeDirectHint": "全部連線都不走代理",
+  "outboundMode": "出站模式",
+  "networkSpeed": "網速",
+  "allGroups": "全部代理組"
 }

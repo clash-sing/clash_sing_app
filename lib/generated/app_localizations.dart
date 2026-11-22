@@ -2125,6 +2125,150 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'确认删除这 {count} 条规则吗？'**
   String confirmDeleteRules(int count);
+
+  /// No description provided for @actionConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get actionConnect;
+
+  /// No description provided for @actionDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开'**
+  String get actionDisconnect;
+
+  /// No description provided for @searchProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索节点'**
+  String get searchProxies;
+
+  /// No description provided for @noMatchingProxies.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的节点'**
+  String get noMatchingProxies;
+
+  /// No description provided for @copied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制'**
+  String get copied;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制链接'**
+  String get copyLink;
+
+  /// No description provided for @copyAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制全部'**
+  String get copyAll;
+
+  /// No description provided for @searchLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索日志'**
+  String get searchLogs;
+
+  /// No description provided for @keyboardShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'键盘快捷键'**
+  String get keyboardShortcuts;
+
+  /// No description provided for @shortcutToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接或断开'**
+  String get shortcutToggle;
+
+  /// No description provided for @shortcutBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回上一页'**
+  String get shortcutBack;
+
+  /// No description provided for @noMatchingLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的日志'**
+  String get noMatchingLogs;
+
+  /// No description provided for @viewLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'看日志'**
+  String get viewLogs;
+
+  /// No description provided for @copyName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制名称'**
+  String get copyName;
+
+  /// No description provided for @copyAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制地址'**
+  String get copyAddress;
+
+  /// No description provided for @viewMulti.
+  ///
+  /// In zh, this message translates to:
+  /// **'多列'**
+  String get viewMulti;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索（节点页搜节点，日志页搜日志）'**
+  String get shortcutSearch;
+
+  /// No description provided for @last60s.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 60 秒'**
+  String get last60s;
+
+  /// No description provided for @modeRuleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按规则决定每个连接走哪里'**
+  String get modeRuleHint;
+
+  /// No description provided for @modeGlobalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都走代理'**
+  String get modeGlobalHint;
+
+  /// No description provided for @modeDirectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部连接都不走代理'**
+  String get modeDirectHint;
+
+  /// No description provided for @outboundMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'出站模式'**
+  String get outboundMode;
+
+  /// No description provided for @networkSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'网速'**
+  String get networkSpeed;
+
+  /// No description provided for @allGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部代理组'**
+  String get allGroups;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

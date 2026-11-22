@@ -1133,4 +1133,76 @@ class SEn extends S {
     );
     return '$_temp0';
   }
+
+  @override
+  String get actionConnect => 'Connect';
+
+  @override
+  String get actionDisconnect => 'Disconnect';
+
+  @override
+  String get searchProxies => 'Search proxies';
+
+  @override
+  String get noMatchingProxies => 'No matching proxies';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get copyAll => 'Copy all';
+
+  @override
+  String get searchLogs => 'Search logs';
+
+  @override
+  String get keyboardShortcuts => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutToggle => 'Connect or disconnect';
+
+  @override
+  String get shortcutBack => 'Go back';
+
+  @override
+  String get noMatchingLogs => 'No matching logs';
+
+  @override
+  String get viewLogs => 'View logs';
+
+  @override
+  String get copyName => 'Copy name';
+
+  @override
+  String get copyAddress => 'Copy address';
+
+  @override
+  String get viewMulti => 'Columns';
+
+  @override
+  String get shortcutSearch => 'Search (proxies, or logs on the log page)';
+
+  @override
+  String get last60s => 'Last 60 seconds';
+
+  @override
+  String get modeRuleHint => 'Each connection follows the routing rules';
+
+  @override
+  String get modeGlobalHint => 'All connections go through the proxy';
+
+  @override
+  String get modeDirectHint => 'No connection goes through the proxy';
+
+  @override
+  String get outboundMode => 'Outbound mode';
+
+  @override
+  String get networkSpeed => 'Speed';
+
+  @override
+  String get allGroups => 'All groups';
 }

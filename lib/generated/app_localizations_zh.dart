@@ -1104,6 +1104,78 @@ class SZh extends S {
   String confirmDeleteRules(int count) {
     return '确认删除这 $count 条规则吗？';
   }
+
+  @override
+  String get actionConnect => '连接';
+
+  @override
+  String get actionDisconnect => '断开';
+
+  @override
+  String get searchProxies => '搜索节点';
+
+  @override
+  String get noMatchingProxies => '没有匹配的节点';
+
+  @override
+  String get copied => '已复制';
+
+  @override
+  String get copyLink => '复制链接';
+
+  @override
+  String get copyAll => '复制全部';
+
+  @override
+  String get searchLogs => '搜索日志';
+
+  @override
+  String get keyboardShortcuts => '键盘快捷键';
+
+  @override
+  String get shortcutToggle => '连接或断开';
+
+  @override
+  String get shortcutBack => '返回上一页';
+
+  @override
+  String get noMatchingLogs => '没有匹配的日志';
+
+  @override
+  String get viewLogs => '看日志';
+
+  @override
+  String get copyName => '复制名称';
+
+  @override
+  String get copyAddress => '复制地址';
+
+  @override
+  String get viewMulti => '多列';
+
+  @override
+  String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
+
+  @override
+  String get last60s => '最近 60 秒';
+
+  @override
+  String get modeRuleHint => '按规则决定每个连接走哪里';
+
+  @override
+  String get modeGlobalHint => '全部连接都走代理';
+
+  @override
+  String get modeDirectHint => '全部连接都不走代理';
+
+  @override
+  String get outboundMode => '出站模式';
+
+  @override
+  String get networkSpeed => '网速';
+
+  @override
+  String get allGroups => '全部代理组';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2205,4 +2277,76 @@ class SZhHant extends SZh {
   String confirmDeleteRules(int count) {
     return '確認刪除這 $count 條規則嗎？';
   }
+
+  @override
+  String get actionConnect => '連接';
+
+  @override
+  String get actionDisconnect => '斷開';
+
+  @override
+  String get searchProxies => '搜尋節點';
+
+  @override
+  String get noMatchingProxies => '沒有符合的節點';
+
+  @override
+  String get copied => '已複製';
+
+  @override
+  String get copyLink => '複製連結';
+
+  @override
+  String get copyAll => '複製全部';
+
+  @override
+  String get searchLogs => '搜尋日誌';
+
+  @override
+  String get keyboardShortcuts => '鍵盤快速鍵';
+
+  @override
+  String get shortcutToggle => '連接或斷開';
+
+  @override
+  String get shortcutBack => '返回上一頁';
+
+  @override
+  String get noMatchingLogs => '沒有符合的日誌';
+
+  @override
+  String get viewLogs => '查看日誌';
+
+  @override
+  String get copyName => '複製名稱';
+
+  @override
+  String get copyAddress => '複製位址';
+
+  @override
+  String get viewMulti => '多列';
+
+  @override
+  String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
+
+  @override
+  String get last60s => '最近 60 秒';
+
+  @override
+  String get modeRuleHint => '按規則決定每個連線走哪裡';
+
+  @override
+  String get modeGlobalHint => '全部連線都走代理';
+
+  @override
+  String get modeDirectHint => '全部連線都不走代理';
+
+  @override
+  String get outboundMode => '出站模式';
+
+  @override
+  String get networkSpeed => '網速';
+
+  @override
+  String get allGroups => '全部代理組';
 }

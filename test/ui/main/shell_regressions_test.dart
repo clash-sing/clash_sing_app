@@ -209,7 +209,8 @@ void scaleTests() {
 
     expect(await contentAt(680), const Rect.fromLTWH(40, 0, 600, 900));
     expect((await contentAt(411)).width, 411);
-    expect((await contentAt(900)).width, 900);
+    // 宽窗口（桌面）下整窗的二级页面同样限宽居中；桌面主框架里的页面由框架自己限宽
+    expect(await contentAt(900), const Rect.fromLTWH(150, 0, 600, 900));
 
     // 弹出底部面板：遮罩盖满整屏（两侧也变暗，点两侧也能关）
     await contentAt(680);

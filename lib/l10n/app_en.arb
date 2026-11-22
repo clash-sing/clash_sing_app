@@ -463,5 +463,29 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "Connect",
+  "actionDisconnect": "Disconnect",
+  "searchProxies": "Search proxies",
+  "noMatchingProxies": "No matching proxies",
+  "copied": "Copied",
+  "copyLink": "Copy link",
+  "copyAll": "Copy all",
+  "searchLogs": "Search logs",
+  "keyboardShortcuts": "Keyboard shortcuts",
+  "shortcutToggle": "Connect or disconnect",
+  "shortcutBack": "Go back",
+  "noMatchingLogs": "No matching logs",
+  "viewLogs": "View logs",
+  "copyName": "Copy name",
+  "copyAddress": "Copy address",
+  "viewMulti": "Columns",
+  "shortcutSearch": "Search (proxies, or logs on the log page)",
+  "last60s": "Last 60 seconds",
+  "modeRuleHint": "Each connection follows the routing rules",
+  "modeGlobalHint": "All connections go through the proxy",
+  "modeDirectHint": "No connection goes through the proxy",
+  "outboundMode": "Outbound mode",
+  "networkSpeed": "Speed",
+  "allGroups": "All groups"
 }

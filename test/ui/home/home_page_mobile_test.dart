@@ -18,6 +18,8 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter/services.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -26,6 +28,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +48,7 @@ class _FakeVpnBloc extends VpnBloc {
 }
 
 class _FakeProfileCubit extends ProfileCubit {
-  _FakeProfileCubit(VpnBloc vpn) : super(vpnBloc: vpn, initialProfileId: 1);
+  _FakeProfileCubit(VpnBloc vpn, {int profileId = 1}) : super(vpnBloc: vpn, initialProfileId: profileId);
 }
 
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
@@ -100,8 +103,16 @@ VpnState _connected() => VpnState(
 
 class _Rig {
   Locale locale = const Locale('zh');
-  _Rig({Future<IpModel?> Function()? ipLoader, SubscriptionItemEntry? entry, String groupTag = 'proxy'}) {
-    profile = _FakeProfileCubit(vpn);
+
+  /// 放在桌面主框架里（品牌、状态词、电源键都在侧栏）。
+  bool desktop = false;
+  _Rig({
+    Future<IpModel?> Function()? ipLoader,
+    SubscriptionItemEntry? entry,
+    String groupTag = 'proxy',
+    int profileId = 1,
+  }) {
+    profile = _FakeProfileCubit(vpn, profileId: profileId);
     subscription = _FakeSubscriptionItemCubit(
       SubscriptionItemsState(
         items: {1: entry ?? SubscriptionItemEntry(singBox: _fixture(groupTag), syncStatus: SyncStatus.success)},
@@ -164,6 +175,9 @@ class _Rig {
     await vpn.close();
   }
 
+  /// 电脑上主页右边那一栏放什么：测试里放一个占位，不带整个节点页。
+  Widget? nodesPane;
+
   Widget page() => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
@@ -179,7 +193,9 @@ class _Rig {
       locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
-      home: const MobileShellScope(child: HomePageMobile()),
+      home: desktop
+          ? DesktopShellScope(child: HomePageMobile(nodesPane: nodesPane))
+          : const MobileShellScope(child: HomePageMobile()),
     ),
   );
 }
@@ -240,6 +256,144 @@ void main() {
     }
     return pixels;
   }
+
+  testWidgets('在桌面主框架里：主页不画自己的页头和电源键（都在侧栏），换成和别的页一样的标题', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 700);
+    addTearDown(tester.view.reset);
+    final rig = _Rig()..desktop = true;
+    addTearDown(rig.dispose);
+    rig.vpn.push(_connected());
+    await tester.pump();
+    await tester.pumpWidget(rig.page());
+    await tester.pumpAndSettle();
+    expect(find.byType(PowerButton), findsNothing);
+    expect(find.text('Clash Sing'), findsNothing);
+    expect(find.text('已连接'), findsNothing);
+    expect(find.text('主页'), findsOneWidget);
+    // 内容不自己居中：左边贴着页面边距
+    expect(tester.getRect(find.byKey(const ValueKey('home-subscription'))).left, 14);
+  });
+
+  group('鼠标操作的平台上的主页：三层', () {
+    const status = ValueKey('home-status');
+    const nodes = ValueKey('home-nodes');
+
+    Future<_Rig> open(WidgetTester tester, double width) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 700);
+      addTearDown(tester.view.reset);
+      final rig = _Rig()
+        ..desktop = true
+        ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+      addTearDown(rig.dispose);
+      rig.vpn.push(_connected());
+      await tester.pump();
+      await tester.pumpWidget(rig.page());
+      await tester.pumpAndSettle();
+      return rig;
+    }
+
+    Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
+
+    testWidgets('窗口够宽：最上面是当前节点（这一页的标题就是它，不另写「主页」）；下面一排四格（模式、出口、网速、订阅）；再下面是整宽的节点', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, 900);
+        final node = rectOf(tester, 'home-node');
+        final cells = tester.getRect(find.byKey(status));
+        final list = tester.getRect(find.byKey(nodes));
+        // 第一层：节点名顶着页面上边，占一整行；页面不再另写标题
+        expect(node.top, lessThan(40));
+        expect(node.width, greaterThan(800));
+        expect(find.text('主页'), findsNothing);
+        // 节点名上面没有小标题：它自己就是标题，说明写在它下面
+        expect(find.byKey(const ValueKey('home-node-facts')), findsOneWidget);
+        expect(rectOf(tester, 'home-node-facts').top, greaterThan(node.top + 20));
+        // 第二层：四格并排，同一种写法（小标题、内容）
+        expect(cells.top, greaterThanOrEqualTo(node.bottom));
+        final order = ['home-mode', 'home-strip', 'home-speed', 'home-subscription'].map((k) => rectOf(tester, k)).toList();
+        for (var i = 1; i < order.length; i++) {
+          expect(order[i].left, greaterThanOrEqualTo(order[i - 1].right), reason: '第 $i 格');
+        }
+        for (final r in order) {
+          expect(cells.contains(r.center), isTrue);
+        }
+        expect(find.byKey(const ValueKey('home-mode-hint')), findsOneWidget);
+        // 第三层：节点用满宽度，占掉剩下的高度
+        expect(list.top, greaterThanOrEqualTo(cells.bottom));
+        expect(list.width, greaterThan(850));
+        expect(list.height, greaterThan(300));
+        expect(find.byKey(const ValueKey('group-tile')), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('出站模式和代理组标签、侧栏是同一种写法：没选中的只有字，没有底色块', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, 900);
+        final mode = find.byKey(const ValueKey('mode-tiles'));
+        expect(mode, findsOneWidget);
+        expect(
+          find.descendant(of: mode, matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('slide-grid-card-'))),
+          findsNothing,
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('默认大小的窗口（内容区约 610 宽）：网速在；订阅那一格让出去，订阅名写在节点名下面那一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, 610);
+        final order = ['home-mode', 'home-strip', 'home-speed'].map((k) => rectOf(tester, k)).toList();
+        for (var i = 1; i < order.length; i++) {
+          expect(order[i].left, greaterThanOrEqualTo(order[i - 1].right), reason: '第 $i 格');
+        }
+        expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
+        // 出口那一格最宽：要写得下一个完整的 IPv4 地址和刷新键
+        expect(order[1].width, greaterThan(order[2].width + 40));
+        expect(order[1].width, greaterThan(215));
+        final cells = tester.getRect(find.byKey(status));
+        final list = tester.getRect(find.byKey(nodes));
+        expect(list.top, greaterThanOrEqualTo(cells.bottom));
+        expect(list.height, greaterThan(300));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('没有订阅：只有「还没有订阅」和下面的说明，中间不留一排空的格子', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(700, 700);
+        addTearDown(tester.view.reset);
+        final rig = _Rig(profileId: 0)
+          ..desktop = true
+          ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+        addTearDown(rig.dispose);
+        await tester.pumpWidget(rig.page());
+        await tester.pumpAndSettle();
+        expect(find.byType(NoSubscriptionTile), findsOneWidget);
+        expect(find.byKey(status), findsNothing);
+        // 「还没有订阅」下面紧接着就是节点那一层（中间只有一条线）
+        final gap = tester.getRect(find.byKey(nodes)).top - tester.getRect(find.byType(NoSubscriptionTile)).bottom;
+        expect(gap, lessThan(40));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('平板（触控）走同一个框架：还是原来的一列，没有下半页的节点列表', (tester) async {
+      await open(tester, 800);
+      expect(find.byKey(nodes), findsNothing);
+      expect(find.byKey(const ValueKey('nodes-stub')), findsNothing);
+    });
+  });
 
   group('代理组开合时页面跟着走', () {
     testWidgets('内容比屏幕矮、展开后超出：每一帧出站模式一排都在悬浮栏上方，页面贴着底；收起后回到原位', (tester) async {

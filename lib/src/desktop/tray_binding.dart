@@ -1,0 +1,64 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
+import 'package:clash_sing_app/src/desktop/tray_service.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
+///
+/// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
+/// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。
+class TrayBinding extends StatelessWidget {
+  const TrayBinding({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      // 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字
+      ValueListenableBuilder<String?>(
+        valueListenable: DesktopLog.failureReason,
+        builder: (context, _, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
+    final vpn = context.watch<VpnBloc>().state;
+    final hasSubscription = powerOperable(
+      profileId: context.select<ProfileCubit, int>((c) => c.state.profileId),
+      state: vpn.proxyState,
+    );
+    final phase = hasSubscription
+        ? connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null)
+        : ConnectionPhase.idle;
+    TrayService.instance.sync(
+      trayMenuModelOf(
+        phase: phase,
+        hasSubscription: hasSubscription,
+        clashMode: vpn.clashMode,
+        l10n: S.of(context),
+        // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
+        failure: vpn.failure,
+        failureReason: DesktopLog.failureReason.value,
+      ),
+      onPower: (action) async {
+        if (!context.mounted) return;
+        switch (action) {
+          case TrayPowerAction.connect:
+            // 窗口可能收在托盘里：前置检查要弹对话框时先把窗口叫出来
+            await requestConnect(context, beforePrompt: TrayService.instance.showWindow);
+          case TrayPowerAction.disconnect:
+            requestDisconnect(context);
+        }
+      },
+      onMode: (mode) async {
+        if (context.mounted) context.read<VpnBloc>().add(VpnClashModeChanged(mode));
+      },
+    );
+    return child;
+  }
+}

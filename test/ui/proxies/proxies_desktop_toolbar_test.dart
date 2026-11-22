@@ -1,0 +1,285 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+
+class _FakeVpnBloc extends VpnBloc {
+  _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
+
+  // ignore: invalid_use_of_visible_for_testing_member
+  void push(VpnState s) => emit(s);
+}
+
+/// 一个可以手动选的分组，六个节点；记下选了谁。
+class _FakeProxiesCubit extends ProxiesCubit {
+  _FakeProxiesCubit(VpnBloc vpn, ProfileCubit profile, SubscriptionItemCubit items)
+    : super(
+        vpnBloc: vpn,
+        profileCubit: profile,
+        subscriptionItemCubit: items,
+        groupCubit: GroupCubit(vpnBloc: vpn, profileCubit: profile, subscriptionItemCubit: items),
+      );
+
+  final picked = <(String, String)>[];
+
+  static final _items = [
+    for (var i = 0; i < 6; i++)
+      ClientGroupItem(tag: 'node-$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+  ];
+
+  static final _others = [
+    for (var i = 0; i < 2; i++)
+      ClientGroupItem(tag: 'other-$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+  ];
+
+  @override
+  ProxiesState get state => ProxiesState(
+    groups: [
+      ClientGroup(
+        tag: 'proxy',
+        type: OutboundType.selector,
+        selectable: true,
+        selected: 'node-0',
+        isExpand: false,
+        items: _items,
+      ),
+      ClientGroup(
+        tag: 'second',
+        type: OutboundType.selector,
+        selectable: true,
+        selected: 'other-0',
+        isExpand: false,
+        items: _others,
+      ),
+    ],
+    groupItems: {..._items, ..._others},
+  );
+
+  @override
+  void selectProxy({required String groupTag, required String outboundTag}) => picked.add((groupTag, outboundTag));
+}
+
+/// 桌面主框架里的节点页：搜索框的键盘，和窗口窄的时候排序、视图的去处。
+void main() {
+  late _FakeVpnBloc vpn;
+  late ProfileCubit profile;
+  late SubscriptionItemCubit items;
+  late _FakeProxiesCubit proxies;
+
+  setUp(() {
+    SettingsStorage.mockInit();
+    vpn = _FakeVpnBloc();
+    profile = ProfileCubit(vpnBloc: vpn, initialProfileId: 1);
+    items = SubscriptionItemCubit();
+    proxies = _FakeProxiesCubit(vpn, profile, items);
+  });
+
+  tearDown(() async {
+    await proxies.close();
+    await items.close();
+    await profile.close();
+    await vpn.close();
+  });
+
+  Future<void> pump(WidgetTester tester, {double width = 700}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 700);
+    addTearDown(tester.view.reset);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const DesktopShellScope(child: ProxiesPageMobile()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final search = find.byKey(const ValueKey('proxies-search'));
+
+  testWidgets('搜索框是空的时候按回车：不换节点', (tester) async {
+    await pump(tester);
+    await tester.tap(search);
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(proxies.picked, isEmpty);
+  });
+
+  testWidgets('输入以后按回车：选列出来的第一个', (tester) async {
+    await pump(tester);
+    await tester.enterText(find.descendant(of: search, matching: find.byType(TextField)), 'node-3');
+    await tester.pump();
+    expect(find.byType(ProxyTile), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(proxies.picked, [('proxy', 'node-3')]);
+  });
+
+  testWidgets('在搜索框里按向下键：焦点直接到第一个节点，不停在代理组标签上', (tester) async {
+    await pump(tester);
+    await tester.tap(search);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(focused.findAncestorWidgetOfExactType<ProxyTile>(), isNotNull, reason: '焦点不在节点块上');
+    expect(focused.findAncestorWidgetOfExactType<ProxyTile>()!.name, 'node-0');
+  });
+
+  testWidgets('窗口够宽：排序和视图在工具栏里，没有「…」', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const ValueKey('proxies-sort-inline')), findsOneWidget);
+    expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
+    expect(find.byKey(const ValueKey('proxies-more')), findsNothing);
+  });
+
+  testWidgets('窗口窄到放不下排序和视图：它们让出去，留一颗「…」能进原来的面板', (tester) async {
+    for (final width in [400.0, 460.0]) {
+      await pump(tester, width: width);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing, reason: '宽 $width');
+      expect(find.byKey(const ValueKey('proxies-more')), findsOneWidget, reason: '宽 $width');
+      await tester.tap(find.byKey(const ValueKey('proxies-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('proxies-sort')), findsOneWidget, reason: '宽 $width');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('嵌在主页里的那一份不接「打开哪个代理组」：那是给完整的节点页的', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(700, 700);
+    addTearDown(tester.view.reset);
+    addTearDown(() => proxiesFocusGroup.value = null);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: 'proxy')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 嵌入的样子：没有标题，没有搜索框，有测速
+    expect(find.text('节点'), findsNothing);
+    expect(find.byKey(const ValueKey('proxies-search')), findsNothing);
+    expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
+    proxiesFocusGroup.value = 'proxy';
+    await tester.pump();
+    expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
+  });
+
+  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着组名和项数，有去节点页的入口', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(700, 700);
+    addTearDown(tester.view.reset);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: 'second')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 显示的是指定的那一组
+    expect(find.byType(ProxyTile), findsNWidgets(2));
+    expect(tester.widgetList<ProxyTile>(find.byType(ProxyTile)).map((t) => t.name), ['other-0', 'other-1']);
+    // 没有一排代理组标签：别的组的名字不出现
+    expect(find.text('proxy'), findsNothing);
+    expect(find.byKey(const ValueKey('proxies-embedded-group')), findsOneWidget);
+    expect(find.textContaining('second'), findsOneWidget);
+    expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
+    expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
+  });
+
+  Future<void> pumpEmbedded(WidgetTester tester, String? group) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(700, 700);
+    addTearDown(tester.view.reset);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: group)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('嵌入的那一份拿不到要显示的代理组（直连、默认出站不是分组）：不显示别的组，也没有测速', (tester) async {
+    for (final group in [null, 'not-a-group']) {
+      await pumpEmbedded(tester, group);
+      expect(find.byType(ProxyTile), findsNothing, reason: '$group');
+      expect(find.byKey(const ValueKey('proxies-test')), findsNothing, reason: '$group');
+      expect(find.byKey(const ValueKey('proxies-embedded-group')), findsNothing, reason: '$group');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('嵌入的那一份建好以后（帧末也算）不拿走「打开哪个代理组」的请求', (tester) async {
+    addTearDown(() => proxiesFocusGroup.value = null);
+    proxiesFocusGroup.value = 'second';
+    await pumpEmbedded(tester, 'proxy');
+    expect(proxiesFocusGroup.value, 'second');
+  });
+
+  test('手机和平板：双列只看字号（默认字号下再窄的手机也是双列）；电脑：看这一列实际多宽', () {
+    expect(proxiesUseGrid(textScale: 1.0, columnWidth: 140, desktop: false), isTrue);
+    expect(proxiesUseGrid(textScale: 1.15, columnWidth: 300, desktop: false), isFalse);
+    expect(proxiesUseGrid(textScale: 1.5, columnWidth: 300, desktop: true), isTrue);
+    expect(proxiesUseGrid(textScale: 1.0, columnWidth: 120, desktop: true), isFalse);
+  });
+}

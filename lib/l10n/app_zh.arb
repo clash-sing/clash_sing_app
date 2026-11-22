@@ -546,5 +546,29 @@
         "type": "int"
       }
     }
-  }
+  },
+  "actionConnect": "连接",
+  "actionDisconnect": "断开",
+  "searchProxies": "搜索节点",
+  "noMatchingProxies": "没有匹配的节点",
+  "copied": "已复制",
+  "copyLink": "复制链接",
+  "copyAll": "复制全部",
+  "searchLogs": "搜索日志",
+  "keyboardShortcuts": "键盘快捷键",
+  "shortcutToggle": "连接或断开",
+  "shortcutBack": "返回上一页",
+  "noMatchingLogs": "没有匹配的日志",
+  "viewLogs": "看日志",
+  "copyName": "复制名称",
+  "copyAddress": "复制地址",
+  "viewMulti": "多列",
+  "shortcutSearch": "搜索（节点页搜节点，日志页搜日志）",
+  "last60s": "最近 60 秒",
+  "modeRuleHint": "按规则决定每个连接走哪里",
+  "modeGlobalHint": "全部连接都走代理",
+  "modeDirectHint": "全部连接都不走代理",
+  "outboundMode": "出站模式",
+  "networkSpeed": "网速",
+  "allGroups": "全部代理组"
 }

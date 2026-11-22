@@ -28,3 +28,16 @@ List<ClientGroupItem> sortGroupItems(
   }
   return list;
 }
+
+/// 节点页的搜索：留下名字里含 [query] 的项，不分大小写，顺序不变。
+///
+/// [query] 里用空格隔开的几个词都要出现（「香港 iepl」）。空的搜索词留下全部。
+/// 返回新列表，不改 [items]。
+List<ClientGroupItem> filterGroupItems(List<ClientGroupItem> items, String query) {
+  final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return List.of(items);
+  return [
+    for (final item in items)
+      if (words.every(item.tag.toLowerCase().contains)) item,
+  ];
+}
