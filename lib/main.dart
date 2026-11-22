@@ -1,5 +1,8 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +50,7 @@ import 'package:mmkv/mmkv.dart';
 import 'dart:io' as io;
 
 import 'package:path/path.dart' as p;
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -154,15 +158,32 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
+  const minimumSize = Size(400, 600);
+  // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
+  Size? available;
+  Offset? origin;
+  try {
+    final display = await screenRetriever.getPrimaryDisplay();
+    available = display.visibleSize;
+    origin = display.visiblePosition;
+  } catch (_) {}
+  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
+  // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
+  final position = available == null || available.isEmpty || origin == null
+      ? null
+      : initialWindowPosition(size: size, origin: origin, available: available);
   final options = WindowOptions(
-    size: const Size(856, 700),
-    minimumSize: const Size(400, 600),
+    size: size,
+    minimumSize: minimumSize,
     title: 'Clash Sing',
     // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
-    // （侧栏给它们让出地方，那一条兼做拖动区）。别的平台暂时还是系统标题栏
-    titleBarStyle: io.Platform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
+    // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
+    // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
+    titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
+    if (position != null) await windowManager.setPosition(position);
     await windowManager.show();
     await windowManager.focus();
   });
@@ -255,7 +276,12 @@ class _MyAppState extends State<MyApp> with WindowListener {
           // 手机宽度下整套界面按屏宽等比放大，比例和设计稿（340 宽）一致
           return DesignScale(
             child: AnimatedTheme(
-              data: appTheme(Theme.of(context).brightness, connected: connected),
+              data: appTheme(
+                Theme.of(context).brightness,
+                connected: connected,
+                // 鼠标操作的平台上汉字写明用哪个系统字体：繁体界面用繁体的那一个
+                traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
+              ),
               duration: Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
               child: Builder(
@@ -277,7 +303,13 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面）
+                        child: ColoredBox(
+                          color: AppTone.of(context).page,
+                          child: WindowCaptionBar(
+                            child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                          ),
+                        ),
                       ),
                     ),
                   );

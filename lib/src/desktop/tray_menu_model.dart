@@ -65,7 +65,7 @@ class TrayMenuModel {
 
 /// 按连接阶段算托盘菜单。
 ///
-/// 连接中、断开中那一项写正在做什么，不能点；没有订阅时「连接」是灰的（托盘里没法去
+/// 连接中那一项是「取消连接」；断开中那一项写正在做什么，不能点；没有订阅时「连接」是灰的（托盘里没法去
 /// 添加订阅，要回到窗口里）。出站模式只在连着时给。
 TrayMenuModel trayMenuModelOf({
   required ConnectionPhase phase,
@@ -77,8 +77,9 @@ TrayMenuModel trayMenuModelOf({
 }) {
   final (label, enabled, action) = switch (phase) {
     ConnectionPhase.connected => (l10n.actionDisconnect, true, TrayPowerAction.disconnect),
-    ConnectionPhase.connecting => (l10n.connecting, false, TrayPowerAction.disconnect),
-    ConnectionPhase.disconnecting => (l10n.disconnecting, false, TrayPowerAction.connect),
+    // 连接中能取消：点了就停下这一次连接
+    ConnectionPhase.connecting => (l10n.actionCancelConnect, true, TrayPowerAction.disconnect),
+    ConnectionPhase.disconnecting => (l10n.a11yDisconnecting, false, TrayPowerAction.connect),
     ConnectionPhase.idle || ConnectionPhase.failed => (l10n.actionConnect, hasSubscription, TrayPowerAction.connect),
   };
   final modes = phase == ConnectionPhase.connected && clashMode != null
@@ -96,7 +97,7 @@ TrayMenuModel trayMenuModelOf({
     ConnectionPhase.idle => l10n.notConnected,
     ConnectionPhase.connecting => l10n.connecting,
     ConnectionPhase.connected => l10n.connected,
-    ConnectionPhase.disconnecting => l10n.disconnecting,
+    ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
     ConnectionPhase.failed => switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,

@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +75,75 @@ void main() {
     of: find.text('订阅链接'),
     matching: find.byType(TextField),
   );
+
+  testWidgets('鼠标操作的平台：标签在输入框上面，输入框不高；保存是右下角一颗正常大小的按钮，旁边有取消；没有返回箭头', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(520, 440);
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpAddPage(tester);
+      final field = tester.getRect(find.byKey(const ValueKey('subscription-link')));
+      final label = tester.getRect(find.text('订阅链接'));
+      expect(label.bottom, lessThanOrEqualTo(field.top));
+      expect(field.height, lessThanOrEqualTo(44));
+      final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+      expect(save.width, lessThan(200));
+      expect(save.height, lessThanOrEqualTo(40));
+      // Windows 的习惯：主动作在前，取消在最右
+      final cancel = tester.getRect(find.byKey(const ValueKey('cancel-subscription')));
+      expect(cancel.right, greaterThan(520 - 40));
+      expect(save.right, lessThanOrEqualTo(cancel.left));
+      expect((cancel.center.dy - save.center.dy).abs(), lessThan(2));
+      expect(find.byIcon(CsIcons.arrowBack), findsNothing);
+      // 读屏：输入框的名称里有它的标签（标签在框的外面，也要读得到），填了字以后也在
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/sub');
+      await tester.pump();
+      expect(tester.getSemantics(find.byKey(const ValueKey('subscription-link'))).label, contains('订阅链接'));
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), '');
+      await tester.pump();
+      // 「选择文件」「粘贴」是两颗小按钮，不是各占半行的大块
+      final paste = tester.getRect(find.byKey(const ValueKey('paste-link')));
+      expect(paste.width, lessThan(140));
+      expect(paste.height, lessThanOrEqualTo(40));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  bool linkFocused(WidgetTester tester) => tester
+      .widget<EditableText>(
+        find.descendant(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(EditableText)),
+      )
+      .focusNode
+      .hasPrimaryFocus;
+
+  testWidgets('鼠标操作的平台：添加订阅打开时光标已经在链接框里，可以直接输入', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpAddPage(tester);
+      expect(linkFocused(tester), isTrue);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('触控的平台：添加订阅打开时不抢焦点（不然一进来就弹出键盘）', (tester) async {
+    await pumpAddPage(tester);
+    expect(linkFocused(tester), isFalse);
+  });
+
+  testWidgets('触控的平台：保存仍是贴底的整行按钮，有返回箭头', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+    expect(save.width, greaterThan(300));
+    expect(save.height, greaterThanOrEqualTo(48));
+    expect(find.byKey(const ValueKey('cancel-subscription')), findsNothing);
+    expect(find.byIcon(CsIcons.arrowBack), findsOneWidget);
+  });
 
   testWidgets('订阅链接输入框用 URL 键盘，关闭自动更正与联想', (tester) async {
     await pumpAddPage(tester);

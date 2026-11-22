@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -60,6 +62,23 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
 
   StatefulNavigationShell get _shell => widget.navigationShell;
 
+  @override
+  void initState() {
+    super.initState();
+    connectPreparing.addListener(_onPreparing);
+  }
+
+  @override
+  void dispose() {
+    connectPreparing.removeListener(_onPreparing);
+    super.dispose();
+  }
+
+  /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
   void _showLogs() => setState(() {
     _logs = true;
     _logsBuilt = true;
@@ -82,12 +101,13 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(proxyState, hasError: failure != null)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: failure != null))
         : ConnectionPhase.idle;
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
-    // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 触控的平台上底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
+    // 鼠标操作的平台上底色直接渐变，这个位置用不上。
     // 鼠标操作的平台上那里是连接开关，位置不同
     final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);
@@ -99,6 +119,9 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
         context.push(AppRouter.editSub);
       } else if (phase == ConnectionPhase.connected) {
         requestDisconnect(context);
+      } else if (phase == ConnectionPhase.connecting && isDesktopPlatform) {
+        // 连接中再点一次：取消这一次连接。触控的平台不给（那里内核在连接中不接停止的请求）
+        requestCancelConnect(context);
       } else if (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed) {
         requestConnect(context);
       }
@@ -156,7 +179,16 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                     onPower: power,
                     onLogs: _showLogs,
                     logsSelected: _logs,
-                    status: _SidebarStatus(phase: phase, failure: failure, onLogs: _showLogs),
+                    status: _SidebarStatus(
+                      phase: phase,
+                      failure: failure,
+                      onLogs: _showLogs,
+                      // 没有选中的订阅时主页不画状态带（连着的时候订阅被删了）：这一块照常写
+                      onHome:
+                          !_logs &&
+                          index == MainPageDesktop.homeBranch &&
+                          context.select<ProfileCubit, int>((c) => c.state.profileId) > 0,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -166,7 +198,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页（一排格子加整宽的列表）和设置（两栏）也用满宽度
+                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度
                           maxWidth: _logs ||
                                   index == MainPageDesktop.proxiesBranch ||
                                   (isDesktopPlatform &&
@@ -204,7 +236,10 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
 /// 侧栏里电源键上面那几行读数：从各个状态里取数，交给 [DesktopStatus] 写出来。
 /// 网速每秒变一次：只有它自己重建。
 class _SidebarStatus extends StatelessWidget {
-  const _SidebarStatus({required this.phase, required this.failure, required this.onLogs});
+  const _SidebarStatus({required this.phase, required this.failure, required this.onLogs, required this.onHome});
+
+  /// 现在是不是在主页。鼠标操作的平台的主页自己有节点名、出站模式和网速：这一块不重复写。
+  final bool onHome;
 
   final ConnectionPhase phase;
   final VpnErrorKind? failure;
@@ -212,14 +247,34 @@ class _SidebarStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 过渡只给鼠标操作的平台；平板走这个框架时这一块直接换
+    if (!isDesktopPlatform) return _content(context);
+    // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
+    final kind = phase == ConnectionPhase.failed
+        ? 'failed'
+        : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
+        ? 'on'
+        : 'none';
+    return StatusReveal(kind: kind, child: _content(context));
+  }
+
+  Widget _content(BuildContext context) {
     if (phase == ConnectionPhase.failed) {
       return ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,
         builder: (context, reason, _) =>
-            DesktopStatus(failure: failure ?? VpnErrorKind.other, reason: reason, onLogs: onLogs),
+            DesktopStatus(
+              failure: failure ?? VpnErrorKind.other,
+              reason: reason,
+              onLogs: onLogs,
+              // 主页中间已经写了原因：这里不重复
+              showReason: !(onHome && isDesktopPlatform),
+            ),
       );
     }
     if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
+    // 主页上不写：同样的三样（节点、模式、网速）页面里都有，这一块是给别的页面看现状用的
+    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
@@ -254,10 +309,11 @@ class _Sheet extends StatelessWidget {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = Color.alphaBlend(Colors.white.withValues(alpha: dark ? 0.05 : 0.66), tone.page);
+    final surface = DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light);
     return Padding(
       // 靠侧栏的那一边不留（侧栏自己有留白）
-      padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 10, 10),
+      // Windows 上面是窗口的顶条（WindowCaptionBar，包在应用最外层），已经隔开了：上面不再留
+      padding: EdgeInsetsDirectional.fromSTEB(0, defaultTargetPlatform == TargetPlatform.windows ? 0 : 10, 10, 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: surface,

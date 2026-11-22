@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
@@ -60,6 +61,16 @@ class SubsPageMobile extends StatelessWidget {
               Expanded(
                 child: Builder(
                   builder: (context) {
+                  // 鼠标操作的平台、一个订阅都没有：和节点页同一个空状态，按钮带字
+                  if (ids.isEmpty && isDesktopPlatform) {
+                    return EmptyAction(
+                      title: l10n.noSubscriptionsYet,
+                      tip: l10n.firstRunHint,
+                      actionKey: const ValueKey('subs-add-subscription'),
+                      actionLabel: l10n.addSubscription,
+                      onAction: () => context.push(AppRouter.editSub),
+                    );
+                  }
                   final currentId = context.select<ProfileCubit, int>((c) => c.state.profileId);
                   // 换当前订阅时深蓝从旧的一块滑到新的一块
                   return SelectionSlide(

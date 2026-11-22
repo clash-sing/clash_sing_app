@@ -19,6 +19,9 @@ class SZh extends S {
   String get subscriptions => '订阅';
 
   @override
+  String get subscriptionLabel => '订阅';
+
+  @override
   String get settings => '设置';
 
   @override
@@ -650,6 +653,29 @@ class SZh extends S {
   String get noSubscriptionsYet => '还没有订阅';
 
   @override
+  String get firstRunHint => '添加一个订阅以后就能连接。订阅链接由你的服务商提供。';
+
+  @override
+  String shortcutHint(String keys) {
+    return '快捷键 $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => '订阅已添加，现在可以连接了';
+
+  @override
+  String get nodesNeedSubscription => '这里会列出订阅里的节点';
+
+  @override
+  String get nodesNeedSubscriptionTip => '添加订阅以后，在这里挑节点、测延迟。';
+
+  @override
+  String get nodesNotConnectedNote => '还没有连接。连接后才能换节点和测延迟。';
+
+  @override
+  String get nodesSection => '节点';
+
+  @override
   String get addOneToConnect => '添加一个订阅，才能连接';
 
   @override
@@ -702,6 +728,14 @@ class SZh extends S {
 
   @override
   String get syncFailed => '更新失败';
+
+  @override
+  String get homeSubSyncFailed => '订阅上次更新失败';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return '订阅上次更新失败：$reason';
+  }
 
   @override
   String syncFailedBecause(String reason) {
@@ -963,6 +997,12 @@ class SZh extends S {
   String get startProxyFirst => '请先启动代理服务';
 
   @override
+  String get connectFirst => '连接后才能用';
+
+  @override
+  String get exitIpShort => '出口 IP';
+
+  @override
   String detectedServiceStatus(String status) {
     return '检测状态：$status';
   }
@@ -1112,6 +1152,9 @@ class SZh extends S {
   String get actionDisconnect => '断开';
 
   @override
+  String get actionCancelConnect => '取消连接';
+
+  @override
   String get searchProxies => '搜索节点';
 
   @override
@@ -1157,9 +1200,6 @@ class SZh extends S {
   String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
 
   @override
-  String get last60s => '最近 60 秒';
-
-  @override
   String get modeRuleHint => '按规则决定每个连接走哪里';
 
   @override
@@ -1169,13 +1209,75 @@ class SZh extends S {
   String get modeDirectHint => '全部连接都不走代理';
 
   @override
-  String get outboundMode => '出站模式';
-
-  @override
-  String get networkSpeed => '网速';
-
-  @override
   String get allGroups => '全部代理组';
+
+  @override
+  String get colName => '名称';
+
+  @override
+  String get colType => '类型';
+
+  @override
+  String get colLatency => '延迟';
+
+  @override
+  String secondsAgo(int count) {
+    return '$count 秒前';
+  }
+
+  @override
+  String get groupManual => '手动选择';
+
+  @override
+  String get groupAuto => '自动选择';
+
+  @override
+  String nodesCount(int count) {
+    return '节点 · $count 个';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return '查看 $name 里的节点';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return '经 $name 自动选择';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return '经 $name';
+  }
+
+  @override
+  String get windowMinimize => '最小化';
+
+  @override
+  String get windowMaximize => '最大化';
+
+  @override
+  String get windowRestore => '还原';
+
+  @override
+  String get windowClose => '关闭';
+
+  @override
+  String get nodeInUse => '正在使用';
+
+  @override
+  String remainingShort(String amount) {
+    return '剩余 $amount';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return '$days 天后到期';
+  }
+
+  @override
+  String get dataUsedUp => '流量已用完';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1190,6 +1292,9 @@ class SZhHant extends SZh {
 
   @override
   String get subscriptions => '訂閱';
+
+  @override
+  String get subscriptionLabel => '訂閱';
 
   @override
   String get settings => '設定';
@@ -1823,6 +1928,29 @@ class SZhHant extends SZh {
   String get noSubscriptionsYet => '還沒有訂閱';
 
   @override
+  String get firstRunHint => '新增一個訂閱以後就能連線。訂閱連結由你的服務商提供。';
+
+  @override
+  String shortcutHint(String keys) {
+    return '快速鍵 $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => '訂閱已新增，現在可以連線了';
+
+  @override
+  String get nodesNeedSubscription => '這裡會列出訂閱裡的節點';
+
+  @override
+  String get nodesNeedSubscriptionTip => '新增訂閱以後，在這裡挑節點、測延遲。';
+
+  @override
+  String get nodesNotConnectedNote => '還沒有連線。連線後才能換節點和測延遲。';
+
+  @override
+  String get nodesSection => '節點';
+
+  @override
   String get addOneToConnect => '新增一個訂閱，才能連線';
 
   @override
@@ -1875,6 +2003,14 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailed => '更新失敗';
+
+  @override
+  String get homeSubSyncFailed => '訂閱上次更新失敗';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return '訂閱上次更新失敗：$reason';
+  }
 
   @override
   String syncFailedBecause(String reason) {
@@ -2136,6 +2272,12 @@ class SZhHant extends SZh {
   String get startProxyFirst => '請先啟動代理服務';
 
   @override
+  String get connectFirst => '連線後才能使用';
+
+  @override
+  String get exitIpShort => '出口 IP';
+
+  @override
   String detectedServiceStatus(String status) {
     return '偵測狀態：$status';
   }
@@ -2285,6 +2427,9 @@ class SZhHant extends SZh {
   String get actionDisconnect => '斷開';
 
   @override
+  String get actionCancelConnect => '取消連線';
+
+  @override
   String get searchProxies => '搜尋節點';
 
   @override
@@ -2330,9 +2475,6 @@ class SZhHant extends SZh {
   String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
 
   @override
-  String get last60s => '最近 60 秒';
-
-  @override
   String get modeRuleHint => '按規則決定每個連線走哪裡';
 
   @override
@@ -2342,11 +2484,73 @@ class SZhHant extends SZh {
   String get modeDirectHint => '全部連線都不走代理';
 
   @override
-  String get outboundMode => '出站模式';
-
-  @override
-  String get networkSpeed => '網速';
-
-  @override
   String get allGroups => '全部代理組';
+
+  @override
+  String get colName => '名稱';
+
+  @override
+  String get colType => '類型';
+
+  @override
+  String get colLatency => '延遲';
+
+  @override
+  String secondsAgo(int count) {
+    return '$count 秒前';
+  }
+
+  @override
+  String get groupManual => '手動選擇';
+
+  @override
+  String get groupAuto => '自動選擇';
+
+  @override
+  String nodesCount(int count) {
+    return '節點 · $count 個';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return '查看 $name 裡的節點';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return '經 $name 自動選擇';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return '經 $name';
+  }
+
+  @override
+  String get windowMinimize => '最小化';
+
+  @override
+  String get windowMaximize => '最大化';
+
+  @override
+  String get windowRestore => '還原';
+
+  @override
+  String get windowClose => '關閉';
+
+  @override
+  String get nodeInUse => '正在使用';
+
+  @override
+  String remainingShort(String amount) {
+    return '剩餘 $amount';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return '$days 天後到期';
+  }
+
+  @override
+  String get dataUsedUp => '流量已用完';
 }

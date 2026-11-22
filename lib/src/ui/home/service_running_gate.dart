@@ -1,5 +1,6 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
@@ -118,7 +119,7 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
               ],
             )
           : Text(s.serviceRestoreDialogMessage),
-      actions: [
+      actions: dialogActions([
         if (!_starting) ...[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -129,7 +130,7 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
             child: Text(s.serviceRestoreStartNow),
           ),
         ],
-      ],
+      ]),
     );
   }
 }

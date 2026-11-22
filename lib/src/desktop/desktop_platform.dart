@@ -12,13 +12,20 @@ bool get isDesktopPlatform =>
       _ => false,
     };
 
+/// 对话框里主动作排在「取消」的前面还是后面，按平台的习惯：Windows 是主动作在前、取消在最后；
+/// macOS 和 Linux 是取消在前、主动作在最后。
+bool get primaryActionFirst => defaultTargetPlatform == TargetPlatform.windows;
+
+/// 对话框底部的一排按钮，按「取消在前、主动作在后」写好传进来；Windows 上倒过来排。
+List<T> dialogActions<T>(List<T> actions) => primaryActionFirst ? actions.reversed.toList() : actions;
+
 /// 一个按手指定的高度（可点的行、块、按钮），在鼠标操作的平台上是多少（见
 /// [PointerMetrics.extent]）。触控的平台原样返回。
 double pointerExtent(double touch) => isDesktopPlatform ? PointerMetrics.current.extent(touch) : touch;
 
 /// 鼠标操作的平台上的一组尺寸。每个平台一组：Windows、macOS、Linux 各自的列表和控件
 /// 习惯的高度不一样，数字跟着平台走；别的尺寸都从这几个数算出来，所以换一组数，形状
-/// （一行高的都是胶囊）不变。
+/// （能按的是胶囊，列表行和输入框是小圆角）不变。
 @immutable
 class PointerMetrics {
   const PointerMetrics({required this.row, required this.cell, required this.control, required this.gap});
@@ -35,9 +42,12 @@ class PointerMetrics {
   /// 行与行之间的空隙。
   final double gap;
 
-  /// 行和块的圆角：行高的一半。一行高的东西（导航项、节点行、出站模式的格子）正好是胶囊，
-  /// 和代理组标签、搜索框、按钮是同一种形状。整个窗口只有这一种圆。
+  /// 导航项、分段选择的格子的圆角：行高的一半，正好是胶囊，和按钮、标签是同一种形状。
   BorderRadius get radius => BorderRadius.all(Radius.circular(row / 2));
+
+  /// 列表行和输入框的圆角。表格式的列表里一行不是一颗按钮：用小圆角，一列行排下来是一张表，
+  /// 不是一排胶囊。胶囊留给能按的东西（按钮、导航项、标签）。
+  BorderRadius get rowRadius => const BorderRadius.all(Radius.circular(8));
 
   /// 一个按手指定的高度在这里是多少。手指的标准是 48，这里的行高是 [row]：都矮「48 减行高」，
   /// 最矮 28；本来就不到 28 的不动。
@@ -74,4 +84,5 @@ abstract final class PointerDensity {
   static double get control => PointerMetrics.current.control;
   static double get gap => PointerMetrics.current.gap;
   static BorderRadius get radius => PointerMetrics.current.radius;
+  static BorderRadius get rowRadius => PointerMetrics.current.rowRadius;
 }

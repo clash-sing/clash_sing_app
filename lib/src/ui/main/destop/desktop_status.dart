@@ -21,7 +21,18 @@ class DesktopStatus extends StatelessWidget {
     this.failure,
     this.reason,
     this.onLogs,
+    this.showReason = true,
   });
+
+  /// 失败时写不写原因。原因已经写在页面中间时（主页）传 false：这里只留「看日志」。
+  final bool showReason;
+
+  /// 没连上时写给人看的原因。[detail] 是内核给的那一行；拿不到时为 null（由调用的地方决定写什么）。
+  static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
+    VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
+    VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+    VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
+  };
 
   /// 当前节点的名字。
   final String? node;
@@ -49,18 +60,14 @@ class DesktopStatus extends StatelessWidget {
     final small = TextStyle(fontSize: AppType.s12, height: 1.35, color: tone.mut);
     final failure = this.failure;
     if (failure != null) {
-      final detail = this.reason;
-      final reason = switch (failure) {
-        VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
-        VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-        // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
-        VpnErrorKind.other => detail == null || detail.isEmpty ? l10n.connectFailed : detail,
-      };
+      // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
+      final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 出现时读给读屏：提示条消失以后，这里是唯一还留着原因的地方
+          // 出现时读给读屏：提示条消失以后，原因留在这里（主页上留在页面中间，这里不写）
+          if (showReason)
           Semantics(
             liveRegion: true,
             child: Text(
@@ -121,6 +128,50 @@ class DesktopStatus extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 侧栏底部那一块（[DesktopStatus]）出现、撤掉、换成另一种时的过渡。
+///
+/// 连上以后节点名和出站模式出现在状态词的上面：高度平滑地长出来，内容淡入，不是一下子把
+/// 上面的导航顶开。断开、连接失败时沿原路收回或换成另一种。[kind] 是这一块现在是哪一种
+/// （没有、读数、失败原因）：种类没变、只是内容在变（节点换了、网速在跳）时不做过渡。
+/// 系统关了动画时直接换。
+class StatusReveal extends StatelessWidget {
+  const StatusReveal({super.key, required this.kind, required this.child});
+
+  final Object kind;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    // 看得见的范围由正在变的外框高度定：收起时里面那一层已经是零高，退场的那一份比它高，
+    // 要画到它外面（所以里面不裁），再由这一层按外框裁掉
+    return ClipRect(
+      child: AnimatedSize(
+        duration: Motion.select,
+        curve: Motion.slide,
+        // 这一块贴着下面的状态词：从下沿往上长
+        alignment: AlignmentDirectional.bottomStart,
+        clipBehavior: Clip.hardEdge,
+        child: AnimatedSwitcher(
+          duration: Motion.fade,
+          // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.bottomStart,
+            clipBehavior: Clip.none,
+            children: [
+              // 退场的那一份不进读屏，也不接键盘焦点
+              for (final p in previous)
+                Positioned(left: 0, right: 0, bottom: 0, child: ExcludeFocus(child: ExcludeSemantics(child: p))),
+              ?current,
+            ],
+          ),
+          child: KeyedSubtree(key: ValueKey(kind), child: child),
+        ),
+      ),
     );
   }
 }

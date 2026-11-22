@@ -1,4 +1,7 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
@@ -10,7 +13,7 @@ import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'dropdown_state_service.dart';
@@ -128,13 +131,21 @@ class AppRouter {
       ),
       GoRoute(
         path: editSub,
-        builder: (BuildContext context, GoRouterState state) {
+        // 鼠标操作的平台上是一块对话框，后面的界面还在；触控的平台照旧整页（见 DesktopDialogPage）
+        pageBuilder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
           final origin = editSubOrigin(state.extra);
-          return SubscriptionPage(
-            profileId: id,
-            fromSubscriptionsPage: origin.fromSubscriptionsPage,
-            focusCertificate: origin.focusCertificate,
+          return _formPage(
+            state,
+            // 添加只有两三个输入框；编辑的字段多
+            maxHeight: id == null ? 348 : 680,
+            // 和页面自己的标题同一句
+            label: (context) => id == null ? S.of(context).addSubscription : S.of(context).editSubscription,
+            child: SubscriptionPage(
+              profileId: id,
+              fromSubscriptionsPage: origin.fromSubscriptionsPage,
+              focusCertificate: origin.focusCertificate,
+            ),
           );
         },
         routes: [
@@ -142,9 +153,15 @@ class AppRouter {
           // shell 分支导航的 GlobalKey 冲突（详见 editSubAppendRules 注释）
           GoRoute(
             path: 'append_rules',
-            builder: (BuildContext context, GoRouterState state) {
+            pageBuilder: (BuildContext context, GoRouterState state) {
               final int? id = int.tryParse(state.pathParameters['id'] ?? '');
-              return AppendRulesPage(profileId: id);
+              return _formPage(
+                state,
+                maxHeight: 680,
+                label: (context) =>
+                    id == null ? S.of(context).appendRulesGlobalTitle : S.of(context).appendRulesProfileTitle,
+                child: AppendRulesPage(profileId: id),
+              );
             },
           ),
         ],
@@ -157,8 +174,13 @@ class AppRouter {
       ),
       GoRoute(
         path: settingsAppendRules,
-        builder: (BuildContext context, _) {
-          return const AppendRulesPage(switchScope: true);
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          return _formPage(
+            state,
+            maxHeight: 680,
+            label: (context) => S.of(context).appendRules,
+            child: const AppendRulesPage(switchScope: true),
+          );
         },
       ),
       GoRoute(
@@ -182,4 +204,36 @@ class AppRouter {
     ],
   );
   GoRouter get router => _router;
+}
+
+/// 表单这类二级页面的页面对象。
+///
+/// 触控的平台：和 go_router 默认生成的一样（MaterialPage，带 key、name、参数、恢复 id），
+/// 转场和返回手势都不变。鼠标操作的平台：一块对话框（见 [DesktopDialogPage]），[label] 是它读给
+/// 读屏的名字。
+Page<void> _formPage(
+  GoRouterState state, {
+  required Widget child,
+  required double maxHeight,
+  required String Function(BuildContext context) label,
+}) {
+  final name = state.name ?? state.path;
+  final arguments = <String, String>{...state.pathParameters, ...state.uri.queryParameters};
+  if (!isDesktopPlatform) {
+    return MaterialPage<void>(
+      key: state.pageKey,
+      name: name,
+      arguments: arguments,
+      restorationId: state.pageKey.value,
+      child: child,
+    );
+  }
+  return DesktopDialogPage<void>(
+    key: state.pageKey,
+    name: name,
+    arguments: arguments,
+    maxHeight: maxHeight,
+    label: label,
+    child: child,
+  );
 }
