@@ -19,6 +19,9 @@ class SEn extends S {
   String get subscriptions => 'Subscriptions';
 
   @override
+  String get subscriptionLabel => 'Subscription';
+
+  @override
   String get settings => 'Settings';
 
   @override
@@ -662,6 +665,33 @@ class SEn extends S {
   String get noSubscriptionsYet => 'No subscriptions yet';
 
   @override
+  String get firstRunHint =>
+      'Add a subscription to connect. Your provider gives you the subscription link.';
+
+  @override
+  String shortcutHint(String keys) {
+    return 'Shortcut $keys';
+  }
+
+  @override
+  String get subscriptionAddedNext => 'Subscription added. You can connect now';
+
+  @override
+  String get nodesNeedSubscription =>
+      'Nodes from your subscription appear here';
+
+  @override
+  String get nodesNeedSubscriptionTip =>
+      'Add a subscription, then pick nodes and test latency here.';
+
+  @override
+  String get nodesNotConnectedNote =>
+      'Not connected. Connect to switch nodes and test latency.';
+
+  @override
+  String get nodesSection => 'Nodes';
+
+  @override
   String get addOneToConnect => 'Add one to connect';
 
   @override
@@ -714,6 +744,14 @@ class SEn extends S {
 
   @override
   String get syncFailed => 'Update failed';
+
+  @override
+  String get homeSubSyncFailed => 'Last subscription update failed';
+
+  @override
+  String homeSubSyncFailedBecause(String reason) {
+    return 'Last subscription update failed: $reason';
+  }
 
   @override
   String syncFailedBecause(String reason) {
@@ -984,6 +1022,12 @@ class SEn extends S {
   String get startProxyFirst => 'Start the proxy first';
 
   @override
+  String get connectFirst => 'Connect first';
+
+  @override
+  String get exitIpShort => 'Exit IP';
+
+  @override
   String detectedServiceStatus(String status) {
     return 'Detected status: $status';
   }
@@ -1141,6 +1185,9 @@ class SEn extends S {
   String get actionDisconnect => 'Disconnect';
 
   @override
+  String get actionCancelConnect => 'Cancel connection';
+
+  @override
   String get searchProxies => 'Search proxies';
 
   @override
@@ -1186,9 +1233,6 @@ class SEn extends S {
   String get shortcutSearch => 'Search (proxies, or logs on the log page)';
 
   @override
-  String get last60s => 'Last 60 seconds';
-
-  @override
   String get modeRuleHint => 'Each connection follows the routing rules';
 
   @override
@@ -1198,11 +1242,79 @@ class SEn extends S {
   String get modeDirectHint => 'No connection goes through the proxy';
 
   @override
-  String get outboundMode => 'Outbound mode';
-
-  @override
-  String get networkSpeed => 'Speed';
-
-  @override
   String get allGroups => 'All groups';
+
+  @override
+  String get colName => 'Name';
+
+  @override
+  String get colType => 'Type';
+
+  @override
+  String get colLatency => 'Latency';
+
+  @override
+  String secondsAgo(int count) {
+    return '${count}s ago';
+  }
+
+  @override
+  String get groupManual => 'Manual';
+
+  @override
+  String get groupAuto => 'Auto';
+
+  @override
+  String nodesCount(int count) {
+    return 'Nodes · $count';
+  }
+
+  @override
+  String viewGroupNodes(String name) {
+    return 'Show nodes in $name';
+  }
+
+  @override
+  String viaAuto(String name) {
+    return 'Auto-selected by $name';
+  }
+
+  @override
+  String viaGroup(String name) {
+    return 'Via $name';
+  }
+
+  @override
+  String get windowMinimize => 'Minimize';
+
+  @override
+  String get windowMaximize => 'Maximize';
+
+  @override
+  String get windowRestore => 'Restore';
+
+  @override
+  String get windowClose => 'Close';
+
+  @override
+  String get nodeInUse => 'In use';
+
+  @override
+  String remainingShort(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Expires in $days days',
+      one: 'Expires in 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dataUsedUp => 'Data used up';
 }

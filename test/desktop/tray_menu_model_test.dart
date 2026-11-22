@@ -33,12 +33,16 @@ void main() {
     ]);
   });
 
-  test('连接中、断开中：写正在做什么，不能点；不给出站模式', () {
-    for (final (phase, word) in [(ConnectionPhase.connecting, '连接中'), (ConnectionPhase.disconnecting, '断开连接')]) {
-      final m = trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: modes('Rule'), l10n: l10n);
-      expect((m.powerLabel, m.powerEnabled), (word, false), reason: '$phase');
-      expect(m.modes, isEmpty, reason: '$phase');
-    }
+  test('连接中：一项「取消连接」，可点，点了是断开；不给出站模式', () {
+    final m = trayMenuModelOf(phase: ConnectionPhase.connecting, hasSubscription: true, clashMode: modes('Rule'), l10n: l10n);
+    expect((m.powerLabel, m.powerEnabled, m.powerAction), ('取消连接', true, TrayPowerAction.disconnect));
+    expect(m.modes, isEmpty);
+  });
+
+  test('断开中：写正在做什么，不能点；不给出站模式', () {
+    final m = trayMenuModelOf(phase: ConnectionPhase.disconnecting, hasSubscription: true, clashMode: modes('Rule'), l10n: l10n);
+    expect((m.powerLabel, m.powerEnabled), ('正在断开', false));
+    expect(m.modes, isEmpty);
   });
 
   test('上次没连上：仍是「连接」，可以再试', () {

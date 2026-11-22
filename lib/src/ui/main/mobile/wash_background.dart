@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,9 @@ class _WashBackgroundState extends State<WashBackground> with SingleTickerProvid
     final brightness = Theme.of(context).brightness;
     final off = AppTone.resolve(brightness, connected: false).page;
     final on = AppTone.resolve(brightness, connected: true).page;
-    final still = MediaQuery.disableAnimationsOf(context);
+    // 鼠标操作的平台：底色直接渐变，不从开关的位置铺开（那里的过渡只做淡入淡出；连接中停着的
+    // 那一小圈被内容面盖住一半，看起来像画错了）
+    final still = MediaQuery.disableAnimationsOf(context) || isDesktopPlatform;
     return LayoutBuilder(
       builder: (context, box) {
         _full = math.sqrt(box.maxWidth * box.maxWidth + box.maxHeight * box.maxHeight);

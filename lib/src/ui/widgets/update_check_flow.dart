@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
@@ -32,7 +33,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         return AlertDialog(
           title: Text(l10n.updateAvailableTitle),
           content: Text(l10n.updateAvailableMessage(tag, checker.currentVersion)),
-          actions: [
+          actions: dialogActions([
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(l10n.cancel),
@@ -44,7 +45,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
               },
               child: Text(l10n.goToDownload),
             ),
-          ],
+          ]),
         );
       },
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
@@ -253,7 +254,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                       Container(
                         // 系统字号调大时跟着长高，不裁字
                         height: scaledExtent(context, pointerExtent(52)),
-                        decoration: BoxDecoration(color: tone.card, borderRadius: const BorderRadius.all(inner)),
+                        decoration: BoxDecoration(color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card, borderRadius: const BorderRadius.all(inner)),
                         child: EdgeFade(
                           child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
@@ -303,7 +304,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           decoration: InputDecoration(
                             filled: true,
-                            fillColor: tone.card,
+                            fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
                             floatingLabelBehavior: FloatingLabelBehavior.always,
                             // 标签写这一种类型怎么匹配，占位写一个例子
                             labelText: _error ?? config.getDesc(context),

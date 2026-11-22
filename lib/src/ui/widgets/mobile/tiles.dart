@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
@@ -60,7 +61,26 @@ class Pressable extends StatefulWidget {
     this.minTouch,
     this.tapHint,
     this.focusRadius = const BorderRadius.all(Radius.circular(Tiles.inner)),
+    this.focusColor,
+    this.autofocus = false,
+    this.link = false,
+    this.hoverDim = true,
   });
+
+  /// 这是一处文字链接式的动作（一行字里的「重试」这类）：鼠标操作的平台上用手形光标。
+  /// 别的（按钮、列表行、开关）在那里用箭头：手形是给链接的，整屏都是手形是网页的习惯。
+  final bool link;
+
+  /// 鼠标停着时整块略微变淡。自己有悬停底色的（列表行）传 false：再变淡一层，行里的小字
+  /// 对比度就不够了。
+  final bool hoverDim;
+
+  /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
+  final bool autofocus;
+
+  /// 键盘聚焦时描边的颜色。不给时：选中的用选中底上的文字色（选中是实心深蓝），其余用深蓝。
+  /// 选中但底不是深蓝的块（鼠标操作的平台上的行）要自己给。
+  final Color? focusColor;
 
   /// 点了会怎样，只读给读屏（「点按两次即可……」）。名称说的是内容时，用它说动作。
   final String? tapHint;
@@ -115,7 +135,12 @@ class _PressableState extends State<Pressable> {
       // 键盘和鼠标也要能用：Tab 能聚焦（有描边），回车或空格触发，鼠标悬停略微变淡
       child: FocusableActionDetector(
         enabled: enabled,
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        autofocus: widget.autofocus,
+        mouseCursor: !enabled
+            ? MouseCursor.defer
+            : isDesktopPlatform && !widget.link
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) => widget.onTap?.call(),
@@ -149,13 +174,15 @@ class _PressableState extends State<Pressable> {
                 // 已选中的块本身就是深蓝：焦点框换成它上面的文字色，才看得见
                 border: _focused
                     ? Border.all(
-                        color: widget.selected == true ? AppTone.of(context).onSel : AppTone.of(context).sel,
+                        color:
+                            widget.focusColor ??
+                            (widget.selected == true ? AppTone.of(context).onSel : AppTone.of(context).sel),
                         width: 2,
                       )
                     : null,
               ),
               child: Opacity(
-                opacity: _hovered && !_down ? 0.9 : 1,
+                opacity: _hovered && !_down && widget.hoverDim ? 0.9 : 1,
                 child: widget.minTouch == null
                     ? widget.child
                     : ConstrainedBox(
@@ -264,7 +291,11 @@ class Tile extends StatelessWidget {
     this.expanded,
     this.adapt = true,
     this.solid = false,
+    this.button = false,
   });
+
+  /// 这一块是一颗按钮（不是列表里的一行）：鼠标操作的平台上画成胶囊，不用行的小圆角。
+  final bool button;
 
   /// 这是一颗真正的按钮（确认、取消、删除、粘贴这类动作）：鼠标操作的平台上也画底色。
   /// 不给的话，那里只有选中的和鼠标停着的有底色。
@@ -290,27 +321,37 @@ class Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shrink = adapt && isDesktopPlatform;
-    if (!shrink) return _build(context, fill: color ?? Theme.of(context).colorScheme.surfaceContainerLow);
+    // 触控的平台照旧变淡。鼠标操作的平台上不按鼠标的尺寸收的块（节点行）自己画悬停底色，不变淡
+    if (!shrink) {
+      return _build(context, fill: color ?? Theme.of(context).colorScheme.surfaceContainerLow, hoverDim: !isDesktopPlatform);
+    }
     // 鼠标操作的平台：底色只留给选中的、鼠标停着的、真正的按钮（[solid]）。没有指定颜色、
     // 或指定的就是面板底色的块，平时不画底色；能点的，鼠标移上去才画。指定了别的颜色
     // （深蓝的选中、警告）的照画
     final card = AppTone.of(context).card;
     final flat = !solid && (color == null || color == card);
     final clear = card.withValues(alpha: 0);
+    // 画出来的底：面板色换成内容面上分得开的那一种（深色下面板色和内容面几乎同色）
+    final paint = color == null || color == card ? DesktopLook.fill(AppTone.of(context)) : color!;
     final tappable = onTap != null || onLongPress != null;
-    if (!tappable) return _build(context, fill: flat ? clear : (color ?? card));
+    if (!tappable) return _build(context, fill: flat ? clear : paint, hoverDim: false);
     // 能点的块不管现在是哪种颜色，外面都包同一层：颜色在「选中」和「没选中」之间换时
     // 部件树的形状不变，键盘焦点留在这一块上
+    // 平时没有底色的行，鼠标移上去换底色；一直有底色的块（实心的、选中的）底色不变，改成整块变淡
     return HoverBuilder(
-      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? card : clear) : (color ?? card)),
+      builder: (context, hovered) => _build(context, fill: flat ? (hovered ? paint : clear) : paint, hoverDim: !flat),
     );
   }
 
-  Widget _build(BuildContext context, {required Color fill}) {
+  Widget _build(BuildContext context, {required Color fill, required bool hoverDim}) {
     final shrink = adapt && isDesktopPlatform;
     final minHeight = shrink ? pointerExtent(this.minHeight) : this.minHeight;
     // 鼠标操作的平台上一行就是一行，不再连成一片拼块：四个角一样
-    final radius = shrink ? PointerDensity.radius : this.radius;
+    final radius = !shrink
+        ? this.radius
+        : button
+        ? PointerDensity.radius
+        : PointerDensity.rowRadius;
     // 上下内边距各收 4（不够 4 的收到 0）：一行字的块正好落在收矮以后的高度上
     var padding = this.padding;
     if (shrink) {
@@ -346,6 +387,15 @@ class Tile extends StatelessWidget {
       selected: selected,
       expanded: expanded,
       focusRadius: radius,
+      // 鼠标操作的平台、以及已经按鼠标的尺寸排好的块（选中时底是淡的）：焦点框按这一块实际的
+      // 底色选，深蓝底上用浅的，别的底上用深蓝。触控的平台上别的块不指定（按选中与否决定）
+      focusColor: adapt && !isDesktopPlatform
+          ? null
+          : fill == AppTone.of(context).sel
+          ? AppTone.of(context).onSel
+          : AppTone.of(context).sel,
+      // 自己有悬停底色的行不再变淡
+      hoverDim: hoverDim,
       child: body,
     );
   }

@@ -21,6 +21,9 @@ class FakeFlutterSingBox extends FlutterSingBox {
   /// 非空时 startVpn 抛它（优先于 throwOnStart）。
   Object? startError;
 
+  /// 非空时 startVpn 等它（用来把启动停在半路）。
+  Completer<void>? startGate;
+
   @override
   Stream<ProxyState> get proxyStateStream => proxyStateController.stream;
 
@@ -42,6 +45,7 @@ class FakeFlutterSingBox extends FlutterSingBox {
   @override
   Future<void> startVpn() async {
     calls.add('startVpn');
+    if (startGate != null) await startGate!.future;
     if (startError != null) throw startError!;
     if (throwOnStart) throw StateError('startVpn failed');
   }

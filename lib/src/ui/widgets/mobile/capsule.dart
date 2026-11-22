@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -48,7 +50,11 @@ class Capsule extends StatelessWidget {
     this.grow = true,
     this.semanticLabel,
     this.tapHint,
+    this.autofocus = false,
   });
+
+  /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
+  final bool autofocus;
 
   final CapsuleSize size;
 
@@ -82,22 +88,40 @@ class Capsule extends StatelessWidget {
     final max = maxWidth;
     // 鼠标操作的平台：最高 32（标题栏那一档从 38 收下来），可点的高度 36
     final height = isDesktopPlatform && size.height > PointerDensity.control ? PointerDensity.control : size.height;
-    return Pressable(
+    Widget body(Color fill) => Pressable(
       scale: 0.96,
       focusRadius: const BorderRadius.all(Radius.circular(999)),
       minTouch: pointerExtent(48),
       semanticLabel: semanticLabel,
       tapHint: tapHint,
+      autofocus: autofocus,
+      // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
+      focusColor: !isDesktopPlatform
+          ? null
+          : fill == AppTone.of(context).sel
+          ? AppTone.of(context).onSel
+          : fill == AppTone.of(context).bad
+          ? AppTone.of(context).page
+          : null,
       onTap: onTap,
       child: Container(
         key: bodyKey,
         height: grow ? scaledExtent(context, height) : height,
         constraints: max == null ? null : BoxConstraints(maxWidth: max),
         padding: padding ?? size.padding,
-        decoration: ShapeDecoration(shape: const StadiumBorder(), color: color),
+        decoration: ShapeDecoration(shape: const StadiumBorder(), color: fill),
         // 只在竖直方向居中，宽度跟着内容
         child: Center(widthFactor: 1, child: child),
       ),
+    );
+    // 鼠标操作的平台：带字的动作（标题栏、行尾那两档）如果用的是面板色，平时不画底，鼠标移上去
+    // 才画——一排按钮不再是一排色块。读数那一档（出口地址）照旧有底：它是一块能点的读数
+    final ghost = isDesktopPlatform && size != CapsuleSize.readout && color == AppTone.of(context).card;
+    if (!ghost) return body(color);
+    // 不能点的：一直没有底，鼠标移上去也不画（画了像是能点）
+    if (onTap == null) return body(color.withValues(alpha: 0));
+    return HoverBuilder(
+      builder: (context, hovered) => body(hovered ? DesktopLook.hover(AppTone.of(context)) : color.withValues(alpha: 0)),
     );
   }
 }

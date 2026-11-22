@@ -1,5 +1,6 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
@@ -113,7 +114,7 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
               ],
             )
           : Text(s.helperUpdateDialogMessage),
-      actions: [
+      actions: dialogActions([
         if (!_restarting) ...[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -124,7 +125,7 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
             child: Text(s.helperUpdateRestartNow),
           ),
         ],
-      ],
+      ]),
     );
   }
 }

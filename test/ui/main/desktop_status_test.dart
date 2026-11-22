@@ -34,6 +34,16 @@ void main() {
     expect(tester.getSize(find.byType(DesktopStatus)).height, 0);
   });
 
+  testWidgets('没连上、原因已经写在页面中间时：这里不再写一遍，只留「看日志」', (tester) async {
+    await pump(
+      tester,
+      DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use', showReason: false, onLogs: () {}),
+    );
+    expect(find.byKey(const ValueKey('desktop-status-failure')), findsNothing);
+    expect(find.text('bind: address already in use'), findsNothing);
+    expect(find.text('看日志'), findsOneWidget);
+  });
+
   testWidgets('没连上：写原因，不写节点和网速；「看日志」点了回调', (tester) async {
     var opened = 0;
     await pump(
@@ -70,5 +80,52 @@ void main() {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
     expect(find.text('规则'), findsOneWidget);
+  });
+
+  group('侧栏底部那一块出现和撤掉', () {
+    Widget host(Object kind, Widget child, {bool still = false}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomLeft,
+            child: SizedBox(width: 200, child: StatusReveal(kind: kind, child: child)),
+          ),
+        ),
+      ),
+    );
+    const block = SizedBox(key: ValueKey('block'), height: 60, child: Text('node-a'));
+
+    testWidgets('连上以后那一块是慢慢长出来的，不是一下子把上面的内容顶开；撤掉时也一样', (tester) async {
+      await tester.pumpWidget(host('none', const SizedBox.shrink()));
+      expect(tester.getSize(find.byType(StatusReveal)).height, 0);
+      await tester.pumpWidget(host('on', block));
+      await tester.pump(const Duration(milliseconds: 120));
+      final mid = tester.getSize(find.byType(StatusReveal)).height;
+      expect(mid, inExclusiveRange(0, 60));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 60);
+      await tester.pumpWidget(host('none', const SizedBox.shrink()));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.getSize(find.byType(StatusReveal)).height, inExclusiveRange(0, 60));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 0);
+      expect(find.text('node-a'), findsNothing);
+    });
+
+    testWidgets('内容变了、种类没变（节点换了、网速在跳）：不做过渡', (tester) async {
+      await tester.pumpWidget(host('on', block));
+      await tester.pumpWidget(host('on', const SizedBox(height: 60, child: Text('node-b'))));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('node-a'), findsNothing);
+      expect(find.text('node-b'), findsOneWidget);
+    });
+
+    testWidgets('系统关了动画：直接出现', (tester) async {
+      await tester.pumpWidget(host('none', const SizedBox.shrink(), still: true));
+      await tester.pumpWidget(host('on', block, still: true));
+      await tester.pump();
+      expect(tester.getSize(find.byType(StatusReveal)).height, 60);
+    });
   });
 }

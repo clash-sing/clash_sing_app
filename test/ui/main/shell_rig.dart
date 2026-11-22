@@ -1,0 +1,66 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/main/main_page.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/recording_vpn_bloc.dart';
+
+/// 主框架（按窗口宽度走底部栏或侧栏），五个分支都是空页面。
+class ShellRig {
+  ShellRig({int profileId = 1}) {
+    profile = ProfileCubit(vpnBloc: vpn, initialProfileId: profileId);
+  }
+
+  final vpn = RecordingVpnBloc();
+  late final ProfileCubit profile;
+
+  Future<void> dispose() async {
+    await profile.close();
+    await vpn.close();
+  }
+
+  Future<void> pump(WidgetTester tester, {required double width}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 700);
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => MainPage(navigationShell: shell),
+          branches: [
+            for (final path in ['/', '/proxies', '/subs', '/append_rules', '/settings'])
+              StatefulShellBranch(
+                routes: [GoRoute(path: path, builder: (c, s) => const Scaffold(backgroundColor: Colors.transparent))],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+        ],
+        child: MaterialApp.router(
+          theme: lightTheme,
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          routerConfig: router,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+}

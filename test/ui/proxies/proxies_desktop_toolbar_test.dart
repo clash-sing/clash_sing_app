@@ -9,9 +9,11 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +38,9 @@ class _FakeProxiesCubit extends ProxiesCubit {
 
   final picked = <(String, String)>[];
 
+  /// 测试里换一套代理组。
+  List<ClientGroup>? groupsOverride;
+
   static final _items = [
     for (var i = 0; i < 6; i++)
       ClientGroupItem(tag: 'node-$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
@@ -47,7 +52,9 @@ class _FakeProxiesCubit extends ProxiesCubit {
   ];
 
   @override
-  ProxiesState get state => ProxiesState(
+  ProxiesState get state => groupsOverride != null
+      ? ProxiesState(groups: groupsOverride!, groupItems: {for (final g in groupsOverride!) ...?g.items})
+      : ProxiesState(
     groups: [
       ClientGroup(
         tag: 'proxy',
@@ -95,7 +102,7 @@ void main() {
     await vpn.close();
   });
 
-  Future<void> pump(WidgetTester tester, {double width = 700}) async {
+  Future<void> pump(WidgetTester tester, {double width = 700, double textScale = 1}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 700);
     addTearDown(tester.view.reset);
@@ -112,6 +119,12 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,
+          builder: textScale == 1
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: child!,
+                ),
           home: const DesktopShellScope(child: ProxiesPageMobile()),
         ),
       ),
@@ -120,6 +133,43 @@ void main() {
   }
 
   final search = find.byKey(const ValueKey('proxies-search'));
+
+  testWidgets('平板（触控，走同一个框架）：没连接时没有那一条说明', (tester) async {
+    await pump(tester);
+    vpn.push(const VpnState());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('proxies-not-connected')), findsNothing);
+  });
+
+  testWidgets('没连接、列表在：上面有一条说明（连接后才能换节点和测延迟）和一颗「连接」；连上以后没有', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(tester);
+      final note = find.byKey(const ValueKey('proxies-not-connected'));
+      expect(note, findsNothing);
+      vpn.push(const VpnState());
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      expect(find.descendant(of: note, matching: find.textContaining('连接后才能')), findsOneWidget);
+      final connect = find.byKey(const ValueKey('proxies-connect'));
+      expect(tester.getSemantics(connect).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      // 和别的按钮同一个字重
+      expect(tester.widget<Text>(find.descendant(of: connect, matching: find.byType(Text))).style?.fontWeight, FontWeight.w700);
+      // 在工具栏的上面
+      expect(tester.getRect(note).bottom, lessThanOrEqualTo(tester.getRect(search).top));
+      // 连接中、断开中不写这一条（这时再点「连接」会重发一次启动）
+      vpn.push(const VpnState(proxyState: ProxyStarting()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(note, findsNothing);
+      vpn.push(const VpnState(proxyState: ProxyStopping()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(note, findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('搜索框是空的时候按回车：不换节点', (tester) async {
     await pump(tester);
@@ -158,6 +208,102 @@ void main() {
     expect(find.byKey(const ValueKey('proxies-more')), findsNothing);
   });
 
+  testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1600);
+      final wide = tester.getRect(find.byType(ProxyTile).first);
+      expect(wide.width, lessThanOrEqualTo(900));
+      expect(wide.left, lessThan(30));
+      await pump(tester, width: 700);
+      final normal = tester.getRect(find.byType(ProxyTile).first);
+      expect(normal.right, greaterThan(700 - 30));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('窗口很宽（最大化）：单列时工具栏右边的视图键和行的右边对齐；多列时工具栏仍占满', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1600);
+      final row = tester.getRect(find.byType(ProxyTile).first);
+      final view = tester.getRect(find.byKey(const ValueKey('proxies-view-inline')));
+      expect(view.right, moreOrLessEquals(row.right, epsilon: 0.5));
+      // 普通宽度下行占满，工具栏也占满
+      await pump(tester, width: 700);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+      // 多列：列跟着窗口排满，工具栏不收
+      SettingsStorage().proxiesViewMode = 0;
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, width: 1600);
+      expect(tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right, greaterThan(1600 - 30));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好多列但列表放不下多列时，工具栏没有视图键', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 0;
+      await pump(tester, width: 960, textScale: 1.6);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
+      // 退回单列的表有宽度上限：工具栏的右边跟着行的右边收
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-sort-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好单列、列表也放不下多列时，工具栏的右边跟着行的右边收', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 960, textScale: 1.6);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-sort-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('单列的行有宽度上限、字号放大：偏好单列而列表放得下多列时，工具栏有视图键', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      await pump(tester, width: 1920, textScale: 1.85);
+      expect(find.byType(ProxyTile), findsWidgets);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
+      // 单列的表有宽度上限：视图键的右边和行的右边对齐
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
+        moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
+      );
+      // 点它：真的切到多列
+      await tester.tap(find.byKey(const ValueKey('proxies-view-inline')));
+      await tester.pumpAndSettle();
+      expect(find.byType(GridView), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('窗口窄到放不下排序和视图：它们让出去，留一颗「…」能进原来的面板', (tester) async {
     for (final width in [400.0, 460.0]) {
       await pump(tester, width: width);
@@ -166,6 +312,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('proxies-more')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('proxies-sort')), findsOneWidget, reason: '宽 $width');
+      expect(find.byKey(const ValueKey('proxies-view')), findsOneWidget, reason: '宽 $width');
       await tester.pumpWidget(const SizedBox());
     }
   });
@@ -202,7 +349,7 @@ void main() {
     expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
   });
 
-  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着组名和项数，有去节点页的入口', (tester) async {
+  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着有多少个节点，有去节点页的入口', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(700, 700);
     addTearDown(tester.view.reset);
@@ -230,7 +377,9 @@ void main() {
     // 没有一排代理组标签：别的组的名字不出现
     expect(find.text('proxy'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-embedded-group')), findsOneWidget);
-    expect(find.textContaining('second'), findsOneWidget);
+    // 表头写有多少个可选的，不写组名
+    expect(find.text('节点 · 2 个'), findsOneWidget);
+    expect(find.textContaining('second'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
   });
@@ -281,5 +430,173 @@ void main() {
     expect(proxiesUseGrid(textScale: 1.15, columnWidth: 300, desktop: false), isFalse);
     expect(proxiesUseGrid(textScale: 1.5, columnWidth: 300, desktop: true), isTrue);
     expect(proxiesUseGrid(textScale: 1.0, columnWidth: 120, desktop: true), isFalse);
+  });
+
+  ClientGroupItem it(String tag, String type) => ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
+
+  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；没有类型一栏；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'mix', type: OutboundType.selector, selectable: true, selected: 'auto', isExpand: false,
+            items: [it('auto', OutboundType.urltest), it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'mix');
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      // 代理组和节点分成两段，各有一个小标题；组在前
+      final groupsCaption = find.byKey(const ValueKey('proxies-section-groups'));
+      final nodesCaption = find.byKey(const ValueKey('proxies-section-nodes'));
+      expect(tester.widget<Text>(groupsCaption).data, '代理组');
+      expect(tester.widget<Text>(nodesCaption).data, '节点');
+      expect(tester.getRect(groupsCaption).bottom, lessThanOrEqualTo(tester.getRect(find.text('auto')).top));
+      expect(tester.getRect(find.text('auto')).bottom, lessThanOrEqualTo(tester.getRect(nodesCaption).top));
+      expect(
+        tester.getRect(nodesCaption).bottom,
+        lessThanOrEqualTo(tester.getRect(find.textContaining('node-0', findRichText: true)).top),
+      );
+      // 实际在用的那一行，看得见的字里也写「正在使用」（不只是一个小圆点）
+      expect(find.textContaining('正在使用', findRichText: true), findsOneWidget);
+      // 只数节点：嵌套的组不算
+      expect(find.descendant(of: header, matching: find.text('节点 · 1 个')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('默认代理组')), findsNothing);
+      expect(find.descendant(of: header, matching: find.text('mix')), findsNothing);
+      // 手动选择是平常的情形，不写；自动选择才写（它决定了下面的行能不能点）
+      expect(find.descendant(of: header, matching: find.text('手动选择')), findsNothing);
+      // 没有「类型」一栏：列头不写，行里也不写协议和组的类型
+      expect(find.text('类型'), findsNothing);
+      // 只剩名字和延迟两样，不要列头那一行（节点页有三栏，照常有列头）
+      expect(find.text('名称'), findsNothing);
+      expect(find.text('延迟'), findsNothing);
+      expect(find.text('自动选择'), findsNothing);
+      expect(find.textContaining('socks'), findsNothing);
+      final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
+      expect(tiles.map((t) => t.name), ['auto', 'node-0']);
+      expect(tiles[0].type, isNull);
+      // 主页里选中的组不写「→ 落到的节点」：状态带已经写了是哪个节点、经哪个组选的
+      expect(tiles[0].selected, isTrue);
+      expect(tiles[0].via, isNull);
+      // 实际在用的那个节点（选中的组落到的）有一个标记，读屏也读得到；别的行没有
+      expect(tiles.where((t) => t.inUse).map((t) => t.name), ['node-0']);
+      expect(find.bySemanticsLabel(RegExp('node-0.*正在使用')), findsOneWidget);
+      expect(find.byKey(const ValueKey('proxy-in-use')), findsOneWidget);
+      expect(tiles[0].isGroup, isTrue);
+      expect(tiles[1].type, isNull);
+      expect(tiles[1].isGroup, isFalse);
+      expect(find.byKey(const ValueKey('proxy-open-auto')), findsOneWidget);
+      expect(find.byKey(const ValueKey('proxy-open-node-0')), findsNothing);
+      // 读屏读得到这个入口，名称里带组名
+      expect(find.bySemanticsLabel(RegExp('查看 auto 里的节点')), findsOneWidget);
+      // 点入口：告诉节点页打开那个组
+      await tester.tap(find.byKey(const ValueKey('proxy-open-auto')));
+      expect(proxiesFocusGroup.value, 'auto');
+      proxiesFocusGroup.value = null;
+      // 点这一行本身仍是「让这个组走它」
+      await tester.tap(find.textContaining('node-0', findRichText: true));
+      expect(proxies.picked, [('mix', 'node-0')]);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('嵌套的组行尾的入口：点哪一行的，请求打开的就是哪个组（两个嵌套的组各点一次，组名各是各的）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => proxiesFocusGroup.value = null);
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'mix', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [it('auto', OutboundType.urltest), it('manual', OutboundType.selector), it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: 'manual', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'mix');
+      final requested = <String?>[];
+      void record() => requested.add(proxiesFocusGroup.value);
+      proxiesFocusGroup.addListener(record);
+      addTearDown(() => proxiesFocusGroup.removeListener(record));
+
+      expect(proxiesFocusGroup.value, isNull);
+      await tester.tap(find.byKey(const ValueKey('proxy-open-manual')));
+      expect(proxiesFocusGroup.value, 'manual');
+      await tester.tap(find.byKey(const ValueKey('proxy-open-auto')));
+      expect(proxiesFocusGroup.value, 'auto');
+      expect(requested, ['manual', 'auto'], reason: '每点一次发一次请求，组名是那一行自己的');
+      // 入口不是「让这一组走它」：没有选节点
+      expect(proxies.picked, isEmpty);
+      // 入口的读屏名称里带的也是各自的组名
+      expect(find.bySemanticsLabel(RegExp('查看 manual 里的节点')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('查看 auto 里的节点')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('默认组自己是自动选择：表头写「自动选择」，有一句不能手动选的说明，行不能点', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'auto', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks), it('node-1', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'auto');
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      expect(find.descendant(of: header, matching: find.text('自动选择')), findsOneWidget);
+      expect(find.byKey(const ValueKey('auto-group-note')), findsOneWidget);
+      // 行标成「不能选」（鼠标移上去不变色），但仍能聚焦、点了让那句说明晃一下，不换节点
+      for (final t in tester.widgetList<ProxyTile>(find.byType(ProxyTile))) {
+        expect(t.inert, isTrue, reason: t.name);
+        expect(t.onTap, isNotNull, reason: t.name);
+      }
+      await tester.tap(find.text('node-1'), warnIfMissed: false);
+      expect(proxies.picked, isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('主页里的节点列表表头：窗口很窄、字号放大、带「自动选择」的标记时不溢出', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: '一个名字特别特别长的默认代理组用来撑开表头', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [for (var i = 0; i < 120; i++) it('node-$i', OutboundType.socks)]),
+      ];
+      for (final width in [360.0, 440.0, 520.0]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 700);
+        addTearDown(tester.view.reset);
+        vpn.push(const VpnState(proxyState: ProxyStarted()));
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<VpnBloc>.value(value: vpn),
+              BlocProvider<ProfileCubit>.value(value: profile),
+              BlocProvider<ProxiesCubit>.value(value: proxies),
+            ],
+            child: MaterialApp(
+              theme: lightTheme,
+              locale: const Locale('zh'),
+              localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+              supportedLocales: S.supportedLocales,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+                child: child!,
+              ),
+              home: const DesktopShellScope(
+                child: ProxiesPageMobile(embedded: true, group: '一个名字特别特别长的默认代理组用来撑开表头'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '宽 $width');
+        await tester.pumpWidget(const SizedBox());
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

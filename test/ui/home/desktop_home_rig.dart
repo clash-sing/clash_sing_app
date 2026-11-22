@@ -1,0 +1,148 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
+import 'package:clash_sing_app/src/data/models/ip_model.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/recording_vpn_bloc.dart';
+
+class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
+  _FixedSubscriptionItemCubit(this._state);
+
+  final SubscriptionItemsState _state;
+
+  @override
+  SubscriptionItemsState get state => _state;
+
+  @override
+  Future<void> ensureLoaded(int profileId) async {}
+
+  @override
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async => true;
+}
+
+class _FixedGroupCubit extends GroupCubit {
+  _FixedGroupCubit(this._state, {required super.vpnBloc, required super.profileCubit, required super.subscriptionItemCubit});
+
+  final GroupState _state;
+
+  @override
+  GroupState get state => _state;
+
+  @override
+  void selectOutbound(String groupTag, String outboundTag) {}
+
+  @override
+  void testGroup({String? groupTag}) {}
+}
+
+/// 一个可以手动选的分组加三个节点。
+SingBox homeFixture() => SingBox.fromJson({
+  'dns': <String, dynamic>{},
+  'inbounds': <dynamic>[],
+  'route': <String, dynamic>{},
+  'outbounds': [
+    {
+      'type': 'selector',
+      'tag': 'proxy',
+      'outbounds': ['node-a', 'node-b', 'node-c'],
+      'default': 'node-a',
+    },
+    for (final (i, tag) in ['node-a', 'node-b', 'node-c'].indexed)
+      {'type': 'socks', 'tag': tag, 'server': '192.0.2.1', 'server_port': i + 1},
+  ],
+});
+
+/// 已连接的状态。
+VpnState connectedState() => VpnState(
+  proxyState: const ProxyStarted(),
+  clashMode: ClientClashMode(modes: const ['Rule', 'Direct', 'Global'], currentMode: 'Rule'),
+);
+
+/// 鼠标操作的平台上的主页（放在桌面主框架的标记里），内核、订阅、代理组都用替身。
+class DesktopHomeRig {
+  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader}) {
+    profile = ProfileCubit(vpnBloc: vpn, initialProfileId: profileId);
+    subscription = _FixedSubscriptionItemCubit(
+      SubscriptionItemsState(
+        items: {1: entry ?? SubscriptionItemEntry(singBox: homeFixture(), syncStatus: SyncStatus.success)},
+      ),
+    );
+    group = _FixedGroupCubit(
+      GroupState(
+        groups: [
+          ClientGroup(
+            tag: 'proxy',
+            type: OutboundType.selector,
+            selectable: true,
+            selected: 'node-a',
+            isExpand: false,
+            items: [
+              for (final tag in ['node-a', 'node-b', 'node-c'])
+                ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+            ],
+          ),
+        ],
+        defaultGroup: 'proxy',
+      ),
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: subscription,
+    );
+    proxies = HomeProxiesCubit(vpnBloc: vpn, profileCubit: profile, subscriptionItemCubit: subscription, groupCubit: group);
+    connect = HomeConnectCubit(
+      retryDelays: const [],
+      loader: ipLoader ?? () async => IpModel(ip: '203.0.113.7', version: IpVersion.ipv4, countryCode: 'TH'),
+    );
+  }
+
+  final vpn = RecordingVpnBloc();
+  late final ProfileCubit profile;
+  late final SubscriptionItemCubit subscription;
+  late final GroupCubit group;
+  late final HomeProxiesCubit proxies;
+  late final HomeConnectCubit connect;
+  final windowsService = WindowsServiceCubit(singBox: NoopFlutterSingBox());
+
+  Future<void> dispose() async {
+    await proxies.close();
+    await windowsService.close();
+    await connect.close();
+    await group.close();
+    await subscription.close();
+    await profile.close();
+    await vpn.close();
+  }
+
+  Widget page() => MultiBlocProvider(
+    providers: [
+      BlocProvider<VpnBloc>.value(value: vpn),
+      BlocProvider<ProfileCubit>.value(value: profile),
+      BlocProvider<SubscriptionItemCubit>.value(value: subscription),
+      BlocProvider<GroupCubit>.value(value: group),
+      BlocProvider<HomeProxiesCubit>.value(value: proxies),
+      BlocProvider<HomeConnectCubit>.value(value: connect),
+      BlocProvider<WindowsServiceCubit>.value(value: windowsService),
+    ],
+    child: MaterialApp(
+      theme: lightTheme,
+      locale: const Locale('zh'),
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: S.supportedLocales,
+      home: const DesktopShellScope(
+        child: HomePageMobile(nodesPane: SizedBox.expand(key: ValueKey('nodes-stub'))),
+      ),
+    ),
+  );
+}

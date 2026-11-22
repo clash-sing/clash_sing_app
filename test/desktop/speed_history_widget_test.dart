@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -74,6 +75,83 @@ void main() {
     }
     expect(find.textContaining('941.9', findRichText: true), findsOneWidget);
     expect(find.textContaining('236', findRichText: true), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('鼠标移到曲线上：上面的两个读数换成那一秒的，旁边写「几秒前」；移开以后回到现在', (tester) async {
+    final vpn = _FakeVpnBloc();
+    addTearDown(vpn.close);
+    LiveTraffic.fresh.value = false;
+    LiveTraffic.scrub.value = null;
+    addTearDown(() {
+      LiveTraffic.fresh.value = false;
+      LiveTraffic.scrub.value = null;
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    var state = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 0, up: 0));
+    vpn.push(state);
+    await tester.pumpWidget(
+      BlocProvider<VpnBloc>.value(
+        value: vpn,
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 600,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SpeedHistory(hero: true),
+                    SizedBox(
+                      height: 48,
+                      child: SpeedHistory.wave(key: ValueKey('wave'), fill: Color(0xFFFFFFFF), line: Color(0xFF2F5BE0)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // 三秒：1 MB、3 MB、5 MB
+    for (final mb in [1, 3, 5]) {
+      final next = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: mb * 1048576, up: 2048));
+      LiveTraffic.track(state, next);
+      vpn.push(next);
+      state = next;
+      await tester.pump();
+    }
+    expect(find.textContaining('5.0', findRichText: true), findsOneWidget);
+    // 曲线上每一秒占的宽度；最新的一秒在最右（离右边 18）
+    final wave = tester.getRect(find.byKey(const ValueKey('wave')));
+    final step = (wave.width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(Offset(wave.right - SpeedHistory.waveTail - 2 * step, wave.center.dy));
+    await tester.pump();
+    expect(LiveTraffic.scrub.value, 2);
+    expect(find.textContaining('1.0', findRichText: true), findsOneWidget);
+    expect(find.textContaining('5.0', findRichText: true), findsNothing);
+    expect(find.textContaining('2 秒前'), findsOneWidget);
+    await mouse.moveTo(const Offset(700, 400));
+    await tester.pump();
+    expect(LiveTraffic.scrub.value, isNull);
+    expect(find.textContaining('5.0', findRichText: true), findsOneWidget);
+    // 鼠标还停在曲线上的时候曲线被撤掉（窗口缩窄换了框架）：不留着旧的「几秒前」
+    await mouse.moveTo(Offset(wave.right - SpeedHistory.waveTail - 2 * step, wave.center.dy));
+    await tester.pump();
+    expect(LiveTraffic.scrub.value, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(LiveTraffic.scrub.value, isNull);
     debugDefaultTargetPlatformOverride = null;
   });
 }
