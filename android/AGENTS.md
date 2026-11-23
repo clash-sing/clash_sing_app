@@ -10,7 +10,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 |---|---|---|
 | Gradle wrapper | 9.6.1 | `gradle/wrapper/gradle-wrapper.properties` |
 | AGP | 9.3.1 | `settings.gradle.kts` |
-| Kotlin | 2.4.10 | `settings.gradle.kts` |
+| Kotlin | 2.4.20 | `settings.gradle.kts` |
 | compileSdk / targetSdk | 37 | `app/build.gradle.kts` |
 | minSdk | 26 | `app/build.gradle.kts` |
 | Java / JVM target | 17 | `app/build.gradle.kts` |
