@@ -80,6 +80,17 @@ class SZh extends S {
       '通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。';
 
   @override
+  String get deniedLocalNetworkPermissionTip =>
+      '未授予本地网络权限：开启 VPN 时，访问路由器、NAS 等局域网设备会超时。可在系统设置中允许。';
+
+  @override
+  String get permanentlyDeniedLocalNetworkPermissionTip =>
+      '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「ClashSing」>「权限」中允许。';
+
+  @override
+  String get goToSettings => '去设置';
+
+  @override
   String get ok => '确定';
 
   @override
@@ -1353,6 +1364,17 @@ class SZhHant extends SZh {
   @override
   String get permanentlyDeniedNotificationPermissionTip =>
       '通知權限已被永久拒絕。您需要前往手機的：\n「設定」>「應用程式」>「ClashSing」>「權限」中手動啟用通知，以便代理服務正常運作。';
+
+  @override
+  String get deniedLocalNetworkPermissionTip =>
+      '未授予本機網路權限：開啟 VPN 時，存取路由器、NAS 等區域網路裝置會逾時。可在系統設定中允許。';
+
+  @override
+  String get permanentlyDeniedLocalNetworkPermissionTip =>
+      '本機網路權限已被永久拒絕。開啟 VPN 時，存取路由器、NAS 等區域網路裝置會逾時；可在「設定」>「應用程式」>「ClashSing」>「權限」中允許。';
+
+  @override
+  String get goToSettings => '前往設定';
 
   @override
   String get ok => '確定';

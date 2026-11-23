@@ -67,6 +67,8 @@ dev_dependencies:
   freezed: ^4.0.0
   json_serializable: ^6.14.0
   drift_dev: ^2.35.2
+  # 单测直接实现权限平台接口（假平台）验证本地网络权限的申请流程
+  permission_handler_platform_interface: ^4.4.1
 
 flutter:
   generate: true

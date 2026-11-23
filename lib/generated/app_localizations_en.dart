@@ -82,6 +82,17 @@ class SEn extends S {
       'Notification permission has been permanently denied. You need to go to your phone\'s:\n\'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
 
   @override
+  String get deniedLocalNetworkPermissionTip =>
+      'Local network permission was not granted. While the VPN is connected, local network devices such as your router or NAS may time out. You can allow it in system settings.';
+
+  @override
+  String get permanentlyDeniedLocalNetworkPermissionTip =>
+      'Local network permission has been permanently denied. While the VPN is connected, local network devices such as your router or NAS may time out. You can allow it in \'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\'.';
+
+  @override
+  String get goToSettings => 'Open settings';
+
+  @override
   String get ok => 'OK';
 
   @override

@@ -51,6 +51,7 @@ Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.k
 
 - VPN Service 相关权限/服务声明**不在本 manifest**，由 `flutter_sing_box` 插件的 manifest 在构建时合并进来——找 VPN 入口要去插件工程，别在这里加。
 - `QUERY_ALL_PACKAGES` + `<queries>` launcher 过滤：为分应用代理枚举已安装应用（`installed_apps` 插件与 MainActivity 自有 channel 都依赖它，见「原生代码」）。
+- `ACCESS_LOCAL_NETWORK`（Android 17 本地网络保护）：目标版本 37 的应用缺少该权限时，自己的套接字不能访问本机网卡所在网段，走 `direct` 的局域网地址（路由器后台、NAS 等）与局域网节点都会 TCP 握手超时且无报错。清单声明只是前提，运行时还必须申请：申请入口在 `lib/src/utils/local_network_permission.dart`，连接前与通知权限一起触发（手机与 TV 两条连接入口都接）；用户拒绝只影响局域网访问，不影响其余联网。
 
 ## 不要动的东西
 

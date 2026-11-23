@@ -1,0 +1,175 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+
+/// 本地网络权限的判定与申请流程。
+///
+/// 真实的系统权限对话框无法在 host 上弹出：申请流程用假平台接口验证，
+/// 「什么时候该申请」用纯函数验证。
+void main() {
+  test('仅 Android 17（API 37）及以上需要申请', () {
+    expect(
+      shouldRequestLocalNetworkPermission(isAndroid: true, sdkInt: 37),
+      isTrue,
+    );
+    expect(
+      shouldRequestLocalNetworkPermission(isAndroid: true, sdkInt: 38),
+      isTrue,
+    );
+    // Android 16 及以下没有本地网络保护，不申请
+    expect(
+      shouldRequestLocalNetworkPermission(isAndroid: true, sdkInt: 36),
+      isFalse,
+    );
+    // 非 Android 平台不申请
+    expect(
+      shouldRequestLocalNetworkPermission(isAndroid: false, sdkInt: 37),
+      isFalse,
+    );
+    // 取不到系统版本时按不需要处理，避免申请系统不认识的权限
+    expect(
+      shouldRequestLocalNetworkPermission(isAndroid: true, sdkInt: null),
+      isFalse,
+    );
+  });
+
+  group('requestLocalNetworkPermission', () {
+    late PermissionHandlerPlatform original;
+
+    setUp(() {
+      original = PermissionHandlerPlatform.instance;
+    });
+
+    tearDown(() {
+      PermissionHandlerPlatform.instance = original;
+    });
+
+    Future<BuildContext> pumpContext(WidgetTester tester) async {
+      late BuildContext captured;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: Builder(
+            builder: (context) {
+              captured = context;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      return captured;
+    }
+
+    testWidgets('已授予：不再申请，直接返回 true', (tester) async {
+      final fake = _FakePermissionHandler(status: PermissionStatus.granted);
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context), isTrue);
+      expect(fake.requestCount, 0, reason: '已授予时不该再弹框');
+      expect(find.text(S.of(context).deniedLocalNetworkPermissionTip), findsNothing);
+    });
+
+    testWidgets('申请后授予：返回 true，不提示', (tester) async {
+      final fake = _FakePermissionHandler(
+        status: PermissionStatus.denied,
+        requestResult: PermissionStatus.granted,
+      );
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context), isTrue);
+      expect(fake.requestCount, 1);
+      await tester.pump();
+      expect(find.text(S.of(context).deniedLocalNetworkPermissionTip), findsNothing);
+    });
+
+    testWidgets('申请后被拒：返回 false，提示局域网设备会超时', (tester) async {
+      final fake = _FakePermissionHandler(
+        status: PermissionStatus.denied,
+        requestResult: PermissionStatus.denied,
+      );
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context), isFalse);
+      expect(fake.requestCount, 1);
+      await tester.pumpAndSettle();
+      expect(find.text(S.of(context).deniedLocalNetworkPermissionTip), findsOneWidget);
+      expect(find.text(S.of(context).goToSettings), findsOneWidget);
+    });
+
+    testWidgets('已被永久拒绝：不再申请，提示去设置', (tester) async {
+      final fake = _FakePermissionHandler(
+        status: PermissionStatus.permanentlyDenied,
+      );
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context), isFalse);
+      expect(fake.requestCount, 0, reason: '永久拒绝后系统不会再弹框');
+      await tester.pumpAndSettle();
+      expect(
+        find.text(S.of(context).permanentlyDeniedLocalNetworkPermissionTip),
+        findsOneWidget,
+      );
+      expect(find.text(S.of(context).goToSettings), findsOneWidget);
+    });
+
+    testWidgets('申请后永久拒绝：返回 false，提示去设置', (tester) async {
+      final fake = _FakePermissionHandler(
+        status: PermissionStatus.denied,
+        requestResult: PermissionStatus.permanentlyDenied,
+      );
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context), isFalse);
+      expect(fake.requestCount, 1);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(S.of(context).permanentlyDeniedLocalNetworkPermissionTip),
+        findsOneWidget,
+      );
+    });
+  });
+}
+
+/// 假权限平台：记录申请次数与跳转设置的次数。
+class _FakePermissionHandler extends PermissionHandlerPlatform {
+  _FakePermissionHandler({required this.status, this.requestResult});
+
+  /// 首次查询的状态。
+  final PermissionStatus status;
+
+  /// 调用申请后返回的状态；不传时沿用 [status]。
+  final PermissionStatus? requestResult;
+
+  int requestCount = 0;
+  int openSettingsCount = 0;
+
+  @override
+  Future<PermissionStatus> checkPermissionStatus(Permission permission) async {
+    return status;
+  }
+
+  @override
+  Future<Map<Permission, PermissionStatus>> requestPermissions(
+    List<Permission> permissions,
+  ) async {
+    requestCount++;
+    return {
+      for (final permission in permissions)
+        permission: requestResult ?? status,
+    };
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    openSettingsCount++;
+    return true;
+  }
+}

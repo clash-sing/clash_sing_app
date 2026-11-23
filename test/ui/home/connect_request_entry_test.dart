@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,6 +188,37 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(starts(), hasLength(1));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('连接前置检查：先通知权限、再本地网络权限，拒绝也发启动请求', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final originalNotification = notificationPermissionChecker;
+    final originalLocalNetwork = localNetworkPermissionChecker;
+    final calls = <String>[];
+    notificationPermissionChecker = (context) async {
+      calls.add('notification');
+      return true;
+    };
+    localNetworkPermissionChecker = (context) async {
+      calls.add('localNetwork');
+      return false;
+    };
+    addTearDown(() {
+      notificationPermissionChecker = originalNotification;
+      localNetworkPermissionChecker = originalLocalNetwork;
+    });
+    try {
+      await tester.pumpWidget(host(['a'], first: true));
+      unawaited(requestConnect(contexts['a']!));
+      await tester.pump();
+      gate.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(calls, ['notification', 'localNetwork'], reason: '两个权限都申请完才发启动请求');
+      expect(starts(), hasLength(1), reason: '权限被拒是 best-effort，不阻断启动');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

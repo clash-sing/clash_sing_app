@@ -236,6 +236,24 @@ abstract class S {
   /// **'通知权限已被永久拒绝。您需要前往手机的：\n「设置」>「应用」>「ClashSing」>「权限」中手动开启通知，以便代理服务正常运行。'**
   String get permanentlyDeniedNotificationPermissionTip;
 
+  /// No description provided for @deniedLocalNetworkPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授予本地网络权限：开启 VPN 时，访问路由器、NAS 等局域网设备会超时。可在系统设置中允许。'**
+  String get deniedLocalNetworkPermissionTip;
+
+  /// No description provided for @permanentlyDeniedLocalNetworkPermissionTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「ClashSing」>「权限」中允许。'**
+  String get permanentlyDeniedLocalNetworkPermissionTip;
+
+  /// No description provided for @goToSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'去设置'**
+  String get goToSettings;
+
   /// No description provided for @ok.
   ///
   /// In zh, this message translates to:

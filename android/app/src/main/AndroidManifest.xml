@@ -3,6 +3,9 @@
     package="com.cs.clash_sing_app">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17 本地网络保护：不声明时开着 VPN 访问不了局域网设备（direct 出站握手超时），
+         声明后还需在运行时申请（lib/src/utils/local_network_permission.dart） -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Android TV 支持：不强制要求 leanback（required=false 不影响手机侧载安装） -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
