@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
 import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -146,6 +147,13 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   BuildContext? entry() => isDesktopPlatform ? _requestContext : context;
   bool gone() => !(entry()?.mounted ?? false);
   await notificationPermissionChecker(context);
+  if (gone() || _abandoned) return false;
+  // 前置检查期间可能换了发起入口：本地网络权限用当前入口的 context 申请
+  final BuildContext? entryContext = entry();
+  if (entryContext == null || !entryContext.mounted) return false;
+  // Android 17 起本地网络权限也在连接前申请：不申请时 direct 出站拨局域网地址
+  // 会被系统拦下（握手超时）。返回值不接，拒绝也照常连接
+  await localNetworkPermissionChecker(entryContext);
   if (gone() || _abandoned) return false;
   // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
   // 成败都放行继续连接（详见 helper_update_gate.dart）

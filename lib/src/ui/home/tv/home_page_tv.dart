@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -104,6 +105,9 @@ class _PowerButtonState extends State<_PowerButton> {
       case ProxyStopped():
         // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
         await notificationPermissionChecker(context);
+        if (!mounted) return;
+        // 与手机端一致：Android 17 起本地网络权限也在连接前申请（best-effort）
+        await localNetworkPermissionChecker(context);
         if (!mounted) return;
         // 与手机端一致：连接前检查订阅是否过期，超时/失败都放行
         await ensureSubscriptionFresh();

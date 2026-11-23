@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -34,6 +35,7 @@ void main() {
     required ProxyState proxyState,
     int profileId = 1,
     Future<bool> Function(BuildContext)? permissionChecker,
+    Future<bool> Function(BuildContext)? localNetworkChecker,
     FlutterSingBox? singBox,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -60,6 +62,13 @@ void main() {
       notificationPermissionChecker = permissionChecker;
     }
     addTearDown(() => notificationPermissionChecker = originalChecker);
+    final originalLocalNetworkChecker = localNetworkPermissionChecker;
+    if (localNetworkChecker != null) {
+      localNetworkPermissionChecker = localNetworkChecker;
+    }
+    addTearDown(
+      () => localNetworkPermissionChecker = originalLocalNetworkChecker,
+    );
 
 
     await tester.pumpWidget(
@@ -134,6 +143,29 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+  });
+
+  testWidgets('先请求通知权限、再请求本地网络权限，拒绝也启动内核', (tester) async {
+    // 本地网络权限与通知权限同为 best-effort：先通知、后本地网络，两者都不阻断启动
+    final calls = <String>[];
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStopped(),
+      permissionChecker: (context) async {
+        calls.add('notification');
+        return true;
+      },
+      localNetworkChecker: (context) async {
+        calls.add('localNetwork');
+        return false;
+      },
+      singBox: _RecordingSingBox(calls),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('tv-power-button')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(calls, ['notification', 'localNetwork', 'startVpn']);
   });
 }
 
