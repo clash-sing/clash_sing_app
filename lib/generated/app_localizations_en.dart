@@ -83,11 +83,11 @@ class SEn extends S {
 
   @override
   String get deniedLocalNetworkPermissionTip =>
-      'Local network permission was not granted. While the VPN is connected, local network devices such as your router or NAS may time out. You can allow it in system settings.';
+      'No local network permission: while the VPN is on, devices on your local network (router, NAS) can\'t be reached.';
 
   @override
   String get permanentlyDeniedLocalNetworkPermissionTip =>
-      'Local network permission has been permanently denied. While the VPN is connected, local network devices such as your router or NAS may time out. You can allow it in \'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\'.';
+      'Local network permission is off: while the VPN is on, devices on your local network (router, NAS) can\'t be reached. Allow it under Permissions > Nearby devices.';
 
   @override
   String get goToSettings => 'Open settings';

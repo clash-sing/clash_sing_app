@@ -81,11 +81,11 @@ class SZh extends S {
 
   @override
   String get deniedLocalNetworkPermissionTip =>
-      '未授予本地网络权限：开启 VPN 时，访问路由器、NAS 等局域网设备会超时。可在系统设置中允许。';
+      '没有本地网络权限：开着 VPN 时，连不上路由器、NAS 等局域网设备。';
 
   @override
   String get permanentlyDeniedLocalNetworkPermissionTip =>
-      '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「ClashSing」>「权限」中允许。';
+      '本地网络权限已关闭：开着 VPN 时，连不上路由器、NAS 等局域网设备。在「权限」>「附近的设备」中允许。';
 
   @override
   String get goToSettings => '去设置';
@@ -1367,11 +1367,11 @@ class SZhHant extends SZh {
 
   @override
   String get deniedLocalNetworkPermissionTip =>
-      '未授予本機網路權限：開啟 VPN 時，存取路由器、NAS 等區域網路裝置會逾時。可在系統設定中允許。';
+      '沒有本機網路權限：開著 VPN 時，連不上路由器、NAS 等區域網路裝置。';
 
   @override
   String get permanentlyDeniedLocalNetworkPermissionTip =>
-      '本機網路權限已被永久拒絕。開啟 VPN 時，存取路由器、NAS 等區域網路裝置會逾時；可在「設定」>「應用程式」>「ClashSing」>「權限」中允許。';
+      '本機網路權限已關閉：開著 VPN 時，連不上路由器、NAS 等區域網路裝置。在「權限」>「鄰近裝置」中允許。';
 
   @override
   String get goToSettings => '前往設定';
