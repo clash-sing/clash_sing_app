@@ -148,6 +148,85 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('多行的胶囊不被外层裁掉：文字和按钮的四个角都在每一层裁剪范围之内', (tester) async {
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    const long = '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「示例应用」>「权限」中允许。';
+    SnackBarUtil.showError(long, action: SnackBarAction(label: '去设置', onPressed: () {}));
+    await tester.pumpAndSettle();
+
+    // 胶囊外面那一层（SnackBar 自己的 Material 等）如果按某个形状裁剪，裁剪范围必须盖住胶囊里看得见的东西
+    bool visible(Offset global) {
+      RenderObject? node = tester.renderObject(toast);
+      while (node != null && node is! RenderView) {
+        if (node is RenderBox) {
+          final local = node.globalToLocal(global);
+          Path? clip;
+          if (node is RenderPhysicalShape && node.clipBehavior != Clip.none) {
+            clip = node.clipper?.getClip(node.size);
+          } else if (node is RenderClipPath && node.clipBehavior != Clip.none) {
+            clip = node.clipper?.getClip(node.size) ?? (Path()..addRect(Offset.zero & node.size));
+          } else if (node is RenderClipRRect && node.clipBehavior != Clip.none) {
+            clip = Path()..addRRect(node.clipper?.getClip(node.size) ?? node.borderRadius.resolve(node.textDirection).toRRect(Offset.zero & node.size));
+          } else if (node is RenderClipRect && node.clipBehavior != Clip.none) {
+            clip = Path()..addRect(node.clipper?.getClip(node.size) ?? Offset.zero & node.size);
+          }
+          if (clip != null && !clip.contains(local)) return false;
+        }
+        node = node.parent;
+      }
+      return true;
+    }
+
+    final text = tester.getRect(find.text(long));
+    final button = tester.getRect(find.widgetWithText(TextButton, '去设置'));
+    // 第一行文字一般排满，右上角最容易被圆角切到；按钮在右下角
+    for (final r in [text, button]) {
+      final inner = r.deflate(0.5);
+      for (final p in [inner.topLeft, inner.topRight, inner.bottomLeft, inner.bottomRight]) {
+        expect(visible(p), isTrue, reason: '$p（${r == text ? '文字' : '按钮'}）被裁掉了');
+      }
+    }
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('出错的多行提示：叹号对着第一行文字，不落到整块的中间', (tester) async {
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    const long = '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「示例应用」>「权限」中允许。';
+    final mark = find.byKey(const ValueKey('toast-error-mark'));
+    // 带按钮（按钮换到下一行）和不带按钮两种
+    for (final action in [SnackBarAction(label: '去设置', onPressed: () {}), null]) {
+      SnackBarUtil.showError(long, action: action);
+      await tester.pumpAndSettle();
+      final text = tester.getRect(find.text(long));
+      final firstLine = tester.renderObject<RenderParagraph>(find.text(long)).preferredLineHeight;
+      expect(text.height, greaterThan(firstLine * 2), reason: '这句要排成多行才测得到');
+      final dy = tester.getRect(mark).center.dy;
+      expect(dy, greaterThanOrEqualTo(text.top), reason: action == null ? '不带按钮' : '带按钮');
+      expect(dy, lessThanOrEqualTo(text.top + firstLine), reason: action == null ? '不带按钮' : '带按钮');
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('出错的单行提示带按钮：胶囊仍是 48 高，叹号、文字、按钮在同一条中线上', (tester) async {
+    await pumpApp(tester);
+    SnackBarUtil.showError('连接失败', action: SnackBarAction(label: '重试', onPressed: () {}));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(toast).height, moreOrLessEquals(48, epsilon: 0.5));
+    final text = tester.getRect(find.text('连接失败')).center.dy;
+    expect((tester.getRect(find.byKey(const ValueKey('toast-error-mark'))).center.dy - text).abs(), lessThan(2));
+    expect((tester.getRect(find.widgetWithText(TextButton, '重试')).center.dy - text).abs(), lessThan(1));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('带按钮、一行放得下：胶囊高 48，按钮在文案右边同一行', (tester) async {
     await pumpApp(tester);
     SnackBarUtil.show('已保存，重新连接后生效', action: SnackBarAction(label: '重新连接', onPressed: () {}));

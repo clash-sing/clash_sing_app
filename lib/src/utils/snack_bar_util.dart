@@ -86,6 +86,9 @@ class SnackBarUtil {
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
+        // 外层不裁剪：胶囊的形状由里面自己画。主题里的形状是两端全圆的，按外层的高算圆角，
+        // 多行时会把文字两端和右下角的按钮切掉
+        clipBehavior: Clip.none,
         // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
         // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
         margin: Theme.of(messenger.context).snackBarTheme.behavior == SnackBarBehavior.floating &&
@@ -196,6 +199,9 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 padding: EdgeInsets.fromLTRB(widget.error ? 12 : 18, action == null ? 11 : 0, action == null ? 18 : 4, action == null ? 11 : 0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  // 按基线排：叹号对着第一行文字。居中排的话，多行时叹号会落到整块的中间
+                  crossAxisAlignment: widget.error ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
                     if (widget.error) ...[
                       // 出错的：前面一个叹号。不用红色的底（红色只留给延迟和连接失败的电源键）
