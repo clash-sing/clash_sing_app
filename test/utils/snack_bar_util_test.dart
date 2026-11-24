@@ -215,6 +215,89 @@ void main() {
     }
   });
 
+  testWidgets('多行带按钮的胶囊：按钮右下角和胶囊右上角的文字区都点得到', (tester) async {
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    const long = '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时；可在「设置」>「应用」>「示例应用」>「权限」中允许。';
+    var pressed = 0;
+    SnackBarUtil.showError(long, action: SnackBarAction(label: '去设置', onPressed: () => pressed++));
+    await tester.pumpAndSettle();
+    // 按钮换到下一行靠右，贴近外层的右下角：整个按钮矩形都要响应按钮
+    final button = tester.getRect(find.widgetWithText(TextButton, '去设置'));
+    expect(button.height, greaterThanOrEqualTo(48));
+    await tester.tapAt(button.bottomRight - const Offset(3, 3));
+    await tester.pumpAndSettle();
+    expect(pressed, 1);
+    expect(toast, findsNothing);
+
+    // 胶囊右上角的文字区：点一下收起
+    SnackBarUtil.showError(long, action: SnackBarAction(label: '去设置', onPressed: () => pressed++));
+    await tester.pumpAndSettle();
+    final text = tester.getRect(find.text(long));
+    await tester.tapAt(text.topRight + const Offset(-3, 3));
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing, reason: '点胶囊右上角的文字区，提示应当收起');
+    expect(pressed, 1);
+  });
+
+  testWidgets('出错的单行提示不带按钮：胶囊 40 高，叹号和文字在同一条中线上', (tester) async {
+    await pumpApp(tester);
+    SnackBarUtil.showError('连接失败');
+    await tester.pumpAndSettle();
+    expect(tester.getSize(toast).height, moreOrLessEquals(40, epsilon: 0.5));
+    final text = tester.getRect(find.text('连接失败')).center.dy;
+    expect((tester.getRect(find.byKey(const ValueKey('toast-error-mark'))).center.dy - text).abs(), lessThan(1));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+  });
+
+  group('2 倍字号、出错、不带按钮', () {
+    Future<void> pumpLarge(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(theme: lightTheme, scaffoldMessengerKey: scaffoldMessengerKey, home: const Scaffold(body: SizedBox.expand())),
+      );
+    }
+
+    testWidgets('单行的出错提示和同字号不出错的单行提示一样高', (tester) async {
+      await pumpLarge(tester);
+      SnackBarUtil.show('已保存');
+      await tester.pumpAndSettle();
+      final plain = tester.getSize(toast).height;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      SnackBarUtil.showError('已保存');
+      await tester.pumpAndSettle();
+      expect(tester.getSize(toast).height, moreOrLessEquals(plain, epsilon: 0.5));
+      final text = tester.getRect(find.text('已保存')).center.dy;
+      expect((tester.getRect(find.byKey(const ValueKey('toast-error-mark'))).center.dy - text).abs(), lessThan(1));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('多行的出错提示：叹号中心落在第一行文字的上下界内', (tester) async {
+      await pumpLarge(tester);
+      const long = '本地网络权限已被永久拒绝。开启 VPN 时，访问路由器、NAS 等局域网设备会超时。';
+      SnackBarUtil.showError(long);
+      await tester.pumpAndSettle();
+      final text = tester.getRect(find.text(long));
+      final firstLine = tester.renderObject<RenderParagraph>(find.text(long)).preferredLineHeight;
+      expect(text.height, greaterThan(firstLine * 2), reason: '这句要排成多行才测得到');
+      final dy = tester.getRect(find.byKey(const ValueKey('toast-error-mark'))).center.dy;
+      expect(dy, greaterThanOrEqualTo(text.top));
+      expect(dy, lessThanOrEqualTo(text.top + firstLine));
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+    });
+  });
+
   testWidgets('出错的单行提示带按钮：胶囊仍是 48 高，叹号、文字、按钮在同一条中线上', (tester) async {
     await pumpApp(tester);
     SnackBarUtil.showError('连接失败', action: SnackBarAction(label: '重试', onPressed: () {}));
