@@ -86,6 +86,11 @@ class SnackBarUtil {
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
+        // 外层是矩形：胶囊的形状由里面自己画。主题里的形状是两端全圆的，按外层的高算圆角，
+        // 多行时会把文字两端和右下角的按钮切掉；而且外层的 Material 按这个形状判断点击
+        // （和裁不裁剪无关），圆角外面的文字和按钮看得见却点不到。矩形的命中范围是整个外层。
+        // 裁剪保持默认：框架靠外层的裁剪做出入场时从下往上展开的动画，不裁剪就只剩淡入
+        shape: const RoundedRectangleBorder(),
         // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
         // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
         margin: Theme.of(messenger.context).snackBarTheme.behavior == SnackBarBehavior.floating &&
@@ -170,6 +175,10 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     final text = TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: tone.page);
     // 最多 8 行：带操作步骤的长句（去哪里打开通知权限）在窄屏、大字号下 4 行排不完
     final message = Text(widget.message, maxLines: 8, overflow: TextOverflow.ellipsis, style: text);
+    // 不带按钮时，叹号放进第一行行高那么高的一格里居中（不矮于叹号本身）
+    final lineHeight = MediaQuery.textScalerOf(context).scale(text.fontSize!) * text.height!;
+    Widget firstLine(Widget mark) =>
+        action != null ? mark : SizedBox(height: lineHeight < 18 ? 18 : lineHeight, child: Center(child: mark));
     return Center(
       child: AnimatedBuilder(
         animation: _t,
@@ -196,20 +205,31 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 padding: EdgeInsets.fromLTRB(widget.error ? 12 : 18, action == null ? 11 : 0, action == null ? 18 : 4, action == null ? 11 : 0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  // 出错的：叹号对着第一行文字。居中排的话，多行时叹号会落到整块的中间。
+                  // 带按钮时按基线排；不带按钮时顶对齐，叹号在第一行的行高里居中（按基线排的话，
+                  // 叹号和文字的基线位置不同，单行时整行高出 18，叹号也偏下）
+                  crossAxisAlignment: !widget.error
+                      ? CrossAxisAlignment.center
+                      : action == null
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
                     if (widget.error) ...[
                       // 出错的：前面一个叹号。不用红色的底（红色只留给延迟和连接失败的电源键）
-                      Container(
-                        key: const ValueKey('toast-error-mark'),
-                        width: 18,
-                        height: 18,
-                        alignment: Alignment.center,
-                        decoration: ShapeDecoration(shape: const CircleBorder(), color: tone.page),
-                        // 装饰：读屏只读后面那句话
-                        child: ExcludeSemantics(
-                          child: Text(
-                            '!',
-                            style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w800, color: tone.ink),
+                      firstLine(
+                        Container(
+                          key: const ValueKey('toast-error-mark'),
+                          width: 18,
+                          height: 18,
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(shape: const CircleBorder(), color: tone.page),
+                          // 装饰：读屏只读后面那句话
+                          child: ExcludeSemantics(
+                            child: Text(
+                              '!',
+                              style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w800, color: tone.ink),
+                            ),
                           ),
                         ),
                       ),
