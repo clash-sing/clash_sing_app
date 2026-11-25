@@ -86,11 +86,11 @@ class SnackBarUtil {
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
-        // 外层是矩形、不裁剪：胶囊的形状由里面自己画。主题里的形状是两端全圆的，按外层的高算圆角，
+        // 外层是矩形：胶囊的形状由里面自己画。主题里的形状是两端全圆的，按外层的高算圆角，
         // 多行时会把文字两端和右下角的按钮切掉；而且外层的 Material 按这个形状判断点击
-        // （和裁不裁剪无关），圆角外面的文字和按钮看得见却点不到。矩形的命中范围是整个外层
+        // （和裁不裁剪无关），圆角外面的文字和按钮看得见却点不到。矩形的命中范围是整个外层。
+        // 裁剪保持默认：框架靠外层的裁剪做出入场时从下往上展开的动画，不裁剪就只剩淡入
         shape: const RoundedRectangleBorder(),
-        clipBehavior: Clip.none,
         // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
         // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
         margin: Theme.of(messenger.context).snackBarTheme.behavior == SnackBarBehavior.floating &&
