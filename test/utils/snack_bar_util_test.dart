@@ -19,6 +19,32 @@ void main() {
   );
   final toast = find.byKey(const ValueKey('toast'));
 
+  /// [global] 这一点从胶囊往上数，每一层的裁剪范围都盖住它。
+  ///
+  /// 胶囊外面那一层（SnackBar 自己的 Material 等）如果按某个形状裁剪，裁剪范围必须盖住
+  /// 胶囊里看得见的东西。不裁剪的层不算。
+  bool insideEveryClip(WidgetTester tester, Offset global) {
+    RenderObject? node = tester.renderObject(toast);
+    while (node != null && node is! RenderView) {
+      if (node is RenderBox) {
+        final local = node.globalToLocal(global);
+        Path? clip;
+        if (node is RenderPhysicalShape && node.clipBehavior != Clip.none) {
+          clip = node.clipper?.getClip(node.size);
+        } else if (node is RenderClipPath && node.clipBehavior != Clip.none) {
+          clip = node.clipper?.getClip(node.size) ?? (Path()..addRect(Offset.zero & node.size));
+        } else if (node is RenderClipRRect && node.clipBehavior != Clip.none) {
+          clip = Path()..addRRect(node.clipper?.getClip(node.size) ?? node.borderRadius.resolve(node.textDirection).toRRect(Offset.zero & node.size));
+        } else if (node is RenderClipRect && node.clipBehavior != Clip.none) {
+          clip = Path()..addRect(node.clipper?.getClip(node.size) ?? Offset.zero & node.size);
+        }
+        if (clip != null && !clip.contains(local)) return false;
+      }
+      node = node.parent;
+    }
+    return true;
+  }
+
   test('停留多久按字数算：一句短话约两秒，长的多留一会儿（最长七秒半，出错的八秒）；带按钮的至少四秒', () {
     final short = SnackBarUtil.readTime('这个分组自动选节点');
     expect(short, greaterThanOrEqualTo(const Duration(milliseconds: 1800)));
@@ -76,6 +102,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getRect(find.text('提示二')).top, a);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('入场动画还是原来的：出现的中途只露出下面一截，走完才完整', (tester) async {
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    SnackBarUtil.show('已保存');
+    await tester.pump();
+    // 框架的入场是 250 毫秒、从下往上展开：靠的是外层 SnackBar 的裁剪范围从底边往上长。
+    // 走到 150 毫秒时长到一半多一点，只露出胶囊的下面一截。
+    // 外层不裁剪的话（clipBehavior: Clip.none），这时整颗胶囊已经画出来，入场就只剩淡入
+    await tester.pump(const Duration(milliseconds: 150));
+    final showing = tester.getRect(toast);
+    expect(insideEveryClip(tester, showing.bottomLeft + const Offset(12, -6)), isTrue, reason: '下面一截已经露出来');
+    expect(insideEveryClip(tester, showing.topLeft + const Offset(12, 6)), isFalse, reason: '上半截还露不出来');
+
+    await tester.pump(const Duration(milliseconds: 400));
+    final settled = tester.getRect(toast);
+    expect(insideEveryClip(tester, settled.topLeft + const Offset(12, 6)), isTrue, reason: '入场走完，整个胶囊都露出来');
+    await tester.pumpAndSettle();
   });
 
   testWidgets('点一下就收起；到时间自己收起', (tester) async {
@@ -157,36 +204,13 @@ void main() {
     SnackBarUtil.showError(long, action: SnackBarAction(label: '去设置', onPressed: () {}));
     await tester.pumpAndSettle();
 
-    // 胶囊外面那一层（SnackBar 自己的 Material 等）如果按某个形状裁剪，裁剪范围必须盖住胶囊里看得见的东西
-    bool visible(Offset global) {
-      RenderObject? node = tester.renderObject(toast);
-      while (node != null && node is! RenderView) {
-        if (node is RenderBox) {
-          final local = node.globalToLocal(global);
-          Path? clip;
-          if (node is RenderPhysicalShape && node.clipBehavior != Clip.none) {
-            clip = node.clipper?.getClip(node.size);
-          } else if (node is RenderClipPath && node.clipBehavior != Clip.none) {
-            clip = node.clipper?.getClip(node.size) ?? (Path()..addRect(Offset.zero & node.size));
-          } else if (node is RenderClipRRect && node.clipBehavior != Clip.none) {
-            clip = Path()..addRRect(node.clipper?.getClip(node.size) ?? node.borderRadius.resolve(node.textDirection).toRRect(Offset.zero & node.size));
-          } else if (node is RenderClipRect && node.clipBehavior != Clip.none) {
-            clip = Path()..addRect(node.clipper?.getClip(node.size) ?? Offset.zero & node.size);
-          }
-          if (clip != null && !clip.contains(local)) return false;
-        }
-        node = node.parent;
-      }
-      return true;
-    }
-
     final text = tester.getRect(find.text(long));
     final button = tester.getRect(find.widgetWithText(TextButton, '去设置'));
     // 第一行文字一般排满，右上角最容易被圆角切到；按钮在右下角
     for (final r in [text, button]) {
       final inner = r.deflate(0.5);
       for (final p in [inner.topLeft, inner.topRight, inner.bottomLeft, inner.bottomRight]) {
-        expect(visible(p), isTrue, reason: '$p（${r == text ? '文字' : '按钮'}）被裁掉了');
+        expect(insideEveryClip(tester, p), isTrue, reason: '$p（${r == text ? '文字' : '按钮'}）被裁掉了');
       }
     }
     await tester.pump(const Duration(seconds: 9));
