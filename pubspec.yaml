@@ -38,7 +38,10 @@ dependencies:
   screen_retriever: ^0.2.0
   win32: ^6.3.0
   ffi: ^2.1.0
-  tray_manager: ^0.8.0
+  # 0.9.x 配套 Flutter 3.50 / Dart 3.14：传递依赖 nativeapi 0.6.2 把实验性
+  # runNativeApp（Dart 3.13 已移除的 Isolate.create）移出普通导入路径，
+  # 否则 Android 编译期即报 "Member not found: 'Isolate.create'"
+  tray_manager: ^0.9.1
   path_provider: ^2.1.6
   material_ui: ^1.7.0
   cupertino_ui: ^1.1.3
@@ -64,6 +67,8 @@ dev_dependencies:
   freezed: ^4.0.0
   json_serializable: ^6.14.0
   drift_dev: ^2.35.2
+  # 单测直接实现权限平台接口（假平台）验证本地网络权限的申请流程
+  permission_handler_platform_interface: ^4.4.1
 
 flutter:
   generate: true
