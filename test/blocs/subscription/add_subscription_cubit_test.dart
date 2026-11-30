@@ -1,7 +1,75 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_path_provider.dart';
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 最小可直解的 sing-box JSON（与插件 fetchAndParse 测试同款）。
+/// direct 与带成员的 selector 不计入节点数，block 计入 → outboundsCount 为 1。
+const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],"route":{}}';
+
+/// 2 出站旧配置（合法顶层结构，selector+direct 均不计节点 → outboundsCount 0）。
+const kOldConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"old","outbounds":["direct"]},'
+    '{"type":"direct","tag":"direct"}],"route":{}}';
+
 void main() {
+  late AppDatabase db;
+  late Directory tmpDir;
+  late ProfileRepository repo;
+
+  setUp(() async {
+    // saveSubscription 首订阅自动选中会触发 select→merge，mock 全链路依赖
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    tmpDir = await Directory.systemTemp.createTemp('add_subscription_test');
+    mockPathProviderChannel(tmpDir.path);
+
+    db = AppDatabase(NativeDatabase.memory());
+    repo = ProfileRepository(
+      db: db,
+      pathOf: testProfilePathOf(tmpDir.path),
+    );
+    await repo.ready;
+    sl.registerSingleton<ProfileRepository>(repo);
+    // merge 全链路读附加规则仓库(select→merge),与生产装配保持一致
+    final ruleRepo = AppendRuleRepository(db: db);
+    await ruleRepo.ready;
+    sl.registerSingleton<AppendRuleRepository>(ruleRepo);
+    sl.registerLazySingleton<VpnBloc>(() => VpnBloc(singBox: NoopFlutterSingBox()));
+    sl.registerLazySingleton<SubsCubit>(() => SubsCubit());
+    sl.registerLazySingleton<SubscriptionItemCubit>(() => SubscriptionItemCubit());
+    // ProfileCubit 由需要它的用例各自「先构造后注册」：
+    // 保存/编辑用例须控制其构造时机（是否已读到选中行）
+  });
+
+  tearDown(() async {
+    sl.reset();
+    await db.close();
+    try {
+      await tmpDir.delete(recursive: true);
+    } catch (_) {}
+  });
+
   test('更新表单字段', () {
     final cubit = AddSubscriptionCubit();
     addTearDown(cubit.close);
@@ -13,6 +81,50 @@ void main() {
     expect(cubit.state.name, '订阅A');
     expect(cubit.state.link, 'https://example.com/sub');
     expect(cubit.state.interval, 1440);
+  });
+
+  test('更新个性化字段：UA/测速URL 空白归一为 null，allowInsecure 可置三态', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateUserAgent('  CustomUA/1.0  ')
+      ..updateTestUrl('https://test.example/latency')
+      ..updateAllowInsecure(true);
+
+    expect(cubit.state.userAgent, 'CustomUA/1.0');
+    expect(cubit.state.testUrl, 'https://test.example/latency');
+    expect(cubit.state.allowInsecure, isTrue);
+
+    // 空白输入归一为 null（= 回退全局）；三态开关可显式回到 null
+    cubit
+      ..updateUserAgent('   ')
+      ..updateTestUrl('')
+      ..updateAllowInsecure(null);
+    expect(cubit.state.userAgent, isNull);
+    expect(cubit.state.testUrl, isNull);
+    expect(cubit.state.allowInsecure, isNull);
+  });
+
+  test('initPersonalization 以现有行初始化三字段（编辑模式回显）', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit.initPersonalization(
+      ProfileEntry(
+        id: 1,
+        userOrder: 0,
+        name: 'A',
+        url: 'https://example.com/sub',
+        userAgent: 'ProfileUA',
+        testUrl: 'https://p.example/latency',
+        allowInsecure: false,
+      ),
+    );
+
+    expect(cubit.state.userAgent, 'ProfileUA');
+    expect(cubit.state.testUrl, 'https://p.example/latency');
+    expect(cubit.state.allowInsecure, isFalse);
   });
 
   test('validateLink 空值返回空提示', () {
@@ -31,4 +143,325 @@ void main() {
     expect(cubit.validateInterval('15', 'invalid'), isNull);
     expect(cubit.validateInterval('', 'invalid'), isNull);
   });
+
+  test('saveSubscription 本地文件订阅：落行落盘并自动选中', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    // 先构造 ProfileCubit（此刻无订阅 → profileId 0），
+    // 保存后才能命中 saveSubscription 的 profileId<=0 → select 分支
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('订阅A')
+      ..updateLink(subFile.uri.toString())
+      ..updateInterval(1440);
+    final result = await cubit.saveSubscription();
+
+    expect(result.isSuccess, isTrue);
+    final profiles = repo.getProfiles();
+    expect(profiles, hasLength(1));
+    final row = profiles.single;
+    expect(row.name, '订阅A');
+    expect(row.url, subFile.uri.toString());
+    expect(row.outboundsCount, 1);
+    expect(row.lastUpdated, isNotNull);
+    expect(row.autoUpdateInterval, 1440);
+    // 本地文件订阅无 profile-web-page-url 响应头,fetch 回退 host 为空串
+    // → 组装行时归一为 null(NULL = 无主页)
+    expect(row.webPageUrl, isNull);
+    // 配置文件已按仓库路径落盘
+    expect(
+      await File(testProfilePath(tmpDir.path, row.id)).readAsString(),
+      contains('"tag":"proxy"'),
+    );
+    // 首个订阅保存后自动选中（经 select 落 app_state 并驱动 Cubit 状态）
+    expect(repo.selectedProfileId, row.id);
+    expect(profileCubit.state.profileId, row.id);
+  });
+
+  test('保存期间表单又被改了（遮罩挡不住已经有焦点的键盘输入）：落库的是点保存那一刻的值，和下载用的一致', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source2.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gate = Completer<void>();
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        await gate.future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('订阅A')
+      ..updateLink(subFile.uri.toString())
+      ..updateInterval(1440)
+      ..updateAllowInsecure(true);
+    final saving = cubit.saveSubscription();
+    // 下载还没回来，表单被改了：页面在链接变化时会把证书选择清回「跟随全局」
+    cubit
+      ..updateAllowInsecure(null)
+      ..updateInterval(null);
+    gate.complete();
+    expect((await saving).isSuccess, isTrue);
+
+    final row = repo.getProfiles().single;
+    expect(row.allowInsecure, isTrue);
+    expect(row.autoUpdateInterval, 1440);
+  });
+
+  test('updateProfile 编辑保存：更新 name/url/interval，不改配置文件', () async {
+    // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发
+    // 「选中订阅变更后 sync」分支去重抓旧 url
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30);
+    final result = await cubit.updateProfile(repo.getProfile(aId)!);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    expect(row.name, '新名');
+    expect(row.url, 'https://new.example.com/sub');
+    expect(row.autoUpdateInterval, 30);
+    // 不传 configJson 的编辑保存不重写配置文件
+    expect(
+      await File(testProfilePath(tmpDir.path, aId)).readAsString(),
+      kMinimalConfigJson,
+    );
+  });
+
+  test('编辑非当前订阅后，订阅卡的缓存跟着更新（回归）', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 订阅卡已经显示过：条目进了缓存
+    final itemCubit = sl<SubscriptionItemCubit>();
+    await itemCubit.ensureLoaded(aId);
+    expect(itemCubit.state.entryOf(aId)?.profile?.name, '旧名');
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://old.example.com/sub');
+    await cubit.updateProfile(repo.getProfile(aId)!);
+    // 订阅卡重建时会再调 ensureLoaded
+    await itemCubit.ensureLoaded(aId);
+
+    expect(itemCubit.state.entryOf(aId)?.profile?.name, '新名');
+  });
+
+  test('编辑非当前订阅只就地更新缓存行：同步状态与已解析配置都保留', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 换成抓取必失败的 cubit，让缓存条目处于「同步失败」态（保留 profile / singBox）
+    sl.unregister<SubscriptionItemCubit>();
+    final itemCubit = SubscriptionItemCubit(
+      fetcher: (_) async => throw Exception('network down'),
+    );
+    addTearDown(itemCubit.close);
+    sl.registerSingleton<SubscriptionItemCubit>(itemCubit);
+    await itemCubit.ensureLoaded(aId);
+    await itemCubit.sync(aId, silent: true);
+    expect(itemCubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
+    expect(itemCubit.state.entryOf(aId)?.singBox, isNotNull);
+
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://old.example.com/sub');
+    await cubit.updateProfile(repo.getProfile(aId)!);
+
+    final entry = itemCubit.state.entryOf(aId);
+    expect(entry?.profile?.name, '新名');
+    // 不能整条清缓存再重载：失败标记与已解析配置都必须原地保留
+    expect(entry?.syncStatus, SyncStatus.error);
+    expect(entry?.singBox, isNotNull);
+  });
+
+  test('updateProfile 保存个性化三字段：UA/测速URL/证书校验随表单落行', () async {
+    // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30)
+      ..updateUserAgent('MyUA/1.0')
+      ..updateTestUrl('https://test.example/latency')
+      ..updateAllowInsecure(true);
+    final result = await cubit.updateProfile(repo.getProfile(aId)!);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    expect(row.userAgent, 'MyUA/1.0');
+    expect(row.testUrl, 'https://test.example/latency');
+    expect(row.allowInsecure, isTrue);
+  });
+
+  test('updateProfile 清空个性化三字段：空输入写 NULL 回退全局', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    // 预置三字段已有定制值，编辑清空后应写 NULL
+    final aId = await repo.addProfile(
+      entry: ProfileEntry(
+        id: 0,
+        userOrder: 0,
+        name: '旧名',
+        url: 'https://old.example.com/sub',
+        userAgent: 'OldUA',
+        testUrl: 'https://old.example/latency',
+        allowInsecure: true,
+      ),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30)
+      ..updateUserAgent('   ')
+      ..updateTestUrl('')
+      ..updateAllowInsecure(null);
+    final result = await cubit.updateProfile(repo.getProfile(aId)!);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    expect(row.userAgent, isNull);
+    expect(row.testUrl, isNull);
+    expect(row.allowInsecure, isNull);
+  });
+
+  test('编辑已选中订阅触发 sync：以新 url 重抓且不回滚新 name/url（回归）', () async {
+    // 两个本地订阅源：旧 url → old.json（0 可计节点），编辑改为 new.json（1 可计节点）
+    final oldFile = File('${tmpDir.path}${Platform.pathSeparator}old.json');
+    await oldFile.writeAsString(kOldConfigJson);
+    final newFile = File('${tmpDir.path}${Platform.pathSeparator}new.json');
+    await newFile.writeAsString(kMinimalConfigJson);
+
+    // 先建行再构造 ProfileCubit → state.profileId == aId（选中），
+    // 编辑保存才会命中「选中订阅变更后 sync」分支
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: oldFile.uri.toString()),
+      configJson: kOldConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    // 预热条目缓存：模拟「编辑前订阅已被列表页加载」（旧 name/url 进缓存），
+    // 这是触发 sync 用缓存旧值回写的关键前置
+    await sl<SubscriptionItemCubit>().ensureLoaded(aId);
+    expect(sl<SubscriptionItemCubit>().state.entryOf(aId)?.profile?.name, '旧名');
+
+    cubit
+      ..updateName('新名')
+      ..updateLink(newFile.uri.toString())
+      ..updateInterval(30);
+    await cubit.updateProfile(repo.getProfile(aId)!);
+    // updateProfile 内 sync 为 fire-and-forget，轮询等待其落定：
+    // 完成信号 = 条目缓存已被 sync 刷新为编辑后的行（name 变为编辑值）
+    final itemCubit = sl<SubscriptionItemCubit>();
+    for (var i = 0; i < 100; i++) {
+      final e = itemCubit.state.entryOf(aId);
+      if (e?.syncStatus == SyncStatus.success && e?.profile?.name == '新名') {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    final row = repo.getProfile(aId)!;
+    // 新编辑值保留：随后的 sync 不得以缓存旧条目为基底整行回写回滚
+    expect(row.name, '新名');
+    expect(row.url, newFile.uri.toString());
+    // 以新 url 抓取：可计节点数来自 new.json（1），old.json 为 0
+    expect(row.outboundsCount, 1);
+  });
+
+  test('updateProfile 以仓库最新行为基底：页面旧快照不回滚后台更新的用量/时间戳', () async {
+    // 先构造 ProfileCubit（profileId 0 ≠ 待编辑行），避免编辑保存触发 sync 分支
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final aId = await repo.addProfile(
+      entry: _entryOf('旧名', url: 'https://old.example.com/sub'),
+      configJson: kMinimalConfigJson,
+    );
+    // 页面 initState 读到的旧快照（此时 lastUpdated/用量均未写入）
+    final staleRow = repo.getProfile(aId)!;
+    // 编辑期间后台自动更新完成了落库
+    final backgroundLastUpdated =
+        DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    await repo.updateProfile(
+      staleRow.copyWith(
+        lastUpdated: Value(backgroundLastUpdated),
+        uploadBytes: const Value(111),
+        downloadBytes: const Value(222),
+        totalBytes: const Value(333),
+      ),
+    );
+
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..updateName('新名')
+      ..updateLink('https://new.example.com/sub')
+      ..updateInterval(30);
+    final result = await cubit.updateProfile(staleRow);
+
+    expect(result.isSuccess, isTrue);
+    final row = repo.getProfile(aId)!;
+    // 表单编辑字段生效
+    expect(row.name, '新名');
+    expect(row.url, 'https://new.example.com/sub');
+    expect(row.autoUpdateInterval, 30);
+    // 后台更新的字段不被旧快照回滚
+    expect(row.lastUpdated, backgroundLastUpdated);
+    expect(row.uploadBytes, 111);
+    expect(row.downloadBytes, 222);
+    expect(row.totalBytes, 333);
+  });
 }
+
+ProfileEntry _entryOf(String name, {required String url}) =>
+    ProfileEntry(id: 0, userOrder: 0, name: name, url: url);

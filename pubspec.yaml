@@ -4,7 +4,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 homepage: https://github.com/clash-sing/clash-sing
 repository: https://github.com/clash-sing/clash-sing.git
 
-version: 2.1.0+82
+version: 2.2.0+83
 
 environment:
   sdk: ^3.13.0
@@ -35,18 +35,26 @@ dependencies:
   flutter_svg: ^2.2.4
   path: ^1.9.1
   window_manager: ^0.5.2
+  screen_retriever: ^0.2.0
   win32: ^6.3.0
   ffi: ^2.1.0
-  tray_manager: ^0.8.0
+  # 0.9.x 配套 Flutter 3.50 / Dart 3.14：传递依赖 nativeapi 0.6.2 把实验性
+  # runNativeApp（Dart 3.13 已移除的 Isolate.create）移出普通导入路径，
+  # 否则 Android 编译期即报 "Member not found: 'Isolate.create'"
+  tray_manager: ^0.9.1
   path_provider: ^2.1.6
   material_ui: ^1.7.0
   cupertino_ui: ^1.1.3
   logger: ^2.8.0
   qr: ^4.0.0
   # fl_chart: ^1.2.0
-  flutter_sing_box: ^3.1.0
-  
+  flutter_sing_box: ^4.0.0
+  # SQLite 持久化(drift):原生 sqlite3 库由传递依赖 sqlite3 3.x 经 native assets
+  # 编译打包(旧方案 sqlite3_flutter_libs 已发布 EOL 空包,无需再依赖)
+  drift: ^2.35.3
+
 # 本地联调临时态：切换到插件源码依赖
+# (SQLite 迁移联调期:插件 4.0.0 精简版尚未发布 pub.dev,保持启用直至 B14 还原)
 # dependency_overrides:
 #   flutter_sing_box:
 #     path: ../flutter_sing_box
@@ -58,6 +66,9 @@ dev_dependencies:
   build_runner: ^2.16.1
   freezed: ^4.0.0
   json_serializable: ^6.14.0
+  drift_dev: ^2.35.2
+  # 单测直接实现权限平台接口（假平台）验证本地网络权限的申请流程
+  permission_handler_platform_interface: ^4.4.1
 
 flutter:
   generate: true
@@ -72,3 +83,40 @@ flutter:
     - path: assets/fonts/
       platforms:
         - windows
+    # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包
+    - assets/fonts/RobotoFlex-OFL.txt
+    - assets/fonts/NotoSansSC-OFL.txt
+    - assets/fonts/MaterialSymbols-LICENSE.txt
+
+  # 手机端新界面的字体（均为裁剪后的子集，许可证在 assets/fonts/ 下）：
+  # RobotoFlex 只含拉丁字符和数字，中文走系统字体；CsSymbols 是 40 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
+  fonts:
+    - family: RobotoFlex
+      fonts:
+        - asset: assets/fonts/RobotoFlex-400.ttf
+          weight: 400
+        - asset: assets/fonts/RobotoFlex-500.ttf
+          weight: 500
+        - asset: assets/fonts/RobotoFlex-600.ttf
+          weight: 600
+        - asset: assets/fonts/RobotoFlex-700.ttf
+          weight: 700
+        - asset: assets/fonts/RobotoFlex-800.ttf
+          weight: 800
+    - family: RobotoFlexWide
+      fonts:
+        - asset: assets/fonts/RobotoFlexWide-800.ttf
+          weight: 800
+    # 大字位置上的几个中文词（长期、不限、已到期、今天）用的字形，只含这几个字。
+    # 字重是 750（Noto Sans SC 可变字体取的一档）：按「墨色浓度」和旁边的数字对齐，
+    # 汉字笔画多，取和数字同名的 800 会显得更重。下面的 weight 只是登记用的档位
+    - family: CsDisplayCjk
+      fonts:
+        - asset: assets/fonts/CsDisplayCjk.ttf
+          weight: 800
+    - family: CsSymbolsOutline
+      fonts:
+        - asset: assets/fonts/CsSymbols-Outline.ttf
+    - family: CsSymbolsFilled
+      fonts:
+        - asset: assets/fonts/CsSymbols-Filled.ttf

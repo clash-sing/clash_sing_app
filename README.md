@@ -13,11 +13,14 @@ A high-performance cross-platform proxy client developed with Flutter and powere
 - **High-Performance Kernel**: Powered by `sing-box` 1.14.4 for extreme performance and stability.
 - **In-House Core Plugin**: Utilizes the self-developed [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) plugin for efficient communication between Flutter and the sing-box kernel.
 - **Subscription Compatibility**: Supports direct import and conversion of sing-box, Clash, and V2Ray subscriptions.
+- **Subscription Auto-Update**: Subscriptions refresh automatically at their configured interval while the app is running; an expired selected subscription is refreshed before connecting (falling back to the cached config if the update fails).
+- **Per-Subscription Settings**: User-Agent, test URL, certificate verification, and extra routing rules can be overridden per subscription, falling back to the global defaults when empty.
 - **Android TV Support (Beta)**: Phones and Android TVs share a single APK; the app detects the device form factor at launch and switches to a TV interface with remote-control (D-pad) navigation and LAN web import (QR code or URL push) for subscriptions. The TV interface is currently in preview and under active development.
-- **Desktop Experience**: Windows build featuring system tray, auto-start, and system proxy management. Works on both amd64 and arm64 Windows with a single installer (on arm64 devices the kernel and system service run natively).
-- **Modern UI**: Developed with Flutter, providing a fluid, beautiful, and responsive user interface.
-- **State Management**: Uses Riverpod 3.0 for reactive state management.
-- **Fast Persistence**: Based on MMKV for millisecond-level data access.
+- **Desktop Experience**: Windows build with a desktop-specific mouse-and-keyboard layout — sidebar power switch, live traffic graph, tray connect menu, keyboard shortcuts, and node/log search — plus system tray, auto-start, and system proxy management. Works on both amd64 and arm64 Windows with a single installer (on arm64 devices the kernel and system service run natively).
+- **Android 17 Ready**: Uses the gvisor TCP stack and requests the local network permission on Android 17, keeping tunneled TCP connections and LAN access working.
+- **Modern UI**: A redesigned touch-first mobile interface (floating navigation bar with a global power button) and a desktop-specific layout, built with Flutter and Material 3.
+- **State Management**: Uses flutter_bloc for reactive state management.
+- **Fast Persistence**: MMKV for millisecond-level preference access; subscriptions, per-subscription settings, and rules are stored in SQLite (drift).
 
 ## 📱 Platform Support
 
@@ -25,7 +28,7 @@ The project is currently under active development. Platform support progress is 
 
 | Platform             | Status              | Remarks                                                                                                       |
 | :------------------- | :------------------ | :------------------------------------------------------------------------------------------------------------ |
-| **Android**    | ✅ Supported        | Provides universal and per-architecture (arm64/v7a/x64) builds                                                |
+| **Android**    | ✅ Supported        | Provides universal and per-architecture (arm64/v7a/x64) builds; Android 17 compatible                         |
 | **Android TV** | 🧪 Beta             | Shares the same APK as phones; automatically switches to the TV interface (preview, under active development) |
 | **Windows**    | ✅ Supported        | Single x64 installer for both amd64 & arm64 devices (kernel runs natively on arm64)                           |
 | **macOS**      | ☐️ In Development | Planned support                                                                                               |
@@ -49,8 +52,8 @@ You can visit the [Releases page](https://github.com/clash-sing/clash_sing_app/r
 ## 🛠️ Architecture Overview
 
 - **Core**: Integrates the [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) plugin for kernel communication.
-- **Logic**: Uses `Riverpod` for business logic and state subscriptions.
-- **Data**: Uses `MMKV` to store user settings and configuration files.
+- **Logic**: Uses `flutter_bloc` for business logic and state subscriptions.
+- **Data**: Uses `drift` (SQLite) for subscriptions, per-subscription settings, and extra rules; `MMKV` for key-value preferences; subscription configuration files stay on disk.
 - **Theme**: Full Material 3 theme support, including dark mode and dynamic color adaptation.
 
 ## 🤝 Contributing

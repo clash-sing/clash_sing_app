@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.util.DisplayMetrics
 import androidx.core.graphics.createBitmap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -43,6 +44,10 @@ class MainActivity : FlutterActivity() {
                     val isTv = uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
                         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
                     result.success(isTv)
+                }
+                "stableDensity" -> {
+                    // 这台设备出厂时的屏幕密度（不随「显示大小」设置变），换算成像素比
+                    result.success(DisplayMetrics.DENSITY_DEVICE_STABLE / 160.0)
                 }
                 else -> {
                     result.notImplemented()

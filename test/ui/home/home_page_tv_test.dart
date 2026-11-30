@@ -2,7 +2,9 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -18,7 +20,13 @@ import '../../helpers/tv_mode_helper.dart';
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（订阅摘要渲染占位而非抛错）。
 void main() {
-  setUp(ProfileStorage.mockInit);
+  setUp(() {
+    // 订阅摘要占位路径：SubscriptionItemCubit 读不到仓库时落错误条目渲染
+    // '--'（容忍路径），存储仍 mock 防真实 MMKV 访问
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+  });
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
@@ -27,6 +35,7 @@ void main() {
     required ProxyState proxyState,
     int profileId = 1,
     Future<bool> Function(BuildContext)? permissionChecker,
+    Future<bool> Function(BuildContext)? localNetworkChecker,
     FlutterSingBox? singBox,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -53,6 +62,13 @@ void main() {
       notificationPermissionChecker = permissionChecker;
     }
     addTearDown(() => notificationPermissionChecker = originalChecker);
+    final originalLocalNetworkChecker = localNetworkPermissionChecker;
+    if (localNetworkChecker != null) {
+      localNetworkPermissionChecker = localNetworkChecker;
+    }
+    addTearDown(
+      () => localNetworkPermissionChecker = originalLocalNetworkChecker,
+    );
 
 
     await tester.pumpWidget(
@@ -127,6 +143,29 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+  });
+
+  testWidgets('先请求通知权限、再请求本地网络权限，拒绝也启动内核', (tester) async {
+    // 本地网络权限与通知权限同为 best-effort：先通知、后本地网络，两者都不阻断启动
+    final calls = <String>[];
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStopped(),
+      permissionChecker: (context) async {
+        calls.add('notification');
+        return true;
+      },
+      localNetworkChecker: (context) async {
+        calls.add('localNetwork');
+        return false;
+      },
+      singBox: _RecordingSingBox(calls),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('tv-power-button')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(calls, ['notification', 'localNetwork', 'startVpn']);
   });
 }
 

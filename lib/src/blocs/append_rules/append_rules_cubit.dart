@@ -1,102 +1,149 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
-import 'package:clash_sing_app/src/data/models/append_rule.dart';
 import 'package:clash_sing_app/src/injection.dart';
-import 'package:clash_sing_app/src/storage/append_rule_storage.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 part 'append_rules_state.dart';
 
-/// 追加规则页面中枢：本地规则索引 + 订阅原始规则（替代原 AppendRulesVm）。
+/// 追加规则页面中枢：全局层与每订阅层共用同一套页面组件，仅数据域不同。
+/// [profileId] 为 null 即全局域，否则为对应订阅层（替代原 AppendRulesVm）。
 class AppendRulesCubit extends Cubit<AppendRulesState> {
   final ProfileCubit _profileCubit;
   final SubscriptionItemCubit _subscriptionItemCubit;
+  final AppendRuleRepository _repository;
   final List<StreamSubscription<dynamic>> _subs = [];
+  final RuleApplier _applier;
+
+  /// 数据域归属：null = 全局层，否则为对应订阅层。
+  final int? profileId;
 
   AppendRulesCubit({
+    this.profileId,
     ProfileCubit? profileCubit,
     SubscriptionItemCubit? subscriptionItemCubit,
+    AppendRuleRepository? repository,
+    VpnBloc? vpnBloc,
   }) : _profileCubit = profileCubit ?? sl<ProfileCubit>(),
        _subscriptionItemCubit =
            subscriptionItemCubit ?? sl<SubscriptionItemCubit>(),
-       super(
-         AppendRulesState(
-           indices: AppendRuleStorage().allIndices(),
-           selectedIndices: const [],
-           rules: const [],
-         ),
-       ) {
+       _repository = repository ?? sl<AppendRuleRepository>(),
+       _applier = RuleApplier.of(
+         profileCubit ?? sl<ProfileCubit>(),
+         vpnBloc ?? (sl.isRegistered<VpnBloc>() ? sl<VpnBloc>() : null),
+       ),
+       super(const AppendRulesState(entries: [], originalRules: [])) {
     _subs.add(_profileCubit.stream.listen((_) => refresh()));
     _subs.add(_subscriptionItemCubit.stream.listen((_) => refresh()));
     refresh();
   }
 
+  /// 本域规则行（仓库同步读，position 升序）。
+  List<AppendRuleEntry> _domainEntries() => profileId == null
+      ? _repository.globalRules()
+      : _repository.rulesOf(profileId!);
+
   void refresh() {
-    final profileId = _profileCubit.state.profileId;
-    final rules = <Rule>[];
-    if (profileId > 0) {
-      _subscriptionItemCubit.ensureLoaded(profileId);
-      final singBox = _subscriptionItemCubit.state.entryOf(profileId)?.singBox;
+    // 对照区订阅原始规则：仅订阅规则页展示本订阅原始规则；
+    // 全局规则页只展示全局附加规则，不得回退到「当前选中订阅」的默认规则。
+    final currentProfileId = profileId;
+    final originalRules = <Rule>[];
+    if (currentProfileId != null) {
+      _subscriptionItemCubit.ensureLoaded(currentProfileId);
+      final singBox =
+          _subscriptionItemCubit.state.entryOf(currentProfileId)?.singBox;
       if (singBox != null) {
         // 生成的 route.rules 为可空列表，缺省视为无规则
-        rules.addAll(
+        originalRules.addAll(
           singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
         );
       }
     }
     emit(
       state.copyWith(
-        indices: AppendRuleStorage().allIndices(),
-        rules: rules,
+        entries: _domainEntries(),
+        originalRules: originalRules,
       ),
     );
   }
 
-  void toggle(AppendRule rule) {
-    final newSelectedIndices = [...state.selectedIndices];
-    if (newSelectedIndices.contains(rule.index)) {
-      newSelectedIndices.remove(rule.index);
-    } else {
-      newSelectedIndices.add(rule.index);
+  /// 删一条规则，删完自动生效。
+  Future<void> deleteOne(int id) async {
+    await _repository.delete([id]);
+    // 页面可能已经关了：不再更新界面，但改动照常生效
+    if (!isClosed) {
+      // 保持页面上现有的顺序（刚加的在最上面），只去掉这一条
+      emit(state.copyWith(entries: state.entries.where((e) => e.id != id).toList()));
     }
-    emit(state.copyWith(selectedIndices: newSelectedIndices));
+    applyAppendRules();
   }
 
-  void deleteSelected() {
-    if (state.selectedIndices.isEmpty) return;
-    AppendRuleStorage().delete(state.selectedIndices);
+  /// 一次删掉几条规则：写一次库，生效一次。
+  Future<void> deleteMany(Iterable<int> ids) async {
+    final gone = ids.toSet();
+    if (gone.isEmpty) return;
+    await _repository.delete(gone.toList());
+    if (!isClosed) {
+      emit(state.copyWith(entries: state.entries.where((e) => !gone.contains(e.id)).toList()));
+    }
+    applyAppendRules();
+  }
+
+  /// 改一条规则的去向，改完自动生效。
+  Future<void> setTarget(int id, String target) async {
+    await _repository.updateTarget(id, target);
+    if (!isClosed) {
+      final fresh = _domainEntries();
+      emit(
+        state.copyWith(
+          // 保持页面上现有的顺序，只换这一条
+          entries: [
+            for (final e in state.entries)
+              if (e.id == id) fresh.firstWhere((n) => n.id == id, orElse: () => e) else e,
+          ],
+        ),
+      );
+    }
+    applyAppendRules();
+  }
+
+  void afterAdd(AppendRuleEntry entry) {
+    // 规则落库时这一页可能已经关了（见 AddRuleInline）：列表不用更新，生效仍由调用方去做
+    if (isClosed) return;
+    // 与旧实现一致：新增行置顶展示（下次进入页面恢复 position 升序）
     emit(
       state.copyWith(
-        indices: AppendRuleStorage().allIndices(),
-        selectedIndices: const [],
+        entries: [entry, ...state.entries.where((e) => e.id != entry.id)],
       ),
     );
   }
 
-  void afterAdd(AppendRule rule) {
-    final newSelectedIndices = [...state.indices];
-    newSelectedIndices.insert(0, rule.index);
-    emit(state.copyWith(indices: newSelectedIndices));
+  /// 本域的规则是不是在当前配置里：全局规则，或者当前选中订阅的规则。
+  bool get _inEffect => profileId == null || profileId == _profileCubit.state.profileId;
+
+  /// 让本域的改动生效：未连接时自动生效；已连接时只写进配置，等用户点「重新连接」。
+  /// 细节见 [RuleApplier]。
+  ///
+  /// 本域是某个订阅、而它不是当前选中的订阅时什么都不做：它的规则不在当前配置里。
+  /// 下次选中那个订阅时自然会带上。
+  void applyAppendRules() {
+    if (_inEffect) _applier.request();
   }
 
-  void selectAll() {
-    emit(state.copyWith(selectedIndices: state.indices));
-  }
+  /// 有改动要重新连接才生效（只对在当前配置里的数据域有意义）。
+  ValueListenable<bool> get pendingReconnect => _inEffect ? _applier.pending : _never;
+  static final ValueNotifier<bool> _never = ValueNotifier(false);
 
-  void deselectAll() {
-    emit(state.copyWith(selectedIndices: const []));
-  }
-
-  Future<void> applyAppendRules() async {
-    final profileId = _profileCubit.state.profileId;
-    if (profileId > 0) {
-      await _profileCubit.select(profileId);
-    }
-  }
+  /// 用户点了「重新连接」。
+  Future<void> reconnect() => _applier.reconnect();
 
   @override
   Future<void> close() async {

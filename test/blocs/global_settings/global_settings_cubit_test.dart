@@ -1,9 +1,17 @@
+import 'dart:io';
+
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
 /// 固定状态、记录事件的 VpnBloc 替身
@@ -21,10 +29,34 @@ class _FakeVpnBloc extends VpnBloc {
 }
 
 void main() {
-  setUp(() {
+  late AppDatabase db;
+  late Directory tmpDir;
+
+  setUp(() async {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
-    ProfileStorage.mockInit(); // MergeSingboxConfig.merge() 读选中订阅
+    CoreStorage.mockInit();
+    // MergeSingboxConfig.merge() 经 sl 读 ProfileRepository（选中订阅）
+    tmpDir = await Directory.systemTemp.createTemp('global_settings_cubit_test');
+    mockPathProviderChannel(tmpDir.path);
+    db = AppDatabase(NativeDatabase.memory());
+    final profileRepo = ProfileRepository(
+      db: db,
+      pathOf: testProfilePathOf(tmpDir.path),
+    );
+    final ruleRepo = AppendRuleRepository(db: db);
+    await profileRepo.ready;
+    await ruleRepo.ready;
+    sl.registerSingleton<ProfileRepository>(profileRepo);
+    sl.registerSingleton<AppendRuleRepository>(ruleRepo);
+  });
+
+  tearDown(() async {
+    sl.reset();
+    await db.close();
+    try {
+      await tmpDir.delete(recursive: true);
+    } catch (_) {}
   });
 
   GlobalSettingsCubit create([VpnState vpnState = const VpnState()]) {

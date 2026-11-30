@@ -57,6 +57,9 @@ class SpyServiceCubit extends WindowsServiceCubit {
   }
 }
 
+/// 要弹对话框之前调用的回调（从托盘发起连接时用它把窗口叫出来）；测试里换。
+Future<void> Function()? beforePrompt;
+
 void main() {
   late FakeSingBox fakeSingBox;
   late SpyServiceCubit spyCubit;
@@ -95,7 +98,9 @@ void main() {
             body: Center(
               child: Builder(
                 builder: (context) => FilledButton(
-                  onPressed: () => ensureServiceRunning(),
+                  // isWindows 注入 true：宿主可能在非 Windows 机器上跑测试，
+                  // 真实平台判定会短路整个 gate，断言全部静默跳过
+                  onPressed: () => ensureServiceRunning(isWindows: () => true, beforePrompt: beforePrompt),
                   child: const Text('trigger'),
                 ),
               ),
@@ -105,6 +110,30 @@ void main() {
       ),
     );
   }
+
+  testWidgets('要弹对话框时先调 beforePrompt（把收在托盘里的窗口叫出来）；不用弹时不调', (tester) async {
+    var calls = 0;
+    var dialogShownAtCall = true;
+    beforePrompt = () async {
+      calls++;
+      dialogShownAtCall = find.byType(AlertDialog).evaluate().isNotEmpty;
+    };
+    addTearDown(() => beforePrompt = null);
+
+    fakeSingBox.status = WindowsServiceStatus.running;
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(dialogShownAtCall, isFalse, reason: '回调要在对话框出现之前');
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
 
   testWidgets('服务运行中：不弹框、不启动、不刷新服务状态', (tester) async {
     fakeSingBox.status = WindowsServiceStatus.running;

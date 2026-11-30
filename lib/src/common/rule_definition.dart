@@ -20,36 +20,32 @@ class RuleRegistry {
       example: 'www.example.com',
       regex: r'^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$',
     ),
-    domainSuffix: RuleConfig(name: domainSuffix, example: '.example.com'),
+    domainSuffix: RuleConfig(name: domainSuffix, example: 'example.com'),
     domainKeyword: RuleConfig(name: domainKeyword, example: 'example'),
     domainRegex: RuleConfig(name: domainRegex, example: '^stun\\..+'),
     packageName: RuleConfig(name: packageName, example: 'com.android.vending'),
     ipCidr: RuleConfig(
       name: ipCidr,
       example: '10.0.0.0/8',
-      regex:
-          r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
+      regex: r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
     ),
     sourceIpCidr: RuleConfig(
       name: sourceIpCidr,
       example: '192.168.1.0/24',
-      regex:
-          r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
+      regex: r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\/([0-9]|[1-2][0-9]|3[0-2]))?$',
     ),
     port: RuleConfig(
       name: port,
       type: RuleInputType.number,
       example: '8080',
-      regex:
-          r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
+      regex: r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
     ),
     portRange: RuleConfig(name: portRange, example: '1000:2000'),
     sourcePort: RuleConfig(
       name: sourcePort,
       type: RuleInputType.number,
       example: '12345',
-      regex:
-          r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
+      regex: r'^(?:[1-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
     ),
     sourcePortRange: RuleConfig(name: sourcePortRange, example: '1000:2000'),
   };
@@ -61,7 +57,12 @@ class RuleConfig {
   final String? example;
   final String? regex;
 
-  const RuleConfig({required this.name, this.type = RuleInputType.text, this.example, this.regex});
+  const RuleConfig({
+    required this.name,
+    this.type = RuleInputType.text,
+    this.example,
+    this.regex,
+  });
 
   String getLabel(BuildContext context) {
     switch (name) {

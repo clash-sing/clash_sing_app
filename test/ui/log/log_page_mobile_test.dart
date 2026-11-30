@@ -1,0 +1,83 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 空日志初态（levelFilters 空表）
+LogState _emptyState() => LogState(
+  isListening: false,
+  logs: const [],
+  levelFilters: const {},
+);
+
+void main() {
+  setUp(SettingsStorage.mockInit);
+
+  testWidgets('手机日志页：运行中但还没有日志时写明「还没有日志」，不留一整页空白', (tester) async {
+    tester.view.physicalSize = const Size(411, 890);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final vpnBloc = _StatefulFakeVpnBloc(const VpnState(proxyState: ProxyStarted()));
+    addTearDown(vpnBloc.close);
+    sl.registerSingleton<VpnBloc>(vpnBloc);
+    addTearDown(() => sl.unregister<VpnBloc>());
+    final logCubit = _FakeLogCubit(_emptyState());
+    addTearDown(logCubit.close);
+
+    await tester.pumpWidget(
+      BlocProvider<VpnBloc>.value(
+        value: vpnBloc,
+        child: MaterialApp(
+          theme: lightTheme,
+          home: LogPage(cubit: logCubit),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    final l10n = S.of(tester.element(find.byType(LogPage)));
+    expect(find.text(l10n.noLogsYet), findsOneWidget);
+  });
+}
+
+/// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；
+/// beginListening 覆写为仅记录调用。注意 state setter 受保护，故用内部字段。
+class _FakeLogCubit extends LogCubit {
+  _FakeLogCubit(this.initial) : super(singBox: NoopFlutterSingBox());
+
+  final LogState initial;
+  bool beginCalled = false;
+  late LogState _current = initial;
+
+  @override
+  LogState get state => _current;
+
+  @override
+  void beginListening() {
+    beginCalled = true;
+    _current = _current.copyWith(isListening: true);
+  }
+}
+
+/// 固定状态、不订阅内核流的 VpnBloc 替身
+class _StatefulFakeVpnBloc extends VpnBloc {
+  _StatefulFakeVpnBloc(this._state) : super(singBox: NoopFlutterSingBox());
+
+  final VpnState _state;
+
+  @override
+  VpnState get state => _state;
+}

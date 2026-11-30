@@ -10,7 +10,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 |---|---|---|
 | Gradle wrapper | 9.6.1 | `gradle/wrapper/gradle-wrapper.properties` |
 | AGP | 9.3.1 | `settings.gradle.kts` |
-| Kotlin | 2.4.10 | `settings.gradle.kts` |
+| Kotlin | 2.4.20 | `settings.gradle.kts` |
 | compileSdk / targetSdk | 37 | `app/build.gradle.kts` |
 | minSdk | 26 | `app/build.gradle.kts` |
 | Java / JVM target | 17 | `app/build.gradle.kts` |
@@ -25,7 +25,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 `app/src/main/kotlin/com/cs/clash_sing_app/` 只有两个类，但都承担跨层职责：
 
 - **MyApplication**：`onCreate()` 里调用 `MMKV.initialize(this)`——MMKV 原生初始化发生在 Flutter 引擎启动之前，Dart 侧 `mmkv` 插件随后复用同一默认 rootDir（Flutter 侧存储封装见根 AGENTS.md 的 `src/storage/`）。
-- **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` 三个方法，是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/ui/split_tunneling/vm/split_tunneling_vm.dart`。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
+- **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` / `isTv` 四个方法。前三个是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/blocs/split_tunneling/split_tunneling_cubit.dart`；`isTv` 供 `lib/src/tv/tv_detect.dart` 做设备形态探测，原生侧按 `uiMode == TELEVISION || hasSystemFeature(leanback)` 双重判定。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
 
 ## 签名（本地与 CI 两条路径）
 
@@ -51,6 +51,7 @@ Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.k
 
 - VPN Service 相关权限/服务声明**不在本 manifest**，由 `flutter_sing_box` 插件的 manifest 在构建时合并进来——找 VPN 入口要去插件工程，别在这里加。
 - `QUERY_ALL_PACKAGES` + `<queries>` launcher 过滤：为分应用代理枚举已安装应用（`installed_apps` 插件与 MainActivity 自有 channel 都依赖它，见「原生代码」）。
+- `ACCESS_LOCAL_NETWORK`（Android 17 本地网络保护）：目标版本 37 的应用缺少该权限时，自己的套接字不能访问本机网卡所在网段，走 `direct` 的局域网地址（路由器后台、NAS 等）与局域网节点都会 TCP 握手超时且无报错。清单声明只是前提，运行时还必须申请：申请入口在 `lib/src/utils/local_network_permission.dart`，连接前与通知权限一起触发（手机与 TV 两条连接入口都接）；用户拒绝只影响局域网访问，不影响其余联网。
 
 ## 不要动的东西
 

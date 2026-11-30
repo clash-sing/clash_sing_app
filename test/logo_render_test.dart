@@ -1,11 +1,12 @@
-// 临时验证测试：确认 flutter_svg (vector_graphics) 能正确渲染 logo.svg 中的 <mask> 挖洞
-// 背景用品红色，若眼睛区域透出品红则 mask 生效
+// 确认 flutter_svg (vector_graphics) 能正确渲染 logo.svg：眼睛是用 evenodd 填充规则
+// 挖出来的洞。背景用品红色，眼睛处透出品红才算渲染正确。
+// logo.svg 由 scripts/logo/gen_logo.py 生成；改了形状后用 --update-goldens 更新基准图。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 void main() {
-  testWidgets('logo.svg 眼睛 mask 在 flutter_svg 中渲染为透明', (tester) async {
+  testWidgets('logo.svg 的眼睛在 flutter_svg 中渲染为透明', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,

@@ -1,0 +1,155 @@
+import 'dart:math' as math;
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
+
+/// 这个平台上窗口不要系统的标题栏：内容顶到窗口最上面，窗口的顶和界面是同一种底色。
+///
+/// macOS 的红黄绿三个按钮仍是系统画的；Windows 的三个按钮由 [WindowCaptionBar] 画。
+/// Linux 各桌面环境的标题栏差别大，仍用系统的。
+bool ownsTitleBar(TargetPlatform platform) =>
+    !kIsWeb && (platform == TargetPlatform.windows || platform == TargetPlatform.macOS);
+
+/// Windows：窗口顶上的一条。右边是最小化、最大化（或还原）、关闭，其余整条能拖动窗口，
+/// 双击最大化。别的平台原样返回 [child]。
+///
+/// 这一条没有自己的底色：透出下面的界面底色，窗口的顶和界面之间没有色差。
+class WindowCaptionBar extends StatefulWidget {
+  const WindowCaptionBar({super.key, required this.child});
+
+  final Widget child;
+
+  /// 和系统标题栏按钮同高。
+  static const double height = 32;
+
+  @override
+  State<WindowCaptionBar> createState() => _WindowCaptionBarState();
+}
+
+class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener {
+  bool _maximized = false;
+
+  bool get _active => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_active) return;
+    windowManager.addListener(this);
+    _listening = true;
+    _sync();
+  }
+
+  /// 登记过窗口监听没有：销毁时按它摘，不重新判断平台。
+  bool _listening = false;
+
+  @override
+  void dispose() {
+    if (_listening) windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _sync() async {
+    try {
+      final value = await windowManager.isMaximized();
+      if (mounted && value != _maximized) setState(() => _maximized = value);
+    } catch (_) {
+      // 没有窗口（测试里）：保持原样
+    }
+  }
+
+  @override
+  void onWindowMaximize() => _sync();
+
+  @override
+  void onWindowUnmaximize() => _sync();
+
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {
+      // 没有窗口（测试里）：不做
+    }
+  }
+
+  /// 这三颗按钮本身没有读屏名称：包一层，读成一个带名称的按钮。
+  Widget _named(String? label, VoidCallback onPressed, Widget Function(VoidCallback onPressed) build) => Semantics(
+    container: true,
+    button: true,
+    label: label,
+    onTap: onPressed,
+    excludeSemantics: true,
+    child: build(onPressed),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_active) return widget.child;
+    final brightness = Theme.of(context).brightness;
+    final l10n = Localizations.of<S>(context, S);
+    return Column(
+      children: [
+        // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
+        ValueListenableBuilder<int>(
+          valueListenable: DesktopDialogRoute.open,
+          builder: (context, open, child) => AnimatedContainer(
+            duration: Motion.fade,
+            foregroundDecoration: BoxDecoration(
+              // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
+              color: DesktopDialogRoute.scrim.withValues(
+                alpha: 1 - math.pow(1 - DesktopDialogRoute.scrim.a, open.clamp(0, 4)).toDouble(),
+              ),
+            ),
+            child: child,
+          ),
+          child: SizedBox(
+          key: const ValueKey('window-caption'),
+          height: WindowCaptionBar.height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
+              // 不接的话这个菜单就没有入口
+              Expanded(
+                child: GestureDetector(
+                  key: const ValueKey('window-caption-drag'),
+                  behavior: HitTestBehavior.translucent,
+                  onSecondaryTap: () => _run(windowManager.popUpWindowMenu),
+                  child: const DragToMoveArea(child: SizedBox.expand()),
+                ),
+              ),
+              _named(
+                l10n?.windowMinimize,
+                () => _run(windowManager.minimize),
+                (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
+              ),
+              if (_maximized)
+                _named(
+                  l10n?.windowRestore,
+                  () => _run(windowManager.unmaximize),
+                  (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
+                )
+              else
+                _named(
+                  l10n?.windowMaximize,
+                  () => _run(windowManager.maximize),
+                  (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+                ),
+              _named(
+                l10n?.windowClose,
+                () => _run(windowManager.close),
+                (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
+              ),
+            ],
+          ),
+        ),
+        ),
+        Expanded(child: widget.child),
+      ],
+    );
+  }
+}

@@ -1,5 +1,11 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/services.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
@@ -14,14 +20,25 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/app_database.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/migration_runner.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
+import 'package:clash_sing_app/src/desktop/desktop_log.dart';
+import 'package:clash_sing_app/src/desktop/tray_binding.dart';
+import 'package:clash_sing_app/src/ui/widgets/esc_to_back.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +50,7 @@ import 'package:mmkv/mmkv.dart';
 import 'dart:io' as io;
 
 import 'package:path/path.dart' as p;
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -64,7 +82,7 @@ void main() async {
   await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
-    final storageDir = await ProfileStorage().getStorageDirectory();
+    final storageDir = await CoreStorage().getStorageDirectory();
     mmkvDir = io.Directory(p.join(storageDir.path, 'mmkv'));
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
@@ -73,12 +91,42 @@ void main() async {
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
+  // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
+  await StableDensity.instance.init();
   // 注册 Windows 彩色 emoji 字体
   await EmojiFontLoader.load();
 
-  // 将「允许不安全连接」设置同步给网络层(设置页切换时会再次同步,
-  // badCertificateCallback 每次握手时读取,两处写入均即时生效)
-  DioClient().allowBadCertificates = SettingsStorage().allowInsecureConnections;
+  // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
+  // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)
+  final db = AppDatabase.instance;
+  try {
+    await migrateIfNeeded(db: db, currentBuild: PubspecReader().buildNumber);
+  } catch (error, stackTrace) {
+    // 迁移失败不阻断启动:标记不写、下次启动重跑(步骤幂等),本次以空库运行
+    AppLogger.e(
+      '一次性迁移失败,本次以空库继续启动',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+  // 等待两个 Repository 的首次缓存加载完成,消除「同步读拿到空快照」的窗口
+  // (lazy 单例:此处首次访问才构造,必在迁移完成之后)
+  await sl<ProfileRepository>().ready;
+  await sl<AppendRuleRepository>().ready;
+
+  // 启动时刷新生效配置：升级前生成的档案没有规则集本地兜底路径，
+  // 首次连接仍可能卡在远程下载；merge 会幂等补上 initial_path
+  // （clash_sing_app#27）。失败不阻断启动，继续使用已落盘配置。
+  try {
+    await MergeSingboxConfig.merge();
+  } catch (error, stackTrace) {
+    AppLogger.e(
+      '启动时刷新生效配置失败，本次以已落盘配置继续',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
   runApp(
     MultiBlocProvider(
       providers: [
@@ -99,6 +147,9 @@ void main() async {
       child: const MyApp(),
     ),
   );
+
+  // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
+  sl<SubscriptionAutoUpdater>().start();
 }
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
@@ -107,13 +158,32 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
-  const options = WindowOptions(
-    size: Size(856, 700),
-    minimumSize: Size(400, 600),
+  const minimumSize = Size(400, 600);
+  // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
+  Size? available;
+  Offset? origin;
+  try {
+    final display = await screenRetriever.getPrimaryDisplay();
+    available = display.visibleSize;
+    origin = display.visiblePosition;
+  } catch (_) {}
+  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
+  // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
+  final position = available == null || available.isEmpty || origin == null
+      ? null
+      : initialWindowPosition(size: size, origin: origin, available: available);
+  final options = WindowOptions(
+    size: size,
+    minimumSize: minimumSize,
     title: 'Clash Sing',
-    titleBarStyle: TitleBarStyle.normal,
+    // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
+    // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
+    // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
+    titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
+    if (position != null) await windowManager.setPosition(position);
     await windowManager.show();
     await windowManager.focus();
   });
@@ -172,13 +242,17 @@ class _MyAppState extends State<MyApp> with WindowListener {
   Widget build(BuildContext context) {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
-    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar
+    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
+    // TV 保持原来的主题和根部结构：新界面没有在 TV 上验证过
+    final isTv = TvDetectService.instance.isTv;
+    final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
       child: MaterialApp.router(
+        themeAnimationDuration: Motion.tone,
         scaffoldMessengerKey: scaffoldMessengerKey,
         onGenerateTitle: (context) => S.of(context).appTitle,
-        theme: lightTheme,
-        darkTheme: darkTheme,
+        theme: themes.$1,
+        darkTheme: themes.$2,
         themeMode: settings.themeMode,
         locale: settings.locale,
         localizationsDelegates: [
@@ -193,7 +267,56 @@ class _MyAppState extends State<MyApp> with WindowListener {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
           });
-          return child!;
+          if (isTv) return child!;
+          // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
+          // AnimatedTheme 负责让所有颜色渐变过去。
+          final connected = context.select<VpnBloc, bool>(
+            (bloc) => bloc.state.proxyState is ProxyStarted,
+          );
+          // 手机宽度下整套界面按屏宽等比放大，比例和设计稿（340 宽）一致
+          return DesignScale(
+            child: AnimatedTheme(
+              data: appTheme(
+                Theme.of(context).brightness,
+                connected: connected,
+                // 鼠标操作的平台上汉字写明用哪个系统字体：繁体界面用繁体的那一个
+                traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
+              ),
+              duration: Motion.tone,
+              // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
+              child: Builder(
+                builder: (context) {
+                  final dark = Theme.of(context).brightness == Brightness.dark;
+                  final icons = dark ? Brightness.light : Brightness.dark;
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness: icons,
+                      statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+                      systemNavigationBarColor: AppTone.of(context).page,
+                      systemNavigationBarIconBrightness: icons,
+                      systemNavigationBarContrastEnforced: false,
+                    ),
+                    // 桌面上按 Esc 返回上一页
+                    // 托盘菜单跟着连接状态走（手机上什么都不做）
+                    child: TrayBinding(
+                      // 桌面上连上就开始收日志
+                      child: DesktopLogBinding(
+                        // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
+                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面）
+                        child: ColoredBox(
+                          color: AppTone.of(context).page,
+                          child: WindowCaptionBar(
+                            child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
         },
       ),
     );

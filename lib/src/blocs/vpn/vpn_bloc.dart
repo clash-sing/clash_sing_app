@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -20,13 +21,39 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   final FlutterSingBox _singBox;
 
   bool _initialized = false;
+
+  /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉。
+  ///
+  /// 被打断的启动随后会自己给一次结果：通常是报错（内核进程是被停掉的，启动的一方看到的是
+  /// 「启动失败」），那不是连接失败，不记、不提示；也可能停止的请求没有赶上、内核还是起来了，
+  /// 那时补发一次停止。回音只有一次；一直等不到的话过了 [_echoWindow] 就不再等，免得把之后
+  /// 不相干的一次失败或一次连上算到它头上。
+  DateTime? _cancelledAt;
+
+  /// 取消以后用户有没有又发起一次连接。发起过：回音里的报错仍然不算，但「连上了」是用户要的，
+  /// 不补停止。
+  bool _restartedAfterCancel = false;
+
+  /// 等回音的时限。回音通常在停止后一秒内到；这里只是给「一直等不到」封个顶。
+  static const _echoWindow = Duration(seconds: 30);
+
+  final DateTime Function() _clock;
+
+  bool get _echoPending {
+    final at = _cancelledAt;
+    if (at == null) return false;
+    if (_clock().difference(at) <= _echoWindow) return true;
+    _cancelledAt = null;
+    return false;
+  }
   StreamSubscription<ProxyState>? _proxyStateSub;
   StreamSubscription<ClientClashMode>? _clashModeSub;
   StreamSubscription<List<ClientGroup>>? _groupSub;
   StreamSubscription<ClientStatus>? _clientStatusSub;
 
-  VpnBloc({FlutterSingBox? singBox})
+  VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
+      _clock = clock ?? DateTime.now,
       super(const VpnState()) {
     on<VpnInitRequested>(_onInit);
     on<VpnStartRequested>(_onStart);
@@ -41,6 +68,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     on<_VpnGroupUpdated>(_onGroupUpdated);
     on<_VpnClientStatusUpdated>(_onClientStatusUpdated);
     on<_VpnErrorOccurred>(_onError);
+    on<VpnFailureCleared>(_onFailureCleared);
   }
 
   Future<void> _onInit(VpnInitRequested event, Emitter<VpnState> emit) async {
@@ -69,11 +97,18 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     );
   }
 
-  Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) =>
-      _run(() => _singBox.startVpn(), 'startVpn');
+  Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) {
+    if (_cancelledAt != null) _restartedAfterCancel = true;
+    return _run(() => _singBox.startVpn(), 'startVpn', fromStart: true);
+  }
 
-  Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) =>
-      _run(() => _singBox.stopVpn(), 'stopVpn');
+  Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) {
+    if (state.proxyState is ProxyStarting) {
+      _cancelledAt = _clock();
+      _restartedAfterCancel = false;
+    }
+    return _run(() => _singBox.stopVpn(), 'stopVpn');
+  }
 
   Future<void> _onSetClashMode(
     VpnClashModeChanged event,
@@ -113,9 +148,37 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     Emitter<VpnState> emit,
   ) {
     final status = event.status;
+    if (_echoPending) {
+      if (status is ProxyStarted) {
+        _cancelledAt = null;
+        if (!_restartedAfterCancel) {
+          // 停止的请求没有赶上：照用户的意思再停一次
+          emit(state.copyWith(proxyState: status));
+          add(const VpnStopRequested());
+          return;
+        }
+      } else if (status is ProxyStopped && status.errMessage?.isNotEmpty == true) {
+        _cancelledAt = null;
+        AppLogger.i('VpnBloc 连接已取消，忽略被打断的启动报的错：${status.errMessage}');
+        // 用户已经又发起了一次连接：这条是上一次的，状态不跟着它退回「已停止」
+        if (!_restartedAfterCancel) emit(state.copyWith(proxyState: status));
+        return;
+      }
+    }
     if (status is ProxyStopped && status.errMessage?.isNotEmpty == true) {
       // 保留原始错误文案，避免 UI 展示时多出 "Exception: " 前缀
-      emit(state.copyWith(proxyState: status, error: status.errMessage));
+      // 断开途中带错停下是「断开出错」，不是连接失败：只弹提示，不记 failure
+      final stopping = state.proxyState is ProxyStopping;
+      emit(
+        stopping
+            ? state.copyWith(proxyState: status, error: status.errMessage)
+            : state.copyWith(
+              proxyState: status,
+              error: status.errMessage,
+              failure: VpnErrorText.kindOf(status.errMessage!),
+              errorIsFailure: true,
+            ),
+      );
     } else {
       emit(state.copyWith(proxyState: status));
     }
@@ -137,11 +200,35 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   void _onError(_VpnErrorOccurred event, Emitter<VpnState> emit) {
-    emit(state.copyWith(error: event.error));
+    // startVpn 抛错（例如没给 VPN 权限）时内核流不会再推送什么，这里记下连接失败。
+    // 没停着的时候不记：已经连着或正在连，状态流自己会给结果。
+    // 用户取消了这一次连接：启动抛的错不算失败，也不提示
+    if (event.fromStart && _echoPending && !_restartedAfterCancel) return;
+    if (event.fromStart && state.proxyState is ProxyStopped) {
+      emit(
+        state.copyWith(
+          error: event.error,
+          failure: VpnErrorText.kindOf('${event.error}'),
+          errorIsFailure: true,
+        ),
+      );
+    } else {
+      emit(state.copyWith(error: event.error));
+    }
+  }
+
+  void _onFailureCleared(VpnFailureCleared event, Emitter<VpnState> emit) {
+    if (state.failure == null) return;
+    // error 照 copyWith 的约定一起清掉：它本来就是一次性的
+    emit(state.copyWith(failure: null));
   }
 
   /// 统一执行：守卫初始化状态 + 捕获错误。
-  Future<void> _run(Future<void> Function() action, String label) async {
+  Future<void> _run(
+    Future<void> Function() action,
+    String label, {
+    bool fromStart = false,
+  }) async {
     if (!_initialized) {
       AppLogger.e('VpnBloc $label 失败：未初始化');
       add(_VpnErrorOccurred(StateError('VpnBloc 未初始化')));
@@ -155,7 +242,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
         error: error,
         stackTrace: stackTrace,
       );
-      add(_VpnErrorOccurred(error));
+      add(_VpnErrorOccurred(error, fromStart: fromStart));
     }
   }
 

@@ -1,0 +1,1139 @@
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/main.dart';
+import 'package:flutter/services.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/ui/subscription/mobile/subscription_page_mobile.dart';
+import 'package:dio/dio.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/fake_path_provider.dart';
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 订阅编辑页「个性化设置」区测试（Task 15）：
+/// 1. 编辑模式（profileId != null）渲染 UA / 测速 URL / 证书校验三态与
+///    「本订阅的附加规则」入口，且编辑值回显；
+/// 2. 新建模式不渲染个性化区；
+/// 3. 切回「跟随全局」后保存，allowInsecure 列写 NULL 回退全局。
+///
+/// testWidgets×drift 模式（append_rules_page_test 先例）：库构建/播种经
+/// tester.runAsync 于真实事件循环完成，断言用 runAsync + pump 交替驱动。
+const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
+    '{"type":"direct","tag":"direct"},'
+    '{"type":"block","tag":"reject"}],"route":{}}';
+
+void main() {
+  // 本文件各用例构建的内存库（tearDown 逐个关闭，避免 drift 并存告警）
+  final openedDbs = <AppDatabase>[];
+
+  setUp(() {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    // 保存经过一条全局的串行链（withDownloadPolicy）。每条测试各有一个假时钟：上一条测试
+    // 没等完的保存留在链上，换了一条测试以后等不到它，后面的保存会一直挂着。每条测试前清掉，
+    // 测试之间就不用讲先后顺序了
+    resetDownloadPolicyChain();
+  });
+
+  tearDown(() async {
+    sl.reset();
+    for (final db in openedDbs) {
+      await db.close();
+    }
+    openedDbs.clear();
+  });
+
+  /// 构建内存库 + 注册两仓库并等待就绪（仅可在真实事件循环内调用）。
+  Future<ProfileRepository> bootstrapDb(WidgetTester tester) async {
+    late final ProfileRepository profiles;
+    await tester.runAsync(() async {
+      final tmpDir = await Directory.systemTemp.createTemp(
+        'subscription_page_test',
+      );
+      mockPathProviderChannel(tmpDir.path);
+      final db = AppDatabase(NativeDatabase.memory());
+      profiles = ProfileRepository(
+        db: db,
+        pathOf: testProfilePathOf(tmpDir.path),
+      );
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+      final rules = AppendRuleRepository(db: db);
+      await rules.ready;
+      sl.registerSingleton<AppendRuleRepository>(rules);
+      openedDbs.add(db);
+    });
+    return profiles;
+  }
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    int? profileId,
+    // 给了就用它代替真的下载（保存的结果由测试决定）
+    SubscriptionFetch? fetch,
+    Locale locale = const Locale('zh'),
+    // 从另一页推进来（能返回）；并且是不是为证书来的
+    bool pushed = false,
+    bool focusCertificate = false,
+  }) async {
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    // profileId 0 ≠ 待编辑行：编辑保存不触发「选中订阅 sync」网络重抓分支
+    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    addTearDown(profileCubit.close);
+    sl.registerSingleton<ProfileCubit>(profileCubit);
+    addTearDown(() => sl.unregister<ProfileCubit>());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        // 与生产一致：提示条经全局 key 找 ScaffoldMessenger
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        home: pushed
+            ? Builder(
+                builder: (context) => Scaffold(
+                  body: TextButton(
+                    key: const ValueKey('open-page'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => fetch == null
+                            ? SubscriptionPage(profileId: profileId, focusCertificate: focusCertificate)
+                            : BlocProvider(
+                                create: (_) => AddSubscriptionCubit(fetch: fetch),
+                                child: SubscriptionPageMobile(profileId: profileId),
+                              ),
+                      ),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              )
+            : fetch == null
+            ? SubscriptionPage(profileId: profileId)
+            : BlocProvider(
+                create: (_) => AddSubscriptionCubit(fetch: fetch),
+                child: SubscriptionPageMobile(profileId: profileId),
+              ),
+        // 本文件断言简体中文文案（Task 16 起标签来自 l10n），显式固定
+        // locale=zh，避免测试宿主默认 locale（en_US）导致断言漂移；
+        // delegates 组合与 main.dart 一致（S + GlobalMaterial 系）
+        locale: locale,
+        localizationsDelegates: [
+          S.delegate,
+          // 与 main.dart 同款：material_ui 自带的 GlobalMaterialLocalizations
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: S.supportedLocales,
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (pushed) {
+      await tester.tap(find.byKey(const ValueKey('open-page')));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  /// 交替驱动真实/_fake 事件循环直至条件成立（删除落库链经 drift 内部队列
+  /// 在真实事件循环推进，仅 pump 假队列推不动）。
+  Future<void> waitFor(WidgetTester tester, bool Function() condition) async {
+    for (var i = 0; i < 100 && !condition(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    if (!condition()) fail('等待超时: 保存落库未完成');
+  }
+
+  testWidgets('鼠标操作的平台、这个订阅没有个性化的值：这一节默认收起，只有一行标题；点一下展开，再点收起', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      expect(toggle, findsOneWidget);
+      expect(find.descendant(of: toggle, matching: find.text('个性化设置')), findsOneWidget);
+      expect(find.text('User-Agent'), findsNothing);
+      expect(find.text('本订阅的附加规则'), findsNothing);
+      // 读屏：是一颗按钮，报「已收起」
+      expect(
+        tester.getSemantics(toggle),
+        isSemantics(isButton: true, hasTapAction: true, hasExpandedState: true, isExpanded: false),
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('User-Agent'), findsOneWidget);
+      expect(find.text('本订阅的附加规则'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('User-Agent'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、这个订阅设过个性化的值：这一节默认展开（设过的东西不藏起来）', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub', userAgent: 'ProfileUA'),
+        configJson: '{}',
+      );
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      expect(find.byKey(const ValueKey('subscription-advanced-toggle')), findsOneWidget);
+      expect(find.text('ProfileUA'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  /// 放一条三项个性化都设过的订阅，返回它的编号。
+  Future<int> seedPersonalized(WidgetTester tester, ProfileRepository profiles) async {
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+          userAgent: 'ProfileUA',
+          testUrl: 'https://example.com/latency',
+          allowInsecure: true,
+        ),
+        configJson: '{}',
+      );
+    });
+    return profileId;
+  }
+
+  /// 改名字再保存，等名字落库：保存走完了。个性化那一节里的东西不碰。
+  Future<void> renameAndSave(WidgetTester tester, ProfileRepository profiles, int profileId) async {
+    await tester.ensureVisible(find.byKey(const ValueKey('subscription-name')));
+    await tester.enterText(find.byKey(const ValueKey('subscription-name')), 'B');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-subscription')));
+    await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
+  }
+
+  testWidgets('鼠标操作的平台、个性化设置收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      // 设过值的订阅默认展开：先收起
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      expect(find.text('ProfileUA'), findsOneWidget);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('ProfileUA'), findsNothing);
+      expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
+
+      await renameAndSave(tester, profiles, profileId);
+      final row = profiles.getProfile(profileId)!;
+      expect(row.userAgent, 'ProfileUA', reason: '收起着保存，User-Agent 变了');
+      expect(row.testUrl, 'https://example.com/latency', reason: '收起着保存，测试 URL 变了');
+      expect(row.allowInsecure, isTrue, reason: '收起着保存，证书校验变了');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、展开改了三项再收起保存：落库的是改后的值（收起的输入框照样交值）', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      await tester.enterText(find.widgetWithText(TextFormField, 'ProfileUA'), 'EditedUA');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'https://example.com/latency'),
+        'https://example.com/edited',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('allow-insecure')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('allow-insecure')), matching: find.text('关闭')));
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('EditedUA'), findsNothing);
+
+      await renameAndSave(tester, profiles, profileId);
+      final row = profiles.getProfile(profileId)!;
+      expect(row.userAgent, 'EditedUA', reason: '收起以后保存，改过的 User-Agent 没有落库');
+      expect(row.testUrl, 'https://example.com/edited', reason: '收起以后保存，改过的测试 URL 没有落库');
+      expect(row.allowInsecure, isFalse, reason: '收起以后保存，改过的证书校验没有落库');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+          userAgent: 'ProfileUA',
+          testUrl: 'https://p.example/latency',
+          allowInsecure: true,
+        ),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+
+    // 个性化区标题 + 三控件标签（文案经 l10n 键渲染，locale 已固定 zh）
+    expect(find.text('个性化设置'), findsOneWidget);
+    expect(find.text('User-Agent'), findsOneWidget);
+    // 标签复用全局页的 testUrl 键，措辞统一为「测试 URL」
+    expect(find.text('测试 URL'), findsOneWidget);
+    expect(find.text('跳过证书校验'), findsOneWidget);
+    // 规则入口
+    expect(find.text('本订阅的附加规则'), findsOneWidget);
+
+    // 编辑值回显：UA 与测速 URL 文本框内容来自行内定制值
+    expect(find.text('ProfileUA'), findsOneWidget);
+    expect(find.text('https://p.example/latency'), findsOneWidget);
+
+    // 三态是三块并排（跟随全局 / 开启 / 关闭）：三选项齐备，行内 allowInsecure=true
+    // 经 initPersonalization 进 Cubit 状态（选中的是第二块「开启」）
+    final allowInsecure = tester.widget<SlideGrid>(
+      find.byKey(const ValueKey('allow-insecure')),
+    );
+    expect(allowInsecure.count, 3);
+    expect(allowInsecure.selected, 1);
+    final cubitState = tester
+        .element(find.text('个性化设置'))
+        .read<AddSubscriptionCubit>()
+        .state;
+    expect(cubitState.allowInsecure, isTrue);
+
+    // 占位文案显示当前全局回退值：全局未设 UA → 提示「跟随全局」（与单选项
+    // 文案同串，经 InputDecoration 精确断言）；测速 URL → 插件默认值
+    final uaField = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'User-Agent'),
+    );
+    expect(uaField.decoration?.hintText, '跟随全局');
+    expect(find.text(FlutterSingBoxConstants.defaultTestUrl), findsOneWidget);
+  });
+
+  testWidgets('新建模式不渲染个性化区', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, profileId: null);
+
+    expect(find.text('个性化设置'), findsNothing);
+    expect(find.text('本订阅的附加规则'), findsNothing);
+    expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
+  });
+
+  testWidgets('切回跟随全局后保存，allowInsecure 写 NULL 回退全局', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'A',
+          url: 'https://example.com/sub',
+          userAgent: 'ProfileUA',
+          allowInsecure: true,
+        ),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+
+    // 当前三态选中「开启」（行内 allowInsecure=true），切回「跟随全局」后保存
+    final cubit = tester
+        .element(find.text('个性化设置'))
+        .read<AddSubscriptionCubit>();
+    expect(cubit.state.allowInsecure, isTrue);
+
+    // 三块并排：点「跟随全局」那一块（靠下，先滚进可见范围）
+    await tester.ensureVisible(find.byKey(const ValueKey('allow-insecure')));
+    await tester.pumpAndSettle();
+    // 「跟随全局」这四个字也是 UA 输入框的占位文字，所以限定在三块里面找
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('allow-insecure')),
+        matching: find.text('跟随全局'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(cubit.state.allowInsecure, isNull);
+    await tester.tap(find.byKey(const ValueKey('save-subscription')));
+    await waitFor(
+      tester,
+      () => profiles.getProfile(profileId)?.allowInsecure == null,
+    );
+
+    final row = profiles.getProfile(profileId)!;
+    expect(row.allowInsecure, isNull); // 回退全局
+    expect(row.userAgent, 'ProfileUA'); // 未动的字段保留
+  });
+
+  group('第一次添加订阅', () {
+    void mockClipboard(WidgetTester tester, String? text) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') return text == null ? null : <String, dynamic>{'text': text};
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    }
+
+    testWidgets('添加页有「粘贴」：点了把剪贴板里的链接填进输入框', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, '  https://example.com/sub?token=abc  ');
+      await pumpPage(tester);
+      expect(find.text('粘贴'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextFormField>(find.byKey(const ValueKey('subscription-link')));
+      expect(field.controller!.text, 'https://example.com/sub?token=abc');
+      expect(field.controller!.selection.baseOffset, field.controller!.text.length);
+    });
+
+    testWidgets('粘贴：复制来的是「链接 + 换行 + 说明文字」时只取链接', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, '\n https://example.com/sub?token=abc\n请复制到客户端使用  ');
+      await pumpPage(tester);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextFormField>(find.byKey(const ValueKey('subscription-link'))).controller!.text,
+        'https://example.com/sub?token=abc',
+      );
+    });
+
+    testWidgets('读剪贴板出错：按「剪贴板里没有内容」处理，不冒出「Unhandled」的报错', (tester) async {
+      await bootstrapDb(tester);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') throw PlatformException(code: 'denied');
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpPage(tester);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.text('剪贴板里没有内容'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    test('添加时的更新周期按链接算：本地文件不自动更新，其余每天一次', () {
+      expect(defaultUpdateIntervalFor('https://example.com/sub'), 1440);
+      expect(defaultUpdateIntervalFor('  http://example.com/sub  '), 1440);
+      expect(defaultUpdateIntervalFor('file:///sdcard/Download/sub.yaml'), isNull);
+      expect(defaultUpdateIntervalFor(r'C:\Users\me\sub.yaml'), isNull);
+      // 认不出来的按网址算（保存时别处会报错）
+      expect(defaultUpdateIntervalFor('不是链接'), 1440);
+    });
+
+    testWidgets('添加时保存本地文件：不自动更新（更新周期按链接算，不看那个不在页面上的输入框）', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'file:///no/such/sub.yaml');
+      await pumpPage(tester);
+      final cubit = tester.element(find.byKey(const ValueKey('subscription-link'))).read<AddSubscriptionCubit>();
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      expect(cubit.state.interval, isNull, reason: '本地文件不自动更新');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      // 这里只看存下来的更新周期，不等保存的结果
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('添加时保存网址：更新周期是每天一次', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://example.com/sub');
+      await pumpPage(tester);
+      final cubit = tester.element(find.byKey(const ValueKey('subscription-link'))).read<AddSubscriptionCubit>();
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      expect(cubit.state.interval, 1440);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      // 只看存下来的更新周期，不等保存的结果
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('保存失败：原因写在链接输入框下面并留着（红框），不弹提示条；改了链接就撤掉', (tester) async {
+      await bootstrapDb(tester);
+      // 一个不存在的本地文件：保存一定失败
+      mockClipboard(tester, 'file:///no/such/sub.yaml');
+      await pumpPage(tester);
+      final l10n = S.of(tester.element(find.byKey(const ValueKey('subscription-link'))));
+      final line = find.byKey(const ValueKey('save-failure'));
+      expect(line, findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      // 保存在真实的事件循环里读文件：等它失败、那一行出现
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 仍在这一页；输入框下面有一行「保存失败：文件读不了」
+      final text = l10n.saveFailedBecause(l10n.syncFailureFileUnreadable);
+      expect(text, '保存失败：文件读不了');
+      expect(line, findsOneWidget);
+      expect(find.descendant(of: line, matching: find.text(text)), findsOneWidget);
+      // 读屏：出现时播报
+      expect(tester.getSemantics(line), matchesSemantics(label: text, isLiveRegion: true));
+      // 不再弹同一句提示条，更不是英文原文
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('Exception'), findsNothing);
+      // 链接那一块是红框
+      final frame = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(FieldFrame));
+      expect(tester.widget<FieldFrame>(frame).error, isTrue);
+
+      // 过了很久还在（不像提示条几秒就走）
+      await tester.pump(const Duration(seconds: 10));
+      expect(line, findsOneWidget);
+
+      // 改了链接：这一行撤掉，红框也撤掉
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/other');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(line, findsNothing);
+      expect(tester.widget<FieldFrame>(frame).error, isFalse);
+    });
+
+    DioException certError() => DioException(
+      requestOptions: RequestOptions(path: 'https://bad-cert.example.com/sub'),
+      type: DioExceptionType.unknown,
+      error: const HandshakeException('CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate'),
+    );
+
+    testWidgets('证书校验没过：那一行是一句完整的话，指向下面的「跳过证书校验」；再保存一次仍失败时这一行不闪；改了链接才撤掉', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://bad-cert.example.com/sub');
+      var calls = 0;
+      // 第二次保存由测试决定什么时候结束（Completer 要在真实的事件循环里建）
+      final second = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) {
+          calls++;
+          return calls == 1 ? Future.error(certError()) : second.future;
+        },
+      );
+      final l10n = S.of(tester.element(find.byKey(const ValueKey('subscription-link'))));
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
+      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      expect(find.byType(SnackBar), findsNothing);
+      final height = tester.getSize(line).height;
+
+      // 再保存一次：结果回来之前这一行原样留着（不先收起再展开）
+      await tester.tap(find.byKey(const ValueKey('save-subscription')), warnIfMissed: false);
+      await tester.pump();
+      await waitFor(tester, () => calls == 2);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(line, findsOneWidget);
+        expect(tester.getSize(line).height, height, reason: '保存进行中这一行不该收起');
+      }
+      await tester.runAsync(() async {
+        second.completeError(certError());
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await waitFor(tester, () => !tester.element(find.byKey(const ValueKey('subscription-link'))).read<AddSubscriptionCubit>().state.isLoading);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
+      expect(tester.getSize(line).height, height);
+
+      // 改了链接：撤掉
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/other');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(line, findsNothing);
+    });
+
+    testWidgets('为这个站选了「开启」之后换了链接：选择回到「跟随全局」，不带到另一个站去', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      mockClipboard(tester, 'https://bad-cert.example.com/sub');
+      final seen = <String, bool>{};
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) {
+          seen[link.host] = DioClient().allowBadCertificates;
+          if (link.host == 'bad-cert.example.com') return Future.error(certError());
+          return Future.value(
+            SubscriptionFetchResult(
+              singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+              name: '订阅B',
+              outboundsCount: 0,
+              lastUpdated: DateTime(2026, 11, 18).millisecondsSinceEpoch,
+              subscribeUrl: link.toString(),
+              webPageUrl: '',
+              isLocalFile: false,
+            ),
+          );
+        },
+      );
+      final link = find.byKey(const ValueKey('subscription-link'));
+      final l10n = S.of(tester.element(link));
+      final choice = find.byKey(const ValueKey('allow-insecure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.ensureVisible(choice);
+      await tester.tap(find.descendant(of: choice, matching: find.text(l10n.on)));
+      await tester.pumpAndSettle();
+      final cubit = tester.element(link).read<AddSubscriptionCubit>();
+      expect(cubit.state.allowInsecure, isTrue);
+
+      // 只是前后多了空白：还是同一个链接，选择留着
+      await tester.enterText(link, ' https://bad-cert.example.com/sub ');
+      await tester.pump();
+      expect(cubit.state.allowInsecure, isTrue);
+
+      // 换成另一个站：三格还在，回到「跟随全局」
+      await tester.enterText(link, 'https://other-site.example.org/sub');
+      await tester.pumpAndSettle();
+      expect(choice, findsOneWidget);
+      expect(cubit.state.allowInsecure, isNull);
+      await tester.tap(find.byKey(const ValueKey('save-subscription')), warnIfMissed: false);
+      await tester.pump();
+      await waitFor(tester, () => profiles.getProfiles().isNotEmpty);
+      expect(seen['other-site.example.org'], isFalse, reason: '新的站下载时要校验证书');
+      expect(profiles.getProfiles().single.allowInsecure, isNull);
+    });
+
+    testWidgets('不是证书问题的失败（超时）：不给「跳过证书校验」', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://slow.example.com/sub');
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
+    });
+
+    testWidgets('添加时证书校验没过：就地展开这个订阅的「跳过证书校验」；选「开启」再保存，这一次下载不校验证书，选择存进这个订阅', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      mockClipboard(tester, 'https://bad-cert.example.com/sub');
+      final seen = <bool>[];
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) {
+          seen.add(DioClient().allowBadCertificates);
+          if (!DioClient().allowBadCertificates) return Future.error(certError());
+          return Future.value(
+            SubscriptionFetchResult(
+              singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+              name: '订阅A',
+              outboundsCount: 0,
+              lastUpdated: DateTime(2026, 11, 18).millisecondsSinceEpoch,
+              subscribeUrl: link.toString(),
+              webPageUrl: '',
+              isLocalFile: false,
+            ),
+          );
+        },
+      );
+      final l10n = S.of(tester.element(find.byKey(const ValueKey('subscription-link'))));
+      final choice = find.byKey(const ValueKey('allow-insecure'));
+      expect(choice, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      // 那一句指向下面的三格，不再让人去开全局开关
+      expect(l10n.saveFailedCertificate, isNot(contains('允许不安全连接')));
+      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      expect(choice, findsOneWidget);
+      expect(SettingsStorage().allowInsecureConnections, isFalse);
+      await tester.ensureVisible(choice);
+      await tester.tap(find.descendant(of: choice, matching: find.text(l10n.on)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')), warnIfMissed: false);
+      await tester.pump();
+      await waitFor(tester, () => profiles.getProfiles().isNotEmpty);
+      expect(seen, [false, true]);
+      expect(profiles.getProfiles().single.allowInsecure, isTrue);
+      // 全局开关没被动过；这一次下载结束后也恢复了
+      expect(SettingsStorage().allowInsecureConnections, isFalse);
+      expect(DioClient().allowBadCertificates, isFalse);
+    });
+
+    testWidgets('下载还没回来时把链接改了，旧链接随后失败：这个失败不写在新链接下面，新链接不标红', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://old.example.com/sub');
+      final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+      await pumpPage(tester, fetch: ({required link, name, userAgent}) => pending.future);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://new.example.com/sub');
+      await tester.pump();
+      await tester.runAsync(() async {
+        pending.completeError(certError());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing);
+      expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
+    });
+
+    testWidgets('原因不明的保存失败：没有别的线索，带上原文的第一行', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://example.com/sub');
+      await pumpPage(tester, fetch: ({required link, name, userAgent}) async => throw StateError('disk full'));
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: line, matching: find.text('保存失败：Bad state: disk full')), findsOneWidget);
+    });
+
+    testWidgets('英文界面、320 宽：证书那一句折成几行，不溢出', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://bad-cert.example.com/sub');
+      await pumpPage(
+        tester,
+        locale: const Locale('en'),
+        fetch: ({required link, name, userAgent}) async => throw certError(),
+      );
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull);
+      final l10n = S.of(tester.element(line));
+      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
+      expect(l10n.saveFailedCertificate, isNot(contains(', You')));
+      // 在屏幕宽度以内
+      expect(tester.getRect(line).right, lessThanOrEqualTo(320));
+    });
+
+    testWidgets('编辑时保存失败（写库出错，和链接无关）：写那一行，但不把链接输入框标红', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late final int id;
+      await tester.runAsync(() async {
+        id = await profiles.addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '订阅A', url: 'https://example.com/sub'),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
+        );
+      });
+      await pumpPage(tester, profileId: id);
+      // 保存时要用到的订阅列表状态没有登记：updateProfile 落库以后会抛错，走页面的兜底
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(line, findsOneWidget);
+      final frame = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(FieldFrame));
+      expect(tester.widget<FieldFrame>(frame).error, isFalse);
+    });
+
+    testWidgets('剪贴板是空的：说一句「剪贴板里没有内容」，输入框不动', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, null);
+      await pumpPage(tester);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('剪贴板里没有内容'), findsOneWidget);
+      expect(tester.widget<TextFormField>(find.byKey(const ValueKey('subscription-link'))).controller!.text, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('输入框：聚焦时是整块一圈的框（圆角跟这一块走），输入框自己不画线', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      final link = find.byKey(const ValueKey('subscription-link'));
+      final field = find.descendant(of: link, matching: find.byType(TextField));
+      final d = tester.widget<TextField>(field).decoration!;
+      for (final b in [d.border, d.enabledBorder, d.focusedBorder, d.errorBorder, d.focusedErrorBorder, d.disabledBorder]) {
+        expect(b!.borderSide, BorderSide.none, reason: '$b 画了线');
+      }
+      final frame = find.ancestor(of: link, matching: find.byType(FieldFrame));
+      expect(frame, findsOneWidget);
+      // 这一组的第一块：上面大圆角，下面小圆角
+      expect(
+        tester.widget<FieldFrame>(frame).radius,
+        const BorderRadius.vertical(top: Radius.circular(Tiles.outer), bottom: Radius.circular(Tiles.inner)),
+      );
+      // 页面上每一个输入框都包着
+      expect(find.byType(FieldFrame), findsNWidgets(find.byType(TextField).evaluate().length));
+
+      // 空着保存：链接不合规，是红框
+      expect(tester.widget<FieldFrame>(frame).error, isFalse);
+      await tester.tap(find.text('保存'));
+      await tester.pump();
+      expect(tester.widget<FieldFrame>(frame).error, isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('添加时不露出「更新周期」（用默认值）', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      expect(find.text('更新周期'), findsNothing);
+      expect(find.byKey(const ValueKey('subscription-interval')), findsNothing);
+    });
+
+    testWidgets('编辑时有「更新周期」', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late int id;
+      await tester.runAsync(() async {
+        await profiles.addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '订阅A', url: 'https://example.com/sub', autoUpdateInterval: 1440),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[],"route":{}}',
+        );
+        id = profiles.getProfiles().single.id;
+      });
+      await pumpPage(tester, profileId: id);
+      expect(find.byKey(const ValueKey('subscription-interval')), findsOneWidget);
+    });
+
+    testWidgets('340 宽的屏上三块（选择文件、扫描二维码、粘贴）都放得下：字最多缩到八五成，不会小得看不清', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(340, 700);
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      for (final label in ['选择文件', '粘贴']) {
+        // 字在 FittedBox 里：画出来的高度除以排版的高度就是缩小的比例
+        final box = tester.renderObject<RenderBox>(find.text(label));
+        final painted = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+        final scale = painted.height / box.size.height;
+        expect(scale, greaterThanOrEqualTo(0.85 - 0.001), reason: '$label 缩到了 $scale');
+        expect(scale, lessThanOrEqualTo(1.0001), reason: label);
+        // 整块在屏幕里
+        expect(painted.left, greaterThanOrEqualTo(0));
+        expect(painted.right, lessThanOrEqualTo(340));
+      }
+    });
+  });
+
+  group('第一档', () {
+    Future<int> addProfile(WidgetTester tester, ProfileRepository profiles) async {
+      late int id;
+      await tester.runAsync(() async {
+        id = await profiles.addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '订阅A', url: 'https://example.com/sub', autoUpdateInterval: 1440),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[],"route":{}}',
+        );
+      });
+      return id;
+    }
+
+    final link = find.byKey(const ValueKey('subscription-link'));
+    final note = find.byKey(const ValueKey('not-a-link'));
+
+    testWidgets('「粘贴」带图标（content_paste）；链接输入框的占位字是「粘贴订阅链接」', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      final paste = find.byKey(const ValueKey('paste-link'));
+      expect(find.descendant(of: paste, matching: find.byIcon(CsIcons.contentPaste)), findsOneWidget);
+      expect(find.text('粘贴订阅链接'), findsOneWidget);
+      expect(find.textContaining('http(s)://'), findsNothing);
+    });
+
+    testWidgets('填的内容明显不是链接：输入框下面写「这不像订阅链接」；改对就撤掉；空的不写；不拦保存', (tester) async {
+      await bootstrapDb(tester);
+      var calls = 0;
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) {
+          calls++;
+          return Future.error(const FormatException('x'));
+        },
+      );
+      expect(note, findsNothing);
+
+      await tester.enterText(link, '你的订阅已复制');
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      expect(find.descendant(of: note, matching: find.text('这不像订阅链接')), findsOneWidget);
+      // 和「保存失败」那一行同一种字：12 号、加粗、红
+      final style = tester.widget<Text>(find.descendant(of: note, matching: find.byType(Text))).style!;
+      expect((style.fontSize, style.fontWeight), (12, FontWeight.w700));
+      // 靠左，和输入框里的字对齐
+      // 靠左：和输入框的字同一条左边（测试窗口比 600 宽时页面内容居中，所以按输入框量）
+      final fieldLeft = tester.getTopLeft(find.byType(TextField).first).dx;
+      expect(tester.getTopLeft(find.descendant(of: note, matching: find.byType(Text))).dx - fieldLeft, lessThan(40));
+
+      // 正在敲「htt…」：不提醒
+      await tester.enterText(link, 'htt');
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+      await tester.enterText(link, 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+      await tester.enterText(link, '');
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+
+      // 不拦保存：照样去下载
+      await tester.enterText(link, 'example.com/sub');
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(calls, 1, reason: '提醒不拦保存：照样去下载一次');
+      // 保存失败了：写的是保存失败那一句，两句不同时出现
+      expect(find.byKey(const ValueKey('save-failure')), findsOneWidget);
+      expect(note, findsNothing);
+      expect(find.text('这不像订阅链接'), findsNothing);
+    });
+
+    testWidgets('提醒收起的途中：那一行还是「这不像订阅链接」，标识不换成保存失败的', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      await tester.enterText(link, '你的订阅已复制');
+      await tester.pumpAndSettle();
+      await tester.enterText(link, 'https://example.com/sub');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      // 还在收：字没换，标识也不该换
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expect(note, findsOneWidget);
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsNothing);
+    });
+
+    testWidgets('Windows 盘符路径、UNC 路径不提醒（保存时按本地文件处理）', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      for (final path in [r'C:\Users\a\sub.yaml', 'D:/subs/a.yaml', r'\\nas\share\a.yaml']) {
+        await tester.enterText(link, path);
+        await tester.pumpAndSettle();
+        expect(note, findsNothing, reason: path);
+      }
+    });
+
+    testWidgets('保存进行中按系统返回：不问「放弃修改？」，留在这一页等结果', (tester) async {
+      await bootstrapDb(tester);
+      final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+      var calls = 0;
+      await pumpPage(
+        tester,
+        pushed: true,
+        fetch: ({required link, name, userAgent}) {
+          calls++;
+          return pending.future;
+        },
+      );
+      await tester.enterText(link, 'https://example.com/new');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => calls == 1);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.byType(SubscriptionPageMobile), findsOneWidget);
+      // 不是没反应：说一句正在保存
+      expect(find.text('正在保存'), findsOneWidget);
+      // 保存失败回来以后：返回照常先问
+      await tester.runAsync(() async {
+        pending.completeError(const FormatException('x'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+    });
+
+    testWidgets('添加时只敲了空白：不算填了东西，返回不问', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester, pushed: true);
+      await tester.enterText(link, '   ');
+      await tester.enterText(find.byKey(const ValueKey('subscription-name')), '  ');
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+    });
+
+    testWidgets('没有修改：点返回直接回去，不问', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final id = await addProfile(tester, profiles);
+      await pumpPage(tester, profileId: id, pushed: true);
+      await tester.tap(find.byIcon(CsIcons.arrowBack));
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+    });
+
+    testWidgets('编辑时改了没保存：点返回先问「放弃修改？」；「继续编辑」留在这一页，「放弃」才回去', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final id = await addProfile(tester, profiles);
+      await pumpPage(tester, profileId: id, pushed: true);
+      await tester.enterText(link, 'https://example.com/changed');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(CsIcons.arrowBack));
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(find.text('还没保存的修改会丢失。'), findsOneWidget);
+      await tester.tap(find.text('继续编辑'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SubscriptionPageMobile), findsOneWidget);
+      expect(tester.widget<TextFormField>(link).controller!.text, 'https://example.com/changed');
+
+      // 系统返回（手势、返回键）走同一条路
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+      await tester.tap(find.text('放弃'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+      // 没有写库
+      expect(profiles.getProfiles().single.url, 'https://example.com/sub');
+    });
+
+    testWidgets('只改了「跳过证书校验」也算有修改', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final id = await addProfile(tester, profiles);
+      await pumpPage(tester, profileId: id, pushed: true);
+      await tester.ensureVisible(find.byKey(const ValueKey('allow-insecure')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('allow-insecure')), matching: find.text('开启')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+    });
+
+    testWidgets('添加时填了链接没保存：返回也先问；什么都没填直接回去', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester, pushed: true);
+      await tester.enterText(link, 'https://example.com/new');
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+      await tester.tap(find.text('放弃'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('open-page')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+    });
+
+    testWidgets('平常打开编辑页：停在最上面，「跳过证书校验」那一节在画面下面', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 560);
+      addTearDown(tester.view.reset);
+      final profiles = await bootstrapDb(tester);
+      final id = await addProfile(tester, profiles);
+      await pumpPage(tester, profileId: id, pushed: true);
+      final grid = find.byKey(const ValueKey('allow-insecure'));
+      // 平常：这一节在屏幕下面，看不到
+      expect(tester.getTopLeft(grid).dy, greaterThan(560 - 140));
+    });
+
+    testWidgets('为证书来的：打开后「跳过证书校验」那一节整个在画面里；滚过去不算修改', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 560);
+      addTearDown(tester.view.reset);
+      final profiles = await bootstrapDb(tester);
+      final id = await addProfile(tester, profiles);
+      await pumpPage(tester, profileId: id, pushed: true, focusCertificate: true);
+      final grid = find.byKey(const ValueKey('allow-insecure'));
+      final top = tester.getTopLeft(grid).dy, bottom = tester.getBottomLeft(grid).dy;
+      expect(top, greaterThan(0));
+      // 整节在保存按钮上面
+      expect(bottom, lessThan(tester.getTopLeft(find.byKey(const ValueKey('save-subscription'))).dy));
+      // 滚过去不算修改：返回不问
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsNothing);
+    });
+  });
+}

@@ -6,15 +6,21 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
 /// WebImportPageTv 注入化后的状态机测试（页面为顶层路由直接渲染，
@@ -27,17 +33,48 @@ import '../../helpers/noop_flutter_sing_box.dart';
 /// 两侧必须交替驱动（runAsync 等真实延时 + pump 刷 fake 队列）。
 void main() {
   late WebImportService service;
+  // 本用例文件各用例构建的内存库（tearDown 逐个关闭）
+  final openedDbs = <AppDatabase>[];
+
   setUp(() {
     service = WebImportService.forTest();
-    ProfileStorage.mockInit();
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
   });
+
   tearDown(() async {
     await service.stop();
+    sl.reset();
+    for (final db in openedDbs) {
+      await db.close();
+    }
+    openedDbs.clear();
   });
+
+  /// 构建内存库并注册仓库（首启闭环 select→merge 全链路依赖，须真实事件循环）。
+  Future<ProfileRepository> bootstrapDb(WidgetTester tester) async {
+    late final ProfileRepository profiles;
+    await tester.runAsync(() async {
+      final tmpDir = await Directory.systemTemp.createTemp(
+        'web_import_page_tv_test',
+      );
+      mockPathProviderChannel(tmpDir.path);
+      final db = AppDatabase(NativeDatabase.memory());
+      profiles = ProfileRepository(db: db);
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+      final ruleRepo = AppendRuleRepository(db: db);
+      await ruleRepo.ready;
+      sl.registerSingleton<AppendRuleRepository>(ruleRepo);
+      openedDbs.add(db);
+    });
+    return profiles;
+  }
 
   Future<void> pumpPage(
     WidgetTester tester, {
-    Future<Profile?> Function(Uri link, String? name)? importProfile,
+    Future<ProfileEntry?> Function(Uri link, String? name)? importProfile,
   }) {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -86,6 +123,7 @@ void main() {
   }
 
   testWidgets('服务启动后 waiting 态展示地址,超时转 timeout 态', (tester) async {
+    await bootstrapDb(tester);
     await pumpPage(tester);
 
     // 真实 bind + 取局域网 IP 完成后进入 waiting 态
@@ -112,9 +150,25 @@ void main() {
   });
 
   testWidgets('重复提交幂等:仅首个触发导入并停在 success 态', (tester) async {
+    // 首启闭环 select 会落 app_state 选中行（外键要求 profile 行真实存在），
+    // 预置一行供导入结果指向
+    final profiles = await bootstrapDb(tester);
+    late ProfileEntry seeded;
+    await tester.runAsync(() async {
+      final id = await profiles.addProfile(
+        entry: ProfileEntry(
+          id: 0,
+          userOrder: 0,
+          name: 'seed',
+          url: 'https://example.com/seed',
+        ),
+        configJson: '{}',
+      );
+      seeded = profiles.getProfile(id)!;
+    });
     var importCalls = 0;
     // gate 控制首个导入挂起,确保第二个 POST 到达时首个尚未完成
-    final gate = Completer<Profile?>();
+    final gate = Completer<ProfileEntry?>();
     await pumpPage(
       tester,
       importProfile: (link, name) async {
@@ -167,7 +221,7 @@ void main() {
 
     // 放行导入:页面停在 success 态（onSelectSubscription 等被 fake 掉）
     await tester.runAsync(() async {
-      gate.complete(_testProfile());
+      gate.complete(seeded);
     });
     await driveUntil(
       tester,
@@ -187,24 +241,8 @@ void main() {
   });
 }
 
-/// 构造测试用 Profile（构造参数以 flutter_sing_box 导出的模型为准）
-Profile _testProfile() {
-  return Profile(
-    id: 1,
-    order: 0,
-    name: 'test',
-    outboundsCount: null,
-    typed: TypedProfile(
-      type: ProfileType.remote,
-      path: 'test.json',
-      lastUpdated: 0,
-    ),
-  );
-}
-
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖;profileId=0 → hasProfile=false
-/// （触发首启闭环路径）;onSelectSubscription 置空避免 ProfileStorage 写入
-/// 绕过真实 build / reload 中的 ProfileStorage（MMKV）读取
+/// （触发首启闭环路径）;reload 置空避免真实仓库读取链
 class _FakeSubsCubit extends SubsCubit {
   @override
   SubsState get state => const SubsState();
