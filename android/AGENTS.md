@@ -25,7 +25,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 `app/src/main/kotlin/com/cs/clash_sing_app/` 只有两个类，但都承担跨层职责：
 
 - **MyApplication**：`onCreate()` 里调用 `MMKV.initialize(this)`——MMKV 原生初始化发生在 Flutter 引擎启动之前，Dart 侧 `mmkv` 插件随后复用同一默认 rootDir（Flutter 侧存储封装见根 AGENTS.md 的 `src/storage/`）。
-- **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` 三个方法，是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/ui/split_tunneling/vm/split_tunneling_vm.dart`。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
+- **MainActivity**：注册 MethodChannel `com.cs.clash_sing_app_channel`（Dart 侧常量在 `lib/src/constants/app_constants.dart`），提供 `getLauncherApps` / `getAllApps` / `getAppIcon` / `isTv` 四个方法。前三个是分应用代理（split_tunneling）页面枚举已安装应用的原生实现，消费方为 `lib/src/blocs/split_tunneling/split_tunneling_cubit.dart`；`isTv` 供 `lib/src/tv/tv_detect.dart` 做设备形态探测，原生侧按 `uiMode == TELEVISION || hasSystemFeature(leanback)` 双重判定。`getAllApps` 只保留申请了 INTERNET 权限的应用；`getAppIcon` 把图标转成 PNG bytes 回传。注意 pubspec 里另有 `installed_apps` 插件——两条应用枚举路径并存，改分应用代理相关功能时先确认走的是哪条。
 
 ## 签名（本地与 CI 两条路径）
 
