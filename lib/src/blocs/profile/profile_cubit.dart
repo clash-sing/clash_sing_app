@@ -12,7 +12,7 @@ part 'profile_state.dart';
 /// 订阅选择中枢：承接原 StateWrapperVM 的「选中订阅」职责。
 ///
 /// VPN 运行状态由 [VpnBloc] 统一持有，本 Cubit 只在配置变化后按运行状态
-/// 触发内核重载/停止（对齐 fff_vpn 的 Cubit 间协作模式）。
+/// 触发内核重载/停止。
 class ProfileCubit extends Cubit<ProfileState> {
   final VpnBloc _vpnBloc;
 

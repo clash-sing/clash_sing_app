@@ -43,7 +43,7 @@ final class VpnReloadRequested extends VpnEvent {
   const VpnReloadRequested();
 }
 
-/// 设置组展开状态（clash_sing_app 比 fff_vpn 多出的内核命令）。
+/// 设置组展开状态。
 final class VpnGroupExpandChanged extends VpnEvent {
   final String group;
   final bool isExpand;
