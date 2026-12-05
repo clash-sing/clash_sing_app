@@ -103,15 +103,71 @@ begin
   Result := True;
 end;
 
+// 安装完成时预建 ProgramData 服务部署目录并设置 ACL（SID，避免本地化组名）。
+// 二进制本身由 App 首次安装服务时经提权 helper 部署。
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  TargetDir, BinDir: String;
+  ResultCode: Integer;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  TargetDir := ExpandConstant('{commonappdata}\ClashSing');
+  BinDir := TargetDir + '\bin';
+  ForceDirectories(BinDir);
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + TargetDir + '" /inheritance:r /grant:r ' +
+    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + BinDir + '" /inheritance:r /grant:r ' +
+    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// 等待 clash_sing_service 退出（最多 15 秒）；服务不存在直接返回。
+procedure WaitServiceStopped();
+var
+  I, ResultCode: Integer;
+begin
+  for I := 1 to 30 do
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'), 'query clash_sing_service', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 1060 then Exit;
+    Exec(ExpandConstant('{cmd}'),
+      '/C sc query clash_sing_service | findstr /I "STOPPED"', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then Exit;
+    Sleep(500);
+  end;
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing。
 // 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
 // 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  UsersDir, Target: String;
+  UsersDir, Target, DataDir, BinDir, HelperPath: String;
   FindRec: TFindRec;
+  ResultCode: Integer;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
+
+  // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
+  // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。
+  WaitServiceStopped();
+  DataDir := ExpandConstant('{commonappdata}\ClashSing');
+  BinDir := DataDir + '\bin';
+  HelperPath := BinDir + '\clash_sing_helper.exe';
+  if FileExists(HelperPath) then
+  begin
+    Exec(HelperPath, 'cleanup', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then
+      DeleteFile(HelperPath);
+  end;
+  RemoveDir(BinDir);
+  RemoveDir(DataDir);
+
   UsersDir := GetEnv('SystemDrive') + '\Users\';
   if FindFirst(UsersDir + '*', FindRec) then
   try
