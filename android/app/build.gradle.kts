@@ -32,6 +32,24 @@ tasks.register("printMmkvVersion") {
     doLast { println("mmkv(AAR) = ${mmkvVersion()}") }
 }
 
+// 按本次构建的 target-platform 动态圈定 ABI（静态 include 会无视 flutter 的
+// --target-platform 限制，导致主干车道仍产出启动即崩的 v7a 分包）：
+// 主干车道传 android-arm64,android-x64 → 不出 v7a；32 位车道传 android-arm → 只出 v7a。
+// 直接跑 gradlew 时缺省为 Flutter 支持的三个 ABI。
+// 这份列表同时决定下面 packaging.jniLibs.excludes 排除哪些 ABI。
+val targetPlatforms =
+    (project.findProperty("target-platform") as? String)
+        ?: "android-arm,android-arm64,android-x64"
+val targetAbis = targetPlatforms.split(",").map { p ->
+    when (p.trim()) {
+        "android-arm" -> "armeabi-v7a"
+        "android-arm64" -> "arm64-v8a"
+        "android-x64" -> "x86_64"
+        // 新平台要在这里补上对应的 ABI；否则下面的 excludes 会把它的 .so 连同 libflutter.so 一起排除。
+        else -> throw GradleException("未知的 target-platform：$p")
+    }
+}
+
 android {
     namespace = "com.cs.clash_sing_app"
     compileSdk = 37
@@ -90,23 +108,25 @@ android {
         abi {
             isEnable = true
             reset()
-            // 按本次构建的 target-platform 动态圈定 ABI（静态 include 会无视 flutter 的
-            // --target-platform 限制，导致主干车道仍产出启动即崩的 v7a 分包）：
-            // 主干车道传 android-arm64,android-x64 → 不出 v7a；32 位车道传 android-arm → 只出 v7a。
-            // 直接跑 gradlew 时缺省全 ABI，保持旧行为。
-            val targetPlatforms =
-                (project.findProperty("target-platform") as? String)
-                    ?: "android-arm,android-arm64,android-x64"
-            val abis = targetPlatforms.split(",").mapNotNull { p ->
-                when (p.trim()) {
-                    "android-arm" -> "armeabi-v7a"
-                    "android-arm64" -> "arm64-v8a"
-                    "android-x64" -> "x86_64"
-                    else -> null
-                }
-            }
-            include(*abis.toTypedArray())
+            include(*targetAbis.toTypedArray())
             isUniversalApk = true
+        }
+    }
+
+    // splits.abi 只决定分包；插件 AAR（flutter_sing_box 等）自带各 ABI 的 .so，不加限制会
+    // 全部进 universal 包。本次没编 Flutter 的 ABI 只有插件的 .so、没有 libflutter.so；
+    // 安装时设备按自己的 ABI 优先顺序，选包里第一个有原生库的匹配 ABI：设备不支持本次编译的 ABI、
+    // 或把它排在本次编译的 ABI 前面时会选中它（如只支持 32 位 ARM 的设备装主干车道的 universal 包、
+    // 64 位手机装 32 位车道的 universal 包），启动时加载不到 libflutter.so，所以把它们排除。
+    // 这条排除规则对 APK 和 AAB 都生效。下面的名单要覆盖依赖可能带的所有 ABI。
+    packaging {
+        jniLibs {
+            excludes += listOf(
+                "armeabi-v7a", "arm64-v8a", "x86", "x86_64",
+                "riscv64", "armeabi", "mips", "mips64",
+            )
+                .filterNot { it in targetAbis }
+                .map { "lib/$it/**" }
         }
     }
 
