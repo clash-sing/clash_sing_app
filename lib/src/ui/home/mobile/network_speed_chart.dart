@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 // TODO(迁移): 网速图当前被临时屏蔽（未在页面挂载），待恢复时接入
-// VpnBloc.state.clientStatus（数据源与 参考工程 的 VpnState.traffic 一致）。
+// VpnBloc.state.clientStatus。
 class NetworkSpeedChart extends StatelessWidget {
   const NetworkSpeedChart({super.key});
 

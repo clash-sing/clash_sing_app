@@ -16,7 +16,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
 
-/// 全局服务定位器，与 参考工程 保持一致的 `sl<T>()` 取用方式。
+/// 全局服务定位器（get_it），统一用 `sl<T>()` 取用。
 final sl = GetIt.instance;
 
 /// 依赖装配入口：按迁移进度逐步注册 Storage / Service / Cubit。

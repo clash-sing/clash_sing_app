@@ -9,7 +9,7 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 /// pubspec.yaml 为单一事实来源,仓库改名只需改 repository 一处。
 ///
 /// 注意隐含契约:repository 必须指向**对外发布 Release 的公开仓库**,
-/// 而非本 App 的私有源码仓库。
+/// 而非本 App 的源码仓库。
 String get _repoBaseUrl =>
     PubspecReader().repository.replaceFirst(RegExp(r'\.git$'), '').replaceFirst(RegExp(r'/+$'), '');
 

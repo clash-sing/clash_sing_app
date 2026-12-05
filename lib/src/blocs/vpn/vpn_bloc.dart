@@ -12,8 +12,8 @@ part 'vpn_state.dart';
 
 /// 内核状态中枢：持有 [FlutterSingBox]，订阅内核流并集中处理启停/模式/节点命令。
 ///
-/// 与 参考工程 的 VpnBloc 对齐：事件驱动，内核流推送先转为内部事件再 emit 状态。
-/// 与 参考工程 的差异：
+/// 事件驱动，内核流推送先转为内部事件再 emit 状态。
+/// 实现说明：
 /// - `FlutterSingBox().init()` 仍在 main() 启动链中完成（Windows 需在首帧前释放
 ///   内置二进制资产），本 Bloc 只标记就绪并订阅流。
 /// - `connectedStatusStream` 在 Windows 平台未实现，订阅走容错路径。

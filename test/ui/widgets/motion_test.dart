@@ -5,7 +5,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 和网页稿对齐的几处动效。
+/// 和设计稿对齐的几处动效。
 void main() {
   Widget app(Widget child) => MaterialApp(
     theme: lightTheme,
