@@ -149,6 +149,13 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "System Proxy Port",
   "@systemProxyPort": {},
+  "systemProxyPortActual": "{preferred} (actual {actual})",
+  "@systemProxyPortActual": {
+    "placeholders": {
+      "preferred": {"type": "String"},
+      "actual": {"type": "String"}
+    }
+  },
   "systemProxyModeTip": "System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.",
   "@systemProxyModeTip": {},
   "sortBy": "Sort",

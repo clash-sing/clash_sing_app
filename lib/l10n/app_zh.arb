@@ -157,6 +157,13 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "系统代理端口",
   "@systemProxyPort": {},
+  "systemProxyPortActual": "{preferred}（实际 {actual}）",
+  "@systemProxyPortActual": {
+    "placeholders": {
+      "preferred": {"type": "String"},
+      "actual": {"type": "String"}
+    }
+  },
   "systemProxyModeTip": "系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。",
   "@systemProxyModeTip": {},
   "sortBy": "排序",

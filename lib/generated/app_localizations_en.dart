@@ -437,6 +437,11 @@ class SEn extends S {
   String get systemProxyPort => 'System Proxy Port';
 
   @override
+  String systemProxyPortActual(String preferred, String actual) {
+    return '$preferred (actual $actual)';
+  }
+
+  @override
   String get systemProxyModeTip =>
       'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
 
