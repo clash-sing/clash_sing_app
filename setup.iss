@@ -103,25 +103,38 @@ begin
   Result := True;
 end;
 
-// 安装完成时预建 ProgramData 服务部署目录并设置 ACL（SID，避免本地化组名）。
+// 对单个目录：takeown /A 把 owner 设为 Administrators（不受系统语言影响）→
+// icacls /reset 清除显式/继承 ACE → 设置 SYSTEM/Administrators Full、Users RX。
+// 失败写安装日志；helper 部署时仍会严格复核 owner/reparse 并中止不安全路径。
+procedure ApplyServiceDirACL(Dir: String);
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\takeown.exe'), '/F "' + Dir + '" /A',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('takeown /A failed: ' + Dir);
+  Exec(ExpandConstant('{sys}\icacls.exe'), '"' + Dir + '" /reset',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('icacls /reset failed: ' + Dir);
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + Dir + '" /inheritance:r /grant:r ' +
+    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('icacls grant failed: ' + Dir);
+end;
+
+// 安装完成时预建 ProgramData 服务部署目录并设置 owner/ACL（SID，避免本地化组名）。
 // 二进制本身由 App 首次安装服务时经提权 helper 部署。
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   TargetDir, BinDir: String;
-  ResultCode: Integer;
 begin
   if CurStep <> ssPostInstall then Exit;
   TargetDir := ExpandConstant('{commonappdata}\ClashSing');
   BinDir := TargetDir + '\bin';
   ForceDirectories(BinDir);
-  Exec(ExpandConstant('{sys}\icacls.exe'),
-    '"' + TargetDir + '" /inheritance:r /grant:r ' +
-    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{sys}\icacls.exe'),
-    '"' + BinDir + '" /inheritance:r /grant:r ' +
-    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  ApplyServiceDirACL(TargetDir);
+  ApplyServiceDirACL(BinDir);
 end;
 
 // 等待 clash_sing_service 退出（最多 15 秒）；服务不存在直接返回。
