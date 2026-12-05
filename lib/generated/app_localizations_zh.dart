@@ -429,6 +429,11 @@ class SZh extends S {
   String get systemProxyPort => '系统代理端口';
 
   @override
+  String systemProxyPortActual(String preferred, String actual) {
+    return '$preferred（实际 $actual）';
+  }
+
+  @override
   String get systemProxyModeTip =>
       '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
 
@@ -1713,6 +1718,11 @@ class SZhHant extends SZh {
 
   @override
   String get systemProxyPort => '系統代理連接埠';
+
+  @override
+  String systemProxyPortActual(String preferred, String actual) {
+    return '$preferred（實際 $actual）';
+  }
 
   @override
   String get systemProxyModeTip =>

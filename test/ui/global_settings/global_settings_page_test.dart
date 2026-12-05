@@ -1,3 +1,5 @@
+import 'dart:io' as io;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -85,5 +87,80 @@ void main() {
     // 两块一组：第一块上面大圆角，第二块下面大圆角
     expect(frames.first.radius, tileRadius(index: 0, count: 2));
     expect(frames.last.radius, tileRadius(index: 1, count: 2));
+  });
+
+  // 下面三个用例只验证 Windows 专属的系统代理端口行（其他平台不渲染该项）
+  testWidgets('实际端口与首选不同时显示实际值', (tester) async {
+    if (!io.Platform.isWindows) return;
+    CsSettingsStorage().mixedPort = 8890;
+    CsSettingsStorage().effectiveMixedPort = 8899;
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final cubit = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'default-UA');
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingsCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          home: const GlobalSettingsPageMobile(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(GlobalSettingsPageMobile));
+    expect(find.text(S.of(context).systemProxyPortActual('8890', '8899')), findsOneWidget);
+  });
+
+  testWidgets('实际端口与首选相同时只显示首选值', (tester) async {
+    if (!io.Platform.isWindows) return;
+    CsSettingsStorage().mixedPort = 8890;
+    CsSettingsStorage().effectiveMixedPort = 8890;
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final cubit = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'default-UA');
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingsCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          home: const GlobalSettingsPageMobile(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(GlobalSettingsPageMobile));
+    expect(find.text('8890'), findsOneWidget);
+    // 等值时不应出现「实际」后缀文案；断言完整 l10n 文案（不依赖中文关键词），
+    // 英文等任意 locale 下都有效。
+    expect(find.text(S.of(context).systemProxyPortActual('8890', '8890')), findsNothing);
+  });
+
+  testWidgets('实际端口未记录时只显示首选值', (tester) async {
+    if (!io.Platform.isWindows) return;
+    CsSettingsStorage().mixedPort = 8890;
+    CsSettingsStorage().effectiveMixedPort = null;
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final cubit = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'default-UA');
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingsCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          home: const GlobalSettingsPageMobile(),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(GlobalSettingsPageMobile));
+    expect(find.text('8890'), findsOneWidget);
+    // 无实际端口记录时同样不应出现「实际」后缀文案（用完整 l10n 文案断言）
+    expect(find.text(S.of(context).systemProxyPortActual('8890', '8890')), findsNothing);
   });
 }
