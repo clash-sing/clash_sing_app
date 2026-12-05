@@ -19,7 +19,7 @@ import '../../helpers/tv_mode_helper.dart';
 /// 1. TV 形态渲染精简设置项（主题/日志等），且不含分应用代理/全局设置入口；
 /// 2. 允许不安全连接开关：激活即写入 SettingsStorage 并同步 DioClient；
 /// 3. 日志级别弹窗选择：写入 SettingsStorage（无订阅不触发重载）；
-/// 4. Clash 模式与端口显示条目存在性/切换下发（终审补实现项）。
+/// 4. Clash 模式与端口显示条目存在性/切换下发。
 void main() {
   // 注入 MemoryStorage,隔离 MMKV(页面读写设置项;端口显示读 cs_settings)
   setUp(() {

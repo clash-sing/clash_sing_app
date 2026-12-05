@@ -39,7 +39,7 @@ const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],"route":{}}';
 
-/// SubscriptionItem 订阅主页链接（webPageUrl 列）渲染测试（Task 17 勘误补列）：
+/// SubscriptionItem 订阅主页链接（webPageUrl 列）渲染测试（Task 17）：
 /// 1. 有 webPageUrl 的订阅渲染链接文本（旧交互形态），点按经 url_launcher 打开；
 /// 2. 无 webPageUrl（null，本地文件订阅归一结果）不渲染链接。
 ///

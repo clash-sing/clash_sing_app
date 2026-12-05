@@ -10,7 +10,7 @@ on:
 
 jobs:
   # tag 发布车道的前置：幂等创建 draft release，供三个构建车道直传产物，
-  # 彻底绕开 actions/upload-artifact——私有仓库的 Actions 存储配额曾被其
+  # 彻底绕开 actions/upload-artifact——仓库的 Actions 存储配额曾被其
   # 耗尽（默认 90 天保留累积 2.16GB，且月度用量判定下删光存量仍被拒上传），
   # 而 release 资产不占 Actions 存储配额。
   # workflow_dispatch 验证模式无 tag，本 job 跳过；skipped 不阻塞下游（见各构建 job 的 if）。
@@ -119,7 +119,7 @@ jobs:
       - name: Verify Signing Secrets
         if: ${{ env.SIGNING_SECRET == '' }}
         run: |
-          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
+          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/AGENTS.md「签名」一节）。"
           exit 1
 
       # tag 发布：改名后直传 draft release，不经 artifact（绕开 Actions 存储配额，
@@ -232,7 +232,7 @@ jobs:
       - name: Verify Signing Secrets
         if: ${{ env.SIGNING_SECRET == '' }}
         run: |
-          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
+          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/AGENTS.md「签名」一节）。"
           exit 1
 
       - name: Build 32-bit APK
@@ -361,14 +361,14 @@ jobs:
       - name: Sync to External Repository (Release Only)
         env:
           TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
-          # 源仓库（本仓库，私有）的读取凭证：TARGET_TOKEN 未必有私有仓库权限，
+          # 源仓库（本仓库）的读取凭证：读取本仓库 Release 不依赖 TARGET_TOKEN 的权限范围，
           # 读取源仓库 Release（notes / 产物下载）时用它限定对应命令
           # （gh 优先读 GH_TOKEN 环境变量）
           SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
           TARGET_REPO: "clash-sing/clash-sing"
         run: |
-          # fork 或未配置同步 token 的环境：跳过对外发布（仅保留本仓库内部 Release）
+          # fork 或未配置同步 token 的环境：跳过对外发布（仅保留本仓库的 Release）
           if [ -z "$TARGET_TOKEN" ]; then
             echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash-sing repo will NOT get this release."
             exit 0
@@ -394,7 +394,7 @@ jobs:
 
           # 2. 获取源仓库当前 Tag 的 Release Notes
           # 注意：上一步 Generate Notes and Publish 已生成正式 Release 与笔记，
-          # 这里把笔记原样带到外仓；显式用 SOURCE_TOKEN 读取（私有仓库，TARGET_TOKEN 未必可读）
+          # 这里把笔记原样带到外仓；显式用 SOURCE_TOKEN 读取（不依赖 TARGET_TOKEN 的权限范围）
           SOURCE_NOTES=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
 
           # 3. 下载源仓库本 Tag 的全部产物（构建车道已改为规范文件名）

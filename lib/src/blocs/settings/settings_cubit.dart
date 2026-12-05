@@ -7,7 +7,7 @@ part 'settings_state.dart';
 
 /// 应用设置中枢：主题与语言。
 ///
-/// 对齐 fff_vpn 的 SettingsCubit：构造时同步读取持久化值，updateXxx 先写
+/// 构造时同步读取持久化值，updateXxx 先写
 /// 存储再 emit。同步读取保证 MaterialApp 首帧即为持久化主题（无闪白）。
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit() : super(_load());

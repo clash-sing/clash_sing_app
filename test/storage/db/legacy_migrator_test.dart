@@ -107,7 +107,7 @@ void main() {
     expect(a.userOrder, 0);
     expect(a.name, 'A');
     expect(a.url, 'https://a.example.com/sub');
-    // 勘误补列:旧 typed.webPageUrl 承接到新列
+    // 旧 typed.webPageUrl 承接到新列 webPageUrl
     expect(a.webPageUrl, 'https://a.example.com');
     expect(a.lastUpdated, DateTime.fromMillisecondsSinceEpoch(1730000000000));
     expect(a.outboundsCount, isNull);
