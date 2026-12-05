@@ -1082,13 +1082,13 @@ abstract class S {
   /// No description provided for @helperUpdateDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。'**
   String get helperUpdateDialogMessage;
 
   /// No description provided for @helperUpdateRestartNow.
   ///
   /// In zh, this message translates to:
-  /// **'立即重启'**
+  /// **'立即更新'**
   String get helperUpdateRestartNow;
 
   /// No description provided for @helperUpdateSkip.
@@ -1100,7 +1100,7 @@ abstract class S {
   /// No description provided for @helperUpdateRestarting.
   ///
   /// In zh, this message translates to:
-  /// **'正在重启服务，请稍候…'**
+  /// **'正在更新服务，请稍候…'**
   String get helperUpdateRestarting;
 
   /// No description provided for @serviceRestoreDialogTitle.

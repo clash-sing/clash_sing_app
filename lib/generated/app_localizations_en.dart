@@ -527,16 +527,16 @@ class SEn extends S {
 
   @override
   String get helperUpdateDialogMessage =>
-      'The Clash Sing service needs a restart to apply the new version. Administrator permission will be requested briefly.';
+      'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
 
   @override
-  String get helperUpdateRestartNow => 'Restart Now';
+  String get helperUpdateRestartNow => 'Update Now';
 
   @override
   String get helperUpdateSkip => 'Skip for Now';
 
   @override
-  String get helperUpdateRestarting => 'Restarting service, please wait…';
+  String get helperUpdateRestarting => 'Updating service, please wait…';
 
   @override
   String get serviceRestoreDialogTitle => 'Service Not Running';

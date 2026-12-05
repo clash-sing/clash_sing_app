@@ -516,16 +516,16 @@ class SZh extends S {
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。';
+      'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。';
 
   @override
-  String get helperUpdateRestartNow => '立即重启';
+  String get helperUpdateRestartNow => '立即更新';
 
   @override
   String get helperUpdateSkip => '本次跳过';
 
   @override
-  String get helperUpdateRestarting => '正在重启服务，请稍候…';
+  String get helperUpdateRestarting => '正在更新服务，请稍候…';
 
   @override
   String get serviceRestoreDialogTitle => '系统服务未运行';
@@ -1807,16 +1807,16 @@ class SZhHant extends SZh {
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服務需要重啟後才能套用新版本，期間將短暫請求管理員權限。';
+      'Clash Sing 服務需要更新並重啟後才能套用新版本，期間將短暫請求管理員權限。';
 
   @override
-  String get helperUpdateRestartNow => '立即重啟';
+  String get helperUpdateRestartNow => '立即更新';
 
   @override
   String get helperUpdateSkip => '本次略過';
 
   @override
-  String get helperUpdateRestarting => '正在重啟服務，請稍候…';
+  String get helperUpdateRestarting => '正在更新服務，請稍候…';
 
   @override
   String get serviceRestoreDialogTitle => '系統服務未運行';
