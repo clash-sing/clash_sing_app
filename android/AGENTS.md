@@ -43,7 +43,7 @@ Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.k
 ## R8 与 ABI splits
 
 - release 构建：`isMinifyEnabled` + `isShrinkResources`，keep 规则在 `app/proguard-rules.pro`（Flutter、MMKV、coroutines）。
-- ABI splits 的 include 列表按 `target-platform` gradle 属性动态圈定（主干车道不含 armeabi-v7a；直接 gradlew 缺省全 ABI）。
+- ABI splits 的 include 列表按 `target-platform` gradle 属性动态圈定（主干车道不含 armeabi-v7a；直接 gradlew 缺省为 Flutter 支持的三个 ABI）；同一份列表（`targetAbis`）也用于 `packaging.jniLibs.excludes`，把列表外 ABI 的 `.so` 排除出 universal 包（这条打包规则对 APK 和 AAB 都生效）——插件 AAR 自带各 ABI 的 `.so`，不排除的话 universal 包会带着没有 libflutter.so 的半套 ABI。因此主干车道的 universal 包只含 arm64-v8a、x86_64，只支持 32 位 ARM 的设备装它会报 `INSTALL_FAILED_NO_MATCHING_ABIS`，这类设备用 armeabi-v7a 包。
 - ABI splits：`armeabi-v7a` / `arm64-v8a` / `x86_64` + universal APK，产物名 `ClashSing-<versionName>`（`base.archivesName`），对应根 AGENTS.md 的 `flutter build apk --split-per-abi`。
 - 启用 coreLibraryDesugaring（`desugar_jdk_libs` 2.1.5）。
 
