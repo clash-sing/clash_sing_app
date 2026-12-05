@@ -43,7 +43,7 @@ Flutter `mmkv` 插件的原生侧依赖 `com.tencent:mmkv`，`app/build.gradle.k
 ## R8 与 ABI splits
 
 - release 构建：`isMinifyEnabled` + `isShrinkResources`，keep 规则在 `app/proguard-rules.pro`（Flutter、MMKV、coroutines）。
-- ABI splits 的 include 列表按 `target-platform` gradle 属性动态圈定（主干车道不含 armeabi-v7a；直接 gradlew 缺省全 ABI）。
+- ABI splits 的 include 列表按 `target-platform` gradle 属性动态圈定（主干车道不含 armeabi-v7a；直接 gradlew 缺省为 Flutter 支持的三个 ABI）；同一份列表（`targetAbis`）也用于 `packaging.jniLibs.excludes`，把列表外 ABI 的 `.so` 排除出 universal 包（这条打包规则对 APK 和 AAB 都生效）——插件 AAR 自带各 ABI 的 `.so`，不排除的话 universal 包会带着没有 libflutter.so 的半套 ABI。因此主干车道的 universal 包只含 arm64-v8a、x86_64，只支持 32 位 ARM 的设备装它会报 `INSTALL_FAILED_NO_MATCHING_ABIS`，这类设备用 armeabi-v7a 包。
 - ABI splits：`armeabi-v7a` / `arm64-v8a` / `x86_64` + universal APK，产物名 `ClashSing-<versionName>`（`base.archivesName`），对应根 AGENTS.md 的 `flutter build apk --split-per-abi`。
 - 启用 coreLibraryDesugaring（`desugar_jdk_libs` 2.1.5）。
 - 原生库压缩存放（`packaging.jniLibs.useLegacyPackaging = true`）：APK 从 GitHub Release 直接下载，AGP 默认的不压缩存放会让 `.so`（主要是 libbox.so）撑大下载的包；压缩后下载的包小很多，代价是安装时系统把 `.so` 解出到应用的 `lib/` 目录，按 ABI 分的包装好后的总占用比改前多出大约压缩后的 `.so` 那么大，因为解出的一份抵掉了改前 APK 里不压缩的那份（TV 盒子同样如此）；universal 包只解出设备所用的一种 ABI，其余 ABI 的 `.so` 也变成压缩存放，装好后的总占用反而变小。具体大小随 libbox 版本变化。是否生效以构建产物为准：`unzip -v <APK>` 列出的 `lib/` 下所有 `.so` 条目，压缩方式（Method 列）都以 `Defl` 开头（如 `Defl:N`）即为生效，不压缩存放时为 `Stored`。
