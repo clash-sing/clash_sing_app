@@ -75,6 +75,17 @@ android {
         }
     }
 
+    // 原生库（libbox.so 等）压缩存放。AGP 默认不压缩，好处是装好后不用再解出一份、
+    // 从 Google Play 下载时 Play 能压得更小；但本应用的 APK 从 GitHub Release 直接下载，
+    // 拿不到后一条好处，不压缩时 .so 占了包的九成以上。压缩后下载的包小很多，
+    // 代价是安装时系统把 .so 解压到应用目录，按 ABI 分的包装好后的占用多一些。
+    // 以后改从 Google Play 发布时，重新评估这一项。
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     splits {
         abi {
             isEnable = true
