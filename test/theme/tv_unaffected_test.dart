@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/tv_mode_helper.dart';
 
 /// 新界面只给手机（和共用手机页面的桌面）。TV 的形态和交互不一样、没有专门验证过，
-/// 所以 TV 保持开发分支原来的主题和提示条，不跟着变。
+/// 所以 TV 保持原来的主题和提示条，不跟着变。
 void main() {
   group('TV 的主题是原来那一套', () {
     test('配色由种子色生成，不带新界面的色调表，字体不是 Roboto Flex', () {

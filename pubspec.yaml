@@ -54,7 +54,7 @@ dependencies:
   drift: ^2.35.3
 
 # 本地联调临时态：切换到插件源码依赖
-# (SQLite 迁移联调期:插件 4.0.0 精简版尚未发布 pub.dev,保持启用直至 B14 还原)
+# (本地联调插件源码时启用;提交前必须注释掉)
 # dependency_overrides:
 #   flutter_sing_box:
 #     path: ../flutter_sing_box

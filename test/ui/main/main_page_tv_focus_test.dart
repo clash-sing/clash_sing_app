@@ -132,7 +132,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     // 前置条件：切页时框架把焦点交回新路由 scope、rail 焦点环随之消失，
-    // 这是预期交互（用户确认），不要「顺手修」；下面的右移即从该状态进场
+    // 这是预期交互，不是 bug，不要「顺手修」；下面的右移即从该状态进场
     expect(railEntryFocused(tester, 'Subscriptions'), isFalse, reason: '切页后焦点已不在 rail');
 
     // 右移回内容区，再按左键：应回到「当前页面」的入口 Subscriptions，而非固定的 Homepage

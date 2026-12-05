@@ -15,7 +15,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// 例外：手机形态下没有 VPN 权限、并且电源键上方那一行写得出来时不弹，只给读屏播报一次
 /// （见 `powerHintCanShowFailure`）。
 ///
-/// 与 参考工程 的 MyApp 根级 BlocListener 对齐；独立成 widget 便于测试。
+/// 根级 BlocListener；独立成 widget 便于测试。
 class VpnErrorListener extends StatelessWidget {
   const VpnErrorListener({super.key, required this.child});
 
