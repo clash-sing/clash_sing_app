@@ -84,9 +84,21 @@ void main() {
     }
     final frames = tester.widgetList<FieldFrame>(find.byType(FieldFrame)).toList();
     expect(frames, hasLength(2));
-    // 两块一组：第一块上面大圆角，第二块下面大圆角
-    expect(frames.first.radius, tileRadius(index: 0, count: 2));
-    expect(frames.last.radius, tileRadius(index: 1, count: 2));
+    // 圆角由「这一块在整组拼块里的位置」决定。组内除两个输入框外，Windows 上还有
+    // 代理模式/系统代理端口两行（其他平台没有），不能假设输入框是组内第 0/1 块。
+    // 从真实 widget 树取组内实际位置与块数：平台差异、以后增删行都不会让它失效。
+    final groupColumn = tester.widget<Column>(
+      find.ancestor(of: find.byType(FieldFrame).first, matching: find.byType(Column)).first,
+    );
+    final tiles = groupColumn.children.whereType<PressScale>().toList();
+    final firstTile = tester.widget<PressScale>(
+      find.ancestor(of: find.byType(FieldFrame).first, matching: find.byType(PressScale)).first,
+    );
+    final firstIndex = tiles.indexOf(firstTile);
+    expect(firstIndex, greaterThanOrEqualTo(0), reason: '输入框应位于整组拼块内');
+    // 第一块按其在组内的位置取圆角，第二块（相邻）同理：组首顶边大圆角、组尾底边大圆角
+    expect(frames.first.radius, tileRadius(index: firstIndex, count: tiles.length));
+    expect(frames.last.radius, tileRadius(index: firstIndex + 1, count: tiles.length));
   });
 
   // 下面三个用例只验证 Windows 专属的系统代理端口行（其他平台不渲染该项）
