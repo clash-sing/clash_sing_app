@@ -13,9 +13,19 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/tun_stack.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 class MergeSingboxConfig {
+  /// 测试用：覆盖 [_kernelRunsAsService] 的平台判断；为 null 时按平台判断。
+  @visibleForTesting
+  static bool? debugKernelRunsAsService;
+
+  /// 内核是否由系统服务（clash_sing_service）以 LocalSystem / root 身份启动。
+  /// Windows、Linux 是；Android 上内核在 App 自己的权限下运行。
+  static bool get _kernelRunsAsService =>
+      debugKernelRunsAsService ?? (io.Platform.isWindows || io.Platform.isLinux);
+
   static Future<void> merge() async {
     final repository = sl<ProfileRepository>();
     final ProfileEntry? entry =
@@ -24,7 +34,16 @@ class MergeSingboxConfig {
       final srcFile = io.File(await CoreStorage().getProfilePath(entry.id));
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
-        final singBox = SingBox.fromJson(jsonDecode(content));
+        final bool restrict = _kernelRunsAsService;
+        final Object? json = jsonDecode(content);
+        final singBox = SingBox.fromJson(
+          (restrict ? _withoutDialOverrides(json) : json) as Map<String, dynamic>,
+        );
+        if (restrict) {
+          // 只有 tun 的取值要用模板；没有 tun 的订阅不读模板
+          final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
+          _restrictSubscription(singBox, hasTun ? await _templateTun() : null);
+        }
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
         await _mergeGlobalSettings(singBox, entry);
@@ -36,6 +55,152 @@ class MergeSingboxConfig {
         await _writeUsingConfig(singBox, entry);
       }
     }
+  }
+
+  /// 顶层段里，生成模型之外仍保留的段：http_clients（模板用它给规则集下载指定
+  /// HTTP 客户端）和 ntp（保留时间同步，不写系统时钟，见 [_restrictSubscription]）。
+  static const Set<String> _keptUnknownSections = {'http_clients', 'ntp'};
+
+  /// 拨号与监听字段里让内核进入别的网络命名空间（netns）、连接指定 Unix
+  /// socket 并交出套接字（protect_path）的键，任何位置都去掉。
+  static const Set<String> _droppedDialKeys = {'netns', 'protect_path'};
+
+  /// 系统服务启动内核前的配置检查要求部分对象（如 ntp）的键是小写 ASCII。
+  static final RegExp _plainKey = RegExp(r'^[a-z0-9_]+$');
+
+  /// 和 ASCII 键名比较用的形式。内核解码字段名不区分大小写，除大小写外还把
+  /// ſ（U+017F）当作 s、K（U+212A）当作 k；Dart 的 toLowerCase 已把 K 转成 k。
+  static String _asciiFold(String key) =>
+      key.toLowerCase().replaceAll('\u017F', 's');
+
+  /// 原地去掉 [json] 里任何位置的 [_droppedDialKeys]。
+  static Object? _withoutDialOverrides(Object? json) {
+    if (json is Map<String, dynamic>) {
+      json.removeWhere(
+        (key, _) => _droppedDialKeys.contains(_asciiFold(key)),
+      );
+      json.values.forEach(_withoutDialOverrides);
+    } else if (json is List) {
+      json.forEach(_withoutDialOverrides);
+    }
+    return json;
+  }
+
+  /// 订阅只决定节点、DNS 和路由，其余部分由 App 决定。只在
+  /// [_kernelRunsAsService] 为真的平台做。
+  ///
+  /// 原生 sing-box JSON 订阅不经过模板，插件按原样保留未建模的顶层段、出站
+  /// 和入站。内核由系统服务以 LocalSystem / root 身份启动时，订阅里的日志文件、
+  /// 缓存文件路径会让内核以这个身份在指定位置建文件，未建模的段和出站可能
+  /// 启动外部程序或打开端口。所以合并时：
+  /// - 读入前去掉任何位置的 netns、protect_path（[_withoutDialOverrides]）；
+  /// - 顶层只保留生成模型里的段和 [_keptUnknownSections]；ntp 不写系统时钟，
+  ///   不是对象时整段去掉，键名不是小写 ASCII 的去掉；
+  /// - 日志不写到文件；
+  /// - experimental 只保留缓存设置，缓存文件用内核工作目录下的默认位置，
+  ///   clash_api 由 [_mergeExperimental] 写入；
+  /// - 入站只保留第一个 tun 和第一个 mixed（App 只有一个隧道和一个本地代理
+  ///   端口，模式只作用于第一个）；两者都只保留 tag，其余字段由 App 决定：
+  ///   tun 的取值与插件模板相同（[templateTun]，订阅没有 tun 时为 null），
+  ///   订阅给的主机路由表、路由规则、防火墙重定向等参数不进生效配置；
+  ///   mixed 只监听本机，端口由 [applyModeToInbounds] 注入；
+  /// - 未建模类型的出站原位换成同 tag 的 block 出站（tag 不是字符串的换成
+  ///   tag 为空的 block：位置不变，后面出站的下标和内核按下标起的 tag 不变；
+  ///   它在首位且没有 `route.final` 时，默认出站仍是这个 block）；
+  /// - 顶层 `endpoints` 段去掉
+  ///   后，每个 endpoint 在出站列表末尾追加一个 block 出站，不带 endpoint 的
+  ///   原始字段。block 的 tag 与内核给 endpoint 起的 tag 一致：tag 是非空字符
+  ///   串时用它，缺省或为空时用 endpoint 在 `endpoints` 里的下标（与 sing-box
+  ///   一致）；tag 是其他类型的（内核不接受）和与现有出站重名的（tag 为空的
+  ///   出站按它在出站列表里的下标算）不追加。分组成员、selector 默认值、
+  ///   `route.final`、规则和 detour 里对它们的引用因此都还能解析：经占位的
+  ///   连接被拒绝，不会因引用丢失而回落到首个出站或 direct。分组仍按自身规则
+  ///   在成员里选择，例如 urltest 可能选中其余成员。
+  ///
+  /// DNS 服务器经 `endpoint`、`service` 字段引用被去掉的 endpoint 或 service
+  /// 时（tailscale、resolved 等类型），引用无法解析，内核报错、不启动。
+  ///
+  /// 由模板生成的配置本来就在这个范围内，经过这一步不变。
+  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun) {
+    final Object? endpoints = singBox.unknownSections['endpoints'];
+    singBox.unknownSections
+        .removeWhere((key, _) => !_keptUnknownSections.contains(key));
+    final Object? ntp = singBox.unknownSections['ntp'];
+    if (ntp is Map<String, dynamic>) {
+      ntp.removeWhere(
+        (key, _) =>
+            !_plainKey.hasMatch(key) || _asciiFold(key) == 'write_to_system',
+      );
+    } else {
+      singBox.unknownSections.remove('ntp');
+    }
+    singBox.log?.output = null;
+    final CacheFileOptions? cacheFile = singBox.experimental?.cacheFile;
+    if (singBox.experimental != null) {
+      singBox.experimental = ExperimentalOptions()
+        ..cacheFile = (cacheFile?..path = null);
+    }
+    final List<Inbound> inbounds = [];
+    bool hasTun = false;
+    bool hasMixed = false;
+    for (final inbound in singBox.inbounds) {
+      switch (inbound) {
+        case TunInbound(:final tag) when !hasTun:
+          hasTun = true;
+          inbounds.add(
+            TunInbound.fromJson({...templateTun!.toJson(), 'tag': tag}),
+          );
+        case MixedInbound(:final tag) when !hasMixed:
+          hasMixed = true;
+          inbounds.add(MixedInbound(tag: tag)..listen = '127.0.0.1');
+        default:
+          break;
+      }
+    }
+    singBox.inbounds = inbounds;
+    singBox.outbounds = <Outbound>[
+      for (final outbound in singBox.outbounds)
+        if (outbound is! UnknownOutbound)
+          outbound
+        else
+          BlockOutbound(
+            tag: switch (outbound.raw['tag']) {
+              final String tag => tag,
+              _ => '',
+            },
+          ),
+    ];
+    // tag 缺省或为空的出站和 endpoint，内核用它在各自列表里的下标作 tag。
+    final Set<String> tags = {
+      for (final (i, outbound) in singBox.outbounds.indexed)
+        outbound.tag.isEmpty ? '$i' : outbound.tag,
+    };
+    if (endpoints is List) {
+      for (final (i, endpoint) in endpoints.indexed) {
+        Object? tag = endpoint is Map ? endpoint['tag'] : null;
+        if (tag == null || tag == '') tag = '$i';
+        if (tag is String && tags.add(tag)) {
+          singBox.outbounds.add(BlockOutbound(tag: tag));
+        }
+      }
+    }
+  }
+
+  /// 插件模板里的第一个 tun 入站。内核由系统服务启动时，tun 的取值以它为准；
+  /// 桌面 tun 模式下的 interface_name 由 [applyModeToInbounds] 写入。
+  /// 模板里没有 tun 入站时抛 [StateError]，不写出缺少取值的 tun。
+  static Future<TunInbound> _templateTun() async {
+    final Object? template = jsonDecode(
+      await rootBundle.loadString(FlutterSingBoxConstants.templateConfig),
+    );
+    final TunInbound? tun = SingBox.fromJson(template as Map<String, dynamic>)
+        .inbounds
+        .whereType<TunInbound>()
+        .firstOrNull;
+    if (tun == null) {
+      throw StateError('插件模板缺少 tun 入站：${FlutterSingBoxConstants.templateConfig}');
+    }
+    return tun;
   }
 
   /// 给配置中的官方远端规则集补本地 `initial_path`（clash_sing_app#27）。
