@@ -76,11 +76,11 @@ dependency_overrides:
 - **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
 - **build-android-32**（ubuntu）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`）。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
 - **build-windows**（windows）：build_runner → 静默安装 Inno Setup 7.1.0 → 复用 `.\scripts\build_windows.ps1` 打安装包 → 改名直传 draft（`ClashSing-Windows-<tag>-x64.exe`）。
-- **release**：gh 无 `release generate-notes` 子命令（易误记，只有 `release create --generate-notes`），用 REST API `POST /releases/generate-notes` 取 body 再 `release edit --draft=false` 转正；随后同步到外仓 `clash-sing/clash-sing` 对外发布（下载本仓产物 → 外仓创建 release）。公开的 `clash-sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
+- **release**：先下载 Release 上全部 `ClashSing-*` 安装包（产物名须以 `ClashSing-` 开头才会被收录），生成 `SHA256SUMS` 上传到同一 Release；首次转正前这一步下载或上传失败时 Release 停在 draft，重跑 release job 即可；重跑已转正的 Release 时，取到 Release 上现有的清单且内容不变就不重新上传（取不到时照常上传）。在已发布的 tag 上 Re-run all jobs 时，构建车道会替换安装包；若有车道失败、release job 被跳过，Release 上的清单会和安装包对不上，要再跑通一次 release job 更新清单。gh 无 `release generate-notes` 子命令（易误记，只有 `release create --generate-notes`），用 REST API `POST /releases/generate-notes` 取 body，末尾追加「校验」一节（Linux / macOS / Windows 三种核对 SHA256 的方法），再 `release edit --draft=false` 转正；随后同步到外仓 `clash-sing/clash-sing` 对外发布（下载本仓产物 → 外仓创建 release）。公开的 `clash-sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
 
 另支持 workflow_dispatch 手动触发（Actions 页面 → Run workflow）：只跑三个构建 job（build-android / build-android-32 / build-windows，prepare-release 与 release 被条件跳过；构建 job 的 if 已处理 needs 为 skipped 的场景不连带跳过），产物留 artifact **1 天**（`retention-days: 1`，勿改回默认 90 天）供检查，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件（含 `workflow_dispatch`）存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
 
-> 发行说明有两个互不相通的手工来源：根 `CHANGELOG.md` 与 `release-notes/v<版本>.{zh,en}.md`。CI 的 Release Notes 由 `generateReleaseNotes: true` 从提交自动生成，**不读取** `release-notes/`，别指望两者自动同步。
+> 发行说明有两个互不相通的手工来源：根 `CHANGELOG.md` 与 `release-notes/v<版本>.{zh,en}.md`。CI 的 Release Notes 由 REST `POST /releases/generate-notes` 从提交自动生成（末尾追加「校验」一节），**不读取** `release-notes/`，别指望两者自动同步。
 
 ### Windows 打包
 
