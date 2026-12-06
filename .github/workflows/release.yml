@@ -345,6 +345,35 @@ jobs:
     permissions:
       contents: write
     steps:
+      # 汇总本 Release 全部安装包的 SHA256，作为 SHA256SUMS 随 Release 发布，
+      # 核对方法见下面 Generate Notes and Publish 一步追加的「校验」一节。
+      # 须在转正之前上传：转正时 Release 上就要有清单，不留「已发布却缺清单」的时间段；
+      # 外仓同步下载的是全部资产，会把它一起带过去。
+      # - 取舍：外仓同步仍按原流程另下载一次全部资产，不复用这里的 dist/，保持同步步骤不变。
+      # - 只收录 ClashSing-* 开头的资产；draft 会被复用（见 prepare-release），重跑前留在 draft 上、
+      #   这次没重新生成的 ClashSing-* 旧文件也会被列进来，删 tag 重推前先删掉旧 draft。
+      # - --clobber 先删旧附件再上传：重跑已转正的 Release 时，上传失败会让已发布的 Release 缺清单，
+      #   所以先和 Release 上现有的 SHA256SUMS 比对，内容相同就不重新上传
+      - name: Generate SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          rm -rf dist && mkdir -p dist
+          gh release download "$TAG" --repo "$REPO" --dir dist --pattern 'ClashSing-*'
+          cd dist
+          sha256sum ClashSing-* > SHA256SUMS
+          cat SHA256SUMS
+          # 现有清单放在 dist/ 之外；取不到（含 Release 上还没有）时照常上传
+          rm -f ../SHA256SUMS.published
+          if gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --output ../SHA256SUMS.published \
+            && cmp -s SHA256SUMS ../SHA256SUMS.published; then
+            echo "Release $TAG 上已有内容相同的 SHA256SUMS，不重新上传"
+          else
+            gh release upload "$TAG" SHA256SUMS --repo "$REPO" --clobber
+          fi
+
       # 等价原 ncipollo/release-action 的 generateReleaseNotes + 正式发布：
       # gh 无 generate-notes 子命令，用 REST API 生成（该端点只返回内容不落盘），
       # 再经 release edit 写入 body 并把 draft 转为正式发布。
@@ -356,6 +385,19 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh api --method POST "repos/$REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          # 说明附上核对方法（外仓同步会原样带过去）
+          {
+            echo
+            echo "## 校验"
+            echo
+            echo "各安装包的 SHA256 见附件 \`SHA256SUMS\`，下载后核对："
+            echo
+            echo "- Linux：在同一目录运行 \`LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS\`，要安装的那个文件那一行显示 \`OK\` 即通过"
+            echo "- macOS：在同一目录运行 \`shasum -a 256 --ignore-missing -c SHA256SUMS\`，要安装的那个文件那一行显示 \`OK\` 即通过"
+            echo "- Windows（PowerShell）：在同一目录运行 \`(Get-FileHash .\\ClashSing-Windows-$TAG-x64.exe -Algorithm SHA256).Hash\`（核对其他文件时换成该文件名），结果与 \`SHA256SUMS\` 里同名那一行对比（大小写不同不影响）"
+            echo
+            echo "文件名须与 \`SHA256SUMS\` 里一致：清单列出、但目录里没有的文件会被跳过，改过名的文件不会出现 \`OK\` 行；被浏览器改过名的先改回原名。"
+          } >> notes.md
           gh release edit "$TAG" --repo "$REPO" --draft=false --notes-file notes.md
 
       - name: Sync to External Repository (Release Only)
