@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.os.Bundle
 import android.util.DisplayMetrics
 import androidx.core.graphics.createBitmap
 import io.flutter.embedding.android.FlutterActivity
@@ -20,10 +21,74 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.cs.clash_sing_app_channel"
+        // 一键导入链接的通道，Dart 侧是 lib/src/common/import_link_service.dart
+        private const val IMPORT_LINK_CHANNEL = "com.cs.clash_sing_app/import_link"
+        private const val STATE_PENDING_IMPORT_LINKS = "pendingImportLinks"
+
+        // ImportLinkActivity 转来一键导入链接用的 extra（转来的 intent 和桌面图标的一样，见 ImportLinkActivity）
+        const val EXTRA_IMPORT_LINK = "com.cs.clash_sing_app.extra.IMPORT_LINK"
     }
+
+    // Dart 第一次来取（takeImportLink）之前收到的一键导入链接（clash://install-config 等），
+    // 按到达顺序：启动这个界面的那个，和 Dart 准备好之前又来的。Dart 取走后清掉，之后的直接推过去。
+    // 不在 Dart 准备好之前推：没有监听的通道只缓存一条消息，先到的会被后到的挤掉
+    private val pendingImportLinks = ArrayList<String>()
+    private var importLinksTaken = false
+    private var importLinkChannel: MethodChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            // 界面重建（含进程被回收后从最近任务恢复）：Dart 是新起的，还没交出去的链接接着排着。
+            // 系统会再交一次原来的 intent，它的链接已经排过（或已经交给 Dart），不再算一次
+            savedInstanceState.getStringArrayList(STATE_PENDING_IMPORT_LINKS)?.let {
+                pendingImportLinks.addAll(it)
+            }
+            return
+        }
+        // 从最近任务里重新打开时，系统会再交一次原来的 intent：那个链接已经处理过，不再导入
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!fromHistory) {
+            importLinkOf(intent)?.let { pendingImportLinks.add(it) }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(STATE_PENDING_IMPORT_LINKS, ArrayList(pendingImportLinks))
+    }
+
+    // App 已经在运行时，ImportLinkActivity 转来的链接从这里进来（launchMode 是 singleTop，转的时候带 SINGLE_TOP）
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val link = importLinkOf(intent) ?: return
+        if (importLinksTaken) {
+            importLinkChannel?.invokeMethod("importLink", link)
+        } else {
+            pendingImportLinks.add(link)
+        }
+    }
+
+    // ImportLinkActivity 转来的链接；具体格式由 Dart 校验
+    private fun importLinkOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_IMPORT_LINK)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        importLinkChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            IMPORT_LINK_CHANNEL
+        ).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "takeImportLink") {
+                    result.success(ArrayList(pendingImportLinks))
+                    pendingImportLinks.clear()
+                    importLinksTaken = true
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             METHOD_CHANNEL
