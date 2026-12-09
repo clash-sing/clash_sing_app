@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,5 +85,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('sheet'), findsOneWidget);
     expect(find.text('add:https://example.com/a', skipOffstage: false), findsOneWidget);
+  });
+
+  group('鼠标操作的平台：添加页是一块对话框（DesktopDialogPage）', () {
+    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    GoRouter buildDesktopRouter() => GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Text('home')),
+        GoRoute(
+          path: AppRouter.editSub,
+          pageBuilder: (_, state) => DesktopDialogPage<void>(
+            key: state.pageKey,
+            child: Text('add:${AppRouter.importLinkOf(state.extra)?.url ?? ''}'),
+          ),
+        ),
+      ],
+    );
+
+    testWidgets('连续来了两条：只留一块对话框，显示后到的那条；关掉一次回到原来的页面', (tester) async {
+      final router = buildDesktopRouter();
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+      openImportLink(router, (url: 'https://example.com/a', name: null));
+      await tester.pumpAndSettle();
+      openImportLink(router, (url: 'https://example.com/b', name: null));
+      await tester.pumpAndSettle();
+      expect(find.text('add:https://example.com/b'), findsOneWidget);
+      expect(find.text('add:https://example.com/a', skipOffstage: false), findsNothing);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('add:', skipOffstage: false), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('对话框上面开着面板：不替换，新的叠在上面，面板和下面的对话框都留着', (tester) async {
+      final router = buildDesktopRouter();
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+      openImportLink(router, (url: 'https://example.com/a', name: null));
+      await tester.pumpAndSettle();
+      final pageContext = tester.element(find.text('add:https://example.com/a'));
+      showDialog<void>(context: pageContext, useRootNavigator: true, builder: (_) => const Text('sheet'));
+      await tester.pumpAndSettle();
+
+      openImportLink(router, (url: 'https://example.com/b', name: null));
+      await tester.pumpAndSettle();
+      expect(find.text('add:https://example.com/b'), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('sheet'), findsOneWidget);
+      expect(find.text('add:https://example.com/a', skipOffstage: false), findsOneWidget);
+    }, variant: windows);
   });
 }

@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,9 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 /// 接收订阅面板「一键导入」打开 App 时带来的链接（Android：`AndroidManifest.xml` 里
-/// VIEW + BROWSABLE 的 intent-filter 挂在 `ImportLinkActivity`，由它转给 `MainActivity`）。
+/// VIEW + BROWSABLE 的 intent-filter 挂在 `ImportLinkActivity`，由它转给 `MainActivity`；
+/// Windows：安装器 `setup.iss` 注册协议，命令行带着链接启动，已在运行时由第二个实例转给主窗口，
+/// 见 `windows/runner/main.cpp`、`flutter_window.cpp`）。
 ///
 /// Dart 第一次来取（`takeImportLink`）之前收到的链接——启动 App 的那个，和首帧之前又来的——
 /// 原生侧按到达顺序排着，一次交过来，取一次就清掉；之后收到的由原生侧推过来（`importLink`）。
@@ -29,7 +32,7 @@ class ImportLinkService {
   ImportLink? _waiting;
 
   /// 开始接收：先取原生侧排着的链接，之后 App 运行时收到的也交给 [open]。
-  /// 原生侧没有这条通道（Android 以外的平台）时什么都不做。
+  /// 原生侧没有这条通道（Android、Windows 以外的平台）时什么都不做。
   ///
   /// 电视上不打开：添加页是手机的界面，遥控器的方向键进了链接输入框就出不来，走不到「保存」；
   /// 电视加订阅走网页导入（`WebImportPageTv`）。链接照常取走、照常接收，只记一条日志就丢掉：
@@ -118,7 +121,8 @@ void openImportLink(GoRouter router, ImportLink link) {
   }
 }
 
-/// 最上面是一个整页（不是面板、对话框），并且它的返回会放行。
+/// 最上面是一个整页（不是面板、确认框），并且它的返回会放行。鼠标操作的平台上添加页是一块
+/// 对话框（`DesktopDialogRoute`），它就是那一页，也算。
 bool _topPageCanLeave(GoRouter router) {
   Route<dynamic>? top;
   // 谓词第一次就返回 true：只取到最上面那个路由，不关任何东西
@@ -127,5 +131,7 @@ bool _topPageCanLeave(GoRouter router) {
     return true;
   });
   final route = top;
-  return route is PageRoute && route.popDisposition == RoutePopDisposition.pop;
+  return route != null &&
+      (route is PageRoute || route is DesktopDialogRoute) &&
+      route.popDisposition == RoutePopDisposition.pop;
 }
