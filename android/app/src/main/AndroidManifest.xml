@@ -47,10 +47,43 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- 关掉 Flutter 自带的深链接：开着时，打开这个界面的 intent 带 data，引擎就把整条链接
+                 当成 App 内的路由交给 GoRouter（添加页被冲回主页；借 path 能打开任意页面）。
+                 一键导入只走 ImportLinkActivity → ImportLinkService -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ImportLinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <!-- 订阅面板的「一键导入」：clash://install-config?url=…（Clash 系客户端的写法，
+                 clashmeta:// 同格式）、sing-box://import-remote-profile?url=…。
+                 打开的是填好链接的添加订阅页，保存由用户点；格式由 Dart 侧 import_link.dart 校验。
+                 一种动作一个 intent-filter：同一个 filter 里的几行 <data> 会交叉组合。
+                 先进这个不显示界面的 Activity，由它转给 MainActivity（原因见 ImportLinkActivity.kt） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="clash" android:host="install-config"/>
+                <data android:scheme="clashmeta" android:host="install-config"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sing-box" android:host="import-remote-profile"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

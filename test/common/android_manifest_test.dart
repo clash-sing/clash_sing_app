@@ -1,0 +1,50 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('有 BROWSABLE 的 intent-filter 时关掉 Flutter 自带的深链接', () {
+    // 不关的话，网页打开的链接会被引擎当成 App 内的路由交给 GoRouter：App 已经在运行时
+    // 一键导入被冲回主页；网页还能借 path 打开任意页面（例如在局域网开端口的 TV 网页导入）。
+    // 一键导入只走 ImportLinkService。
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android.intent.category.BROWSABLE'));
+    expect(
+      RegExp(r'android:name="flutter_deeplinking_enabled"\s+android:value="false"').hasMatch(manifest),
+      isTrue,
+    );
+  });
+
+  test('一键导入的每个 intent-filter 只有一种动作：系统不会把 scheme 和别家的动作拼在一起交过来', () {
+    // 同一个 intent-filter 里的几行 <data> 会交叉组合（sing-box://install-config 也算匹配），
+    // 交过来以后 Dart 认不出，用户只看到 App 切到前台
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final filters = RegExp(r'<intent-filter>(.*?)</intent-filter>', dotAll: true)
+        .allMatches(manifest)
+        .map((m) => m.group(1)!)
+        .where((f) => f.contains('android.intent.category.BROWSABLE'))
+        .toList();
+    expect(filters, isNotEmpty);
+    final pairs = <String>{};
+    for (final f in filters) {
+      final data = RegExp(r'<data android:scheme="([^"]+)" android:host="([^"]+)"/>').allMatches(f).toList();
+      final hosts = data.map((m) => m.group(2)).toSet();
+      expect(hosts, hasLength(1), reason: f);
+      pairs.addAll(data.map((m) => '${m.group(1)}://${m.group(2)}'));
+    }
+    expect(pairs, {'clash://install-config', 'clashmeta://install-config', 'sing-box://import-remote-profile'});
+  });
+
+  test('网页和别的 App 打开的链接先进中转的 ImportLinkActivity，不直接进 MainActivity', () {
+    // 对方不带 FLAG_ACTIVITY_NEW_TASK 打开链接时，接链接的 Activity 建在对方的任务里。
+    // MainActivity 直接接的话会在那里再起一个 MainActivity 和第二个 Flutter 引擎；
+    // 中转的那个加上 NEW_TASK 交给 App 自己任务里的 MainActivity
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final activities = {
+      for (final m in RegExp(r'<activity\s+android:name="([^"]+)"(.*?)</activity>', dotAll: true).allMatches(manifest))
+        m.group(1)!: m.group(2)!,
+    };
+    expect(activities['.MainActivity'], isNot(contains('android.intent.category.BROWSABLE')));
+    expect(activities['.ImportLinkActivity'], contains('android.intent.category.BROWSABLE'));
+  });
+}
