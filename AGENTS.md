@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 
 ## Project Overview
 
-Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的跨平台代理客户端，支持 Clash 配置格式。Android 端已发布（手机与 Android TV **共用同一 APK**，运行时探测形态切换 UI，见「Android TV 形态」）；Windows 桌面端已发布（桌面专属界面、托盘常驻、开机自启、系统服务托管）；macOS 开发中，iOS / Linux 计划中。
+Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的跨平台代理客户端，支持 Clash 配置格式。Android 端已发布（手机与 Android TV **共/用同一 APK**，运行时探测形态切换 UI，见「Android TV 形态」）；Windows 桌面端已发布（桌面专属界面、托盘常驻、开机自启、系统服务托管）；macOS 开发中，iOS / Linux 计划中。
 
 本仓库位于多仓库工作区（`dg.code-workspace`）中，与三个兄弟仓库协作（路径相对本仓库根）：
 
