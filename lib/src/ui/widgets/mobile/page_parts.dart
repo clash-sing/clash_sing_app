@@ -498,19 +498,126 @@ class CsSwitch extends StatelessWidget {
   }
 }
 
-/// 关掉 [context] 所在的这一页（不是最上面那一个路由）。
+/// 关掉 [context] 所在的这一页（不是最上面那一个路由）。关掉了，或者它已经在退出，返回 true。
 ///
 /// 异步的事做完以后关页用它：等结果的时候上面可能盖了别的（面板、对话框），
-/// `Navigator.pop` 关掉的会是盖在上面的那个，这一页留着。上面有东西时先把它们关掉。
-void closeOwnRoute(BuildContext context) {
+/// `Navigator.pop` 关掉的会是盖在上面的那个，这一页留着。上面有这一页的面板、对话框时先把它们关掉。
+/// 上面盖的是另一页（例如等结果时一键导入打开的添加页）时什么都不关，返回 false：那一页和它弹出的
+/// 东西是别的事，不能连带关掉；这一页留着，由调用方等它回到最上面再关（[CloseOwnRouteWhenShown]）。
+/// 「什么都不关」只对路由表里的页（有 [Page] 的路由，例如 GoRouter 的页面）成立：这一页没有 [Page] 时
+/// 看不出上面哪些是另一页弹出的，从最上面关到这一页或者最近的整页为止，停在整页上时返回 false。
+bool closeOwnRoute(BuildContext context) {
   final route = ModalRoute.of(context);
   // 这一页已经在退出了（人按了返回，或者上一次保存已经关过它）：不再 pop，否则关掉的是下面那一页
-  if (route == null || !route.isActive) return;
+  if (route == null || !route.isActive) return true;
+  if (route.settings case final Page<Object?> own when _routerHasNewerPage(context, own)) return false;
   final navigator = Navigator.of(context);
   if (!route.isCurrent) {
-    navigator.popUntil((r) => r == route);
+    // 路由表里的页（GoRouter 的页面）：这一页后面还有页，就是盖着另一页。没有页的面板、对话框
+    // 跟着它下面的那一页，后面没有页时上面只有这一页自己弹出的东西
+    final pages = navigator.widget.pages;
+    final own = route.settings;
+    if (own is Page<Object?>) {
+      final index = pages.indexOf(own);
+      if (index >= 0 && index < pages.length - 1) return false;
+      navigator.popUntil((r) => r == route);
+    } else {
+      navigator.popUntil((r) => r == route || r is PageRoute);
+      if (!route.isCurrent) return false;
+    }
   }
   navigator.pop();
+  return true;
+}
+
+/// [own] 在 GoRouter 的路由表里，但不是最上面那一页：另一页已经打开（例如一键导入），导航还没重建，
+/// [Navigator.pages] 里还看不到它。这时 pop 这一页，GoRouter 会把路由表里排在它后面的页一起删掉。
+bool _routerHasNewerPage(BuildContext context, Page<Object?> own) {
+  final key = own.key;
+  if (key == null) return false;
+  final routes = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration;
+  final top = routes?.lastOrNull;
+  if (routes == null || top == null || top.pageKey == key) return false;
+  bool contains(List<RouteMatchBase> matches) =>
+      matches.any((m) => m.pageKey == key || (m is ShellRouteMatch && contains(m.matches)));
+  return contains(routes.matches);
+}
+
+/// 异步的事做完以后关掉这一页：上面盖着另一页时（[closeOwnRoute] 返回 false），
+/// 等那一页关掉、这一页回到最上面再关。
+mixin CloseOwnRouteWhenShown<T extends StatefulWidget> on State<T> {
+  bool _closing = false;
+  bool _closeWhenShown = false;
+  VoidCallback? _onClosed;
+
+  /// 等着关页时监听的 GoRouter 路由表（见 [_retryAfterFrame]）。
+  Listenable? _routes;
+
+  /// 已经要求关掉这一页（[closeOwnRouteWhenShown]），还没关掉。这期间页面不该再提交一次，
+  /// 也不该放行返回：关页要等一帧，盖着另一页时要等更久，页面上的按钮这时还点得到。
+  /// 变成 true 时页面会重建一次。
+  bool get closingOwnRoute => _closing;
+
+  /// 这一帧画完后关掉这一页，关掉以后（或它已经在退出）调用 [onClosed]。上面盖着另一页时先不关，
+  /// 等回到最上面再关、再调用；这一页在那之前被移除就不调用。
+  ///
+  /// 不在这一帧里关：别的页可能刚打开（例如一键导入），已经进了 GoRouter 的路由表、导航还没重建，
+  /// 这时看不出上面有页；pop 这一页时 GoRouter 会把路由表里排在它后面的页一起删掉。
+  void closeOwnRouteWhenShown({VoidCallback? onClosed}) {
+    if (!_closing) {
+      _closing = true;
+      if (mounted) setState(() {});
+    }
+    _stopWaiting();
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (closeOwnRoute(context)) {
+        onClosed?.call();
+        return;
+      }
+      _closeWhenShown = true;
+      _onClosed = onClosed;
+      _routes = GoRouter.maybeOf(context)?.routerDelegate?..addListener(_retryAfterFrame);
+    });
+    binding.ensureVisualUpdate();
+  }
+
+  /// 等着关页时再试一次：这一页回到了最上面（依赖变化），或者 GoRouter 的路由表变了（排在后面、
+  /// 还没进导航就被移除的页不会让依赖变化）。在帧尾、导航按新的路由表重建以后试；看这一页是不是
+  /// 最上面和关页在同一个回调里，不在最上面（例如自己开着对话框）就接着等，不替用户关掉对话框。
+  void _retryAfterFrame() {
+    if (!_closeWhenShown) return;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!_closeWhenShown || !mounted || !(ModalRoute.isCurrentOf(context) ?? false)) return;
+      if (!closeOwnRoute(context)) return;
+      _closeWhenShown = false;
+      final onClosed = _onClosed;
+      _onClosed = null;
+      _stopWaiting();
+      onClosed?.call();
+    });
+    binding.ensureVisualUpdate();
+  }
+
+  void _stopWaiting() {
+    _routes?.removeListener(_retryAfterFrame);
+    _routes = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 依赖这一页是不是最上面：盖着的那一页、对话框关掉时这里会再跑一次
+    _retryAfterFrame();
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    super.dispose();
+  }
 }
 
 /// 一块放选项的面板（节点页的排序和视图、日志的级别）。

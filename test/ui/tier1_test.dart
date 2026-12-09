@@ -249,6 +249,33 @@ void main() {
     expect(find.text('base'), findsOneWidget);
   });
 
+  testWidgets('关掉自己这一页：上面盖的是另一页（不是这一页弹出的面板）时不动它，这一页先留着，返回 false', (tester) async {
+    late BuildContext pageContext;
+    Route<void> page(String name, {bool capture = false}) => MaterialPageRoute<void>(
+      builder: (context) {
+        if (capture) pageContext = context;
+        return Scaffold(body: Text(name));
+      },
+    );
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold(body: Text('base'))));
+    nav.currentState!.push(page('own', capture: true));
+    await tester.pumpAndSettle();
+    nav.currentState!.push(page('later'));
+    await tester.pumpAndSettle();
+
+    expect(closeOwnRoute(pageContext), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('later'), findsOneWidget, reason: '后打开的那一页不能被连带关掉');
+
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('own'), findsOneWidget);
+    expect(closeOwnRoute(pageContext), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('base'), findsOneWidget);
+  });
+
   testWidgets('关掉自己这一页：这一页已经在退出了（人按了返回、或者已经关过一次），不再往下多关一页', (tester) async {
     late BuildContext pageContext;
     Route<void> page(String name, {bool capture = false}) => MaterialPageRoute<void>(
