@@ -39,7 +39,6 @@ sing-box 内核的开源代理客户端。粘贴 Clash 订阅链接，一键连�
 macOS、Linux、iOS 暂无安装包。
 
 - **升级**：下载新版，覆盖安装。订阅和规则会保留。
-- **安装被系统拦下**：见[常见问题](https://clashsing.com/docs/faq/)。
 
 ## 怎么核对安装包
 
@@ -48,11 +47,6 @@ macOS、Linux、iOS 暂无安装包。
 - Windows（PowerShell）：运行 `(Get-FileHash .\<安装包文件名> -Algorithm SHA256).Hash`，把输出的值和 `SHA256SUMS` 里同名的那一行对照（大小写不同不影响）。
 - macOS：运行 `shasum -a 256 --ignore-missing -c SHA256SUMS`，要安装的那个文件那一行显示 `OK` 就是一致。
 - Linux：运行 `LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS`，看法同上。
-
-## 常见问题
-
-- [常见问题](https://clashsing.com/docs/faq/)：下载哪个安装包、安装被系统拦下、下载很慢怎么办。
-- [已知问题](https://clashsing.com/docs/known-issues/)：影响较大的问题和绕开的办法。
 
 ## 社区与反馈
 
@@ -78,8 +72,8 @@ Clash Sing 用到这些开源项目：
 - App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的 Google ML Kit 会按 [Google 的说明](https://developers.google.com/ml-kit/android-data-disclosure)向 Google 上报使用统计（设备型号、系统版本、App 包名与版本、性能指标等）。
 - App 自己会访问这些外部地址（ML Kit 的上报见上一条）：
   - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新）。
-  - `github.com` 上的发版页：检查更新。启动时自动检查，设置里可以关。
-  - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：手机版首页显示出口 IP，依次尝试，一个不通换下一个。
+  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关）。
+  - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
   - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
   - `www.gstatic.com/generate_204`：测节点延迟（订阅可以换成别的地址）。
   - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置。

@@ -39,7 +39,6 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 No installers for macOS, Linux, or iOS yet.
 
 - **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
-- **Android blocks the install**: see the [FAQ](https://clashsing.com/en/docs/faq/).
 
 ## Verify your download
 
@@ -48,11 +47,6 @@ Starting with v2.2.1, each release includes a `SHA256SUMS` file with the SHA256 
 - Windows (PowerShell): run `(Get-FileHash .\<installer file name> -Algorithm SHA256).Hash` and compare the value with the line for that file in `SHA256SUMS` (upper or lower case does not matter).
 - macOS: run `shasum -a 256 --ignore-missing -c SHA256SUMS`. `OK` on the line for your installer means the file matches.
 - Linux: run `LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS` and read the result the same way.
-
-## FAQ
-
-- [FAQ](https://clashsing.com/en/docs/faq/): which build to download, Android blocking the install, slow downloads.
-- [Known issues](https://clashsing.com/en/docs/known-issues/): the main problems and how to work around them.
 
 ## Community and feedback
 
@@ -78,8 +72,8 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
 - The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes; according to [Google's disclosure](https://developers.google.com/ml-kit/android-data-disclosure), ML Kit sends usage statistics to Google, such as device model, OS version, app package name and version, and performance metrics.
 - The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
   - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates.
-  - The release page on `github.com`: to check for updates. It checks on launch; you can turn this off in Settings.
-  - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the mobile home screen, tried in turn until one responds.
+  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting).
+  - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds.
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
   - `www.gstatic.com/generate_204`: to test node latency (a subscription can set a different URL).
   - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings.
