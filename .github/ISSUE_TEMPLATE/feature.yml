@@ -1,0 +1,56 @@
+name: 功能建议 / Feature request
+description: 建议 Clash Sing 加一个功能或改一处做法。
+title: "[功能建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一个 issue 只写一条建议。
+        不要贴订阅链接、节点地址、UUID、密码或任何凭据。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认 / Before you submit
+      options:
+        - label: 我已搜过现有 issue，没有找到同样的建议。/ I have searched existing issues.
+          required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 涉及的平台 / Platform
+      multiple: true
+      options:
+        - Android 手机或平板
+        - Android TV 或电视盒子（Beta）
+        - Windows
+        - 所有平台
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决什么问题 / Problem
+      description: 写你在什么场景下遇到什么不便。写清现在的做法和它的缺点。
+      placeholder: 例：我的订阅里有 200 个节点。我想按地区筛选节点。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议做法 / Proposed solution
+      description: 写你希望 App 怎么做。能画图就附图。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代办法 / Alternatives
+      description: 写你现在用的变通办法，或你考虑过的其他做法。别的客户端有这个功能，写出客户端名称。
+    validations:
+      required: false
