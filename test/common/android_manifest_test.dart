@@ -47,4 +47,31 @@ void main() {
     expect(activities['.MainActivity'], isNot(contains('android.intent.category.BROWSABLE')));
     expect(activities['.ImportLinkActivity'], contains('android.intent.category.BROWSABLE'));
   });
+
+  test('去掉 ML Kit 的 CCT 后端注册：扫码不再向 firebaselogging 发使用统计', () {
+    // mobile_scanner 在安卓上用 bundled 的 ML Kit 识别，识别在本机完成；ML Kit 另外经
+    // Google datatransport 的 CCT 后端把使用统计发到 firebaselogging.googleapis.com。
+    // 后端靠 TransportBackendDiscovery 服务上的 meta-data 注册，去掉以后新产生的统计在
+    // 排队之前就被丢掉，不发请求，识别不受影响。
+    // 这里只检查源 manifest；合并后的结果要看构建产物（合并后的 manifest 里不应再有 CctBackendFactory）
+    // 先去掉 XML 注释：被注释掉的规则不生效，不能算数
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
+    expect(manifest, contains('xmlns:tools="http://schemas.android.com/tools"'));
+    final service = RegExp(r'<service\b([^>]*[^/>])>(.*?)</service>', dotAll: true)
+        .allMatches(manifest)
+        .singleWhere(
+          (m) => m.group(1)!.contains(
+            'android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"',
+          ),
+        );
+    // 只去掉 CCT 后端的注册，服务本身留着：服务上不写 tools:node（remove、removeAll、replace 都会去掉或换掉节点）
+    expect(service.group(1), isNot(contains('tools:node')));
+    final cct = RegExp(r'<meta-data\b[^>]*>')
+        .allMatches(service.group(2)!)
+        .map((m) => m.group(0)!)
+        .singleWhere((tag) => tag.contains('android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"'));
+    expect(cct, contains('tools:node="remove"'));
+  });
 }

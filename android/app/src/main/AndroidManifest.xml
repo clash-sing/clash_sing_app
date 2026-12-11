@@ -91,5 +91,17 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 扫码（mobile_scanner → bundled ML Kit）的识别在本机完成。ML Kit 另外经 datatransport
+             的 CCT 后端把使用统计发到 firebaselogging.googleapis.com；去掉这个后端的注册后，新产生的
+             统计在排队前就被丢弃，不发请求，识别不受影响。
+             ML Kit 每次加载扫码器时还会经 Google Play 服务记一条接口调用事件（结果码与耗时，
+             不含扫码内容），由 Play 服务上传，这里去不掉。
+             这段声明依赖扫码库带进来的 datatransport：去掉扫码依赖时一并删掉 -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery">
+            <meta-data
+                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+                tools:node="remove" />
+        </service>
     </application>
 </manifest>
