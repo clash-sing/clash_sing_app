@@ -69,7 +69,7 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
 ## Privacy
 
 - No account, no sign-in.
-- The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes; according to [Google's disclosure](https://developers.google.com/ml-kit/android-data-disclosure), ML Kit sends usage statistics to Google, such as device model, OS version, app package name and version, and performance metrics.
+- The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes. From v2.2.1, its usage statistics are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`; each time ML Kit loads the scanner, it still logs one API call event through Google Play services (the result code and the time taken, none of the scanned content), which Google Play services uploads to Google; the app cannot turn this one off. v2.2.0 and earlier still send usage statistics to these two addresses; see [PRIVACY.md](PRIVACY.md#analytics-and-reporting).
 - The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
   - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates.
   - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting).

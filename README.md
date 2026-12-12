@@ -69,7 +69,7 @@ Clash Sing 用到这些开源项目：
 ## 隐私
 
 - 没有账号，不用登录。
-- App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的 Google ML Kit 会按 [Google 的说明](https://developers.google.com/ml-kit/android-data-disclosure)向 Google 上报使用统计（设备型号、系统版本、App 包名与版本、性能指标等）。
+- App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的是 Google ML Kit：v2.2.1 起，它的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；ML Kit 每次加载扫码器时，仍会经 Google Play 服务记一条接口调用事件（结果码和耗时，不含扫到的内容），由 Google Play 服务上传给 Google，这一条 App 这边关不掉。v2.2.0 及更早的版本仍会向这两个地址上报使用统计，见 [PRIVACY.md](PRIVACY.md#统计与上报)。
 - App 自己会访问这些外部地址（ML Kit 的上报见上一条）：
   - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新）。
   - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关）。
