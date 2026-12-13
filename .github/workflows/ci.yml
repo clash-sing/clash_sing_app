@@ -1,0 +1,56 @@
+name: CI
+
+# 针对合入 main / develop 的 PR 自动运行静态分析与单元测试：
+# - 全程零 Secret，权限最小化为 contents: read
+# - 不设置 paths 过滤，确保纯文档 PR 也能上报状态，避免被 Require status checks 阻塞
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions: {}
+
+# 同一 PR 连续 push 时取消旧的未完成检查，节省 runner 时间
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check No Path Dependency Overrides
+        run: |
+          if grep -A 2 '^dependency_overrides:' pubspec.yaml | grep -q '^[[:space:]]*flutter_sing_box:'; then
+            echo "::error::pubspec.yaml 中仍启用了本地 flutter_sing_box path override，请注释还原后再提交。"
+            exit 1
+          fi
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      - name: Analyze
+        # channel: stable 随 Flutter 升级常引入新的 info 级废弃提示（如 material.dart 迁移），
+        # 用 --no-fatal-infos 确保 error/warning 严格阻断合并，同时不被上游新 info 误伤无关 PR
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
