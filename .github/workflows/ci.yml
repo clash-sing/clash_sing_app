@@ -35,6 +35,11 @@ jobs:
             exit 1
           fi
 
+      # flutter test 在 Linux runner 上会触发传递依赖 cnativeapi（来自 tray_manager）
+      # 的 native assets 编译，需要 GTK3 / X11 / Xi 开发头文件
+      - name: Install Linux Build Headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
