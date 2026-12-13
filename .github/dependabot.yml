@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # 自动维护 GitHub Actions 中锁定到 40 位 Commit SHA 的依赖更新
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci(deps)"
