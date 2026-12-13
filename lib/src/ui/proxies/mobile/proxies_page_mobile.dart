@@ -601,7 +601,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               else
                 _buildGroupTabs(state, controller),
               Expanded(
-                // 换代理组时这一组的列表 200ms 淡入（和网页稿一致，不做左右滑动翻页）
+                // 换代理组时这一组的列表 200ms 淡入（和设计稿一致，不做左右滑动翻页）
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero

@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// 安装脚本 setup.iss 里一键导入的协议注册：和 Android 认的是同一组 scheme（`import_link.dart`）。
+void main() {
+  const schemes = ['clash', 'clashmeta', 'sing-box'];
+
+  late String iss;
+  late List<String> registry;
+
+  setUpAll(() {
+    iss = File('setup.iss').readAsStringSync();
+    final section = RegExp(r'^\[Registry\]\s*$(.*?)(?=^\[)', multiLine: true, dotAll: true).firstMatch(iss);
+    expect(section, isNotNull, reason: 'setup.iss 里要有 [Registry] 段');
+    registry = section!.group(1)!.split('\n').map((l) => l.trim()).where((l) => l.startsWith('Root:')).toList();
+  });
+
+  String? entry(String subkey, String valueName) {
+    for (final l in registry) {
+      if (l.contains('Subkey: "$subkey";') && l.contains('ValueName: "$valueName";')) return l;
+    }
+    return null;
+  }
+
+  for (final scheme in schemes) {
+    test('$scheme:// 注册成 URL 协议，打开命令把整条链接作为一个参数交给 App', () {
+      final key = 'Software\\Classes\\$scheme';
+      final marker = entry(key, 'URL Protocol');
+      // 浏览器只把带空的「URL Protocol」字符串值的键当成协议；写成 ValueType: none 时不会建这个值。
+      // 跟随安装模式（HKA）：管理员安装时写 HKLM，所有用户都能用
+      expect(
+        marker,
+        'Root: HKA; Subkey: "$key"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""',
+      );
+
+      final command = entry('$key\\shell\\open\\command', '');
+      expect(command, isNotNull);
+      // Inno 字符串里 "" 是一个引号：实际写进注册表的是 "<安装目录>\clash_sing_app.exe" "%1"。
+      // %1 不加引号的话，链接里有空格就被拆成几个参数
+      expect(command, endsWith(r'ValueData: """{app}\{#MyAppExeName}"" ""%1"""'));
+    });
+
+    test('$scheme:// 覆盖别的客户端留下的注册时，系统一定走到本程序的打开命令', () {
+      final key = 'Software\\Classes\\$scheme';
+      // shell 的默认值指向别的动作时，系统用那个动作，不用 open
+      final verb = entry('$key\\shell', '');
+      expect(verb, isNotNull);
+      expect(verb, endsWith('ValueData: "open"'));
+      // open 下留着 ddeexec 时，系统把链接经 DDE 交给原来的程序
+      final dde = registry.indexWhere((l) => l.contains('Subkey: "$key\\shell\\open\\ddeexec";'));
+      expect(dde, isNot(-1));
+      expect(registry[dde], contains('Flags: deletekey'));
+      // 打开命令的键里留着 DelegateExecute 时，系统调用它指向的 COM 处理程序，不用默认值里的命令
+      final delegate = entry('$key\\shell\\open\\command', 'DelegateExecute');
+      expect(delegate, isNotNull);
+      expect(delegate, contains('Flags: deletevalue'));
+    });
+  }
+
+  group('卸载时只删仍归本程序分派的协议键', () {
+    late String remove;
+    setUpAll(() {
+      remove =
+          RegExp(r'procedure RemoveImportLinkProtocols\(\);.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    });
+
+    test('打开命令与安装时写的逐字一致：命令参数里带着本程序路径的、只差大小写的都不算', () {
+      expect(remove, isNotEmpty);
+      expect(remove, contains('(Command = Expected)'));
+      expect(remove, isNot(contains('Pos(')));
+      expect(remove, isNot(contains('CompareText(Trim(Command)')));
+    });
+
+    test('安装时清掉的默认动作、ddeexec、DelegateExecute 又被加上的，分派已经归别的程序，不删', () {
+      expect(remove, contains("RegValueExists(HKA, Key + '\\shell\\open\\command', 'DelegateExecute')"));
+      expect(remove, contains("RegKeyExists(HKA, Key + '\\shell\\open\\ddeexec')"));
+      expect(remove, contains("RegQueryStringValue(HKA, Key + '\\shell', '', Verb)"));
+    });
+  });
+
+  test('协议的键卸载时不整键删除：别的客户端之后改注册成它们自己的，卸载不能把它们的也删掉', () {
+    for (final scheme in schemes) {
+      for (final l in registry.where((l) => l.contains('Subkey: "Software\\Classes\\$scheme'))) {
+        expect(l, isNot(contains('uninsdeletekey')), reason: l);
+      }
+    }
+    // 卸载时按打开命令是不是指向本程序决定删不删
+    final uninstall =
+        RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(uninstall, contains('RemoveImportLinkProtocols'));
+    for (final scheme in schemes) {
+      expect(iss, contains("'$scheme'"));
+    }
+  });
+}

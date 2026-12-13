@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 
 ## Project Overview
 
-Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的跨平台代理客户端，支持 Clash 配置格式。Android 端已发布（手机与 Android TV **共用同一 APK**，运行时探测形态切换 UI，见「Android TV 形态」）；Windows 桌面端已发布（桌面专属界面、托盘常驻、开机自启、系统服务托管）；macOS 开发中，iOS / Linux 计划中。
+Clash Sing App — 基于 Flutter 开发、集成 [sing-box](https://github.com/SagerNet/sing-box) 内核的跨平台代理客户端，支持 Clash 配置格式。Android 端已发布（手机与 Android TV **共/用同一 APK**，运行时探测形态切换 UI，见「Android TV 形态」）；Windows 桌面端已发布（桌面专属界面、托盘常驻、开机自启、系统服务托管）；macOS 开发中，iOS / Linux 计划中。
 
 本仓库位于多仓库工作区（`dg.code-workspace`）中，与三个兄弟仓库协作（路径相对本仓库根）：
 
@@ -72,15 +72,15 @@ dependency_overrides:
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，多车道并行构建后统一发布（任一构建 job 失败则整体不发布）：
 
-- **prepare-release**（ubuntu，仅 tag 触发）：幂等创建 draft release（已存在则复用）。产物传递**不走 actions/upload-artifact**——私有仓库的 Actions 存储配额曾被其默认 90 天保留累积耗尽（2.16GB，月度用量判定下删光存量仍被拒上传），release 资产不占该配额，故各车道改名后 `gh release upload --clobber` 直传 draft。注意 prepare-release 与 release 两个 job 无 checkout，gh 命令必须显式 `--repo` 指定仓库（否则 gh 调 git 推断远端失败）。
-- **build-android**（ubuntu）：build_runner → 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
-- **build-android-32**（ubuntu）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`）。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
-- **build-windows**（windows）：build_runner → 静默安装 Inno Setup 7.1.0 → 复用 `.\scripts\build_windows.ps1` 打安装包 → 改名直传 draft（`ClashSing-Windows-<tag>-x64.exe`）。
-- **release**：gh 无 `release generate-notes` 子命令（易误记，只有 `release create --generate-notes`），用 REST API `POST /releases/generate-notes` 取 body 再 `release edit --draft=false` 转正；随后同步到外仓 `clash-sing/clash-sing` 对外发布（下载本仓产物 → 外仓创建 release）。本仓库是组织私有 repo，不能直接对外发布 release，公开的 `clash-sing` 仓库（无代码，仅 README/LICENSE）专职承接对外发布。
+- **prepare-release**（ubuntu）：幂等创建 draft release（已存在则复用）。产物传递**不走 actions/upload-artifact**——仓库的 Actions 存储配额曾被其默认 90 天保留累积耗尽（2.16GB，月度用量判定下删光存量仍被拒上传），release 资产不占该配额，故各车道改名后 `gh release upload --clobber` 直传 draft。注意 prepare-release 与 release 两个 job 无 checkout，gh 命令必须显式 `--repo` 指定仓库（否则 gh 调 git 推断远端失败）。
+- **build-android**（ubuntu，`environment: release`）：build_runner → 按单步 env 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ `if: always()` 清理 keystore → 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
+- **build-android-32**（ubuntu，`environment: release`）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`），同上使用单步 env 注入签名并在构建后立即清理。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
+- **build-windows**（windows）：build_runner → 下载 Inno Setup 7.1.0 并校验官方 SHA256 后静默安装 → 复用 `.\scripts\build_windows.ps1` 打安装包 → 改名直传 draft（`ClashSing-Windows-<tag>-x64.exe`）。
+- **release**（`environment: release`）：先下载 Release 上全部 `ClashSing-*` 安装包（产物名须以 `ClashSing-` 开头才会被收录），生成 `SHA256SUMS` 上传到同一 Release，并在公开仓库上通过 `actions/attest-build-provenance` 生成 SLSA 构建溯源证明；首次转正前这一步下载或上传失败时 Release 停在 draft，重跑 release job 即可；重跑已转正的 Release 时，取到 Release 上现有的清单且内容不变就不重新上传（取不到时照常上传）。在已发布的 tag 上 Re-run all jobs 时，构建车道会替换安装包；若有车道失败、release job 被跳过，Release 上的清单会和安装包对不上，要再跑通一次 release job 更新清单。gh 无 `release generate-notes` 子命令（易误记，只有 `release create --generate-notes`），用 REST API `POST /releases/generate-notes` 取 body，末尾追加「校验」一节（Linux / macOS / Windows 三种核对 SHA256 的方法），再 `release edit --draft=false` 转正，直接在本仓库对外发布（不再同步到外仓 `clash-sing/clash-sing`）。
 
-另支持 workflow_dispatch 手动触发（Actions 页面 → Run workflow）：只跑三个构建 job（build-android / build-android-32 / build-windows，prepare-release 与 release 被条件跳过；构建 job 的 if 已处理 needs 为 skipped 的场景不连带跳过），产物留 artifact **1 天**（`retention-days: 1`，勿改回默认 90 天）供检查，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件（含 `workflow_dispatch`）存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
+手动触发的构建验证已拆分为独立的 `.github/workflows/ci-verify.yml`（Actions 页面 → Verify Build (No Secrets) → Run workflow）：全程不接触生产签名 Secrets（仅 `contents: read` 权限），Android 车道现场用 `keytool` 生成一次性自签 keystore 跑通完整 release 构建，三个验证 job（verify-android / verify-android-32 / verify-windows）产物留 artifact **1 天**（`retention-days: 1`，勿改回默认 90 天）供检查，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
 
-> 发行说明有两个互不相通的手工来源：根 `CHANGELOG.md` 与 `release-notes/v<版本>.{zh,en}.md`。CI 的 Release Notes 由 `generateReleaseNotes: true` 从提交自动生成，**不读取** `release-notes/`，别指望两者自动同步。
+> 发行说明有两个互不相通的手工来源：根 `CHANGELOG.md` 与 `release-notes/v<版本>.{zh,en}.md`。CI 的 Release Notes 由 REST `POST /releases/generate-notes` 从提交自动生成（末尾追加「校验」一节），**不读取** `release-notes/`，别指望两者自动同步。
 
 ### Windows 打包
 
@@ -141,6 +141,7 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 - **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
 - **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
+- **系统代理端口回退（仅 Windows）**：Windows 端系统代理端口支持自动回退，设置页在首选与实际不同时显示实际端口。
 - **Android 17 适配**：目标版本 37。Android 17 及以上写配置时给 tun 入站加 `stack=gvisor`（`utils/tun_stack.dart`），绕开本地网络保护导致的隧道 TCP 无声超时；连接前申请 `ACCESS_LOCAL_NETWORK`（`utils/local_network_permission.dart`，手机与 TV 两条入口都接），拒绝只影响局域网访问。原生侧直接启动（开机自启 / 系统「始终开启的 VPN」）不经过 Dart 重写配置，升级后首次自启可能仍用旧配置。
 - **持久化**：结构化数据用 **SQLite（drift）**：`src/storage/db/` 下 `profiles` / `append_rules` / `app_state` 三表，`ProfileRepository` / `AppendRuleRepository` 是唯一读写入口（选中态事务、配置文件原子写）；键值偏好仍用 **MMKV**（`SettingsStorage`），不使用 SharedPreferences；订阅配置文件本体存 `<存储根>/profiles/profile_<id>.json`（存储根与路径契约由插件 `CoreStorage` 持有；merge 末尾写 `using_config` / `selected_profile_name` 交接键供原生侧定位配置）。旧版本的 profile JSON 与附加规则由 `LegacyMigrator` 在启动时一次性迁入（门槛常量 `kV1MigrationBuild`，发布后冻结；迁移失败不写门槛、下次启动重试，本次不阻断启动）。按订阅个性化（UA / 测试 URL / 证书校验）经 `SettingsResolver` 解析：订阅值优先，空值回退全局。
 - **状态管理**：**已统一为 `flutter_bloc` + `get_it`**：状态类放 `lib/src/blocs/<feature>/`（`XxxCubit` + `XxxState`，手写 Equatable/copyWith），依赖经 `sl<T>()` 注入（`src/injection.dart`），根级 `MultiBlocProvider` 在 `main.dart` 挂载；UI 用 `context.watch/select/read` 与 `BlocBuilder` 消费。新增状态先建 Cubit，不要再引入其它状态管理库。迁移设计见 `docs/superpowers/specs/2026-10-25-riverpod-to-bloc-migration-design.md`。

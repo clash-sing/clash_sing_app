@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-/// TV 用的主题：开发分支原来那一套，原样保留。
+/// TV 用的主题：原来那一套，原样保留。
 ///
 /// 手机（和共用手机页面的桌面）换了新界面的主题（`app_theme.dart`）。TV 的形态和交互不一样，
 /// 新界面没有在 TV 上验证过，所以 TV 不跟着换。

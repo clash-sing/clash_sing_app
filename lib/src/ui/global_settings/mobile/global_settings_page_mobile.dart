@@ -199,11 +199,14 @@ class GlobalSettingsPageMobile extends StatelessWidget {
   /// Windows 专用：系统代理端口输入（1024–65535），数字 TextField 对话框。
   Widget _buildMixedPort(BuildContext context, GlobalSettingsState state) {
     final current = state.mixedPort;
+    // 首选端口被占用时内核会回退到其他端口：上次实际生效值与首选不同时一并展示
+    final effective = CsSettingsStorage().effectiveMixedPort;
+    final hasActual = effective != null && effective != current;
     return ListTile(
       trailing: Icon(CsIcons.edit, size: 18, color: AppTone.of(context).mut),
       title: Text(S.of(context).systemProxyPort),
       subtitle: Text(
-        '$current',
+        hasActual ? S.of(context).systemProxyPortActual('$current', '$effective') : '$current',
       ),
       onTap: () {
         final controller = TextEditingController(text: '$current');

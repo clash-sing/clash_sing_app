@@ -1,23 +1,24 @@
 name: Build and Release
 
+# 仅正式 v* tag 触发；手动验证构建请走无 Secret 的 ci-verify.yml，
+# 避免任意分支通过 workflow_dispatch 触碰生产签名凭据。
 on:
   push:
     tags:
       - "v*"
-  # 手动触发入口：只跑构建 job 做链路验证（release 相关 job 带 if 条件，非 tag 触发时自动跳过），
-  # 用于推正式 tag 前——尤其 Windows CI 首跑调试——零副作用地验证构建
-  workflow_dispatch:
+
+# 顶层默认零权限，按 job 最小化显式授予
+permissions: {}
 
 jobs:
   # tag 发布车道的前置：幂等创建 draft release，供三个构建车道直传产物，
-  # 彻底绕开 actions/upload-artifact——私有仓库的 Actions 存储配额曾被其
+  # 彻底绕开 actions/upload-artifact——仓库的 Actions 存储配额曾被其
   # 耗尽（默认 90 天保留累积 2.16GB，且月度用量判定下删光存量仍被拒上传），
   # 而 release 资产不占 Actions 存储配额。
-  # workflow_dispatch 验证模式无 tag，本 job 跳过；skipped 不阻塞下游（见各构建 job 的 if）。
   prepare-release:
     name: Prepare Draft Release
-    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -40,20 +41,17 @@ jobs:
   build-android:
     name: Build Android APK
     needs: prepare-release
-    # prepare-release 仅 tag 触发才跑；workflow_dispatch 时它被跳过（skipped），
-    # 不能因此连带跳过构建——仅当 prepare 真失败（或整个 run 被取消）时才不跑
-    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
+    # 生产签名 Secrets 绑定至受保护的 release 环境（仅允许 v* tag 部署）
+    environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
-      # tag 模式需向 draft release 上传资产
       contents: write
-    env:
-      SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # 禁止把带 contents: write 权限的 GITHUB_TOKEN 落盘到 .git/config
+          persist-credentials: false
 
       # ubuntu-latest runner 可用磁盘仅 ~20GB，而 Android 构建链要吃 Flutter SDK +
       # NDK r28c（AGP 自动 side-by-side 下载，解压后 ~3GB）+ CMake + AGP 9.x Gradle
@@ -76,7 +74,7 @@ jobs:
           df -h /
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: 'zulu'
           # AGP 9.x 的 lint 工具链按 Java 21 编译（List.removeLast 等 JDK 21 API），
@@ -84,7 +82,7 @@ jobs:
           java-version: '21'
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: 'stable'
           cache: true
@@ -96,36 +94,41 @@ jobs:
         # 注：新版 build_runner 默认删除冲突输出，旧参数 --delete-conflicting-outputs 已被移除
         run: dart run build_runner build
 
+      # 签名 Secrets 仅在 pub get / build_runner 完成后、按单步 env 注入，
+      # 避免暴露给前面步骤的第三方工具与代码生成插件；同时避免 ${{ }} 模板插值进 shell。
       - name: Setup Keystore
-        if: ${{ env.SIGNING_SECRET != '' }}
+        env:
+          SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
-          echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
-          echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
-          echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
-          echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
+          set -euo pipefail
+          if [ -z "$SIGNING_SECRET" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/AGENTS.md「签名」一节）。"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$SIGNING_SECRET" | base64 --decode > android/app/release.keystore
+          {
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+          } > android/local.properties
 
       - name: Build Universal APK
-        if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release --target-platform android-arm64,android-x64
 
       - name: Build Split APKs
-        if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64
 
-      # 签名 secrets 缺失时明确失败：
-      # gradle 的 release buildType 无条件绑定签名配置（android/app/build.gradle.kts），
-      # 缺 keystore/密码时本就会在签名阶段报错，不存在"未签名降级"路径（--no-codesign
-      # 也不是 flutter build apk 的有效选项），与其让构建晦涩地挂掉不如提前给出清晰原因。
-      - name: Verify Signing Secrets
-        if: ${{ env.SIGNING_SECRET == '' }}
-        run: |
-          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
-          exit 1
+      - name: Clean Up Keystore
+        if: always()
+        run: rm -f android/app/release.keystore android/local.properties
 
       # tag 发布：改名后直传 draft release，不经 artifact（绕开 Actions 存储配额，
-      # 改名规则与原 release job 一致，外仓同步与 Release 页看到的即规范文件名）
+      # 改名规则与 Release 页展示一致）
       - name: Upload APKs to Draft Release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -152,30 +155,18 @@ jobs:
           ls -lh
           gh release upload "$TAG" ClashSing-Android-*.apk --repo "$REPO" --clobber
 
-      # workflow_dispatch 验证模式：无 release 可传，产物留 artifact 一天供检查
-      - name: Upload APK Artifacts (manual only)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-release-apks
-          path: build/app/outputs/flutter-apk/*.apk
-          retention-days: 1
-
   build-android-32:
     name: Build Android 32-bit APK (armeabi-v7a)
     needs: prepare-release
-    # 同 build-android：prepare-release 被跳过不影响验证模式构建
-    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
+    environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
-    env:
-      SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       # 同 build-android：runner 磁盘贴边（本车道 v2.0.5 构建成功但 Gradle 缓存
       # 保存已因 No space left on device 失败），构建前清理预装大块内容兜底
@@ -193,14 +184,14 @@ jobs:
           df -h /
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: 'zulu'
           # 与 build-android 保持一致：AGP 9.x lint 需 Java 21
           java-version: '21'
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: 'stable'
           cache: true
@@ -222,27 +213,35 @@ jobs:
         run: dart run build_runner build
 
       - name: Setup Keystore
-        if: ${{ env.SIGNING_SECRET != '' }}
+        env:
+          SIGNING_SECRET: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
-          echo "${{ env.SIGNING_SECRET }}" | base64 --decode > android/app/release.keystore
-          echo "keyAlias=${{ env.KEY_ALIAS }}" > android/local.properties
-          echo "keyPassword=${{ env.KEY_PASSWORD }}" >> android/local.properties
-          echo "storePassword=${{ env.STORE_PASSWORD }}" >> android/local.properties
-
-      - name: Verify Signing Secrets
-        if: ${{ env.SIGNING_SECRET == '' }}
-        run: |
-          echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/CLAUDE.md「签名」一节）。"
-          exit 1
+          set -euo pipefail
+          if [ -z "$SIGNING_SECRET" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 等签名 secrets 未配置，无法进行发布构建（见 android/AGENTS.md「签名」一节）。"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$SIGNING_SECRET" | base64 --decode > android/app/release.keystore
+          {
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+          } > android/local.properties
 
       - name: Build 32-bit APK
-        if: ${{ env.SIGNING_SECRET != '' }}
         run: flutter build apk --release --target-platform android-arm
+
+      - name: Clean Up Keystore
+        if: always()
+        run: rm -f android/app/release.keystore android/local.properties
 
       # tag 发布：单目标平台构建只产一个 APK（文件名随 archivesName 变化），
       # 取目录内唯一 apk 统一命名后直传 draft release
       - name: Upload 32-bit APK to Draft Release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -258,28 +257,72 @@ jobs:
           ls -lh
           gh release upload "$TAG" "ClashSing-Android-${TAG}-armeabi-v7a.apk" --repo "$REPO" --clobber
 
-      # workflow_dispatch 验证模式：产物留 artifact 一天供检查
-      - name: Upload 32-bit APK Artifact (manual only)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-release-apk-v7a
-          path: build/app/outputs/flutter-apk/*.apk
-          retention-days: 1
-
   build-windows:
     name: Build Windows Installer
     needs: prepare-release
-    # 同 build-android：prepare-release 被跳过不影响验证模式构建
-    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
     runs-on: windows-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # 兜底上游问题（subosito/flutter-action#408）：新版 windows-latest 镜像移除了 Git Bash
+      # 默认 PATH 中的 unzip，导致 flutter-action 缓存未命中时解压 Flutter zip 失败。
+      # 若 unzip 缺失，用 runner 预装的 7-Zip 提供轻量垫片（零外部下载）；镜像恢复后自动跳过。
+      - name: Ensure unzip shim on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip 已就绪: $(command -v unzip)"
+            exit 0
+          fi
+          shim_dir="$RUNNER_TEMP/shims"
+          mkdir -p "$shim_dir"
+          cat <<'EOF' > "$shim_dir/unzip"
+          #!/bin/bash
+          set -euo pipefail
+          dst="."
+          src=""
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -d)
+                dst="$2"
+                shift 2
+                ;;
+              -*)
+                shift
+                ;;
+              *)
+                src="$1"
+                shift
+                ;;
+            esac
+          done
+          if [ -z "$src" ]; then
+            echo "unzip shim: missing archive path" >&2
+            exit 2
+          fi
+          mkdir -p "$dst"
+          sevenzip=$(command -v 7z || true)
+          if [ -z "$sevenzip" ] && [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            sevenzip="/c/Program Files/7-Zip/7z.exe"
+          fi
+          if [ -n "$sevenzip" ]; then
+            "$sevenzip" x -y -bd "-o$(cygpath -w "$dst")" "$(cygpath -w "$src")" >/dev/null
+          else
+            tar -xf "$(cygpath -w "$src")" -C "$(cygpath -w "$dst")"
+          fi
+          EOF
+          chmod +x "$shim_dir/unzip"
+          cygpath -w "$shim_dir" >> "$GITHUB_PATH"
+          echo "已写入 unzip 垫片: $(cygpath -w "$shim_dir")"
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: 'stable'
           cache: true
@@ -291,12 +334,20 @@ jobs:
         run: dart run build_runner build
 
       # setup.iss 依赖官方 ChineseSimplified.isl（7.0.2 起自带）与 dynamic WizardStyle（6.6.0+），
-      # choco 社区包 innosetup 滞留在 6.x 不满足要求，故从官方 GitHub Release 静默安装并锁定 7.1.0
+      # choco 社区包 innosetup 滞留在 6.x 不满足要求，故从官方 GitHub Release 静默安装并锁定 7.1.0，
+      # 安装前校验官方发布资产 SHA256，防止供应链篡改。
       - name: Setup Inno Setup
         run: |
           $dst = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.0-x64.exe'
-          curl.exe -L -o $dst "https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe"
+          $expectedSha256 = '0362a383ed217d4c4239b5933866dd96d3eb2102737da92f80f6057a4b40df2f'
+          curl.exe --fail --show-error --silent --location --proto '=https' --tlsv1.2 `
+            -o $dst "https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup 安装器下载失败 (exit code $LASTEXITCODE)" }
+          $actualSha256 = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            Remove-Item -Force $dst
+            throw "Inno Setup SHA256 校验失败: got $actualSha256, expected $expectedSha256"
+          }
           Start-Process -FilePath $dst -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
           # 安装校验：64 位版默认装到 C:\Program Files\Inno Setup 7
           $iscc = 'C:\Program Files\Inno Setup 7\ISCC.exe'
@@ -313,7 +364,6 @@ jobs:
       # 与 Android 产物命名（ClashSing-Android-<tag>-<abi>.apk）风格统一；
       # 文件名不影响 Inno AppId 的升级识别，安装包内部版本仍来自 pubspec
       - name: Upload Installer to Draft Release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -326,25 +376,54 @@ jobs:
           Write-Host "Renamed: $dst"
           gh release upload $env:TAG "build/installer/$dst" --repo $env:REPO --clobber
 
-      # workflow_dispatch 验证模式：产物留 artifact 一天供检查
-      - name: Upload Installer Artifact (manual only)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-release-windows
-          path: build/installer/ClashSing-Setup-*.exe
-          retention-days: 1
-
   release:
     name: Finalize Release
-    # 仅 tag 触发时发布；产物已由各构建车道改名后上传到 draft release，
+    # 产物已由各构建车道改名后上传到 draft release，
     # 任一构建 job 失败则本 job 不执行（draft 保持未发布状态，整体不发布）
-    if: startsWith(github.ref, 'refs/tags/')
     needs: [build-android, build-windows, build-android-32]
+    environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
+      # 汇总本 Release 全部安装包的 SHA256，作为 SHA256SUMS 随 Release 发布，
+      # 核对方法见下面 Generate Notes and Publish 一步追加的「校验」一节。
+      # 须在转正之前上传：转正时 Release 上就要有清单，不留「已发布却缺清单」的时间段。
+      # - 只收录 ClashSing-* 开头的资产；draft 会被复用（见 prepare-release），重跑前留在 draft 上、
+      #   这次没重新生成的 ClashSing-* 旧文件也会被列进来，删 tag 重推前先删掉旧 draft。
+      # - --clobber 先删旧附件再上传：重跑已转正的 Release 时，上传失败会让已发布的 Release 缺清单，
+      #   所以先和 Release 上现有的 SHA256SUMS 比对，内容相同就不重新上传
+      - name: Generate SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          rm -rf dist && mkdir -p dist
+          gh release download "$TAG" --repo "$REPO" --dir dist --pattern 'ClashSing-*'
+          cd dist
+          sha256sum ClashSing-* > SHA256SUMS
+          cat SHA256SUMS
+          # 现有清单放在 dist/ 之外；取不到（含 Release 上还没有）时照常上传
+          rm -f ../SHA256SUMS.published
+          if gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --output ../SHA256SUMS.published \
+            && cmp -s SHA256SUMS ../SHA256SUMS.published; then
+            echo "Release $TAG 上已有内容相同的 SHA256SUMS，不重新上传"
+          else
+            gh release upload "$TAG" SHA256SUMS --repo "$REPO" --clobber
+          fi
+
+      # 为公开仓库的发布产物生成 SLSA 构建溯源证明（公开仓库免费；私有免费库自动跳过，不阻塞发版）。
+      # 用户可通过 `gh attestation verify <安装包> -R clash-sing/clash_sing_app` 验证构建来源。
+      - name: Attest Build Provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/ClashSing-*
+
       # 等价原 ncipollo/release-action 的 generateReleaseNotes + 正式发布：
       # gh 无 generate-notes 子命令，用 REST API 生成（该端点只返回内容不落盘），
       # 再经 release edit 写入 body 并把 draft 转为正式发布。
@@ -356,58 +435,17 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh api --method POST "repos/$REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          # 说明附上核对方法
+          {
+            echo
+            echo "## 校验"
+            echo
+            echo "各安装包的 SHA256 见附件 \`SHA256SUMS\`，下载后核对："
+            echo
+            echo "- Linux：在同一目录运行 \`LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS\`，要安装的那个文件那一行显示 \`OK\` 即通过"
+            echo "- macOS：在同一目录运行 \`shasum -a 256 --ignore-missing -c SHA256SUMS\`，要安装的那个文件那一行显示 \`OK\` 即通过"
+            echo "- Windows（PowerShell）：在同一目录运行 \`(Get-FileHash .\\ClashSing-Windows-$TAG-x64.exe -Algorithm SHA256).Hash\`（核对其他文件时换成该文件名），结果与 \`SHA256SUMS\` 里同名那一行对比（大小写不同不影响）"
+            echo
+            echo "文件名须与 \`SHA256SUMS\` 里一致：清单列出、但目录里没有的文件会被跳过，改过名的文件不会出现 \`OK\` 行；被浏览器改过名的先改回原名。"
+          } >> notes.md
           gh release edit "$TAG" --repo "$REPO" --draft=false --notes-file notes.md
-
-      - name: Sync to External Repository (Release Only)
-        env:
-          TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
-          # 源仓库（本仓库，私有）的读取凭证：TARGET_TOKEN 未必有私有仓库权限，
-          # 读取源仓库 Release（notes / 产物下载）时用它限定对应命令
-          # （gh 优先读 GH_TOKEN 环境变量）
-          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-          TARGET_REPO: "clash-sing/clash-sing"
-        run: |
-          # fork 或未配置同步 token 的环境：跳过对外发布（仅保留本仓库内部 Release）
-          if [ -z "$TARGET_TOKEN" ]; then
-            echo "::warning::TARGET_REPO_TOKEN is not set. Skipping external sync — the public clash-sing repo will NOT get this release."
-            exit 0
-          fi
-
-          echo "${TARGET_TOKEN}" | gh auth login --with-token
-
-          # 1. 检查并清理目标仓库中已存在的 Tag 和 Release
-          echo "Checking for existing release/tag in $TARGET_REPO..."
-
-          # 如果 Release 存在，删除它 (这也通常会把 Tag 变成 orphan tag，或者我们需要显式删除 Tag)
-          if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-             echo "Release $TAG_NAME exists. Deleting..."
-             gh release delete "$TAG_NAME" --repo "$TARGET_REPO" --yes --cleanup-tag
-          else
-             # 如果 Release 不存在但 Tag 存在，删除 Tag
-             # 使用 API 检查 Tag 是否存在
-             if gh api "repos/$TARGET_REPO/git/ref/tags/$TAG_NAME" >/dev/null 2>&1; then
-               echo "Tag $TAG_NAME exists (without release). Deleting..."
-               gh api -X DELETE "repos/$TARGET_REPO/git/refs/tags/$TAG_NAME"
-             fi
-          fi
-
-          # 2. 获取源仓库当前 Tag 的 Release Notes
-          # 注意：上一步 Generate Notes and Publish 已生成正式 Release 与笔记，
-          # 这里把笔记原样带到外仓；显式用 SOURCE_TOKEN 读取（私有仓库，TARGET_TOKEN 未必可读）
-          SOURCE_NOTES=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG_NAME" --repo "${{ github.repository }}" --json body --template '{{.body}}' || echo "Auto-sync from clash_sing_app.")
-
-          # 3. 下载源仓库本 Tag 的全部产物（构建车道已改为规范文件名）
-          rm -rf release-files && mkdir -p release-files
-          GH_TOKEN="$SOURCE_TOKEN" gh release download "$TAG_NAME" --repo "${{ github.repository }}" --dir release-files
-          ls -lh release-files
-
-          # 4. 创建外仓 Release 并上传产物
-          #    --target main: 在目标仓库的 main 分支最新提交上打 Tag
-          echo "Creating Release $TAG_NAME in $TARGET_REPO..."
-
-          gh release create "$TAG_NAME" release-files/* \
-            --repo "$TARGET_REPO" \
-            --target "main" \
-            --title "Release $TAG_NAME" \
-            --notes "$SOURCE_NOTES"

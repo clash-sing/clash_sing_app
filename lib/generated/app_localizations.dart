@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -77,8 +77,7 @@ abstract class S {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,9 +85,7 @@ abstract class S {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -920,6 +917,12 @@ abstract class S {
   /// **'系统代理端口'**
   String get systemProxyPort;
 
+  /// No description provided for @systemProxyPortActual.
+  ///
+  /// In zh, this message translates to:
+  /// **'{preferred}（实际 {actual}）'**
+  String systemProxyPortActual(String preferred, String actual);
+
   /// No description provided for @systemProxyModeTip.
   ///
   /// In zh, this message translates to:
@@ -1079,13 +1082,13 @@ abstract class S {
   /// No description provided for @helperUpdateDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 服务需要重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。'**
   String get helperUpdateDialogMessage;
 
   /// No description provided for @helperUpdateRestartNow.
   ///
   /// In zh, this message translates to:
-  /// **'立即重启'**
+  /// **'立即更新'**
   String get helperUpdateRestartNow;
 
   /// No description provided for @helperUpdateSkip.
@@ -1097,7 +1100,7 @@ abstract class S {
   /// No description provided for @helperUpdateRestarting.
   ///
   /// In zh, this message translates to:
-  /// **'正在重启服务，请稍候…'**
+  /// **'正在更新服务，请稍候…'**
   String get helperUpdateRestarting;
 
   /// No description provided for @serviceRestoreDialogTitle.

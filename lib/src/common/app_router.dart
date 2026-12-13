@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
@@ -38,6 +39,9 @@ class AppRouter {
 
   /// 同上，并且是为了证书问题来的（失败行的「证书设置」）：打开后滚到「跳过证书校验」那一节。
   static const String fromSubscriptionsPageCertificate = 'from-subscriptions-page-certificate';
+
+  /// 打开 [editSub] 添加订阅时 `extra` 里带的一键导入链接（见 `ImportLinkService`）；别的 `extra` 不算。
+  static ImportLink? importLinkOf(Object? extra) => extra is ImportLink ? extra : null;
 
   /// 打开 [editSub] 时 `extra` 说的是什么：是不是从订阅页来的、是不是为证书来的。
   /// 为证书来的也算从订阅页来的。认不出来的 `extra` 两样都不是。
@@ -135,6 +139,7 @@ class AppRouter {
         pageBuilder: (BuildContext context, GoRouterState state) {
           final int? id = int.tryParse(state.pathParameters['id'] ?? '');
           final origin = editSubOrigin(state.extra);
+          final importLink = importLinkOf(state.extra);
           return _formPage(
             state,
             // 添加只有两三个输入框；编辑的字段多
@@ -145,6 +150,7 @@ class AppRouter {
               profileId: id,
               fromSubscriptionsPage: origin.fromSubscriptionsPage,
               focusCertificate: origin.focusCertificate,
+              importLink: importLink,
             ),
           );
         },

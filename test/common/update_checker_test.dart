@@ -76,7 +76,7 @@ void main() {
     test('解析完整重定向 URL 中的 tag', () {
       expect(
         parseTagFromReleaseRedirect(
-          'https://github.com/clash-sing/clash-sing/releases/tag/v1.4.1',
+          'https://github.com/clash-sing/clash_sing_app/releases/tag/v1.4.1',
         ),
         'v1.4.1',
       );
@@ -89,7 +89,7 @@ void main() {
     test('保留 tag 中的预发布后缀', () {
       expect(
         parseTagFromReleaseRedirect(
-          'https://github.com/clash-sing/clash-sing/releases/tag/v1.5.0-beta.1',
+          'https://github.com/clash-sing/clash_sing_app/releases/tag/v1.5.0-beta.1',
         ),
         'v1.5.0-beta.1',
       );

@@ -84,7 +84,7 @@ AppColors _appColors(AppTone t) => AppColors(
   logError: t.bad,
   downloadSpeed: t.ink,
   uploadSpeed: t.ink,
-  // 上游旧界面的「已连接」绿色。现在没有读它的地方，字段是必填的，给同一个绿
+  // 旧界面的「已连接」绿色。现在没有读它的地方，字段是必填的，给同一个绿
   connected: t.fast,
 );
 
