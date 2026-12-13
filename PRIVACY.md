@@ -33,12 +33,12 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 | `https://api.ip.sb/geoip`、`https://ipinfo.io/json`、`https://ipapi.co/json` | 安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个 | 打开首页、点刷新、连接状态变化时；失败后隔 5、15、45 秒各重试一次 |
 | `https://testingcf.jsdelivr.net`（SagerNet 的 `geoip-cn`、`geosite-cn` 规则集） | 更新分流规则集 | 连接后由内核在后台更新（默认每天一次）；第一次连接用 App 自带的规则集 |
 | `https://www.gstatic.com/generate_204`（订阅可以换成别的地址） | 测节点延迟、自动选择节点 | 你测速时；自动选择节点的组定时测 |
-| `180.184.2.2`（字节跳动公共 DNS，明文 UDP 53 端口） | 和系统 DNS 同时查询，用先回来的结果：规则模式下查中国大陆的域名等，直连模式下查所有域名 | 连接期间解析这些域名时 |
+| `180.184.2.2`（字节跳动公共 DNS，明文 UDP 53 端口） | 和系统 DNS 同时查询，用先回来的结果：规则模式下查中国大陆的域名等；全局模式下只用于这些域名地址记录以外的查询（如 TXT、MX）；直连模式下查所有域名 | 连接期间解析这些域名时 |
 | `223.5.5.5`（阿里 DNS，DoH） | 订阅指定的 DNS 服务器写的是域名时，用它解析那个域名 | 只在这类订阅下 |
 
 检查更新、出口 IP 查询、规则集下载请求的是上表的固定地址，不带订阅或节点信息。
 
-另有设置页和订阅里的链接（sing-box 官网与仓库、订阅自带的主页、Releases 页），只在你点击时用系统浏览器打开，不是 App 发的请求。
+另有设置页和订阅里的链接（sing-box 官网与仓库、本项目仓库、订阅自带的主页、Releases 页），只在你点击时打开。安卓上，链接交给手机的浏览器打开（浏览器支持时，显示成 App 上层弹出的浏览器页面），请求由浏览器发出；手机上没有浏览器时，链接在 App 内置的网页窗口里打开，请求由 App 发出，连接期间和 App 自己的请求一样进入 VPN。Windows 上，链接用系统默认浏览器打开。
 
 ### 这些请求走不走节点
 
@@ -47,12 +47,13 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 ## 本机与局域网
 
-- 连接期间，内核在本机开两个端口（按 Clash 订阅和分享链接订阅写，安卓与 Windows 都有）：
-  - 控制接口（Clash API），默认 `127.0.0.1:9090`，没有设密码；
-  - 代理入口，默认 `127.0.0.1:8890`；Windows 可以在设置的「系统代理端口」里改。
+- 连接期间，内核在本机开端口（安卓与 Windows 都有）：
+  - 控制接口（Clash API），默认 `127.0.0.1:9090`，没有设密码；所有类型的订阅都有；
+  - 代理入口：Clash 订阅和分享链接订阅都有，默认 `127.0.0.1:8890`；sing-box 原生订阅只在订阅里写了这类入口时有，端口同样用设置里的值。Windows 可以在设置的「系统代理端口」里改。
   - Windows 上端口被占用时自动换一个。
 - Windows 另有后台服务的控制接口，监听 `127.0.0.1` 的随机端口，不要求凭据。
 - 影响：本机的其他程序能通过这些端口读到当前连接（含访问的域名）和节点名，能切换节点，能使用代理；Windows 上还能经后台服务启停代理。只在设备上装你信任的程序。
+- 安卓上，sing-box 原生订阅自带的入口（代理入口和其他类型的入口）按订阅里写的地址监听。订阅写的是所有网络接口（如 `0.0.0.0`）时，同一网络里的设备也能连上这些入口；入口没设用户名和密码时，它们能用你的代理。只用你信任的订阅。
 - 安卓 TV：打开「Web 导入」页面时，App 开一个网页服务（监听设备所有 IPv4 网络接口的随机端口，明文 HTTP，不验证提交者），供同一网络里的手机提交订阅地址。这段时间同一网络里的设备都能打开这个页面提交地址，订阅地址在局域网里明文传输。只在你信任的家庭网络里用。收到第一个有效的订阅地址后，导入结束时网页服务停止；没有收到时，打开页面 5 分钟后停止；离开页面时停止（页面刚打开、服务还没起好就离开的，服务在启动后 5 分钟停止，期间收到请求会重新计时）。
 
 ## 联系
@@ -97,12 +98,12 @@ This table is for Clash subscriptions and share-link subscriptions. A native sin
 | `https://api.ip.sb/geoip`, `https://ipinfo.io/json`, `https://ipapi.co/json` | Show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds | When the home screen opens, when you tap refresh, when the connection state changes; on failure, retried after 5, 15, and 45 seconds |
 | `https://testingcf.jsdelivr.net` (SagerNet's `geoip-cn` and `geosite-cn` rule sets) | Update the routing rule sets | While connected, the core updates them in the background (once a day by default); the first connection uses the rule sets bundled with the app |
 | `https://www.gstatic.com/generate_204` (a subscription can set a different URL) | Test node latency and pick nodes automatically | When you run a speed test; on a timer for auto-select groups |
-| `180.184.2.2` (ByteDance public DNS, plain UDP port 53) | Queried together with the system DNS, and the first answer is used: in Rule mode for mainland China domains and a few others, in Direct mode for all domains | While connected, when resolving those domains |
+| `180.184.2.2` (ByteDance public DNS, plain UDP port 53) | Queried together with the system DNS, and the first answer is used: in Rule mode for mainland China domains and a few others; in Global mode only for those domains' queries other than address records (such as TXT or MX); in Direct mode for all domains | While connected, when resolving those domains |
 | `223.5.5.5` (Alibaba DNS, DoH) | When a subscription names a DNS server by domain name, resolve that name | Only for such subscriptions |
 
 The update check, the exit-IP lookups, and the rule set downloads request the fixed addresses above and carry no subscription or node information.
 
-Links in Settings and in subscriptions (the sing-box website and repository, a subscription's home page, the Releases page) open in your system browser only when you tap them. They are not requests made by the app.
+Links in Settings and in subscriptions (the sing-box website and repository, this project's repository, a subscription's home page, the Releases page) open only when you tap them. On Android, the link is handed to the phone's browser (shown as a browser page over the app when the browser supports it), and the browser makes the request. If the phone has no browser, the link opens in a web view inside the app, and the app makes the request; while connected, that request enters the VPN like the app's own requests. On Windows, the link opens in your default browser.
 
 ### Do these requests go through a node?
 
@@ -111,12 +112,13 @@ Links in Settings and in subscriptions (the sing-box website and repository, a s
 
 ## Local machine and local network
 
-- While connected, the core opens two ports on the local machine (for Clash subscriptions and share-link subscriptions, on both Android and Windows):
-  - the control interface (Clash API), `127.0.0.1:9090` by default, with no password;
-  - the proxy inbound, `127.0.0.1:8890` by default; on Windows you can change it with "System Proxy Port" in Settings.
+- While connected, the core opens ports on the local machine (on both Android and Windows):
+  - the control interface (Clash API), `127.0.0.1:9090` by default, with no password, for every type of subscription;
+  - the proxy inbound: always for Clash subscriptions and share-link subscriptions, `127.0.0.1:8890` by default; for a native sing-box subscription only when the subscription defines this kind of inbound, and the port is still the one in Settings. On Windows you can change it with "System Proxy Port" in Settings.
   - On Windows, if a port is in use, another one is picked automatically.
 - On Windows, the background service also has a control interface on a random port on `127.0.0.1`, with no credentials required.
 - Effect: other programs on the same device can use these ports to read current connections (including the domains you visit) and node names, switch nodes, and use the proxy; on Windows they can also start or stop the proxy through the background service. Only install programs you trust on the device.
+- On Android, the inbounds defined in a native sing-box subscription (the proxy inbound and inbounds of other types) listen on the addresses the subscription sets. If the subscription sets all network interfaces (such as `0.0.0.0`), devices on the same network can also connect to these inbounds; if an inbound has no username and password, they can use your proxy. Only use subscriptions you trust.
 - Android TV: while the "Web Import" page is open, the app runs a web service (on a random port on all of the device's IPv4 network interfaces, plain HTTP, no check on who submits) so a phone on the same network can submit a subscription URL. During that time any device on the same network can open the page and submit a URL, and the subscription URL travels in plain text on the local network. Use it only on a home network you trust. After the first valid subscription URL is received, the web service stops when the import finishes; if none is received, it stops 5 minutes after the page was opened; it stops when you leave the page (if you leave right after opening it, before the service has finished starting, the service stops 5 minutes after it started, and each request it receives restarts that timer).
 
 ## Contact
