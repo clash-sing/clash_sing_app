@@ -35,7 +35,7 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，复用"
           else
-            gh release create "$TAG" --repo "$REPO" --draft --title "Release $TAG" --notes ""
+            gh release create "$TAG" --repo "$REPO" --draft --title "Clash Sing $TAG" --notes ""
           fi
 
   build-android:
