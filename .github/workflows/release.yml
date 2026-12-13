@@ -269,6 +269,58 @@ jobs:
         with:
           persist-credentials: false
 
+      # 兜底上游问题（subosito/flutter-action#408）：新版 windows-latest 镜像移除了 Git Bash
+      # 默认 PATH 中的 unzip，导致 flutter-action 缓存未命中时解压 Flutter zip 失败。
+      # 若 unzip 缺失，用 runner 预装的 7-Zip 提供轻量垫片（零外部下载）；镜像恢复后自动跳过。
+      - name: Ensure unzip shim on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip 已就绪: $(command -v unzip)"
+            exit 0
+          fi
+          shim_dir="$RUNNER_TEMP/shims"
+          mkdir -p "$shim_dir"
+          cat <<'EOF' > "$shim_dir/unzip"
+          #!/bin/bash
+          set -euo pipefail
+          dst="."
+          src=""
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -d)
+                dst="$2"
+                shift 2
+                ;;
+              -*)
+                shift
+                ;;
+              *)
+                src="$1"
+                shift
+                ;;
+            esac
+          done
+          if [ -z "$src" ]; then
+            echo "unzip shim: missing archive path" >&2
+            exit 2
+          fi
+          mkdir -p "$dst"
+          sevenzip=$(command -v 7z || true)
+          if [ -z "$sevenzip" ] && [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            sevenzip="/c/Program Files/7-Zip/7z.exe"
+          fi
+          if [ -n "$sevenzip" ]; then
+            "$sevenzip" x -y -bd "-o$(cygpath -w "$dst")" "$(cygpath -w "$src")" >/dev/null
+          else
+            tar -xf "$(cygpath -w "$src")" -C "$(cygpath -w "$dst")"
+          fi
+          EOF
+          chmod +x "$shim_dir/unzip"
+          cygpath -w "$shim_dir" >> "$GITHUB_PATH"
+          echo "已写入 unzip 垫片: $(cygpath -w "$shim_dir")"
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
