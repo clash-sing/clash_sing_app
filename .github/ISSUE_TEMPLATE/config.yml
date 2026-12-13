@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题与提问（Telegram 群）/ Questions (Telegram group)
+    url: https://t.me/clash_sing
+    about: 怎么装、怎么导入订阅、怎么设置，请到 Telegram 群提问。
+  - name: 发版与公告（Telegram 频道）/ Announcements (Telegram channel)
+    url: https://t.me/clashsing
+    about: 新版本和公告发在这个频道。

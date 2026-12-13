@@ -1,0 +1,89 @@
+# Clash Sing
+
+[中文](README.md) | English
+
+An open-source proxy client built on the sing-box core. Paste a Clash subscription link, connect with one tap, and switch nodes any time.
+
+[![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
+[![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
+[![Telegram](https://img.shields.io/badge/Telegram-group-2CA5E0?logo=telegram)](https://t.me/clash_sing)
+
+**[Download the latest release →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+
+<p>
+  <img src="docs/screenshots/android-home.png" width="230" alt="Home screen: connected, current node shown">
+  <img src="docs/screenshots/android-import.png" width="230" alt="Import a subscription from a link">
+  <img src="docs/screenshots/android-nodes.png" width="230" alt="Node list: switch nodes">
+</p>
+
+## What it does
+
+- **Import subscriptions**: paste a Clash (YAML) subscription link; it is converted to a sing-box config on import.
+- **One-tap connect**: accept the system permission prompts on first connect; after that, the phone's traffic goes through the selected node.
+- **Switch nodes**: change the node on the home screen; traffic moves to the new node right away.
+- **Disconnect cleanly**: on disconnect the virtual network interface is removed and the phone goes back to a direct connection.
+- **Recovers after network changes**: after switching between Wi-Fi and mobile data, or turning airplane mode on and off, the connection comes back and traffic goes through the node again.
+
+## Download and install
+
+Get the installers from the [Releases page](https://github.com/clash-sing/clash_sing_app/releases/latest). Each release includes:
+
+| File | For |
+| :-- | :-- |
+| `ClashSing-Android-<version>-arm64-v8a.apk` | Recommended. Most 64-bit Android phones |
+| `ClashSing-Android-<version>-armeabi-v7a.apk` | 32-bit Android devices |
+| `ClashSing-Android-<version>-x86_64.apk` | x86_64 Android devices, such as Android emulators on a PC |
+| `ClashSing-Android-<version>-universal.apk` | Contains arm64-v8a and x86_64; largest file. 32-bit devices need the armeabi-v7a build |
+| `ClashSing-Windows-<version>-x64.exe` | Windows installer; see each release's notes for features and fixes |
+
+No installers for macOS, Linux, or iOS yet.
+
+- **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
+
+## Verify your download
+
+Starting with v2.2.1, each release includes a `SHA256SUMS` file with the SHA256 of every installer. Put the installer and `SHA256SUMS` in the same folder and keep the original file name (if your browser renamed the file, rename it back). Then check on a computer:
+
+- Windows (PowerShell): run `(Get-FileHash .\<installer file name> -Algorithm SHA256).Hash` and compare the value with the line for that file in `SHA256SUMS` (upper or lower case does not matter).
+- macOS: run `shasum -a 256 --ignore-missing -c SHA256SUMS`. `OK` on the line for your installer means the file matches.
+- Linux: run `LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS` and read the result the same way.
+
+## Community and feedback
+
+- Questions: ask in the Telegram group [@clash_sing](https://t.me/clash_sing).
+- Releases and announcements: follow the Telegram channel [@clashsing](https://t.me/clashsing).
+- Bugs and feature requests: open an [issue](https://github.com/clash-sing/clash_sing_app/issues) using the form. Do not paste your subscription link, and mask node addresses in logs.
+- Security vulnerabilities: do not describe them in an issue; see [SECURITY.md](SECURITY.md) for how to report.
+
+## Acknowledgements
+
+Clash Sing uses these open-source projects:
+
+- [sing-box](https://github.com/SagerNet/sing-box): the proxy core
+- [sing-box-for-android](https://github.com/SagerNet/sing-box-for-android) (SFA): the Android service code in flutter_sing_box that runs the core and the VPN is adapted from it
+- [sing-geoip](https://github.com/SagerNet/sing-geoip) and [sing-geosite](https://github.com/SagerNet/sing-geosite): the geoip-cn and geosite-cn rule sets used for routing
+- [Flutter](https://github.com/flutter/flutter): the UI
+
+The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) from this organization (open source, GPL-3.0).
+
+## Privacy
+
+- No account, no sign-in.
+- The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes. From v2.2.1, its usage statistics are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`; each time ML Kit loads the scanner, it still logs one API call event through Google Play services (the result code and the time taken, none of the scanned content), which Google Play services uploads to Google; the app cannot turn this one off. v2.2.0 and earlier still send usage statistics to these two addresses; see [PRIVACY.md](PRIVACY.md#analytics-and-reporting).
+- The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
+  - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates.
+  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting).
+  - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds.
+  - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
+  - `www.gstatic.com/generate_204`: to test node latency (a subscription can set a different URL).
+  - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings.
+
+Full details: [PRIVACY.md](PRIVACY.md).
+
+## License
+
+Clash Sing is released under the GPL-3.0 license. See [LICENSE](LICENSE) for the full text.
+
+---
+
+**Disclaimer**: This tool is for learning and research purposes only. Please use it in compliance with local laws and regulations.
