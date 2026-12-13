@@ -8,7 +8,7 @@ body:
       value: |
         **不要贴订阅链接、节点地址、UUID、密码或任何凭据。**
         别人拿到这些信息，就能用你的订阅和节点。
-        贴日志和截图之前，先把这些内容换成 `***`。
+        贴日志和截图之前，先把这些内容换成 `***`。截图里的出口 IP、日志里含用户名的本机路径（如 `C:\Users\<用户名>\…`）也换掉。
 
         使用问题请到 Telegram 群提问：https://t.me/clash_sing 。
         这里只收 Clash Sing 本身的错误。
@@ -48,7 +48,7 @@ body:
     id: device-os
     attributes:
       label: 设备与系统版本 / Device and OS version
-      description: 写设备型号和系统版本。Windows 另写 CPU 架构（x64 或 arm64）。
+      description: 写设备型号和系统版本（Clash Sing 需要安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11）。Windows 另写 CPU 架构（x64 或 arm64）。
       placeholder: 例：Pixel 8，Android 15；或 Windows 11 24H2，arm64
     validations:
       required: true
@@ -75,7 +75,7 @@ body:
       options:
         - Clash（YAML）
         - sing-box（JSON）
-        - V2Ray（分享链接或 Base64）
+        - V2Ray（Base64 编码的分享链接列表）
         - 其他
         - 不知道
     validations:
@@ -117,7 +117,7 @@ body:
     id: windows-proxy-mode
     attributes:
       label: 代理模式（只在 Windows 填）/ Proxy mode (Windows only)
-      description: 打开「设置」，点「进阶配置」一组里的「全局设置」，看「代理模式」。
+      description: 打开「设置」，看「全局设置」里的「代理模式」。设置页是一栏时（默认窗口大小），「全局设置」在「进阶配置」一组里；窗口拉宽、设置页变成两栏时，「全局设置」在右栏。
       options:
         - Tun 模式
         - 系统代理
@@ -159,10 +159,12 @@ body:
     attributes:
       label: 日志 / Logs
       description: |
-        打开「设置」，点「日志」一组里的「代理日志」。贴出问题出现前后的 50 行。
-        日志里没有报错时，在同一组里把「日志等级」改成 `debug`，再复现一次。
+        安卓手机和平板：打开「设置」，点「日志」一组里的「代理日志」；左边有侧栏时，点侧栏的「日志」。日志只在连接期间显示，断开后就看不到；连接失败的，写下界面上的错误提示。
+        电视：打开「设置」，点「日志」一组里的「代理日志」。日志只在连接期间显示；电视上不能复制日志，可以拍照，或写下报错的那一行。
+        Windows：点侧栏的「日志」，或按 Ctrl+L；点「复制全部」，再贴到这里（复制的是当前筛选后的行）。窗口很窄、没有侧栏时，打开「设置」，点「日志」一组里的「代理日志」。界面上的日志只在 App 运行期间保留，退出 App 前先复制。
+        贴出问题出现前后的 50 行。日志里没有报错时，打开「设置」，在「日志」一组里把「日志等级」改成 `DEBUG`，再复现一次。
         **贴之前，把订阅链接、节点地址、UUID 和密码换成 `***`。**
-        日志里还有你访问过的网站域名。不想公开的，也换成 `***`。
+        日志里还有你访问过的网站域名，不想公开的也换成 `***`。日志里有含用户名的本机路径（如 `C:\Users\<用户名>\…`）时，也换掉。
       render: text
     validations:
       required: false
@@ -171,6 +173,6 @@ body:
     id: extra
     attributes:
       label: 补充信息 / Additional context
-      description: 截图、录屏或其他信息。截图和录屏里的订阅链接、节点地址也要先遮掉。
+      description: 截图、录屏或其他信息。截图和录屏里的订阅链接、节点地址、出口 IP 也要先遮掉。
     validations:
       required: false

@@ -2,13 +2,15 @@
 
 [中文](README.md) | English
 
-An open-source proxy client built on the sing-box core. Paste a Clash subscription link, connect with one tap, and switch nodes any time.
+An open-source proxy client built on the sing-box core. Paste a subscription link (Clash, sing-box, or V2Ray), connect with one tap, and switch nodes any time.
 
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-group-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
 **[Download the latest release →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+
+Website: [clashsing.com](https://clashsing.com)
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="Home screen: connected, current node shown">
@@ -18,8 +20,8 @@ An open-source proxy client built on the sing-box core. Paste a Clash subscripti
 
 ## What it does
 
-- **Import subscriptions**: paste a Clash (YAML) subscription link; it is converted to a sing-box config on import.
-- **One-tap connect**: accept the system permission prompts on first connect; after that, the phone's traffic goes through the selected node.
+- **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import. A single share link (such as `vless://…`) cannot be imported directly. On Android phones and Windows you can also import a local file (json, yaml, yml, or txt).
+- **One-tap connect**: accept the system permission prompts on first connect; after that, traffic goes through the node or direct, according to the selected mode.
 - **Switch nodes**: change the node on the home screen; traffic moves to the new node right away.
 - **Disconnect cleanly**: on disconnect the virtual network interface is removed and the phone goes back to a direct connection.
 - **Recovers after network changes**: after switching between Wi-Fi and mobile data, or turning airplane mode on and off, the connection comes back and traffic goes through the node again.
@@ -38,6 +40,9 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 
 No installers for macOS, Linux, or iOS yet.
 
+- **Requirements**: Android 8.0 or later; Windows 10 or 11 on x64, or Windows 11 on arm64.
+- **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it uses the TV interface automatically.
+- **Windows 11 on arm64**: install the x64 installer; the app runs under x64 emulation.
 - **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
 
 ## Verify your download
@@ -52,7 +57,8 @@ Starting with v2.3.0, each release includes a `SHA256SUMS` file with the SHA256 
 
 - Questions: ask in the Telegram group [@clash_sing](https://t.me/clash_sing).
 - Releases and announcements: follow the Telegram channel [@clashsing](https://t.me/clashsing).
-- Bugs and feature requests: open an [issue](https://github.com/clash-sing/clash_sing_app/issues) using the form. Do not paste your subscription link, and mask node addresses in logs.
+- Releases and announcements are also posted on X: [@clashsing](https://x.com/clashsing).
+- Bugs and feature requests: open an [issue](https://github.com/clash-sing/clash_sing_app/issues) using the form. Do not paste your subscription link; mask node addresses, your exit IP, and local paths that contain your user name in logs and screenshots.
 - Security vulnerabilities: do not describe them in an issue; see [SECURITY.md](SECURITY.md) for how to report.
 
 ## Acknowledgements
@@ -71,12 +77,12 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
 - No account, no sign-in.
 - The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes. From v2.3.0, its usage statistics are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`; each time ML Kit loads the scanner, it still logs one API call event through Google Play services (the result code and the time taken, none of the scanned content), which Google Play services uploads to Google; the app cannot turn this one off. v2.2.0 and earlier still send usage statistics to these two addresses; see [PRIVACY.md](PRIVACY.md#analytics-and-reporting).
 - The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
-  - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates.
-  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting).
+  - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates and updating a subscription that is past its interval when you connect.
+  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting and by default checks on every launch).
   - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds.
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
-  - `www.gstatic.com/generate_204`: to test node latency (a subscription can set a different URL).
-  - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings.
+  - `www.gstatic.com/generate_204`: to test node latency (on Android phones and Windows you can set a different URL for auto-select groups in global settings or for a single subscription).
+  - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS; in Global mode, only queries other than address records (such as TXT or MX) for those domains are sent this way. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings (except one the app cannot read and rebuilds from its template; see [PRIVACY.md](PRIVACY.md)).
 
 Full details: [PRIVACY.md](PRIVACY.md).
 
