@@ -2,7 +2,7 @@
 
 [English](#privacy)
 
-适用版本：Clash Sing v2.2.1（安卓与 Windows）。
+适用版本：Clash Sing v2.3.0（安卓与 Windows）。
 
 ## 不用账号
 
@@ -12,7 +12,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 - App 和 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 自己的代码里没有统计、遥测或崩溃上报。
 - 安卓版扫二维码用的是 Google ML Kit：
-  - v2.2.1 起，App 关掉了 ML Kit 的使用统计上报：ML Kit 的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；扫码不受影响。
+  - v2.3.0 起，App 关掉了 ML Kit 的使用统计上报：ML Kit 的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；扫码不受影响。
   - 有一条 App 这边关不掉：ML Kit 每次加载扫码器时，经 Google Play 服务记一条接口调用事件，事件里有结果码和耗时，没有扫到的内容；由 Google Play 服务上传给 Google。
   - v2.2.0 及更早的版本：按 [Google 的说明](https://developers.google.com/ml-kit/android-data-disclosure)，ML Kit 向 Google 上报诊断与使用统计（设备厂商与型号、系统版本、App 包名与版本、延迟等性能指标、事件类型如功能初始化与识别），上报地址是 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`。
 
@@ -66,7 +66,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 [中文](#隐私说明)
 
-Applies to: Clash Sing v2.2.1 (Android and Windows).
+Applies to: Clash Sing v2.3.0 (Android and Windows).
 
 ## No account
 
@@ -76,7 +76,7 @@ Clash Sing has no account and no sign-in. The app does not connect to any server
 
 - The code of the app and of [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) has no analytics, telemetry, or crash reporting.
 - The Android build uses Google ML Kit to scan QR codes:
-  - From v2.2.1, the app turns off ML Kit's usage statistics: they are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`. Scanning is not affected.
+  - From v2.3.0, the app turns off ML Kit's usage statistics: they are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`. Scanning is not affected.
   - One report cannot be turned off from the app: each time ML Kit loads the scanner, it logs one API call event through Google Play services; the event has the result code and the time taken, and none of the scanned content. Google Play services uploads it to Google.
   - v2.2.0 and earlier: according to [Google's disclosure](https://developers.google.com/ml-kit/android-data-disclosure), ML Kit sends diagnostics and usage statistics to Google (device manufacturer and model, OS version, app package name and version, performance metrics such as latency, and event types such as feature initialization and detection) to `firebaselogging.googleapis.com` and `firebaselogging-pa.googleapis.com`.
 

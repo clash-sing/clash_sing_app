@@ -1,5 +1,50 @@
 # Changelog
 
+## [2.3.0] - 2026-12-14
+
+本次更新聚焦**订阅一键导入**、**Windows 端端口与实时流量体验**、**安全隐私加固**与**Android 安装包精简**：Android 与 Windows 均已支持从订阅面板点击 `clash://` / `clashmeta://` / `sing-box://` 链接一键唤起添加订阅；随内核封装 flutter_sing_box 4.1.1 补齐 Windows 端实时网速与流量数据、新增端口被占用自动回退与 ProgramData 服务安全部署；桌面端系统服务收口原生订阅配置能力，Android 扫码移除 ML Kit 使用统计上报，APK 体积大幅缩减约 60%，并完成仓库开源文档与 `SHA256SUMS` 校验发布链路建设。
+
+### ✨ 新功能
+
+#### 🔗 订阅面板一键导入
+
+- Android 与 Windows 均支持 `clash://install-config`、`clashmeta://install-config`、`sing-box://import-remote-profile` 协议链接：从浏览器或订阅面板点击后自动唤起应用，打开并预填链接与名称的「添加订阅」页（仅接受含主机名的 `http`/`https` 链接，由用户确认保存）
+- Android：通过透明转发入口将链接交给主界面，按到达顺序排队处理，从最近任务重新打开不再重复触发；关掉 Flutter 默认深链接避免误判为内部路由；Android TV 忽略不弹出；添加页保存成功后仅关闭自身页面，不误关后续打开的页面或对话框
+- Windows：安装器在注册表注册上述三个协议（同步清理可能干扰分派的 `ddeexec` 与 `DelegateExecute`，卸载时仅移除仍指向本程序的协议项）；应用运行中通过主窗口接管链接并唤醒（支持管理员运行时的 UIPI 放行），连续点击时替换当前添加订阅对话框而非叠层
+
+#### 💻 Windows 体验增强（含内核封装 4.1.0 / 4.1.1）
+
+- **实时流量与网速**：补齐 Windows 端实时流量状态流（接入 Clash API WebSocket `/traffic`），首页网速曲线与上下行实时读数恢复正常更新，支持断线后延迟自动重连
+- **端口被占用自动回退**：启动或重载时若首选混合代理端口或 Clash API 端口被占用（含 Windows 系统排除段），自动回退至可用候选端口或系统随机端口，发生绑定冲突时最多换端口重试 3 次；系统代理注册表与控制接口同步使用实际生效端口
+- **设置页显示实际端口**：当实际生效的系统代理端口与首选端口不同时，设置页一并展示实际值（如 `7890（实际 7897）`）
+- **ProgramData 服务部署**：Windows 安装器预建 `%ProgramData%\ClashSing\bin` 目录并设置所有者与 ACL 权限（卸载时安全清理），系统服务改由 `deployment.json` 清单摘要判定待生效更新；连接前的服务更新引导弹窗文案同步调整为「更新并重启」/「立即更新」
+
+### 🐛 问题修复
+
+#### 🔒 安全与隐私
+
+- **桌面端系统服务配置收口**：Windows / Linux 上 sing-box 由系统服务以高权限启动时，合并原生 sing-box 订阅配置仅保留节点、DNS 与路由能力——过滤 `netns` / `protect_path`、限制顶层段（移除 `ntp.write_to_system`）、禁止日志写文件、缓存文件固定使用默认位置、入站仅保留标准 `tun` 与监听 `127.0.0.1` 的 `mixed`，并将未建模出站及被移除的 `endpoint` 替换为同 tag 的 `block` 出站，防止恶意订阅越权写文件、启动外部程序或对外监听（Android 不受影响）
+- **Android 扫码停止上报 ML Kit 使用统计**：从 `AndroidManifest.xml` 移除 Google `datatransport` 的 CCT 后端注册，扫码不再向 `firebaselogging.googleapis.com` 与 `firebaselogging-pa.googleapis.com` 发送使用统计，识别功能不受影响（注：每次加载扫码器经 Google Play 服务记录的接口调用事件仅含结果码与耗时、不含扫码内容，应用侧无法关闭，已在 `PRIVACY.md` 中说明）
+
+#### 💻 Windows（含内核封装 4.1.0）
+
+- 修复提权执行服务安装 / 更新 / 重启 / 卸载时未等待子进程结束或丢失退出码的问题：现在透传真实退出码，用户拒绝 UAC 或旧服务刚停止时不再被误判为成功，并相应放宽提权操作超时
+- 加固端口回退失败路径：IPv6 无端口后缀的 `external_controller` 不再被误改写，错误文本解析不出失败端口时计入排除集，写入实际端口失败不再抛出未捕获异常
+
+#### 🤖 Android 打包
+
+- 修复 `universal` APK 混入无关 ABI 半套原生库的问题：按目标平台严格排除未构建的 ABI，去掉 `armeabi-v7a` / `x86` 中缺少 `libflutter.so` 的残留依赖库，避免 32 位设备误装 64 位 `universal` 包后启动闪退
+
+### ♻️ 优化
+
+- **Android APK 体积大幅缩减**：原生库（`.so`）改为压缩存放，`arm64-v8a` 安装包从约 115 MB 降至约 44 MB，`x86_64` 从约 122 MB 降至约 46 MB（下载体积降幅约 60%，安装后解压占用略增约 40 MB）
+- **开源与发布链路**：应用内检查更新、主页与 Windows 安装器链接切换至公开仓库 `clash-sing/clash_sing_app`；补齐中英文 `README`、`PRIVACY.md`、`SECURITY.md` 与 Issue / PR 模板；发布产物随附 `SHA256SUMS` 校验清单、核对说明与 SLSA 构建溯源证明，并新增自动化静态分析 / 单元测试 CI 与无密钥手动构建验证工作流
+
+### 📦 内核与依赖
+
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v4.1.1**（包含 v4.1.0 的 Windows 端口自动回退、ProgramData 服务部署与提权退出码透传，以及 v4.1.1 的 Windows 实时流量状态流 `connectedStatusStream`）
+- 随附 Windows 系统服务组件 `clash_sing_helper.exe`（amd64 / arm64）升级至 **v0.3.0**（支持 ProgramData 部署与 `deployment.json` 清单校验、新增 `version` / `cleanup` 子命令、控制接口仅监听回环地址、启动内核前校验配置并通过标准输入传入）
+
 ## [2.2.0] - 2026-11-30
 
 本次更新规模较大，**手机端与 Windows 桌面端界面全面重做**：手机端改为悬浮底栏 + 全局电源键的一屏控制台，桌面端获得专属布局与重度操作（侧栏电源键、网速曲线、托盘连接菜单、键盘快捷键、节点与日志搜索）。订阅体验同步升级：**按「更新周期」自动更新**、连接前检查订阅新鲜度、**User-Agent / 测试 URL / 证书校验 / 附加规则可按订阅单独设置**；结构化数据迁移至 **SQLite**，并完成 **Android 17 适配**（gvisor 协议栈与本地网络权限）。随内核封装 flutter_sing_box 4.0.0 合入多项订阅兼容性修复，应用同时更换全新标志。
