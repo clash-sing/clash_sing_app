@@ -72,6 +72,10 @@ Clash Sing 用到这些开源项目：
 
 内核封装是本组织的 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box)（开源，GPL-3.0）。
 
+## 友情链接
+
+- [LINUX DO](https://linux.do)
+
 ## 隐私
 
 - 没有账号，不用登录。

@@ -72,6 +72,10 @@ Clash Sing uses these open-source projects:
 
 The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) from this organization (open source, GPL-3.0).
 
+## Links
+
+- [LINUX DO](https://linux.do)
+
 ## Privacy
 
 - No account, no sign-in.
