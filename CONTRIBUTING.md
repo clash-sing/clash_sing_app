@@ -16,8 +16,6 @@ Security vulnerabilities: do not describe them in an issue; see [SECURITY.md](SE
 
 ## Pull requests
 
-For a large change, please open an issue first so we can agree on the approach before you write the code.
-
 1. Fork the repository and create your branch from `develop`. Open the pull request against `develop`, not `main`.
 2. Use Flutter on the stable channel (the Dart SDK version is set in `pubspec.yaml`), then run:
    - `flutter pub get`
@@ -43,7 +41,7 @@ Clash Sing is licensed under [GPL-3.0](LICENSE). By submitting a pull request, y
 
 **Bug 与功能建议**：在 [Issues](https://github.com/clash-sing/clash_sing_app/issues) 用「Bug 报告」或「功能建议」表单提交。不要贴订阅链接；日志和截图里的节点地址、token、本机路径先遮掉。不要在 issue 里写安全漏洞，怎么报告见 [SECURITY.md](SECURITY.md)。
 
-**提交 PR**：大改动请先开 issue 商量做法，再写代码。
+**提交 PR**：
 
 1. Fork 仓库，从 `develop` 拉分支；PR 提到 `develop`，不要提到 `main`。
 2. 用 stable 渠道的 Flutter（Dart SDK 版本见 `pubspec.yaml`），然后运行：
