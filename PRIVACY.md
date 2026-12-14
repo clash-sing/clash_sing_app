@@ -19,41 +19,52 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 ## 存在你设备上的数据
 
 - 订阅地址、订阅内容、节点、规则和设置存在你的设备上（SQLite 数据库、配置文件和 MMKV）。订阅地址里常带你的订阅令牌；订阅内容和 App 生成的配置文件里有节点地址和连接凭据（如 UUID、密码）。
+- 使用 Clash 订阅和分享链接订阅时，内核还写一个缓存文件 `cache.db`，存着你在各节点分组里选中的节点，以及 fakeip 对应的域名（也就是你访问过的部分域名）；断开连接后这个文件仍保留。Windows 上它在 `%LocalAppData%\com.clashsing\clash_sing_app`，安卓上在 App 的外部存储目录。sing-box 原生订阅看订阅自己的设置。
 - 安卓：卸载 App 或在系统设置里清除 App 数据，会删除设备上的这些数据。App 没有关闭安卓的系统备份；你开着 Google 备份时，这些数据可能会随备份存进你的 Google 账号，卸载 App 不会删掉已有的备份。
-- Windows：卸载时，安装程序停止并删除后台服务，清理 `%ProgramData%\ClashSing` 和各个用户的 `%LocalAppData%\com.clashsing`。订阅数据库在 `%APPDATA%\com.clashsing\clash_sing_app`，卸载不会删除；要彻底清除，手动删掉这个目录。
+- Windows：内核的输出写在 `%LocalAppData%\com.clashsing\clash_sing_app\.helper-sing-box.log`（超过 10 MB 时只留最后 2 MB）。内核每次退出时，后台服务把内核最后 4096 字节的输出追加到同一目录的 `.helper.log`（这个文件同样以 10 MB 为上限）。这两个日志文件里可能有你访问过的域名：在默认设置下，Clash 订阅和分享链接订阅的日志里有，sing-box 原生订阅看订阅自己的日志设置。
+- Windows 卸载：安装程序停止并删除后台服务，删除 `%ProgramData%\ClashSing`，并删除系统盘 `Users` 目录下各个用户的 `%LocalAppData%\com.clashsing`（含上面两个日志文件、内核缓存文件、订阅配置文件和全局设置）。下面这些卸载不会删除；要彻底清除，手动删掉：
+  - 订阅数据库（含订阅地址、单个订阅的设置和你加的规则）：各个用户的 `%APPDATA%\com.clashsing\clash_sing_app`；
+  - `%LocalAppData%` 不在 `<系统盘>\Users\<用户文件夹>\AppData\Local` 的用户（例如用户目录在别的盘，或 `%LocalAppData%` 被重定向），那个用户的 `%LocalAppData%\com.clashsing`，其中有上面两个日志文件、内核缓存文件、订阅配置文件 `clash_sing_app\profiles\*.json`（含节点地址和凭据）和 App 的全局设置；
+  - 开机自启项：卸载时开着「开机自启」的用户，注册表 `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` 下的值 `ClashSing`；
+  - 系统代理设置：在「系统代理」模式下连着时卸载，或在这个模式下连着、开着「退出程序时保持代理开启」退出后再卸载，Windows 的系统代理会一直开着，指向已经没有程序监听的端口，浏览器会上不了网。到 Windows 设置的「网络和 Internet」→「代理」里，把手动设置的代理服务器关掉；
+  - 清理失败时（例如文件被占用），`%ProgramData%\ClashSing` 也会留下。
+- 安卓手机「分应用代理」：打开这个页面时，App 读取有启动图标的应用的名称、包名、首次安装时间和是否系统应用；图标在列表滚到那一行时读取。界面只用名称、包名和图标来显示和搜索。App 保存分应用代理的方式（关闭、白名单或黑名单）和白名单、黑名单各一份包名列表。App 不把这些信息发出设备；保存的设置可能随系统备份上传，见上文「安卓」一条。App 声明了 `QUERY_ALL_PACKAGES` 权限。
 
 ## App 自己会访问的外部地址
 
-下表按 Clash 订阅和分享链接订阅写。sing-box 原生订阅自带 DNS、分流规则和规则集地址，内核按订阅去连。Clash 订阅的 `dns` 段里只用 `nameserver-policy`：它列出的域名用它指定的 DNS 服务器解析；以 `+.`、`*.` 或 `.` 开头的条目，节点服务器地址里含有这个域名时，也用这个 DNS 服务器解析。每条只用第一个服务器；`nameserver`、`fallback` 不用。其余域名照 App 默认的 DNS 规则处理，和订阅没有 `dns` 段时一样。
+下表按 Clash 订阅和分享链接订阅写。sing-box 原生订阅自带 DNS、分流规则和规则集地址，订阅开了 NTP 时还有时间服务器，内核按订阅去连。原生订阅的配置 App 读不了时，App 可能改用自带的模板重建配置：节点、节点分组和部分 DNS 设置取自订阅，其余取自模板。这类订阅的 DNS 查询发往哪里、请求走不走节点，可能和下表及下文不同。本文其余地方说的 sing-box 原生订阅，指 App 能直接读取的原生订阅。Clash 订阅的 `dns` 段里只用 `nameserver-policy`：它列出的域名用它指定的 DNS 服务器解析；以 `+.`、`*.` 或 `.` 开头的条目，节点服务器地址里含有这个域名时，也用这个 DNS 服务器解析。每条只用第一个服务器；`nameserver`、`fallback` 不用。其余域名照 App 默认的 DNS 规则处理，和订阅没有 `dns` 段时一样。
 
 | 地址 | 用途 | 什么时候 |
 | :-- | :-- | :-- |
-| 你填的订阅地址 | 下载订阅。默认的 User-Agent 请求头不含设备型号或系统信息；安卓手机与 Windows 可以在全局设置或单个订阅里改成别的 | 添加、手动更新订阅时；按订阅的更新周期自动更新时 |
+| 你填的订阅地址 | 下载订阅。默认的 User-Agent 请求头是 `sing-box/<内核版本> mihomo/1.19.32 v2ray/5.22.0`，不含设备型号或系统信息；安卓手机与 Windows 可以在全局设置或单个订阅里改成别的，安卓 TV 用默认值 | 添加、手动更新订阅时；按订阅的更新周期自动更新时；连接时，选中的订阅已过更新周期的先更新（最多等 8 秒，没更新完就用旧配置连接）。安卓 TV 用「Web 导入」加的订阅没有更新周期，导入后只在你手动更新时再下载 |
 | `https://github.com/clash-sing/clash_sing_app/releases/latest`（检查更新用的发布仓库；v2.0.0～v2.2.0 查 `https://github.com/clash-sing/clash-sing/releases/latest`） | 检查更新：只读跳转里的版本号，不调用 GitHub API | App 启动时（安卓手机与 Windows 可以在设置里关掉「自动检查更新」；安卓 TV 的设置里没有这个开关，默认每次启动都检查）；安卓手机与 Windows 在设置里手动检查时 |
-| `https://api.ip.sb/geoip`、`https://ipinfo.io/json`、`https://ipapi.co/json` | 安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个 | 打开首页、点刷新、连接状态变化时；失败后隔 5、15、45 秒各重试一次 |
+| `https://api.ip.sb/geoip`、`https://ipinfo.io/json`、`https://ipapi.co/json` | 安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。点首页的出口 IP 可以遮住它（显示「已隐藏」），只影响显示，照样查询 | 每次启动 App 后，首页第一次显示出口 IP 时（加了订阅后才显示，没连接时也查）；点刷新时；连接状态变为已连接或已停止时（含连接失败）。失败后隔 5、15、45 秒各重试一次 |
 | `https://testingcf.jsdelivr.net`（SagerNet 的 `geoip-cn`、`geosite-cn` 规则集） | 更新分流规则集 | 连接后由内核在后台更新（默认每天一次）；第一次连接用 App 自带的规则集 |
-| `https://www.gstatic.com/generate_204`（订阅可以换成别的地址） | 测节点延迟、自动选择节点 | 你测速时；自动选择节点的组定时测 |
-| `180.184.2.2`（字节跳动公共 DNS，明文 UDP 53 端口） | 和系统 DNS 同时查询，用先回来的结果：规则模式下查中国大陆的域名等，直连模式下查所有域名 | 连接期间解析这些域名时 |
+| `https://www.gstatic.com/generate_204`（安卓手机与 Windows 可以在全局设置或单个订阅里换成别的地址，自动选择节点的组用它；手动选择节点的组里的节点测速用 `generate_204`） | 测节点延迟、自动选择节点 | 你测速时；自动选择节点的组定时测 |
+| `180.184.2.2`（字节跳动公共 DNS，明文 UDP 53 端口） | 和系统 DNS 同时查询，用先回来的结果：规则模式下查中国大陆的域名等；全局模式下只用于这些域名地址记录以外的查询（如 TXT、MX）；直连模式下查所有域名 | 连接期间解析这些域名时 |
 | `223.5.5.5`（阿里 DNS，DoH） | 订阅指定的 DNS 服务器写的是域名时，用它解析那个域名 | 只在这类订阅下 |
 
-检查更新、出口 IP 查询、规则集下载请求的是上表的固定地址，不带订阅或节点信息。
+检查更新、出口 IP 查询、规则集下载请求的是上表的固定地址，不带订阅或节点信息。App 把出口 IP 查询的结果打印到调试输出（`debugPrint`；安卓上进系统日志 logcat），其中 ip.sb 和 ipapi.co 的是整份返回内容。App 不把它写进文件，也不发出设备。
 
-另有设置页和订阅里的链接（sing-box 官网与仓库、订阅自带的主页、Releases 页），只在你点击时用系统浏览器打开，不是 App 发的请求。
+另有设置页和订阅里的链接（sing-box 官网与仓库、本项目仓库、订阅自带的主页、Releases 页），只在你点击时打开。安卓上，链接交给设备的浏览器打开（浏览器支持时，显示成 App 上层弹出的浏览器页面），请求由浏览器发出；设备上没有浏览器时（电视上常见），链接在 App 内置的网页窗口里打开，请求由 App 发出，连接期间和 App 自己的请求走法相同（见下文「这些请求走不走节点」）。Windows 上，链接用系统默认浏览器打开。
 
 ### 这些请求走不走节点
 
 - 没有连接时，订阅下载、检查更新、出口 IP 查询直接发出。对方（例如三家出口 IP 查询服务）会看到你的真实 IP。
-- 安卓连接后，App 自己的请求也进入 VPN，按当前模式走：规则模式下中国大陆的域名与 IP 直连、其余经节点，全局模式全部经节点，直连模式全部直连；按 Clash 订阅和分享链接订阅，你加的规则在三种模式下都先于模式生效，会改变走向。
+- 安卓连接后（默认是规则模式）：
+  - Clash 订阅和分享链接订阅：App 自己的请求也进入 VPN，按当前模式走。规则模式下中国大陆的域名与 IP、局域网 IP 直连，其余经节点；全局模式全部经节点，局域网 IP 也经节点；直连模式全部直连。你加的规则在三种模式下都先于模式生效，会改变走向。切换的模式下次连接沿用。
+  - sing-box 原生订阅：App 自己的请求进不进 VPN，看订阅的 `tun` 设置；订阅没有 `tun` 入口、`auto_route` 关着、只把部分网段交给 VPN，或排除了某些网段时，出口 IP 查询等请求可能直接发出，对方会看到你的真实 IP。进入 VPN 的请求按订阅自己的分流规则走；订阅里没写模式对应的规则时，只有规则模式可选。订阅开了 `cache_file` 时，切换的模式下次连接沿用。你加的规则插在订阅第一条嗅探（`sniff`）规则之后；订阅里没有嗅探规则时，插在最前。
 
 ## 本机与局域网
 
-- 连接期间，内核在本机开两个端口（按 Clash 订阅和分享链接订阅写，安卓与 Windows 都有）：
-  - 控制接口（Clash API），默认 `127.0.0.1:9090`，没有设密码；
-  - 代理入口，默认 `127.0.0.1:8890`；Windows 可以在设置的「系统代理端口」里改。
+- 连接期间，内核在本机开端口（安卓与 Windows 都有）：
+  - 控制接口（Clash API），默认 `127.0.0.1:9090`，没有设密码；所有类型的订阅都有；
+  - 代理入口：Clash 订阅和分享链接订阅都有，默认 `127.0.0.1:8890`；sing-box 原生订阅只在订阅里写了这类入口时有，端口同样用设置里的值。Windows 可以在设置的「系统代理端口」里改。
   - Windows 上端口被占用时自动换一个。
 - Windows 另有后台服务的控制接口，监听 `127.0.0.1` 的随机端口，不要求凭据。
 - 影响：本机的其他程序能通过这些端口读到当前连接（含访问的域名）和节点名，能切换节点，能使用代理；Windows 上还能经后台服务启停代理。只在设备上装你信任的程序。
-- 安卓 TV：打开「Web 导入」页面时，App 开一个网页服务（监听设备所有 IPv4 网络接口的随机端口，明文 HTTP，不验证提交者），供同一网络里的手机提交订阅地址。这段时间同一网络里的设备都能打开这个页面提交地址，订阅地址在局域网里明文传输。只在你信任的家庭网络里用。收到第一个有效的订阅地址后，导入结束时网页服务停止；没有收到时，打开页面 5 分钟后停止；离开页面时停止（页面刚打开、服务还没起好就离开的，服务在启动后 5 分钟停止，期间收到请求会重新计时）。
+- 安卓上，sing-box 原生订阅自带的入口（代理入口和其他类型的入口）按订阅里写的地址监听。订阅写的是所有网络接口（如 `0.0.0.0`）时，同一网络里的设备也能连上这些入口；入口没设用户名和密码时，它们能用你的代理。只用你信任的订阅。
+- 安卓 TV：打开「Web 导入」页面时，App 开一个网页服务（监听设备所有 IPv4 网络接口的随机端口，明文 HTTP，不验证提交者），供同一网络里的手机提交订阅地址。这段时间同一网络里的设备都能打开这个页面提交地址，订阅地址在局域网里明文传输。只在你信任的家庭网络里用。收到第一个有效的订阅地址后，导入结束时网页服务停止；没有收到时，打开页面 5 分钟后停止；离开页面时停止（页面刚打开、服务还没起好就离开的，服务在启动后 5 分钟停止，期间收到请求会重新计时；这时手机提交后会显示已发送，但 TV 不导入。页面刚打开就离开、又很快再次打开时，网页服务可能留到 App 退出；这期间手机提交后可能显示已发送，但 TV 不导入，或者交给之后打开的页面导入）。
 
 ## 联系
 
@@ -83,41 +94,52 @@ Clash Sing has no account and no sign-in. The app does not connect to any server
 ## Data stored on your device
 
 - Subscription URLs, subscription content, nodes, rules, and settings are stored on your device (an SQLite database, config files, and MMKV). A subscription URL often contains your subscription token; the subscription content and the config files the app generates contain node addresses and connection credentials (such as UUIDs and passwords).
+- With Clash subscriptions and share-link subscriptions, the core also writes a cache file, `cache.db`, which stores the node you selected in each node group and the domains mapped to fake IPs (that is, some of the domains you visited); the file stays after you disconnect. On Windows it is in `%LocalAppData%\com.clashsing\clash_sing_app`; on Android it is in the app's external storage folder. For a native sing-box subscription, this depends on the subscription's own settings.
 - Android: uninstalling the app, or clearing its data in system settings, deletes this data from the device. The app does not turn off Android system backup; if Google backup is on, this data may be saved to your Google account with the backup, and uninstalling the app does not delete an existing backup.
-- Windows: the uninstaller stops and removes the background service and cleans up `%ProgramData%\ClashSing` and every user's `%LocalAppData%\com.clashsing`. The subscription database is in `%APPDATA%\com.clashsing\clash_sing_app`, which the uninstaller does not delete; to remove everything, delete this folder by hand.
+- Windows: the core's output is written to `%LocalAppData%\com.clashsing\clash_sing_app\.helper-sing-box.log` (when it grows past 10 MB, only the last 2 MB are kept). Each time the core exits, the background service appends the last 4096 bytes of the core's output to `.helper.log` in the same folder (this file is also capped at 10 MB). These two log files may contain the domains you visited: at the default settings, they do for Clash subscriptions and share-link subscriptions, and for a native sing-box subscription it depends on the subscription's own log settings.
+- Windows uninstall: the uninstaller stops and removes the background service, deletes `%ProgramData%\ClashSing`, and deletes `%LocalAppData%\com.clashsing` for every user under the `Users` folder on the system drive (including the two log files above, the core's cache file, the subscription config files, and the global settings). The uninstaller does not delete the items below; to remove everything, delete them by hand:
+  - the subscription database (including subscription URLs, per-subscription settings, and the rules you added): `%APPDATA%\com.clashsing\clash_sing_app` for each user;
+  - for a user whose `%LocalAppData%` is not `<system drive>\Users\<user folder>\AppData\Local` (for example, the profile is on another drive, or `%LocalAppData%` is redirected), that user's `%LocalAppData%\com.clashsing`, which contains the two log files above, the core's cache file, the subscription config files `clash_sing_app\profiles\*.json` (including node addresses and credentials), and the app's global settings;
+  - the start-at-login entry: for users who have "Launch at Startup" turned on when you uninstall, the value `ClashSing` under the registry key `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`;
+  - the system proxy setting: if you uninstall while connected in "System Proxy" mode, or after exiting while connected in that mode with "Keep Proxy On When Exiting" turned on, the Windows system proxy stays on and points to a port that nothing listens on, so browsers cannot load pages. Turn off the manual proxy server under "Network & internet" > "Proxy" in Windows Settings;
+  - if the cleanup fails (for example, a file is in use), `%ProgramData%\ClashSing` is also left behind.
+- Android phones, "Split tunneling": when you open this page, the app reads the name, package name, first install time, and system-app flag of each app that has a launcher icon; each app's icon is read when the list scrolls to it. The interface uses only the name, package name, and icon, to show and search the list. The app saves the split tunneling mode (off, allowlist, or blocklist) and one package name list each for the allowlist and the blocklist. The app does not send this information off the device; the saved settings may be uploaded with system backup, see the "Android" item above. The app declares the `QUERY_ALL_PACKAGES` permission.
 
 ## Outside addresses the app connects to
 
-This table is for Clash subscriptions and share-link subscriptions. A native sing-box subscription brings its own DNS, routing rules, and rule set URLs, and the core connects to those. In a Clash subscription's `dns` section, only `nameserver-policy` is used: the domains it lists are resolved with the DNS server it names; for entries that start with `+.`, `*.`, or `.`, a node server address that contains that domain is also resolved with that DNS server. Only the first server in each entry is used; `nameserver` and `fallback` are not used. All other domains follow the app's default DNS rules, the same as when the subscription has no `dns` section.
+This table is for Clash subscriptions and share-link subscriptions. A native sing-box subscription brings its own DNS, routing rules, and rule set URLs, plus time servers when the subscription turns on NTP, and the core connects to those. If the app cannot read a native subscription's config, the app may rebuild the config from its built-in template: the nodes, node groups, and part of the DNS settings come from the subscription, and the rest from the template. For such a subscription, where DNS queries go and whether requests go through a node may differ from the table below and from the rest of this document. Elsewhere in this document, a native sing-box subscription means one that the app can read directly. In a Clash subscription's `dns` section, only `nameserver-policy` is used: the domains it lists are resolved with the DNS server it names; for entries that start with `+.`, `*.`, or `.`, a node server address that contains that domain is also resolved with that DNS server. Only the first server in each entry is used; `nameserver` and `fallback` are not used. All other domains follow the app's default DNS rules, the same as when the subscription has no `dns` section.
 
 | Address | Purpose | When |
 | :-- | :-- | :-- |
-| The subscription URL you enter | Download the subscription. The default User-Agent header has no device model or OS information; on Android phones and Windows you can change it in global settings or for a single subscription | When you add or manually update a subscription; on the subscription's automatic update interval |
+| The subscription URL you enter | Download the subscription. The default User-Agent header is `sing-box/<core version> mihomo/1.19.32 v2ray/5.22.0`, with no device model or OS information; on Android phones and Windows you can change it in global settings or for a single subscription; Android TV uses the default | When you add or manually update a subscription; on the subscription's automatic update interval; when you connect and the selected subscription is past its update interval, it is updated first (the app waits up to 8 seconds, then connects with the old config if the update has not finished). Subscriptions added on Android TV with "Web Import" have no update interval; after import they are downloaded again only when you update them by hand |
 | `https://github.com/clash-sing/clash_sing_app/releases/latest` (the release repository checked for updates; v2.0.0 through v2.2.0 check `https://github.com/clash-sing/clash-sing/releases/latest`) | Check for updates: reads only the version number from the redirect, no GitHub API call | On launch (on Android phones and Windows you can turn off "Auto-check for Updates" in Settings; Android TV has no such setting and by default checks on every launch); when you check manually in Settings on Android phones and Windows |
-| `https://api.ip.sb/geoip`, `https://ipinfo.io/json`, `https://ipapi.co/json` | Show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds | When the home screen opens, when you tap refresh, when the connection state changes; on failure, retried after 5, 15, and 45 seconds |
+| `https://api.ip.sb/geoip`, `https://ipinfo.io/json`, `https://ipapi.co/json` | Show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds. Tap the exit IP on the home screen to hide it (it then shows "Hidden"); this changes only the display, and the lookup still runs | The first time the home screen shows the exit IP after the app starts (shown once you have a subscription, also when not connected); when you tap refresh; when the connection state becomes connected or stopped (including a failed connection). On failure, retried after 5, 15, and 45 seconds |
 | `https://testingcf.jsdelivr.net` (SagerNet's `geoip-cn` and `geosite-cn` rule sets) | Update the routing rule sets | While connected, the core updates them in the background (once a day by default); the first connection uses the rule sets bundled with the app |
-| `https://www.gstatic.com/generate_204` (a subscription can set a different URL) | Test node latency and pick nodes automatically | When you run a speed test; on a timer for auto-select groups |
-| `180.184.2.2` (ByteDance public DNS, plain UDP port 53) | Queried together with the system DNS, and the first answer is used: in Rule mode for mainland China domains and a few others, in Direct mode for all domains | While connected, when resolving those domains |
+| `https://www.gstatic.com/generate_204` (on Android phones and Windows you can set a different URL in global settings or for a single subscription, which auto-select groups use; nodes in manual-select groups are tested with `generate_204`) | Test node latency and pick nodes automatically | When you run a speed test; on a timer for auto-select groups |
+| `180.184.2.2` (ByteDance public DNS, plain UDP port 53) | Queried together with the system DNS, and the first answer is used: in Rule mode for mainland China domains and a few others; in Global mode only for those domains' queries other than address records (such as TXT or MX); in Direct mode for all domains | While connected, when resolving those domains |
 | `223.5.5.5` (Alibaba DNS, DoH) | When a subscription names a DNS server by domain name, resolve that name | Only for such subscriptions |
 
-The update check, the exit-IP lookups, and the rule set downloads request the fixed addresses above and carry no subscription or node information.
+The update check, the exit-IP lookups, and the rule set downloads request the fixed addresses above and carry no subscription or node information. The app prints the exit-IP lookup results to its debug output (`debugPrint`; on Android this goes to the system log, logcat); for ip.sb and ipapi.co this is the whole response. The app does not write them to a file or send them off the device.
 
-Links in Settings and in subscriptions (the sing-box website and repository, a subscription's home page, the Releases page) open in your system browser only when you tap them. They are not requests made by the app.
+Links in Settings and in subscriptions (the sing-box website and repository, this project's repository, a subscription's home page, the Releases page) open only when you tap them. On Android, the link is handed to the device's browser (shown as a browser page over the app when the browser supports it), and the browser makes the request. If the device has no browser (common on TVs), the link opens in a web view inside the app, and the app makes the request; while connected, that request is handled the same way as the app's own requests (see "Do these requests go through a node?" below). On Windows, the link opens in your default browser.
 
 ### Do these requests go through a node?
 
 - When not connected, subscription downloads, the update check, and the exit-IP lookups go out directly. The other side (for example, the three exit-IP services) sees your real IP.
-- On Android, while connected, the app's own requests also enter the VPN and follow the current mode: in Rule mode, mainland China domains and IPs go direct and the rest go through the node; in Global mode everything goes through the node; in Direct mode everything goes direct. For Clash subscriptions and share-link subscriptions, rules you add take effect before the mode in all three modes and change this.
+- On Android, while connected (Rule mode by default):
+  - Clash subscriptions and share-link subscriptions: the app's own requests also enter the VPN and follow the current mode. In Rule mode, mainland China domains and IPs, and local network IPs, go direct and the rest go through the node; in Global mode everything goes through the node, local network IPs included; in Direct mode everything goes direct. Rules you add take effect before the mode in all three modes and change this. The next connection keeps the mode you switched to.
+  - Native sing-box subscriptions: whether the app's own requests enter the VPN depends on the subscription's `tun` settings; if the subscription has no `tun` inbound, has `auto_route` off, routes only some address ranges into the VPN, or excludes some address ranges, requests such as the exit-IP lookups may go out directly, and the other side sees your real IP. Requests that enter the VPN follow the subscription's own routing rules; if the subscription has no rules for the modes, only Rule mode is available. If the subscription turns on `cache_file`, the next connection keeps the mode you switched to. Rules you add are inserted after the subscription's first `sniff` rule, or at the top if the subscription has no `sniff` rule.
 
 ## Local machine and local network
 
-- While connected, the core opens two ports on the local machine (for Clash subscriptions and share-link subscriptions, on both Android and Windows):
-  - the control interface (Clash API), `127.0.0.1:9090` by default, with no password;
-  - the proxy inbound, `127.0.0.1:8890` by default; on Windows you can change it with "System Proxy Port" in Settings.
+- While connected, the core opens ports on the local machine (on both Android and Windows):
+  - the control interface (Clash API), `127.0.0.1:9090` by default, with no password, for every type of subscription;
+  - the proxy inbound: always for Clash subscriptions and share-link subscriptions, `127.0.0.1:8890` by default; for a native sing-box subscription only when the subscription defines this kind of inbound, and the port is still the one in Settings. On Windows you can change it with "System Proxy Port" in Settings.
   - On Windows, if a port is in use, another one is picked automatically.
 - On Windows, the background service also has a control interface on a random port on `127.0.0.1`, with no credentials required.
 - Effect: other programs on the same device can use these ports to read current connections (including the domains you visit) and node names, switch nodes, and use the proxy; on Windows they can also start or stop the proxy through the background service. Only install programs you trust on the device.
-- Android TV: while the "Web Import" page is open, the app runs a web service (on a random port on all of the device's IPv4 network interfaces, plain HTTP, no check on who submits) so a phone on the same network can submit a subscription URL. During that time any device on the same network can open the page and submit a URL, and the subscription URL travels in plain text on the local network. Use it only on a home network you trust. After the first valid subscription URL is received, the web service stops when the import finishes; if none is received, it stops 5 minutes after the page was opened; it stops when you leave the page (if you leave right after opening it, before the service has finished starting, the service stops 5 minutes after it started, and each request it receives restarts that timer).
+- On Android, the inbounds defined in a native sing-box subscription (the proxy inbound and inbounds of other types) listen on the addresses the subscription sets. If the subscription sets all network interfaces (such as `0.0.0.0`), devices on the same network can also connect to these inbounds; if an inbound has no username and password, they can use your proxy. Only use subscriptions you trust.
+- Android TV: while the "Web Import" page is open, the app runs a web service (on a random port on all of the device's IPv4 network interfaces, plain HTTP, no check on who submits) so a phone on the same network can submit a subscription URL. During that time any device on the same network can open the page and submit a URL, and the subscription URL travels in plain text on the local network. Use it only on a home network you trust. After the first valid subscription URL is received, the web service stops when the import finishes; if none is received, it stops 5 minutes after the page was opened; it stops when you leave the page (if you leave right after opening it, before the service has finished starting, the service stops 5 minutes after it started, and each request it receives restarts that timer; in that case the phone shows the URL as sent, but the TV does not import it. If you leave right after opening the page and open it again soon after, a web service may keep running until the app exits; during that time, a URL sent from the phone may show as sent but not be imported by the TV, or be imported by a "Web Import" page opened later).
 
 ## Contact
 
