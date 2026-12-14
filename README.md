@@ -2,13 +2,15 @@
 
 中文 | [English](README.en.md)
 
-sing-box 内核的开源代理客户端。粘贴 Clash 订阅链接，一键连接，随时切换节点。
+sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box、V2Ray），一键连接，随时切换节点。
 
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%E8%AE%A8%E8%AE%BA%E7%BE%A4-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
 **[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+
+官网：[clashsing.com](https://clashsing.com)
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="首页：已连接，显示当前节点">
@@ -18,8 +20,8 @@ sing-box 内核的开源代理客户端。粘贴 Clash 订阅链接，一键连�
 
 ## 能做什么
 
-- **导入订阅**：支持 Clash（YAML）格式的订阅链接，导入时转成 sing-box 配置。
-- **一键连接**：第一次连接时按系统提示授权，之后手机的流量经所选节点转发。
+- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置。单个分享链接（如 `vless://…`）不能直接导入。安卓手机与 Windows 也能导入本地文件（json、yaml、yml、txt）。
+- **一键连接**：第一次连接时按系统提示授权，之后流量按所选模式经节点或直连。
 - **切换节点**：在首页直接换节点，流量随即改走新节点。
 - **断开即恢复直连**：断开后虚拟网卡随之移除，手机回到直连上网。
 - **网络切换后自动恢复**：Wi-Fi 与移动数据互相切换、开关飞行模式之后，连接自动恢复，流量继续走节点。
@@ -38,6 +40,9 @@ sing-box 内核的开源代理客户端。粘贴 Clash 订阅链接，一键连�
 
 macOS、Linux、iOS 暂无安装包。
 
+- **系统要求**：安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11。
+- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动用电视界面。
+- **arm64 的 Windows 11**：装 x64 安装包，App 以 x64 模拟运行。
 - **升级**：下载新版，覆盖安装。订阅和规则会保留。
 
 ## 怎么核对安装包
@@ -52,7 +57,8 @@ macOS、Linux、iOS 暂无安装包。
 
 - 使用问题：到 Telegram 群 [@clash_sing](https://t.me/clash_sing) 提问。
 - 新版本与公告：看 Telegram 频道 [@clashsing](https://t.me/clashsing)。
-- Bug 与功能建议：在 [Issues](https://github.com/clash-sing/clash_sing_app/issues) 按表单提交。请勿贴出订阅链接本身，日志里的节点地址先遮掉。
+- 新版本与公告也发在 X：[@clashsing](https://x.com/clashsing)。
+- Bug 与功能建议：在 [Issues](https://github.com/clash-sing/clash_sing_app/issues) 按表单提交。请勿贴出订阅链接本身；日志和截图里的节点地址、出口 IP、含用户名的本机路径先遮掉。
 - 不要在 issue 里写安全漏洞，怎么报告见 [SECURITY.md](SECURITY.md)。
 
 ## 致谢
@@ -66,17 +72,21 @@ Clash Sing 用到这些开源项目：
 
 内核封装是本组织的 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box)（开源，GPL-3.0）。
 
+## 友情链接
+
+- [LINUX DO](https://linux.do)
+
 ## 隐私
 
 - 没有账号，不用登录。
 - App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的是 Google ML Kit：v2.3.0 起，它的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；ML Kit 每次加载扫码器时，仍会经 Google Play 服务记一条接口调用事件（结果码和耗时，不含扫到的内容），由 Google Play 服务上传给 Google，这一条 App 这边关不掉。v2.2.0 及更早的版本仍会向这两个地址上报使用统计，见 [PRIVACY.md](PRIVACY.md#统计与上报)。
 - App 自己会访问这些外部地址（ML Kit 的上报见上一条）：
-  - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新）。
-  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关）。
+  - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新，以及连接时先更新已过周期的订阅）。
+  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关，默认每次启动都检查）。
   - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
   - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
-  - `www.gstatic.com/generate_204`：测节点延迟（订阅可以换成别的地址）。
-  - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置。
+  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机与 Windows 可以在全局设置或单个订阅里给自动选择节点的组换成别的地址）。
+  - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；全局模式下，中国大陆的域名等只有地址记录以外的查询（如 TXT、MX）这样发；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置（App 读不了、改用模板重建的除外，见 [PRIVACY.md](PRIVACY.md)）。
 
 完整说明见 [PRIVACY.md](PRIVACY.md)。
 
