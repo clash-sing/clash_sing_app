@@ -414,10 +414,9 @@ packages:
   flutter_sing_box:
     dependency: "direct main"
     description:
-      name: flutter_sing_box
-      sha256: "521f08dd5e5e22be4c9126dd7da0b54207c001349c5bd1dea99475e66c9b7d6e"
-      url: "https://pub.dev"
-    source: hosted
+      path: "../flutter_sing_box"
+      relative: true
+    source: path
     version: "4.1.1"
   flutter_svg:
     dependency: "direct main"
