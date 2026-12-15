@@ -164,6 +164,66 @@ void main() {
       expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-a'), isFalse);
     });
 
+    group('测不通时内核里还留着上一次测通的记录', () {
+      List<ClientGroup> withRecord(int time) => [
+        ClientGroup(
+          tag: 'proxy',
+          type: 'selector',
+          selectable: true,
+          selected: 'node-a',
+          isExpand: false,
+          items: [ClientGroupItem(tag: 'node-a', type: 'shadowsocks', urlTestTime: time, urlTestDelay: 88)],
+        ),
+      ];
+
+      test('旧记录不遮住「超时」；之后时间不同的新记录照常算测通', () async {
+        final t = build((_) => const NodeDelayFailed());
+        t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
+        t.cubit.testGroup(groupTag: 'proxy');
+        await pumpEventQueue();
+        expect(
+          t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'),
+          isTrue,
+          reason: '本轮测不通，上一次的延迟记录遮住了「超时」',
+        );
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 101, node: 'node-a'), isFalse);
+      });
+
+      test('按记下失败那一刻的记录算，不按发起测速时的', () async {
+        late final ({_FakeVpnBloc vpn, GroupCubit cubit, LatencyVerdicts verdicts, List<String> asked}) t;
+        t = build((_) {
+          t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(200)));
+          return const NodeDelayFailed();
+        });
+        t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
+        t.cubit.testGroup(groupTag: 'proxy');
+        await pumpEventQueue();
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 200, node: 'node-a'), isTrue);
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isFalse);
+      });
+
+      test('那一刻分组里已经没有这个节点：只对没有记录的算超时', () async {
+        late final ({_FakeVpnBloc vpn, GroupCubit cubit, LatencyVerdicts verdicts, List<String> asked}) t;
+        t = build((_) {
+          t.vpn.push(const VpnState(proxyState: ProxyStarted()));
+          return const NodeDelayFailed();
+        });
+        t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
+        t.cubit.testGroup(groupTag: 'proxy');
+        await pumpEventQueue();
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-a'), isTrue);
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isFalse);
+      });
+
+      test('测不成：不写结论，旧记录照常显示', () async {
+        final t = build((_) => const NodeDelayUnknown());
+        t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
+        t.cubit.testGroup(groupTag: 'proxy');
+        await pumpEventQueue();
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isFalse);
+      });
+    });
+
     test('逐个测速测不成（Clash API 连不上）：退回内核整组测速', () async {
       final t = build((_) => const NodeDelayUnknown());
       t.cubit.testGroup(groupTag: 'proxy');

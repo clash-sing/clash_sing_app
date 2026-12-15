@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -1761,6 +1762,60 @@ void main() {
     latencyVerdicts.markNodeFailed(node);
     await tester.pump();
     expect(find.text('超时'), findsOneWidget);
+    // 换一次范围，撤下结论和它排着的到期通知
+    latencyVerdicts.useScope(Object());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('当前节点测不通、内核里还留着上一次的延迟：主页写「超时」；推来新的记录后写新延迟', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    addTearDown(() => latencyVerdicts.useScope(Object()));
+    Future<void> record(int time, int delay) async {
+      final node = ClientGroupItem(tag: 'node-0', type: OutboundType.socks, urlTestTime: time, urlTestDelay: delay);
+      rig.vpn.push(
+        rig.vpn.state.copyWith(
+          groups: [
+            ClientGroup(
+              tag: 'proxy',
+              type: OutboundType.selector,
+              selectable: true,
+              selected: 'node-0',
+              isExpand: false,
+              items: [node],
+            ),
+          ],
+        ),
+      );
+      // 先让分组状态的通知走完，再换当前节点的记录
+      await tester.pump();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pumpAndSettle();
+    }
+
+    await record(100, 88);
+    expect(find.text('88 ms', findRichText: true), findsOneWidget, reason: '前提：显示上一次的延迟');
+    // 真的测一次：节点不通，内核没有删掉旧记录
+    final cubit = GroupCubit(
+      vpnBloc: rig.vpn,
+      profileCubit: rig.profile,
+      subscriptionItemCubit: rig.subscription,
+      delayProbe: () =>
+          (_) async => const NodeDelayFailed(),
+    );
+    addTearDown(cubit.close);
+    cubit.testGroup(groupTag: 'proxy');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('超时'), findsOneWidget, reason: '本轮测不通，主页没有写「超时」');
+    expect(find.text('88 ms', findRichText: true), findsNothing, reason: '本轮测不通，主页还写着上一次的延迟');
+    expect(find.bySemanticsLabel(RegExp('node-0.*超时')), findsOneWidget, reason: '读屏没有读「超时」');
+
+    await record(101, 66);
+    expect(find.text('超时'), findsNothing, reason: '测通以后主页还写着「超时」');
+    expect(find.text('66 ms', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('node-0.*66')), findsOneWidget);
     // 换一次范围，撤下结论和它排着的到期通知
     latencyVerdicts.useScope(Object());
     await tester.pumpAndSettle();

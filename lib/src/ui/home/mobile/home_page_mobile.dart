@@ -1678,14 +1678,15 @@ class _HomePageMobileState extends State<HomePageMobile>
     }
 
     // 当前节点测过但失败了，写「超时」：逐个测速时它测不通，或者在主页点过整组测速、
-    // 内核的超时过了还没有结果
-    final nodeTested = node != null &&
-        (node.urlTestTime != 0 ||
-            latencyVerdicts.timedOut(
-              _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
-              urlTestTime: node.urlTestTime,
-              node: node.tag,
-            ));
+    // 内核的超时过了还没有结果。测不通时内核可能还留着上一次的延迟，不用它
+    final nodeTimedOut = node != null &&
+        latencyVerdicts.timedOut(
+          _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
+          urlTestTime: node.urlTestTime,
+          node: node.tag,
+        );
+    final nodeTested = nodeTimedOut || (node != null && node.urlTestTime != 0);
+    final nodeDelay = nodeTimedOut ? 0 : node?.urlTestDelay ?? 0;
     final Widget body;
     // 读屏名称：小字、节点名、延迟，连成一句
     final String spoken;
@@ -1709,7 +1710,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       spoken = [
         l10n.selectedProxy,
         spokenNodeName(node?.tag ?? pendingName!, l10n.a11ySeparator),
-        spokenLatency(l10n, delay: node?.urlTestDelay ?? 0, tested: nodeTested),
+        spokenLatency(l10n, delay: nodeDelay, tested: nodeTested),
       ].join(l10n.a11ySeparator);
       body = Row(
         key: const ValueKey('node-on'),
@@ -1719,7 +1720,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           ),
           const SizedBox(width: 8),
           LatencyText(
-            delay: node?.urlTestDelay ?? 0,
+            delay: nodeDelay,
             tested: nodeTested,
             size: 20,
           ),

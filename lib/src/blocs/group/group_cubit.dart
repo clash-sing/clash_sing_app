@@ -190,7 +190,9 @@ class GroupCubit extends Cubit<GroupState> {
         // 作废以后按「没测成」结束：testNodes 不再领新节点
         (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
         onResult: (node, result) {
-          if (result is NodeDelayFailed && current()) _verdicts.markNodeFailed(node);
+          if (result is NodeDelayFailed && current()) {
+            _verdicts.markNodeFailed(node, recordTime: _recordTimeOf(node));
+          }
         },
       );
     } finally {
@@ -200,6 +202,16 @@ class GroupCubit extends Cubit<GroupState> {
       onFallback?.call();
       _vpnBloc.add(VpnUrlTest(tag));
     }
+  }
+
+  /// 内核现在给 [node] 的测速记录的时间；没有记录、分组里找不到这个节点时为 0。
+  int _recordTimeOf(String node) {
+    for (final group in _vpnBloc.state.groups ?? const <ClientGroup>[]) {
+      for (final item in group.items ?? const <ClientGroupItem>[]) {
+        if (item.tag == node) return item.urlTestTime;
+      }
+    }
+    return 0;
   }
 
   /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）；

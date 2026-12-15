@@ -1186,6 +1186,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
+        // 测过但失败了，写「超时」（见 LatencyVerdicts）：逐个测速时这个节点（分组的话是它
+        // 最后落到的节点）测不通，或者发起过整组测速、内核的超时过了还没有结果。测不通时
+        // 内核可能还留着上一次的延迟，不用它
+        final timedOut = latencyVerdicts.timedOut(
+          group.tag,
+          urlTestTime: shown.time,
+          node: (chain.length < 2 ? null : finalItem)?.tag ?? item.tag,
+        );
         final isGroup = _isGroupType(item.type);
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有
         return ContextMenuRegion(
@@ -1195,15 +1203,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           ],
           child: ProxyTile(
         name: item.tag,
-        delay: shown.delay,
-        // 测过但失败了，写「超时」（见 LatencyVerdicts）：逐个测速时这个节点（分组的话是它
-        // 最后落到的节点）测不通，或者发起过整组测速、内核的超时过了还没有结果
-        tested: shown.time != 0 ||
-            latencyVerdicts.timedOut(
-              group.tag,
-              urlTestTime: shown.time,
-              node: (chain.length < 2 ? null : finalItem)?.tag ?? item.tag,
-            ),
+        delay: timedOut ? 0 : shown.delay,
+        tested: timedOut || shown.time != 0,
         selected: selected,
         // 嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
         via: chosen && chain.length >= 2 && !widget.embedded ? chain.last : null,

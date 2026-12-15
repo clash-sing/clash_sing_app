@@ -196,6 +196,42 @@ void main() {
       expect(nodeOut('node-a', after: LatencyVerdicts.keep), isFalse);
     });
 
+    /// 内核到点没有回答时，上一次测通的记录还在：记下失败时把它的时间一起记下。
+    group('记下失败时内核里还留着上一次的记录', () {
+      const old = 1795000000;
+
+      test('仍是那一条记录：算超时；时间不同的新记录：不算；记录没了：仍算', () {
+        v.markNodeFailed('node-a', recordTime: old, now: t0);
+        expect(nodeOut('node-a', time: old, after: Duration.zero), isTrue, reason: '旧记录遮住了「超时」');
+        expect(nodeOut('node-a', time: old + 1, after: Duration.zero), isFalse, reason: '新测通的记录被当成了超时');
+        expect(nodeOut('node-a', after: Duration.zero), isTrue, reason: '内核删掉旧记录以后「超时」没了');
+      });
+
+      test('失败到期以后：三种记录都不算超时', () {
+        v.markNodeFailed('node-a', recordTime: old, now: t0);
+        expect(nodeOut('node-a', time: old, after: LatencyVerdicts.keep - const Duration(seconds: 1)), isTrue);
+        for (final time in [0, old, old + 1]) {
+          expect(nodeOut('node-a', time: time, after: LatencyVerdicts.keep), isFalse, reason: '记录时间 $time');
+        }
+      });
+
+      test('重新测之前清掉、换连接或订阅：照常显示内核的记录', () {
+        v.markNodeFailed('node-a', recordTime: old, now: t0);
+        v.clearNodes(['node-a']);
+        expect(nodeOut('node-a', time: old, after: Duration.zero), isFalse);
+        v.markNodeFailed('node-a', recordTime: old, now: t0);
+        v.useScope((2, true));
+        expect(nodeOut('node-a', time: old, after: Duration.zero), isFalse);
+      });
+
+      test('整组估算不受影响：有记录的节点不算超时', () {
+        v.markTested('proxy', now: t0);
+        v.markNodeFailed('node-a', recordTime: old, now: t0);
+        expect(nodeOut('node-b', time: old, after: settle1), isFalse);
+        expect(nodeOut('node-a', time: old + 1, after: settle1), isFalse);
+      });
+    });
+
     test('重新测之前清掉：上一次的「超时」马上撤下', () {
       v.markNodeFailed('node-a', now: t0);
       v.clearNodes(['node-a']);
