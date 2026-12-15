@@ -1779,8 +1779,10 @@ class _HomePageMobileState extends State<HomePageMobile>
         ],
       );
     } else if (connected && (node != null || pendingName != null)) {
+      // 超时且有能手动选的组时，小字换成这一句，说明这一块点了能换节点。和原来同在一行，下面的内容不动
+      final caption = pickGroup != null ? l10n.nodeTimedOutTap : l10n.selectedProxy;
       spoken = [
-        l10n.selectedProxy,
+        caption,
         spokenNodeName(node?.tag ?? pendingName!, l10n.a11ySeparator),
         spokenLatency(l10n, delay: nodeDelay, tested: nodeTested),
       ].join(l10n.a11ySeparator);
@@ -1788,9 +1790,8 @@ class _HomePageMobileState extends State<HomePageMobile>
         key: const ValueKey('node-on'),
         children: [
           Expanded(
-            // 小字换成这一句，说明这一块点了能换节点。和原来同在一行，下面的内容不动
             child: _nodeText(
-              pickGroup != null ? l10n.nodeTimedOutTap : l10n.selectedProxy,
+              caption,
               node?.tag ?? pendingName!,
               null,
               tone.ink,

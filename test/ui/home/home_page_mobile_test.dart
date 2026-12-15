@@ -1902,6 +1902,45 @@ void main() {
 
       latencyVerdicts.markNodeFailed('node-0');
       await tester.pumpAndSettle();
+    /// 节点块的读屏名称。
+    String spoken(WidgetTester tester) => tester.getSemantics(find.byKey(const ValueKey('node-tile'))).label;
+
+    testWidgets('读屏名称和看得见的小字一致：能换节点时读提示、节点名和「超时」', (tester) async {
+      final (entry, groupState) = nested(OutboundType.selector);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      expect(spoken(tester), allOf(startsWith('当前节点'), contains('node-0')), reason: '前提：没有超时');
+
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(spoken(tester), contains(hint), reason: '屏幕上写了可以换节点，读屏没有读');
+      expect(
+        spoken(tester).replaceFirst(hint, ''),
+        allOf(contains('node-0'), contains('超时')),
+        reason: '读屏名称里少了节点名或延迟',
+      );
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('没有一组能手动选：读屏名称仍是「当前节点」、节点名和「超时」', (tester) async {
+      final (entry, groupState) = nested(OutboundType.urltest);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(
+        spoken(tester),
+        allOf(startsWith('当前节点'), contains('node-0'), contains('超时')),
+        reason: '没有能手动选的组时，读屏名称照旧',
+      );
+      expect(spoken(tester), isNot(contains('换节点')), reason: '没有能手动选节点的组，读屏却说换节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
       expect(find.text(hint), findsOneWidget);
       await tapNode(tester);
       expect(proxiesFocusGroup.value, 'proxy', reason: '打开的组不能手动选节点');
