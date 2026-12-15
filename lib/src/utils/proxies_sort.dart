@@ -46,18 +46,21 @@ List<ClientGroupItem> filterGroupItems(List<ClientGroupItem> items, String query
 ///
 /// 逐个测速的结果一个一个回来。按延迟排序时每回来一个就重排的话，行在手指底下换位置，点下去的
 /// 可能是刚挪过来的另一个节点。所以测速期间沿用上一次的顺序，测完再排。
+///
+/// 只有按延迟排序时才保持：配置的原始顺序和名称顺序不受延迟影响，测速期间照常排。
 class ProxiesOrder {
-  /// 每个分组上一次排出来的顺序，和当时的排序方式。
+  /// 每个分组上一次返回的顺序，和当时的排序方式。
   final Map<String, ({ProxiesSortMode mode, List<String> tags})> _last = {};
 
-  /// 按 [sortMode] 排 [group] 这一组的 [items]，返回新列表。[hold] 为真时保持上一次的顺序：
-  /// 新出现的成员排在最后。没有上一次、或者排序方式换了，照常重新排。
+  /// 按 [sortMode] 排 [group] 这一组的 [items]，返回新列表。[hold] 为真、按延迟排序时保持
+  /// 上一次的顺序：新出现的成员排在最后，之后的位置也固定。没有上一次、或者排序方式换了，
+  /// 照常重新排。
   List<ClientGroupItem> sort(String group, List<ClientGroupItem>? items, ProxiesSortMode sortMode, {required bool hold}) {
-    final sorted = sortGroupItems(items, sortMode);
+    var sorted = sortGroupItems(items, sortMode);
     final last = _last[group];
-    if (hold && last != null && last.mode == sortMode) {
+    if (hold && sortMode == ProxiesSortMode.delay && last != null && last.mode == sortMode) {
       final byTag = {for (final item in sorted) item.tag: item};
-      return [for (final tag in last.tags) ?byTag.remove(tag), ...byTag.values];
+      sorted = [for (final tag in last.tags) ?byTag.remove(tag), ...byTag.values];
     }
     _last[group] = (mode: sortMode, tags: [for (final item in sorted) item.tag]);
     return sorted;
