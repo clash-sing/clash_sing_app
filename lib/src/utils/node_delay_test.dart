@@ -107,7 +107,7 @@ Future<bool> testNodes(
 ///
 /// [url] 不是完整的 `https://` 地址时测不成（[NodeDelayUnknown]），由调用方退回整组测速：
 /// 内核的这个接口会丢掉 `http://` 地址、改用默认地址，测出来的不是设置的那个地址；没有协议头
-/// 或主机名、端口不在 1～65535 的地址，内核对每个节点都回 503，和节点不通分不开。
+/// 或主机名、主机名写错、端口不在 1～65535 的地址，内核对每个节点都回 503，和节点不通分不开。
 ///
 /// [timeout] 是交给内核的超时，默认和内核整组测速一样（`C.TCPTimeout`，15 秒）：超时的节点会
 /// 被内核删掉测速记录，比整组测速短的话，弱网下慢但能用的节点会被判成不通。
@@ -122,7 +122,9 @@ NodeDelayProbe clashApiDelayProbe({
 }) {
   if (url.isNotEmpty) {
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.isScheme('https') || uri.host.isEmpty || uri.port < 1 || uri.port > 65535) {
+    // 主机名里有空格这类字符时，Uri 转成 %20，内核则整个地址都不认
+    final validHost = uri != null && uri.host.isNotEmpty && !uri.host.contains('%');
+    if (uri == null || !uri.isScheme('https') || !validHost || uri.port < 1 || uri.port > 65535) {
       return (tag) async => const NodeDelayUnknown();
     }
   }

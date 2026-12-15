@@ -176,7 +176,7 @@ void main() {
     });
 
     // http://：内核这个接口会换成它自己的默认地址。没有协议头、没有主机名：内核对每个节点都回 503
-    for (final url in ['http://example.com/204', 'example.com/204', 'example.com:443/204', 'https://', 'https:///204', 'https://[']) {
+    for (final url in ['http://example.com/204', 'example.com/204', 'example.com:443/204', 'https://', 'https:///204', 'https://[', 'https://example .com/204']) {
       test('测试地址不是完整的 https:// 地址（$url）：不发请求，测不成', () async {
         respond = (r) async {
           r.response.statusCode = 503;

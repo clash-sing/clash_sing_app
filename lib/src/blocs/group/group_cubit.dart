@@ -182,16 +182,23 @@ class GroupCubit extends Cubit<GroupState> {
       });
     }
 
+    // 每个节点发起测速时内核里的记录时间。之后才出现的新记录说明这期间测通了：界面进程被系统
+    // 冻结时内核照常测完，恢复后本机这一侧的等待已经过期，不能当成测不通
+    final recordTimes = <String, int>{};
     final bool tested;
     _verdicts.beginRound();
     try {
       tested = await testNodes(
         nodes,
         // 作废以后按「没测成」结束：testNodes 不再领新节点
-        (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
+        (node) {
+          if (!current()) return Future.value(const NodeDelayUnknown());
+          recordTimes[node] = _recordTimeOf(node);
+          return probeOnce(node);
+        },
         onResult: (node, result) {
           if (result is NodeDelayFailed && current()) {
-            _verdicts.markNodeFailed(node, recordTime: _recordTimeOf(node));
+            _verdicts.markNodeFailed(node, recordTime: recordTimes[node] ?? 0);
           }
         },
       );

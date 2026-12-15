@@ -1192,7 +1192,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final timedOut = latencyVerdicts.timedOut(
           group.tag,
           urlTestTime: shown.time,
-          node: (chain.length < 2 ? null : finalItem)?.tag ?? item.tag,
+          // 用链的末位，不用 finalItem：直连出站不在节点表里，finalItem 是空的
+          node: chain.last,
         );
         final isGroup = _isGroupType(item.type);
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有

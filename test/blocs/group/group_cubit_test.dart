@@ -189,7 +189,8 @@ void main() {
         expect(t.verdicts.timedOut('proxy', urlTestTime: 101, node: 'node-a'), isFalse);
       });
 
-      test('按记下失败那一刻的记录算，不按发起测速时的', () async {
+      test('测速期间推来了新记录：节点已经测通，不写「超时」', () async {
+        // 界面进程被系统冻结时内核照常测完：恢复后先收到新记录，再轮到已经过期的等待
         late final ({_FakeVpnBloc vpn, GroupCubit cubit, LatencyVerdicts verdicts, List<String> asked}) t;
         t = build((_) {
           t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(200)));
@@ -198,21 +199,8 @@ void main() {
         t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
         t.cubit.testGroup(groupTag: 'proxy');
         await pumpEventQueue();
-        expect(t.verdicts.timedOut('proxy', urlTestTime: 200, node: 'node-a'), isTrue);
-        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isFalse);
-      });
-
-      test('那一刻分组里已经没有这个节点：只对没有记录的算超时', () async {
-        late final ({_FakeVpnBloc vpn, GroupCubit cubit, LatencyVerdicts verdicts, List<String> asked}) t;
-        t = build((_) {
-          t.vpn.push(const VpnState(proxyState: ProxyStarted()));
-          return const NodeDelayFailed();
-        });
-        t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: withRecord(100)));
-        t.cubit.testGroup(groupTag: 'proxy');
-        await pumpEventQueue();
-        expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-a'), isTrue);
-        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isFalse);
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 200, node: 'node-a'), isFalse);
+        expect(t.verdicts.timedOut('proxy', urlTestTime: 100, node: 'node-a'), isTrue);
       });
 
       test('测不成：不写结论，旧记录照常显示', () async {

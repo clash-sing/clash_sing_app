@@ -54,7 +54,7 @@ class LatencyVerdicts {
   /// 到了能下结论、或者结论到期的时候加一：显示延迟的地方听它重画。
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
 
-  /// 逐个测速时测不通的节点：什么时候记下的，那时内核里还留着的测速记录的时间（没有时为 0），
+  /// 逐个测速时测不通的节点：什么时候记下的，发起测速时内核里那条测速记录的时间（没有时为 0），
   /// 到期时撤下的通知。
   final Map<String, ({DateTime at, int recordTime, Timer expire})> _failedNodes = {};
 
@@ -98,7 +98,7 @@ class LatencyVerdicts {
 
   /// 逐个测速时 [node] 测不通：马上算「超时」，保留 [keep]。
   ///
-  /// [recordTime] 是这时内核里还留着的那条测速记录的时间，没有记录时为 0。内核到点没有回答时，
+  /// [recordTime] 是发起测速时内核里那条测速记录的时间，没有记录时为 0。内核到点没有回答时，
   /// 上一次测通的记录还没删：凭这个时间认出旧记录，不让它遮住「超时」（见 [timedOut]）。
   void markNodeFailed(String node, {int recordTime = 0, DateTime? now}) {
     _failedNodes.remove(node)?.expire.cancel();
@@ -157,7 +157,7 @@ class LatencyVerdicts {
   }
 
   /// [group] 里这个节点是不是「测过但没有结果」。[urlTestTime] 是内核给的测速时间，0 表示没有记录。
-  /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时，记录仍是记下失败时的那一条也算；
+  /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时，记录仍是发起测速时的那一条也算；
   /// 时间不同的记录是之后测通的，不算。整组估算只对没有记录的节点下结论。
   bool timedOut(String group, {required int urlTestTime, String? node, DateTime? now}) {
     final failed = node == null ? null : _failedNodes[node];
