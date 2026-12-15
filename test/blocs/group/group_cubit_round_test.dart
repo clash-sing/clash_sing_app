@@ -140,6 +140,29 @@ void main() {
       expect(t.fallbacks, 1);
     });
 
+    test('共用在途请求时，记录时间也用那个请求发起时的：期间推来的新记录仍算测通', () async {
+      ClientGroup withRecord(int time) => ClientGroup(
+        tag: 'g',
+        type: 'selector',
+        selectable: true,
+        selected: 'node-a',
+        isExpand: false,
+        items: [ClientGroupItem(tag: 'node-a', type: 'shadowsocks', urlTestTime: time, urlTestDelay: 80)],
+      );
+      final t = _Rig([withRecord(100)]);
+      addTearDown(t.cubit.close);
+      t.test('g');
+      await pumpEventQueue();
+      t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [withRecord(200)]));
+      await pumpEventQueue();
+      t.test('g');
+      await pumpEventQueue();
+      t.reply('node-a', const NodeDelayFailed());
+      await pumpEventQueue();
+      expect(t.verdicts.timedOut('g', urlTestTime: 200, node: 'node-a'), isFalse);
+      expect(t.verdicts.timedOut('g', urlTestTime: 100, node: 'node-a'), isTrue);
+    });
+
     test('上一次请求回来以后再测：重新发请求', () async {
       final t = _Rig([_group('proxy', ['node-a'])]);
       addTearDown(t.cubit.close);

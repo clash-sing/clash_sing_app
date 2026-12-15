@@ -176,7 +176,23 @@ void main() {
     });
 
     // http://：内核这个接口会换成它自己的默认地址。没有协议头、没有主机名：内核对每个节点都回 503
-    for (final url in ['http://example.com/204', 'example.com/204', 'example.com:443/204', 'https://', 'https:///204', 'https://[', 'https://example .com/204']) {
+    for (final url in [
+      'http://example.com/204',
+      'example.com/204',
+      'example.com:443/204',
+      'https://',
+      'https:///204',
+      'https://[',
+      'https://example .com/204',
+      // Dart 会替它改正、内核不认的写法
+      r'https://example.com\204',
+      r'https:\\example.com/204',
+      'https://example.com/%ZZ',
+      'https://example.com/100%',
+      'https://a b@example.com/204',
+      'https://example.com%20/204',
+      'https://example.com/\x01',
+    ]) {
       test('测试地址不是完整的 https:// 地址（$url）：不发请求，测不成', () async {
         respond = (r) async {
           r.response.statusCode = 503;
@@ -206,6 +222,16 @@ void main() {
       'https://example.com:65535/204',
     ]) {
       test('测试地址的端口能用（$url）：照常逐个测速', () async {
+        respond = (r) async {
+          r.response.write(jsonEncode({'delay': 1}));
+        };
+        expect(await clashApiDelayProbe(port: server.port, url: url)('node-a'), const NodeDelayOk(1));
+        expect(requests.single.queryParameters['url'], url);
+      });
+    }
+
+    for (final url in ['https://example.com', 'https://example.com/', 'https://example.com:8443/a%20b?c=d&e=1']) {
+      test('完整的 https:// 地址（$url）：照常测，原样交给内核', () async {
         respond = (r) async {
           r.response.write(jsonEncode({'delay': 1}));
         };

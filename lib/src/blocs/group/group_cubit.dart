@@ -35,7 +35,10 @@ class GroupCubit extends Cubit<GroupState> {
 
   /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
   /// 后回来的失败会让内核删掉先回来的延迟。连接和订阅也在键里，上一条连接上的请求不共用。
-  final Map<(int connection, int profileId, String node), Future<NodeDelay>> _inFlight = {};
+  ///
+  /// recordTime 是发起请求时内核里这个节点的记录时间。之后才出现的新记录说明这期间测通了：
+  /// 界面进程被系统冻结时内核照常测完，恢复后本机这一侧的等待已经过期，不能当成测不通。
+  final Map<(int connection, int profileId, String node), ({int recordTime, Future<NodeDelay> result})> _inFlight = {};
 
   GroupCubit({
     VpnBloc? vpnBloc,
@@ -174,28 +177,24 @@ class GroupCubit extends Cubit<GroupState> {
     }
     _verdicts.clearNodes(nodes);
     final probe = (_probeOverride ?? _clashApiProbe)();
+    final recordTimes = <String, int>{};
     Future<NodeDelay> probeOnce(String node) {
       final key = (connection, profileId, node);
-      return _inFlight[key] ??= probe(node).whenComplete(() {
-        // 不能写成箭头函数：remove 返回的就是这个 Future，whenComplete 会等它，永远等不完
-        _inFlight.remove(key);
-      });
+      final request = _inFlight[key] ??= (
+        recordTime: _recordTimeOf(node),
+        result: probe(node).whenComplete(() => _inFlight.remove(key)),
+      );
+      recordTimes[node] = request.recordTime;
+      return request.result;
     }
 
-    // 每个节点发起测速时内核里的记录时间。之后才出现的新记录说明这期间测通了：界面进程被系统
-    // 冻结时内核照常测完，恢复后本机这一侧的等待已经过期，不能当成测不通
-    final recordTimes = <String, int>{};
     final bool tested;
     _verdicts.beginRound();
     try {
       tested = await testNodes(
         nodes,
         // 作废以后按「没测成」结束：testNodes 不再领新节点
-        (node) {
-          if (!current()) return Future.value(const NodeDelayUnknown());
-          recordTimes[node] = _recordTimeOf(node);
-          return probeOnce(node);
-        },
+        (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
         onResult: (node, result) {
           if (result is NodeDelayFailed && current()) {
             _verdicts.markNodeFailed(node, recordTime: recordTimes[node] ?? 0);
