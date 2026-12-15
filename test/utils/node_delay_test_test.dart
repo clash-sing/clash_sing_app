@@ -186,6 +186,34 @@ void main() {
       });
     }
 
+    // 端口 0 和大于 65535 的：内核对每个节点都回 503
+    for (final port in [0, 65536, 99999]) {
+      test('测试地址的端口不在 1～65535（$port）：不发请求，测不成', () async {
+        respond = (r) async {
+          r.response.statusCode = 503;
+        };
+        final result = await clashApiDelayProbe(port: server.port, url: 'https://example.com:$port/204')('node-a');
+        expect(result, const NodeDelayUnknown(), reason: '端口 $port 不能用，却把节点判成了不通');
+        expect(requests, isEmpty, reason: '端口 $port 不能用，却发了请求');
+      });
+    }
+
+    for (final url in [
+      'https://example.com/204',
+      'https://example.com:1/204',
+      'https://example.com:443/204',
+      'https://example.com:8443/204',
+      'https://example.com:65535/204',
+    ]) {
+      test('测试地址的端口能用（$url）：照常逐个测速', () async {
+        respond = (r) async {
+          r.response.write(jsonEncode({'delay': 1}));
+        };
+        expect(await clashApiDelayProbe(port: server.port, url: url)('node-a'), const NodeDelayOk(1));
+        expect(requests.single.queryParameters['url'], url);
+      });
+    }
+
     test('环境变量里设了代理：请求照样直连本机，不经代理', () async {
       respond = (r) async {
         r.response.write(jsonEncode({'delay': 1}));
