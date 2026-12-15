@@ -85,7 +85,7 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
   - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting and by default checks on every launch).
   - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds.
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
-  - `www.gstatic.com/generate_204`: to test node latency (on Android phones and Windows you can set a different URL for auto-select groups in global settings or for a single subscription).
+  - `www.gstatic.com/generate_204`: to test node latency (on Android phones and Windows you can set a different URL in global settings or for a single subscription).
   - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS; in Global mode, only queries other than address records (such as TXT or MX) for those domains are sent this way. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings (except one the app cannot read and rebuilds from its template; see [PRIVACY.md](PRIVACY.md)).
 
 Full details: [PRIVACY.md](PRIVACY.md).

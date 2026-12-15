@@ -85,7 +85,7 @@ Clash Sing 用到这些开源项目：
   - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关，默认每次启动都检查）。
   - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
   - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
-  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机与 Windows 可以在全局设置或单个订阅里给自动选择节点的组换成别的地址）。
+  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机与 Windows 可以在全局设置或单个订阅里换成别的地址）。
   - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；全局模式下，中国大陆的域名等只有地址记录以外的查询（如 TXT、MX）这样发；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置（App 读不了、改用模板重建的除外，见 [PRIVACY.md](PRIVACY.md)）。
 
 完整说明见 [PRIVACY.md](PRIVACY.md)。
