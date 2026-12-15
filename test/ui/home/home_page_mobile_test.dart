@@ -1848,14 +1848,17 @@ void main() {
   });
 
   group('当前节点经过自动选择组、测速超时', () {
-    // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0
-    (SubscriptionItemEntry, GroupState) nested(String outer) {
+    // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0。
+    // [inner]：两者中间再隔一层能手动选的组 inner
+    (SubscriptionItemEntry, GroupState) nested(String outer, {bool inner = false}) {
+      final next = inner ? 'inner' : 'auto';
       final singBox = SingBox.fromJson({
         'dns': <String, dynamic>{},
         'inbounds': <dynamic>[],
         'route': <String, dynamic>{},
         'outbounds': [
-          {'type': outer, 'tag': 'proxy', 'outbounds': ['auto', 'node-0']},
+          {'type': outer, 'tag': 'proxy', 'outbounds': [next, 'node-0']},
+          if (inner) {'type': 'selector', 'tag': 'inner', 'outbounds': ['auto', 'node-0']},
           {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-0']},
           {'type': 'socks', 'tag': 'node-0', 'server': '127.0.0.1', 'server_port': 1},
         ],
@@ -1874,7 +1877,15 @@ void main() {
         SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success),
         GroupState(
           groups: [
-            group('proxy', outer, 'auto', [item('auto', OutboundType.urltest), item('node-0', OutboundType.socks)]),
+            group('proxy', outer, next, [
+              item(next, inner ? OutboundType.selector : OutboundType.urltest),
+              item('node-0', OutboundType.socks),
+            ]),
+            if (inner)
+              group('inner', OutboundType.selector, 'auto', [
+                item('auto', OutboundType.urltest),
+                item('node-0', OutboundType.socks),
+              ]),
             group('auto', OutboundType.urltest, 'node-0', [item('node-0', OutboundType.socks)]),
           ],
           defaultGroup: 'proxy',
@@ -1887,21 +1898,10 @@ void main() {
     Future<void> tapNode(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('node-tile')));
       await tester.pump();
-      // 测试里没有路由：只看打开的是哪个代理组
-      tester.takeException();
+      // 测试里没有路由，跳转时抛的只能是这一个异常：只看打开的是哪个代理组
+      expect('${tester.takeException()}', contains('No GoRouter found in context'), reason: '点击没有跳转，或抛了别的异常');
     }
 
-    testWidgets('外层能手动选：点节点块打开外层那一组；没有超时的时候照旧打开自动选择组', (tester) async {
-      final (entry, groupState) = nested(OutboundType.selector);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
-      addTearDown(() => proxiesFocusGroup.value = null);
-      await tapNode(tester);
-      expect(proxiesFocusGroup.value, 'auto', reason: '前提：没有超时');
-
-      latencyVerdicts.markNodeFailed('node-0');
-      await tester.pumpAndSettle();
     /// 节点块的读屏名称。
     String spoken(WidgetTester tester) => tester.getSemantics(find.byKey(const ValueKey('node-tile'))).label;
 
@@ -1941,9 +1941,35 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('外层能手动选：点节点块打开外层那一组；没有超时的时候照旧打开自动选择组', (tester) async {
+      final (entry, groupState) = nested(OutboundType.selector);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      addTearDown(() => proxiesFocusGroup.value = null);
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'auto', reason: '前提：没有超时');
+
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
       expect(find.text(hint), findsOneWidget);
       await tapNode(tester);
       expect(proxiesFocusGroup.value, 'proxy', reason: '打开的组不能手动选节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('两层都能手动选：点节点块打开离当前节点最近的那一组', (tester) async {
+      final (entry, groupState) = nested(OutboundType.selector, inner: true);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      addTearDown(() => proxiesFocusGroup.value = null);
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget, reason: '前提：写了换节点');
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'inner', reason: '打开的不是离当前节点最近的、能手动选的组');
       latencyVerdicts.useScope(Object());
       await tester.pumpAndSettle();
     });
