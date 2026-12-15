@@ -4,6 +4,9 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,13 +20,20 @@ class GroupCubit extends Cubit<GroupState> {
   final VpnBloc _vpnBloc;
   final ProfileCubit _profileCubit;
   final SubscriptionItemCubit _subscriptionItemCubit;
+  /// 测速用的接口；为空时用本机 Clash API（[_clashApiProbe]）。测试里换掉。
+  final NodeDelayProbe Function()? _probeOverride;
+  final LatencyVerdicts _verdicts;
   final List<StreamSubscription<dynamic>> _subs = [];
 
   GroupCubit({
     VpnBloc? vpnBloc,
     ProfileCubit? profileCubit,
     SubscriptionItemCubit? subscriptionItemCubit,
+    NodeDelayProbe Function()? delayProbe,
+    LatencyVerdicts? verdicts,
   }) : _vpnBloc = vpnBloc ?? sl<VpnBloc>(),
+       _probeOverride = delayProbe,
+       _verdicts = verdicts ?? latencyVerdicts,
        _profileCubit = profileCubit ?? sl<ProfileCubit>(),
        _subscriptionItemCubit =
            subscriptionItemCubit ?? sl<SubscriptionItemCubit>(),
@@ -114,10 +124,38 @@ class GroupCubit extends Cubit<GroupState> {
     }
   }
 
+  /// 对 [groupTag] 这一组测速：逐个节点测（见 `node_delay_test.dart`），测不通的马上记为
+  /// 超时；逐个测速测不成时退回内核的整组测速。
   void testGroup({String? groupTag}) {
     final tag = groupTag ?? state.defaultGroup;
     if (tag == null) return;
-    _vpnBloc.add(VpnUrlTest(tag));
+    unawaited(_testNodes(tag));
+  }
+
+  Future<void> _testNodes(String tag) async {
+    final nodes = leafNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]);
+    if (nodes.isEmpty) {
+      _vpnBloc.add(VpnUrlTest(tag));
+      return;
+    }
+    _verdicts.clearNodes(nodes);
+    final tested = await testNodes(
+      nodes,
+      (_probeOverride ?? _clashApiProbe)(),
+      onResult: (node, result) {
+        if (result is NodeDelayFailed) _verdicts.markNodeFailed(node);
+      },
+    );
+    if (!tested) _vpnBloc.add(VpnUrlTest(tag));
+  }
+
+  /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）。
+  NodeDelayProbe _clashApiProbe() {
+    final profile = _subscriptionItemCubit.state.entryOf(_profileCubit.state.profileId)?.profile;
+    return clashApiDelayProbe(
+      port: CsSettingsStorage().effectiveClashApiPort ?? CsSettingsStorage().getClashApiPort(),
+      url: profile == null ? '' : resolveTestUrl(profile),
+    );
   }
 
   void _emitIfChanged(GroupState next) {

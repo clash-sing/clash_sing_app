@@ -1481,6 +1481,19 @@ void main() {
     expect(storage.lastUsedFor(1), (node: 'node-0', group: 'proxy', mode: ClashMode.direct));
   });
 
+  testWidgets('逐个测速时当前节点测不通：主页马上写「超时」，不等整组测速的估算时间', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    final node = rig.proxies.state.selectedGroupItem!.tag;
+    expect(find.text('超时'), findsNothing, reason: '前提：还没测');
+    latencyVerdicts.markNodeFailed(node);
+    await tester.pump();
+    expect(find.text('超时'), findsOneWidget);
+    // 换一次范围，撤下结论和它排着的到期通知
+    latencyVerdicts.useScope(Object());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('一帧之内断开又连上：上一条连接的测速结论照样清掉（不靠重画取样）', (tester) async {
     final rig = await open(tester, connected: true);
     await tester.pumpAndSettle();

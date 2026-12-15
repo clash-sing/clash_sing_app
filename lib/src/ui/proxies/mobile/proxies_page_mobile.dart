@@ -1189,9 +1189,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           child: ProxyTile(
         name: item.tag,
         delay: shown.delay,
-        // 发起过测速、内核的超时过了还没有结果：测过但失败了，写「超时」（见 LatencyVerdicts）
+        // 测过但失败了，写「超时」（见 LatencyVerdicts）：逐个测速时这个节点（分组的话是它
+        // 最后落到的节点）测不通，或者发起过整组测速、内核的超时过了还没有结果
         tested: shown.time != 0 ||
-            latencyVerdicts.timedOut(group.tag, urlTestTime: shown.time),
+            latencyVerdicts.timedOut(
+              group.tag,
+              urlTestTime: shown.time,
+              node: (chain.length < 2 ? null : finalItem)?.tag ?? item.tag,
+            ),
         selected: selected,
         // 嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
         via: chosen && chain.length >= 2 && !widget.embedded ? chain.last : null,

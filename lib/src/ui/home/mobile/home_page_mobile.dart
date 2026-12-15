@@ -1630,12 +1630,14 @@ class _HomePageMobileState extends State<HomePageMobile>
       return const SizedBox.shrink();
     }
 
-    // 在主页点过测速、内核的超时过了，当前节点还没有结果：测过但失败了，写「超时」
+    // 当前节点测过但失败了，写「超时」：逐个测速时它测不通，或者在主页点过整组测速、
+    // 内核的超时过了还没有结果
     final nodeTested = node != null &&
         (node.urlTestTime != 0 ||
             latencyVerdicts.timedOut(
               _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
               urlTestTime: node.urlTestTime,
+              node: node.tag,
             ));
     final Widget body;
     // 读屏名称：小字、节点名、延迟，连成一句

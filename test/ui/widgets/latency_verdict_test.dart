@@ -152,4 +152,56 @@ void main() {
       });
     });
   });
+
+  /// 逐个测速时，内核对每个节点单独回答「通 / 不通」：不通的马上记下，不用等整组的估算时间。
+  group('单个节点测不通', () {
+    bool nodeOut(String node, {int time = 0, required Duration after, String group = 'proxy'}) =>
+        v.timedOut(group, urlTestTime: time, node: node, now: t0.add(after));
+
+    test('记下以后马上算超时，不管哪一组、等没等够', () {
+      v.markNodeFailed('node-a', now: t0);
+      expect(nodeOut('node-a', after: Duration.zero), isTrue);
+      expect(nodeOut('node-a', after: Duration.zero, group: '@home/proxy'), isTrue);
+      expect(nodeOut('node-b', after: Duration.zero), isFalse);
+    });
+
+    test('有记录（后来测通了）就不算超时', () {
+      v.markNodeFailed('node-a', now: t0);
+      expect(nodeOut('node-a', time: 1795000000, after: Duration.zero), isFalse);
+    });
+
+    test('只保留一段时间', () {
+      v.markNodeFailed('node-a', now: t0);
+      expect(nodeOut('node-a', after: LatencyVerdicts.keep - const Duration(seconds: 1)), isTrue);
+      expect(nodeOut('node-a', after: LatencyVerdicts.keep), isFalse);
+    });
+
+    test('重新测之前清掉：上一次的「超时」马上撤下', () {
+      v.markNodeFailed('node-a', now: t0);
+      v.clearNodes(['node-a']);
+      expect(nodeOut('node-a', after: Duration.zero), isFalse);
+    });
+
+    test('换连接或订阅时一起清掉', () {
+      v.markNodeFailed('node-a', now: t0);
+      v.useScope((1, false));
+      expect(nodeOut('node-a', after: Duration.zero), isFalse);
+    });
+
+    test('记下时通知一次，到期再通知一次；清掉以后不再通知', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.tick.addListener(() => ticks++);
+        v.markNodeFailed('node-a');
+        expect(ticks, 1);
+        async.elapse(LatencyVerdicts.keep);
+        expect(ticks, 2);
+        v.markNodeFailed('node-b');
+        v.clearNodes(['node-b']);
+        final before = ticks;
+        async.elapse(const Duration(hours: 1));
+        expect(ticks, before);
+      });
+    });
+  });
 }

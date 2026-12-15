@@ -1,0 +1,140 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+
+/// 逐个节点测速。
+///
+/// 内核的整组测速（`urlTest`）只把测通的节点写进测速记录，测不通的节点记录被删掉，
+/// 和没测过一样，界面只能等最坏情况的时间过去再判「超时」（见 `LatencyVerdicts`）。
+/// 内核的 Clash API 有单个节点的测速接口 `GET /proxies/{节点}/delay`：测通返回延迟，
+/// 测不通马上返回 503，超时返回 504；测通的结果同样写进内核的测速记录（和整组测速
+/// 是同一份），所以界面上的延迟数字照常更新。这里逐个调用它，测不通的马上就知道。
+
+/// 一个节点的测速结果。
+sealed class NodeDelay {
+  const NodeDelay();
+}
+
+/// 测通了，[ms] 是延迟（毫秒）。
+final class NodeDelayOk extends NodeDelay {
+  const NodeDelayOk(this.ms);
+  final int ms;
+
+  @override
+  bool operator ==(Object other) => other is NodeDelayOk && other.ms == ms;
+
+  @override
+  int get hashCode => ms.hashCode;
+}
+
+/// 内核测了，没测通（连不上、超时）。
+final class NodeDelayFailed extends NodeDelay {
+  const NodeDelayFailed();
+
+  @override
+  bool operator ==(Object other) => other is NodeDelayFailed;
+
+  @override
+  int get hashCode => 1;
+}
+
+/// 没测成：接口连不上、内核里没有这个节点、回应看不懂。不说明节点通不通。
+final class NodeDelayUnknown extends NodeDelay {
+  const NodeDelayUnknown();
+
+  @override
+  bool operator ==(Object other) => other is NodeDelayUnknown;
+
+  @override
+  int get hashCode => 2;
+}
+
+/// 测一个节点。
+typedef NodeDelayProbe = Future<NodeDelay> Function(String tag);
+
+/// [groupTag] 这一组里要测的节点：成员是分组的，展开成它的成员（和内核整组测速一样，
+/// 嵌套分组里的节点也测）。这一组自己的节点排在前面，嵌套分组的按层往后排；去重；
+/// 找不到这一组时为空。
+List<String> leafNodes(String groupTag, List<ClientGroup> groups) {
+  final byTag = {for (final g in groups) g.tag: g};
+  if (!byTag.containsKey(groupTag)) return const [];
+  final queue = [groupTag];
+  final seenGroups = {groupTag};
+  final nodes = <String>{};
+  for (var i = 0; i < queue.length; i++) {
+    for (final item in byTag[queue[i]]!.items ?? const <ClientGroupItem>[]) {
+      if (!byTag.containsKey(item.tag)) {
+        nodes.add(item.tag);
+      } else if (seenGroups.add(item.tag)) {
+        queue.add(item.tag);
+      }
+    }
+  }
+  return nodes.toList();
+}
+
+/// 逐个测 [tags]，同时最多 [concurrency] 个（内核整组测速也是一批 10 个），每测完一个就
+/// 调用 [onResult]。有一个没测成（[NodeDelayUnknown]）就不再发起新的，等已发起的结束后
+/// 返回 false，由调用方退回内核的整组测速；全部测成返回 true。
+Future<bool> testNodes(
+  List<String> tags,
+  NodeDelayProbe probe, {
+  int concurrency = 10,
+  void Function(String tag, NodeDelay result)? onResult,
+}) async {
+  var next = 0;
+  var failed = false;
+  Future<void> worker() async {
+    while (!failed && next < tags.length) {
+      final tag = tags[next++];
+      final result = await probe(tag);
+      if (result is NodeDelayUnknown) {
+        failed = true;
+        return;
+      }
+      onResult?.call(tag, result);
+    }
+  }
+
+  await Future.wait([for (var i = 0; i < concurrency && i < tags.length; i++) worker()]);
+  return !failed;
+}
+
+/// 经本机的 Clash API（`127.0.0.1:[port]`）测一个节点。[url] 是测试地址，空字符串时
+/// 不传，内核用它自己的默认地址；[timeout] 是交给内核的超时。
+NodeDelayProbe clashApiDelayProbe({
+  required int port,
+  required String url,
+  Duration timeout = const Duration(seconds: 5),
+}) {
+  return (tag) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+    try {
+      final uri = Uri(
+        scheme: 'http',
+        host: '127.0.0.1',
+        port: port,
+        pathSegments: ['proxies', tag, 'delay'],
+        queryParameters: {'timeout': '${timeout.inMilliseconds}', if (url.isNotEmpty) 'url': url},
+      );
+      // 内核到点会回 504；多等几秒，免得本机这一侧先断开
+      final response = await client.getUrl(uri).then((r) => r.close()).timeout(timeout + const Duration(seconds: 3));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 3));
+      switch (response.statusCode) {
+        case HttpStatus.serviceUnavailable || HttpStatus.gatewayTimeout:
+          return const NodeDelayFailed();
+        case HttpStatus.ok:
+          final delay = (jsonDecode(body) as Map<String, dynamic>)['delay'];
+          return delay is int && delay > 0 ? NodeDelayOk(delay) : const NodeDelayUnknown();
+        default:
+          return const NodeDelayUnknown();
+      }
+    } catch (_) {
+      return const NodeDelayUnknown();
+    } finally {
+      client.close(force: true);
+    }
+  };
+}

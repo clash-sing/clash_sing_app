@@ -16,6 +16,9 @@ import 'package:flutter/foundation.dart';
 /// 测试地址被节点屏蔽、当时没有网络，结果也是这样。
 ///
 /// 判断不了的情况：测速命令没有被内核执行（例如正在重载）时，也会在等待之后写「超时」。
+///
+/// 逐个节点测速（`node_delay_test.dart`）时，内核对每个节点单独回答通不通：测不通的节点
+/// 由 [markNodeFailed] 马上记下，不用等上面的估算时间。
 class LatencyVerdicts {
   /// 发起测速后等多久才下结论。
   ///
@@ -41,6 +44,9 @@ class LatencyVerdicts {
   /// 到了能下结论、或者结论到期的时候加一：显示延迟的地方听它重画。
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
 
+  /// 逐个测速时测不通的节点：什么时候记下的，到期时撤下的通知。
+  final Map<String, ({DateTime at, Timer expire})> _failedNodes = {};
+
   Object? _scope;
 
   /// 这些结论属于谁。页面在 build 里传（订阅编号，是否已连接）：结论只属于「这一次连接 +
@@ -56,6 +62,36 @@ class LatencyVerdicts {
       }
     }
     _timers.clear();
+    for (final f in _failedNodes.values) {
+      f.expire.cancel();
+    }
+    _failedNodes.clear();
+  }
+
+  /// 逐个测速时 [node] 测不通：马上算「超时」，保留 [keep]。
+  void markNodeFailed(String node, {DateTime? now}) {
+    _failedNodes.remove(node)?.expire.cancel();
+    _failedNodes[node] = (
+      at: now ?? DateTime.now(),
+      expire: Timer(keep, () {
+        _failedNodes.remove(node);
+        tick.value++;
+      }),
+    );
+    tick.value++;
+  }
+
+  /// 重新测 [nodes] 之前：撤下它们上一次的「超时」。
+  void clearNodes(Iterable<String> nodes) {
+    var changed = false;
+    for (final node in nodes) {
+      final f = _failedNodes.remove(node);
+      if (f != null) {
+        f.expire.cancel();
+        changed = true;
+      }
+    }
+    if (changed) tick.value++;
   }
 
   /// 对 [group] 发起了测速。[nodeCount] 是这次会被测到的节点数的上限（见 [settleFor]）。
@@ -79,8 +115,11 @@ class LatencyVerdicts {
   }
 
   /// [group] 里这个节点是不是「测过但没有结果」。[urlTestTime] 是内核给的测速时间，0 表示没有记录。
-  bool timedOut(String group, {required int urlTestTime, DateTime? now}) {
+  /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时。
+  bool timedOut(String group, {required int urlTestTime, String? node, DateTime? now}) {
     if (urlTestTime != 0) return false;
+    final failed = node == null ? null : _failedNodes[node];
+    if (failed != null && (now ?? DateTime.now()).difference(failed.at) < keep) return true;
     final test = _tests[group];
     if (test == null) return false;
     final elapsed = (now ?? DateTime.now()).difference(test.started);

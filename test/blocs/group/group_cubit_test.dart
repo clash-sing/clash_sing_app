@@ -4,6 +4,8 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -99,5 +101,82 @@ void main() {
     await pumpEventQueue();
 
     expect(cubit.state.groups, isEmpty);
+  });
+
+  group('testGroup：逐个节点测速', () {
+    ClientGroupItem item(String tag, [String type = 'shadowsocks']) =>
+        ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
+    final groups = [
+      ClientGroup(
+        tag: 'proxy',
+        type: 'selector',
+        selectable: true,
+        selected: 'node-a',
+        isExpand: false,
+        items: [item('node-a'), item('auto', 'urltest')],
+      ),
+      ClientGroup(
+        tag: 'auto',
+        type: 'urltest',
+        selectable: false,
+        selected: 'node-b',
+        isExpand: false,
+        items: [item('node-b')],
+      ),
+    ];
+
+    ({_FakeVpnBloc vpn, GroupCubit cubit, LatencyVerdicts verdicts, List<String> asked}) build(
+      NodeDelay Function(String tag) answer,
+    ) {
+      final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: groups));
+      final verdicts = LatencyVerdicts()..useScope((1, true));
+      final asked = <String>[];
+      final cubit = GroupCubit(
+        vpnBloc: vpn,
+        profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+        subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+        delayProbe: () => (tag) async {
+          asked.add(tag);
+          return answer(tag);
+        },
+        verdicts: verdicts,
+      );
+      addTearDown(cubit.close);
+      return (vpn: vpn, cubit: cubit, verdicts: verdicts, asked: asked);
+    }
+
+    test('测嵌套分组里的每个节点；测不通的马上记为超时，不走内核整组测速', () async {
+      final t = build((tag) => tag == 'node-a' ? const NodeDelayFailed() : const NodeDelayOk(90));
+      t.cubit.testGroup(groupTag: 'proxy');
+      await pumpEventQueue();
+
+      expect(t.asked, ['node-a', 'node-b']);
+      expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-a'), isTrue);
+      expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-b'), isFalse);
+      expect(t.vpn.events.whereType<VpnUrlTest>(), isEmpty);
+    });
+
+    test('上一次测不通、这次重新测：先撤下上一次的超时', () async {
+      final t = build((_) => const NodeDelayOk(90));
+      t.verdicts.markNodeFailed('node-a');
+      t.cubit.testGroup(groupTag: 'proxy');
+      await pumpEventQueue();
+      expect(t.verdicts.timedOut('proxy', urlTestTime: 0, node: 'node-a'), isFalse);
+    });
+
+    test('逐个测速测不成（Clash API 连不上）：退回内核整组测速', () async {
+      final t = build((_) => const NodeDelayUnknown());
+      t.cubit.testGroup(groupTag: 'proxy');
+      await pumpEventQueue();
+      expect(t.vpn.events.whereType<VpnUrlTest>().single.group, 'proxy');
+    });
+
+    test('分组里找不到节点：退回内核整组测速', () async {
+      final t = build((_) => const NodeDelayOk(1));
+      t.cubit.testGroup(groupTag: 'missing');
+      await pumpEventQueue();
+      expect(t.asked, isEmpty);
+      expect(t.vpn.events.whereType<VpnUrlTest>().single.group, 'missing');
+    });
   });
 }
