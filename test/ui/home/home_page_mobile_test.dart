@@ -1481,6 +1481,29 @@ void main() {
     expect(storage.lastUsedFor(1), (node: 'node-0', group: 'proxy', mode: ClashMode.direct));
   });
 
+  testWidgets('连接中换了节点：重新获取出口 IP（在测不通的节点上取失败以后，换回能通的节点不再停在失败）', (tester) async {
+    var fail = true;
+    final rig = await open(
+      tester,
+      ipLoader: () async => fail ? throw Exception('unreachable') : IpModel(ip: '203.0.113.9', version: IpVersion.ipv4),
+    );
+    await tester.pumpAndSettle();
+    final calls = rig.ipCalls;
+    expect(rig.connect.state.error, isNotNull, reason: '前提：在当前节点上取失败了');
+    fail = false;
+    final next = ClientGroupItem(tag: 'node-1', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+    rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next));
+    await tester.pumpAndSettle();
+    expect(rig.ipCalls, calls + 1);
+    expect(rig.connect.state.ipInfo?.ip, '203.0.113.9');
+    // 只是延迟数字更新、节点没换：不再取
+    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+    rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next.copyWith(urlTestTime: 1, urlTestDelay: 80)));
+    await tester.pumpAndSettle();
+    expect(rig.ipCalls, calls + 1);
+  });
+
   testWidgets('逐个测速时当前节点测不通：主页马上写「超时」，不等整组测速的估算时间', (tester) async {
     final rig = await open(tester, connected: true);
     await tester.pumpAndSettle();

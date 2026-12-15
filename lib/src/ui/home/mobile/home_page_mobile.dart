@@ -365,6 +365,16 @@ class _HomePageMobileState extends State<HomePageMobile>
             context.read<HomeConnectCubit>().refresh();
           },
         ),
+        // 连接中换了节点：出口也变了，重新获取出口 IP。不取的话，在测不通的节点上取失败以后，
+        // 换回能通的节点仍停在失败
+        BlocListener<HomeProxiesCubit, HomeProxiesState>(
+          listenWhen: (previous, current) =>
+              context.read<VpnBloc>().state.proxyState is ProxyStarted &&
+              exitNodeChanged(previous.selectedGroupItem?.tag, current.selectedGroupItem?.tag),
+          listener: (context, state) {
+            context.read<HomeConnectCubit>().refresh();
+          },
+        ),
         // 展开和收起跟着「是不是已连接」走：连上就展开；一离开已连接（开始断开、出错）
         // 就开始收，不等到完全断开。等到完全断开再收，会比按下电源键晚一拍
         BlocListener<VpnBloc, VpnState>(
