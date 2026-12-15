@@ -156,6 +156,23 @@ void main() {
       expect(await p('node-a'), const NodeDelayUnknown());
     });
 
+    test('http:// 的测试地址：不发请求，测不成（内核这个接口会换成它自己的默认地址）', () async {
+      respond = (r) async {
+        r.response.write(jsonEncode({'delay': 1}));
+      };
+      final p = clashApiDelayProbe(port: server.port, url: 'http://example.com/204');
+      expect(await p('node-a'), const NodeDelayUnknown());
+      expect(requests, isEmpty);
+    });
+
+    test('默认超时和内核整组测速一样是 15 秒', () async {
+      respond = (r) async {
+        r.response.write(jsonEncode({'delay': 1}));
+      };
+      await clashApiDelayProbe(port: server.port, url: '')('node-a');
+      expect(requests.single.queryParameters['timeout'], '15000');
+    });
+
     test('url 为空时不带 url 参数（内核用自己的默认测试地址）', () async {
       respond = (r) async {
         r.response.write(jsonEncode({'delay': 1}));

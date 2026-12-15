@@ -103,12 +103,19 @@ Future<bool> testNodes(
 }
 
 /// 经本机的 Clash API（`127.0.0.1:[port]`）测一个节点。[url] 是测试地址，空字符串时
-/// 不传，内核用它自己的默认地址；[timeout] 是交给内核的超时。
+/// 不传，内核用它自己的默认地址。
+///
+/// `http://` 的测试地址测不成（[NodeDelayUnknown]），由调用方退回整组测速：内核的这个接口
+/// 会丢掉 `http://` 地址、改用默认地址，测出来的不是设置的那个地址。
+///
+/// [timeout] 是交给内核的超时，默认和内核整组测速一样（`C.TCPTimeout`，15 秒）：超时的节点会
+/// 被内核删掉测速记录，比整组测速短的话，弱网下慢但能用的节点会被判成不通。
 NodeDelayProbe clashApiDelayProbe({
   required int port,
   required String url,
-  Duration timeout = const Duration(seconds: 5),
+  Duration timeout = const Duration(seconds: 15),
 }) {
+  if (url.startsWith('http://')) return (tag) async => const NodeDelayUnknown();
   return (tag) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
     try {

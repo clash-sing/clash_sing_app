@@ -33,6 +33,10 @@ class GroupCubit extends Cubit<GroupState> {
   /// 断开后很快又连上（中间的状态没被别处看到）也一样。
   int _connection = 0;
 
+  /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
+  /// 后回来的失败会让内核删掉先回来的延迟。连接和订阅也在键里，上一条连接上的请求不共用。
+  final Map<(int connection, int profileId, String node), Future<NodeDelay>> _inFlight = {};
+
   GroupCubit({
     VpnBloc? vpnBloc,
     ProfileCubit? profileCubit,
@@ -149,7 +153,8 @@ class GroupCubit extends Cubit<GroupState> {
   Future<void> _testNodes(String tag, void Function()? onFallback) async {
     // 这一轮的身份。结论属于「这一次连接 + 这个订阅」（见 LatencyVerdicts.useScope）：
     // 同一分组又测了一次、连接断开或重连、换了订阅、cubit 关了，这一轮就作废——不再发
-    // 新请求，回来的结果不写，也不退回整组测速（内核可能已经停了或正在重启）。
+    // 新请求，回来的结果不写，也不退回整组测速（内核可能已经停了或正在重启）。同一分组
+    // 又测了一次时，在途的请求由新的一轮共用（见 _inFlight）。
     final round = (_rounds[tag] ?? 0) + 1;
     _rounds[tag] = round;
     final connection = _connection;
@@ -169,10 +174,18 @@ class GroupCubit extends Cubit<GroupState> {
     }
     _verdicts.clearNodes(nodes);
     final probe = (_probeOverride ?? _clashApiProbe)();
+    Future<NodeDelay> probeOnce(String node) {
+      final key = (connection, profileId, node);
+      return _inFlight[key] ??= probe(node).whenComplete(() {
+        // 不能写成箭头函数：remove 返回的就是这个 Future，whenComplete 会等它，永远等不完
+        _inFlight.remove(key);
+      });
+    }
+
     final tested = await testNodes(
       nodes,
       // 作废以后按「没测成」结束：testNodes 不再领新节点
-      (node) => current() ? probe(node) : Future.value(const NodeDelayUnknown()),
+      (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
       onResult: (node, result) {
         if (result is NodeDelayFailed && current()) _verdicts.markNodeFailed(node);
       },
@@ -183,7 +196,8 @@ class GroupCubit extends Cubit<GroupState> {
     }
   }
 
-  /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）。
+  /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）；
+  /// `http://` 的地址测不成，退回整组测速（见 [clashApiDelayProbe]）。
   NodeDelayProbe _clashApiProbe() {
     final profile = _subscriptionItemCubit.state.entryOf(_profileCubit.state.profileId)?.profile;
     return clashApiDelayProbe(

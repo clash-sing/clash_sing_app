@@ -63,4 +63,27 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+
+  test('每次查询都用新连接：换节点后沿用旧连接，查到的还是上一个节点的出口', () async {
+    final persistent = <bool>[];
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          persistent.add(options.persistentConnection);
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: <String, dynamic>{'ip': '192.0.2.1'},
+            ),
+          );
+        },
+      ),
+    );
+
+    await IpApi(dio: dio).getIpInfo();
+
+    expect(persistent, [false]);
+  });
 }

@@ -11,8 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
 
-/// 一轮测速的结果只写进发起它的那一轮：同一分组又测了一次、连接断开或重连、换了订阅、
-/// cubit 关了以后，还在路上的请求回来也不再写结论、不再发新请求、不再退回整组测速。
+/// 一轮测速的结果只写进发起它的那一轮：连接断开或重连、换了订阅、cubit 关了以后，还在
+/// 路上的请求回来也不再写结论、不再发新请求、不再退回整组测速。同一分组又测了一次时，
+/// 还在路上的请求归新一轮用。
 
 class _FakeVpnBloc extends VpnBloc {
   _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
@@ -120,25 +121,49 @@ void main() {
   final nodes = [for (var i = 0; i < 11; i++) 'node-$i'];
 
   group('轮次作废', () {
-    test('轮次作废：同一分组又测了一次，上一轮晚回来的「测不通」不写进结论', () async {
+    test('同一分组又测了一次：还在路上的节点不发第二个请求，结果归新一轮；只有新一轮领剩下的节点', () async {
       final t = _Rig([_group('proxy', nodes)]);
       addTearDown(t.cubit.close);
       t.test('proxy');
       await pumpEventQueue();
-      final first = [...t.pending];
       t.test('proxy');
       await pumpEventQueue();
-      // 上一轮 node-0 的请求现在才回来：测不通
+      expect(t.asked, nodes.take(10), reason: '同一个节点同时测两次，后回来的失败会删掉先回来的延迟');
       t.reply('node-0', const NodeDelayFailed());
+      t.reply('node-1', const NodeDelayOk(80));
       await pumpEventQueue();
-      expect(t.failed('node-0'), isFalse, reason: '上一轮的「测不通」写进了新一轮的结论');
-      // 上一轮剩下的请求都没测成，上一轮到此结束：不退回整组测速。新一轮的请求还挂着
-      for (final p in first.where((p) => !p.reply.isCompleted)) {
-        p.reply.complete(const NodeDelayUnknown());
-      }
+      expect(t.failed('node-0'), isTrue, reason: '新一轮没有拿到在途请求的结果');
+      expect(t.asked, nodes, reason: '第 11 个节点只由新一轮测一次');
+      t.finishPending();
       await pumpEventQueue();
-      expect(t.urlTests, isEmpty, reason: '作废的一轮退回了整组测速');
-      expect(t.fallbacks, 0, reason: '作废的一轮登记了整组测速的估算');
+      expect(t.urlTests, hasLength(1), reason: '作废的一轮也退回了整组测速');
+      expect(t.fallbacks, 1);
+    });
+
+    test('上一次请求回来以后再测：重新发请求', () async {
+      final t = _Rig([_group('proxy', ['node-a'])]);
+      addTearDown(t.cubit.close);
+      t.test('proxy');
+      await pumpEventQueue();
+      t.reply('node-a', const NodeDelayFailed());
+      await pumpEventQueue();
+      t.test('proxy');
+      await pumpEventQueue();
+      expect(t.asked, ['node-a', 'node-a']);
+    });
+
+    test('断开又连上以后再测：不共用上一条连接的在途请求', () async {
+      final t = _Rig([_group('proxy', ['node-a'])]);
+      addTearDown(t.cubit.close);
+      t.test('proxy');
+      await pumpEventQueue();
+      t.vpn.push(t.vpn.state.copyWith(proxyState: const ProxyStopped()));
+      await pumpEventQueue();
+      t.vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [_group('proxy', ['node-a'])]));
+      await pumpEventQueue();
+      t.test('proxy');
+      await pumpEventQueue();
+      expect(t.asked, ['node-a', 'node-a']);
     });
 
     test('轮次作废：连接断开以后，在途请求回来不写结论、不再领新节点、不退回整组测速', () async {
