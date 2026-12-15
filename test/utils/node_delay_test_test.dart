@@ -18,6 +18,12 @@ ClientGroup _group(String tag, List<ClientGroupItem> items, {String type = 'sele
   items: items,
 );
 
+/// 相当于环境变量 http_proxy 指向一个连不上的代理。
+class _EnvironmentProxy extends HttpOverrides {
+  @override
+  String findProxyFromEnvironment(Uri url, Map<String, String>? environment) => 'PROXY 127.0.0.1:1';
+}
+
 void main() {
   group('leafNodes', () {
     test('展开嵌套分组，只留节点，去重并保持顺序', () {
@@ -156,13 +162,27 @@ void main() {
       expect(await p('node-a'), const NodeDelayUnknown());
     });
 
-    test('http:// 的测试地址：不发请求，测不成（内核这个接口会换成它自己的默认地址）', () async {
+    // http://：内核这个接口会换成它自己的默认地址。没有协议头、没有主机名：内核对每个节点都回 503
+    for (final url in ['http://example.com/204', 'example.com/204', 'example.com:443/204', 'https://', 'https:///204', 'https://[']) {
+      test('测试地址不是完整的 https:// 地址（$url）：不发请求，测不成', () async {
+        respond = (r) async {
+          r.response.statusCode = 503;
+        };
+        expect(await clashApiDelayProbe(port: server.port, url: url)('node-a'), const NodeDelayUnknown());
+        expect(requests, isEmpty);
+      });
+    }
+
+    test('环境变量里设了代理：请求照样直连本机，不经代理', () async {
       respond = (r) async {
         r.response.write(jsonEncode({'delay': 1}));
       };
-      final p = clashApiDelayProbe(port: server.port, url: 'http://example.com/204');
-      expect(await p('node-a'), const NodeDelayUnknown());
-      expect(requests, isEmpty);
+      final result = await HttpOverrides.runWithHttpOverrides(
+        () => clashApiDelayProbe(port: server.port, url: '')('node-a'),
+        _EnvironmentProxy(),
+      );
+      expect(result, const NodeDelayOk(1));
+      expect(requests, hasLength(1));
     });
 
     test('默认超时和内核整组测速一样是 15 秒', () async {

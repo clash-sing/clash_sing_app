@@ -48,6 +48,21 @@ class LatencyVerdicts {
   /// 逐个测速时测不通的节点：什么时候记下的，到期时撤下的通知。
   final Map<String, ({DateTime at, Timer expire})> _failedNodes = {};
 
+  /// 正在进行的逐个测速有几轮。
+  int _running = 0;
+
+  /// 有没有逐个测速在进行：结果一个一个回来，节点列表这段时间不重排（见 `ProxiesOrder`）。
+  bool get testing => _running > 0;
+
+  /// 一轮逐个测速开始。每一次都要有一次对应的 [endRound]。
+  void beginRound() => _running++;
+
+  /// 一轮逐个测速结束。最后一轮结束时通知界面重排。
+  void endRound() {
+    _running--;
+    if (_running == 0) tick.value++;
+  }
+
   Object? _scope;
 
   /// 这些结论属于谁。页面在 build 里传（订阅编号，是否已连接）：结论只属于「这一次连接 +

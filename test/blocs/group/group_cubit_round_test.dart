@@ -235,6 +235,25 @@ void main() {
     });
   });
 
+  test('测速进行中：从发起到全部请求回来；两轮重叠时，都结束才算完', () async {
+    final t = _Rig([_group('g', ['node-a']), _group('h', ['node-b'])]);
+    addTearDown(t.cubit.close);
+    expect(t.verdicts.testing, isFalse);
+    t.test('g');
+    expect(t.verdicts.testing, isTrue);
+    t.test('h');
+    await pumpEventQueue();
+    t.reply('node-a', const NodeDelayOk(80));
+    await pumpEventQueue();
+    expect(t.verdicts.testing, isTrue);
+    var ticks = 0;
+    t.verdicts.tick.addListener(() => ticks++);
+    t.reply('node-b', const NodeDelayOk(80));
+    await pumpEventQueue();
+    expect(t.verdicts.testing, isFalse);
+    expect(ticks, 1, reason: '测完要通知界面重排');
+  });
+
   test('对照：没有作废的一轮测不成，退回一次整组测速', () async {
     final t = _Rig([_group('proxy', nodes)]);
     addTearDown(t.cubit.close);

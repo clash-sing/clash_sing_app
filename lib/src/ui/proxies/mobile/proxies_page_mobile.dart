@@ -390,10 +390,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   }
 
   /// 测速的超时过了：没有结果的节点从「--」换成「超时」，重画一次。
+  /// 逐个测速结束时也用它重画，列表重新排序。
   /// 连接请求的准备阶段开始、结束时也用它重画。
   void _onLatencyVerdict() {
     if (mounted) setState(() {});
   }
+
+  final ProxiesOrder _order = ProxiesOrder();
+
+  /// 按设置的排序方式排好的成员；逐个测速进行中保持原来的顺序。
+  List<ClientGroupItem> _sorted(ClientGroup group) =>
+      _order.sort(group.tag, group.items, SettingsStorage().proxiesSortMode, hold: latencyVerdicts.testing);
 
   /// 现在这一组里，按现在的排序和搜索词，排第一的是谁。回车时现算：输入和回车落在同一帧时，
   /// 列表还没按新的搜索词重建，上一帧记下的第一项是旧的。
@@ -402,7 +409,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final groups = context.read<ProxiesCubit>().state.groups;
     if (controller == null || groups.isEmpty) return null;
     final group = groups[controller.index.clamp(0, groups.length - 1)];
-    final items = filterGroupItems(sortGroupItems(group.items, SettingsStorage().proxiesSortMode), _search.text);
+    final items = filterGroupItems(_sorted(group), _search.text);
     return items.isEmpty ? null : (group, items.first);
   }
 
@@ -970,10 +977,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 分组内节点列表，按排序规则和视图模式显示双列或单列
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final allItems = sortGroupItems(
-      group.items,
-      SettingsStorage().proxiesSortMode,
-    );
+    final allItems = _sorted(group);
     // 搜索只在桌面的工具栏里有；筛完顺序不变
     final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;

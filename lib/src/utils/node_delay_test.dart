@@ -105,8 +105,9 @@ Future<bool> testNodes(
 /// 经本机的 Clash API（`127.0.0.1:[port]`）测一个节点。[url] 是测试地址，空字符串时
 /// 不传，内核用它自己的默认地址。
 ///
-/// `http://` 的测试地址测不成（[NodeDelayUnknown]），由调用方退回整组测速：内核的这个接口
-/// 会丢掉 `http://` 地址、改用默认地址，测出来的不是设置的那个地址。
+/// [url] 不是完整的 `https://` 地址时测不成（[NodeDelayUnknown]），由调用方退回整组测速：
+/// 内核的这个接口会丢掉 `http://` 地址、改用默认地址，测出来的不是设置的那个地址；没有协议头
+/// 或主机名的地址，内核对每个节点都回 503，和节点不通分不开。
 ///
 /// [timeout] 是交给内核的超时，默认和内核整组测速一样（`C.TCPTimeout`，15 秒）：超时的节点会
 /// 被内核删掉测速记录，比整组测速短的话，弱网下慢但能用的节点会被判成不通。
@@ -115,9 +116,15 @@ NodeDelayProbe clashApiDelayProbe({
   required String url,
   Duration timeout = const Duration(seconds: 15),
 }) {
-  if (url.startsWith('http://')) return (tag) async => const NodeDelayUnknown();
+  if (url.isNotEmpty) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.isScheme('https') || uri.host.isEmpty) return (tag) async => const NodeDelayUnknown();
+  }
   return (tag) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 2)
+      // 环境变量里的代理（http_proxy）不用在本机接口上
+      ..findProxy = (_) => 'DIRECT';
     try {
       final uri = Uri(
         scheme: 'http',

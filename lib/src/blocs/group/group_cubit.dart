@@ -182,14 +182,20 @@ class GroupCubit extends Cubit<GroupState> {
       });
     }
 
-    final tested = await testNodes(
-      nodes,
-      // 作废以后按「没测成」结束：testNodes 不再领新节点
-      (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
-      onResult: (node, result) {
-        if (result is NodeDelayFailed && current()) _verdicts.markNodeFailed(node);
-      },
-    );
+    final bool tested;
+    _verdicts.beginRound();
+    try {
+      tested = await testNodes(
+        nodes,
+        // 作废以后按「没测成」结束：testNodes 不再领新节点
+        (node) => current() ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
+        onResult: (node, result) {
+          if (result is NodeDelayFailed && current()) _verdicts.markNodeFailed(node);
+        },
+      );
+    } finally {
+      _verdicts.endRound();
+    }
     if (!tested && current()) {
       onFallback?.call();
       _vpnBloc.add(VpnUrlTest(tag));
@@ -197,7 +203,7 @@ class GroupCubit extends Cubit<GroupState> {
   }
 
   /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）；
-  /// `http://` 的地址测不成，退回整组测速（见 [clashApiDelayProbe]）。
+  /// 不是完整的 `https://` 地址时测不成，退回整组测速（见 [clashApiDelayProbe]）。
   NodeDelayProbe _clashApiProbe() {
     final profile = _subscriptionItemCubit.state.entryOf(_profileCubit.state.profileId)?.profile;
     return clashApiDelayProbe(

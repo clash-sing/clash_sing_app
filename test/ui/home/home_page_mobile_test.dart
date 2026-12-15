@@ -1490,6 +1490,12 @@ void main() {
     expect(storage.lastUsedFor(1), (node: 'node-0', group: 'proxy', mode: ClashMode.direct));
   });
 
+  /// 换节点以后等 1 秒再取出口 IP：等过这段时间。
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('连接中换了节点：重新获取出口 IP（在测不通的节点上取失败以后，换回能通的节点不再停在失败）', (tester) async {
     var fail = true;
     final rig = await open(
@@ -1503,13 +1509,29 @@ void main() {
     final next = ClientGroupItem(tag: 'node-1', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
     // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
     rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(rig.connect.state.isLoading, isTrue, reason: '换了节点，上一个节点的结果还留着');
+    await settle(tester);
     expect(rig.ipCalls, calls + 1);
     expect(rig.connect.state.ipInfo?.ip, '203.0.113.9');
     // 只是延迟数字更新、节点没换：不再取
     // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
     rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next.copyWith(urlTestTime: 1, urlTestDelay: 80)));
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+  });
+
+  testWidgets('连接中短时间里换了几次节点（测速时自动选择组会这样）：停下以后只取一次', (tester) async {
+    final rig = await open(tester);
     await tester.pumpAndSettle();
+    final calls = rig.ipCalls;
+    for (final tag in ['node-1', 'node-2', 'node-3']) {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await settle(tester);
     expect(rig.ipCalls, calls + 1);
   });
 
@@ -1533,7 +1555,7 @@ void main() {
       await tester.pumpAndSettle();
       // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
       rig.proxies.emit(withNode(base, node('node-1')));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(rig.ipCalls, calls + 1, reason: '经过「没有节点」换成别的节点以后没有重新获取出口 IP');
     });
 
@@ -1547,7 +1569,7 @@ void main() {
       await tester.pumpAndSettle();
       // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
       rig.proxies.emit(withNode(base, node('node-0')));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(rig.ipCalls, calls);
     });
 
@@ -1557,7 +1579,7 @@ void main() {
       // 这一条连接最后用的是 node-1；重新连上后内核报的是 node-0
       // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
       rig.proxies.emit(withNode(rig.proxies.state, node('node-1')));
-      await tester.pumpAndSettle();
+      await settle(tester);
       final calls = rig.ipCalls;
       rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
       await tester.pumpAndSettle();
@@ -1565,6 +1587,7 @@ void main() {
       rig.vpn.push(_connected());
       await tester.pumpAndSettle();
       expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：连上后当前节点是 node-0');
+      await settle(tester);
       expect(rig.ipCalls, calls + 2);
     });
   });

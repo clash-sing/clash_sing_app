@@ -380,7 +380,10 @@ class _HomePageMobileState extends State<HomePageMobile>
             final node = state.selectedGroupItem!.tag;
             final last = _lastExitNode;
             _lastExitNode = node;
-            if (exitNodeChanged(last, node)) context.read<HomeConnectCubit>().refresh();
+            // 等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后取一次
+            if (exitNodeChanged(last, node)) {
+              context.read<HomeConnectCubit>().refresh(settle: const Duration(seconds: 1));
+            }
           },
         ),
         // 离开已连接：忘掉这次连接的节点。连上和断开由上面的 exitIpChanged 管，重新连上后
