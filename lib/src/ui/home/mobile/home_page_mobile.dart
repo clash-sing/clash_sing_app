@@ -387,6 +387,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           listenWhen: (previous, current) =>
               exitIpChanged(previous.proxyState, current.proxyState),
           listener: (context, state) {
+            // 这一次取的就是最新的出口：界面看不见时换节点留下的那次不用再取
+            _exitIpStale = false;
             context.read<HomeConnectCubit>().refresh();
           },
         ),

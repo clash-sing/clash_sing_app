@@ -1567,6 +1567,80 @@ void main() {
     expect(rig.ipCalls, calls + 1);
   });
 
+  group('界面看不见时换了节点，随后断开或重连：出口 IP 只取那一次', () {
+    void lifecycle(WidgetTester tester, List<AppLifecycleState> states) {
+      for (final s in states) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void hide(WidgetTester tester) => lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+
+    Future<void> show(WidgetTester tester) async {
+      lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> change(WidgetTester tester, _Rig rig, String tag) async {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    Future<void> push(WidgetTester tester, _Rig rig, ProxyState state) async {
+      rig.vpn.push(_connected().copyWith(proxyState: state));
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    Future<_Rig> openHidden(WidgetTester tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(
+        () => lifecycle(tester, [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]),
+      );
+      hide(tester);
+      return rig;
+    }
+
+    testWidgets('断开：回到前台不再取', (tester) async {
+      final rig = await openHidden(tester);
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-1');
+      expect(rig.ipCalls, calls, reason: '前提：界面看不见时换节点不取');
+      await push(tester, rig, const ProxyStopped());
+      expect(rig.ipCalls, calls + 1, reason: '前提：断开时立刻取一次');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '断开时已经取过出口 IP，回到前台又取了一次');
+    });
+
+    testWidgets('重连：回到前台不再取', (tester) async {
+      final rig = await openHidden(tester);
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-1');
+      await push(tester, rig, const ProxyStopping());
+      await push(tester, rig, const ProxyStarting());
+      expect(rig.ipCalls, calls, reason: '前提：还没连上时不取');
+      await push(tester, rig, const ProxyStarted());
+      expect(rig.ipCalls, calls + 1, reason: '前提：连上时立刻取一次');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '连上时已经取过出口 IP，回到前台又取了一次');
+    });
+
+    testWidgets('重连以后又换了节点：回到前台仍取一次', (tester) async {
+      final rig = await openHidden(tester);
+      await change(tester, rig, 'node-1');
+      await push(tester, rig, const ProxyStopped());
+      await push(tester, rig, const ProxyStarted());
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-2');
+      expect(rig.ipCalls, calls, reason: '前提：界面看不见时换节点不取');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '重连以后换的节点，回到前台没有取出口 IP');
+    });
+  });
+
   group('连接中当前节点经过「没有节点」换了：出口 IP', () {
     HomeProxiesState withNode(HomeProxiesState s, ClientGroupItem? node) => HomeProxiesState(
       defaultGroup: s.defaultGroup,
