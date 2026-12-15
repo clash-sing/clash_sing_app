@@ -311,6 +311,8 @@
   "connectToSeeProxies": "连接后才能看到节点",
   "tapPowerHint": "按右下角的电源键连接",
   "latencyTimeout": "超时",
+  "nodeTimedOutTap": "当前节点测速超时，点这里换节点",
+  "nodeTimedOutPickBelow": "测速超时，在下面换节点",
   "activeTag": "当前",
   "moreActions": "更多操作",
   "remainingOf": "剩余流量，共 {total}",

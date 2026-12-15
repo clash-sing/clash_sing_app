@@ -720,6 +720,12 @@ class SEn extends S {
   String get latencyTimeout => 'Timeout';
 
   @override
+  String get nodeTimedOutTap => 'Latency test timed out. Tap to switch';
+
+  @override
+  String get nodeTimedOutPickBelow => 'Timed out. Pick another below';
+
+  @override
   String get activeTag => 'Active';
 
   @override

@@ -1091,6 +1091,20 @@ class _HomePageMobileState extends State<HomePageMobile>
       name = '--';
       color = tone.mut;
     }
+    // 测速超时：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
+    // 退回整组测速时，结论记在发起测速的那一组名下：默认组，或当前节点经过的组
+    final timedOut =
+        !direct &&
+        node != null &&
+        context.read<GroupCubit>().state.groups.map((g) => g.tag).any(
+          (group) => latencyVerdicts.timedOut(group, urlTestTime: node.urlTestTime, node: node.tag),
+        );
+    // 下面列的是默认组：它是自动选择组时不能手动选，不说换节点
+    final timeoutText = !timedOut
+        ? null
+        : context.read<GroupCubit>().state.groups.firstOrNull?.selectable ?? false
+        ? l10n.nodeTimedOutPickBelow
+        : l10n.latencyTimeout;
     // 订阅：名字、剩余流量、到期。订阅没有提供流量和到期信息时只写名字
     final profile = entry?.profile;
     final sub = entry == null || profile == null
@@ -1131,6 +1145,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           label: [
             l10n.connected,
             name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
+            ?timeoutText,
             ?how,
             profile?.name,
             ?left,
@@ -1172,12 +1187,32 @@ class _HomePageMobileState extends State<HomePageMobile>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        parts.primary,
-                        key: const ValueKey('home-node-name'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              parts.primary,
+                              key: const ValueKey('home-node-name'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
+                            ),
+                          ),
+                          if (timeoutText != null) ...[
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                timeoutText,
+                                key: const ValueKey('home-node-timeout'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: quiet.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
                       if (under.isNotEmpty)
@@ -1685,6 +1720,11 @@ class _HomePageMobileState extends State<HomePageMobile>
           urlTestTime: node.urlTestTime,
           node: node.tag,
         );
+    // 超时时点这一块去换节点：打开当前节点经过的、离它最近的一个能手动选的组。自动选择组里不能
+    // 手动选；一个能选的都没有时不说换节点，右边照样写「超时」
+    final pickGroup = nodeTimedOut
+        ? context.read<GroupCubit>().state.groups.where((g) => g.selectable).lastOrNull?.tag
+        : null;
     final nodeTested = nodeTimedOut || (node != null && node.urlTestTime != 0);
     final nodeDelay = nodeTimedOut ? 0 : node?.urlTestDelay ?? 0;
     final Widget body;
@@ -1716,7 +1756,14 @@ class _HomePageMobileState extends State<HomePageMobile>
         key: const ValueKey('node-on'),
         children: [
           Expanded(
-            child: _nodeText(l10n.selectedProxy, node?.tag ?? pendingName!, null, tone.ink),
+            // 小字换成这一句，说明这一块点了能换节点。和原来同在一行，下面的内容不动
+            child: _nodeText(
+              pickGroup != null ? l10n.nodeTimedOutTap : l10n.selectedProxy,
+              node?.tag ?? pendingName!,
+              null,
+              tone.ink,
+              captionColor: pickGroup != null ? tone.bad : null,
+            ),
           ),
           const SizedBox(width: 8),
           LatencyText(
@@ -1779,7 +1826,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             ? () {
                 // 节点页打开主页选的那个代理组，不是总停在第一个。传的是代理组的名字
                 // （节点页只认代理组）：当前节点直接挂在默认组下时，就是默认组
-                proxiesFocusGroup.value = context.read<HomeProxiesCubit>().getSelectedGroup();
+                proxiesFocusGroup.value = pickGroup ?? context.read<HomeProxiesCubit>().getSelectedGroup();
                 context.go(AppRouter.proxies);
               }
             : () => hintPower(context, l10n.tapPowerHint),
@@ -1812,14 +1859,15 @@ class _HomePageMobileState extends State<HomePageMobile>
     String caption,
     String name,
     String? secondary,
-    Color color,
-  ) {
+    Color color, {
+    Color? captionColor,
+  }) {
     final tone = AppTone.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(caption, style: TextStyle(fontSize: 11, color: tone.mut)),
+        Text(caption, style: TextStyle(fontSize: 11, color: captionColor ?? tone.mut)),
         NodeLabel(name: name, secondary: secondary, color: color),
       ],
     );

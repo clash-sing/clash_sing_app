@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
@@ -155,6 +156,7 @@ class _Rig {
     SubscriptionItemEntry? entry,
     String groupTag = 'proxy',
     int profileId = 1,
+    GroupState? groupState,
   }) {
     profile = _FakeProfileCubit(vpn, profileId: profileId);
     subscription = _FakeSubscriptionItemCubit(
@@ -163,7 +165,7 @@ class _Rig {
       ),
     );
     group = _FakeGroupCubit(
-      GroupState(
+      groupState ?? GroupState(
         groups: [
           ClientGroup(
             tag: groupTag,
@@ -263,11 +265,12 @@ void main() {
     String groupTag = 'proxy',
     Locale? locale,
     int nodes = 14,
+    GroupState? groupState,
   }) async {
     _nodeCount = nodes;
     addTearDown(() => _nodeCount = 14);
     phone(tester, height: height);
-    final rig = _Rig(ipLoader: ipLoader, entry: entry, groupTag: groupTag);
+    final rig = _Rig(ipLoader: ipLoader, entry: entry, groupTag: groupTag, groupState: groupState);
     if (locale != null) rig.locale = locale;
     addTearDown(rig.dispose);
     if (connected) rig.vpn.push(_connected());
@@ -1765,6 +1768,111 @@ void main() {
     // 换一次范围，撤下结论和它排着的到期通知
     latencyVerdicts.useScope(Object());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('当前节点测速超时：节点块上面的小字写明可以点它换节点；重新测速后换回「当前节点」', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    addTearDown(() => latencyVerdicts.useScope(Object()));
+    final tile = find.byKey(const ValueKey('node-tile'));
+    Finder inTile(String text) => find.descendant(of: tile, matching: find.text(text));
+    const hint = '当前节点测速超时，点这里换节点';
+    expect(inTile('当前节点'), findsOneWidget, reason: '前提：还没测');
+    expect(inTile(hint), findsNothing);
+    final height = tester.getSize(tile).height;
+
+    latencyVerdicts.markNodeFailed(rig.proxies.state.selectedGroupItem!.tag);
+    await tester.pumpAndSettle();
+    expect(inTile(hint), findsOneWidget);
+    expect(inTile('当前节点'), findsNothing);
+    expect(tester.getSize(tile).height, height, reason: '提示出现时下面的内容被推动了');
+    final tone = AppTone.of(tester.element(inTile(hint)));
+    expect(tester.widget<Text>(inTile(hint)).style!.color, tone.bad);
+
+    // 别的节点测不通，和当前节点无关
+    latencyVerdicts.clearNodes([rig.proxies.state.selectedGroupItem!.tag]);
+    latencyVerdicts.markNodeFailed('node-1');
+    await tester.pumpAndSettle();
+    expect(inTile(hint), findsNothing, reason: '超时的不是当前节点');
+    expect(inTile('当前节点'), findsOneWidget);
+    latencyVerdicts.useScope(Object());
+    await tester.pumpAndSettle();
+  });
+
+  group('当前节点经过自动选择组、测速超时', () {
+    // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0
+    (SubscriptionItemEntry, GroupState) nested(String outer) {
+      final singBox = SingBox.fromJson({
+        'dns': <String, dynamic>{},
+        'inbounds': <dynamic>[],
+        'route': <String, dynamic>{},
+        'outbounds': [
+          {'type': outer, 'tag': 'proxy', 'outbounds': ['auto', 'node-0']},
+          {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-0']},
+          {'type': 'socks', 'tag': 'node-0', 'server': '127.0.0.1', 'server_port': 1},
+        ],
+      });
+      ClientGroupItem item(String tag, String type) =>
+          ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
+      ClientGroup group(String tag, String type, String selected, List<ClientGroupItem> items) => ClientGroup(
+        tag: tag,
+        type: type,
+        selectable: type == OutboundType.selector,
+        selected: selected,
+        isExpand: false,
+        items: items,
+      );
+      return (
+        SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success),
+        GroupState(
+          groups: [
+            group('proxy', outer, 'auto', [item('auto', OutboundType.urltest), item('node-0', OutboundType.socks)]),
+            group('auto', OutboundType.urltest, 'node-0', [item('node-0', OutboundType.socks)]),
+          ],
+          defaultGroup: 'proxy',
+        ),
+      );
+    }
+
+    const hint = '当前节点测速超时，点这里换节点';
+
+    Future<void> tapNode(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('node-tile')));
+      await tester.pump();
+      // 测试里没有路由：只看打开的是哪个代理组
+      tester.takeException();
+    }
+
+    testWidgets('外层能手动选：点节点块打开外层那一组；没有超时的时候照旧打开自动选择组', (tester) async {
+      final (entry, groupState) = nested(OutboundType.selector);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      addTearDown(() => proxiesFocusGroup.value = null);
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'auto', reason: '前提：没有超时');
+
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'proxy', reason: '打开的组不能手动选节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('没有一组能手动选：只写「超时」，不写换节点', (tester) async {
+      final (entry, groupState) = nested(OutboundType.urltest);
+      await open(tester, entry: entry, groupState: groupState);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text('超时'), findsOneWidget);
+      expect(find.text(hint), findsNothing, reason: '没有能手动选节点的组，却写了换节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
   });
 
   testWidgets('当前节点测不通、内核里还留着上一次的延迟：主页写「超时」；推来新的记录后写新延迟', (tester) async {

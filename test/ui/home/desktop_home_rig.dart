@@ -72,7 +72,7 @@ VpnState connectedState() => VpnState(
 
 /// 鼠标操作的平台上的主页（放在桌面主框架的标记里），内核、订阅、代理组都用替身。
 class DesktopHomeRig {
-  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader}) {
+  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader, bool selectable = true}) {
     profile = ProfileCubit(vpnBloc: vpn, initialProfileId: profileId);
     subscription = _FixedSubscriptionItemCubit(
       SubscriptionItemsState(
@@ -84,8 +84,8 @@ class DesktopHomeRig {
         groups: [
           ClientGroup(
             tag: 'proxy',
-            type: OutboundType.selector,
-            selectable: true,
+            type: selectable ? OutboundType.selector : OutboundType.urltest,
+            selectable: selectable,
             selected: 'node-a',
             isExpand: false,
             items: [

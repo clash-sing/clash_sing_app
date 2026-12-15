@@ -300,6 +300,8 @@
   "connectToSeeProxies": "Connect to see proxies",
   "tapPowerHint": "Tap the power button, bottom right",
   "latencyTimeout": "Timeout",
+  "nodeTimedOutTap": "Latency test timed out. Tap to switch",
+  "nodeTimedOutPickBelow": "Timed out. Pick another below",
   "activeTag": "Active",
   "moreActions": "More actions",
   "remainingOf": "left of {total}",
