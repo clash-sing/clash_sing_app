@@ -97,6 +97,19 @@ class _Rig {
     p.reply.complete(result);
   }
 
+  /// 让现在还挂着的请求全部以「没测成」回来：一轮测速要等在途请求都回来才结束，
+  /// 「退不退回整组测速」在那之后才决定，断言要放在这一步之后。
+  void finishPending() {
+    for (final p in [...pending]) {
+      if (!p.reply.isCompleted) p.reply.complete(const NodeDelayUnknown());
+    }
+  }
+
+  /// 退回整组测速时 onFallback 被调用的次数。
+  int fallbacks = 0;
+
+  void test(String group) => cubit.testGroup(groupTag: group, onFallback: () => fallbacks++);
+
   bool failed(String node) => verdicts.timedOut('g', urlTestTime: 0, node: node);
 
   Iterable<VpnUrlTest> get urlTests => vpn.events.whereType<VpnUrlTest>();
@@ -110,41 +123,46 @@ void main() {
     test('轮次作废：同一分组又测了一次，上一轮晚回来的「测不通」不写进结论', () async {
       final t = _Rig([_group('proxy', nodes)]);
       addTearDown(t.cubit.close);
-      t.cubit.testGroup(groupTag: 'proxy');
+      t.test('proxy');
       await pumpEventQueue();
-      t.cubit.testGroup(groupTag: 'proxy');
+      final first = [...t.pending];
+      t.test('proxy');
       await pumpEventQueue();
       // 上一轮 node-0 的请求现在才回来：测不通
       t.reply('node-0', const NodeDelayFailed());
       await pumpEventQueue();
       expect(t.failed('node-0'), isFalse, reason: '上一轮的「测不通」写进了新一轮的结论');
-      // 上一轮的 node-1 没测成：不退回整组测速
-      t.reply('node-1', const NodeDelayUnknown());
+      // 上一轮剩下的请求都没测成，上一轮到此结束：不退回整组测速。新一轮的请求还挂着
+      for (final p in first.where((p) => !p.reply.isCompleted)) {
+        p.reply.complete(const NodeDelayUnknown());
+      }
       await pumpEventQueue();
       expect(t.urlTests, isEmpty, reason: '作废的一轮退回了整组测速');
+      expect(t.fallbacks, 0, reason: '作废的一轮登记了整组测速的估算');
     });
 
     test('轮次作废：连接断开以后，在途请求回来不写结论、不再领新节点、不退回整组测速', () async {
       final t = _Rig([_group('proxy', nodes)]);
       addTearDown(t.cubit.close);
-      t.cubit.testGroup(groupTag: 'proxy');
+      t.test('proxy');
       await pumpEventQueue();
       expect(t.asked, hasLength(10), reason: '前提：同时最多 10 个');
       t.vpn.push(t.vpn.state.copyWith(proxyState: const ProxyStopped()));
       await pumpEventQueue();
       t.reply('node-0', const NodeDelayOk(80));
       t.reply('node-1', const NodeDelayFailed());
-      t.reply('node-2', const NodeDelayUnknown());
+      t.finishPending();
       await pumpEventQueue();
       expect(t.asked, isNot(contains('node-10')), reason: '断开以后还在对剩下的节点发请求');
       expect(t.failed('node-1'), isFalse, reason: '断开以后的「测不通」写进了结论');
       expect(t.urlTests, isEmpty, reason: '断开以后把整组测速发给了内核');
+      expect(t.fallbacks, 0);
     });
 
     test('轮次作废：断开又连上以后，上一条连接的在途请求回来不写结论、不退回整组测速', () async {
       final t = _Rig([_group('proxy', nodes)]);
       addTearDown(t.cubit.close);
-      t.cubit.testGroup(groupTag: 'proxy');
+      t.test('proxy');
       await pumpEventQueue();
       t.vpn.push(t.vpn.state.copyWith(proxyState: const ProxyStopping()));
       await pumpEventQueue();
@@ -152,41 +170,55 @@ void main() {
       await pumpEventQueue();
       t.reply('node-0', const NodeDelayOk(80));
       t.reply('node-1', const NodeDelayFailed());
-      t.reply('node-2', const NodeDelayUnknown());
+      t.finishPending();
       await pumpEventQueue();
       expect(t.asked, isNot(contains('node-10')), reason: '重连以后上一轮还在发请求');
       expect(t.failed('node-1'), isFalse, reason: '上一条连接的「测不通」写进了结论');
       expect(t.urlTests, isEmpty, reason: '上一条连接的一轮退回了整组测速');
+      expect(t.fallbacks, 0);
     });
 
     test('轮次作废：换了订阅以后，在途请求回来不写结论、不退回整组测速', () async {
       final t = _Rig([_group('proxy', nodes)]);
       addTearDown(t.cubit.close);
-      t.cubit.testGroup(groupTag: 'proxy');
+      t.test('proxy');
       await pumpEventQueue();
       t.profile.current = const ProfileState(profileId: 2);
       t.reply('node-0', const NodeDelayOk(80));
       t.reply('node-1', const NodeDelayFailed());
-      t.reply('node-2', const NodeDelayUnknown());
+      t.finishPending();
       await pumpEventQueue();
       expect(t.asked, isNot(contains('node-10')), reason: '换订阅以后上一轮还在发请求');
       expect(t.failed('node-1'), isFalse, reason: '上一个订阅的「测不通」写进了结论');
       expect(t.urlTests, isEmpty, reason: '上一个订阅的一轮退回了整组测速');
+      expect(t.fallbacks, 0);
     });
 
     test('轮次作废：cubit 关了以后，在途请求回来不写结论、不退回整组测速', () async {
       final t = _Rig([_group('proxy', nodes)]);
-      t.cubit.testGroup(groupTag: 'proxy');
+      t.test('proxy');
       await pumpEventQueue();
       await t.cubit.close();
       t.reply('node-0', const NodeDelayOk(80));
       t.reply('node-1', const NodeDelayFailed());
-      t.reply('node-2', const NodeDelayUnknown());
+      t.finishPending();
       await pumpEventQueue();
       expect(t.asked, isNot(contains('node-10')), reason: '关闭以后还在发请求');
       expect(t.failed('node-1'), isFalse, reason: '关闭以后的「测不通」写进了结论');
       expect(t.urlTests, isEmpty, reason: '关闭以后退回了整组测速');
+      expect(t.fallbacks, 0);
     });
+  });
+
+  test('对照：没有作废的一轮测不成，退回一次整组测速', () async {
+    final t = _Rig([_group('proxy', nodes)]);
+    addTearDown(t.cubit.close);
+    t.test('proxy');
+    await pumpEventQueue();
+    t.finishPending();
+    await pumpEventQueue();
+    expect(t.urlTests, hasLength(1));
+    expect(t.fallbacks, 1);
   });
 
   test('两个分组同时测速：互不作废，两边都测完、都写结论', () async {
