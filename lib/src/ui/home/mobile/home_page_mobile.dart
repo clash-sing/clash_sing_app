@@ -1044,6 +1044,59 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 状态带下边那条网速曲线占多高。
   static const double _waveHeight = 64;
 
+  /// 状态带里的节点名（最多两行），测速超时时右边跟一句提示 [hint]（一行）。
+  ///
+  /// 节点名的行数按没有提示时的定：提示出现时不多折一行，下面的节点列表就不会移动，
+  /// 放不下时在原来的行数里截断。提示先用节点名用不完的宽度，不够时两段各占一半。
+  Widget _deskNodeName(String name, TextStyle style, String? hint, TextStyle hintStyle) {
+    Widget row(int nameLines, [List<Widget> after = const []]) => Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            key: const ValueKey('home-node-name'),
+            maxLines: nameLines,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        ...after,
+      ],
+    );
+    if (hint == null) return row(2);
+    const gap = 10.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+          maxLines: 2,
+        )..layout(maxWidth: box.maxWidth);
+        final lines = painter.computeLineMetrics().length.clamp(1, 2);
+        final nameWidth = painter.width;
+        painter.dispose();
+        final room = box.maxWidth - gap;
+        return row(lines, [
+          const SizedBox(width: gap),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.max(0, math.max(room / 2, room - nameWidth))),
+            child: Text(
+              hint,
+              key: const ValueKey('home-node-timeout'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: hintStyle,
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+
   /// 电脑上主页状态带的左半（只在已连接时画）：连接状态（这一页最大的字）、节点名、这个节点是
   /// 怎么选出来的、订阅一行。这里不能点（要换节点，下面就是列表）。
   Widget _deskNode(int profileId) {
@@ -1187,32 +1240,11 @@ class _HomePageMobileState extends State<HomePageMobile>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              parts.primary,
-                              key: const ValueKey('home-node-name'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
-                            ),
-                          ),
-                          if (timeoutText != null) ...[
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                timeoutText,
-                                key: const ValueKey('home-node-timeout'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: quiet.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ],
+                      _deskNodeName(
+                        parts.primary,
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
+                        timeoutText,
+                        quiet.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
                       ),
                       // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
                       if (under.isNotEmpty)
