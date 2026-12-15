@@ -114,6 +114,16 @@ class LatencyVerdicts {
     tick.value++;
   }
 
+  /// 撤下 [group] 上一次的整组估算和它排着的通知。再次发起测速时调用：估算只在真的退回
+  /// 整组测速时才登记（[markTested]），上一次的「超时」这一刻就不算数了，马上通知。
+  void clearTested(String group) {
+    _tests.remove(group);
+    for (final t in _timers.remove(group) ?? const <Timer>[]) {
+      t.cancel();
+    }
+    tick.value++;
+  }
+
   /// [group] 里这个节点是不是「测过但没有结果」。[urlTestTime] 是内核给的测速时间，0 表示没有记录。
   /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时。
   bool timedOut(String group, {required int urlTestTime, String? node, DateTime? now}) {

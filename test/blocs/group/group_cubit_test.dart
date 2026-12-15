@@ -179,4 +179,81 @@ void main() {
       expect(t.vpn.events.whereType<VpnUrlTest>().single.group, 'missing');
     });
   });
+
+  /// 页面在 onFallback 里登记整组测速的估算：只有真的发出整组测速时才调用。
+  group('testGroup：onFallback 只在退回整组测速时调用', () {
+    ClientGroupItem item(String tag) => ClientGroupItem(tag: tag, type: 'shadowsocks', urlTestTime: 0, urlTestDelay: 0);
+    final groups = [
+      ClientGroup(
+        tag: 'proxy',
+        type: 'selector',
+        selectable: true,
+        selected: 'node-a',
+        isExpand: false,
+        items: [item('node-a'), item('node-b')],
+      ),
+    ];
+
+    ({_FakeVpnBloc vpn, GroupCubit cubit}) build(Future<NodeDelay> Function(String tag) answer) {
+      final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: groups));
+      final cubit = GroupCubit(
+        vpnBloc: vpn,
+        profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+        subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+        delayProbe: () => answer,
+        verdicts: LatencyVerdicts()..useScope((1, true)),
+      );
+      addTearDown(cubit.close);
+      return (vpn: vpn, cubit: cubit);
+    }
+
+    test('逐个测速全部测成：不调用', () async {
+      final t = build((_) async => const NodeDelayFailed());
+      var calls = 0;
+      t.cubit.testGroup(groupTag: 'proxy', onFallback: () => calls++);
+      await pumpEventQueue();
+      expect(calls, 0);
+      expect(t.vpn.events.whereType<VpnUrlTest>(), isEmpty);
+    });
+
+    test('中途测不成、退回整组测速：调用一次，在发出整组测速之前', () async {
+      final t = build((_) async => const NodeDelayUnknown());
+      final urlTestsAtCall = <int>[];
+      t.cubit.testGroup(
+        groupTag: 'proxy',
+        onFallback: () => urlTestsAtCall.add(t.vpn.events.whereType<VpnUrlTest>().length),
+      );
+      await pumpEventQueue();
+      expect(urlTestsAtCall, [0]);
+      expect(t.vpn.events.whereType<VpnUrlTest>(), hasLength(1));
+    });
+
+    test('分组里找不到节点、直接整组测速：同步调用一次', () {
+      final t = build((_) async => const NodeDelayOk(1));
+      var calls = 0;
+      t.cubit.testGroup(groupTag: 'missing', onFallback: () => calls++);
+      expect(calls, 1);
+      expect(t.vpn.events.whereType<VpnUrlTest>().single.group, 'missing');
+    });
+
+    test('这一轮已作废（同一分组又测了一次）：上一轮测不成也不调用', () async {
+      final first = Completer<NodeDelay>();
+      var round = 0;
+      final t = build((tag) {
+        if (round == 1 && tag == 'node-a') return first.future;
+        return Future.value(const NodeDelayOk(1));
+      });
+      var calls = 0;
+      round = 1;
+      t.cubit.testGroup(groupTag: 'proxy', onFallback: () => calls++);
+      await pumpEventQueue();
+      round = 2;
+      t.cubit.testGroup(groupTag: 'proxy');
+      await pumpEventQueue();
+      first.complete(const NodeDelayUnknown());
+      await pumpEventQueue();
+      expect(calls, 0);
+      expect(t.vpn.events.whereType<VpnUrlTest>(), isEmpty);
+    });
+  });
 }

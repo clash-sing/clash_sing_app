@@ -25,6 +25,14 @@ class GroupCubit extends Cubit<GroupState> {
   final LatencyVerdicts _verdicts;
   final List<StreamSubscription<dynamic>> _subs = [];
 
+  /// 每个分组最近一次测速的轮次号：对同一分组发起新一轮时加一，上一轮随之作废。
+  /// 按分组记：对另一个分组测速不影响这一组正在跑的那一轮。
+  final Map<String, int> _rounds = {};
+
+  /// 连接代次：内核每离开一次 ProxyStarted 加一。上一条连接上发起的测速随之作废，
+  /// 断开后很快又连上（中间的状态没被别处看到）也一样。
+  int _connection = 0;
+
   GroupCubit({
     VpnBloc? vpnBloc,
     ProfileCubit? profileCubit,
@@ -43,7 +51,10 @@ class GroupCubit extends Cubit<GroupState> {
       _vpnBloc.stream
           .map((s) => (s.proxyState, s.groups))
           .distinct()
-          .listen((_) => refresh()),
+          .listen((s) {
+            if (s.$1 is! ProxyStarted) _connection++;
+            refresh();
+          }),
     );
     _subs.add(_profileCubit.stream.listen((_) => refresh()));
     _subs.add(_subscriptionItemCubit.stream.listen((_) => refresh()));
@@ -126,27 +137,50 @@ class GroupCubit extends Cubit<GroupState> {
 
   /// 对 [groupTag] 这一组测速：逐个节点测（见 `node_delay_test.dart`），测不通的马上记为
   /// 超时；逐个测速测不成时退回内核的整组测速。
-  void testGroup({String? groupTag}) {
+  ///
+  /// [onFallback] 在真的发出整组测速之前调用（分组里找不到节点时同步调用）：整组测速的
+  /// 估算时间从这一刻起算。逐个测速全部测成、或这一轮已经作废时不调用。
+  void testGroup({String? groupTag, void Function()? onFallback}) {
     final tag = groupTag ?? state.defaultGroup;
     if (tag == null) return;
-    unawaited(_testNodes(tag));
+    unawaited(_testNodes(tag, onFallback));
   }
 
-  Future<void> _testNodes(String tag) async {
+  Future<void> _testNodes(String tag, void Function()? onFallback) async {
+    // 这一轮的身份。结论属于「这一次连接 + 这个订阅」（见 LatencyVerdicts.useScope）：
+    // 同一分组又测了一次、连接断开或重连、换了订阅、cubit 关了，这一轮就作废——不再发
+    // 新请求，回来的结果不写，也不退回整组测速（内核可能已经停了或正在重启）。
+    final round = (_rounds[tag] ?? 0) + 1;
+    _rounds[tag] = round;
+    final connection = _connection;
+    final profileId = _profileCubit.state.profileId;
+    bool current() =>
+        !isClosed &&
+        _vpnBloc.state.proxyState is ProxyStarted &&
+        _connection == connection &&
+        _profileCubit.state.profileId == profileId &&
+        _rounds[tag] == round;
+
     final nodes = leafNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]);
     if (nodes.isEmpty) {
+      onFallback?.call();
       _vpnBloc.add(VpnUrlTest(tag));
       return;
     }
     _verdicts.clearNodes(nodes);
+    final probe = (_probeOverride ?? _clashApiProbe)();
     final tested = await testNodes(
       nodes,
-      (_probeOverride ?? _clashApiProbe)(),
+      // 作废以后按「没测成」结束：testNodes 不再领新节点
+      (node) => current() ? probe(node) : Future.value(const NodeDelayUnknown()),
       onResult: (node, result) {
-        if (result is NodeDelayFailed) _verdicts.markNodeFailed(node);
+        if (result is NodeDelayFailed && current()) _verdicts.markNodeFailed(node);
       },
     );
-    if (!tested) _vpnBloc.add(VpnUrlTest(tag));
+    if (!tested && current()) {
+      onFallback?.call();
+      _vpnBloc.add(VpnUrlTest(tag));
+    }
   }
 
   /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）。

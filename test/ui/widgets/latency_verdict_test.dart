@@ -138,6 +138,26 @@ void main() {
       });
     });
 
+    test('撤下一组的估算：这一组马上不算超时，通知一次，排着的通知不再来', () {
+      fakeAsync((async) {
+        var ticks = 0;
+        v.markTested('proxy', now: t0, settleAfter: const Duration(seconds: 16));
+        expect(out('proxy', after: const Duration(seconds: 16)), isTrue, reason: '前提：有估算');
+        v.tick.addListener(() => ticks++);
+        v.clearTested('proxy');
+        expect(out('proxy', after: const Duration(seconds: 16)), isFalse);
+        expect(ticks, 1);
+        async.elapse(const Duration(hours: 1));
+        expect(ticks, 1);
+      });
+    });
+
+    test('撤下估算不动别的组', () {
+      v.markTested('other', now: t0);
+      v.clearTested('proxy');
+      expect(out('other', after: settle1), isTrue);
+    });
+
     test('同一组又测了一次：按新的这一次算，旧的那一次不再通知', () {
       fakeAsync((async) {
         var ticks = 0;

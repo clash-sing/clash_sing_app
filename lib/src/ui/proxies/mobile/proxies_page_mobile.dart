@@ -204,13 +204,16 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     // 没连接：测不了。引到电源键上，不弹「请先启动代理」
     if (!_connected) return hintPower(context, l10n.tapPowerHint);
     final index = controller.index < state.groups.length ? controller.index : 0;
-    context.read<ProxiesCubit>().testGroup(groupTag: state.groups[index].tag);
-    markLatencyTesting();
+    final tag = state.groups[index].tag;
     // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
-    latencyVerdicts.markTested(
-      state.groups[index].tag,
-      nodeCount: {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length,
+    final nodeCount = {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length;
+    // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
+    latencyVerdicts.clearTested(tag);
+    context.read<ProxiesCubit>().testGroup(
+      groupTag: tag,
+      onFallback: () => latencyVerdicts.markTested(tag, nodeCount: nodeCount),
     );
+    markLatencyTesting();
     // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
     SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
   }

@@ -174,11 +174,12 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     }
   }
 
-  void testGroup({String? groupTag}) {
+  /// [onFallback] 原样交给 [GroupCubit.testGroup]：真的退回内核整组测速时调用。
+  void testGroup({String? groupTag, void Function()? onFallback}) {
     if (_vpnBloc.state.proxyState is ProxyStarted) {
       final tag = groupTag ?? state.singBox?.defaultGroup;
       if (tag?.isNotEmpty == true) {
-        _groupCubit.testGroup(groupTag: tag);
+        _groupCubit.testGroup(groupTag: tag, onFallback: onFallback);
       }
     } else {
       _hintStartFirst();
