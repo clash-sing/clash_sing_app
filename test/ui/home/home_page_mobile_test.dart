@@ -1799,6 +1799,54 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  group('手机窄、字大：提示小字只占一行，节点块不变高', () {
+    Future<void> check(WidgetTester tester, {required double width, required Locale locale, double textScale = 1}) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final rig = await open(tester, locale: locale, height: 900);
+      tester.view.physicalSize = Size(width, 900);
+      // 带「|」的名字：主行、副行各占一行，延迟变宽也不改变行数；内容高过节点块的最小高度
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(
+        rig.proxies.state.copyWith(
+          selectedGroupItem: ClientGroupItem(
+            tag: 'node-a | b',
+            type: OutboundType.socks,
+            urlTestTime: 0,
+            urlTestDelay: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      final tile = find.byKey(const ValueKey('node-tile'));
+      final l10n = S.of(tester.element(tile));
+      expect(find.descendant(of: tile, matching: find.text(l10n.selectedProxy)), findsOneWidget, reason: '前提：还没测');
+      final height = tester.getSize(tile).height;
+      expect(height, greaterThan(64), reason: '前提：内容高过节点块的最小高度');
+
+      latencyVerdicts.markNodeFailed('node-a | b');
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: tile, matching: find.text(l10n.nodeTimedOutTap)), findsOneWidget, reason: '没有写提示');
+      expect(tester.getSize(tile).height, height, reason: '提示折成两行，节点块变高了');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('宽 320、英文', (tester) async {
+      await check(tester, width: 320, locale: const Locale('en'));
+    });
+
+    testWidgets('宽 340、字号 1.6 倍、繁体', (tester) async {
+      await check(
+        tester,
+        width: 340,
+        locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        textScale: 1.6,
+      );
+    });
+  });
+
   group('当前节点经过自动选择组、测速超时', () {
     // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0
     (SubscriptionItemEntry, GroupState) nested(String outer) {

@@ -1899,7 +1899,13 @@ class _HomePageMobileState extends State<HomePageMobile>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(caption, style: TextStyle(fontSize: 11, color: captionColor ?? tone.mut)),
+        // 只占一行：小字换成更长的提示时，这一块不变高
+        Text(
+          caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: captionColor ?? tone.mut),
+        ),
         NodeLabel(name: name, secondary: secondary, color: color),
       ],
     );
