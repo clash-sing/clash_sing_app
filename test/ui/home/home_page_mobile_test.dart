@@ -105,8 +105,17 @@ class _FakeGroupCubit extends GroupCubit {
   @override
   void selectOutbound(String groupTag, String outboundTag) {}
 
+  /// 页面发起测速的次数。
+  int tests = 0;
+
+  /// 页面交给测速的回调：真的退回内核整组测速时调用。测试里手动调用它，模拟退回了整组测速。
+  void Function()? onFallback;
+
   @override
-  void testGroup({String? groupTag}) {}
+  void testGroup({String? groupTag, void Function()? onFallback}) {
+    tests++;
+    this.onFallback = onFallback;
+  }
 }
 
 int _nodeCount = 14;
@@ -1502,6 +1511,117 @@ void main() {
     rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next.copyWith(urlTestTime: 1, urlTestDelay: 80)));
     await tester.pumpAndSettle();
     expect(rig.ipCalls, calls + 1);
+  });
+
+  group('连接中当前节点经过「没有节点」换了：出口 IP', () {
+    HomeProxiesState withNode(HomeProxiesState s, ClientGroupItem? node) => HomeProxiesState(
+      defaultGroup: s.defaultGroup,
+      selectedGroupItem: node,
+      outboundGroups: s.outboundGroups,
+      allOutbounds: s.allOutbounds,
+    );
+    ClientGroupItem node(String tag) => ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+
+    testWidgets('node-0 → 没有节点 → node-1：重新获取一次出口 IP', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：当前节点是 node-0');
+      final calls = rig.ipCalls;
+      final base = rig.proxies.state;
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, null));
+      await tester.pumpAndSettle();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, node('node-1')));
+      await tester.pumpAndSettle();
+      expect(rig.ipCalls, calls + 1, reason: '经过「没有节点」换成别的节点以后没有重新获取出口 IP');
+    });
+
+    testWidgets('node-0 → 没有节点 → node-0：节点没换，不取', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      final base = rig.proxies.state;
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, null));
+      await tester.pumpAndSettle();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, node('node-0')));
+      await tester.pumpAndSettle();
+      expect(rig.ipCalls, calls);
+    });
+
+    testWidgets('断开再连上：连上后第一次出现的节点不和上一条连接的节点比，只由连上那一下取', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      // 这一条连接最后用的是 node-1；重新连上后内核报的是 node-0
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(rig.proxies.state, node('node-1')));
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+      await tester.pumpAndSettle();
+      expect(rig.ipCalls, calls + 1, reason: '前提：断开时取一次');
+      rig.vpn.push(_connected());
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：连上后当前节点是 node-0');
+      expect(rig.ipCalls, calls + 2);
+    });
+  });
+
+  group('测速按钮和整组估算', () {
+    // 主页的测速结论按这个键记（见 home_page_mobile.dart 的 _homeLatencyKey）
+    const key = '@home/proxy';
+
+    testWidgets('点了测速、还没退回整组测速：不登记整组估算；退回整组测速时才登记', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(rig.group.tests, 1, reason: '前提：发起了测速');
+      final later = DateTime.now().add(const Duration(minutes: 1));
+      expect(
+        latencyVerdicts.timedOut(key, urlTestTime: 0, now: later),
+        isFalse,
+        reason: '点击时就登记了整组估算（逐个测速还在进行，没有整组测速）',
+      );
+      rig.group.onFallback?.call();
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0, now: later), isTrue, reason: '退回整组测速时没有登记整组估算');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('逐个测速全部测成（没有退回整组测速）：节点的「超时」到期以后，不会被整组估算再写回「超时」', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(rig.group.tests, 1, reason: '前提：发起了测速');
+      latencyVerdicts.markNodeFailed('node-0');
+      final expired = DateTime.now().add(LatencyVerdicts.keep + const Duration(seconds: 1));
+      expect(
+        latencyVerdicts.timedOut(key, urlTestTime: 0, node: 'node-0', now: expired),
+        isFalse,
+        reason: '没有整组测速，整组估算却把到期的节点写回了「超时」',
+      );
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('再点一次测速：上一次的「超时」马上不算数', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      latencyVerdicts.markTested(key, now: DateTime.now().subtract(const Duration(minutes: 1)));
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0), isTrue, reason: '前提：上一次测速写了「超时」');
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0), isFalse);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
   });
 
   testWidgets('逐个测速时当前节点测不通：主页马上写「超时」，不等整组测速的估算时间', (tester) async {

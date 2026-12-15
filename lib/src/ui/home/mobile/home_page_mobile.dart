@@ -277,11 +277,16 @@ class _HomePageMobileState extends State<HomePageMobile>
   bool _justConnected = false;
   Timer? _justConnectedTimer;
 
+  /// 这一次连接里最后一个不为空的当前节点名。当前节点可以暂时为空（例如切到还没报出
+  /// 选中项的自动选择组），新的节点出现时和它比，不和紧挨着的上一个状态比。离开已连接时清掉。
+  String? _lastExitNode;
+
   @override
   void initState() {
     super.initState();
     if (context.read<VpnBloc>().state.proxyState is ProxyStarted) {
       _unfold.value = 1;
+      _lastExitNode = context.read<HomeProxiesCubit>().state.selectedGroupItem?.tag;
     }
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
@@ -366,14 +371,24 @@ class _HomePageMobileState extends State<HomePageMobile>
           },
         ),
         // 连接中换了节点：出口也变了，重新获取出口 IP。不取的话，在测不通的节点上取失败以后，
-        // 换回能通的节点仍停在失败
+        // 换回能通的节点仍停在失败。中间经过「没有节点」也算换了：和这次连接里记住的上一个
+        // 节点比（见 _lastExitNode）
         BlocListener<HomeProxiesCubit, HomeProxiesState>(
           listenWhen: (previous, current) =>
-              context.read<VpnBloc>().state.proxyState is ProxyStarted &&
-              exitNodeChanged(previous.selectedGroupItem?.tag, current.selectedGroupItem?.tag),
+              context.read<VpnBloc>().state.proxyState is ProxyStarted && current.selectedGroupItem != null,
           listener: (context, state) {
-            context.read<HomeConnectCubit>().refresh();
+            final node = state.selectedGroupItem!.tag;
+            final last = _lastExitNode;
+            _lastExitNode = node;
+            if (exitNodeChanged(last, node)) context.read<HomeConnectCubit>().refresh();
           },
+        ),
+        // 离开已连接：忘掉这次连接的节点。连上和断开由上面的 exitIpChanged 管，重新连上后
+        // 第一次出现的节点不和上一条连接的比
+        BlocListener<VpnBloc, VpnState>(
+          listenWhen: (previous, current) =>
+              previous.proxyState is ProxyStarted && current.proxyState is! ProxyStarted,
+          listener: (context, state) => _lastExitNode = null,
         ),
         // 展开和收起跟着「是不是已连接」走：连上就展开；一离开已连接（开始断开、出错）
         // 就开始收，不等到完全断开。等到完全断开再收，会比按下电源键晚一拍
@@ -1987,13 +2002,16 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: groupTag?.isNotEmpty != true
                 ? null
                 : () {
-                    context.read<GroupCubit>().testGroup(groupTag: groupTag);
-                    markLatencyTesting();
-                    latencyVerdicts.markTested(
-                      _homeLatencyKey(groupTag),
-                      // 嵌套分组的成员也会被测到：按配置里全部出站数估，宁可估多
-                      nodeCount: context.read<HomeProxiesCubit>().state.allOutbounds.length,
+                    final key = _homeLatencyKey(groupTag);
+                    // 嵌套分组的成员也会被测到：按配置里全部出站数估，宁可估多
+                    final nodeCount = context.read<HomeProxiesCubit>().state.allOutbounds.length;
+                    // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
+                    latencyVerdicts.clearTested(key);
+                    context.read<GroupCubit>().testGroup(
+                      groupTag: groupTag,
+                      onFallback: () => latencyVerdicts.markTested(key, nodeCount: nodeCount),
                     );
+                    markLatencyTesting();
                     // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
                     SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
                   },
