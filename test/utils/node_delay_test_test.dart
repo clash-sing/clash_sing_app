@@ -155,6 +155,19 @@ void main() {
       expect(await probe()('node-a'), const NodeDelayUnknown());
     });
 
+    test('内核收了请求、到点也不回答：只算这个节点不通', () async {
+      final hang = Completer<void>();
+      addTearDown(hang.complete);
+      respond = (r) => hang.future;
+      final p = clashApiDelayProbe(
+        port: server.port,
+        url: '',
+        timeout: const Duration(milliseconds: 50),
+        grace: const Duration(milliseconds: 50),
+      );
+      expect(await p('node-a'), const NodeDelayFailed());
+    });
+
     test('接口连不上：测不成', () async {
       final port = server.port;
       await server.close(force: true);

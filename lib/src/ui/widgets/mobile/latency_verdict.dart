@@ -11,16 +11,25 @@ import 'package:flutter/foundation.dart';
 /// 所以界面自己记住「什么时候对哪一组发起了测速」：等内核最坏情况下也该测完了，这一组里
 /// 仍然没有记录的节点，写「超时」。
 ///
-/// 「超时」在这里的确切含义：手动测速时，经这个节点在 15 秒内访问测试地址没有成功。它不等于
-/// 「这个节点一定不能用」：测试地址被节点屏蔽、当时没有网络，结果也是这样。测试地址：逐个节点
-/// 测速时是设置的那个（订阅 → 全局 → 默认）；退回整组测速时，自动选择组用设置的那个，
-/// 手动选择组用内核默认的（`https://www.gstatic.com/generate_204`）。
+/// 「超时」在这里的确切含义：手动测速时，经这个节点访问测试地址没有成功。它不等于「这个节点
+/// 一定不能用」：测试地址被节点屏蔽、当时没有网络，结果也是这样。
+///
+/// 测试地址和时限：逐个节点测速时，用设置的地址（订阅 → 全局 → 默认），每个节点 15 秒。退回
+/// 整组测速时，自动选择组用配置里的地址；手动选择组在 Android 上用内核默认的
+/// （`https://www.gstatic.com/generate_204`），在 Windows 上用全局设置的。时限在 Android 上是
+/// 每个节点 15 秒，在 Windows 上是整组一共 5 秒。
 ///
 /// 判断不了的情况：测速命令没有被内核执行（例如正在重载）时，也会在等待之后写「超时」。
 ///
 /// 逐个节点测速（`node_delay_test.dart`）时，内核对每个节点单独回答通不通：测不通的节点
 /// 由 [markNodeFailed] 马上记下，不用等上面的估算时间。
 class LatencyVerdicts {
+  LatencyVerdicts({this.settleOrder = const Duration(milliseconds: 1500)});
+
+  /// 一轮逐个测速结束以后，再等多久才算测完（见 [testing]）：最后一批延迟推到界面要一点时间
+  /// （Windows 每秒取一次分组状态，Android 上内核推送至少隔 250 毫秒）。
+  final Duration settleOrder;
+
   /// 发起测速后等多久才下结论。
   ///
   /// 依据是 sing-box 1.14.4 的 `group.URLTestOutbounds`：一批最多同时测 10 个节点
@@ -57,10 +66,12 @@ class LatencyVerdicts {
   /// 一轮逐个测速开始。每一次都要有一次对应的 [endRound]。
   void beginRound() => _running++;
 
-  /// 一轮逐个测速结束。最后一轮结束时通知界面重排。
+  /// 一轮逐个测速结束。等过 [settleOrder]，没有别的轮次在进行时通知界面重排。
   void endRound() {
-    _running--;
-    if (_running == 0) tick.value++;
+    Timer(settleOrder, () {
+      _running--;
+      if (_running == 0) tick.value++;
+    });
   }
 
   Object? _scope;

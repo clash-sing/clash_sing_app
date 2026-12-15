@@ -97,6 +97,9 @@ void main() {
       expect(aFirst(), isTrue, reason: '测速期间列表重排了');
       latencyVerdicts.endRound();
       await tester.pumpAndSettle();
+      expect(aFirst(), isTrue, reason: '最后一批延迟还没推到界面就重排了，推到以后还要再排一次');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pumpAndSettle();
       expect(aFirst(), isFalse, reason: '测完没有重排');
     });
   }

@@ -1535,6 +1535,38 @@ void main() {
     expect(rig.ipCalls, calls + 1);
   });
 
+  testWidgets('界面看不见时换了节点：不取，回到前台再取一次', (tester) async {
+    final rig = await open(tester);
+    await tester.pumpAndSettle();
+    addTearDown(() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    });
+    final calls = rig.ipCalls;
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    for (final tag in ['node-1', 'node-2']) {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(rig.ipCalls, calls, reason: '界面看不见时去查了出口 IP');
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+    // 再切走、切回，节点没换：不取
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+  });
+
   group('连接中当前节点经过「没有节点」换了：出口 IP', () {
     HomeProxiesState withNode(HomeProxiesState s, ClientGroupItem? node) => HomeProxiesState(
       defaultGroup: s.defaultGroup,

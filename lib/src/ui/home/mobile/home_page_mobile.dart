@@ -281,6 +281,20 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 选中项的自动选择组），新的节点出现时和它比，不和紧挨着的上一个状态比。离开已连接时清掉。
   String? _lastExitNode;
 
+  /// 界面看不见时换了节点：出口 IP 等回到前台再取。
+  bool _exitIpStale = false;
+  late final AppLifecycleListener _lifecycle;
+
+  /// 换了节点以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
+  /// 取一次。界面看不见时（后台、收进托盘）先不取：自动选择组定期测速也会换节点，没有人在看
+  /// 的时候不去请求查询站点。
+  void _refreshExitIp() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    _exitIpStale = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (_exitIpStale) return;
+    context.read<HomeConnectCubit>().refresh(settle: const Duration(seconds: 1));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -288,6 +302,11 @@ class _HomePageMobileState extends State<HomePageMobile>
       _unfold.value = 1;
       _lastExitNode = context.read<HomeProxiesCubit>().state.selectedGroupItem?.tag;
     }
+    _lifecycle = AppLifecycleListener(
+      onShow: () {
+        if (_exitIpStale) _refreshExitIp();
+      },
+    );
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
   }
@@ -299,6 +318,7 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     connectPreparing.removeListener(_onLatencyVerdict);
     _groupC.dispose();
@@ -380,10 +400,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             final node = state.selectedGroupItem!.tag;
             final last = _lastExitNode;
             _lastExitNode = node;
-            // 等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后取一次
-            if (exitNodeChanged(last, node)) {
-              context.read<HomeConnectCubit>().refresh(settle: const Duration(seconds: 1));
-            }
+            if (exitNodeChanged(last, node)) _refreshExitIp();
           },
         ),
         // 离开已连接：忘掉这次连接的节点。连上和断开由上面的 exitIpChanged 管，重新连上后

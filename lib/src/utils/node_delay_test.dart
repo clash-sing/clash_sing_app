@@ -111,10 +111,14 @@ Future<bool> testNodes(
 ///
 /// [timeout] 是交给内核的超时，默认和内核整组测速一样（`C.TCPTimeout`，15 秒）：超时的节点会
 /// 被内核删掉测速记录，比整组测速短的话，弱网下慢但能用的节点会被判成不通。
+///
+/// 内核到点会回 504。有的节点类型拨号时不理会超时（例如 SSH），内核到点也不回答：再多等
+/// [grace]，仍没有回答就算这一个节点不通。
 NodeDelayProbe clashApiDelayProbe({
   required int port,
   required String url,
   Duration timeout = const Duration(seconds: 15),
+  Duration grace = const Duration(seconds: 3),
 }) {
   if (url.isNotEmpty) {
     final uri = Uri.tryParse(url);
@@ -133,8 +137,13 @@ NodeDelayProbe clashApiDelayProbe({
         pathSegments: ['proxies', tag, 'delay'],
         queryParameters: {'timeout': '${timeout.inMilliseconds}', if (url.isNotEmpty) 'url': url},
       );
-      // 内核到点会回 504；多等几秒，免得本机这一侧先断开
-      final response = await client.getUrl(uri).then((r) => r.close()).timeout(timeout + const Duration(seconds: 3));
+      final request = await client.getUrl(uri);
+      final HttpClientResponse response;
+      try {
+        response = await request.close().timeout(timeout + grace);
+      } on TimeoutException {
+        return const NodeDelayFailed();
+      }
       final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 3));
       switch (response.statusCode) {
         case HttpStatus.serviceUnavailable || HttpStatus.gatewayTimeout:

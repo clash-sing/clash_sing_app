@@ -87,7 +87,7 @@ class _Rig {
 
   final vpn = _FakeVpnBloc();
   final profile = _FakeProfileCubit();
-  final verdicts = LatencyVerdicts()..useScope((1, true));
+  final verdicts = LatencyVerdicts(settleOrder: Duration.zero)..useScope((1, true));
   final asked = <String>[];
   final pending = <({String tag, Completer<NodeDelay> reply})>[];
   late final GroupCubit cubit;
