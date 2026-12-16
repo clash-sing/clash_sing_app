@@ -8,3 +8,6 @@ Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 # Xcode-related
 **/dgph
 **/xcuserdata/
+
+# 本地个人开发者签名覆盖（避免将个人 Team ID 与临时 Bundle ID 提交到公司仓库）
+Runner/Configs/Signing.local.xcconfig

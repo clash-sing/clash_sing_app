@@ -28,5 +28,13 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>BaseBundleIdentifier</key>
+	<string>$(BASE_BUNDLE_IDENTIFIER)</string>
+	<key>PacketTunnelBundleIdentifier</key>
+	<string>$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)</string>
+	<key>AppTeamIdentifier</key>
+	<string>$(DEVELOPMENT_TEAM)</string>
+	<key>AppGroupIdentifier</key>
+	<string>$(APP_GROUP_IDENTIFIER)</string>
 </dict>
 </plist>

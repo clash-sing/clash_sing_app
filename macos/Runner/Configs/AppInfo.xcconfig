@@ -7,8 +7,8 @@
 // The application's name. By default this is also the title of the Flutter window.
 PRODUCT_NAME = clash_sing_app
 
-// The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.cs.clashSingApp
+// The application's bundle identifier（由 Signing.xcconfig / Signing.local.xcconfig 统一管理）
+PRODUCT_BUNDLE_IDENTIFIER = $(BASE_BUNDLE_IDENTIFIER)
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2025 com.cs. All rights reserved.
