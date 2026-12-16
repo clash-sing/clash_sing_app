@@ -39,15 +39,18 @@ class _FakeVpnBloc extends VpnBloc {
 class _FakeProfileCubit extends ProfileCubit {
   _FakeProfileCubit() : super(vpnBloc: _FakeVpnBloc(), initialProfileId: 0);
 
+  int profileId = 1;
+
   @override
-  ProfileState get state => const ProfileState(profileId: 1);
+  ProfileState get state => ProfileState(profileId: profileId);
 }
 
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
+  /// 两个订阅的内容一样：节点常常同名。
   @override
   SubscriptionItemsState get state => SubscriptionItemsState(
     items: {
-      1: SubscriptionItemEntry(
+      for (final id in [1, 2]) id: SubscriptionItemEntry(
         singBox: SingBox.fromJson({
           'dns': <String, dynamic>{},
           'inbounds': <dynamic>[],
@@ -95,11 +98,49 @@ List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const 
   ),
 ];
 
+/// 选择组 proxy 选中自动选择组 auto；auto 的成员是 [members]，其中的分组在 [inner] 里。
+/// [tested] 是已经有测速结果的节点。
+List<ClientGroup> _nestedGroups(
+  List<String> members,
+  List<({String tag, String type, String selected, List<String> members})> inner, {
+  Set<String> tested = const {},
+}) {
+  final types = {'auto': 'urltest', for (final g in inner) g.tag: g.type};
+  return [
+    for (final g in [
+      (tag: 'proxy', type: 'selector', selected: 'auto', members: ['auto']),
+      (tag: 'auto', type: 'urltest', selected: members.first, members: members),
+      ...inner,
+    ])
+      ClientGroup(
+        tag: g.tag,
+        type: g.type,
+        selectable: g.type == 'selector',
+        selected: g.selected,
+        isExpand: false,
+        items: [
+          for (final m in g.members)
+            _item(m, type: types[m] ?? 'shadowsocks', time: tested.contains(m) ? 100 : 0),
+        ],
+      ),
+  ];
+}
+
+/// 自动选择组的成员是两个手动选择组，各自选中最后一个节点。
+List<ClientGroup> _twoSelectors({Set<String> tested = const {}}) => _nestedGroups(
+  ['s1', 's2'],
+  [
+    (tag: 's1', type: 'selector', selected: 'node-5', members: _nodes.sublist(0, 6)),
+    (tag: 's2', type: 'selector', selected: 'node-11', members: _nodes.sublist(6)),
+  ],
+  tested: tested,
+);
+
 class _Rig {
   _Rig() {
     cubit = GroupCubit(
       vpnBloc: vpn,
-      profileCubit: _FakeProfileCubit(),
+      profileCubit: profile,
       subscriptionItemCubit: _FakeSubscriptionItemCubit(),
       delayProbe: () => (tag) {
         asked.add(tag);
@@ -113,6 +154,7 @@ class _Rig {
   }
 
   final vpn = _FakeVpnBloc();
+  final profile = _FakeProfileCubit();
   final verdicts = LatencyVerdicts(settleOrder: Duration.zero)..useScope((1, true));
   final asked = <String>[];
   final pending = <({String tag, Completer<NodeDelay> reply})>[];
@@ -218,5 +260,144 @@ void main() {
     expect(t.asked, isEmpty);
     await t.push(const ProxyStarted(), _groups());
     expect(t.asked, _nodes.take(10));
+  });
+
+  group('自动选择组里有手动选择组', () {
+    test('只测它选中的节点：没选中的测通了也不会被用上', () async {
+      final t = _Rig();
+      await t.push(const ProxyStarted(), _twoSelectors());
+      expect(t.asked, ['node-5', 'node-11'], reason: '自动一轮应当只测手动选择组选中的节点');
+    });
+
+    test('没选中的节点有测速结果：照样测', () async {
+      final t = _Rig();
+      await t.push(const ProxyStarted(), _twoSelectors(tested: {'node-0'}));
+      expect(t.asked, ['node-5', 'node-11'], reason: '没选中的节点的测速结果不应当挡住自动一轮');
+    });
+
+    test('选中的节点有测速结果：不测', () async {
+      final t = _Rig();
+      await t.push(const ProxyStarted(), _twoSelectors(tested: {'node-11'}));
+      expect(t.asked, isEmpty);
+    });
+
+    test('选中的成员也是分组：手动选择组接着只看选中的，自动选择组展开全部成员', () async {
+      final t = _Rig();
+      await t.push(
+        const ProxyStarted(),
+        _nestedGroups(
+          ['node-0', 's1', 's2'],
+          [
+            (tag: 's1', type: 'selector', selected: 's3', members: ['node-1', 's3']),
+            (tag: 's2', type: 'selector', selected: 'u1', members: ['node-2', 'u1']),
+            (tag: 's3', type: 'selector', selected: 'node-4', members: ['node-3', 'node-4']),
+            (tag: 'u1', type: 'urltest', selected: 'node-5', members: ['node-5', 'node-6']),
+          ],
+        ),
+      );
+      expect(t.asked, ['node-0', 'node-4', 'node-5', 'node-6'], reason: '每一层手动选择组都应当只看选中的成员');
+    });
+
+    test('找不到选中的成员：这个组不算，别的照测', () async {
+      final t = _Rig();
+      await t.push(
+        const ProxyStarted(),
+        _nestedGroups(
+          ['s1', 'node-2'],
+          [(tag: 's1', type: 'selector', selected: '', members: ['node-0', 'node-1'])],
+        ),
+      );
+      expect(t.asked, ['node-2'], reason: '找不到选中的成员时这个组不应当有节点要测');
+    });
+
+    test('一个要测的节点都没有：什么都不做', () async {
+      final t = _Rig();
+      await t.push(
+        const ProxyStarted(),
+        _nestedGroups(
+          ['s1'],
+          [(tag: 's1', type: 'selector', selected: '', members: ['node-0', 'node-1'])],
+        ),
+      );
+      expect(t.asked, isEmpty, reason: '没有可测的节点时不应当发起测速');
+      expect(t.urlTests, isEmpty);
+    });
+
+    test('用户点的测速：仍测全部成员', () async {
+      final t = _Rig();
+      await t.push(const ProxyStarted(), _twoSelectors());
+      t.cubit.testGroup(groupTag: 'auto');
+      await pumpEventQueue();
+      for (final p in [...t.pending]) {
+        p.reply.complete(const NodeDelayFailed());
+      }
+      await pumpEventQueue();
+      expect(t.asked.toSet(), _nodes.toSet());
+    });
+  });
+
+  group('自动一轮启动前已经有在途的请求', () {
+    /// 内核重启没有经过「已停止」，上一次连接的分组（[old]）还留着。
+    Future<_Rig> restarted(List<ClientGroup> old) async {
+      final t = _Rig();
+      await t.push(const ProxyStarted(), old);
+      await t.push(const ProxyStarting(), old);
+      await t.push(const ProxyStarted(), old);
+      expect(t.asked, isEmpty);
+      return t;
+    }
+
+    test('用户先点了测速：那一轮照常测完，测不通的标「超时」', () async {
+      final t = await restarted(_groups(tested: {'node-5'}));
+      t.cubit.testGroup(groupTag: 'auto');
+      await pumpEventQueue();
+      await t.push(const ProxyStarted(), _groups());
+      await t.reply('node-3', const NodeDelayOk(80));
+      await t.reply('node-0', const NodeDelayFailed());
+      expect(t.asked, _nodes, reason: '自动一轮不应当打断用户点的测速');
+      for (final n in _nodes.where((n) => n != 'node-0' && n != 'node-3')) {
+        await t.reply(n, const NodeDelayFailed());
+      }
+      expect(_nodes.where(t.failed), _nodes.where((n) => n != 'node-3'));
+
+      await t.push(const ProxyStarted(), _groups());
+      expect(t.asked, _nodes, reason: '这次连接不再补测');
+    });
+
+    test('用户先点了测速，手动选择组选中的节点还没轮到：也不打断', () async {
+      List<ClientGroup> groups({Set<String> tested = const {}}) => _nestedGroups(
+        ['s1'],
+        [(tag: 's1', type: 'selector', selected: 'node-11', members: _nodes)],
+        tested: tested,
+      );
+      final t = await restarted(groups(tested: {'node-11'}));
+      t.cubit.testGroup(groupTag: 'auto');
+      await pumpEventQueue();
+      await t.push(const ProxyStarted(), groups());
+      expect(t.asked, _nodes.take(10), reason: '自动一轮不应当打断用户点的测速');
+      for (final n in _nodes) {
+        await t.reply(n, const NodeDelayFailed());
+      }
+      expect(t.asked, _nodes);
+      expect(_nodes.where(t.failed), _nodes);
+    });
+
+    test('在途的是上一条连接的请求：不算，照样测', () async {
+      final t = _Rig();
+      final old = _groups(tested: {'node-5'});
+      await t.push(const ProxyStarted(), old);
+      t.cubit.testGroup(groupTag: 'auto');
+      await t.push(const ProxyStarting(), old);
+      await t.push(const ProxyStarted(), _groups());
+      expect(t.asked, [..._nodes.take(10), ..._nodes.take(10)]);
+    });
+
+    test('在途的是另一个订阅的请求：不算，照样测', () async {
+      final t = await restarted(_groups(tested: {'node-5'}));
+      t.cubit.testGroup(groupTag: 'auto');
+      t.profile.profileId = 2;
+      await t.push(const ProxyStarted(), _groups());
+      expect(t.asked, [..._nodes.take(10), ..._nodes.take(10)]);
+    });
   });
 }

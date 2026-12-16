@@ -114,6 +114,9 @@ class GroupCubit extends Cubit<GroupState> {
   /// 内核连上后自己会测一轮，但整批测完才写结果（sing-box 1.14.5 起），在那之前自动选择组
   /// 一直用组里第一个节点；第一个不通或很慢时，要等好几秒才换。单个节点的测速接口每测完一个
   /// 就让自动选择组重选，有一个测通就能用上。余下的比较仍由内核那一轮完成。
+  ///
+  /// 等分组的这段时间里用户已经点了测速的，不启动：用户那一轮正在逐个测，再发起一轮会让它作废。
+  /// 在途的请求按这一组的全部成员找，用户点的测速不只测 [_autoTestNodes]。
   void _testAfterConnect(List<ClientGroup> chain) {
     final all = _vpnBloc.state.groups;
     if (chain.isEmpty || all == null || identical(all, _previousGroups) || _autoTested == _connection) return;
@@ -121,10 +124,28 @@ class GroupCubit extends Cubit<GroupState> {
     final index = chain.indexWhere((group) => group.type == OutboundType.urltest);
     if (index < 0) return;
     final tag = chain[index].tag;
-    final nodes = leafNodes(tag, all);
-    if (nodes.any((node) => _recordTimeOf(node) != 0)) return;
+    if (_autoTestNodes(tag, all).any((node) => _recordTimeOf(node) != 0)) return;
+    final profileId = _profileCubit.state.profileId;
+    if (leafNodes(tag, all).any((node) => _inFlight.containsKey((_connection, profileId, node)))) return;
     unawaited(_testNodes(tag, null, untilFirstOk: true));
   }
+
+  /// 自动选择组 [tag] 真正可能用上的节点：成员是手动选择组的，只取它选中的成员（内核比较时用的
+  /// 就是选中的那个，没选中的测通了也用不上），找不到选中的成员时这个组不算。其余同 [leafNodes]。
+  List<String> _autoTestNodes(String tag, List<ClientGroup> groups) => leafNodes(tag, [
+    for (final group in groups)
+      if (group.type == OutboundType.selector)
+        ClientGroup(
+          tag: group.tag,
+          type: group.type,
+          selectable: group.selectable,
+          selected: group.selected,
+          isExpand: group.isExpand,
+          items: group.items?.where((item) => item.tag == group.selected).toList(),
+        )
+      else
+        group,
+  ]);
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
     final selectedTag = groups.last.selected;
@@ -184,6 +205,7 @@ class GroupCubit extends Cubit<GroupState> {
 
   /// [untilFirstOk]：连上后自己测的那一轮（见 [_testAfterConnect]）。有一个节点测通就不再发起
   /// 新的；用户没有点测速，所以不写、也不撤结论；测不成时不退回整组测速，内核自己正在测。
+  /// 只测可能用上的节点（[_autoTestNodes]）；用户点的测速测全部成员。
   Future<void> _testNodes(String tag, void Function()? onFallback, {bool untilFirstOk = false}) async {
     // 这一轮的身份。结论属于「这一次连接 + 这个订阅」（见 LatencyVerdicts.useScope）：
     // 同一分组又测了一次、连接断开或重连、换了订阅、cubit 关了，这一轮就作废——不再发
@@ -200,7 +222,8 @@ class GroupCubit extends Cubit<GroupState> {
         _profileCubit.state.profileId == profileId &&
         _rounds[tag] == round;
 
-    final nodes = leafNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]);
+    final groups = _vpnBloc.state.groups ?? const <ClientGroup>[];
+    final nodes = untilFirstOk ? _autoTestNodes(tag, groups) : leafNodes(tag, groups);
     if (nodes.isEmpty) {
       if (untilFirstOk) return;
       onFallback?.call();
