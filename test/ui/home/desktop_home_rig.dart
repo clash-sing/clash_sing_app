@@ -47,19 +47,19 @@ class _FixedGroupCubit extends GroupCubit {
   void testGroup({String? groupTag, void Function()? onFallback}) {}
 }
 
-/// 一个可以手动选的分组加三个节点。
-SingBox homeFixture() => SingBox.fromJson({
+/// 一个代理组加它的节点 [nodes]，第一个是选中的；[selectable] 为假时是自动选择组。
+SingBox homeFixture({bool selectable = true, List<String> nodes = const ['node-a', 'node-b', 'node-c']}) => SingBox.fromJson({
   'dns': <String, dynamic>{},
   'inbounds': <dynamic>[],
   'route': <String, dynamic>{},
   'outbounds': [
     {
-      'type': 'selector',
+      'type': selectable ? 'selector' : 'urltest',
       'tag': 'proxy',
-      'outbounds': ['node-a', 'node-b', 'node-c'],
-      'default': 'node-a',
+      'outbounds': nodes,
+      if (selectable) 'default': nodes.first,
     },
-    for (final (i, tag) in ['node-a', 'node-b', 'node-c'].indexed)
+    for (final (i, tag) in nodes.indexed)
       {'type': 'socks', 'tag': tag, 'server': '192.0.2.1', 'server_port': i + 1},
   ],
 });
@@ -72,11 +72,11 @@ VpnState connectedState() => VpnState(
 
 /// 鼠标操作的平台上的主页（放在桌面主框架的标记里），内核、订阅、代理组都用替身。
 class DesktopHomeRig {
-  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader, bool selectable = true}) {
+  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader, bool selectable = true, List<String> nodes = const ['node-a', 'node-b', 'node-c']}) {
     profile = ProfileCubit(vpnBloc: vpn, initialProfileId: profileId);
     subscription = _FixedSubscriptionItemCubit(
       SubscriptionItemsState(
-        items: {1: entry ?? SubscriptionItemEntry(singBox: homeFixture(), syncStatus: SyncStatus.success)},
+        items: {1: entry ?? SubscriptionItemEntry(singBox: homeFixture(selectable: selectable, nodes: nodes), syncStatus: SyncStatus.success)},
       ),
     );
     group = _FixedGroupCubit(
@@ -86,10 +86,10 @@ class DesktopHomeRig {
             tag: 'proxy',
             type: selectable ? OutboundType.selector : OutboundType.urltest,
             selectable: selectable,
-            selected: 'node-a',
+            selected: nodes.first,
             isExpand: false,
             items: [
-              for (final tag in ['node-a', 'node-b', 'node-c'])
+              for (final tag in nodes)
                 ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
             ],
           ),

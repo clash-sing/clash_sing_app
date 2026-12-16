@@ -156,16 +156,20 @@ class LatencyVerdicts {
     tick.value++;
   }
 
+  /// 内核逐个测速时说 [node] 不通，之后也没有测通。不看整组估算：那是按时间推算的，节点可能
+  /// 还在排队，或者没有测到。
+  bool nodeFailed(String node, {required int urlTestTime, DateTime? now}) {
+    final failed = _failedNodes[node];
+    return failed != null &&
+        (urlTestTime == 0 || urlTestTime == failed.recordTime) &&
+        (now ?? DateTime.now()).difference(failed.at) < keep;
+  }
+
   /// [group] 里这个节点是不是「测过但没有结果」。[urlTestTime] 是内核给的测速时间，0 表示没有记录。
   /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时，记录仍是发起测速时的那一条也算；
   /// 时间不同的记录是之后测通的，不算。整组估算只对没有记录的节点下结论。
   bool timedOut(String group, {required int urlTestTime, String? node, DateTime? now}) {
-    final failed = node == null ? null : _failedNodes[node];
-    if (failed != null &&
-        (urlTestTime == 0 || urlTestTime == failed.recordTime) &&
-        (now ?? DateTime.now()).difference(failed.at) < keep) {
-      return true;
-    }
+    if (node != null && nodeFailed(node, urlTestTime: urlTestTime, now: now)) return true;
     if (urlTestTime != 0) return false;
     final test = _tests[group];
     if (test == null) return false;

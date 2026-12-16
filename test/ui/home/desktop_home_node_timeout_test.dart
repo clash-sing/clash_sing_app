@@ -16,13 +16,18 @@ void main() {
   const hint = ValueKey('home-node-timeout');
   const list = ValueKey('home-nodes');
 
-  Future<DesktopHomeRig> open(WidgetTester tester, {Size size = const Size(1000, 700), bool selectable = true}) async {
+  Future<DesktopHomeRig> open(
+    WidgetTester tester, {
+    Size size = const Size(1000, 700),
+    bool selectable = true,
+    List<String> nodes = const ['node-a', 'node-b', 'node-c'],
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
-    final rig = DesktopHomeRig(selectable: selectable);
+    final rig = DesktopHomeRig(selectable: selectable, nodes: nodes);
     addTearDown(rig.dispose);
-    rig.vpn.push(connectedState());
+    rig.vpn.push(connectedState().copyWith(groups: rig.group.state.groups));
     await tester.pump();
     await tester.pumpWidget(rig.page());
     await tester.pumpAndSettle();
@@ -54,14 +59,15 @@ void main() {
     }
   });
 
-  testWidgets('退回整组测速、估算时间过了仍没有结果：同样写出来', (tester) async {
+  testWidgets('退回整组测速、「超时」是按时间估的：不写提示', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await open(tester);
-      // 主页下面的节点列表测的是默认代理组
+      // 内核没有逐个回答：节点可能还在排队，或者没有测到。下面的列表测的是默认代理组
       latencyVerdicts.markTested('proxy', now: DateTime.now().subtract(const Duration(minutes: 1)));
       await tester.pumpAndSettle();
-      expect(find.byKey(hint), findsOneWidget);
+      expect(latencyVerdicts.timedOut('proxy', urlTestTime: 0), isTrue, reason: '前提：估算认为超时');
+      expect(find.byKey(hint), findsNothing, reason: '节点不一定不通，却写了提示');
     } finally {
       latencyVerdicts.useScope(Object());
       await tester.pumpAndSettle();
@@ -77,6 +83,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(hint)).data, '超时');
       expect(find.bySemanticsLabel(RegExp('node-a.*超时')), findsOneWidget);
+    } finally {
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('下面的列表里没有别的节点：只写「超时」，不写换节点', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await open(tester, nodes: ['node-a']);
+      latencyVerdicts.markNodeFailed('node-a');
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(hint)).data, '超时');
     } finally {
       latencyVerdicts.useScope(Object());
       await tester.pumpAndSettle();

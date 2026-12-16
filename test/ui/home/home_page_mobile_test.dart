@@ -1848,49 +1848,76 @@ void main() {
   });
 
   group('当前节点经过自动选择组、测速超时', () {
-    // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0。
-    // [inner]：两者中间再隔一层能手动选的组 inner
-    (SubscriptionItemEntry, GroupState) nested(String outer, {bool inner = false}) {
-      final next = inner ? 'inner' : 'auto';
+    /// 内核给的代理组 [all]，第一个是默认组；[route] 是从默认组到当前节点经过的组。
+    (SubscriptionItemEntry, GroupState, List<ClientGroup>) config(List<ClientGroup> all, List<String> route) {
+      final tags = {for (final g in all) g.tag};
+      final nodes = {for (final g in all) ...g.items!.map((i) => i.tag)}.difference(tags);
       final singBox = SingBox.fromJson({
         'dns': <String, dynamic>{},
         'inbounds': <dynamic>[],
         'route': <String, dynamic>{},
         'outbounds': [
-          {'type': outer, 'tag': 'proxy', 'outbounds': [next, 'node-0']},
-          if (inner) {'type': 'selector', 'tag': 'inner', 'outbounds': ['auto', 'node-0']},
-          {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-0']},
-          {'type': 'socks', 'tag': 'node-0', 'server': '127.0.0.1', 'server_port': 1},
+          for (final g in all)
+            {
+              'type': g.selectable ? 'selector' : 'urltest',
+              'tag': g.tag,
+              'outbounds': [for (final i in g.items!) i.tag],
+            },
+          for (final n in nodes)
+            n == 'direct'
+                ? {'type': 'direct', 'tag': n}
+                : {'type': 'socks', 'tag': n, 'server': '127.0.0.1', 'server_port': 1},
         ],
       });
-      ClientGroupItem item(String tag, String type) =>
-          ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
-      ClientGroup group(String tag, String type, String selected, List<ClientGroupItem> items) => ClientGroup(
-        tag: tag,
-        type: type,
-        selectable: type == OutboundType.selector,
-        selected: selected,
-        isExpand: false,
-        items: items,
-      );
       return (
         SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success),
-        GroupState(
-          groups: [
-            group('proxy', outer, next, [
-              item(next, inner ? OutboundType.selector : OutboundType.urltest),
-              item('node-0', OutboundType.socks),
-            ]),
-            if (inner)
-              group('inner', OutboundType.selector, 'auto', [
-                item('auto', OutboundType.urltest),
-                item('node-0', OutboundType.socks),
-              ]),
-            group('auto', OutboundType.urltest, 'node-0', [item('node-0', OutboundType.socks)]),
-          ],
-          defaultGroup: 'proxy',
-        ),
+        GroupState(groups: [for (final t in route) all.firstWhere((g) => g.tag == t)], defaultGroup: all.first.tag),
+        all,
       );
+    }
+
+    /// 一个组：成员的第一个是它选中的。成员里 `auto` 是自动选择组，`inner`、`bypass` 是手动选择组，
+    /// `direct` 是直连，其余是节点。
+    ClientGroup group(String tag, String type, List<String> members) => ClientGroup(
+      tag: tag,
+      type: type,
+      selectable: type == OutboundType.selector,
+      selected: members.first,
+      isExpand: false,
+      items: [
+        for (final m in members)
+          ClientGroupItem(
+            tag: m,
+            type: switch (m) {
+              'auto' => OutboundType.urltest,
+              'inner' || 'bypass' => OutboundType.selector,
+              'direct' => OutboundType.direct,
+              _ => OutboundType.socks,
+            },
+            urlTestTime: 0,
+            urlTestDelay: 0,
+          ),
+      ],
+    );
+
+    // [outer] 是默认组的类型：它里面选中的是自动选择组 auto，auto 落到 node-0。
+    // [inner]：两者中间再隔一层能手动选的组 inner
+    (SubscriptionItemEntry, GroupState, List<ClientGroup>) nested(String outer, {bool inner = false}) => config(
+      [
+        group('proxy', outer, [inner ? 'inner' : 'auto', 'node-0', 'node-1']),
+        if (inner) group('inner', OutboundType.selector, ['auto', 'node-0', 'node-1']),
+        group('auto', OutboundType.urltest, ['node-0', 'node-1']),
+      ],
+      ['proxy', if (inner) 'inner', 'auto'],
+    );
+
+    Future<void> openWith(WidgetTester tester, (SubscriptionItemEntry, GroupState, List<ClientGroup>) c) async {
+      final rig = await open(tester, entry: c.$1, groupState: c.$2);
+      rig.vpn.push(rig.vpn.state.copyWith(groups: c.$3));
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：当前节点是 node-0');
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      addTearDown(() => proxiesFocusGroup.value = null);
     }
 
     const hint = '当前节点测速超时，点这里换节点';
@@ -1906,10 +1933,7 @@ void main() {
     String spoken(WidgetTester tester) => tester.getSemantics(find.byKey(const ValueKey('node-tile'))).label;
 
     testWidgets('读屏名称和看得见的小字一致：能换节点时读提示、节点名和「超时」', (tester) async {
-      final (entry, groupState) = nested(OutboundType.selector);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await openWith(tester, nested(OutboundType.selector));
       expect(spoken(tester), allOf(startsWith('当前节点'), contains('node-0')), reason: '前提：没有超时');
 
       latencyVerdicts.markNodeFailed('node-0');
@@ -1925,10 +1949,7 @@ void main() {
     });
 
     testWidgets('没有一组能手动选：读屏名称仍是「当前节点」、节点名和「超时」', (tester) async {
-      final (entry, groupState) = nested(OutboundType.urltest);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await openWith(tester, nested(OutboundType.urltest));
       latencyVerdicts.markNodeFailed('node-0');
       await tester.pumpAndSettle();
       expect(
@@ -1942,11 +1963,7 @@ void main() {
     });
 
     testWidgets('外层能手动选：点节点块打开外层那一组；没有超时的时候照旧打开自动选择组', (tester) async {
-      final (entry, groupState) = nested(OutboundType.selector);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
-      addTearDown(() => proxiesFocusGroup.value = null);
+      await openWith(tester, nested(OutboundType.selector));
       await tapNode(tester);
       expect(proxiesFocusGroup.value, 'auto', reason: '前提：没有超时');
 
@@ -1960,11 +1977,7 @@ void main() {
     });
 
     testWidgets('两层都能手动选：点节点块打开离当前节点最近的那一组', (tester) async {
-      final (entry, groupState) = nested(OutboundType.selector, inner: true);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
-      addTearDown(() => proxiesFocusGroup.value = null);
+      await openWith(tester, nested(OutboundType.selector, inner: true));
       latencyVerdicts.markNodeFailed('node-0');
       await tester.pumpAndSettle();
       expect(find.text(hint), findsOneWidget, reason: '前提：写了换节点');
@@ -1975,14 +1988,137 @@ void main() {
     });
 
     testWidgets('没有一组能手动选：只写「超时」，不写换节点', (tester) async {
-      final (entry, groupState) = nested(OutboundType.urltest);
-      await open(tester, entry: entry, groupState: groupState);
-      await tester.pumpAndSettle();
-      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await openWith(tester, nested(OutboundType.urltest));
       latencyVerdicts.markNodeFailed('node-0');
       await tester.pumpAndSettle();
       expect(find.text('超时'), findsOneWidget);
       expect(find.text(hint), findsNothing, reason: '没有能手动选节点的组，却写了换节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('能手动选的组里换过去还是同一个节点、或只剩直连：只写「超时」，不写换节点', (tester) async {
+      await openWith(
+        tester,
+        config(
+          [
+            group('proxy', OutboundType.selector, ['auto', 'node-0', 'direct']),
+            group('auto', OutboundType.urltest, ['node-0']),
+          ],
+          ['proxy', 'auto'],
+        ),
+      );
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text('超时'), findsOneWidget);
+      expect(find.text(hint), findsNothing, reason: '没有别的节点可以换，却写了换节点');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('最近的那一组没有别的可选：点节点块打开外面能换到别的节点的那一组', (tester) async {
+      await openWith(
+        tester,
+        config(
+          [
+            group('proxy', OutboundType.selector, ['inner', 'node-2']),
+            group('inner', OutboundType.selector, ['auto']),
+            group('auto', OutboundType.urltest, ['node-0', 'node-1']),
+          ],
+          ['proxy', 'inner', 'auto'],
+        ),
+      );
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'proxy', reason: '打开的组里没有别的节点可以选');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('能选的是另一个代理组、它里面有别的节点：写换节点', (tester) async {
+      await openWith(
+        tester,
+        config(
+          [
+            group('proxy', OutboundType.selector, ['node-0', 'auto']),
+            group('auto', OutboundType.urltest, ['node-0', 'node-1']),
+          ],
+          ['proxy'],
+        ),
+      );
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    // 默认组里除了当前节点只有 inner；inner 里是 [members]
+    Future<void> checkInner(WidgetTester tester, List<String> members, {bool reported = true, required String reason}) async {
+      final c = config(
+        [
+          group('proxy', OutboundType.selector, ['node-0', 'inner']),
+          group('inner', OutboundType.selector, members),
+        ],
+        ['proxy'],
+      );
+      await openWith(tester, (c.$1, c.$2, [for (final g in c.$3) if (reported || g.tag != 'inner') g]));
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text('超时'), findsOneWidget, reason: '前提：当前节点写了「超时」');
+      expect(find.text(hint), findsNothing, reason: reason);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('嵌套组换不到别的节点，里面只有直连：只写「超时」', (tester) async {
+      await checkInner(tester, ['direct'], reason: '成员组里只有直连，却写了换节点');
+    });
+
+    testWidgets('嵌套组换不到别的节点，里面只有当前节点和直连：只写「超时」', (tester) async {
+      await checkInner(tester, ['node-0', 'direct'], reason: '成员组里只有当前节点和直连，却写了换节点');
+    });
+
+    testWidgets('嵌套组换不到别的节点，内核没有报告它：只写「超时」', (tester) async {
+      await checkInner(tester, ['node-0', 'node-1'], reported: false, reason: '内核没有报告的成员组被当成了可换的节点');
+    });
+
+    testWidgets('嵌套组换不到别的节点，里面除了当前节点只有内核没有报告的组：只写「超时」', (tester) async {
+      await checkInner(tester, ['node-0', 'bypass'], reason: '成员组里没有报告的组被当成了可换的节点');
+    });
+
+    testWidgets('嵌套组换不到别的节点，外层有别的节点：点节点块打开外层', (tester) async {
+      await openWith(
+        tester,
+        config(
+          [
+            group('proxy', OutboundType.selector, ['inner', 'node-2']),
+            group('inner', OutboundType.selector, ['node-0', 'bypass']),
+            group('bypass', OutboundType.selector, ['direct']),
+          ],
+          ['proxy', 'inner'],
+        ),
+      );
+      latencyVerdicts.markNodeFailed('node-0');
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget, reason: '外层有别的节点，却没有写换节点');
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'proxy', reason: '打开的组里除了当前节点只有直连');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('退回整组测速、「超时」是按时间估的：照旧写「超时」，不写换节点', (tester) async {
+      await openWith(tester, nested(OutboundType.selector));
+      // 内核没有逐个回答：节点可能还在排队，或者没有测到
+      latencyVerdicts.markTested('@home/auto', now: DateTime.now().subtract(const Duration(minutes: 1)));
+      await tester.pumpAndSettle();
+      expect(find.text('超时'), findsOneWidget, reason: '前提：估算写了「超时」');
+      expect(find.text(hint), findsNothing, reason: '节点不一定不通，却写了换节点');
+      await tapNode(tester);
+      expect(proxiesFocusGroup.value, 'auto', reason: '没有写换节点，点节点块却换了打开的组');
       latencyVerdicts.useScope(Object());
       await tester.pumpAndSettle();
     });

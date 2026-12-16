@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopC
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -1041,6 +1042,25 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
+  /// 在 [group] 里手动选别的成员，能不能换到 [node] 以外的节点。自动选择组不能手动选；成员是
+  /// 分组的，看它里面（包括再往里的分组）有没有别的节点。直连不是节点，在哪一层都不算；内核
+  /// 没有报告的分组看不到里面有什么，也不算。
+  bool _canSwitchNode(ClientGroup group, String node) {
+    if (!group.selectable) return false;
+    final all = context.read<VpnBloc>().state.groups ?? const <ClientGroup>[];
+    bool isGroup(ClientGroupItem item) => item.type == OutboundType.selector || item.type == OutboundType.urltest;
+    // 叶子只有名字：直连和分组按各组成员里写的类型认。叶子里的分组是内核没有报告的
+    final notNodes = {
+      for (final g in [...all, group])
+        for (final item in g.items ?? const <ClientGroupItem>[])
+          if (item.type == OutboundType.direct || isGroup(item)) item.tag,
+    };
+    return (group.items ?? const <ClientGroupItem>[])
+        .where((item) => item.tag != group.selected)
+        .expand((item) => isGroup(item) ? leafNodes(item.tag, all) : [item.tag])
+        .any((tag) => tag != node && !notNodes.contains(tag));
+  }
+
   /// 状态带下边那条网速曲线占多高。
   static const double _waveHeight = 64;
 
@@ -1144,20 +1164,15 @@ class _HomePageMobileState extends State<HomePageMobile>
       name = '--';
       color = tone.mut;
     }
-    // 测速超时：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
-    // 退回整组测速时，结论记在发起测速的那一组名下：默认组，或当前节点经过的组
-    final timedOut =
-        !direct &&
-        node != null &&
-        context.read<GroupCubit>().state.groups.map((g) => g.tag).any(
-          (group) => latencyVerdicts.timedOut(group, urlTestTime: node.urlTestTime, node: node.tag),
-        );
-    // 下面列的是默认组：它是自动选择组时不能手动选，不说换节点
-    final timeoutText = !timedOut
-        ? null
-        : context.read<GroupCubit>().state.groups.firstOrNull?.selectable ?? false
-        ? l10n.nodeTimedOutPickBelow
-        : l10n.latencyTimeout;
+    // 内核说当前节点不通：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
+    // 下面列的是默认组：在它里面换不到别的节点时，不说换节点
+    final String? timeoutText;
+    if (direct || node == null || !latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)) {
+      timeoutText = null;
+    } else {
+      final below = context.read<GroupCubit>().state.groups.firstOrNull;
+      timeoutText = below != null && _canSwitchNode(below, node.tag) ? l10n.nodeTimedOutPickBelow : l10n.latencyTimeout;
+    }
     // 订阅：名字、剩余流量、到期。订阅没有提供流量和到期信息时只写名字
     final profile = entry?.profile;
     final sub = entry == null || profile == null
@@ -1752,10 +1767,10 @@ class _HomePageMobileState extends State<HomePageMobile>
           urlTestTime: node.urlTestTime,
           node: node.tag,
         );
-    // 超时时点这一块去换节点：打开当前节点经过的、离它最近的一个能手动选的组。自动选择组里不能
-    // 手动选；一个能选的都没有时不说换节点，右边照样写「超时」
-    final pickGroup = nodeTimedOut
-        ? context.read<GroupCubit>().state.groups.where((g) => g.selectable).lastOrNull?.tag
+    // 内核说它不通时，点这一块去换节点：打开当前节点经过的、离它最近的一个能换到别的节点的组。
+    // 一个都没有、或者「超时」只是整组测速按时间估的，就不说换节点，右边照样写「超时」
+    final pickGroup = node != null && latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)
+        ? context.read<GroupCubit>().state.groups.where((g) => _canSwitchNode(g, node.tag)).lastOrNull?.tag
         : null;
     final nodeTested = nodeTimedOut || (node != null && node.urlTestTime != 0);
     final nodeDelay = nodeTimedOut ? 0 : node?.urlTestDelay ?? 0;
@@ -1779,7 +1794,8 @@ class _HomePageMobileState extends State<HomePageMobile>
         ],
       );
     } else if (connected && (node != null || pendingName != null)) {
-      // 超时且有能手动选的组时，小字换成这一句，说明这一块点了能换节点。和原来同在一行，下面的内容不动
+      // 有能换到别的节点的组时（见 pickGroup），小字换成这一句，说明这一块点了能换节点。
+      // 和原来同在一行，下面的内容不动
       final caption = pickGroup != null ? l10n.nodeTimedOutTap : l10n.selectedProxy;
       spoken = [
         caption,
