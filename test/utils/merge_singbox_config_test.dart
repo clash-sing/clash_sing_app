@@ -402,6 +402,17 @@ void main() {
         expect(inboundOf(merged, 'mixed').containsKey('stack'), isFalse);
       });
 
+      for (final own in ['system', 'mixed']) {
+        test('该用 gvisor 的设备：订阅的 tun 自带 stack=$own，落盘时换成 gvisor', () async {
+          debugResolveTunStack = () async => 'gvisor';
+          final config = jsonDecode(withTun) as Map<String, dynamic>;
+          ((config['inbounds'] as List<dynamic>).first as Map<String, dynamic>)['stack'] = own;
+          await profileRepo.addProfile(entry: _entryOf('own'), configJson: jsonEncode(config));
+          final merged = await mergeAndRead();
+          expect(inboundOf(merged, 'tun')['stack'], 'gvisor');
+        });
+      }
+
       test('不指定协议栈的设备：落盘的配置里没有 stack', () async {
         debugResolveTunStack = () async => null;
         await profileRepo.addProfile(entry: _entryOf('a16'), configJson: withTun);

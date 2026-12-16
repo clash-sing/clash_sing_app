@@ -28,11 +28,11 @@ String? tunStackFor({required bool isAndroid, required int? sdkInt}) {
   return null;
 }
 
-/// 把协议栈写进配置里的 tun 入站。[stack] 为 null 时不动。
+/// 把协议栈写进配置里的 tun 入站，入站自带的 `stack` 也换掉。[stack] 为 null 时不动，
+/// 入站自带的保留。
 ///
-/// 直接改序列化以后的配置：插件的 `TunInbound` 模型里没有 `stack` 字段（sing-box 本身支持），
-/// 订阅里自带的 `stack` 在解析成模型时就丢了，所以走到这里的入站都没有这个键。入站已经有
-/// `stack` 时不覆盖，是给以后模型补上这个字段时留的。
+/// 原生 sing-box 订阅的 tun 入站可以自带 `stack`。[stack] 不为 null 说明这台设备上
+/// system / mixed 的 TCP 转发会被拦（见 [tunStackFor]），订阅写的是它们时照样连不通，所以不保留。
 ///
 /// 已知的缺口：原生侧开机自启、覆盖安装后自启、系统的「始终开启的 VPN」不经过这里，读的是
 /// 上一次写出的文件。从没有这段逻辑的版本升上来（或系统从 16 升到 17）后的第一次自启，
@@ -42,7 +42,7 @@ void applyTunStack(Map<String, dynamic> config, String? stack) {
   final inbounds = config['inbounds'];
   if (inbounds is! List) return;
   for (final inbound in inbounds) {
-    if (inbound is Map && inbound['type'] == 'tun' && inbound['stack'] == null) {
+    if (inbound is Map && inbound['type'] == 'tun') {
       inbound['stack'] = stack;
     }
   }

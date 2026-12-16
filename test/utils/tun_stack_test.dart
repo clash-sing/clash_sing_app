@@ -146,10 +146,19 @@ void main() {
       expect(c, config());
     });
 
-    test('入站已经有 stack 时不覆盖（现在的模型解析时会丢掉这个键，走不到；给以后模型补字段时留的）', () {
+    test('入站自带别的 stack 时换成指定的', () {
+      for (final own in ['system', 'mixed', '']) {
+        final c = config();
+        (c['inbounds'][0] as Map)['stack'] = own;
+        applyTunStack(c, 'gvisor');
+        expect(c['inbounds'][0]['stack'], 'gvisor', reason: 'stack: "$own"');
+      }
+    });
+
+    test('不指定时保留入站自带的 stack', () {
       final c = config();
       (c['inbounds'][0] as Map)['stack'] = 'system';
-      applyTunStack(c, 'gvisor');
+      applyTunStack(c, null);
       expect(c['inbounds'][0]['stack'], 'system');
     });
 
