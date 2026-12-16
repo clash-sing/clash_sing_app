@@ -204,13 +204,16 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     // 没连接：测不了。引到电源键上，不弹「请先启动代理」
     if (!_connected) return hintPower(context, l10n.tapPowerHint);
     final index = controller.index < state.groups.length ? controller.index : 0;
-    context.read<ProxiesCubit>().testGroup(groupTag: state.groups[index].tag);
-    markLatencyTesting();
+    final tag = state.groups[index].tag;
     // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
-    latencyVerdicts.markTested(
-      state.groups[index].tag,
-      nodeCount: {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length,
+    final nodeCount = {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length;
+    // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
+    latencyVerdicts.clearTested(tag);
+    context.read<ProxiesCubit>().testGroup(
+      groupTag: tag,
+      onFallback: () => latencyVerdicts.markTested(tag, nodeCount: nodeCount),
     );
+    markLatencyTesting();
     // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
     SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
   }
@@ -387,10 +390,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   }
 
   /// 测速的超时过了：没有结果的节点从「--」换成「超时」，重画一次。
+  /// 逐个测速结束时也用它重画，列表重新排序。
   /// 连接请求的准备阶段开始、结束时也用它重画。
   void _onLatencyVerdict() {
     if (mounted) setState(() {});
   }
+
+  final ProxiesOrder _order = ProxiesOrder();
+
+  /// 按设置的排序方式排好的成员；逐个测速进行中保持原来的顺序。
+  List<ClientGroupItem> _sorted(ClientGroup group) =>
+      _order.sort(group.tag, group.items, SettingsStorage().proxiesSortMode, hold: latencyVerdicts.testing);
 
   /// 现在这一组里，按现在的排序和搜索词，排第一的是谁。回车时现算：输入和回车落在同一帧时，
   /// 列表还没按新的搜索词重建，上一帧记下的第一项是旧的。
@@ -399,7 +409,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final groups = context.read<ProxiesCubit>().state.groups;
     if (controller == null || groups.isEmpty) return null;
     final group = groups[controller.index.clamp(0, groups.length - 1)];
-    final items = filterGroupItems(sortGroupItems(group.items, SettingsStorage().proxiesSortMode), _search.text);
+    final items = filterGroupItems(_sorted(group), _search.text);
     return items.isEmpty ? null : (group, items.first);
   }
 
@@ -967,10 +977,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 分组内节点列表，按排序规则和视图模式显示双列或单列
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final allItems = sortGroupItems(
-      group.items,
-      SettingsStorage().proxiesSortMode,
-    );
+    final allItems = _sorted(group);
     // 搜索只在桌面的工具栏里有；筛完顺序不变
     final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;
@@ -1179,6 +1186,15 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final (chain, finalItem) = _resolveSelectedItem(state, item.tag, {});
         // 这一项本身是分组、自己没有测速记录时，延迟用它最后落到的那个节点的
         final shown = latencyShownFor(item, chain.length < 2 ? null : finalItem);
+        // 测过但失败了，写「超时」（见 LatencyVerdicts）：逐个测速时这个节点（分组的话是它
+        // 最后落到的节点）测不通，或者发起过整组测速、内核的超时过了还没有结果。测不通时
+        // 内核可能还留着上一次的延迟，不用它
+        final timedOut = latencyVerdicts.timedOut(
+          group.tag,
+          urlTestTime: shown.time,
+          // 用链的末位，不用 finalItem：直连出站不在节点表里，finalItem 是空的
+          node: chain.last,
+        );
         final isGroup = _isGroupType(item.type);
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有
         return ContextMenuRegion(
@@ -1188,10 +1204,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           ],
           child: ProxyTile(
         name: item.tag,
-        delay: shown.delay,
-        // 发起过测速、内核的超时过了还没有结果：测过但失败了，写「超时」（见 LatencyVerdicts）
-        tested: shown.time != 0 ||
-            latencyVerdicts.timedOut(group.tag, urlTestTime: shown.time),
+        delay: timedOut ? 0 : shown.delay,
+        tested: timedOut || shown.time != 0,
         selected: selected,
         // 嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
         via: chosen && chain.length >= 2 && !widget.embedded ? chain.last : null,

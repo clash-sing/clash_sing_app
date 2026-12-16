@@ -38,7 +38,12 @@ class IpApi {
     for (final api in _apis) {
       debugPrint('[IpApi] ${api.url}');
       try {
-        final srcResp = await _dio.get(api.url);
+        final srcResp = await _dio.get(
+          api.url,
+          // 不复用连接：连接中换了节点以后，空闲的旧连接可能还经上一个节点出去，
+          // 查到的就是上一个节点的出口
+          options: Options(persistentConnection: false),
+        );
         Map<String, dynamic> json = {};
         if (srcResp.statusCode != 200) {
           continue;

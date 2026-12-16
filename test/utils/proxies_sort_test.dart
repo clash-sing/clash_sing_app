@@ -59,4 +59,67 @@ void main() {
       expect(sortGroupItems(null, ProxiesSortMode.name), isEmpty);
     });
   });
+
+  group('ProxiesOrder：测速期间保持顺序', () {
+    ClientGroupItem node(String tag, int delay) =>
+        ClientGroupItem(tag: tag, type: 'socks', urlTestTime: delay == 0 ? 0 : 1, urlTestDelay: delay);
+    List<String> tags(List<ClientGroupItem> items) => [for (final i in items) i.tag];
+
+    test('保持时按上一次的顺序；不保持时重新排', () {
+      final order = ProxiesOrder();
+      expect(tags(order.sort('g', [node('a', 10), node('b', 20)], ProxiesSortMode.delay, hold: false)), ['a', 'b']);
+      final next = [node('a', 90), node('b', 20)];
+      final held = order.sort('g', next, ProxiesSortMode.delay, hold: true);
+      expect(tags(held), ['a', 'b']);
+      expect(held.first.urlTestDelay, 90, reason: '顺序不变，数字要用新的');
+      expect(tags(order.sort('g', next, ProxiesSortMode.delay, hold: false)), ['b', 'a']);
+    });
+
+    test('第一次排、换了排序方式、别的分组：保持时也重新排', () {
+      final order = ProxiesOrder();
+      expect(tags(order.sort('g', [node('b', 10), node('a', 20)], ProxiesSortMode.name, hold: true)), ['a', 'b']);
+      expect(tags(order.sort('g', [node('b', 10), node('a', 20)], ProxiesSortMode.delay, hold: true)), ['b', 'a']);
+      expect(tags(order.sort('h', [node('d', 20), node('c', 10)], ProxiesSortMode.delay, hold: true)), ['c', 'd']);
+    });
+
+    test('保持时成员变了：少的去掉，新的排在最后', () {
+      final order = ProxiesOrder();
+      order.sort('g', [node('a', 10), node('b', 20), node('c', 30)], ProxiesSortMode.delay, hold: false);
+      final held = order.sort('g', [node('d', 5), node('c', 1), node('a', 99)], ProxiesSortMode.delay, hold: true);
+      expect(tags(held), ['a', 'c', 'd']);
+    });
+
+    test('默认排序不保持：两份配置有同名分组、同名节点而顺序不同时，按现在这份的顺序', () {
+      final order = ProxiesOrder();
+      order.sort('g', [node('a', 10), node('b', 20)], ProxiesSortMode.def, hold: false);
+      final next = order.sort('g', [node('b', 20), node('a', 10)], ProxiesSortMode.def, hold: true);
+      expect(tags(next), ['b', 'a'], reason: '默认排序沿用了上一份配置的顺序');
+    });
+
+    test('按名称排序不保持：新成员排在名称该在的位置', () {
+      final order = ProxiesOrder();
+      order.sort('g', [node('a', 10), node('c', 20)], ProxiesSortMode.name, hold: false);
+      final next = order.sort('g', [node('c', 20), node('b', 5), node('a', 10)], ProxiesSortMode.name, hold: true);
+      expect(tags(next), ['a', 'b', 'c'], reason: '按名称排序时新成员没有排在名称该在的位置');
+    });
+
+    test('保持期间新增的成员也固定位置，测完重排', () {
+      final order = ProxiesOrder();
+      order.sort('g', [node('a', 10), node('b', 50)], ProxiesSortMode.delay, hold: false);
+      final added = order.sort(
+        'g',
+        [node('a', 10), node('b', 50), node('c', 20), node('d', 30)],
+        ProxiesSortMode.delay,
+        hold: true,
+      );
+      expect(tags(added), ['a', 'b', 'c', 'd'], reason: '前提：新增的成员排在最后');
+      final next = [node('a', 10), node('b', 50), node('c', 90), node('d', 30)];
+      expect(
+        tags(order.sort('g', next, ProxiesSortMode.delay, hold: true)),
+        ['a', 'b', 'c', 'd'],
+        reason: '保持期间新增的成员互相换了位置',
+      );
+      expect(tags(order.sort('g', next, ProxiesSortMode.delay, hold: false)), ['a', 'd', 'b', 'c'], reason: '测完没有按延迟重排');
+    });
+  });
 }

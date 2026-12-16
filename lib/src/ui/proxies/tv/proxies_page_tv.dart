@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
@@ -25,6 +26,25 @@ class ProxiesPageTv extends StatefulWidget {
 class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 当前选中组索引（纯 UI 态，不调内核 setGroupExpand）
   int _selectedGroup = 0;
+
+  final ProxiesOrder _order = ProxiesOrder();
+
+  @override
+  void initState() {
+    super.initState();
+    latencyVerdicts.tick.addListener(_onLatencyVerdict);
+  }
+
+  @override
+  void dispose() {
+    latencyVerdicts.tick.removeListener(_onLatencyVerdict);
+    super.dispose();
+  }
+
+  /// 逐个测速结束：重画一次，列表重新排序。
+  void _onLatencyVerdict() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +112,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   Widget _buildNodeGrid(BuildContext context, ClientGroup group) {
     final scheme = Theme.of(context).colorScheme;
     // 排序副本：不修改 state 原始列表（同手机版）
-    final sortedItems = sortGroupItems(group.items, SettingsStorage().proxiesSortMode);
+    // 逐个测速进行中保持原来的顺序
+    final sortedItems = _order.sort(
+      group.tag,
+      group.items,
+      SettingsStorage().proxiesSortMode,
+      hold: latencyVerdicts.testing,
+    );
     return GridView.builder(
       padding: const EdgeInsets.all(12),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(

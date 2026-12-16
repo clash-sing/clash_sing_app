@@ -62,6 +62,11 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     }
 
     final allGroupItems = _buildGroupItems(singBox);
+    // 测速时内核每秒推几次分组状态，每次都走到这里：节点多时逐个线性查找会卡
+    final itemsByTag = <String, ClientGroupItem>{};
+    for (final item in allGroupItems) {
+      itemsByTag.putIfAbsent(item.tag, () => item);
+    }
 
     final allGroups = <ClientGroup>[];
     // 配置里每个分组的成员（含直连）：用来核对内核报的选中项是不是这一组的
@@ -72,7 +77,7 @@ class ProxiesCubit extends Cubit<ProxiesState> {
       final itmes = outboundGroup.groupOutbounds
           // 成员里的直连出站不在 allGroupItems 里（_buildGroupItems 不收直连），
           // 找不到的成员跳过，不抛异常
-          ?.map((tag) => allGroupItems.firstWhereOrNull((item) => item.tag == tag))
+          ?.map((tag) => itemsByTag[tag])
           .nonNulls
           .toList();
       final group = ClientGroup(
@@ -104,9 +109,7 @@ class ProxiesCubit extends Cubit<ProxiesState> {
 
     void applyDelays(ClientGroup group) {
       for (final item in group.items ?? []) {
-        final targetItem = allGroupItems.firstWhereOrNull(
-          (i) => i.tag == item.tag,
-        );
+        final targetItem = itemsByTag[item.tag];
         if (targetItem != null) {
           targetItem.urlTestTime = item.urlTestTime;
           targetItem.urlTestDelay = item.urlTestDelay;
@@ -174,11 +177,12 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     }
   }
 
-  void testGroup({String? groupTag}) {
+  /// [onFallback] 原样交给 [GroupCubit.testGroup]：真的退回内核整组测速时调用。
+  void testGroup({String? groupTag, void Function()? onFallback}) {
     if (_vpnBloc.state.proxyState is ProxyStarted) {
       final tag = groupTag ?? state.singBox?.defaultGroup;
       if (tag?.isNotEmpty == true) {
-        _groupCubit.testGroup(groupTag: tag);
+        _groupCubit.testGroup(groupTag: tag, onFallback: onFallback);
       }
     } else {
       _hintStartFirst();
