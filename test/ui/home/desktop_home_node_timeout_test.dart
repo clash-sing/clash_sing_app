@@ -20,12 +20,13 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1000, 700),
     bool selectable = true,
+    bool nested = false,
     List<String> nodes = const ['node-a', 'node-b', 'node-c'],
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
-    final rig = DesktopHomeRig(selectable: selectable, nodes: nodes);
+    final rig = DesktopHomeRig(selectable: selectable, nested: nested, nodes: nodes);
     addTearDown(rig.dispose);
     rig.vpn.push(connectedState().copyWith(groups: rig.group.state.groups));
     await tester.pump();
@@ -93,6 +94,23 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  for (final (selectable, text) in [(true, '测速超时，在下面换节点'), (false, '超时')]) {
+    testWidgets('当前节点在里面一层的组里：按下面列的默认代理组${selectable ? '能' : '不能'}手动选来写', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, selectable: selectable, nested: true);
+        expect(rig.proxies.state.selectedGroupItem?.tag, 'node-a', reason: '前提：当前节点是 node-a');
+        latencyVerdicts.markNodeFailed('node-a');
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(find.byKey(hint)).data, text);
+      } finally {
+        latencyVerdicts.useScope(Object());
+        await tester.pumpAndSettle();
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   testWidgets('下面的列表里没有别的节点：只写「超时」，不写换节点', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
