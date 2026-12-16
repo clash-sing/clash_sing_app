@@ -1164,7 +1164,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       name = '--';
       color = tone.mut;
     }
-    // 内核说当前节点不通：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
+    // 逐个测速时当前节点没有测通：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
     // 下面列的是默认组：在它里面换不到别的节点时，不说换节点
     final String? timeoutText;
     if (direct || node == null || !latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)) {
@@ -1767,7 +1767,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           urlTestTime: node.urlTestTime,
           node: node.tag,
         );
-    // 内核说它不通时，点这一块去换节点：打开当前节点经过的、离它最近的一个能换到别的节点的组。
+    // 逐个测速时它没有测通，点这一块去换节点：打开当前节点经过的、离它最近的一个能换到别的节点的组。
     // 一个都没有、或者「超时」只是整组测速按时间估的，就不说换节点，右边照样写「超时」
     final pickGroup = node != null && latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)
         ? context.read<GroupCubit>().state.groups.where((g) => _canSwitchNode(g, node.tag)).lastOrNull?.tag

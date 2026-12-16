@@ -156,8 +156,8 @@ class LatencyVerdicts {
     tick.value++;
   }
 
-  /// 内核逐个测速时说 [node] 不通，之后也没有测通。不看整组估算：那是按时间推算的，节点可能
-  /// 还在排队，或者没有测到。
+  /// 逐个测速时 [node] 没有测通（内核回答不通，或者到点没有回答），之后也没有测通。
+  /// 不看整组估算：那是按时间推算的，节点可能还在排队，或者没有测到。
   bool nodeFailed(String node, {required int urlTestTime, DateTime? now}) {
     final failed = _failedNodes[node];
     return failed != null &&
