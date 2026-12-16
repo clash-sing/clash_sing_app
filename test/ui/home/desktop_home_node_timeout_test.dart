@@ -48,7 +48,11 @@ void main() {
       expect(tester.getTopLeft(find.byKey(list)).dy, top, reason: '提示出现时节点列表移动了');
       expect(find.bySemanticsLabel(RegExp('node-a.*测速超时')), findsOneWidget);
 
+      // 单独等一次重画：后面标记别的节点时也会通知重画，不能靠它撤下提示
       latencyVerdicts.clearNodes(['node-a']);
+      await tester.pumpAndSettle();
+      expect(find.byKey(hint), findsNothing, reason: '重新测速后提示没有马上撤下');
+
       latencyVerdicts.markNodeFailed('node-b');
       await tester.pumpAndSettle();
       expect(find.byKey(hint), findsNothing, reason: '超时的不是当前节点');

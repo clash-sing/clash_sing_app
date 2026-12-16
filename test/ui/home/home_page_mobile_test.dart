@@ -1789,8 +1789,13 @@ void main() {
     final tone = AppTone.of(tester.element(inTile(hint)));
     expect(tester.widget<Text>(inTile(hint)).style!.color, tone.bad);
 
-    // 别的节点测不通，和当前节点无关
+    // 单独等一次重画：后面标记别的节点时也会通知重画，不能靠它撤下提示
     latencyVerdicts.clearNodes([rig.proxies.state.selectedGroupItem!.tag]);
+    await tester.pumpAndSettle();
+    expect(inTile(hint), findsNothing, reason: '重新测速后提示没有马上撤下');
+    expect(inTile('当前节点'), findsOneWidget, reason: '重新测速后小字没有换回「当前节点」');
+
+    // 别的节点测不通，和当前节点无关
     latencyVerdicts.markNodeFailed('node-1');
     await tester.pumpAndSettle();
     expect(inTile(hint), findsNothing, reason: '超时的不是当前节点');
@@ -2055,16 +2060,23 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    // 默认组里除了当前节点只有 inner；inner 里是 [members]
-    Future<void> checkInner(WidgetTester tester, List<String> members, {bool reported = true, required String reason}) async {
+    // 默认组里除了当前节点只有 inner；inner 里是 [members]，其中的 bypass 是手动选择组，里面是 node-1。
+    // [unreported]：订阅里有、内核没有报告的组
+    Future<void> checkInner(
+      WidgetTester tester,
+      List<String> members, {
+      Set<String> unreported = const {},
+      required String reason,
+    }) async {
       final c = config(
         [
           group('proxy', OutboundType.selector, ['node-0', 'inner']),
           group('inner', OutboundType.selector, members),
+          if (members.contains('bypass')) group('bypass', OutboundType.selector, ['node-1']),
         ],
         ['proxy'],
       );
-      await openWith(tester, (c.$1, c.$2, [for (final g in c.$3) if (reported || g.tag != 'inner') g]));
+      await openWith(tester, (c.$1, c.$2, [for (final g in c.$3) if (!unreported.contains(g.tag)) g]));
       latencyVerdicts.markNodeFailed('node-0');
       await tester.pumpAndSettle();
       expect(find.text('超时'), findsOneWidget, reason: '前提：当前节点写了「超时」');
@@ -2082,11 +2094,11 @@ void main() {
     });
 
     testWidgets('嵌套组换不到别的节点，内核没有报告它：只写「超时」', (tester) async {
-      await checkInner(tester, ['node-0', 'node-1'], reported: false, reason: '内核没有报告的成员组被当成了可换的节点');
+      await checkInner(tester, ['node-0', 'node-1'], unreported: {'inner'}, reason: '内核没有报告的成员组被当成了可换的节点');
     });
 
     testWidgets('嵌套组换不到别的节点，里面除了当前节点只有内核没有报告的组：只写「超时」', (tester) async {
-      await checkInner(tester, ['node-0', 'bypass'], reason: '成员组里没有报告的组被当成了可换的节点');
+      await checkInner(tester, ['node-0', 'bypass'], unreported: {'bypass'}, reason: '成员组里没有报告的组被当成了可换的节点');
     });
 
     testWidgets('嵌套组换不到别的节点，外层有别的节点：点节点块打开外层', (tester) async {

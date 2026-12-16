@@ -232,11 +232,11 @@ void main() {
       });
     });
 
-    test('内核说它不通，和整组估算分得开', () {
+    test('逐个测速没有测通，和整组估算分得开', () {
       v.markTested('proxy', now: t0);
       bool failed(String node, {int time = 0}) => v.nodeFailed(node, urlTestTime: time, now: t0.add(settle1));
       expect(nodeOut('node-a', after: settle1), isTrue, reason: '前提：估算写了「超时」');
-      expect(failed('node-a'), isFalse, reason: '只是估算，却当成内核说它不通');
+      expect(failed('node-a'), isFalse, reason: '只是估算，却当成逐个测速没有测通');
       v.markNodeFailed('node-a', recordTime: 100, now: t0);
       expect(failed('node-a'), isTrue);
       expect(failed('node-a', time: 100), isTrue, reason: '发起测速时的旧记录遮住了结论');
