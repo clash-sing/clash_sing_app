@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -247,8 +248,11 @@ class GroupCubit extends Cubit<GroupState> {
 
     if (untilFirstOk) {
       var passed = false;
-      // 用户改选了别的节点：这一组不再使用，后面的不用测
-      bool inUse() => state.groups.any((group) => group.tag == tag);
+      // 用户改选了别的节点：这一组不再使用，或者成员里的手动选择组换了选中的节点、要测的节点变了，
+      // 后面的不用测
+      bool inUse() =>
+          state.groups.any((group) => group.tag == tag) &&
+          listEquals(_autoTestNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]), nodes);
       _verdicts.beginRound();
       try {
         await testNodes(
