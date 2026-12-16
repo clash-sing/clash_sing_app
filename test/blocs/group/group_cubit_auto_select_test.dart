@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 连上后，当前用的是自动选择组、内核还没有测速结果时，App 自己逐个测一次，让内核早点
+/// 换到能用的节点。
+
+class _FakeVpnBloc extends VpnBloc {
+  _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
+
+  final _controller = StreamController<VpnState>.broadcast();
+  VpnState _state = const VpnState();
+  final List<VpnEvent> events = [];
+
+  @override
+  VpnState get state => _state;
+
+  @override
+  Stream<VpnState> get stream => _controller.stream;
+
+  @override
+  void add(VpnEvent event) => events.add(event);
+
+  void push(VpnState next) {
+    _state = next;
+    _controller.add(next);
+  }
+}
+
+class _FakeProfileCubit extends ProfileCubit {
+  _FakeProfileCubit() : super(vpnBloc: _FakeVpnBloc(), initialProfileId: 0);
+
+  @override
+  ProfileState get state => const ProfileState(profileId: 1);
+}
+
+class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
+  @override
+  SubscriptionItemsState get state => SubscriptionItemsState(
+    items: {
+      1: SubscriptionItemEntry(
+        singBox: SingBox.fromJson({
+          'dns': <String, dynamic>{},
+          'inbounds': <dynamic>[],
+          'route': {'final': 'proxy'},
+          'outbounds': [
+            {
+              'type': 'selector',
+              'tag': 'proxy',
+              'outbounds': ['auto', 'node-0'],
+            },
+          ],
+        }),
+        syncStatus: SyncStatus.success,
+      ),
+    },
+  );
+
+  @override
+  Future<void> ensureLoaded(int profileId) async {}
+}
+
+/// 12 个节点：同时最多测 10 个，后两个要等前面的回来才轮到。
+final _nodes = [for (var i = 0; i < 12; i++) 'node-$i'];
+
+ClientGroupItem _item(String tag, {String type = 'shadowsocks', int time = 0}) =>
+    ClientGroupItem(tag: tag, type: type, urlTestTime: time, urlTestDelay: time == 0 ? 0 : 80);
+
+/// 选择组 proxy（选中 [selected]）里有自动选择组 auto；[tested] 是已经有测速结果的节点。
+List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const {}}) => [
+  ClientGroup(
+    tag: 'proxy',
+    type: 'selector',
+    selectable: true,
+    selected: selected,
+    isExpand: false,
+    items: [_item('auto', type: 'urltest'), _item('node-0')],
+  ),
+  ClientGroup(
+    tag: 'auto',
+    type: 'urltest',
+    selectable: false,
+    selected: 'node-0',
+    isExpand: false,
+    items: [for (final n in _nodes) _item(n, time: tested.contains(n) ? 100 : 0)],
+  ),
+];
+
+class _Rig {
+  _Rig() {
+    cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(),
+      delayProbe: () => (tag) {
+        asked.add(tag);
+        final c = Completer<NodeDelay>();
+        pending.add((tag: tag, reply: c));
+        return c.future;
+      },
+      verdicts: verdicts,
+    );
+    addTearDown(cubit.close);
+  }
+
+  final vpn = _FakeVpnBloc();
+  final verdicts = LatencyVerdicts(settleOrder: Duration.zero)..useScope((1, true));
+  final asked = <String>[];
+  final pending = <({String tag, Completer<NodeDelay> reply})>[];
+  late final GroupCubit cubit;
+
+  Future<void> push(ProxyState state, [List<ClientGroup>? groups]) {
+    vpn.push(VpnState(proxyState: state, groups: groups));
+    return pumpEventQueue();
+  }
+
+  Future<void> reply(String tag, NodeDelay result) {
+    pending.firstWhere((p) => p.tag == tag && !p.reply.isCompleted).reply.complete(result);
+    return pumpEventQueue();
+  }
+
+  bool failed(String node) => verdicts.timedOut('auto', urlTestTime: 0, node: node);
+
+  Iterable<VpnUrlTest> get urlTests => vpn.events.whereType<VpnUrlTest>();
+}
+
+void main() {
+  test('连上后正用自动选择组：马上逐个测它的节点', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    expect(t.asked, _nodes.take(10));
+  });
+
+  test('有一个节点测通就不再发起新的：余下的由内核自己那一轮测完', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.reply('node-3', const NodeDelayOk(80));
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.asked, _nodes.take(10));
+  });
+
+  test('都还没测通：接着测后面的节点', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.asked, _nodes.take(11));
+  });
+
+  test('测不通的不标「超时」：用户没有点测速', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.failed('node-0'), isFalse);
+  });
+
+  test('用户在这期间点了测速：在途的请求归用户那一轮，测不通的标「超时」', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    t.cubit.testGroup(groupTag: 'auto');
+    await pumpEventQueue();
+    await t.reply('node-3', const NodeDelayOk(80));
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.failed('node-0'), isTrue);
+    expect(t.asked, _nodes, reason: '用户点的测速要测完全部节点，每个只测一次');
+  });
+
+  test('接口没测成：不退回内核的整组测速，内核连上后自己就在测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    for (final p in [...t.pending]) {
+      p.reply.complete(const NodeDelayUnknown());
+    }
+    await pumpEventQueue();
+    expect(t.asked, _nodes.take(10));
+    expect(t.urlTests, isEmpty);
+  });
+
+  test('手动选了节点：不测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups(selected: 'node-0'));
+    expect(t.asked, isEmpty);
+  });
+
+  test('内核已经有测速结果（例如 VPN 早就连着、刚打开 App）：不测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups(tested: {'node-5'}));
+    expect(t.asked, isEmpty);
+  });
+
+  test('同一次连接只测一次；断开再连上，重新测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.reply('node-0', const NodeDelayOk(80));
+    await t.push(const ProxyStarted(), _groups(tested: {'node-0'}));
+    await t.push(const ProxyStarted(), _groups());
+    expect(t.asked, _nodes.take(10), reason: '分组状态每次推送都会重算，不能每次都测');
+
+    await t.push(const ProxyStopped());
+    await t.push(const ProxyStarted(), _groups());
+    expect(t.asked, [..._nodes.take(10), ..._nodes.take(10)]);
+  });
+
+  test('内核重启没有经过「已停止」：上一次连接留下的分组不算，等新的分组来了再测', () async {
+    final t = _Rig();
+    final old = _groups(tested: {'node-5'});
+    await t.push(const ProxyStarted(), old);
+    await t.push(const ProxyStarting(), old);
+    await t.push(const ProxyStarted(), old);
+    expect(t.asked, isEmpty);
+    await t.push(const ProxyStarted(), _groups());
+    expect(t.asked, _nodes.take(10));
+  });
+}
