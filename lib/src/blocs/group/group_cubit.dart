@@ -108,12 +108,14 @@ class GroupCubit extends Cubit<GroupState> {
     _testAfterConnect(groups);
   }
 
-  /// 连上后第一次拿到分组时，[chain]（当前选中的链路）上有自动选择组、组里的节点都还没有
-  /// 测速结果的，逐个测它的节点，每次连接最多一次。
+  /// 连上后第一次拿到分组时，[chain]（当前选中的链路）上有自动选择组、正在用的节点还没有
+  /// 测速结果的，逐个测这一组的节点，每次连接最多一次。只看正在用的那个：别的自动选择组可能有相同的
+  /// 节点，先测完了，它的结果不会让这一组换节点。
   ///
   /// 内核连上后自己会测一轮，但整批测完才写结果（sing-box 1.14.5 起），在那之前自动选择组
   /// 一直用组里第一个节点；第一个不通或很慢时，要等好几秒才换。单个节点的测速接口每测完一个
   /// 就让自动选择组重选，有一个测通就能用上。余下的比较仍由内核那一轮完成。
+  /// 测试地址不是 `https://` 开头时这个接口测不了（见 [clashApiDelayProbe]），只能等内核那一轮。
   ///
   /// 等分组的这段时间里用户已经点了测速的，不启动：用户那一轮正在逐个测，再发起一轮会让它作废。
   /// 在途的请求按这一组的全部成员找，用户点的测速不只测 [_autoTestNodes]。
@@ -124,7 +126,7 @@ class GroupCubit extends Cubit<GroupState> {
     final index = chain.indexWhere((group) => group.type == OutboundType.urltest);
     if (index < 0) return;
     final tag = chain[index].tag;
-    if (_autoTestNodes(tag, all).any((node) => _recordTimeOf(node) != 0)) return;
+    if (_recordTimeOf(chain.last.selected) != 0) return;
     final profileId = _profileCubit.state.profileId;
     if (leafNodes(tag, all).any((node) => _inFlight.containsKey((_connection, profileId, node)))) return;
     unawaited(_testNodes(tag, null, untilFirstOk: true));
@@ -245,11 +247,18 @@ class GroupCubit extends Cubit<GroupState> {
 
     if (untilFirstOk) {
       var passed = false;
-      await testNodes(
-        nodes,
-        (node) => current() && !passed ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
-        onResult: (_, result) => passed = passed || result is NodeDelayOk,
-      );
+      // 用户改选了别的节点：这一组不再使用，后面的不用测
+      bool inUse() => state.groups.any((group) => group.tag == tag);
+      _verdicts.beginRound();
+      try {
+        await testNodes(
+          nodes,
+          (node) => current() && inUse() && !passed ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
+          onResult: (_, result) => passed = passed || result is NodeDelayOk,
+        );
+      } finally {
+        _verdicts.endRound();
+      }
       return;
     }
 

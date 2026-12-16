@@ -79,7 +79,8 @@ ClientGroupItem _item(String tag, {String type = 'shadowsocks', int time = 0}) =
     ClientGroupItem(tag: tag, type: type, urlTestTime: time, urlTestDelay: time == 0 ? 0 : 80);
 
 /// 选择组 proxy（选中 [selected]）里有自动选择组 auto；[tested] 是已经有测速结果的节点。
-List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const {}}) => [
+/// auto 正在用 [using]，不写时和内核一样：有测速结果的里面选，都没有就用第一个。
+List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const {}, String? using}) => [
   ClientGroup(
     tag: 'proxy',
     type: 'selector',
@@ -92,7 +93,7 @@ List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const 
     tag: 'auto',
     type: 'urltest',
     selectable: false,
-    selected: 'node-0',
+    selected: using ?? tested.firstOrNull ?? 'node-0',
     isExpand: false,
     items: [for (final n in _nodes) _item(n, time: tested.contains(n) ? 100 : 0)],
   ),
@@ -238,6 +239,33 @@ void main() {
     expect(t.asked, isEmpty);
   });
 
+  test('正在用的节点没有测速结果，别的节点有（别的自动选择组先测完，两组有相同的节点）：照样测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups(tested: {'node-5'}, using: 'node-0'));
+    expect(t.asked, _nodes.take(10));
+  });
+
+  test('用户在这期间改选了节点：不再发起新的', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.push(const ProxyStarted(), _groups(selected: 'node-0'));
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.asked, _nodes.take(10));
+  });
+
+  test('测的时候节点列表不重排，测完再排：结果一个一个回来，列表不能在手指下面跳', () async {
+    final t = _Rig();
+    expect(t.verdicts.testing, isFalse);
+    await t.push(const ProxyStarted(), _groups());
+    await t.reply('node-3', const NodeDelayOk(80));
+    expect(t.verdicts.testing, isTrue);
+    for (final n in _nodes.take(10).where((n) => n != 'node-3')) {
+      await t.reply(n, const NodeDelayFailed());
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(t.verdicts.testing, isFalse);
+  });
+
   test('同一次连接只测一次；断开再连上，重新测', () async {
     final t = _Rig();
     await t.push(const ProxyStarted(), _groups());
@@ -275,9 +303,9 @@ void main() {
       expect(t.asked, ['node-5', 'node-11'], reason: '没选中的节点的测速结果不应当挡住自动一轮');
     });
 
-    test('选中的节点有测速结果：不测', () async {
+    test('正在用的节点有测速结果：不测', () async {
       final t = _Rig();
-      await t.push(const ProxyStarted(), _twoSelectors(tested: {'node-11'}));
+      await t.push(const ProxyStarted(), _twoSelectors(tested: {'node-5'}));
       expect(t.asked, isEmpty);
     });
 
