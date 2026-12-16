@@ -1,66 +1,99 @@
-# Clash Sing App
+# Clash Sing
 
-English | [中文简体](README_CN.md)
+中文 | [English](README.en.md)
 
-A high-performance cross-platform proxy client developed with Flutter and powered by the [sing-box](https://github.com/SagerNet/sing-box) kernel, featuring support for sing-box, Clash, and V2Ray subscriptions.
+sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box、V2Ray），一键连接，随时切换节点。
 
-[![Build and Release](https://github.com/clash-sing/clash_sing_app/actions/workflows/release.yml/badge.svg)](https://github.com/clash-sing/clash_sing_app/actions/workflows/release.yml)
-[![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases)
+[![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
+[![Telegram](https://img.shields.io/badge/Telegram-%E8%AE%A8%E8%AE%BA%E7%BE%A4-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
-## 🌟 Features
+**[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
 
-- **High-Performance Kernel**: Powered by `sing-box` 1.14.4 for extreme performance and stability.
-- **In-House Core Plugin**: Utilizes the self-developed [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) plugin for efficient communication between Flutter and the sing-box kernel.
-- **Subscription Compatibility**: Supports direct import and conversion of sing-box, Clash, and V2Ray subscriptions.
-- **Android TV Support (Beta)**: Phones and Android TVs share a single APK; the app detects the device form factor at launch and switches to a TV interface with remote-control (D-pad) navigation and LAN web import (QR code or URL push) for subscriptions. The TV interface is currently in preview and under active development.
-- **Desktop Experience**: Windows build featuring system tray, auto-start, and system proxy management. Works on both amd64 and arm64 Windows with a single installer (on arm64 devices the kernel and system service run natively).
-- **Modern UI**: Developed with Flutter, providing a fluid, beautiful, and responsive user interface.
-- **State Management**: Uses flutter_bloc for reactive state management.
-- **Fast Persistence**: Based on MMKV for millisecond-level data access.
+官网：[clashsing.com](https://clashsing.com)
 
-## 📱 Platform Support
+<p>
+  <img src="docs/screenshots/android-home.png" width="230" alt="首页：已连接，显示当前节点">
+  <img src="docs/screenshots/android-import.png" width="230" alt="粘贴链接导入订阅">
+  <img src="docs/screenshots/android-nodes.png" width="230" alt="节点列表：切换节点">
+</p>
 
-The project is currently under active development. Platform support progress is as follows:
+## 能做什么
 
-| Platform             | Status              | Remarks                                                                                                       |
-| :------------------- | :------------------ | :------------------------------------------------------------------------------------------------------------ |
-| **Android**    | ✅ Supported        | Provides universal and per-architecture (arm64/v7a/x64) builds                                                |
-| **Android TV** | 🧪 Beta             | Shares the same APK as phones; automatically switches to the TV interface (preview, under active development) |
-| **Windows**    | ✅ Supported        | Single x64 installer for both amd64 & arm64 devices (kernel runs natively on arm64)                           |
-| **macOS**      | ☐️ In Development | Planned support                                                                                               |
-| **iOS**        | ☐️ Planned        | Pending adaptation                                                                                            |
-| **Linux**      | ☐️ Planned        | Pending adaptation                                                                                            |
+- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置。单个分享链接（如 `vless://…`）不能直接导入。安卓手机与 Windows 也能导入本地文件（json、yaml、yml、txt）。
+- **一键连接**：第一次连接时按系统提示授权，之后流量按所选模式经节点或直连。
+- **切换节点**：在首页直接换节点，流量随即改走新节点。
+- **断开即恢复直连**：断开后虚拟网卡随之移除，手机回到直连上网。
+- **网络切换后自动恢复**：Wi-Fi 与移动数据互相切换、开关飞行模式之后，连接自动恢复，流量继续走节点。
 
-Both the Android (including Android TV) and Windows builds support sing-box, Clash, and V2Ray subscriptions.
+## 下载与安装
 
-## 🚀 Download & Installation
+在 [Releases 页面](https://github.com/clash-sing/clash_sing_app/releases/latest) 下载。每个版本附带以下安装包：
 
-You can visit the [Releases page](https://github.com/clash-sing/clash_sing_app/releases) to download the latest installation packages.
+| 文件 | 适用设备 |
+| :-- | :-- |
+| `ClashSing-Android-<版本>-arm64-v8a.apk` | 推荐。大多数 64 位安卓手机 |
+| `ClashSing-Android-<版本>-armeabi-v7a.apk` | 32 位安卓设备 |
+| `ClashSing-Android-<版本>-x86_64.apk` | x86_64 安卓设备，例如电脑上的安卓模拟器 |
+| `ClashSing-Android-<版本>-universal.apk` | 含 arm64-v8a 与 x86_64，体积最大；32 位设备用 armeabi-v7a 包 |
+| `ClashSing-Windows-<版本>-x64.exe` | Windows 安装包；功能与修复见各版本的发版说明 |
 
-- **Android** (all packages work on both phones and Android TVs; the TV interface appears automatically on TV devices; the TV interface is currently in beta):
-  - `universal`: Includes 64-bit architectures (arm64/x86_64), larger size, suitable for most modern devices.
-  - `arm64-v8a`: Recommended version, suitable for most modern 64-bit Android phones.
-  - `armeabi-v7a`: Suitable for older 32-bit Android devices and TV boxes.
-  - `x86_64`: Suitable for Android emulators or certain tablets.
-- **Windows**:
-  - `x64`: Installer for both amd64 and arm64 Windows — on arm64 devices (e.g. Snapdragon laptops) the app UI runs under Windows' built-in x64 emulation while the sing-box kernel and system service run natively as arm64; install over an existing version to upgrade.
+macOS、Linux、iOS 暂无安装包。
 
-## 🛠️ Architecture Overview
+- **系统要求**：安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11。
+- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动用电视界面。
+- **arm64 的 Windows 11**：装 x64 安装包，App 以 x64 模拟运行。
+- **升级**：下载新版，覆盖安装。订阅和规则会保留。
 
-- **Core**: Integrates the [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) plugin for kernel communication.
-- **Logic**: Uses `flutter_bloc` for business logic and state subscriptions.
-- **Data**: Uses `MMKV` to store user settings and configuration files.
-- **Theme**: Full Material 3 theme support, including dark mode and dynamic color adaptation.
+## 怎么核对安装包
 
-## 🤝 Contributing
+从 v2.3.0 起，每个版本附带 `SHA256SUMS` 文件，列出每个安装包的 SHA256。把安装包和 `SHA256SUMS` 放在同一个目录，文件名保持原样（被浏览器改过名的先改回原名），然后在电脑上核对：
 
-Feedback via Issues or contributions through Pull Requests are welcome.
+- Windows（PowerShell）：运行 `(Get-FileHash .\<安装包文件名> -Algorithm SHA256).Hash`，把输出的值和 `SHA256SUMS` 里同名的那一行对照（大小写不同不影响）。
+- macOS：运行 `shasum -a 256 --ignore-missing -c SHA256SUMS`，要安装的那个文件那一行显示 `OK` 就是一致。
+- Linux：运行 `LC_ALL=C sha256sum --ignore-missing -c SHA256SUMS`，看法同上。
 
-## 📄 License
+## 社区与反馈
 
-This project is licensed under the [MIT License](LICENSE).
+- 使用问题：到 Telegram 群 [@clash_sing](https://t.me/clash_sing) 提问。
+- 新版本与公告：看 Telegram 频道 [@clashsing](https://t.me/clashsing)。
+- 新版本与公告也发在 X：[@clashsing](https://x.com/clashsing)。
+- Bug 与功能建议：在 [Issues](https://github.com/clash-sing/clash_sing_app/issues) 按表单提交。请勿贴出订阅链接本身；日志和截图里的节点地址、出口 IP、含用户名的本机路径先遮掉。
+- 不要在 issue 里写安全漏洞，怎么报告见 [SECURITY.md](SECURITY.md)。
+
+## 致谢
+
+Clash Sing 用到这些开源项目：
+
+- [sing-box](https://github.com/SagerNet/sing-box)：代理内核
+- [sing-box-for-android](https://github.com/SagerNet/sing-box-for-android)（SFA）：flutter_sing_box 里安卓端运行内核和 VPN 的服务代码改编自它
+- [sing-geoip](https://github.com/SagerNet/sing-geoip)、[sing-geosite](https://github.com/SagerNet/sing-geosite)：分流用的 geoip-cn、geosite-cn 规则集
+- [Flutter](https://github.com/flutter/flutter)：界面
+
+内核封装是本组织的 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box)（开源，GPL-3.0）。
+
+## 友情链接
+
+- [LINUX DO](https://linux.do)
+
+## 隐私
+
+- 没有账号，不用登录。
+- App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的是 Google ML Kit：v2.3.0 起，它的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；ML Kit 每次加载扫码器时，仍会经 Google Play 服务记一条接口调用事件（结果码和耗时，不含扫到的内容），由 Google Play 服务上传给 Google，这一条 App 这边关不掉。v2.2.0 及更早的版本仍会向这两个地址上报使用统计，见 [PRIVACY.md](PRIVACY.md#统计与上报)。
+- App 自己会访问这些外部地址（ML Kit 的上报见上一条）：
+  - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新，以及连接时先更新已过周期的订阅）。
+  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关，默认每次启动都检查）。
+  - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
+  - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
+  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机与 Windows 可以在全局设置或单个订阅里换成别的地址）。
+  - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；全局模式下，中国大陆的域名等只有地址记录以外的查询（如 TXT、MX）这样发；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置（App 读不了、改用模板重建的除外，见 [PRIVACY.md](PRIVACY.md)）。
+
+完整说明见 [PRIVACY.md](PRIVACY.md)。
+
+## 许可
+
+本项目以 GPL-3.0 发布，全文见 [LICENSE](LICENSE)。
 
 ---
 
-**Disclaimer**: This tool is for learning and research purposes only. Please use it in compliance with local laws and regulations.
+**免责声明**: 本工具仅供学习和研究使用，请在遵守当地法律法规的前提下使用。

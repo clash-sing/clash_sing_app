@@ -15,7 +15,7 @@
   #define MyAppVersion "0.0.0"
 #endif
 #define MyAppPublisher "com.clashsing"
-#define MyAppURL       "https://github.com/clash-sing/clash-sing"
+#define MyAppURL       "https://github.com/clash-sing/clash_sing_app"
 #define MyAppExeName   "clash_sing_app.exe"
 
 [Setup]
@@ -65,6 +65,36 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 ; 桌面图标：自动创建，无需用户勾选
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 
+[Registry]
+; 一键导入：订阅面板的「导入到 Clash」等按钮打开 clash://install-config?url=… 这类链接，
+; 浏览器按下面的注册交给 App（第二个实例把链接转给已在运行的窗口，见 windows/runner/main.cpp）。
+; 和 Android 认的是同一组（lib/src/common/import_link.dart）。HKA 在管理员安装时是 HKLM，所有用户都能用；
+; 用户自己的 HKCU 里有别的客户端注册的同名协议时，系统优先用 HKCU 的那个。
+; 不加 uninsdeletekey：别的客户端之后改注册成它们自己的，卸载时不能整键删掉，见 RemoveImportLinkProtocols。
+; 覆盖别的客户端留下的注册时：shell 的默认值指向别的动作、open 下留着 ddeexec、或打开命令的键里留着
+; DelegateExecute，系统都不走下面的打开命令，所以默认动作写成 open，并删掉 ddeexec 和 DelegateExecute
+Root: HKA; Subkey: "Software\Classes\clash"; ValueType: string; ValueName: ""; ValueData: "URL:Clash Sing"
+Root: HKA; Subkey: "Software\Classes\clash"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\clash\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\clash\shell"; ValueType: string; ValueName: ""; ValueData: "open"
+Root: HKA; Subkey: "Software\Classes\clash\shell\open\ddeexec"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\clash\shell\open\command"; ValueType: none; ValueName: "DelegateExecute"; Flags: deletevalue
+Root: HKA; Subkey: "Software\Classes\clash\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\clashmeta"; ValueType: string; ValueName: ""; ValueData: "URL:Clash Sing"
+Root: HKA; Subkey: "Software\Classes\clashmeta"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\clashmeta\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\clashmeta\shell"; ValueType: string; ValueName: ""; ValueData: "open"
+Root: HKA; Subkey: "Software\Classes\clashmeta\shell\open\ddeexec"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\clashmeta\shell\open\command"; ValueType: none; ValueName: "DelegateExecute"; Flags: deletevalue
+Root: HKA; Subkey: "Software\Classes\clashmeta\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\sing-box"; ValueType: string; ValueName: ""; ValueData: "URL:Clash Sing"
+Root: HKA; Subkey: "Software\Classes\sing-box"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\sing-box\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\sing-box\shell"; ValueType: string; ValueName: ""; ValueData: "open"
+Root: HKA; Subkey: "Software\Classes\sing-box\shell\open\ddeexec"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\sing-box\shell\open\command"; ValueType: none; ValueName: "DelegateExecute"; Flags: deletevalue
+Root: HKA; Subkey: "Software\Classes\sing-box\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+
 [Run]
 ; 安装完成可选启动 App（App 启动时会释放二进制并按需安装系统服务）
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
@@ -103,15 +133,113 @@ begin
   Result := True;
 end;
 
+// 对单个目录：takeown /A 把 owner 设为 Administrators（不受系统语言影响）→
+// icacls /reset 清除显式/继承 ACE → 设置 SYSTEM/Administrators Full、Users RX。
+// 失败写安装日志；helper 部署时仍会严格复核 owner/reparse 并中止不安全路径。
+procedure ApplyServiceDirACL(Dir: String);
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\takeown.exe'), '/F "' + Dir + '" /A',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('takeown /A failed: ' + Dir);
+  Exec(ExpandConstant('{sys}\icacls.exe'), '"' + Dir + '" /reset',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('icacls /reset failed: ' + Dir);
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + Dir + '" /inheritance:r /grant:r ' +
+    '"*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode <> 0 then Log('icacls grant failed: ' + Dir);
+end;
+
+// 安装完成时预建 ProgramData 服务部署目录并设置 owner/ACL（SID，避免本地化组名）。
+// 二进制本身由 App 首次安装服务时经提权 helper 部署。
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  TargetDir, BinDir: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  TargetDir := ExpandConstant('{commonappdata}\ClashSing');
+  BinDir := TargetDir + '\bin';
+  ForceDirectories(BinDir);
+  ApplyServiceDirACL(TargetDir);
+  ApplyServiceDirACL(BinDir);
+end;
+
+// 等待 clash_sing_service 退出（最多 15 秒）；服务不存在直接返回。
+procedure WaitServiceStopped();
+var
+  I, ResultCode: Integer;
+begin
+  for I := 1 to 30 do
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'), 'query clash_sing_service', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 1060 then Exit;
+    Exec(ExpandConstant('{cmd}'),
+      '/C sc query clash_sing_service | findstr /I "STOPPED"', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then Exit;
+    Sleep(500);
+  end;
+end;
+
+// 卸载时删掉一键导入的协议注册（[Registry] 段）。只删仍归本程序分派的：打开命令与安装时写的
+// 逐字一致，并且安装时清掉的默认动作、ddeexec、DelegateExecute 没有被重新加上。
+// 别的客户端之后改注册成它们自己的（命令参数里带着本程序路径的也算），留着。
+procedure RemoveImportLinkProtocols();
+var
+  Schemes: TArrayOfString;
+  I: Integer;
+  Key, Command, Expected, Verb: String;
+begin
+  Schemes := ['clash', 'clashmeta', 'sing-box'];
+  Expected := '"' + ExpandConstant('{app}\{#MyAppExeName}') + '" "%1"';
+  for I := 0 to GetArrayLength(Schemes) - 1 do
+  begin
+    Key := 'Software\Classes\' + Schemes[I];
+    if not RegQueryStringValue(HKA, Key + '\shell\open\command', '', Command) or
+       not (Command = Expected) then
+      Continue;
+    if RegValueExists(HKA, Key + '\shell\open\command', 'DelegateExecute') or
+       RegKeyExists(HKA, Key + '\shell\open\ddeexec') then
+      Continue;
+    if RegQueryStringValue(HKA, Key + '\shell', '', Verb) and (Verb <> '') and
+       (CompareText(Verb, 'open') <> 0) then
+      Continue;
+    RegDeleteKeyIncludingSubkeys(HKA, Key);
+  end;
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing。
 // 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
 // 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  UsersDir, Target: String;
+  UsersDir, Target, DataDir, BinDir, HelperPath: String;
   FindRec: TFindRec;
+  ResultCode: Integer;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
+
+  RemoveImportLinkProtocols();
+
+  // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
+  // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。
+  WaitServiceStopped();
+  DataDir := ExpandConstant('{commonappdata}\ClashSing');
+  BinDir := DataDir + '\bin';
+  HelperPath := BinDir + '\clash_sing_helper.exe';
+  if FileExists(HelperPath) then
+  begin
+    Exec(HelperPath, 'cleanup', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then
+      DeleteFile(HelperPath);
+  end;
+  RemoveDir(BinDir);
+  RemoveDir(DataDir);
+
   UsersDir := GetEnv('SystemDrive') + '\Users\';
   if FindFirst(UsersDir + '*', FindRec) then
   try

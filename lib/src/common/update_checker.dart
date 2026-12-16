@@ -4,12 +4,13 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 /// 从 pubspec 的 repository 字段推导发布门户的仓库基址。
 ///
-/// repository 形如 "https://github.com/clash-sing/clash-sing.git",
+/// repository 形如 "https://github.com/clash-sing/clash_sing_app.git",
 /// 剥掉 .git 后缀与尾部斜杠后拼接 releases 路径。仓库地址以
 /// pubspec.yaml 为单一事实来源,仓库改名只需改 repository 一处。
 ///
-/// 注意隐含契约:repository 必须指向**对外发布 Release 的公开仓库**,
-/// 而非本 App 的私有源码仓库。
+/// 注意隐含契约:repository 必须指向**公开并发布 Release 的仓库**。
+/// 仓库不公开时,匿名访问 releases/latest 返回 404,检查更新会失败。
+/// 已安装的旧版本仍从 clash-sing/clash-sing 检查更新,那边的 Release 要继续同步。
 String get _repoBaseUrl =>
     PubspecReader().repository.replaceFirst(RegExp(r'\.git$'), '').replaceFirst(RegExp(r'/+$'), '');
 

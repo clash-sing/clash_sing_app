@@ -49,5 +49,12 @@ app.*.map.json
 /.claude/skills/gitnexus/
 /.claude/settings.local.json
 /CLAUDE.local.md
-
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+.superpowers/
+*.jks
+*.keystore
 android/gradle/gradle-daemon-jvm.properties

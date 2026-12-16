@@ -9,8 +9,6 @@ import 'settings_storage.dart';
 /// 按订阅个性化设置的回退解析(顶层函数):profile 定制值优先,
 /// 未定制(null)回退全局设置。UI 展示与消费点(下载/测速/合并)共用,
 /// 保证两侧读到同一口径的有效值。
-///
-/// 详见 docs/superpowers/specs/2026-11-08-sqlite-per-subscription-settings-design.md 4.4。
 
 /// 解析订阅下载请求实际使用的 User-Agent。
 ///
@@ -41,8 +39,8 @@ void resetDownloadPolicyChain() => _policyChain = Future<void>.value();
 ///
 /// 进入时把证书校验开关写为该订阅的有效值([profile] 为 null 的新订阅
 /// 路径取全局默认值),[download] 结束后(finally,无论成败)恢复为全局
-/// 设置——per-profile 宽松证书的作用域收敛到该次下载请求本身
-/// (spec §7.1「单请求覆盖」),不残留到更新检查等非订阅请求。
+/// 设置——per-profile 宽松证书的作用域收敛到该次下载请求本身,
+/// 不残留到更新检查等非订阅请求。
 /// UA 不是客户端级状态(逐请求传参、天然单请求),调用方直接用
 /// [resolveUserAgent](新订阅路径用全局值)取值传入 download。
 ///

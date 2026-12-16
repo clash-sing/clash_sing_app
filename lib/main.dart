@@ -19,6 +19,7 @@ import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.d
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
+import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
@@ -155,6 +156,12 @@ void main() async {
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
+
+  // 订阅面板的一键导入：首帧之后再取启动 App 的那个链接，路由这时已经建好。
+  // 只打开填好链接的添加订阅页，保存由用户点
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    ImportLinkService.instance.start((link) => openImportLink(AppRouter().router, link));
+  });
 }
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整

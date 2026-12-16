@@ -70,6 +70,13 @@ class _FakeGroupCubit extends GroupCubit {
 
   @override
   GroupState get state => GroupState(groups: _groups);
+
+  /// 转来的测速请求：分组和 onFallback。
+  final tested = <({String? groupTag, void Function()? onFallback})>[];
+
+  @override
+  void testGroup({String? groupTag, void Function()? onFallback}) =>
+      tested.add((groupTag: groupTag, onFallback: onFallback));
 }
 
 void main() {
@@ -389,6 +396,24 @@ void main() {
     await tester.pump();
     expect(find.text(en.startProxyFirst), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  test('已连接时测速：把 onFallback 原样交给 GroupCubit', () {
+    final vpn = _FakeVpnBloc()..push(const VpnState(proxyState: ProxyStarted()));
+    final group = _FakeGroupCubit();
+    final cubit = ProxiesCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(),
+      groupCubit: group,
+    );
+    addTearDown(cubit.close);
+    addTearDown(group.close);
+    var calls = 0;
+    cubit.testGroup(groupTag: 'proxy', onFallback: () => calls++);
+    expect(group.tested.single.groupTag, 'proxy');
+    group.tested.single.onFallback!();
+    expect(calls, 1);
   });
 
   test('从订阅配置派生组与节点集合', () {

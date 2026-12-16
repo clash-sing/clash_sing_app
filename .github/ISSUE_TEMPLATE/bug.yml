@@ -1,0 +1,178 @@
+name: Bug 报告 / Bug report
+description: 报告 Clash Sing 的错误：连不上、断流、闪退、界面错误、更新失败。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **不要贴订阅链接、节点地址、UUID、密码或任何凭据。**
+        别人拿到这些信息，就能用你的订阅和节点。
+        贴日志和截图之前，先把这些内容换成 `***`。截图里的出口 IP、日志里含用户名的本机路径（如 `C:\Users\<用户名>\…`）也换掉。
+
+        使用问题请到 Telegram 群提问：https://t.me/clash_sing 。
+        这里只收 Clash Sing 本身的错误。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认 / Before you submit
+      options:
+        - label: 我已遮掉订阅链接、节点地址与凭据。/ I have removed subscription links, server addresses and credentials.
+          required: true
+        - label: 我已搜过现有 issue，没有找到同样的问题。/ I have searched existing issues.
+          required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: App 版本 / App version
+      description: 打开 App「设置」看版本号。手机和 Windows 在「关于」一组里，电视在「版本」一组里。
+      placeholder: 例：2.3.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台 / Platform
+      options:
+        - Android 手机或平板
+        - Android TV 或电视盒子（Beta）
+        - Windows
+        - 其他（写在「设备与系统版本」里）
+    validations:
+      required: true
+
+  - type: input
+    id: device-os
+    attributes:
+      label: 设备与系统版本 / Device and OS version
+      description: 写设备型号和系统版本（Clash Sing 需要安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11）。Windows 另写 CPU 架构（x64 或 arm64）。
+      placeholder: 例：Pixel 8，Android 15；或 Windows 11 24H2，arm64
+    validations:
+      required: true
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: 安装包 / Package
+      description: 选你下载的安装包。文件名末尾写着它的类型。
+      options:
+        - Android universal
+        - Android arm64-v8a
+        - Android armeabi-v7a
+        - Android x86_64
+        - Windows x64
+        - 不记得
+    validations:
+      required: false
+
+  - type: dropdown
+    id: subscription-format
+    attributes:
+      label: 订阅格式 / Subscription format
+      options:
+        - Clash（YAML）
+        - sing-box（JSON）
+        - V2Ray（Base64 编码的分享链接列表）
+        - 其他
+        - 不知道
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题分类 / Category
+      options:
+        - 可用性：连不上、断流或速度慢 / Connectivity
+        - 订阅：导入或更新失败 / Subscription import or update
+        - 闪退、卡死或没有响应 / Crash or freeze
+        - 界面：显示错误或操作不对 / UI
+        - 安装与更新 / Install or update
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        **选了「可用性」，请先做一次对照：** 在另一个客户端导入同一个订阅，连同一个节点。
+        另一个客户端也连不上，请先联系你的订阅提供方。
+
+  - type: dropdown
+    id: other-client
+    attributes:
+      label: 同一个订阅在别的客户端能用吗？/ Does the same subscription work in another client?
+      description: 只在「可用性」问题时填。
+      options:
+        - 能用
+        - 也不能用
+        - 没试过
+    validations:
+      required: false
+
+  - type: dropdown
+    id: windows-proxy-mode
+    attributes:
+      label: 代理模式（只在 Windows 填）/ Proxy mode (Windows only)
+      description: 打开「设置」，看「全局设置」里的「代理模式」。设置页是一栏时（默认窗口大小），「全局设置」在「进阶配置」一组里；窗口拉宽、设置页变成两栏时，「全局设置」在右栏。
+      options:
+        - Tun 模式
+        - 系统代理
+        - 不知道
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 一步写一行。写到问题出现为止。
+      placeholder: |
+        1. 导入一个 Clash 订阅
+        2. 选中一个节点
+        3. 点连接
+        4. 打开浏览器，网页打不开
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / Expected behavior
+      description: 写你期望发生什么。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual behavior
+      description: 写实际发生了什么。有报错就照原文抄下来。问题时有时无，写出现的频率。
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / Logs
+      description: |
+        安卓手机和平板：打开「设置」，点「日志」一组里的「代理日志」；左边有侧栏时，点侧栏的「日志」。日志只在连接期间显示，断开后就看不到；连接失败的，写下界面上的错误提示。
+        电视：打开「设置」，点「日志」一组里的「代理日志」。日志只在连接期间显示；电视上不能复制日志，可以拍照，或写下报错的那一行。
+        Windows：点侧栏的「日志」，或按 Ctrl+L；点「复制全部」，再贴到这里（复制的是当前筛选后的行）。窗口很窄、没有侧栏时，打开「设置」，点「日志」一组里的「代理日志」。界面上的日志只在 App 运行期间保留，退出 App 前先复制。
+        贴出问题出现前后的 50 行。日志里没有报错时，打开「设置」，在「日志」一组里把「日志等级」改成 `DEBUG`，再复现一次。
+        **贴之前，把订阅链接、节点地址、UUID 和密码换成 `***`。**
+        日志里还有你访问过的网站域名，不想公开的也换成 `***`。日志里有含用户名的本机路径（如 `C:\Users\<用户名>\…`）时，也换掉。
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息 / Additional context
+      description: 截图、录屏或其他信息。截图和录屏里的订阅链接、节点地址、出口 IP 也要先遮掉。
+    validations:
+      required: false

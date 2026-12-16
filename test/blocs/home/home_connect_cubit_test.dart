@@ -188,4 +188,54 @@ void main() {
       });
     });
   });
+
+  group('refresh(settle:)：等一会儿再取', () {
+    test('马上写加载中，等够了才取；等待中又调用一次，重新等，只取一次', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final cubit = HomeConnectCubit(
+          loader: () async {
+            calls++;
+            return IpModel(ip: '192.0.2.1', version: IpVersion.ipv4);
+          },
+        );
+        async.flushMicrotasks();
+        expect(calls, 1, reason: '前提：创建时取一次');
+        cubit.refresh(settle: const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(cubit.state.isLoading, isTrue);
+        async.elapse(const Duration(milliseconds: 900));
+        cubit.refresh(settle: const Duration(seconds: 1));
+        async.elapse(const Duration(milliseconds: 900));
+        expect(calls, 1, reason: '还没等够就取了');
+        async.elapse(const Duration(milliseconds: 100));
+        expect(calls, 2);
+        expect(cubit.state.isLoading, isFalse);
+        cubit.close();
+      });
+    });
+
+    test('等待中点了刷新：马上取，等着的那一次作废；关了以后不再取', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final cubit = HomeConnectCubit(
+          loader: () async {
+            calls++;
+            return IpModel(ip: '192.0.2.1', version: IpVersion.ipv4);
+          },
+        );
+        async.flushMicrotasks();
+        cubit.refresh(settle: const Duration(seconds: 1));
+        cubit.refresh();
+        async.flushMicrotasks();
+        expect(calls, 2);
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 2);
+        cubit.refresh(settle: const Duration(seconds: 1));
+        cubit.close();
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 2);
+      });
+    });
+  });
 }

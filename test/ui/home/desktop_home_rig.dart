@@ -44,7 +44,7 @@ class _FixedGroupCubit extends GroupCubit {
   void selectOutbound(String groupTag, String outboundTag) {}
 
   @override
-  void testGroup({String? groupTag}) {}
+  void testGroup({String? groupTag, void Function()? onFallback}) {}
 }
 
 /// 一个可以手动选的分组加三个节点。

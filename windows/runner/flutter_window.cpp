@@ -1,11 +1,25 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+namespace {
+
+// 与 Dart 侧 importLinkChannel（lib/src/constants/app_constants.dart）一致
+constexpr char kImportLinkChannel[] = "com.cs.clash_sing_app/import_link";
+
+}  // namespace
+
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             std::optional<std::string> import_link)
+    : project_(project) {
+  if (import_link) {
+    pending_import_links_.push_back(std::move(*import_link));
+  }
+}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -27,6 +41,35 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  // 一键导入：Dart 第一次来取（takeImportLink）时交出排着的链接，之后收到的推过去（importLink）
+  import_link_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), kImportLinkChannel,
+          &flutter::StandardMethodCodec::GetInstance());
+  import_link_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "takeImportLink") {
+          result->NotImplemented();
+          return;
+        }
+        flutter::EncodableList links;
+        for (auto& link : pending_import_links_) {
+          links.emplace_back(std::move(link));
+        }
+        pending_import_links_.clear();
+        import_link_taken_ = true;
+        result->Success(flutter::EncodableValue(std::move(links)));
+      });
+  // 第二个实例按这个属性找到主窗口，把链接转过来（main.cpp）
+  ::SetPropW(GetHandle(), kMainWindowProp, reinterpret_cast<HANDLE>(1));
+  // App 以管理员身份运行时，浏览器拉起的第二个实例权限更低：它能打开单实例互斥体，
+  // 但 UIPI 默认拦下它发来的 WM_COPYDATA。放行后只认 kImportLinkCopyData，
+  // 链接仍要 Dart 校验、用户点保存
+  ::ChangeWindowMessageFilterEx(GetHandle(), WM_COPYDATA, MSGFLT_ALLOW,
+                                nullptr);
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,6 +83,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  import_link_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -47,10 +91,45 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+void FlutterWindow::OnImportLink(std::string link) {
+  if (import_link_taken_ && import_link_channel_) {
+    import_link_channel_->InvokeMethod(
+        "importLink", std::make_unique<flutter::EncodableValue>(std::move(link)));
+  } else {
+    pending_import_links_.push_back(std::move(link));
+  }
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // 第二个实例转来的一键导入链接（main.cpp）。先于插件处理：别的 WM_COPYDATA 照常交给它们。
+  // 只收合法的 UTF-8：交给 Dart 的字符串解码失败时，同一批排着的链接都取不到。
+  // 不收的返回 FALSE，发送方据此知道没转过去
+  if (message == WM_COPYDATA) {
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (data != nullptr && data->dwData == kImportLinkCopyData) {
+      const auto* bytes = static_cast<const char*>(data->lpData);
+      // 通道已关（窗口正在销毁）时也不收：收下就随窗口一起丢了
+      if (!import_link_channel_ || bytes == nullptr || data->cbData == 0 ||
+          data->cbData > kMaxImportLinkBytes ||
+          ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes,
+                                static_cast<int>(data->cbData), nullptr,
+                                0) == 0) {
+        return FALSE;
+      }
+      OnImportLink(std::string(bytes, data->cbData));
+      return TRUE;
+    }
+  }
+
+  // 窗口销毁时去掉主窗口属性。在这里用消息带来的 hwnd：基类处理 WM_DESTROY 时先把
+  // 句柄清空再调 OnDestroy，那里已经拿不到句柄
+  if (message == WM_DESTROY) {
+    ::RemovePropW(hwnd, kMainWindowProp);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

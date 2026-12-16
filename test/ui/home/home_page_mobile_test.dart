@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -105,8 +106,17 @@ class _FakeGroupCubit extends GroupCubit {
   @override
   void selectOutbound(String groupTag, String outboundTag) {}
 
+  /// 页面发起测速的次数。
+  int tests = 0;
+
+  /// 页面交给测速的回调：真的退回内核整组测速时调用。测试里手动调用它，模拟退回了整组测速。
+  void Function()? onFallback;
+
   @override
-  void testGroup({String? groupTag}) {}
+  void testGroup({String? groupTag, void Function()? onFallback}) {
+    tests++;
+    this.onFallback = onFallback;
+  }
 }
 
 int _nodeCount = 14;
@@ -1479,6 +1489,336 @@ void main() {
     storage.rememberLast(profileId: 1, node: 'node-0', group: 'proxy', mode: 'Rule');
     storage.rememberLastMode(profileId: 1, mode: ClashMode.direct);
     expect(storage.lastUsedFor(1), (node: 'node-0', group: 'proxy', mode: ClashMode.direct));
+  });
+
+  /// 换节点以后等 1 秒再取出口 IP：等过这段时间。
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('连接中换了节点：重新获取出口 IP（在测不通的节点上取失败以后，换回能通的节点不再停在失败）', (tester) async {
+    var fail = true;
+    final rig = await open(
+      tester,
+      ipLoader: () async => fail ? throw Exception('unreachable') : IpModel(ip: '203.0.113.9', version: IpVersion.ipv4),
+    );
+    await tester.pumpAndSettle();
+    final calls = rig.ipCalls;
+    expect(rig.connect.state.error, isNotNull, reason: '前提：在当前节点上取失败了');
+    fail = false;
+    final next = ClientGroupItem(tag: 'node-1', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+    rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next));
+    await tester.pump();
+    expect(rig.connect.state.isLoading, isTrue, reason: '换了节点，上一个节点的结果还留着');
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+    expect(rig.connect.state.ipInfo?.ip, '203.0.113.9');
+    // 只是延迟数字更新、节点没换：不再取
+    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+    rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: next.copyWith(urlTestTime: 1, urlTestDelay: 80)));
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+  });
+
+  testWidgets('连接中短时间里换了几次节点（测速时自动选择组会这样）：停下以后只取一次', (tester) async {
+    final rig = await open(tester);
+    await tester.pumpAndSettle();
+    final calls = rig.ipCalls;
+    for (final tag in ['node-1', 'node-2', 'node-3']) {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+  });
+
+  testWidgets('界面看不见时换了节点：不取，回到前台再取一次', (tester) async {
+    final rig = await open(tester);
+    await tester.pumpAndSettle();
+    addTearDown(() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    });
+    final calls = rig.ipCalls;
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    for (final tag in ['node-1', 'node-2']) {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(rig.ipCalls, calls, reason: '界面看不见时去查了出口 IP');
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+    // 再切走、切回，节点没换：不取
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(rig.ipCalls, calls + 1);
+  });
+
+  group('界面看不见时换了节点，随后断开或重连：出口 IP 只取那一次', () {
+    void lifecycle(WidgetTester tester, List<AppLifecycleState> states) {
+      for (final s in states) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void hide(WidgetTester tester) => lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+
+    Future<void> show(WidgetTester tester) async {
+      lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> change(WidgetTester tester, _Rig rig, String tag) async {
+      final node = ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    Future<void> push(WidgetTester tester, _Rig rig, ProxyState state) async {
+      rig.vpn.push(_connected().copyWith(proxyState: state));
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    Future<_Rig> openHidden(WidgetTester tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(
+        () => lifecycle(tester, [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]),
+      );
+      hide(tester);
+      return rig;
+    }
+
+    testWidgets('断开：回到前台不再取', (tester) async {
+      final rig = await openHidden(tester);
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-1');
+      expect(rig.ipCalls, calls, reason: '前提：界面看不见时换节点不取');
+      await push(tester, rig, const ProxyStopped());
+      expect(rig.ipCalls, calls + 1, reason: '前提：断开时立刻取一次');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '断开时已经取过出口 IP，回到前台又取了一次');
+    });
+
+    testWidgets('重连：回到前台不再取', (tester) async {
+      final rig = await openHidden(tester);
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-1');
+      await push(tester, rig, const ProxyStopping());
+      await push(tester, rig, const ProxyStarting());
+      expect(rig.ipCalls, calls, reason: '前提：还没连上时不取');
+      await push(tester, rig, const ProxyStarted());
+      expect(rig.ipCalls, calls + 1, reason: '前提：连上时立刻取一次');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '连上时已经取过出口 IP，回到前台又取了一次');
+    });
+
+    testWidgets('重连以后又换了节点：回到前台仍取一次', (tester) async {
+      final rig = await openHidden(tester);
+      await change(tester, rig, 'node-1');
+      await push(tester, rig, const ProxyStopped());
+      await push(tester, rig, const ProxyStarted());
+      final calls = rig.ipCalls;
+      await change(tester, rig, 'node-2');
+      expect(rig.ipCalls, calls, reason: '前提：界面看不见时换节点不取');
+      await show(tester);
+      expect(rig.ipCalls, calls + 1, reason: '重连以后换的节点，回到前台没有取出口 IP');
+    });
+  });
+
+  group('连接中当前节点经过「没有节点」换了：出口 IP', () {
+    HomeProxiesState withNode(HomeProxiesState s, ClientGroupItem? node) => HomeProxiesState(
+      defaultGroup: s.defaultGroup,
+      selectedGroupItem: node,
+      outboundGroups: s.outboundGroups,
+      allOutbounds: s.allOutbounds,
+    );
+    ClientGroupItem node(String tag) => ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+
+    testWidgets('node-0 → 没有节点 → node-1：重新获取一次出口 IP', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：当前节点是 node-0');
+      final calls = rig.ipCalls;
+      final base = rig.proxies.state;
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, null));
+      await tester.pumpAndSettle();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, node('node-1')));
+      await settle(tester);
+      expect(rig.ipCalls, calls + 1, reason: '经过「没有节点」换成别的节点以后没有重新获取出口 IP');
+    });
+
+    testWidgets('node-0 → 没有节点 → node-0：节点没换，不取', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      final base = rig.proxies.state;
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, null));
+      await tester.pumpAndSettle();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(base, node('node-0')));
+      await settle(tester);
+      expect(rig.ipCalls, calls);
+    });
+
+    testWidgets('断开再连上：连上后第一次出现的节点不和上一条连接的节点比，只由连上那一下取', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      // 这一条连接最后用的是 node-1；重新连上后内核报的是 node-0
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(withNode(rig.proxies.state, node('node-1')));
+      await settle(tester);
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+      await tester.pumpAndSettle();
+      expect(rig.ipCalls, calls + 1, reason: '前提：断开时取一次');
+      rig.vpn.push(_connected());
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：连上后当前节点是 node-0');
+      await settle(tester);
+      expect(rig.ipCalls, calls + 2);
+    });
+  });
+
+  group('测速按钮和整组估算', () {
+    // 主页的测速结论按这个键记（见 home_page_mobile.dart 的 _homeLatencyKey）
+    const key = '@home/proxy';
+
+    testWidgets('点了测速、还没退回整组测速：不登记整组估算；退回整组测速时才登记', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(rig.group.tests, 1, reason: '前提：发起了测速');
+      final later = DateTime.now().add(const Duration(minutes: 1));
+      expect(
+        latencyVerdicts.timedOut(key, urlTestTime: 0, now: later),
+        isFalse,
+        reason: '点击时就登记了整组估算（逐个测速还在进行，没有整组测速）',
+      );
+      rig.group.onFallback?.call();
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0, now: later), isTrue, reason: '退回整组测速时没有登记整组估算');
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('逐个测速全部测成（没有退回整组测速）：节点的「超时」到期以后，不会被整组估算再写回「超时」', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(rig.group.tests, 1, reason: '前提：发起了测速');
+      latencyVerdicts.markNodeFailed('node-0');
+      final expired = DateTime.now().add(LatencyVerdicts.keep + const Duration(seconds: 1));
+      expect(
+        latencyVerdicts.timedOut(key, urlTestTime: 0, node: 'node-0', now: expired),
+        isFalse,
+        reason: '没有整组测速，整组估算却把到期的节点写回了「超时」',
+      );
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('再点一次测速：上一次的「超时」马上不算数', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      latencyVerdicts.markTested(key, now: DateTime.now().subtract(const Duration(minutes: 1)));
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0), isTrue, reason: '前提：上一次测速写了「超时」');
+      await tester.tap(find.byKey(const ValueKey('test-tile')));
+      await tester.pump();
+      expect(latencyVerdicts.timedOut(key, urlTestTime: 0), isFalse);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('逐个测速时当前节点测不通：主页马上写「超时」，不等整组测速的估算时间', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    final node = rig.proxies.state.selectedGroupItem!.tag;
+    expect(find.text('超时'), findsNothing, reason: '前提：还没测');
+    latencyVerdicts.markNodeFailed(node);
+    await tester.pump();
+    expect(find.text('超时'), findsOneWidget);
+    // 换一次范围，撤下结论和它排着的到期通知
+    latencyVerdicts.useScope(Object());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('当前节点测不通、内核里还留着上一次的延迟：主页写「超时」；推来新的记录后写新延迟', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    addTearDown(() => latencyVerdicts.useScope(Object()));
+    Future<void> record(int time, int delay) async {
+      final node = ClientGroupItem(tag: 'node-0', type: OutboundType.socks, urlTestTime: time, urlTestDelay: delay);
+      rig.vpn.push(
+        rig.vpn.state.copyWith(
+          groups: [
+            ClientGroup(
+              tag: 'proxy',
+              type: OutboundType.selector,
+              selectable: true,
+              selected: 'node-0',
+              isExpand: false,
+              items: [node],
+            ),
+          ],
+        ),
+      );
+      // 先让分组状态的通知走完，再换当前节点的记录
+      await tester.pump();
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await tester.pumpAndSettle();
+    }
+
+    await record(100, 88);
+    expect(find.text('88 ms', findRichText: true), findsOneWidget, reason: '前提：显示上一次的延迟');
+    // 真的测一次：节点不通，内核没有删掉旧记录
+    final cubit = GroupCubit(
+      vpnBloc: rig.vpn,
+      profileCubit: rig.profile,
+      subscriptionItemCubit: rig.subscription,
+      delayProbe: () =>
+          (_) async => const NodeDelayFailed(),
+    );
+    addTearDown(cubit.close);
+    cubit.testGroup(groupTag: 'proxy');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('超时'), findsOneWidget, reason: '本轮测不通，主页没有写「超时」');
+    expect(find.text('88 ms', findRichText: true), findsNothing, reason: '本轮测不通，主页还写着上一次的延迟');
+    expect(find.bySemanticsLabel(RegExp('node-0.*超时')), findsOneWidget, reason: '读屏没有读「超时」');
+
+    await record(101, 66);
+    expect(find.text('超时'), findsNothing, reason: '测通以后主页还写着「超时」');
+    expect(find.text('66 ms', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('node-0.*66')), findsOneWidget);
+    // 换一次范围，撤下结论和它排着的到期通知
+    latencyVerdicts.useScope(Object());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('一帧之内断开又连上：上一条连接的测速结论照样清掉（不靠重画取样）', (tester) async {

@@ -132,7 +132,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     if (_submitHandled) return;
     _submitHandled = true;
     _deadline?.cancel();
-    // 移交裁定：回调内不可先 stop()——stop 的 close(force:true) 会截断尚未
+    // 回调内不可先 stop()——stop 的 close(force:true) 会截断尚未
     // 刷出的 200 成功页（手机端会看到 connection reset）。先离开等待态，
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     if (mounted) setState(() => _phase = _ImportPhase.success);
@@ -154,7 +154,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         await profileCubit.select(profile.id);
       }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
-      // 导入流程完成后再关停服务（裁定 2），加 300ms 刷盘保险
+      // 导入流程完成后再关停服务，加 300ms 刷盘保险
       await _service.stop();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       if (!mounted) return;

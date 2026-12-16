@@ -277,12 +277,36 @@ class _HomePageMobileState extends State<HomePageMobile>
   bool _justConnected = false;
   Timer? _justConnectedTimer;
 
+  /// 这一次连接里最后一个不为空的当前节点名。当前节点可以暂时为空（例如切到还没报出
+  /// 选中项的自动选择组），新的节点出现时和它比，不和紧挨着的上一个状态比。离开已连接时清掉。
+  String? _lastExitNode;
+
+  /// 界面看不见时换了节点：出口 IP 等回到前台再取。
+  bool _exitIpStale = false;
+  late final AppLifecycleListener _lifecycle;
+
+  /// 换了节点以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
+  /// 取一次。界面看不见时（后台、收进托盘）先不取：自动选择组定期测速也会换节点，没有人在看
+  /// 的时候不去请求查询站点。
+  void _refreshExitIp() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    _exitIpStale = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (_exitIpStale) return;
+    context.read<HomeConnectCubit>().refresh(settle: const Duration(seconds: 1));
+  }
+
   @override
   void initState() {
     super.initState();
     if (context.read<VpnBloc>().state.proxyState is ProxyStarted) {
       _unfold.value = 1;
+      _lastExitNode = context.read<HomeProxiesCubit>().state.selectedGroupItem?.tag;
     }
+    _lifecycle = AppLifecycleListener(
+      onShow: () {
+        if (_exitIpStale) _refreshExitIp();
+      },
+    );
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
   }
@@ -294,6 +318,7 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     connectPreparing.removeListener(_onLatencyVerdict);
     _groupC.dispose();
@@ -362,8 +387,30 @@ class _HomePageMobileState extends State<HomePageMobile>
           listenWhen: (previous, current) =>
               exitIpChanged(previous.proxyState, current.proxyState),
           listener: (context, state) {
+            // 这一次取的就是最新的出口：界面看不见时换节点留下的那次不用再取
+            _exitIpStale = false;
             context.read<HomeConnectCubit>().refresh();
           },
+        ),
+        // 连接中换了节点：出口也变了，重新获取出口 IP。不取的话，在测不通的节点上取失败以后，
+        // 换回能通的节点仍停在失败。中间经过「没有节点」也算换了：和这次连接里记住的上一个
+        // 节点比（见 _lastExitNode）
+        BlocListener<HomeProxiesCubit, HomeProxiesState>(
+          listenWhen: (previous, current) =>
+              context.read<VpnBloc>().state.proxyState is ProxyStarted && current.selectedGroupItem != null,
+          listener: (context, state) {
+            final node = state.selectedGroupItem!.tag;
+            final last = _lastExitNode;
+            _lastExitNode = node;
+            if (exitNodeChanged(last, node)) _refreshExitIp();
+          },
+        ),
+        // 离开已连接：忘掉这次连接的节点。连上和断开由上面的 exitIpChanged 管，重新连上后
+        // 第一次出现的节点不和上一条连接的比
+        BlocListener<VpnBloc, VpnState>(
+          listenWhen: (previous, current) =>
+              previous.proxyState is ProxyStarted && current.proxyState is! ProxyStarted,
+          listener: (context, state) => _lastExitNode = null,
         ),
         // 展开和收起跟着「是不是已连接」走：连上就展开；一离开已连接（开始断开、出错）
         // 就开始收，不等到完全断开。等到完全断开再收，会比按下电源键晚一拍
@@ -1630,13 +1677,16 @@ class _HomePageMobileState extends State<HomePageMobile>
       return const SizedBox.shrink();
     }
 
-    // 在主页点过测速、内核的超时过了，当前节点还没有结果：测过但失败了，写「超时」
-    final nodeTested = node != null &&
-        (node.urlTestTime != 0 ||
-            latencyVerdicts.timedOut(
-              _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
-              urlTestTime: node.urlTestTime,
-            ));
+    // 当前节点测过但失败了，写「超时」：逐个测速时它测不通，或者在主页点过整组测速、
+    // 内核的超时过了还没有结果。测不通时内核可能还留着上一次的延迟，不用它
+    final nodeTimedOut = node != null &&
+        latencyVerdicts.timedOut(
+          _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
+          urlTestTime: node.urlTestTime,
+          node: node.tag,
+        );
+    final nodeTested = nodeTimedOut || (node != null && node.urlTestTime != 0);
+    final nodeDelay = nodeTimedOut ? 0 : node?.urlTestDelay ?? 0;
     final Widget body;
     // 读屏名称：小字、节点名、延迟，连成一句
     final String spoken;
@@ -1660,7 +1710,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       spoken = [
         l10n.selectedProxy,
         spokenNodeName(node?.tag ?? pendingName!, l10n.a11ySeparator),
-        spokenLatency(l10n, delay: node?.urlTestDelay ?? 0, tested: nodeTested),
+        spokenLatency(l10n, delay: nodeDelay, tested: nodeTested),
       ].join(l10n.a11ySeparator);
       body = Row(
         key: const ValueKey('node-on'),
@@ -1670,7 +1720,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           ),
           const SizedBox(width: 8),
           LatencyText(
-            delay: node?.urlTestDelay ?? 0,
+            delay: nodeDelay,
             tested: nodeTested,
             size: 20,
           ),
@@ -1975,13 +2025,16 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: groupTag?.isNotEmpty != true
                 ? null
                 : () {
-                    context.read<GroupCubit>().testGroup(groupTag: groupTag);
-                    markLatencyTesting();
-                    latencyVerdicts.markTested(
-                      _homeLatencyKey(groupTag),
-                      // 嵌套分组的成员也会被测到：按配置里全部出站数估，宁可估多
-                      nodeCount: context.read<HomeProxiesCubit>().state.allOutbounds.length,
+                    final key = _homeLatencyKey(groupTag);
+                    // 嵌套分组的成员也会被测到：按配置里全部出站数估，宁可估多
+                    final nodeCount = context.read<HomeProxiesCubit>().state.allOutbounds.length;
+                    // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
+                    latencyVerdicts.clearTested(key);
+                    context.read<GroupCubit>().testGroup(
+                      groupTag: groupTag,
+                      onFallback: () => latencyVerdicts.markTested(key, nodeCount: nodeCount),
                     );
+                    markLatencyTesting();
                     // 看得见的反馈是图标摆一下、数字变淡；读屏收不到，播报一句
                     SemanticsService.sendAnnouncement(View.of(context), l10n.a11yLatencyTesting, Directionality.of(context));
                   },

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -46,16 +47,21 @@ class SubscriptionPageMobile extends StatefulWidget {
     required this.profileId,
     this.fromSubscriptionsPage = false,
     this.focusCertificate = false,
+    this.importLink,
     super.key,
   });
 
   /// 打开后滚到「跳过证书校验」那一节。
   final bool focusCertificate;
+
+  /// 添加时预先填进链接和名称（订阅面板的一键导入）。只是填好，保存仍由用户点。
+  final ImportLink? importLink;
   @override
   State<SubscriptionPageMobile> createState() => _SubscriptionPageMobileState();
 }
 
-class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
+class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
+    with CloseOwnRouteWhenShown<SubscriptionPageMobile> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _controllerName = TextEditingController();
   final TextEditingController _controllerSubscriptionLink =
@@ -113,6 +119,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
           (_profile!.userAgent ?? '').isNotEmpty ||
           (_profile!.testUrl ?? '').isNotEmpty ||
           _profile!.allowInsecure != null;
+    } else if (widget.importLink case final link?) {
+      _controllerSubscriptionLink.text = link.url;
+      _controllerName.text = link.name ?? '';
     }
 
     _controllerInterval.addListener(() {
@@ -216,10 +225,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
         PopScope(
           // 没有修改：直接返回（系统的预测性返回照常）。有修改：先问一句
           // 正在保存：不放行。保存期间把表单改回原样也不行，结果回来时这一页得还在
-          canPop: !_dirty(state) && !_saving && !state.isLoading,
+          // 已经保存、等着关页：也不放行。这时 pop 这一页会连带删掉路由表里刚打开、还没画出来的页
+          canPop: !_dirty(state) && !_saving && !state.isLoading && !closingOwnRoute,
           onPopInvokedWithResult: (didPop, result) {
-            // 扫码层开着时，返回是关扫码层（它自己管）
-            if (didPop || showScanner) return;
+            // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问「放弃修改？」
+            if (didPop || showScanner || closingOwnRoute) return;
             // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
             // 但要说一句：网慢时要等一会儿，按了返回没有任何反应会以为卡住了
             if (_saving || state.isLoading) {
@@ -348,8 +358,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
   final _invalid = ValueNotifier<int>(0);
 
   Future<void> _save(AddSubscriptionCubit cubit) async {
-    // 上一次保存还没回来：不接第二次（编辑保存没有遮罩，按钮可以连点）
-    if (_saving) return;
+    // 上一次保存还没回来：不接第二次（编辑保存没有遮罩，按钮可以连点）。
+    // 已经保存成功、等着关页：也不接（关页要等一帧，盖着另一页时等它关掉）
+    if (_saving || closingOwnRoute) return;
     if (_formKey.currentState?.validate() != true) {
       // 没填对：输入框抖一下（错误文字和红线由表单自己显示）
       _invalid.value++;
@@ -381,20 +392,24 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile> {
       }
       if (mounted) {
         if (saveResult.isSuccess) {
-          // 关掉的是这一页自己：保存期间上面要是盖了别的，连它一起关
-          closeOwnRoute(context);
-          if (first) {
-            // 第一个订阅加好了：下一步是连接。说一句，并让电源键鼓一下（等底部栏回来再鼓）
-            // 鼠标操作的平台：把下一步说出来
-            SnackBarUtil.show(
-              onPhone
-                  ? l10n.addedTapPower
-                  : isDesktopPlatform
-                  ? l10n.subscriptionAddedNext
-                  : l10n.subscriptionAdded,
-            );
-            Future<void>.delayed(const Duration(milliseconds: 450), powerNudge.fire);
-          }
+          // 关掉的是这一页自己：保存期间上面要是盖了面板，连它一起关；盖的是另一页就等它关掉再关
+          closeOwnRouteWhenShown(
+            onClosed: first
+                ? () {
+                    // 第一个订阅加好了：下一步是连接。说一句，并让电源键鼓一下（等底部栏回来再鼓）。
+                    // 这一页关掉以后再说：盖着另一页时，提示和电源键都看不见
+                    // 鼠标操作的平台：把下一步说出来
+                    SnackBarUtil.show(
+                      onPhone
+                          ? l10n.addedTapPower
+                          : isDesktopPlatform
+                          ? l10n.subscriptionAddedNext
+                          : l10n.subscriptionAdded,
+                    );
+                    Future<void>.delayed(const Duration(milliseconds: 450), powerNudge.fire);
+                  }
+                : null,
+          );
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看

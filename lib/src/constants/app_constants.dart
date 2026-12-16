@@ -1,3 +1,6 @@
 const appMethodChannel = 'com.cs.clash_sing_app_channel';
 const double desktopBreakpoint = 720.0;
 final ansiEscapeRegex = RegExp(r'\x1B\[[0-9;]*[A-Za-z]');
+
+/// 一键导入链接（`clash://install-config` 等）从原生侧交给 Dart 的通道，见 `ImportLinkService`。
+const importLinkChannel = 'com.cs.clash_sing_app/import_link';

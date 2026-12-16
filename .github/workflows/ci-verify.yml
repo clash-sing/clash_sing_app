@@ -1,0 +1,268 @@
+name: Verify Build (No Secrets)
+
+# 手动触发的构建链路验证入口（从原 release.yml 的 workflow_dispatch 拆出）：
+# - 全程不接触任何生产签名 Secrets、不写 Release，权限最小化为 contents: read
+# - Android 车道现场用 keytool 生成一次性自签 keystore，完整验证 release 编译、
+#   R8 混淆与 ABI 分包链路，同时不削弱 android/app/build.gradle.kts 的发布签名约束
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify-android:
+    name: Verify Android APK Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk \
+                       /usr/local/lib/android/sdk/emulator \
+                       /usr/local/lib/android/sdk/system-images \
+                       /opt/hostedtoolcache/CodeQL \
+                       /usr/share/dotnet \
+                       /opt/ghc /usr/local/.ghcup \
+                       /usr/local/share/boost
+          sudo systemctl stop docker.service 2>/dev/null || true
+          sudo rm -rf /var/lib/docker
+          df -h /
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      - name: Generate Ephemeral Keystore (Verify Only)
+        run: |
+          set -euo pipefail
+          umask 077
+          keytool -genkeypair -v \
+            -keystore android/app/release.keystore \
+            -alias ci-verify \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 1 \
+            -storepass ci-verify-only \
+            -keypass ci-verify-only \
+            -dname "CN=CI Verify, OU=Build, O=ClashSing, L=NA, ST=NA, C=US"
+          cat <<'EOF' > android/local.properties
+          keyAlias=ci-verify
+          keyPassword=ci-verify-only
+          storePassword=ci-verify-only
+          EOF
+
+      - name: Build Universal APK
+        run: flutter build apk --release --target-platform android-arm64,android-x64
+
+      - name: Build Split APKs
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64
+
+      - name: Clean Up Ephemeral Keystore
+        if: always()
+        run: rm -f android/app/release.keystore android/local.properties
+
+      - name: Upload Verify APK Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-android-apks-ephemeral
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 1
+
+  verify-android-32:
+    name: Verify Android 32-bit APK Build (armeabi-v7a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk \
+                       /usr/local/lib/android/sdk/emulator \
+                       /usr/local/lib/android/sdk/system-images \
+                       /opt/hostedtoolcache/CodeQL \
+                       /usr/share/dotnet \
+                       /opt/ghc /usr/local/.ghcup \
+                       /usr/local/share/boost
+          sudo systemctl stop docker.service 2>/dev/null || true
+          sudo rm -rf /var/lib/docker
+          df -h /
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Downgrade mmkv for 32-bit lane
+        run: "sed -i 's/^  mmkv: .*/  mmkv: ^1.3.17/' pubspec.yaml"
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      - name: Generate Ephemeral Keystore (Verify Only)
+        run: |
+          set -euo pipefail
+          umask 077
+          keytool -genkeypair -v \
+            -keystore android/app/release.keystore \
+            -alias ci-verify \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 1 \
+            -storepass ci-verify-only \
+            -keypass ci-verify-only \
+            -dname "CN=CI Verify, OU=Build, O=ClashSing, L=NA, ST=NA, C=US"
+          cat <<'EOF' > android/local.properties
+          keyAlias=ci-verify
+          keyPassword=ci-verify-only
+          storePassword=ci-verify-only
+          EOF
+
+      - name: Build 32-bit APK
+        run: flutter build apk --release --target-platform android-arm
+
+      - name: Clean Up Ephemeral Keystore
+        if: always()
+        run: rm -f android/app/release.keystore android/local.properties
+
+      - name: Upload Verify 32-bit APK Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-android-apk-v7a-ephemeral
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 1
+
+  verify-windows:
+    name: Verify Windows Installer Build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 兜底上游问题（subosito/flutter-action#408）：新版 windows-latest 镜像移除了 Git Bash
+      # 默认 PATH 中的 unzip，若缺失则用 runner 预装的 7-Zip 提供轻量垫片（零外部下载）。
+      - name: Ensure unzip shim on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip 已就绪: $(command -v unzip)"
+            exit 0
+          fi
+          shim_dir="$RUNNER_TEMP/shims"
+          mkdir -p "$shim_dir"
+          cat <<'EOF' > "$shim_dir/unzip"
+          #!/bin/bash
+          set -euo pipefail
+          dst="."
+          src=""
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -d)
+                dst="$2"
+                shift 2
+                ;;
+              -*)
+                shift
+                ;;
+              *)
+                src="$1"
+                shift
+                ;;
+            esac
+          done
+          if [ -z "$src" ]; then
+            echo "unzip shim: missing archive path" >&2
+            exit 2
+          fi
+          mkdir -p "$dst"
+          sevenzip=$(command -v 7z || true)
+          if [ -z "$sevenzip" ] && [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            sevenzip="/c/Program Files/7-Zip/7z.exe"
+          fi
+          if [ -n "$sevenzip" ]; then
+            "$sevenzip" x -y -bd "-o$(cygpath -w "$dst")" "$(cygpath -w "$src")" >/dev/null
+          else
+            tar -xf "$(cygpath -w "$src")" -C "$(cygpath -w "$dst")"
+          fi
+          EOF
+          chmod +x "$shim_dir/unzip"
+          cygpath -w "$shim_dir" >> "$GITHUB_PATH"
+          echo "已写入 unzip 垫片: $(cygpath -w "$shim_dir")"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      - name: Setup Inno Setup
+        run: |
+          $dst = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.0-x64.exe'
+          $expectedSha256 = '0362a383ed217d4c4239b5933866dd96d3eb2102737da92f80f6057a4b40df2f'
+          curl.exe --fail --show-error --silent --location --proto '=https' --tlsv1.2 `
+            -o $dst "https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 安装器下载失败 (exit code $LASTEXITCODE)" }
+          $actualSha256 = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            Remove-Item -Force $dst
+            throw "Inno Setup SHA256 校验失败: got $actualSha256, expected $expectedSha256"
+          }
+          Start-Process -FilePath $dst -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $iscc = 'C:\Program Files\Inno Setup 7\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "Inno Setup 安装失败：未找到 $iscc" }
+          Write-Host "ISCC 就绪: $iscc ($((Get-Item $iscc).VersionInfo.ProductVersion))"
+
+      - name: Build Windows Installer
+        run: .\scripts\build_windows.ps1
+
+      - name: Upload Verify Installer Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-windows-installer
+          path: build/installer/ClashSing-Setup-*.exe
+          retention-days: 1
