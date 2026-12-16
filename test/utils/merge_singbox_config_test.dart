@@ -413,7 +413,16 @@ void main() {
         });
       }
 
-      test('不指定协议栈的设备：落盘的配置里没有 stack', () async {
+      test('不指定协议栈的设备：订阅的 tun 自带 stack 时保留', () async {
+        debugResolveTunStack = () async => null;
+        final config = jsonDecode(withTun) as Map<String, dynamic>;
+        ((config['inbounds'] as List<dynamic>).first as Map<String, dynamic>)['stack'] = 'system';
+        await profileRepo.addProfile(entry: _entryOf('own'), configJson: jsonEncode(config));
+        final merged = await mergeAndRead();
+        expect(inboundOf(merged, 'tun')['stack'], 'system');
+      });
+
+      test('不指定协议栈的设备：订阅没有自带时，落盘的配置里没有 stack', () async {
         debugResolveTunStack = () async => null;
         await profileRepo.addProfile(entry: _entryOf('a16'), configJson: withTun);
         final merged = await mergeAndRead();

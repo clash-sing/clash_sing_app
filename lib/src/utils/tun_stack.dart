@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 /// Android 17 的系统版本号（API level）。
 const int _android17 = 37;
 
-/// 这台设备该用哪个隧道协议栈。null 表示不指定，由内核按默认选（mixed：系统 TCP + gvisor UDP）。
+/// 这台设备该用哪个隧道协议栈。null 表示不指定：订阅自带的保留，
+/// 没有自带时由内核按默认选（mixed：系统 TCP + gvisor UDP）。
 ///
 /// Android 17 起有「本地网络保护」：目标版本 37 及以上的应用，没有 `ACCESS_LOCAL_NETWORK`
 /// 权限时，自己的套接字不能和本机网卡所在网段通信（TCP 表现为握手超时，没有任何报错）。
@@ -19,7 +20,7 @@ const int _android17 = 37;
 /// 实测（目标版本 37）：Android 17 真机和 Android 17 模拟器上默认协议栈
 /// TCP 全部超时；改成 gvisor，或者授予 ACCESS_LOCAL_NETWORK，都恢复；Android 16 不受影响。
 ///
-/// 只在 Android 17 及以上换：旧系统没有这项限制，保持内核的默认选择（sing-box 默认用
+/// 只在 Android 17 及以上换：旧系统没有这项限制，保持订阅或内核的选择（sing-box 默认用
 /// 系统 TCP 协议栈；gvisor 在用户态处理 TCP，开销是否更大这次没有量）。
 /// Android 上取不到系统版本时按最保险的来（gvisor 各版本都能用）。
 String? tunStackFor({required bool isAndroid, required int? sdkInt}) {
