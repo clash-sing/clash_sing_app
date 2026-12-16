@@ -68,7 +68,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await open(tester);
-      // 内核没有逐个回答：节点可能还在排队，或者没有测到。下面的列表测的是默认代理组
+      // 没有逐个节点的结论：节点可能还在排队，或者没有测到。下面的列表测的是默认代理组
       latencyVerdicts.markTested('proxy', now: DateTime.now().subtract(const Duration(minutes: 1)));
       await tester.pumpAndSettle();
       expect(latencyVerdicts.timedOut('proxy', urlTestTime: 0), isTrue, reason: '前提：估算认为超时');

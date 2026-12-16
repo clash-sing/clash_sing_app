@@ -21,8 +21,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// 判断不了的情况：测速命令没有被内核执行（例如正在重载）时，也会在等待之后写「超时」。
 ///
-/// 逐个节点测速（`node_delay_test.dart`）时，内核对每个节点单独回答通不通：测不通的节点
-/// 由 [markNodeFailed] 马上记下，不用等上面的估算时间。
+/// 逐个节点测速（`node_delay_test.dart`）时，每个节点有自己的结论：内核回答不通、或者到点
+/// 没有回答的节点，由 [markNodeFailed] 马上记下，不用等上面的估算时间。
 class LatencyVerdicts {
   LatencyVerdicts({this.settleOrder = const Duration(milliseconds: 1500)});
 

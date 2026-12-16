@@ -2124,7 +2124,7 @@ void main() {
 
     testWidgets('退回整组测速、「超时」是按时间估的：照旧写「超时」，不写换节点', (tester) async {
       await openWith(tester, nested(OutboundType.selector));
-      // 内核没有逐个回答：节点可能还在排队，或者没有测到
+      // 没有逐个节点的结论：节点可能还在排队，或者没有测到
       latencyVerdicts.markTested('@home/auto', now: DateTime.now().subtract(const Duration(minutes: 1)));
       await tester.pumpAndSettle();
       expect(find.text('超时'), findsOneWidget, reason: '前提：估算写了「超时」');
