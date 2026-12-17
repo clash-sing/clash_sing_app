@@ -135,19 +135,24 @@ class GroupCubit extends Cubit<GroupState> {
 
   /// 自动选择组 [tag] 真正可能用上的节点：成员是手动选择组的，只取它选中的成员（内核比较时用的
   /// 就是选中的那个，没选中的测通了也用不上），找不到选中的成员时这个组不算。其余同 [leafNodes]。
+  ///
+  /// 直连不测：它不经过节点，多半最先测通，内核会马上选中它，流量就改走直连。要不要用直连，
+  /// 留给内核整批测完以后比较。
   List<String> _autoTestNodes(String tag, List<ClientGroup> groups) => leafNodes(tag, [
     for (final group in groups)
-      if (group.type == OutboundType.selector)
-        ClientGroup(
-          tag: group.tag,
-          type: group.type,
-          selectable: group.selectable,
-          selected: group.selected,
-          isExpand: group.isExpand,
-          items: group.items?.where((item) => item.tag == group.selected).toList(),
-        )
-      else
-        group,
+      ClientGroup(
+        tag: group.tag,
+        type: group.type,
+        selectable: group.selectable,
+        selected: group.selected,
+        isExpand: group.isExpand,
+        items: [
+          for (final item in group.items ?? const <ClientGroupItem>[])
+            if (item.type != OutboundType.direct &&
+                (group.type != OutboundType.selector || item.tag == group.selected))
+              item,
+        ],
+      ),
   ]);
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
@@ -300,7 +305,7 @@ class GroupCubit extends Cubit<GroupState> {
   }
 
   /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）；
-  /// 不是完整的 `https://` 地址时测不成，退回整组测速（见 [clashApiDelayProbe]）。
+  /// 不是完整的 `https://` 地址时测不成（见 [clashApiDelayProbe]）。
   NodeDelayProbe _clashApiProbe() {
     final profile = _subscriptionItemCubit.state.entryOf(_profileCubit.state.profileId)?.profile;
     return clashApiDelayProbe(

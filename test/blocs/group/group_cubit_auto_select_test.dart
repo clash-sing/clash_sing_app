@@ -106,7 +106,7 @@ List<ClientGroup> _nestedGroups(
   List<({String tag, String type, String selected, List<String> members})> inner, {
   Set<String> tested = const {},
 }) {
-  final types = {'auto': 'urltest', for (final g in inner) g.tag: g.type};
+  final types = {'auto': 'urltest', 'DIRECT': 'direct', for (final g in inner) g.tag: g.type};
   return [
     for (final g in [
       (tag: 'proxy', type: 'selector', selected: 'auto', members: ['auto']),
@@ -266,6 +266,18 @@ void main() {
     await t.push(const ProxyStarted(), _groups(selected: 'node-0'));
     await t.push(const ProxyStarted(), _groups());
     expect(t.asked, _nodes.take(10));
+  });
+
+  test('组里有直连：不测它。它多半最先测通，测了流量就会改走直连', () async {
+    final t = _Rig();
+    await t.push(
+      const ProxyStarted(),
+      _nestedGroups(
+        ['node-0', 'DIRECT', 's1', 'node-1'],
+        [(tag: 's1', type: 'selector', selected: 'DIRECT', members: ['DIRECT', 'node-2'])],
+      ),
+    );
+    expect(t.asked, ['node-0', 'node-1']);
   });
 
   test('测的时候节点列表不重排，测完再排：结果一个一个回来，列表不能在手指下面跳', () async {
