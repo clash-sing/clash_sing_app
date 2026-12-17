@@ -28,7 +28,7 @@ body:
     attributes:
       label: App 版本 / App version
       description: 打开 App「设置」看版本号。手机和 Windows 在「关于」一组里，电视在「版本」一组里。
-      placeholder: 例：2.3.0
+      placeholder: 例：2.3.1
     validations:
       required: true
 

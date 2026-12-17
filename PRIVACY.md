@@ -2,7 +2,7 @@
 
 [English](#privacy)
 
-适用版本：Clash Sing v2.3.0（安卓与 Windows）。
+适用版本：Clash Sing v2.3.1（安卓与 Windows）。
 
 ## 不用账号
 
@@ -77,7 +77,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 [中文](#隐私说明)
 
-Applies to: Clash Sing v2.3.0 (Android and Windows).
+Applies to: Clash Sing v2.3.1 (Android and Windows).
 
 ## No account
 
