@@ -282,6 +282,21 @@ void main() {
       expect(items.calls, isEmpty);
     });
 
+    testWidgets('按住「删除」删掉唯一的订阅：焦点交给「添加订阅」，连发不会打开扫码页', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1], currentProfileId: 1);
+      await press(tester, right);
+      await press(tester, down);
+      await press(tester, ok);
+      await press(tester, down);
+      await hold(tester, ok, 3);
+
+      expect(subs.deleted, [1]);
+      expect(focusIn(addEntry), isTrue);
+      // 这里的页面没有路由器：真去打开扫码页会报错
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('按住「取消」：确认框关掉以后，连发不会把它再打开', (tester) async {
       await bootstrapDb(tester);
       await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
@@ -299,16 +314,22 @@ void main() {
     });
   });
 
-  testWidgets('方向键按住连发照常走', (tester) async {
+  testWidgets('方向键按住连发照常走，确认键还按着时也一样', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 1);
+    // 先按下确认键不松开（更新当前订阅），再按住 ↓
+    await tester.sendKeyDownEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.sendKeyDownEvent(down);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.sendKeyRepeatEvent(down);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.sendKeyUpEvent(down);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyUpEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(onCard(3), isTrue);
+    expect(items.calls, [(1, false)]);
   });
 
   testWidgets('胶囊拿着焦点时卡片不画描边', (tester) async {

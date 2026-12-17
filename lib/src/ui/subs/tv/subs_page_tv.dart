@@ -41,10 +41,17 @@ class _SubsPageTvState extends State<SubsPageTv> {
   final Map<int, FocusNode> _updates = {};
   final Map<int, FocusNode> _deletes = {};
 
-  /// 「添加订阅」的焦点：往上回到最后一张卡片
+  /// 「添加订阅」的焦点：往上回到最后一张卡片。确认键和卡片、胶囊一样不连发：
+  /// 删掉最后一个订阅时焦点交给它，在确认框的「删除」上按住的连发会把扫码页打开；
+  /// 在它上面按住时，连发会落到扫码页上
   late final FocusNode _add = FocusNode(
     debugLabel: 'tv-subs-add',
     onKeyEvent: (_, event) {
+      if (_activateKeys.contains(event.logicalKey)) {
+        if (event is KeyRepeatEvent) return KeyEventResult.handled;
+        if (event is KeyDownEvent) _held = event.physicalKey;
+        return KeyEventResult.ignored;
+      }
       final ids = context.read<SubsCubit>().state.profileIds;
       if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.arrowUp || ids.isEmpty) {
         return KeyEventResult.ignored;
@@ -77,7 +84,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
     LogicalKeyboardKey.gameButtonA,
   };
 
-  /// 在这一页的卡片或胶囊上按下、还没松开的确认键
+  /// 在这一页的卡片、胶囊或「添加订阅」上按下、还没松开的确认键
   PhysicalKeyboardKey? _held;
 
   /// 在卡片或胶囊上按住确认键时，丢掉它的连发，直到松开：
