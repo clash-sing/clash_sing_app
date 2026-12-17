@@ -20,8 +20,44 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 从主屏的订阅行打开，按返回键回主屏。打开时焦点落在当前订阅上，按确认键弹出它的菜单；
 /// 还没有订阅时只有末尾的「添加订阅」一行，焦点落在它上面。
-class SubsPageTv extends StatelessWidget {
+class SubsPageTv extends StatefulWidget {
   const SubsPageTv({super.key});
+
+  @override
+  State<SubsPageTv> createState() => _SubsPageTvState();
+}
+
+class _SubsPageTvState extends State<SubsPageTv> {
+  /// 各订阅卡片的焦点，按订阅记：删掉一个订阅时要把焦点交给它旁边的那一项
+  final Map<int, FocusNode> _cards = {};
+
+  /// 「添加订阅」的焦点
+  final FocusNode _add = FocusNode(debugLabel: 'tv-subs-add');
+
+  FocusNode _cardNode(int id) => _cards.putIfAbsent(id, () => FocusNode(debugLabel: 'tv-sub-card-$id'));
+
+  /// 删掉 [id] 之前把焦点交给它后面的那个订阅，没有后面的交给前面的，一个都不剩时交给「添加订阅」。
+  /// 不这样做的话，拿着焦点的卡片被删掉以后焦点只剩在页面上，屏幕上看不到焦点，确认键也没有反应。
+  void _focusNeighbourOf(int id) {
+    final ids = context.read<SubsCubit>().state.profileIds;
+    final index = ids.indexOf(id);
+    if (index < 0) return;
+    final neighbour = index + 1 < ids.length
+        ? ids[index + 1]
+        : index > 0
+            ? ids[index - 1]
+            : null;
+    (neighbour == null ? _add : _cardNode(neighbour)).requestFocus();
+  }
+
+  @override
+  void dispose() {
+    for (final node in _cards.values) {
+      node.dispose();
+    }
+    _add.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +65,16 @@ class SubsPageTv extends StatelessWidget {
     final currentId = context.select<ProfileCubit, int>(
       (cubit) => cubit.state.profileId,
     );
+    // 已经删掉的订阅：等这一帧把它的卡片拆掉以后再释放它的焦点
+    final gone = _cards.keys.where((id) => !state.profileIds.contains(id)).toList();
+    if (gone.isNotEmpty) {
+      final nodes = [for (final id in gone) _cards.remove(id)!];
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final node in nodes) {
+          node.dispose();
+        }
+      });
+    }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
@@ -48,10 +94,12 @@ class SubsPageTv extends StatelessWidget {
                         profileId: id,
                         isCurrent: id == currentId,
                         radius: r,
+                        focusNode: _cardNode(id),
+                        beforeDelete: () => _focusNeighbourOf(id),
                       ),
               ]),
             ),
-          TvTileColumn(tiles: [(r) => _WebImportEntry(radius: r)]),
+          TvTileColumn(tiles: [(r) => _WebImportEntry(radius: r, focusNode: _add)]),
         ],
       ),
     );
@@ -61,15 +109,17 @@ class SubsPageTv extends StatelessWidget {
 /// 添加订阅（打开 Web 导入）：面板色的一行，前面一个深蓝的圆形「+」（和手机「添加订阅」的样子一样），
 /// 下面一行写怎么加：用手机扫码。
 class _WebImportEntry extends StatelessWidget {
-  const _WebImportEntry({required this.radius});
+  const _WebImportEntry({required this.radius, required this.focusNode});
 
   final BorderRadius radius;
+  final FocusNode focusNode;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     return TvCard(
       key: const ValueKey('tv-web-import-entry'),
+      focusNode: focusNode,
       radius: radius,
       minHeight: 64,
       padding: const EdgeInsets.fromLTRB(12, 10, 24, 10),
@@ -118,15 +168,27 @@ class _WebImportEntry extends StatelessWidget {
 /// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。菜单在占位态仍可
 /// 打开——数据损坏的订阅需要经「删除」恢复。
 class _SubCard extends StatelessWidget {
-  const _SubCard({super.key, required this.profileId, required this.isCurrent, required this.radius});
+  const _SubCard({
+    super.key,
+    required this.profileId,
+    required this.isCurrent,
+    required this.radius,
+    required this.focusNode,
+    required this.beforeDelete,
+  });
 
   final int profileId;
   final bool isCurrent;
   final BorderRadius radius;
+  final FocusNode focusNode;
+
+  /// 确认删除以后、真正删掉之前调用：把焦点交给旁边的那一项
+  final VoidCallback beforeDelete;
 
   @override
   Widget build(BuildContext context) {
     final card = TvCard(
+      focusNode: focusNode,
       selected: isCurrent,
       radius: radius,
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
@@ -318,6 +380,10 @@ class _SubCard extends StatelessWidget {
                         title: Text(l10n.cancel),
                         onActivate: () => Navigator.of(dialogContext).pop(false),
                       ),
+                ]),
+                // 和菜单一样，「删除」单独一块
+                const SizedBox(height: TvStyle.gap),
+                TvTileColumn(tiles: [
                   (r) => TvListItem(
                         radius: r,
                         title: Text(l10n.delete, style: TextStyle(color: AppTone.of(dialogContext).bad)),
@@ -330,7 +396,9 @@ class _SubCard extends StatelessWidget {
         );
       },
     );
-    if (ok == true && context.mounted) context.read<SubsCubit>().delete(profileId);
+    if (ok != true || !context.mounted) return;
+    beforeDelete();
+    context.read<SubsCubit>().delete(profileId);
   }
 }
 

@@ -224,6 +224,9 @@ void main() {
     await openDelete();
     expect(find.text(l10n.confirmDelete), findsOneWidget);
     expect(nodeOf(tester, item(l10n.cancel)).hasFocus, isTrue);
+    // 和菜单一样，「删除」单独一块，不和「取消」拼在一起
+    expect(radiusOf(tester, item(l10n.cancel)), const BorderRadius.all(big));
+    expect(radiusOf(tester, item(l10n.delete)), const BorderRadius.all(big));
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(subs.deleted, isEmpty);
@@ -238,6 +241,48 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(subs.deleted, [2]);
+  });
+
+  group('删掉拿着焦点的订阅：焦点交给下一个，没有下一个交给上一个，一个都不剩时交给「添加订阅」', () {
+    Future<void> deleteFocused(WidgetTester tester) async {
+      final l10n = S.of(tester.element(find.byType(SubsPage)));
+      Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      nodeOf(tester, item(l10n.deleteSubscription)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      nodeOf(tester, item(l10n.delete)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    bool cardFocused(WidgetTester tester, String key) => nodeOf(tester, find.byKey(ValueKey(key))).hasFocus;
+
+    testWidgets('中间的', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 2);
+      expect(cardFocused(tester, 'tv-sub-card-2'), isTrue);
+      await deleteFocused(tester);
+      expect(subs.deleted, [2]);
+      expect(cardFocused(tester, 'tv-sub-card-3'), isTrue);
+    });
+
+    testWidgets('最后一个', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+      await deleteFocused(tester);
+      expect(cardFocused(tester, 'tv-sub-card-1'), isTrue);
+    });
+
+    testWidgets('唯一的一个', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1], currentProfileId: 1);
+      await deleteFocused(tester);
+      expect(cardFocused(tester, 'tv-web-import-entry'), isTrue);
+    });
   });
 
   testWidgets('订阅很多、当前的那个在一屏以外：打开时焦点仍落在它上面', (tester) async {
@@ -267,12 +312,17 @@ void main() {
 class _FakeSubsCubit extends SubsCubit {
   _FakeSubsCubit(this.ids);
 
-  final List<int> ids;
+  List<int> ids;
   final deleted = <int>[];
 
   @override
   SubsState get state => SubsState(profileIds: ids);
 
+  /// 和真的一样：删掉以后列表里就没有它了
   @override
-  Future<void> delete(int profileId) async => deleted.add(profileId);
+  Future<void> delete(int profileId) async {
+    deleted.add(profileId);
+    ids = [...ids]..remove(profileId);
+    emit(SubsState(profileIds: ids));
+  }
 }
