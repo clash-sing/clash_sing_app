@@ -3,6 +3,11 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -65,58 +70,71 @@ class _LogPageTvState extends State<LogPageTv> {
       }
       _lastLogCount = logState.logs.length;
     });
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context).logs),
+      backgroundColor: const Color(0x00000000),
+      appBar: tvAppBar(
+        context,
+        title: l10n.logs,
         actions: [
           // 清空：无日志时禁用
-          IconButton(
+          TvChip(
             key: const ValueKey('tv-log-clear'),
-            iconSize: 28,
-            padding: const EdgeInsets.all(12),
-            icon: const Icon(Icons.clear_all),
-            onPressed: logState.logs.isEmpty
-                ? null
-                : () => context.read<LogCubit>().clearLogs(),
+            icon: const Icon(CsIcons.deleteSweep),
+            label: l10n.clearLogs,
+            onActivate: logState.logs.isEmpty ? null : () => context.read<LogCubit>().clearLogs(),
           ),
           // 播放/暂停监听：内核未运行时禁用
-          IconButton(
+          TvChip(
             key: const ValueKey('tv-log-toggle'),
-            iconSize: 28,
-            padding: const EdgeInsets.all(12),
-            icon: Icon(!logState.isListening ? Icons.play_arrow : Icons.pause),
-            onPressed: running
+            icon: Icon(!logState.isListening ? CsIcons.playArrow : CsIcons.pause),
+            label: !logState.isListening ? l10n.resumeLogs : l10n.pauseLogs,
+            onActivate: running
                 ? () => logState.isListening
                       ? context.read<LogCubit>().pauseListening()
                       : context.read<LogCubit>().beginListening()
                 : null,
           ),
-          IconButton(
+          // 打开时焦点落在筛选上：它一直能按，按下去也不改动什么（清空按下去日志就没了）
+          TvChip(
             key: const ValueKey('tv-log-filter'),
-            iconSize: 28,
-            padding: const EdgeInsets.all(12),
-            icon: const Icon(Icons.filter_list),
-            onPressed: () => _showFilterDialog(context),
+            autofocus: true,
+            icon: const Icon(CsIcons.filterList),
+            label: l10n.filterLogLevel,
+            onActivate: () => _showFilterDialog(context),
           ),
         ],
       ),
       body: IndexedStack(
         index: running ? 1 : 0,
         children: [
-          Center(child: Text(S.of(context).serviceNotRunning)),
-          ListView.builder(
-            controller: _controller,
-            padding: const EdgeInsets.all(16),
-            itemCount: logState.logs.length,
-            itemBuilder: (context, index) =>
-                _buildLogLine(context, logState.logs[index]),
+          Center(
+            child: Text(
+              l10n.serviceNotRunning,
+              style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
+            ),
           ),
+          if (logState.logs.isEmpty)
+            Center(
+              child: Text(
+                l10n.noLogsYet,
+                style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
+              ),
+            )
+          else
+            ListView.builder(
+              controller: _controller,
+              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
+              itemCount: logState.logs.length,
+              itemBuilder: (context, index) => _buildLogLine(context, logState.logs[index]),
+            ),
         ],
       ),
     );
   }
 
-  /// 单条日志渲染：级别前缀按 AppColors 着色 + 正文，字号 bodyLarge。
+  /// 单条日志渲染：级别前缀按 AppColors 着色 + 正文（配色同手机版），字号比手机大一档。
   /// 与 mobile 版差异：无 SelectionArea（TV 无文本选择场景）。
   Widget _buildLogLine(BuildContext context, SingBoxLog singBoxLog) {
     final appColors = Theme.of(context).extension<AppColors>()!;
@@ -140,14 +158,14 @@ class _LogPageTvState extends State<LogPageTv> {
           TextSpan(
             text: '${singBoxLog.log}\r',
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface,
+              color: AppTone.of(context).ink,
               fontStyle: levelColor == null ? FontStyle.italic : null,
             ),
           ),
         ],
       ),
-      // TV 远距可读：整体字号抬到 bodyLarge，span 未指定的字号继承此处
-      style: Theme.of(context).textTheme.bodyLarge,
+      // TV 远距可读：span 未指定的字号继承此处
+      style: const TextStyle(fontSize: TvStyle.label, height: 1.5),
     );
   }
 
@@ -159,7 +177,7 @@ class _LogPageTvState extends State<LogPageTv> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).logs),
+        title: Text(S.of(context).filterLogLevel),
         content: SizedBox(
           width: 360,
           // 级别共 9 项，小屏/大字号下可能超高，纵向滚动
@@ -180,14 +198,19 @@ class _LogPageTvState extends State<LogPageTv> {
                         prev.levelFilters[level] != curr.levelFilters[level],
                     builder: (context, state) {
                       final checked = state.levelFilters[level];
-                      return CheckboxListTile(
-                        // VM 语义：levelFilters[level]==true 才显示，缺 key 视为未勾选；
-                        // 兜底 false 同时满足非 tristate 的非 null 断言
-                        value: checked ?? false,
-                        title: Text(level.name),
-                        onChanged: (bool? newValue) {
-                          logCubit.onFilterChanged(level, newValue!);
-                        },
+                      // 复选框这一行自己拿焦点；外面画和别处一样的焦点框
+                      return TvFocusWatch(
+                        child: CheckboxListTile(
+                          // 打开时焦点落在第一个级别上
+                          autofocus: level == LogLevel.values.first,
+                          // VM 语义：levelFilters[level]==true 才显示，缺 key 视为未勾选；
+                          // 兜底 false 同时满足非 tristate 的非 null 断言
+                          value: checked ?? false,
+                          title: Text(level.name),
+                          onChanged: (bool? newValue) {
+                            logCubit.onFilterChanged(level, newValue!);
+                          },
+                        ),
                       );
                     },
                   ),
@@ -196,9 +219,10 @@ class _LogPageTvState extends State<LogPageTv> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(S.of(context).ok),
+          TvChip(
+            primary: true,
+            label: S.of(context).ok,
+            onActivate: () => Navigator.pop(dialogContext),
           ),
         ],
       ),

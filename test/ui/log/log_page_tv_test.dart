@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +86,25 @@ void main() {
     expect(find.textContaining('日志内容'), findsWidgets);
     // 与 mobile 版同款时机：首帧渲染完成后自动启动日志监听
     expect(vm.beginCalled, isTrue);
+  });
+
+  testWidgets('打开时焦点落在筛选按钮上（不落在清空上，免得一按确认键就清掉）', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+
+    FocusNode focusOf(String key) =>
+        Focus.of(tester.element(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface))));
+    expect(focusOf('tv-log-filter').hasFocus, isTrue);
+    expect(focusOf('tv-log-clear').hasFocus, isFalse);
+  });
+
+  testWidgets('筛选对话框打开时焦点在第一个级别上', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+
+    final tile = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<CheckboxListTile>();
+    expect((tile?.title as Text?)?.data, LogLevel.values.first.name);
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {

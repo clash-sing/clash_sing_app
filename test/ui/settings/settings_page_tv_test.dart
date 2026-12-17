@@ -3,9 +3,12 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -16,10 +19,12 @@ import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// SettingsPage 的 TV 分支测试：
-/// 1. TV 形态渲染精简设置项（主题/日志等），且不含分应用代理/全局设置入口；
-/// 2. 允许不安全连接开关：激活即写入 SettingsStorage 并同步 DioClient；
-/// 3. 日志级别弹窗选择：写入 SettingsStorage（无订阅不触发重载）；
-/// 4. Clash 模式与端口显示条目存在性/切换下发。
+/// 1. TV 形态的设置页只有主题、语言、高级设置入口和版本，不含分应用代理/全局设置入口；
+/// 2. 不常改的设置都在高级设置页（从入口推入，按返回键回到设置页、焦点回到入口）；
+/// 3. 允许不安全连接开关：激活即写入 SettingsStorage 并同步 DioClient；
+/// 4. 日志级别、节点排序弹窗选择：写入 SettingsStorage（无订阅不触发重载）；
+/// 5. Clash 模式与端口显示条目存在性/切换下发；
+/// 6. 选项弹窗打开时焦点落在现在用的那一项上。
 void main() {
   // 注入 MemoryStorage,隔离 MMKV(页面读写设置项;端口显示读 cs_settings)
   setUp(() {
@@ -81,12 +86,26 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
+  /// 打开高级设置页（按确认键，和遥控器一样）
+  Future<void> openAdvanced(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('tv-setting-advanced')));
+    await tester.pumpAndSettle();
+  }
+
+  FocusNode nodeOf(WidgetTester tester, Finder finder) =>
+      Focus.of(tester.element(find.descendant(of: finder, matching: find.byType(TvSurface)).first));
+
   testWidgets('渲染精简设置项且不含分应用代理/全局设置入口', (tester) async {
     await pumpSettings(tester);
 
     final context = tester.element(find.byType(SettingsPage));
     expect(find.byKey(const ValueKey('tv-setting-theme')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tv-setting-log')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-setting-locale')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-setting-advanced')), findsOneWidget);
+    // 不常改的设置不在第一层
+    for (final key in ['tv-setting-insecure', 'tv-setting-clash-mode', 'tv-setting-log', 'tv-setting-view-log']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: '$key 应在高级设置里');
+    }
     // 排除项负断言：分应用代理/全局设置不进 TV 设置页
     expect(find.text(S.of(context).splitTunneling), findsNothing);
     expect(find.text(S.of(context).globalSettings), findsNothing);
@@ -99,8 +118,62 @@ void main() {
     expect(find.text('1.14.1'), findsOneWidget);
   });
 
+  testWidgets('高级设置：不常改的设置都在这里，打开时焦点在第一项，按返回键回到入口', (tester) async {
+    await pumpSettings(tester);
+    await openAdvanced(tester);
+
+    for (final key in [
+      'tv-setting-insecure',
+      'tv-setting-clash-mode',
+      'tv-setting-ports',
+      'tv-setting-sort',
+      'tv-setting-log',
+      'tv-setting-view-log',
+    ]) {
+      await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 200);
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-insecure')), -200);
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-insecure'))).hasFocus, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tv-setting-insecure')), findsNothing);
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-advanced'))).hasFocus, isTrue);
+  });
+
+  testWidgets('选项弹窗打开时焦点落在现在用的那一项上', (tester) async {
+    await pumpSettings(tester);
+    final context = tester.element(find.byType(SettingsPage));
+
+    await tester.tap(find.byKey(const ValueKey('tv-setting-theme')));
+    await tester.pumpAndSettle();
+
+    // 主题默认跟随系统
+    final current = find.ancestor(
+      of: find.text(S.of(context).systemDefault).last,
+      matching: find.byType(TvListItem),
+    );
+    expect(nodeOf(tester, current).hasFocus, isTrue);
+  });
+
+  testWidgets('节点排序弹窗选择写入存储', (tester) async {
+    await pumpSettings(tester);
+    final context = tester.element(find.byType(SettingsPage));
+    await openAdvanced(tester);
+
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-sort')), 200);
+    await tester.tap(find.byKey(const ValueKey('tv-setting-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.of(context).sortByDelay));
+    await tester.pumpAndSettle();
+
+    expect(SettingsStorage().proxiesSortMode, ProxiesSortMode.delay);
+  });
+
   testWidgets('激活允许不安全连接开关:写入存储并同步网络层', (tester) async {
     await pumpSettings(tester);
+    await openAdvanced(tester);
     expect(SettingsStorage().allowInsecureConnections, isFalse);
 
     await tester.tap(find.byKey(const ValueKey('tv-setting-insecure')));
@@ -112,6 +185,7 @@ void main() {
 
   testWidgets('日志级别弹窗选择写入存储(无订阅不触发重载)', (tester) async {
     await pumpSettings(tester);
+    await openAdvanced(tester);
     expect(SettingsStorage().logLevel, isNull);
 
     // 高级组新增 Clash 模式/端口条目后日志条目落到首屏外,先滚动到位
@@ -135,11 +209,12 @@ void main() {
   testWidgets('渲染 Clash 模式与端口显示条目(内核未运行不可切换)', (tester) async {
     // 内核未运行时 VpnBloc.state.clashMode 为 null
     await pumpSettings(tester);
+    final context = tester.element(find.byType(SettingsPage));
+    await openAdvanced(tester);
 
     expect(find.byKey(const ValueKey('tv-setting-clash-mode')), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-setting-ports')), findsOneWidget);
 
-    final context = tester.element(find.byType(SettingsPage));
     // 未运行:Clash 模式副标题提示服务未运行
     expect(find.text(S.of(context).serviceNotRunning), findsOneWidget);
     // 端口显示存储配置值(MemoryStorage 未写入 → 默认 8890,同 mobile 数据源)
@@ -159,6 +234,7 @@ void main() {
     await pumpSettings(tester, vpnBloc: recordingBloc);
 
     final context = tester.element(find.byType(SettingsPage));
+    await openAdvanced(tester);
     // 运行中:副标题为当前模式名(rule → 「规则」)
     expect(find.text(S.of(context).rule), findsWidgets);
 

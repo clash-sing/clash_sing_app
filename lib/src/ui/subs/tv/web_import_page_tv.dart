@@ -16,6 +16,10 @@ import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -341,23 +345,24 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).webImport)),
+      backgroundColor: const Color(0x00000000),
+      appBar: tvAppBar(context, title: S.of(context).webImport),
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
           child: switch (_phase) {
             _ImportPhase.idle => const CircularProgressIndicator(),
             _ImportPhase.waiting => _buildWaiting(context),
             _ImportPhase.importing => _buildImporting(context),
             _ImportPhase.success => _buildResult(
               context,
-              Icons.check_circle,
+              CsIcons.check,
               S.of(context).webImportSuccess,
               note: _skipped > 0 ? S.of(context).skippedNodesRow(_skipped) : null,
             ),
             _ImportPhase.failed => _buildResult(
               context,
-              Icons.error_outline,
+              CsIcons.syncProblem,
               S.of(context).webImportFailed,
               note: _failureNote,
               onRetry: _retry,
@@ -376,36 +381,53 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   /// 等待态：提示文案 + 二维码 + 大号地址（可选中复制）+ 等待指示
   Widget _buildWaiting(BuildContext context) {
+    final tone = AppTone.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 二维码边长按可用高度取比例再夹逼，不能写死：TV 的逻辑分辨率差别很大
-        // （1080p 在 DPR 1.0 下高 1080、DPR 2.0 下只有 540），按比例才能在
-        // 大屏上够大、又不把小屏的 Column 撑到 RenderFlex 溢出
-        final qrSize = (constraints.maxHeight * 0.40).clamp(140.0, 420.0);
+        // 二维码边长按可用高度取比例再夹逼，不能写死：TV 的逻辑分辨率差别很大，
+        // 按比例才能在大屏上够大、又不把小屏的 Column 撑到 RenderFlex 溢出
+        final qrSize = (constraints.maxHeight * 0.48).clamp(140.0, 420.0);
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              S.of(context).webImportTip,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Text(
+                S.of(context).webImportTip,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: TvStyle.body, height: 1.4, color: tone.mut),
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             // 纯白方块在深色主题上是刻意的高对比：二维码必须白底黑模块，
             // 跟随主题配色会直接扫不出（详见 QrCodeView 的说明）
             QrCodeView(data: _url.toString(), size: qrSize),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             // 局域网地址（IP:端口）较短；SelectableText 作为扫码失败时的手动兜底
             SelectableText(
               _url.toString(),
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: TvStyle.pageTitle,
+                fontWeight: FontWeight.w700,
+                color: tone.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(S.of(context).webImportWaiting, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.5, color: tone.mut),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  S.of(context).webImportWaiting,
+                  style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
+                ),
+              ],
+            ),
           ],
         );
       },
@@ -414,18 +436,23 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   /// 导入中：收到手机的提交，订阅还在下载解析
   Widget _buildImporting(BuildContext context) {
+    final tone = AppTone.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CircularProgressIndicator(),
+        CircularProgressIndicator(color: tone.sel),
         const SizedBox(height: 24),
-        Text(S.of(context).webImportImporting, style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          S.of(context).webImportImporting,
+          style: TextStyle(fontSize: TvStyle.pageTitle, fontWeight: FontWeight.w700, color: tone.ink),
+        ),
       ],
     );
   }
 
-  /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）；
-  /// [onRetry] 不为空时下面给一个「重试」按钮，进入结果态时直接拿到遥控器焦点
+  /// 结果态：图标 + 文案。成功用正文色（绿色在这套配色里只表示延迟快），
+  /// 失败用报警红，超时用次要色；[onRetry] 不为空时下面给一个「重试」按钮，
+  /// 进入结果态时直接拿到遥控器焦点
   Widget _buildResult(
     BuildContext context,
     IconData icon,
@@ -433,34 +460,44 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     String? note,
     VoidCallback? onRetry,
   }) {
-    final color = _phase == _ImportPhase.success
-        ? Colors.green
-        : Theme.of(context).colorScheme.error;
+    final tone = AppTone.of(context);
+    final color = switch (_phase) {
+      _ImportPhase.success => tone.ink,
+      _ImportPhase.failed => tone.bad,
+      _ => tone.mut,
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 96, color: color),
-        const SizedBox(height: 24),
-        Text(label, style: Theme.of(context).textTheme.headlineMedium),
+        Icon(icon, size: 72, color: color),
+        const SizedBox(height: 20),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: TvStyle.pageTitle, fontWeight: FontWeight.w700, color: tone.ink),
+        ),
         // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）；失败页：失败的原因。
         // 都在下面补一句次要色的小字
         if (note != null) ...[
           const SizedBox(height: 12),
-          Text(
-            note,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Text(
+              note,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+            ),
           ),
         ],
         if (onRetry != null) ...[
           const SizedBox(height: 32),
-          FilledButton.icon(
+          TvChip(
             // 不用 autofocus，焦点由 _focusRetryAfterFrame 请求（原因见那里的注释）
             focusNode: _retryFocus,
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: Text(S.of(context).retry),
+            primary: true,
+            onActivate: onRetry,
+            icon: const Icon(CsIcons.refresh),
+            label: S.of(context).retry,
           ),
         ],
       ],

@@ -33,6 +33,7 @@ import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_root.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
@@ -253,7 +254,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
     // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
-    // TV 保持原来的主题和根部结构：新界面没有在 TV 上验证过
+    // TV 用同一套色调，根部换成 TV 自己的（不按手机的宽度放大，按电视的画布放大）
     final isTv = TvDetectService.instance.isTv;
     final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
@@ -277,7 +278,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
           });
-          if (isTv) return child!;
+          if (isTv) return TvRoot(child: child!);
           // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
           // AnimatedTheme 负责让所有颜色渐变过去。
           final connected = context.select<VpnBloc, bool>(

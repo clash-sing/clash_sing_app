@@ -14,14 +14,23 @@ import 'package:flutter/widgets.dart';
 ///   （DirectionalFocusIntent）从祖先 scope 起做一次方向遍历、改写落点——
 ///   需要在 early handler 里恢复首焦并返回 handled 截断本次派发。
 ///
-/// 焦点落在其他区域（导航 rail、对话框路由等）时不干预，仍由框架默认处理。
+/// 焦点落在其他区域（对话框路由等）时不干预，仍由框架默认处理。
+///
+/// 内容区可以分成几块轮流显示（例如 StatefulShellRoute 的各个分支，同一时间只有一块在前台，
+/// 其余的仍在树里但被关掉了动画）。[activeKey] 标出前台是哪一块：它一变，就把离开前的焦点
+/// 记在旧块名下，再把焦点交给新块——去过的块回到上次离开时的那一项，没去过的块落在
+/// [TvDefaultFocus] 标出的默认项上，没有标就落在第一个能聚焦的项上。
+/// 判断一个节点在不在前台，看它所在子树的动画开没开（[TickerMode]）。
 class TvFocusScope extends StatefulWidget {
   final Widget child;
 
-  /// 指定首焦节点；null 时取 scope 内第一个可聚焦后代
+  /// 指定首焦节点；null 时取 [TvDefaultFocus] 标出的默认项，再没有就取第一个可聚焦后代
   final FocusNode? initialFocus;
 
-  const TvFocusScope({super.key, required this.child, this.initialFocus});
+  /// 前台内容块的标识；变化时按块记住并恢复焦点。null 表示内容区只有一块
+  final Object? activeKey;
+
+  const TvFocusScope({super.key, required this.child, this.initialFocus, this.activeKey});
 
   @override
   State<TvFocusScope> createState() => _TvFocusScopeState();
@@ -48,6 +57,18 @@ class _TvFocusScopeState extends State<TvFocusScope> {
   }
 
   @override
+  void didUpdateWidget(TvFocusScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeKey == widget.activeKey) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary.ancestors.contains(_scopeNode)) {
+      _lastFocus[oldWidget.activeKey] = primary;
+    }
+    // 新块此刻还没切到前台（壳在本帧稍后才重建），等这一帧画完再找焦点
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusActive());
+  }
+
+  @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onGlobalArrowKey);
     FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyArrowKey);
@@ -55,13 +76,45 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     super.dispose();
   }
 
-  /// 首帧后将焦点交给 [TvFocusScope.initialFocus] 或首个可聚焦后代；
+  /// 各内容块离开前的焦点，按 [TvFocusScope.activeKey] 记
+  final Map<Object?, FocusNode> _lastFocus = {};
+
+  /// 节点是否在前台内容块里：被切到后台的块和被上层页面盖住的页面都关掉了动画
+  static bool _isActive(FocusNode node) {
+    final context = node.context;
+    return context != null && TickerMode.getValuesNotifier(context).value.enabled;
+  }
+
+  static bool _isTarget(FocusNode node) =>
+      node.canRequestFocus && !node.skipTraversal && _isActive(node);
+
+  /// 切换内容块后：回到这一块上次离开时的那一项；那一项已不在或不能聚焦时按首焦处理。
+  void _focusActive() {
+    if (!mounted) return;
+    final last = _lastFocus[widget.activeKey];
+    if (last != null && last.ancestors.contains(_scopeNode) && _isTarget(last)) {
+      last.requestFocus();
+      return;
+    }
+    _focusFirst();
+  }
+
+  /// 将焦点交给 [TvFocusScope.initialFocus]、前台的 [TvDefaultFocus] 默认项或前台首个可聚焦后代；
   /// 无可聚焦后代时不做任何事（不抛错）。
   void _focusFirst() {
     if (!mounted) return;
+    final descendants = _scopeNode.descendants;
+    final marked = descendants
+        .whereType<_DefaultFocusMarker>()
+        .where(_isActive)
+        .expand((marker) => marker.descendants)
+        .firstWhereOrNull(_isTarget);
     final target =
         widget.initialFocus ??
-        _scopeNode.descendants.firstWhereOrNull((n) => n.canRequestFocus);
+        marked ??
+        descendants.firstWhereOrNull(_isTarget) ??
+        // 兼容：前台判断找不到时（例如节点还没挂上动画开关）退回第一个能聚焦的
+        descendants.firstWhereOrNull((n) => n.canRequestFocus);
     target?.requestFocus();
   }
 
@@ -100,7 +153,7 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     if (!mounted) return KeyEventResult.ignored;
     final primary = FocusManager.instance.primaryFocus;
     // primary 为 null 时框架在本 handler 之前已丢弃事件，走不到这里；
-    // 祖先之外的区域（rail / 对话框）不干预
+    // 祖先之外的区域（对话框等）不干预
     if (primary == null || !_scopeNode.ancestors.contains(primary)) {
       return KeyEventResult.ignored;
     }
@@ -120,4 +173,33 @@ class _TvFocusScopeState extends State<TvFocusScope> {
       child: widget.child,
     );
   }
+}
+
+/// 标出页面的默认焦点：[TvFocusScope] 进入这一页（且没有记住上次的焦点）时，
+/// 焦点落在本组件下第一个能聚焦的项上。本身不能聚焦，也不进方向遍历。
+class TvDefaultFocus extends StatefulWidget {
+  final Widget child;
+
+  const TvDefaultFocus({super.key, required this.child});
+
+  @override
+  State<TvDefaultFocus> createState() => _TvDefaultFocusState();
+}
+
+class _TvDefaultFocusState extends State<TvDefaultFocus> {
+  final _DefaultFocusMarker _node = _DefaultFocusMarker();
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _node, canRequestFocus: false, skipTraversal: true, child: widget.child);
+}
+
+class _DefaultFocusMarker extends FocusNode {
+  _DefaultFocusMarker() : super(debugLabel: 'tv-default-focus');
 }

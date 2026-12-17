@@ -3,6 +3,7 @@ import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
+import 'package:clash_sing_app/src/ui/main/tv/main_page_tv.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,9 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
-/// MainPageTv 测试：覆盖 ResponsiveLayout 的 tvUI 分支接线、
-/// rail 四入口与 shell branch 的映射（appendRules 无入口）、
-/// 以及 deep link 落在未入口 branch 时 rail 选中的回退行为。
+/// MainPageTv 测试：覆盖 ResponsiveLayout 的 tvUI 分支接线、没有导航栏的结构，
+/// 以及子页按返回键回主屏（不直接退出 App）。
 void main() {
   /// 搭建与生产同构的 5-branch shell，强制 isTv=true 渲染 TV 形态
   Future<GoRouter> pumpMainPage(WidgetTester tester) async {
@@ -62,62 +62,47 @@ void main() {
     return router;
   }
 
-  testWidgets('TV 形态渲染 NavigationRail 且为四个入口', (tester) async {
+  testWidgets('TV 形态没有导航栏：主屏是入口，其余分支是从主屏打开的子页', (tester) async {
     await pumpMainPage(tester);
-
-    expect(find.byType(NavigationRail), findsOneWidget);
-    // rail 四入口：material_ui 的 rail 把 destination 转为内部 _RailDestination，
-    // 树中查不到 NavigationRailDestination，改从 widget 配置断言数量与文案
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 4, reason: 'appendRules 不入口');
-    expect(find.text('Homepage'), findsOneWidget);
-    expect(find.text('Outbounds'), findsOneWidget);
-    expect(find.text('Subscriptions'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Append rules'), findsNothing, reason: 'appendRules 在 TV 无入口');
+    expect(find.byType(MainPageTv), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
   });
 
-  testWidgets('rail 入口映射到正确 branch（rail 3 = settings = branch 4）', (tester) async {
+  testWidgets('子页按返回键回到主屏', (tester) async {
     final router = await pumpMainPage(tester);
+    for (final path in ['/proxies', '/subs', '/settings', '/append_rules']) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.toString(), path);
 
-    // 初始在 home branch（branch 0），rail 选中第一项
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      0,
-    );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.toString(), '/', reason: '$path 按返回键应回主屏，不退出 App');
+    }
+  });
 
-    // 点第 4 个入口（rail 3）：应跳 branch 4（/settings），而非 branch 3（/append_rules）
-    await tester.tap(find.text('Settings'));
+  testWidgets('子页里推入的页面（例如高级设置）先按返回键退回子页，再按一次才回主屏', (tester) async {
+    final router = await pumpMainPage(tester);
+    router.go('/settings');
     await tester.pumpAndSettle();
+    final settingsPage = tester.element(find.byType(Scaffold).last);
+    Navigator.of(settingsPage).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('pushed'))));
+    await tester.pumpAndSettle();
+    expect(find.text('pushed'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('pushed'), findsNothing);
     expect(router.routerDelegate.currentConfiguration.uri.toString(), '/settings');
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      3,
-    );
 
-    // 点第 3 个入口（rail 2）：应跳 branch 2（/subs）
-    await tester.tap(find.text('Subscriptions'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(router.routerDelegate.currentConfiguration.uri.toString(), '/subs');
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      2,
-    );
+    expect(router.routerDelegate.currentConfiguration.uri.toString(), '/');
   });
 
-  testWidgets('deep link 到未入口 branch（append_rules）时 rail 选中回退 0', (tester) async {
-    final router = await pumpMainPage(tester);
-
-    // branch 3 不在 rail 映射 [0,1,2,4] 内，rail 选中回退 0 而非越界
-    router.go('/append_rules');
-    await tester.pumpAndSettle();
-    expect(router.routerDelegate.currentConfiguration.uri.toString(), '/append_rules');
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      0,
-      reason: 'currentIndex=3 不在映射内，rail 选中应回退 0',
-    );
+  testWidgets('主屏按返回键不拦：交给系统（退出 App）', (tester) async {
+    await pumpMainPage(tester);
+    final scope = tester.widget<PopScope<Object?>>(find.byKey(const ValueKey('tv-shell-back')));
+    expect(scope.canPop, isTrue);
   });
 }
-
-// 页面级依赖由 BlocProvider 提供，不再需要 StateWrapperVM 替身。

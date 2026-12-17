@@ -5,18 +5,27 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/locale_extensions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 精简设置页：主题/语言/允许不安全连接/Clash 模式/端口显示/日志级别+
-/// 入口/版本信息。Clash 模式 TV 首页未做入口，仅此页可达。
-/// 分应用代理、全局设置、追加规则不进 TV 入口。
+/// TV 设置页：只放会去改的几样——主题、语言，加一个「高级设置」入口和版本信息。
+///
+/// 不常改的（允许不安全连接、Clash 模式、端口、节点排序、日志等级、看日志）收进高级设置页，
+/// 从入口推入，按返回键回到这里（焦点回到入口）。分应用代理、全局设置、追加规则不进 TV。
+///
+/// 能按的设置是面板色的一行；版本这类只能看的直接写在页面上，不带底色。
 class SettingsPageTv extends StatefulWidget {
   const SettingsPageTv({super.key});
 
@@ -63,48 +72,6 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
     }
   }
 
-  /// 通用 TV 选项对话框：TvListItem 列表，激活即关闭弹窗并回调所选值。
-  /// 选项弹窗逐项可聚焦，遥控器方向键移动、OK 键确认。
-  Future<void> _showOptionsDialog<T>(
-    BuildContext context, {
-    required String title,
-    required List<(String, T)> options,
-    required void Function(T value) onPick,
-  }) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        // 固定宽度保证 TV 远距可读；选项多时（日志级别 9 项）纵向滚动，
-        // 方向键移动焦点经框架的 ScrollAware 策略自动滚入可视区
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < options.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i == options.length - 1 ? 0 : 12,
-                    ),
-                    child: TvListItem(
-                      title: Text(options[i].$1),
-                      onActivate: () {
-                        Navigator.pop(dialogContext);
-                        onPick(options[i].$2);
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 主题选择：弹窗选完写入 themeProvider（notifier 内部写 MMKV）
   void _pickTheme(BuildContext context) {
     _showOptionsDialog<ThemeMode>(
@@ -113,6 +80,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
       options: [
         for (final e in ThemeMode.values) (_getThemeString(context, e), e),
       ],
+      current: context.read<SettingsCubit>().state.themeMode,
       onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
     );
   }
@@ -126,10 +94,74 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
         (S.of(context).systemDefault, null),
         for (final e in S.supportedLocales) (e.getLanguageLabel(context), e),
       ],
+      current: context.read<SettingsCubit>().state.locale,
       onPick: (locale) => context.read<SettingsCubit>().updateLocale(locale),
     );
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsCubit>().state;
+    return Scaffold(
+      backgroundColor: const Color(0x00000000),
+      appBar: tvAppBar(context, title: S.of(context).settings),
+      body: ListView(
+        // 左右留出焦点框伸出去的地方；底部多留一些，最后一项不贴着屏幕底边
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 8, 0, TvStyle.pageX - 8, TvStyle.pageBottom),
+        children: [
+          _group(context, null, [
+            TvSettingTile(
+              key: const ValueKey('tv-setting-theme'),
+              title: S.of(context).appTheme,
+              subtitle: _getThemeString(context, settings.themeMode),
+              trailing: _chevron,
+              onActivate: () => _pickTheme(context),
+            ),
+            TvSettingTile(
+              key: const ValueKey('tv-setting-locale'),
+              title: S.of(context).appLanguage,
+              subtitle: _getLocaleString(context, settings.locale),
+              trailing: _chevron,
+              onActivate: () => _pickLocale(context),
+            ),
+            TvSettingTile(
+              key: const ValueKey('tv-setting-advanced'),
+              title: S.of(context).advancedConfiguration,
+              trailing: _chevron,
+              onActivate: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _AdvancedSettingsPageTv()),
+              ),
+            ),
+          ]),
+          _group(context, S.of(context).version, [
+            // 纯展示条目：不可聚焦，方向遍历自动跳过
+            TvInfoRow(
+              key: const ValueKey('tv-setting-version-singbox'),
+              title: 'sing-box',
+              value: singBoxVersion,
+            ),
+            TvInfoRow(
+              key: const ValueKey('tv-setting-version-app'),
+              title: 'Clash Sing',
+              value: PubspecReader().version,
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// 高级设置：不常改的设置。从设置页推入（在设置这一页自己的导航栈里），按返回键回设置页。
+/// 打开时焦点落在第一项上。
+class _AdvancedSettingsPageTv extends StatefulWidget {
+  const _AdvancedSettingsPageTv();
+
+  @override
+  State<_AdvancedSettingsPageTv> createState() => _AdvancedSettingsPageTvState();
+}
+
+class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
   /// 日志级别选择：弹窗选项含「默认」（null，清除存储键）
   void _pickLogLevel(BuildContext context) {
     _showOptionsDialog<LogLevel?>(
@@ -139,6 +171,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
         (S.of(context).defaultValue, null),
         for (final e in LogLevel.values) (e.name, e),
       ],
+      current: SettingsStorage().logLevel,
       onPick: _applyLogLevel,
     );
   }
@@ -151,6 +184,22 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
       profileCubit.select(profileCubit.state.profileId);
     }
     setState(() {});
+  }
+
+  /// 节点排序：节点页按这里选的方式排列（排序存在 SettingsStorage，节点页每次重画时读取）
+  void _pickSort(BuildContext context) {
+    _showOptionsDialog<ProxiesSortMode>(
+      context,
+      title: S.of(context).sortBy,
+      options: [
+        for (final mode in ProxiesSortMode.values) (_sortLabel(context, mode), mode),
+      ],
+      current: SettingsStorage().proxiesSortMode,
+      onPick: (mode) {
+        SettingsStorage().proxiesSortMode = mode;
+        setState(() {});
+      },
+    );
   }
 
   /// Clash 模式显示名（照抄 mobile 版 clash_mode_switch 的 getLabel：
@@ -174,6 +223,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
       options: [
         for (final mode in clashMode.modes) (_clashModeLabel(context, mode), mode),
       ],
+      current: clashMode.currentMode,
       onPick: (mode) {
         // 与 mobile 版一致：当前模式不重复下发
         if (mode != clashMode.currentMode) {
@@ -194,52 +244,30 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsCubit>().state;
-    final themeMode = settings.themeMode;
-    final locale = settings.locale;
     // 内核运行中时才有值（clash API 连接后才回推模式列表）
     final clashMode = context.select<VpnBloc, ClientClashMode?>(
       (bloc) => bloc.state.clashMode,
     );
+    final insecure = SettingsStorage().allowInsecureConnections;
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).settings)),
+      backgroundColor: const Color(0x00000000),
+      appBar: tvAppBar(context, title: S.of(context).advancedConfiguration),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 8, 0, TvStyle.pageX - 8, TvStyle.pageBottom),
         children: [
-          _group(context, S.of(context).theme, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-theme'),
-              title: S.of(context).appTheme,
-              subtitle: _getThemeString(context, themeMode),
-              trailing: const Icon(Icons.chevron_right),
-              onActivate: () => _pickTheme(context),
-            ),
-          ]),
-          _group(context, S.of(context).language, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-locale'),
-              title: S.of(context).appLanguage,
-              subtitle: _getLocaleString(context, locale),
-              trailing: const Icon(Icons.chevron_right),
-              onActivate: () => _pickLocale(context),
-            ),
-          ]),
-          _group(context, S.of(context).advancedConfiguration, [
+          _group(context, null, [
             TvSettingTile(
               key: const ValueKey('tv-setting-insecure'),
+              autofocus: true,
               title: S.of(context).allowInsecureTitle,
-              subtitle: S.of(context).allowInsecureSubtitle,
+              // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
+              subtitle: insecure ? S.of(context).allowInsecureOnNote : S.of(context).allowInsecureSubtitle,
+              alarm: insecure,
               // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
-              trailing: IgnorePointer(
-                child: Switch(
-                  value: SettingsStorage().allowInsecureConnections,
-                  onChanged: (_) {},
-                ),
-              ),
+              trailing: CsSwitch(value: insecure),
               onActivate: _toggleInsecure,
             ),
-            // Clash 模式：TV 首页未做切换入口，该功能仅此处可达。
-            // 可用性与 mobile 版一致——仅内核运行时可切换（内核未运行时
+            // Clash 模式：可用性与 mobile 版一致——仅内核运行时可切换（内核未运行时
             // clashMode stream 无数据，副标题提示服务未运行且条目不可聚焦）
             TvSettingTile(
               key: const ValueKey('tv-setting-clash-mode'),
@@ -247,7 +275,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
               subtitle: clashMode == null
                   ? S.of(context).serviceNotRunning
                   : _clashModeLabel(context, clashMode.currentMode),
-              trailing: clashMode == null ? null : const Icon(Icons.chevron_right),
+              trailing: clashMode == null ? null : _chevron,
               onActivate: clashMode == null
                   ? null
                   : () => _pickClashMode(context, clashMode),
@@ -255,72 +283,118 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
             // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
             // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
             // inbound），TV 端无修改入口故仅展示
-            TvSettingTile(
+            TvInfoRow(
               key: const ValueKey('tv-setting-ports'),
               title: S.of(context).port,
-              subtitle: '${CsSettingsStorage().mixedPort}',
+              value: '${CsSettingsStorage().mixedPort}',
+            ),
+          ]),
+          _group(context, S.of(context).outbounds, [
+            TvSettingTile(
+              key: const ValueKey('tv-setting-sort'),
+              title: S.of(context).sortBy,
+              subtitle: _sortLabel(context, SettingsStorage().proxiesSortMode),
+              trailing: _chevron,
+              onActivate: () => _pickSort(context),
             ),
           ]),
           _group(context, S.of(context).logs, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-view-log'),
-              title: S.of(context).proxyLogs,
-              trailing: const Icon(Icons.chevron_right),
-              onActivate: () => context.push(AppRouter.log),
-            ),
             TvSettingTile(
               key: const ValueKey('tv-setting-log'),
               title: S.of(context).logLevel,
               subtitle:
                   SettingsStorage().logLevel?.name ?? S.of(context).defaultValue,
-              trailing: const Icon(Icons.chevron_right),
+              trailing: _chevron,
               onActivate: () => _pickLogLevel(context),
             ),
-          ]),
-          _group(context, S.of(context).version, [
-            // 纯展示条目：不传 onActivate 即不可聚焦，方向遍历自动跳过
             TvSettingTile(
-              key: const ValueKey('tv-setting-version-singbox'),
-              title: 'sing-box',
-              subtitle: singBoxVersion,
-            ),
-            TvSettingTile(
-              key: const ValueKey('tv-setting-version-app'),
-              title: 'Clash Sing',
-              subtitle: PubspecReader().version,
+              key: const ValueKey('tv-setting-view-log'),
+              title: S.of(context).proxyLogs,
+              trailing: _chevron,
+              onActivate: () => context.push(AppRouter.log),
             ),
           ]),
         ],
       ),
     );
   }
+}
 
-  /// 分组：标题 titleMedium + primary（同 mobile _buildGroup 视觉）；
-  /// 条目本身已是 TV 卡片，不再套 Card/Divider
-  Widget _group(BuildContext context, String header, List<Widget> children) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+const Widget _chevron = Icon(CsIcons.chevronRight, size: 26);
+
+/// 排序项文案（与手机版 _sortLabel 相同的 S key）
+String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
+  ProxiesSortMode.def => S.of(context).sortDefault,
+  ProxiesSortMode.name => S.of(context).sortByName,
+  ProxiesSortMode.delay => S.of(context).sortByDelay,
+};
+
+/// 通用 TV 选项对话框：TvListItem 列表，激活即关闭弹窗并回调所选值。
+/// 选项弹窗逐项可聚焦，遥控器方向键移动、OK 键确认；打开时焦点落在现在用的那一项上
+/// （都不是时落在第一项上），确认键直接按下去等于不改。
+Future<void> _showOptionsDialog<T>(
+  BuildContext context, {
+  required String title,
+  required List<(String, T)> options,
+  required void Function(T value) onPick,
+  T? current,
+}) {
+  final currentIndex = options.indexWhere((o) => o.$2 == current);
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      // 固定宽度保证 TV 远距可读；选项多时（日志级别 9 项）纵向滚动，
+      // 方向键移动焦点经框架的 ScrollAware 策略自动滚入可视区
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < options.length; i++)
+                TvListItem(
+                  title: Text(options[i].$1),
+                  // 现在用的那一项：深蓝底（和手机的选项一样）
+                  selected: i == currentIndex,
+                  autofocus: i == (currentIndex < 0 ? 0 : currentIndex),
+                  onActivate: () {
+                    Navigator.pop(dialogContext);
+                    onPick(options[i].$2);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 分组：组名是一行小号的次要色粗体（同手机设置页的组名），下面是这一组的设置项。
+/// [header] 为空时不写组名（页面标题已经说明了这一组是什么）。
+Widget _group(BuildContext context, String? header, List<Widget> children) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (header != null)
           Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 8),
+            padding: const EdgeInsets.fromLTRB(24, 8, 0, 0),
             child: Text(
               header,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
+              style: TextStyle(
+                fontSize: TvStyle.label,
+                fontWeight: FontWeight.w700,
+                color: AppTone.of(context).mut,
               ),
             ),
           ),
-          for (final child in children)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: child,
-            ),
-        ],
-      ),
-    );
-  }
+        for (final child in children)
+          child,
+      ],
+    ),
+  );
 }

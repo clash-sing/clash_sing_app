@@ -1,21 +1,31 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/tv_mode_helper.dart';
 
-/// HomePage 的 TV 分支测试：
-/// 1. 未启动状态显示「点击连接」大开关；
-/// 2. 运行中状态显示「已连接」且开关仍在（可停止）。
+/// HomePage 的 TV 分支测试：主屏是电源键加右边几行入口（节点、订阅、设置）。
+/// 1. 未启动状态显示电源键和「按确认键连接」，焦点默认在电源键上；
+/// 2. 正在启停时电源键仍能拿着焦点（只是不响应），焦点不会丢；
+/// 3. 右边各行按确认键打开对应的子页；没有订阅时第一行是「添加订阅」；
+/// 4. 连接后节点行写当前用的节点和它所在的组。
 ///
 /// subscriptionItemVMProvider 刻意不 override——测试环境无 MMKV，provider
 /// 会 AsyncError，这正是要验证的容忍路径（订阅摘要渲染占位而非抛错）。
@@ -30,10 +40,14 @@ void main() {
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
-  Future<void> pumpHome(
+  late _StatefulFakeVpnBloc vpn;
+
+  Future<GoRouter> pumpHome(
     WidgetTester tester, {
     required ProxyState proxyState,
     int profileId = 1,
+    GroupState groups = const GroupState(),
+    bool withSubscriptionData = false,
     Future<bool> Function(BuildContext)? permissionChecker,
     Future<bool> Function(BuildContext)? localNetworkChecker,
     FlutterSingBox? singBox,
@@ -50,12 +64,20 @@ void main() {
       singBox: singBox ?? _NoopSingBox(),
     );
     bloc.add(const VpnInitRequested());
+    vpn = bloc;
     addTearDown(bloc.close);
 
     final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: profileId);
     addTearDown(profileCubit.close);
-    final subscriptionItemCubit = SubscriptionItemCubit();
+    final subscriptionItemCubit = withSubscriptionData ? _LoadedItems(profileId) : SubscriptionItemCubit();
     addTearDown(subscriptionItemCubit.close);
+    final groupCubit = _FixedGroupCubit(
+      groups,
+      vpnBloc: bloc,
+      profileCubit: profileCubit,
+      subscriptionItemCubit: subscriptionItemCubit,
+    );
+    addTearDown(groupCubit.close);
 
     final originalChecker = notificationPermissionChecker;
     if (permissionChecker != null) {
@@ -70,6 +92,16 @@ void main() {
       () => localNetworkPermissionChecker = originalLocalNetworkChecker,
     );
 
+    // 主屏放在和 App 里一样的焦点管理下；子页只写自己的路径，用来断言打开了哪一页
+    Widget page(String path) => Scaffold(body: Text('page:$path'));
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (c, s) => const TvFocusScope(child: HomePage())),
+        for (final path in ['/proxies', '/subs', '/settings', '/tv-web-import'])
+          GoRoute(path: path, builder: (c, s) => page(path)),
+      ],
+    );
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -79,25 +111,180 @@ void main() {
             BlocProvider<SubscriptionItemCubit>.value(
               value: subscriptionItemCubit,
             ),
+            BlocProvider<GroupCubit>.value(value: groupCubit),
           ],
-          child: MaterialApp(
-            home: const HomePage(),
+          child: MaterialApp.router(
+            routerConfig: router,
             localizationsDelegates: S.localizationsDelegates,
             supportedLocales: S.supportedLocales,
           ),
         ),
     );
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    // 正在启停时外圈一直在转，等不到静止：推几帧让首焦落下即可
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return router;
   }
 
-  testWidgets('未启动状态显示「点击连接」大开关', (tester) async {
+  /// 某个元素自己的焦点节点：电源键的 key 挂在可聚焦区域里面；各行的 key 挂在整行上，
+  /// 取行里面那块底的焦点
+  FocusNode nodeOf(WidgetTester tester, Key key) {
+    final inner = find.descendant(of: find.byKey(key), matching: find.byType(TvSurface));
+    return Focus.of(tester.element(inner.evaluate().isEmpty ? find.byKey(key) : inner.first));
+  }
+
+  bool hasFocus(WidgetTester tester, Key key) => nodeOf(tester, key).hasFocus;
+
+  Future<void> pressOk(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  String location(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();
+
+  testWidgets('未启动状态：电源键加「按确认键连接」，焦点默认在电源键上', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
-    // 测试环境默认英文 locale，文案断言与 en arb 一致
-    expect(find.text('Tap to Connect'), findsOneWidget);
+    // 测试环境默认英文 locale，文案断言与 en arb 一致；电视上没有「点击」
+    expect(find.text('Press OK to connect'), findsOneWidget);
+    expect(find.text('Tap to Connect'), findsNothing);
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
     // 订阅摘要容忍 provider AsyncError：渲染占位而非抛错（容忍路径真实执行）
     expect(find.text('--'), findsOneWidget);
+  });
+
+  testWidgets('正在连接：电源键仍拿着焦点，焦点不丢', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarting());
+
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+  });
+
+  testWidgets('未连接时节点行写「连接后才能看到节点」', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped());
+
+    expect(find.byKey(const ValueKey('tv-home-node')), findsOneWidget);
+    expect(find.text('Connect to see proxies'), findsOneWidget);
+  });
+
+  testWidgets('连接后节点行写当前用的节点和它所在的组', (tester) async {
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStarted(),
+      groups: GroupState(
+        defaultGroup: 'proxy',
+        groups: [
+          ClientGroup(
+            tag: 'proxy',
+            type: 'selector',
+            selectable: true,
+            selected: 'node-a',
+            isExpand: true,
+            items: [ClientGroupItem(tag: 'node-a', type: 'vmess', urlTestTime: 1, urlTestDelay: 88)],
+          ),
+        ],
+      ),
+    );
+
+    final row = find.byKey(const ValueKey('tv-home-node'));
+    expect(find.descendant(of: row, matching: find.text('node-a')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('proxy')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining('88', findRichText: true)), findsOneWidget);
+  });
+
+  testWidgets('从电源键按右键：落在右边第一行（节点；没有订阅时是添加订阅），按左键回电源键', (tester) async {
+    for (final (profileId, first) in [(1, 'tv-home-node'), (0, 'tv-home-add-sub')]) {
+      // 订阅读数在的时候订阅行更高，右边一列的中心落在订阅行上：按几何找最近的会落错行
+      await pumpHome(tester, proxyState: const ProxyStopped(), profileId: profileId, withSubscriptionData: true);
+      if (profileId == 0) {
+        // 没有订阅时电源键不能聚焦：从设置行往上、往左都回不到它，这里只看右边第一行
+        expect(hasFocus(tester, ValueKey(first)), isTrue);
+        continue;
+      }
+      expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(hasFocus(tester, ValueKey(first)), isTrue, reason: '右键应落在 $first');
+      // 从第二行按左键也回电源键
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    }
+  });
+
+  testWidgets('右边各行按确认键打开对应的子页', (tester) async {
+    for (final (key, path) in [
+      ('tv-home-node', '/proxies'),
+      ('tv-home-sub', '/subs'),
+      ('tv-home-settings', '/settings'),
+    ]) {
+      final router = await pumpHome(tester, proxyState: const ProxyStopped());
+      nodeOf(tester, ValueKey(key)).requestFocus();
+      await tester.pump();
+      await pressOk(tester);
+      expect(location(router), path, reason: '$key 应打开 $path');
+      expect(find.text('page:$path'), findsOneWidget);
+    }
+  });
+
+  testWidgets('没有订阅：第一行是「添加订阅」并拿着焦点，按确认键打开 Web 导入；电源键不能聚焦', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+
+    expect(find.byKey(const ValueKey('tv-home-sub')), findsNothing);
+    expect(hasFocus(tester, const ValueKey('tv-home-add-sub')), isTrue);
+    expect(nodeOf(tester, const ValueKey('tv-power-button')).canRequestFocus, isFalse);
+
+    await pressOk(tester);
+    // Web 导入是压在主屏上面的页面（按返回键回主屏），看页面而不是看地址
+    expect(find.text('page:/tv-web-import'), findsOneWidget);
+  });
+
+  testWidgets('连接的那一下：主屏底下铺着和手机同一种底色，从电源键的中心铺开', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarting());
+
+    final wash = tester.widget<WashBackground>(find.byType(WashBackground));
+    expect(wash.phase, ConnectionPhase.connecting);
+    // 连接中停住的那一小圈要比电源键大，才不会整个藏在电源键下面
+    final power = tester.getRect(find.byKey(const ValueKey('tv-power-button')));
+    expect(wash.halo, greaterThan(power.width / 2 + 10));
+    // origin 是电源键中心离右边、下边的距离
+    final box = tester.getRect(find.byType(WashBackground));
+    expect(wash.origin.dx, moreOrLessEquals(box.right - power.center.dx, epsilon: 0.5));
+    expect(wash.origin.dy, moreOrLessEquals(box.bottom - power.center.dy, epsilon: 0.5));
+  });
+
+  testWidgets('连接、连上、断开的整个过程：焦点一直在电源键上，底色跟着走', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped());
+    const power = ValueKey('tv-power-button');
+    expect(hasFocus(tester, power), isTrue);
+
+    for (final (state, phase) in [
+      (const ProxyStarting(), ConnectionPhase.connecting),
+      (const ProxyStarted(), ConnectionPhase.connected),
+      (const ProxyStopping(), ConnectionPhase.disconnecting),
+      (const ProxyStopped(), ConnectionPhase.idle),
+    ]) {
+      vpn.push(VpnState(proxyState: state));
+      // 铺开最长 620 毫秒；多推几帧走完
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.widget<WashBackground>(find.byType(WashBackground)).phase, phase);
+      expect(hasFocus(tester, power), isTrue, reason: '$state 时焦点应还在电源键上');
+    }
+  });
+
+  testWidgets('已连接：电源键不带模糊的光晕（弱的电视盒子上逐帧重画模糊很费）', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+
+    expect(tester.widget<WashBackground>(find.byType(WashBackground)).phase, ConnectionPhase.connected);
+    final disc = tester.widget<DecoratedBox>(find.byKey(const ValueKey('tv-power-button')));
+    expect((disc.decoration as BoxDecoration).boxShadow ?? const [], isEmpty);
   });
 
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
@@ -199,14 +386,63 @@ class _RecordingSingBox extends _NoopSingBox {
   Future<void> stopVpn() async => calls.add('stopVpn');
 }
 
+/// 订阅读数已经加载好的 SubscriptionItemCubit 替身（剩余流量和到期两格都有数）
+class _LoadedItems extends SubscriptionItemCubit {
+  _LoadedItems(int profileId)
+    : _fixed = SubscriptionItemsState(
+        items: {
+          profileId: SubscriptionItemEntry(
+            profile: ProfileEntry(
+              id: profileId,
+              userOrder: profileId,
+              name: '示例订阅',
+              url: 'https://example.com/sub',
+              lastUpdated: DateTime(2030),
+              outboundsCount: 12,
+              uploadBytes: 1 << 30,
+              downloadBytes: 9 << 30,
+              totalBytes: 100 << 30,
+              expireAt: DateTime(2031).millisecondsSinceEpoch ~/ 1000,
+            ),
+            syncStatus: SyncStatus.success,
+          ),
+        },
+      );
+
+  final SubscriptionItemsState _fixed;
+
+  @override
+  SubscriptionItemsState get state => _fixed;
+
+  @override
+  Future<void> ensureLoaded(int profileId) async {}
+}
+
+/// 固定分组状态的 GroupCubit 替身：节点行读到的永远是 [_fixed]。
+class _FixedGroupCubit extends GroupCubit {
+  _FixedGroupCubit(this._fixed, {super.vpnBloc, super.profileCubit, super.subscriptionItemCubit});
+
+  final GroupState _fixed;
+
+  @override
+  GroupState get state => _fixed;
+}
+
 /// 固定状态、真实处理命令事件的 VpnBloc 替身：UI 读到的永远是 [_state]，
 /// 命令仍走真实处理链（因此 startVpn 调用可以被 _RecordingSingBox 记录）。
 class _StatefulFakeVpnBloc extends VpnBloc {
   _StatefulFakeVpnBloc(this._state, {FlutterSingBox? singBox})
     : super(singBox: singBox ?? _NoopSingBox());
 
-  final VpnState _state;
+  VpnState _state;
 
   @override
   VpnState get state => _state;
+
+  /// 换一个状态推给界面（模拟内核状态变化）
+  void push(VpnState next) {
+    _state = next;
+    // ignore: invalid_use_of_visible_for_testing_member
+    emit(next);
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:flutter/services.dart';
@@ -5,42 +6,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  // 固定种子色：让「聚焦描边 = primary」断言有确定参照
-  const seedColor = Color(0xFF6750A4);
-  final expectedPrimary = ColorScheme.fromSeed(seedColor: seedColor).primary;
+  // 测试主题里没有色调表时，AppTone.of 取浅色、未连接的那一组
+  final tone = AppTone.resolve(Brightness.light, connected: false);
 
   // Boilerplate：material_ui 的 MaterialApp + Scaffold，保证 Theme 可用
   // （TvCard 取的是 material_ui 的 Theme.of，须由同一库的 MaterialApp 提供主题）
   Future<void> pumpCard(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: seedColor),
-        ),
         home: Scaffold(body: Center(child: child)),
       ),
     );
   }
 
-  // 从 TvCard 子树的 DecoratedBox 上取 Border（实现用 AnimatedContainer 的
-  // BoxDecoration 承载描边；未聚焦时也存在 outlineVariant 细描边）
-  Border? focusBorderOf(WidgetTester tester) {
-    final decoratedBoxes = tester.widgetList<DecoratedBox>(
-      find.descendant(
-        of: find.byType(TvCard),
-        matching: find.byType(DecoratedBox),
-      ),
-    );
-    for (final box in decoratedBoxes) {
-      final decoration = box.decoration;
-      if (decoration is BoxDecoration && decoration.border is Border) {
-        return decoration.border! as Border;
-      }
-    }
-    return null;
-  }
+  /// 焦点框：块外面一圈正文色的描边
+  /// 先画底色那一块，再在外面画焦点框
+  PaintPattern focusRing() => paints
+    ..rrect(style: PaintingStyle.fill)
+    ..rrect(style: PaintingStyle.stroke, color: tone.ink, strokeWidth: TvStyle.focusRingWidth);
 
-  testWidgets('TvCard 可获得焦点且聚焦后出现描边', (tester) async {
+  testWidgets('TvCard 可获得焦点，聚焦后块外面出现正文色的焦点框', (tester) async {
     // 提供 onActivate：卡片可聚焦性与 onActivate 联动（enabled 跟随回调非空），
     // 实际使用中可聚焦卡片必有激活回调
     await pumpCard(
@@ -48,10 +33,8 @@ void main() {
       TvCard(onActivate: () {}, child: const Text('卡片内容')),
     );
 
-    // 初始无焦点：仅普通细描边，颜色不是 primary
-    final initial = focusBorderOf(tester);
-    expect(initial, isNotNull);
-    expect(initial!.top.color, isNot(expectedPrimary));
+    // 初始无焦点：没有焦点框
+    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing()));
 
     // tap 使其获得焦点（TvCard 内部点击即 requestFocus）
     await tester.tap(find.byType(TvCard));
@@ -61,12 +44,49 @@ void main() {
       isTrue,
       reason: 'tap 后 TvCard 应持有焦点',
     );
+    expect(tester.renderObject(find.byType(TvCard)), focusRing());
+  });
 
-    // 聚焦后出现 primary 描边，宽度为 TvStyle.focusBorderWidth
-    final focused = focusBorderOf(tester);
-    expect(focused, isNotNull);
-    expect(focused!.top.color, expectedPrimary);
-    expect(focused.top.width, TvStyle.focusBorderWidth);
+  testWidgets('选中的块是深蓝底；它拿到焦点时深蓝底和焦点框同时在', (tester) async {
+    await pumpCard(
+      tester,
+      TvCard(selected: true, onActivate: () {}, child: const Text('卡片内容')),
+    );
+    final fill = paints..rrect(style: PaintingStyle.fill, color: tone.sel);
+    expect(tester.renderObject(find.byType(TvCard)), fill);
+    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing()));
+
+    await tester.tap(find.byType(TvCard));
+    await tester.pumpAndSettle();
+    expect(tester.renderObject(find.byType(TvCard)), fill);
+    expect(tester.renderObject(find.byType(TvCard)), focusRing());
+  });
+
+  testWidgets('焦点框画在块的外面：比底色那一块大出一圈', (tester) async {
+    await pumpCard(
+      tester,
+      SizedBox(width: 300, child: TvCard(onActivate: () {}, child: const Text('卡片内容'))),
+    );
+    await tester.tap(find.byType(TvCard));
+    await tester.pumpAndSettle();
+    RRect? fillRect, ringRect;
+    expect(
+      tester.renderObject(find.byType(TvCard)),
+      paints
+        ..something((method, args) {
+          if (method == #drawRRect) {
+            final paint = args[1] as Paint;
+            if (paint.style == PaintingStyle.fill) fillRect ??= args[0] as RRect;
+            if (paint.style == PaintingStyle.stroke) ringRect = args[0] as RRect;
+          }
+          return ringRect != null;
+        }),
+    );
+    expect(fillRect, isNotNull);
+    // 描边的中线离块边缘 = 隔开的距离 + 半个线宽
+    const out = TvStyle.focusRingGap + TvStyle.focusRingWidth / 2;
+    expect(ringRect!.left, closeTo(fillRect!.left - out, 0.01));
+    expect(ringRect!.width, closeTo(fillRect!.width + 2 * out, 0.01));
   });
 
   testWidgets('OK 键（Enter/Select）触发 onActivate', (tester) async {

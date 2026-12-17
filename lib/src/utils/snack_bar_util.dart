@@ -31,18 +31,21 @@ class SnackBarUtil {
     return withAction && time < defaultDuration ? defaultDuration : time;
   }
 
-  /// [persist] 只对 TV 的提示条起作用：带按钮的提示条默认不自己消失（框架的默认），
-  /// 传 false 时到 [duration] 就收起。
-  static void show(String message, {BuildContext? context, Duration? duration, SnackBarAction? action, bool? persist}) {
-    _show(context, message, error: false, duration: duration, action: action, persist: persist);
+  /// 电视上留多久：隔着几米、要先把视线移过去，比手机多留不少。3 秒起，每个字再加 120 毫秒，
+  /// 出错的多留 2 秒；最少 5 秒，最多 12 秒。
+  static Duration tvReadTime(String message, {bool error = false}) =>
+      Duration(milliseconds: (3000 + message.runes.length * 120 + (error ? 2000 : 0)).clamp(5000, 12000));
+
+  static void show(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
+    _show(context, message, error: false, duration: duration, action: action);
   }
 
-  static void showError(String message, {BuildContext? context, Duration? duration, SnackBarAction? action, bool? persist}) {
-    _show(context, message, error: true, duration: duration, action: action, persist: persist);
+  static void showError(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
+    _show(context, message, error: true, duration: duration, action: action);
   }
 
   static void showSuccess(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
-    // 成功提示和普通提示一个样子。绿色只留给延迟，不用来表示「成功」（TV 保持原来的绿色）
+    // 成功提示和普通提示一个样子。绿色只留给延迟，不用来表示「成功」
     _show(context, message, error: false, success: true, duration: duration, action: action);
   }
 
@@ -53,39 +56,14 @@ class SnackBarUtil {
     bool success = false,
     Duration? duration,
     SnackBarAction? action,
-    bool? persist,
   }) {
     final messenger = context != null && context.mounted
         ? ScaffoldMessenger.of(context)
         : scaffoldMessengerKey.currentState;
     if (messenger == null) return;
     shownCount++;
-    // TV 保持原来的提示条（系统的 SnackBar、固定时长、排队）：新的样子没有在 TV 上验证过
-    if (TvDetectService.instance.isTv) {
-      final scheme = Theme.of(messenger.context).colorScheme;
-      final queued = messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            message,
-            style: error
-                ? TextStyle(color: scheme.onErrorContainer)
-                : success
-                ? const TextStyle(color: Colors.white)
-                : null,
-          ),
-          backgroundColor: error
-              ? scheme.errorContainer
-              : success
-              ? Colors.green.shade700
-              : null,
-          duration: duration ?? defaultDuration,
-          action: action,
-          persist: persist,
-        ),
-      );
-      if (action != null) _trackAction(queued);
-      return;
-    }
+    // 电视和手机同一种胶囊，字大一号、留得更久（见 [tvReadTime]）
+    final tv = TvDetectService.instance.isTv;
     // 不排队：上一条还在的话直接撤掉
     messenger.removeCurrentSnackBar();
     final capsule = _CapsuleWidth();
@@ -112,7 +90,10 @@ class SnackBarUtil {
         shape: floating ? _CapsuleShape(capsule) : const RoundedRectangleBorder(),
         // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
         // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
-        margin: floating &&
+        // 电视没有悬浮栏，离底边留出电视的安全区（边缘可能被裁掉）
+        margin: floating && tv
+            ? const EdgeInsets.fromLTRB(48, 0, 48, 40)
+            : floating &&
                 MediaQuery.sizeOf(messenger.context).width >= desktopBreakpoint
             ? const EdgeInsets.fromLTRB(14, 0, 14, 16)
             : null,
@@ -120,12 +101,13 @@ class SnackBarUtil {
         // 由按钮或点一下收起（框架只对交给它的 action 做这件事，这里的按钮是自己画的）
         duration: action != null && MediaQuery.accessibleNavigationOf(messenger.context)
             ? const Duration(days: 1)
-            : duration ?? readTime(message, error: error, withAction: action != null),
+            : duration ?? (tv ? tvReadTime(message, error: error) : readTime(message, error: error, withAction: action != null)),
         content: _Toast(
           capsule: capsule,
           message: message,
           error: error,
           action: action,
+          tv: tv,
           onDismiss: messenger.hideCurrentSnackBar,
         ),
       ),
@@ -228,7 +210,11 @@ class _Toast extends StatefulWidget {
     required this.error,
     required this.action,
     required this.onDismiss,
+    this.tv = false,
   });
+
+  /// 电视上：字和胶囊都大一号。
+  final bool tv;
 
   /// 胶囊排版后把宽度写在这里：外层的形状按它算（见 [_CapsuleShape]）。
   final _CapsuleWidth capsule;
@@ -266,13 +252,15 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final action = widget.action;
-    final text = TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: tone.page);
+    final tv = widget.tv;
+    final text = TextStyle(fontSize: tv ? 16 : 13, height: 1.35, fontWeight: FontWeight.w600, color: tone.page);
     // 最多 8 行：带操作步骤的长句（去哪里打开通知权限）在窄屏、大字号下 4 行排不完
     final message = Text(widget.message, maxLines: 8, overflow: TextOverflow.ellipsis, style: text);
     // 不带按钮时，叹号放进第一行行高那么高的一格里居中（不矮于叹号本身）
     final lineHeight = MediaQuery.textScalerOf(context).scale(text.fontSize!) * text.height!;
+    final markSize = tv ? 22.0 : 18.0;
     Widget firstLine(Widget mark) =>
-        action != null ? mark : SizedBox(height: lineHeight < 18 ? 18 : lineHeight, child: Center(child: mark));
+        action != null ? mark : SizedBox(height: lineHeight < markSize ? markSize : lineHeight, child: Center(child: mark));
     // 居中，并把胶囊的宽度报给外层的形状（位移、淡入不改变宽度）
     return _CenterAndReport(
       into: widget.capsule,
@@ -288,17 +276,19 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onDismiss,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: tv ? 640 : 420),
             child: DecoratedBox(
               key: const ValueKey('toast'),
               decoration: ShapeDecoration(
                 color: tone.ink,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(22))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(tv ? 26 : 22))),
               ),
               child: Padding(
                 // 带按钮时外面上下不留白：按钮自己高 48（可点的范围），单行时胶囊就是 48 高；
                 // 文字的上下留白在里面给（见下）
-                padding: EdgeInsets.fromLTRB(widget.error ? 12 : 18, action == null ? 11 : 0, action == null ? 18 : 4, action == null ? 11 : 0),
+                padding: tv
+                    ? EdgeInsets.fromLTRB(widget.error ? 16 : 24, action == null ? 14 : 0, action == null ? 24 : 6, action == null ? 14 : 0)
+                    : EdgeInsets.fromLTRB(widget.error ? 12 : 18, action == null ? 11 : 0, action == null ? 18 : 4, action == null ? 11 : 0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   // 出错的：叹号对着第一行文字。居中排的话，多行时叹号会落到整块的中间。
@@ -316,20 +306,20 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                       firstLine(
                         Container(
                           key: const ValueKey('toast-error-mark'),
-                          width: 18,
-                          height: 18,
+                          width: markSize,
+                          height: markSize,
                           alignment: Alignment.center,
                           decoration: ShapeDecoration(shape: const CircleBorder(), color: tone.page),
                           // 装饰：读屏只读后面那句话
                           child: ExcludeSemantics(
                             child: Text(
                               '!',
-                              style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w800, color: tone.ink),
+                              style: TextStyle(fontSize: tv ? 15 : 12, height: 1, fontWeight: FontWeight.w800, color: tone.ink),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: tv ? 10 : 8),
                     ],
                     if (action == null)
                       Flexible(child: message)
@@ -355,7 +345,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                                 minimumSize: const Size(48, 48),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                                textStyle: TextStyle(fontSize: tv ? 16 : 13, fontWeight: FontWeight.w800),
                               ),
                               child: Text(action.label),
                             ),

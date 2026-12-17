@@ -1337,22 +1337,25 @@ void main() {
     });
   });
 
-  // TV 仍是系统原来的提示条：排法、关闭按钮、点击的接法都交给主题，不由这里指定
-  group('TV 的提示条不指定排法、关闭按钮和点击的接法', () {
+  // TV 和手机同一种胶囊：不排队、悬浮、离底边留出电视的安全区
+  group('TV 的提示条和手机同一种胶囊', () {
     setUp(() => setTvMode(true));
     tearDown(resetTvMode);
 
-    testWidgets('三项都留给主题', (tester) async {
+    testWidgets('悬浮的胶囊，离底边留出安全区；新的一条顶掉旧的', (tester) async {
       await tester.pumpWidget(
         MaterialApp(theme: lightTheme, scaffoldMessengerKey: scaffoldMessengerKey, home: const Scaffold(body: SizedBox())),
       );
-      SnackBarUtil.show('提示');
+      SnackBarUtil.show('提示一');
       await tester.pump();
+      SnackBarUtil.show('提示二');
+      await tester.pumpAndSettle();
       final bar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(bar.behavior, isNull);
-      expect(bar.showCloseIcon, isNull);
-      expect(bar.hitTestBehavior, isNull);
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+      expect(bar.behavior, SnackBarBehavior.floating);
+      expect(bar.margin, const EdgeInsets.fromLTRB(48, 0, 48, 40));
+      expect(find.text('提示一'), findsNothing);
+      expect(find.text('提示二'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 13));
     });
   });
 }

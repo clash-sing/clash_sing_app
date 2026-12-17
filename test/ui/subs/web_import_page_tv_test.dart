@@ -580,9 +580,10 @@ void main() {
     });
   });
 
-  group('焦点此前停在返回键上：进入结果态后按确认键仍是重试，不退出导入页', () {
-    // 导入页经路由打开，AppBar 带返回键。等待期间用户按方向键可能把焦点移到返回键上；
-    // 「重试」的 autofocus 在焦点作用域里已有焦点时不生效，按确认键会触发返回键
+  group('焦点此前停在别处：进入结果态后按确认键仍是重试，不触发原来那一项', () {
+    // 「重试」的 autofocus 在焦点作用域里已有焦点时不生效。页头没有返回键，
+    // 这里在导入页旁边放一颗会退出页面的按钮，先把焦点放到它上面
+    const elsewhere = ValueKey('elsewhere');
     Future<NavigatorState> openPage(
       WidgetTester tester, {
       Future<WebImportResult> Function(Uri link, String? name)? importProfile,
@@ -590,31 +591,39 @@ void main() {
       final navigator = GlobalKey<NavigatorState>();
       await pumpPage(tester, navigatorKey: navigator);
       unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => WebImportPageTv(service: service, importProfile: importProfile),
+        builder: (context) => Material(
+          child: Column(
+            children: [
+              TextButton(
+                key: elsewhere,
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('别处'),
+              ),
+              Expanded(child: WebImportPageTv(service: service, importProfile: importProfile)),
+            ],
+          ),
+        ),
       )));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(BackButton), findsOneWidget);
       return navigator.currentState!;
     }
 
-    /// 把焦点放到 AppBar 的返回键上
-    Future<void> focusBackButton(WidgetTester tester) async {
-      final node = Focus.of(
-        tester.element(find.descendant(of: find.byType(BackButton), matching: find.byType(Icon))),
-      );
+    /// 把焦点放到「别处」那颗按钮上
+    Future<void> focusElsewhere(WidgetTester tester) async {
+      final node = Focus.of(tester.element(find.descendant(of: find.byKey(elsewhere), matching: find.text('别处'))));
       node.requestFocus();
       await tester.pump();
-      expect(FocusManager.instance.primaryFocus, node, reason: '焦点没有落到返回键上');
+      expect(FocusManager.instance.primaryFocus, node, reason: '焦点没有落到「别处」上');
     }
 
-    /// 结果态出现后按确认键：导入页必须还在（确认键触发的是重试，不是返回键）
+    /// 结果态出现后按确认键：导入页必须还在（确认键触发的是重试，不是「别处」）
     Future<void> pressSelectExpectRetry(WidgetTester tester) async {
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(WebImportPageTv), findsOneWidget, reason: '确认键触发了返回键，导入页被弹出');
+      expect(find.byType(WebImportPageTv), findsOneWidget, reason: '确认键触发了「别处」，导入页被弹出');
     }
 
     testWidgets('超时态：按确认键重试，回到等待态', (tester) async {
@@ -622,7 +631,7 @@ void main() {
       await openPage(tester);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
-      await focusBackButton(tester);
+      await focusElsewhere(tester);
 
       await tester.pump(const Duration(minutes: 5));
       expect(find.text(l10n.webImportTimeout), findsOneWidget);
@@ -643,7 +652,7 @@ void main() {
       );
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
-      await focusBackButton(tester);
+      await focusElsewhere(tester);
 
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
@@ -695,7 +704,7 @@ void main() {
       await openPage(tester);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       await driveUntil(tester, () => entered.isCompleted, what: '进入网卡查询');
-      await focusBackButton(tester);
+      await focusElsewhere(tester);
 
       await tester.runAsync(() async => gate.complete(<LanInterface>[]));
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');

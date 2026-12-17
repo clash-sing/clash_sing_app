@@ -1,98 +1,62 @@
-import 'dart:io' as io;
-
-import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_colors.dart';
+import 'app_theme.dart';
+import 'app_tone.dart';
 
-/// TV 用的主题：原来那一套，原样保留。
+/// TV 用的主题：和手机同一套（同一组色调、字体、形状），只换掉 TV 上不一样的几处。
 ///
-/// 手机（和共用手机页面的桌面）换了新界面的主题（`app_theme.dart`）。TV 的形态和交互不一样，
-/// 新界面没有在 TV 上验证过，所以 TV 不跟着换。
-const _seedColor = Color(0xFF051A48);
-
-// NotoColorEmoji 由 EmojiFontLoader 在启动时注册，
-// Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
-// Android/iOS/macOS 系统自带 emoji 回退，无需处理。
-final List<String> _emojiFallback = io.Platform.isWindows
-    ? const [EmojiFontLoader.fontFamily, 'Segoe UI Emoji']
-    : const <String>[];
-
-// 状态色分浅色、深色两套：同一个色值放在两种底色上，总有一边对比度不够。
-// 延迟三档用绿 / 琥珀 / 橙红（由好到差），不再用蓝色表示「一般」。
-const _lightCustomColors = AppColors(
-  latencyLow: Color(0xFF2E7D32),
-  latencyMedium: Color(0xFFB26A00),
-  latencyHigh: Color(0xFFD84315),
-  latencyError: Color(0xFFC62828),
-  latencyUnknown: Color(0xFF757575),
-  logInfo: Colors.green,
-  logDebug: Colors.blue,
-  logWarn: Colors.orange,
-  logError: Colors.red,
-  downloadSpeed: Colors.blue,
-  uploadSpeed: Colors.red,
-  connected: Color(0xFF2E7D32),
-);
-const _darkCustomColors = AppColors(
-  latencyLow: Color(0xFF81C784),
-  latencyMedium: Color(0xFFFFCA28),
-  latencyHigh: Color(0xFFFF8A65),
-  latencyError: Color(0xFFEF9A9A),
-  latencyUnknown: Color(0xFF9E9E9E),
-  logInfo: Colors.green,
-  logDebug: Colors.blue,
-  logWarn: Colors.orange,
-  logError: Colors.red,
-  downloadSpeed: Colors.blue,
-  uploadSpeed: Colors.red,
-  connected: Color(0xFF81C784),
+/// - 焦点：Material 控件自己的焦点只是一层很淡的底色，隔着三米看不出来。TV 上能拿焦点的东西
+///   都自己画焦点框（`TvSurface`），这里把框架的那一层去掉，不叠两种表示。
+/// - 左侧导航：深蓝的胶囊标当前页，和手机底部栏的选中项一样。
+/// - 字号：对话框、列表行按 TV 的字阶放大。
+///
+/// [connected] 决定用未连接还是已连接的那一组色调（根部按连接状态切换，见 `TvRoot`）。
+ThemeData tvTheme(Brightness brightness, {required bool connected}) => _cache.putIfAbsent(
+  (brightness, connected),
+  () => _build(appTheme(brightness, connected: connected)),
 );
 
-final _lightColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness: Brightness.light);
+final Map<(Brightness, bool), ThemeData> _cache = {};
 
-final _darkColorScheme = ColorScheme.fromSeed(seedColor: _seedColor, brightness: Brightness.dark);
+ThemeData _build(ThemeData base) {
+  final tone = base.extension<AppTone>()!;
+  final text = base.textTheme;
+  return base.copyWith(
+    focusColor: const Color(0x00000000),
+    // 遥控器没有悬停，也没有点按的水波
+    hoverColor: const Color(0x00000000),
+    splashFactory: NoSplash.splashFactory,
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: const Color(0x00000000),
+      elevation: 0,
+      // 当前页的深蓝胶囊和焦点框由各入口的图标自己画（见 MainPageTv），框架的指示块不用
+      useIndicator: false,
+      selectedIconTheme: IconThemeData(color: tone.onSel, size: 26),
+      unselectedIconTheme: IconThemeData(color: tone.mut, size: 26),
+      selectedLabelTextStyle: text.labelLarge?.copyWith(fontSize: TvStyle.label, fontWeight: FontWeight.w700, color: tone.ink),
+      unselectedLabelTextStyle: text.labelLarge?.copyWith(fontSize: TvStyle.label, fontWeight: FontWeight.w500, color: tone.mut),
+      labelType: NavigationRailLabelType.all,
+    ),
+    dialogTheme: base.dialogTheme.copyWith(
+      titleTextStyle: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: tone.ink),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 32),
+    ),
+    listTileTheme: base.listTileTheme.copyWith(
+      titleTextStyle: base.listTileTheme.titleTextStyle?.copyWith(fontSize: TvStyle.body, fontWeight: FontWeight.w600),
+      minTileHeight: TvStyle.hitExtent,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: const StadiumBorder(),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      side: BorderSide(color: tone.mut, width: 2),
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? tone.sel : null),
+      checkColor: WidgetStateProperty.all(tone.onSel),
+    ),
+  );
+}
 
-final _lightTextTheme = ThemeData(
-  brightness: Brightness.light,
-).textTheme.apply(fontFamilyFallback: _emojiFallback);
-
-final _darkTextTheme = ThemeData(
-  brightness: Brightness.dark,
-).textTheme.apply(fontFamilyFallback: _emojiFallback);
-
-final ThemeData tvLightTheme = ThemeData(
-  colorScheme: _lightColorScheme,
-  textTheme: _lightTextTheme,
-  primaryTextTheme: _lightTextTheme,
-  appBarTheme: AppBarTheme(
-    backgroundColor: _lightColorScheme.surfaceContainer,
-    foregroundColor: _lightColorScheme.onSurface,
-  ),
-  // 卡片用色阶分层（Material 3 的 tonal elevation），不用阴影
-  cardTheme: CardThemeData(
-    elevation: 0,
-    color: _lightColorScheme.surfaceContainer,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-  ),
-  useMaterial3: true,
-  extensions: const <ThemeExtension<dynamic>>[_lightCustomColors],
-);
-
-final ThemeData tvDarkTheme = ThemeData(
-  colorScheme: _darkColorScheme,
-  textTheme: _darkTextTheme,
-  primaryTextTheme: _darkTextTheme,
-  appBarTheme: AppBarTheme(
-    backgroundColor: _darkColorScheme.surfaceContainer,
-    foregroundColor: _darkColorScheme.onSurface,
-  ),
-  // 卡片用色阶分层（Material 3 的 tonal elevation），不用阴影
-  cardTheme: CardThemeData(
-    elevation: 0,
-    color: _darkColorScheme.surfaceContainer,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-  ),
-  useMaterial3: true,
-  extensions: const <ThemeExtension<dynamic>>[_darkCustomColors],
-);
+/// TV 的浅色、深色主题（未连接那一组；连上以后由根部换成已连接的那一组）。
+final ThemeData tvLightTheme = tvTheme(Brightness.light, connected: false);
+final ThemeData tvDarkTheme = tvTheme(Brightness.dark, connected: false);

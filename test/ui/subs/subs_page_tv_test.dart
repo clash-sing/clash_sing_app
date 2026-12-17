@@ -8,10 +8,14 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
@@ -20,7 +24,9 @@ import '../../helpers/tv_mode_helper.dart';
 /// SubsPage 的 TV 分支测试：
 /// 1. 空订阅列表末尾固定渲染 Web 导入入口（`tv-web-import-entry`）；
 /// 2. 有订阅时渲染订阅卡片（`tv-sub-card-N`），
-///    且当前订阅叠加选中标记（`tv-sub-card-current-N`）。
+///    且当前订阅叠加选中标记（`tv-sub-card-current-N`）；
+/// 3. 打开时焦点落在当前订阅上；菜单打开时焦点落在最常用的那一项上：
+///    当前订阅是「更新」（它已经是当前的，不再列「设为当前」），别的订阅是「设为当前」。
 ///
 /// 订阅卡片数据经 SubscriptionItemCubit 懒加载：假 ids 不在库中时落错误
 /// 条目，卡片渲染占位（容忍路径，与旧 MMKV 时代的 AsyncError 等价）。
@@ -92,7 +98,8 @@ void main() {
             BlocProvider<SubsCubit>.value(value: subsCubit),
           ],
           child: MaterialApp(
-            home: const SubsPage(),
+            // 和 App 里一样放在焦点管理下，才看得出默认焦点落在哪里
+            home: const TvFocusScope(child: SubsPage()),
             localizationsDelegates: S.localizationsDelegates,
             supportedLocales: S.supportedLocales,
           ),
@@ -114,6 +121,41 @@ void main() {
 
     expect(find.byKey(const ValueKey('tv-sub-card-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-sub-card-current-1')), findsOneWidget);
+  });
+
+  FocusNode nodeOf(WidgetTester tester, Finder finder) =>
+      Focus.of(tester.element(find.descendant(of: finder, matching: find.byType(TvSurface)).first));
+
+  testWidgets('打开时焦点落在当前订阅上', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-2'))).hasFocus, isTrue);
+  });
+
+  testWidgets('当前订阅的菜单：焦点在「更新」上，没有「设为当前」', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final context = tester.element(find.byType(SubsPage));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(find.text(S.of(context).setAsCurrent), findsNothing);
+    expect(nodeOf(tester, find.ancestor(of: find.text(S.of(context).syncSubscription), matching: find.byType(TvListItem))).hasFocus, isTrue);
+  });
+
+  testWidgets('别的订阅的菜单：焦点在「设为当前」上', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final context = tester.element(find.byType(SubsPage));
+
+    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(nodeOf(tester, find.ancestor(of: find.text(S.of(context).setAsCurrent), matching: find.byType(TvListItem))).hasFocus, isTrue);
   });
 }
 
