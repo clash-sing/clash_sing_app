@@ -153,6 +153,46 @@ void main() {
     expect(tester.getSize(sheet).height, lessThanOrEqualTo(320 * 0.75 + 0.5));
   });
 
+  testWidgets('矮的屏、面板有拖动把手、底部有安全区：整块面板（连把手和安全区）不超过屏高的 0.75，最后一个节点也看得到', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 320);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    final nodes = [
+      for (var i = 0; i < 8; i++)
+        SkippedOutbound(tag: 'node-$i', type: 'shadowsocks', reason: 'unknown method: chacha20-poly1305'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        // 和 App 的主题一样，底部面板上面有一条拖动把手
+        theme: ThemeData(bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true)),
+        locale: const Locale('zh'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(onPressed: () => showSkippedNodes(context, nodes), child: const Text('open')),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final sheet = find.byType(BottomSheet);
+    expect(tester.getSize(sheet).height, lessThanOrEqualTo(320 * 0.75 + 0.5));
+    final last = find.descendant(of: sheet, matching: find.text('node-7'));
+    await tester.scrollUntilVisible(
+      last,
+      40,
+      scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('显示出来名字是空的节点（只有不画的旗）：面板里不留一行空白的标题，只写类型和原因', (tester) async {
     // 两个区域指示符拼成一面显示时不画的旗：T + W
     const hidden = SkippedOutbound(tag: '\u{1F1F9}\u{1F1FC}', type: 'shadowsocks', reason: 'unknown method: x');

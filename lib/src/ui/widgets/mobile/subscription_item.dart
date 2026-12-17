@@ -721,11 +721,17 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
     label: l10n.skippedNodesTitle,
     builder: (sheetContext) {
       final tone = AppTone.of(sheetContext);
-      return SafeArea(
-        child: ConstrainedBox(
-          // 节点很多时面板不盖满整屏，在里面滚动。标题和说明跟清单一起滚：只滚清单时，
-          // 矮的屏上字号调大，固定的那一截能把清单挤得没有高度
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75),
+      // 底部面板上面的拖动把手占 kMinInteractiveDimension 高，加在这里的内容外面
+      final handle = !isDesktopPlatform && (Theme.of(sheetContext).bottomSheetTheme.showDragHandle ?? false)
+          ? kMinInteractiveDimension
+          : 0.0;
+      return ConstrainedBox(
+        // 节点很多时面板不盖满整屏，在里面滚动：上限按整块面板算，把手和底部安全区都在 0.75 以内。
+        // 标题和说明跟清单一起滚：只滚清单时，矮的屏上字号调大，固定的那一截能把清单挤得没有高度
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.sizeOf(sheetContext).height * 0.75 - handle).clamp(0.0, double.infinity),
+        ),
+        child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: SingleChildScrollView(
