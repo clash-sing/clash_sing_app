@@ -68,11 +68,37 @@ class _SubsPageTvState extends State<SubsPageTv> {
         ),
       );
 
+  /// 触发确认的键（和 App 默认的确认键快捷键一致）
   static final Set<LogicalKeyboardKey> _activateKeys = {
     LogicalKeyboardKey.select,
     LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
     LogicalKeyboardKey.space,
+    LogicalKeyboardKey.gameButtonA,
   };
+
+  /// 在这一页的卡片或胶囊上按下、还没松开的确认键
+  PhysicalKeyboardKey? _held;
+
+  /// 在卡片或胶囊上按住确认键时，丢掉它的连发，直到松开：
+  /// - 别的订阅按下去就成了当前订阅，连发会接着按「当前订阅 = 更新」把它更新一次；
+  /// - 「删除」按下去打开确认框，焦点到「取消」上，连发会把确认框关掉再打开，来回闪；
+  /// - 「更新」很快失败时，连发会一次次重新发起。
+  /// 要在焦点派发之前拦：连发到的是确认框里的「取消」，或者冒泡到 App 默认的确认键快捷键上。
+  KeyEventResult _dropHeldRepeats(KeyEvent event) {
+    if (_held == null || event.physicalKey != _held) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) {
+      _held = null;
+      return KeyEventResult.ignored;
+    }
+    return event is KeyRepeatEvent ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_dropHeldRepeats);
+  }
 
   /// 方向键按订阅的先后走，不按几何猜（胶囊和卡片在同一行里，几何上离得近的不一定是要去的）：
   /// - 卡片：→ 到「更新」，↑↓ 到上一张、下一张卡片（最后一张往下是「添加订阅」）；
@@ -80,10 +106,10 @@ class _SubsPageTvState extends State<SubsPageTv> {
   ///   最下面的「删除」往下是「添加订阅」，最上面的「更新」往上停住），→ 停住。
   KeyEventResult _onKey(_Part part, int id, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    // 卡片上按住确认键不连发：别的订阅按下去就成了当前订阅，连发的那几下会接着把它更新一次。
-    // 要在焦点节点上拦：只让卡片的快捷键不认连发不够，连发的按键会冒泡到 App 默认的确认键快捷键上，照样触发卡片
-    if (part == _Part.card && event is KeyRepeatEvent && _activateKeys.contains(event.logicalKey)) {
-      return KeyEventResult.handled;
+    if (event is KeyDownEvent && _activateKeys.contains(event.logicalKey)) {
+      // 记下按住的是哪个键：松开之前它的连发都不算数（见 [_dropHeldRepeats]）
+      _held = event.physicalKey;
+      return KeyEventResult.ignored;
     }
     final ids = context.read<SubsCubit>().state.profileIds;
     final i = ids.indexOf(id);
@@ -136,6 +162,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_dropHeldRepeats);
     for (final part in _Part.values) {
       for (final node in _mapOf(part).values) {
         node.dispose();

@@ -221,6 +221,40 @@ void main() {
     expect(items.calls, isEmpty);
   });
 
+  testWidgets('「删除」胶囊上按住确认键：确认框打开以后不被连发关掉；手柄和数字键盘的确认键也不连发', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final l10n = S.of(tester.element(find.byType(SubsPage)));
+
+    await press(tester, right);
+    await press(tester, down);
+    await tester.sendKeyDownEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyRepeatEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyUpEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.text(l10n.confirmDelete), findsOneWidget);
+    await press(tester, ok);
+
+    // 别的订阅上按住数字键盘的确认键、手柄的 A 键：只设为当前，不接着更新
+    for (final key in [LogicalKeyboardKey.numpadEnter, LogicalKeyboardKey.gameButtonA]) {
+      final target = subs.selected.isEmpty ? 1 : 2;
+      await press(tester, left);
+      if (target == 1) await press(tester, up);
+      if (target == 2) await press(tester, down);
+      expect(onCard(target), isTrue);
+      await tester.sendKeyDownEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await tester.sendKeyRepeatEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+    expect(subs.selected, [1, 2]);
+    expect(items.calls, isEmpty);
+  });
+
   testWidgets('胶囊拿着焦点时卡片不画描边', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
