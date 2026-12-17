@@ -253,6 +253,13 @@ void main() {
     expect(primary, isNot(isA<FocusScopeNode>()), reason: '焦点要落在某一项上，不能只剩在页面上');
   });
 
+  testWidgets('「代理日志」一行末尾不画「›」（电视上它像「按右键」，按右键却不动）', (tester) async {
+    await pumpSettings(tester);
+    final row = find.byKey(const ValueKey('tv-setting-view-log'), skipOffstage: false);
+    expect(row, findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byType(Icon, skipOffstage: false)), findsNothing);
+  });
+
   testWidgets('拼块：外观与语言一组，节点两项一组，日志两项一组；允许不安全连接单独一块', (tester) async {
     final bloc = _RecordingVpnBloc(
       VpnState(clashMode: ClientClashMode(modes: const ['Rule', 'global'], currentMode: 'Rule')),

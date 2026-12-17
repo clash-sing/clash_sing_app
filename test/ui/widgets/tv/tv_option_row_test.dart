@@ -102,7 +102,7 @@ void main() {
     expect(focused(tester, 'a', '默认'), isTrue);
   });
 
-  testWidgets('一行高不超过一行触控高度：同屏放得下更多项', (tester) async {
+  testWidgets('每个选项都是能按的项：最矮 48，和别的胶囊按钮一样高', (tester) async {
     await pump(
       tester,
       Align(
@@ -116,7 +116,27 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byKey(const ValueKey('row'))).height, lessThanOrEqualTo(TvStyle.hitExtent));
+    for (final label in ['系统', '浅色', '深色']) {
+      expect(tester.getSize(chip('row', label)).height, greaterThanOrEqualTo(48), reason: label);
+    }
+    expect(tester.getSize(chip('row', '浅色')).height, TvStyle.chipHeight);
+  });
+
+  testWidgets('一行只比选项高出上下各 6（不再按一行触控高度另外撑高）：同屏放得下更多项', (tester) async {
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: TvOptionRow<int>(
+          key: const ValueKey('row'),
+          title: '主题',
+          options: const [('系统', 0), ('浅色', 1), ('深色', 2)],
+          value: 0,
+          onPick: (_) {},
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('row'))).height, lessThanOrEqualTo(TvStyle.chipHeight + 12));
   });
 
   testWidgets('下键不跳行：下一行的选项和这里的选项上下不对齐时，也落到紧挨着的下一行', (tester) async {

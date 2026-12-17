@@ -199,8 +199,10 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
                             autofocus: widget.autofocus && i == (current < 0 ? 0 : current),
                             capsule: true,
                             selected: i == current,
-                            minHeight: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                            // 能按的项都按胶囊按钮的高度；左右留 16，选项最多的一行（日志等级）
+                            // 在正常字号下排得下一行
+                            minHeight: TvStyle.chipHeight,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                             onActivate: () => _pick(i),
                             // 套一层 Row：块有最小高度，单独一个 Text 会贴着上边，Row 把它上下居中
                             child: Row(

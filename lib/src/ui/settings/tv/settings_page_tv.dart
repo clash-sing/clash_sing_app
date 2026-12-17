@@ -9,7 +9,6 @@ import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
-import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_option_row.dart';
@@ -192,7 +191,6 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
                     key: const ValueKey('tv-setting-view-log'),
                     radius: r,
                     title: l10n.proxyLogs,
-                    trailing: _chevron,
                     onActivate: () => context.push(AppRouter.log),
                   ),
               // 「默认」（null）清除存储键；LogLevel.name 为大写缩写，同 mobile 版下拉
@@ -257,8 +255,6 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
     );
   }
 }
-
-const Widget _chevron = Icon(CsIcons.chevronRight, size: 26);
 
 /// 排序项文案（与手机版 _sortLabel 相同的 S key）
 String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
