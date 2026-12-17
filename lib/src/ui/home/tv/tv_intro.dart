@@ -13,6 +13,10 @@ abstract final class TvIntro {
   /// 开场多长。
   static const Duration duration = Duration(milliseconds: 500);
 
+  /// 主屏第一帧出来以后等多久才开始动：系统把应用窗口淡入要两三百毫秒，这期间就动的话，
+  /// 前一半在淡入里看不清。等的时候停在第一帧的样子（和启动画面一样）。
+  static const Duration delay = Duration(milliseconds: 250);
+
   static double? _armed;
 
   /// 启动画面上猫（标志图那一块正方形）有多大（dp）。

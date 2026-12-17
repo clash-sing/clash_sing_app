@@ -489,14 +489,7 @@ class SEn extends S {
   String get goToDownload => 'Download';
 
   @override
-  String get webImport => 'Web Import';
-
-  @override
-  String get webImportTip =>
-      'Scan the QR code below with your phone camera, or open the address below in a browser and send the subscription link to the TV';
-
-  @override
-  String get webImportWaiting => 'Waiting for phone…';
+  String get webImport => 'Add from phone';
 
   @override
   String get webImportSuccess => 'Imported';
@@ -1425,4 +1418,69 @@ class SEn extends S {
 
   @override
   String get tvSubUpdating => 'Updating';
+
+  @override
+  String get tvLogFilterNote =>
+      'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
+
+  @override
+  String get tvImportStep1 =>
+      'Scan the QR code on the right with your phone camera';
+
+  @override
+  String get tvImportStep2 =>
+      'Paste the subscription link on the page that opens, then tap the send button';
+
+  @override
+  String get tvImportStep3 => 'The TV imports it automatically';
+
+  @override
+  String get tvImportManual =>
+      'Can\'t scan? Open this in your phone\'s browser';
+
+  @override
+  String tvImportWaitingFor(String time) {
+    return 'Waiting for phone · expires in $time';
+  }
+
+  @override
+  String get tvImportPreparing => 'Preparing…';
+
+  @override
+  String get tvImportImportingNote =>
+      'Downloading the subscription, usually a few seconds. You can press Back to leave; the import finishes in the background.';
+
+  @override
+  String tvImportAutoBack(int seconds) {
+    return 'Going back automatically in $seconds s';
+  }
+
+  @override
+  String get tvImportDone => 'Done';
+
+  @override
+  String get tvImportImportedToast => 'Subscription imported';
+
+  @override
+  String get tvNotificationDeniedTip =>
+      'No notification permission: you won\'t see the proxy status notification. You\'ll be asked again next time you connect.';
+
+  @override
+  String get tvNotificationOffTip =>
+      'Notifications are off: in the TV\'s system settings, open Apps, find Clash Sing and turn notifications on.';
+
+  @override
+  String get tvLocalNetworkTip =>
+      'No local network permission: while the VPN is on, routers, NAS and other local devices can\'t be reached. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+
+  @override
+  String get tvWebImportLocalNetworkTip =>
+      'No local network permission: your phone may not be able to open the TV\'s import page. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+
+  @override
+  String get tvUpdateScanTip =>
+      'Scan the QR code on the right with your phone to open the download page';
+
+  @override
+  String get tvUpdateGotIt => 'Got it';
 }

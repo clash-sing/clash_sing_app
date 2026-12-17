@@ -13,6 +13,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -20,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（有新日志时滚到底）。
 /// 日志列表整块能拿焦点：从页头按下键进去，上下键一次滚几行，翻到最上面再按上键回到页头；
+/// 按左键随时回到页头（日志一多，翻到最上面要按很多次）。
 /// 拿着焦点、又不在最底下时（在往回看），新日志不把它拽回底部。过滤用 AlertDialog
 /// （showMenu 在 D-pad 下焦点体验不稳）。
 class LogPageTv extends StatefulWidget {
@@ -37,8 +39,14 @@ class _LogPageTvState extends State<LogPageTv> {
   bool _listFocused = false;
 
   /// 日志列表里的上下键：一次滚几行。已经在最上面时按上键交给方向遍历（回到页头）。
+  /// 左键直接回到页头，列表停在原处。
   KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      // 页头在列表上面：按「往上」找，落到页头的按钮上
+      node.focusInDirection(TraversalDirection.up);
+      return KeyEventResult.handled;
+    }
     if (!_controller.hasClients) return KeyEventResult.ignored;
     final position = _controller.position;
     final step = TvStyle.label * 1.5 * 4 * MediaQuery.textScalerOf(context).scale(1);
@@ -82,8 +90,11 @@ class _LogPageTvState extends State<LogPageTv> {
     super.dispose();
   }
 
+  // 页头右边有按钮：提示条放到页头下面（页头高 88），不盖住它们
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TvToastTop(top: TvStyle.headerHeight + 4, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final logState = context.watch<LogCubit>().state;
     // ProxyState 密封类，用 is 判断代替存量 == 常量比较；仅 proxyState 变化重建
     final running =
@@ -223,27 +234,40 @@ class _LogPageTvState extends State<LogPageTv> {
     );
   }
 
-  /// 级别过滤对话框：逐级复选，勾选即时写入过滤表、不关闭对话框
-  /// （mobile 版同款即时生效语义）。
+  /// 级别过滤对话框：每个等级一行，确认键勾上或去掉，马上写进过滤表，不关对话框
+  /// （mobile 版同款即时生效语义）。过滤表只管以后收进来的日志，已经显示的行不变。
+  /// 没有「确定」：勾选已经写进去了，按返回键关掉。
+  /// 不列 OFF：内核给的等级换算过来不会落到 OFF 上，勾不勾都不影响显示什么。
   void _showFilterDialog(BuildContext context) {
     // 在页面上下文捕获 Cubit：对话框位于 overlay，无法读取页面级 BlocProvider
     final logCubit = context.read<LogCubit>();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).filterLogLevel),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(S.of(context).filterLogLevel),
+            const SizedBox(height: 6),
+            Text(
+              S.of(context).tvLogFilterNote,
+              style: TextStyle(fontSize: TvStyle.body, height: 1.4, fontWeight: FontWeight.w400, color: AppTone.of(context).mut),
+            ),
+          ],
+        ),
         content: SizedBox(
           width: 360,
-          // 级别共 8 项，小屏/大字号下可能超高，纵向滚动
+          // 级别共 7 项，小屏/大字号下可能超高，纵向滚动
           child: SingleChildScrollView(
             // 留出拿到焦点的级别放大的那一点：内容比对话框高、要滚动时，滚动区会切掉超出的部分
             padding: const EdgeInsets.symmetric(horizontal: TvStyle.focusGrowRoomX, vertical: TvStyle.focusGrowRoomY),
             // 级别拼成一组拼块
             child: TvTileColumn(
               tiles: [
-                for (final level in LogLevel.values)
+                for (final level in LogLevel.values.where((l) => l != LogLevel.off))
                   // 对话框位于 overlay 路由中，不随页面重建；
-                  // 须自订阅 provider 才能在勾选后即时刷新复选框
+                  // 须自订阅 provider 才能在勾选后即时刷新右边的 ✓
                   // （照抄 mobile 版菜单项的 Consumer 模式）
                   (r) => BlocBuilder<LogCubit, LogState>(
                     // 对话框位于 overlay 路由中，不随页面重建；
@@ -252,22 +276,15 @@ class _LogPageTvState extends State<LogPageTv> {
                     buildWhen: (prev, curr) =>
                         prev.levelFilters[level] != curr.levelFilters[level],
                     builder: (context, state) {
-                      final checked = state.levelFilters[level];
-                      // 复选框这一行自己拿焦点；块里面画和别处一样的焦点描边
-                      return TvFocusWatch(
+                      final checked = state.levelFilters[level] ?? false;
+                      // 电视的行：确认键切换；勾上的右边一个 ✓（缺 key 视为没勾，同 VM 语义）
+                      return TvListItem(
                         radius: r,
-                        color: AppTone.of(context).card,
-                        child: CheckboxListTile(
-                          // 打开时焦点落在第一个级别上
-                          autofocus: level == LogLevel.values.first,
-                          // VM 语义：levelFilters[level]==true 才显示，缺 key 视为未勾选；
-                          // 兜底 false 同时满足非 tristate 的非 null 断言
-                          value: checked ?? false,
-                          title: Text(level.name),
-                          onChanged: (bool? newValue) {
-                            logCubit.onFilterChanged(level, newValue!);
-                          },
-                        ),
+                        // 打开时焦点落在第一个等级上
+                        autofocus: level == LogLevel.trace,
+                        title: Text(level.name),
+                        trailing: checked ? const Icon(CsIcons.check, size: 26) : null,
+                        onActivate: () => logCubit.onFilterChanged(level, !checked),
                       );
                     },
                   ),
@@ -275,13 +292,6 @@ class _LogPageTvState extends State<LogPageTv> {
             ),
           ),
         ),
-        actions: [
-          TvChip(
-            primary: true,
-            label: S.of(context).ok,
-            onActivate: () => Navigator.pop(dialogContext),
-          ),
-        ],
       ),
     );
   }

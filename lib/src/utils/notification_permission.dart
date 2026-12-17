@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,15 +29,17 @@ Future<bool> ensureNotificationPermission(BuildContext context) async {
   if (io.Platform.isAndroid) {
     AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
     if (androidInfo.version.sdkInt >= 33 && context.mounted) {
-      return await _requestNotificationPermission(context);
+      return await requestNotificationPermission(context);
     }
   } else if (io.Platform.isIOS) {
-    return await _requestNotificationPermission(context);
+    return await requestNotificationPermission(context);
   }
   return true;
 }
 
-Future<bool> _requestNotificationPermission(BuildContext context) async {
+/// 申请通知权限（不含平台与系统版本判定），被拒时给出提示。
+@visibleForTesting
+Future<bool> requestNotificationPermission(BuildContext context) async {
   try {
     var status = await Permission.notification.status;
     if (status.isGranted) {
@@ -47,17 +50,25 @@ Future<bool> _requestNotificationPermission(BuildContext context) async {
       if (status.isGranted) {
         return true;
       } else if (status.isDenied) {
+        if (TvDetectService.instance.isTv) {
+          SnackBarUtil.show(S.of(context).tvNotificationDeniedTip);
+          return false;
+        }
         SnackBarUtil.show(
           S.of(context).deniedNotificationPermissionTip,
           action: SnackBarAction(
             label: S.of(context).ok,
             onPressed: () {
-              _requestNotificationPermission(context);
+              requestNotificationPermission(context);
             },
           ),
         );
         return false;
       } else if (status.isPermanentlyDenied) {
+        if (TvDetectService.instance.isTv) {
+          _showTvOffTip(context);
+          return false;
+        }
         SnackBarUtil.showError(
           S.of(context).permanentlyDeniedNotificationPermissionTip,
           action: SnackBarAction(
@@ -69,11 +80,19 @@ Future<bool> _requestNotificationPermission(BuildContext context) async {
         );
         return false;
       } else {
+        if (TvDetectService.instance.isTv) {
+          _showTvOffTip(context);
+          return false;
+        }
         SnackBarUtil.showError(S.of(context).permanentlyDeniedNotificationPermissionTip);
         return false;
       }
     } else if (status.isPermanentlyDenied) {
       if (!context.mounted) return false;
+      if (TvDetectService.instance.isTv) {
+        _showTvOffTip(context);
+        return false;
+      }
       SnackBarUtil.showError(
         S.of(context).permanentlyDeniedNotificationPermissionTip,
         action: SnackBarAction(
@@ -94,3 +113,6 @@ Future<bool> _requestNotificationPermission(BuildContext context) async {
     return false;
   }
 }
+
+/// 电视上通知权限关着：提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开。
+void _showTvOffTip(BuildContext context) => SnackBarUtil.showError(S.of(context).tvNotificationOffTip);

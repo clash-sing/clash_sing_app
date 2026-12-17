@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -70,6 +71,9 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
   AnimationController? _intro;
   CurvedAnimation? _introCurve;
 
+  /// 开场开始前的等待（见 [TvIntro.delay]）
+  Timer? _introWait;
+
   /// 开场里的猫要落到的地方：品牌位置的标志（在 [_stackKey] 那一层里的位置）
   Rect? _introTarget;
   final GlobalKey _brandLogoKey = GlobalKey();
@@ -77,6 +81,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _introWait?.cancel();
     _introCurve?.dispose();
     _intro?.dispose();
     _firstEntry.dispose();
@@ -84,7 +89,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  /// 开场：等第一帧排好、量到品牌位置以后开始；放完拿掉那一层。焦点一开始就在电源键上，
+  /// 开场：等第一帧排好、量到品牌位置，再等系统把窗口淡入完（[TvIntro.delay]）以后开始；放完拿掉那一层。焦点一开始就在电源键上，
   /// 开场期间按键照常。
   void _startIntro() {
     final controller = _intro = AnimationController(vsync: this, duration: TvIntro.duration);
@@ -99,7 +104,9 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
       if (logo is RenderBox && stack is RenderBox && logo.hasSize && stack.hasSize) {
         setState(() => _introTarget = logo.localToGlobal(Offset.zero, ancestor: stack) & logo.size);
       }
-      controller.forward();
+      _introWait = Timer(TvIntro.delay, () {
+        if (mounted) controller.forward();
+      });
     });
   }
 

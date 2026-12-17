@@ -5,9 +5,12 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -91,6 +94,20 @@ void main() {
     expect(vm.beginCalled, isTrue);
   });
 
+  testWidgets('提示条放在页头下面，不盖住页头右边的按钮', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+    final chip = find.byKey(const ValueKey('tv-log-filter'));
+    SnackBarUtil.showError('内核命令出错', context: tester.element(chip));
+    await tester.pumpAndSettle();
+    final toast = tester.getRect(find.byKey(const ValueKey('toast')));
+    expect(toast.top, moreOrLessEquals(92, epsilon: 0.01));
+    for (final key in ['tv-log-clear', 'tv-log-toggle', 'tv-log-filter']) {
+      expect(tester.getRect(find.byKey(ValueKey(key))).overlaps(toast), isFalse, reason: key);
+    }
+    expect(toast.right, moreOrLessEquals(1280 - 48, epsilon: 0.01));
+    await tester.pumpAndSettle(const Duration(seconds: 13));
+  });
+
   testWidgets('打开时焦点落在筛选按钮上（不落在清空上，免得一按确认键就清掉）', (tester) async {
     await pumpLog(tester, proxyState: const ProxyStarted());
 
@@ -100,14 +117,14 @@ void main() {
     expect(focusOf('tv-log-clear').hasFocus, isFalse);
   });
 
-  testWidgets('筛选对话框打开时焦点在第一个级别上', (tester) async {
+  testWidgets('筛选对话框打开时焦点在第一个级别（TRACE）上', (tester) async {
     await pumpLog(tester, proxyState: const ProxyStarted());
 
     await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
     await tester.pumpAndSettle();
 
-    final tile = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<CheckboxListTile>();
-    expect((tile?.title as Text?)?.data, LogLevel.values.first.name);
+    final row = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TvListItem>();
+    expect((row?.title as Text?)?.data, LogLevel.trace.name);
   });
 
   testWidgets('筛选对话框里的级别拼成一组拼块', (tester) async {
@@ -115,13 +132,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
     await tester.pumpAndSettle();
 
-    BorderRadius? radiusOf(String level) => tester
-        .widget<TvSurface>(find.ancestor(of: find.widgetWithText(CheckboxListTile, level), matching: find.byType(TvSurface)))
-        .radius;
+    BorderRadius? radiusOf(String level) => tester.widget<TvListItem>(find.widgetWithText(TvListItem, level)).radius;
     const big = Radius.circular(Tiles.outer);
     const small = Radius.circular(Tiles.inner);
-    expect(radiusOf(LogLevel.values.first.name), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
-    expect(radiusOf(LogLevel.values[1].name), const BorderRadius.all(small));
+    expect(radiusOf(LogLevel.trace.name), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(radiusOf(LogLevel.debug.name), const BorderRadius.all(small));
     expect(radiusOf(LogLevel.values.last.name), const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
   });
 
@@ -168,36 +183,77 @@ void main() {
     expect(vm.beginCalled, isFalse);
   });
 
-  testWidgets('过滤按钮弹出级别复选对话框', (tester) async {
-    await pumpLog(tester, proxyState: const ProxyStarted());
+  testWidgets('筛选对话框：每个等级一行电视的行（不列 OFF），勾上的右边画 ✓；确认键切换，马上写进筛选表，不关对话框', (tester) async {
+    final vm = _FakeLogCubit(LogState(isListening: false, logs: const [], levelFilters: const {LogLevel.warn: true}));
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: vm);
 
     await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
     await tester.pumpAndSettle();
 
-    // 9 个级别（off..panic）各一行复选
-    expect(
-      find.byType(CheckboxListTile),
-      findsNWidgets(LogLevel.values.length),
-    );
-
-    // 空 map 缺 key → 未勾选（VM 语义：==true 才显示，缺 key 视为隐藏）
-    final infoTile = find.widgetWithText(CheckboxListTile, 'INFO');
-    expect(tester.widget<CheckboxListTile>(infoTile).value, isFalse);
-
-    // 勾选即时写入过滤表且对话框内即时刷新（Consumer 自订阅 provider）、不关闭
-    await tester.tap(find.text('INFO'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(infoTile).value, isTrue);
-    expect(
-      find.byType(CheckboxListTile),
-      findsNWidgets(LogLevel.values.length),
-    );
-
-    // 确定按钮关闭对话框
-    final context = tester.element(find.byType(LogPage));
-    await tester.tap(find.text(S.of(context).ok));
-    await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsNothing);
+    final rows = find.byType(TvListItem);
+    expect(rows, findsNWidgets(LogLevel.values.length - 1));
+    expect(find.widgetWithText(TvListItem, LogLevel.off.name), findsNothing);
+    Finder checkIn(String level) => find.descendant(of: find.widgetWithText(TvListItem, level), matching: find.byIcon(CsIcons.check));
+    expect(checkIn('WARN'), findsOneWidget);
+    expect(checkIn('INFO'), findsNothing);
+
+    // 焦点在 TRACE；↓↓ 到 INFO，确认键勾上
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(vm.filterCalls, [(LogLevel.info, true)]);
+    expect(checkIn('INFO'), findsOneWidget);
+    expect(rows, findsNWidgets(LogLevel.values.length - 1));
+  });
+
+  testWidgets('筛选对话框没有「确定」：标题下写一句说明，按返回键关掉，焦点回到「筛选」', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(LogPage));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(S.of(context).ok), findsNothing);
+    expect(find.text(S.of(context).tvLogFilterNote), findsOneWidget);
+
+    // 遥控器的返回键在 Android 上走系统的「返回」（popRoute），不是按键事件
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      Focus.of(tester.element(find.descendant(of: find.byKey(const ValueKey('tv-log-filter')), matching: find.byType(TvSurface)))).hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('日志列表里按 ←：直接回到页头，不用先翻到最上面', (tester) async {
+    final many = LogState(
+      isListening: false,
+      logs: [for (var i = 0; i < 200; i++) SingBoxLog(log: 'info 第 $i 行', level: LogLevel.info)],
+      levelFilters: const {},
+    );
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(many));
+    final list = find.byKey(const ValueKey('tv-log-list'));
+    FocusNode focusOf(Finder f) => Focus.of(tester.element(find.descendant(of: f, matching: find.byType(TvSurface))));
+    ScrollPosition position() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(focusOf(list).hasFocus, isTrue);
+    final at = position().pixels;
+    expect(at, greaterThan(0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(focusOf(list).hasFocus, isFalse);
+    expect(
+      ['tv-log-filter', 'tv-log-toggle', 'tv-log-clear'].any((k) => focusOf(find.byKey(ValueKey(k))).hasFocus),
+      isTrue,
+    );
+    // 列表停在原处，没被翻到最上面
+    expect(position().pixels, at);
   });
 
   testWidgets('日志列表拿到焦点时只画描边，不放大（放大以后整片字会晃、会糊）', (tester) async {
@@ -215,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
     await tester.pumpAndSettle();
-    final first = find.ancestor(of: find.widgetWithText(CheckboxListTile, LogLevel.values.first.name), matching: find.byType(TvSurface));
+    final first = find.descendant(of: find.widgetWithText(TvListItem, LogLevel.trace.name), matching: find.byType(TvSurface));
     // 先确认这里真的会裁：内容比滚动区高
     final scroll = tester.state<ScrollableState>(find.ancestor(of: first, matching: find.byType(Scrollable)).first);
     expect(scroll.position.maxScrollExtent, greaterThan(0));
@@ -233,6 +289,13 @@ class _FakeLogCubit extends LogCubit {
   final LogState initial;
   bool beginCalled = false;
   late LogState _current = initial;
+  final filterCalls = <(LogLevel, bool)>[];
+
+  @override
+  void onFilterChanged(LogLevel logLevel, bool isChecked) {
+    filterCalls.add((logLevel, isChecked));
+    super.onFilterChanged(logLevel, isChecked);
+  }
 
   @override
   LogState get state => _current;

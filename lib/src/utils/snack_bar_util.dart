@@ -4,13 +4,15 @@ import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 一句话的提示（悬浮栏上方的一颗胶囊）。
 ///
 /// 样子和别处一致：反色的胶囊（深底浅字）、13 号半粗、按内容定宽居中；从下面浮上来，
-/// 点一下就收起。停留多久按字数算（见 [readTime]），不是固定四秒：一句短话四秒太久，
+/// 点一下就收起。电视上放在右上角、和页头同一行（页面可以用 [TvToastTop] 改到页头下面），
+/// 从上面落下来。停留多久按字数算（见 [readTime]），不是固定四秒：一句短话四秒太久，
 /// 挡着屏幕。新的提示来了旧的马上让位，不排队。
 ///
 /// 外面仍然是 `ScaffoldMessenger` 的 `SnackBar`（读屏播报、和页面的层级关系都沿用它），
@@ -90,9 +92,9 @@ class SnackBarUtil {
         shape: floating ? _CapsuleShape(capsule) : const RoundedRectangleBorder(),
         // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
         // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
-        // 电视没有悬浮栏，离底边留出电视的安全区（边缘可能被裁掉）
+        // 电视放在右上角：外层从顶到底铺满，胶囊在里面靠右上排（见 [_Toast]），左右留出电视的安全区
         margin: floating && tv
-            ? const EdgeInsets.fromLTRB(48, 0, 48, 40)
+            ? const EdgeInsets.symmetric(horizontal: TvStyle.pageX)
             : floating &&
                 MediaQuery.sizeOf(messenger.context).width >= desktopBreakpoint
             ? const EdgeInsets.fromLTRB(14, 0, 14, 16)
@@ -107,10 +109,13 @@ class SnackBarUtil {
           message: message,
           error: error,
           action: action,
-          tv: tv,
+          tv: tv && floating,
           onDismiss: messenger.hideCurrentSnackBar,
         ),
       ),
+      // 电视上不要框架的入场：它从外层底边往上展开，胶囊在外层顶上，要等展开到头才露出来。
+      // 入场由胶囊自己做（从上面落下），收起时直接消失
+      snackBarAnimationStyle: tv && floating ? AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero) : null,
     );
     if (action != null) _trackAction(shown);
   }
@@ -143,23 +148,37 @@ class SnackBarUtil {
   }
 }
 
-/// 胶囊排版后的宽度：[_CenterAndReport] 写，[_CapsuleShape] 读。
+/// 电视上这一页的提示条离上边多远（默认和页头同一行，见 [SnackBarUtil]）。
+///
+/// 页头右边有按钮的页面（日志页）套一层，把提示条放到页头下面，不盖住按钮。
+class TvToastTop extends InheritedWidget {
+  const TvToastTop({super.key, required this.top, required super.child});
+
+  final double top;
+
+  static double? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<TvToastTop>()?.top;
+
+  @override
+  bool updateShouldNotify(TvToastTop oldWidget) => top != oldWidget.top;
+}
+
+/// 胶囊排版后在外层里占的那块矩形：[_CenterAndReport] 写，[_CapsuleShape] 读。
 ///
 /// 同一条提示会同时显示在不止一个 Scaffold 上（换页的过程中新旧两页都有；桌面上打开对话框式的
 /// 页面时，底下主页面的 Scaffold 也还在）。每一份有自己的外层，外层不一样宽时胶囊也不一样宽，
 /// 所以按份记：键是这一份外层的 [RenderPhysicalShape]。不用 GlobalKey：同一个 GlobalKey
 /// 不能在树里出现两次。
 class _CapsuleWidth {
-  final Map<RenderPhysicalShape, double> _byOuter = {};
+  final Map<RenderPhysicalShape, Rect> _byOuter = {};
 
-  /// 尺寸是 [size] 的那一份外层里，胶囊多宽；还没排版时是 null。
+  /// 尺寸是 [size] 的那一份外层里，胶囊占的矩形（相对外层的左上角）；还没排版时是 null。
   ///
   /// 形状只拿得到外层的尺寸，按尺寸找是哪一份。一样大的几份胶囊一般也一样宽；不一样宽时（几份
   /// 所在处的文字比例不同）取最宽的：窄的那份两边多接住一点点击，也不能把宽的那份胶囊裁掉一截。
-  double? widthFor(Size size) {
-    double? widest;
-    for (final MapEntry(key: outer, value: width) in _byOuter.entries) {
-      if (outer.hasSize && outer.size == size && (widest == null || width > widest)) widest = width;
+  Rect? rectFor(Size size) {
+    Rect? widest;
+    for (final MapEntry(key: outer, value: rect) in _byOuter.entries) {
+      if (outer.hasSize && outer.size == size && (widest == null || rect.width > widest.width)) widest = rect;
     }
     return widest;
   }
@@ -167,13 +186,14 @@ class _CapsuleWidth {
 
 /// 外层 SnackBar 的形状：外层里胶囊所在的那一块矩形。
 ///
-/// 外层是通栏的（窗口宽度减去边距），胶囊按内容定宽、在外层里水平居中、上下撑满。外层的
+/// 外层是通栏的（窗口宽度减去边距），胶囊按内容定宽、在外层里水平居中、上下撑满（电视上外层
+/// 从顶到底铺满，胶囊在右上角，见 [_Toast]）。外层的
 /// Material 按形状判断点击：形状是整个外层时，胶囊两边透明的地方也接住点击，压在下面的东西
 /// （桌面侧栏底部的连接开关、页面最下面一行）点不到。只盖住胶囊，胶囊以外的点击就落到下面。
-/// 胶囊多宽要等排版之后才知道（形状在排版之后的绘制、命中判断时才用），从 [capsule] 读；
+/// 胶囊在哪、多宽要等排版之后才知道（形状在排版之后的绘制、命中判断时才用），从 [capsule] 读；
 /// 还没排版时退回整个外层。外层算出路径就留着，外层的尺寸不变就不重算：胶囊宽度变了时由
 /// [_RenderCenterAndReport] 给外层换一个新的形状，让它重算。外层的 Material 重建时会把形状换回
-/// 提示条上那一个（几份共用），这时按外层的尺寸找到自己那一份的宽度（见 [_CapsuleWidth.widthFor]）。
+/// 提示条上那一个（几份共用），这时按外层的尺寸找到自己那一份（见 [_CapsuleWidth.rectFor]）。
 ///
 /// 左右各多盖 1 像素：胶囊的宽度一般是小数，边缘那一列像素是半透明的抗锯齿，裁剪正好落在边上
 /// 会把它切掉。这 1 像素点下去什么也不发生（不收起，也不落到下面）。
@@ -187,10 +207,10 @@ class _CapsuleShape extends ShapeBorder {
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final width = capsule.widthFor(rect.size);
-    if (width == null) return Path()..addRect(rect);
+    final at = capsule.rectFor(rect.size)?.shift(rect.topLeft);
+    if (at == null) return Path()..addRect(rect);
     return Path()
-      ..addRect(Rect.fromCenter(center: rect.center, width: math.min(width + 2, rect.width), height: rect.height));
+      ..addRect(Rect.fromLTRB(math.max(at.left - 1, rect.left), at.top, math.min(at.right + 1, rect.right), at.bottom));
   }
 
   @override
@@ -261,14 +281,13 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     final markSize = tv ? 22.0 : 18.0;
     Widget firstLine(Widget mark) =>
         action != null ? mark : SizedBox(height: lineHeight < markSize ? markSize : lineHeight, child: Center(child: mark));
-    // 居中，并把胶囊的宽度报给外层的形状（位移、淡入不改变宽度）
-    return _CenterAndReport(
-      into: widget.capsule,
-      child: AnimatedBuilder(
+    // 手机：从下面浮上来；电视：从上面落下来
+    final rise = tv ? -_tvDrop : 10.0;
+    final capsule = AnimatedBuilder(
         animation: _t,
         builder: (context, child) => Opacity(
           opacity: _t.value.clamp(0.0, 1.0),
-          child: Transform.translate(offset: Offset(0, 10 * (1 - _t.value)), child: child),
+          child: Transform.translate(offset: Offset(0, rise * (1 - _t.value)), child: child),
         ),
         child: GestureDetector(
           // 点一下就收起。读屏不需要这个动作（提示会自己走），不进语义
@@ -358,32 +377,66 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+      );
+    if (!tv) {
+      // 居中，并把胶囊的宽度报给外层的形状（位移、淡入不改变宽度）
+      return _CenterAndReport(into: widget.capsule, child: capsule);
+    }
+    // 电视：外层从页面顶上铺到底（框架把悬浮的提示条排在底边上），胶囊排在右上角，离上 [top]。
+    // 胶囊上面留出落下来的那一段算在胶囊里（入场的中途不被外层的形状裁掉），再往上的空白不算
+    final top = TvToastTop.maybeOf(context) ?? TvStyle.pageTop;
+    final media = MediaQuery.of(context);
+    final height = media.size.height - math.max(media.viewPadding.bottom, media.viewInsets.bottom);
+    return SizedBox(
+      height: height,
+      child: _CenterAndReport(
+        into: widget.capsule,
+        alignment: Alignment.topRight,
+        skipTop: math.max(0, top - _tvDrop),
+        child: Padding(padding: EdgeInsets.only(top: top), child: capsule),
       ),
     );
   }
+
+  /// 电视上落下来的距离。
+  static const double _tvDrop = 10;
 }
 
-/// 和 [Center] 一样把子节点放在中间；排版后把子节点的宽度按这一份外层写进 [into]。
+/// 和 [Center] 一样把子节点放在中间（或按 [alignment] 排）；排版后把子节点占的矩形按这一份外层
+/// 写进 [into]。它自己要在外层的左上角（中间没有别的位移），写进去的矩形才是相对外层的。
 class _CenterAndReport extends Align {
-  const _CenterAndReport({required this.into, required super.child});
+  const _CenterAndReport({required this.into, super.alignment, this.skipTop = 0, required super.child});
 
   final _CapsuleWidth into;
 
+  /// 子节点顶上这么高的一截不算在胶囊里（电视上：子节点顶上是到页面上边的空白）。
+  final double skipTop;
+
   @override
   RenderPositionedBox createRenderObject(BuildContext context) =>
-      _RenderCenterAndReport(into, textDirection: Directionality.maybeOf(context));
+      _RenderCenterAndReport(into, skipTop, alignment: alignment, textDirection: Directionality.maybeOf(context));
 
   @override
   void updateRenderObject(BuildContext context, RenderPositionedBox renderObject) {
     super.updateRenderObject(context, renderObject);
-    (renderObject as _RenderCenterAndReport).into = into;
+    (renderObject as _RenderCenterAndReport)
+      ..into = into
+      ..skipTop = skipTop;
   }
 }
 
 class _RenderCenterAndReport extends RenderPositionedBox {
-  _RenderCenterAndReport(this.into, {super.textDirection});
+  _RenderCenterAndReport(this.into, this._skipTop, {super.alignment, super.textDirection});
 
   _CapsuleWidth into;
+
+  double get skipTop => _skipTop;
+  double _skipTop;
+  set skipTop(double value) {
+    if (value == _skipTop) return;
+    _skipTop = value;
+    markNeedsLayout();
+  }
 
   /// 这一份的外层：往上第一个 [RenderPhysicalShape]，它按 [into] 定形状时才记。
   RenderPhysicalShape? _outer;
@@ -404,10 +457,12 @@ class _RenderCenterAndReport extends RenderPositionedBox {
       _forget();
       _outer = outer;
     }
-    if (outer == null || into._byOuter[outer] == capsule.size.width) return;
-    into._byOuter[outer] = capsule.size.width;
-    // 外层的路径算过就留着，只在外层尺寸变了、或换了形状时重算。胶囊变宽变窄而外层没变时（带按钮的
-    // 单行提示，字号变了），换一个新的形状让它按新宽度重算：形状按实例比较，新实例才会重算
+    final at = (capsule.parentData! as BoxParentData).offset & capsule.size;
+    final rect = Rect.fromLTRB(at.left, math.min(at.top + skipTop, at.bottom), at.right, at.bottom);
+    if (outer == null || into._byOuter[outer] == rect) return;
+    into._byOuter[outer] = rect;
+    // 外层的路径算过就留着，只在外层尺寸变了、或换了形状时重算。胶囊变宽变窄、挪了位置而外层没变时（带按钮的
+    // 单行提示，字号变了），换一个新的形状让它按新矩形重算：形状按实例比较，新实例才会重算
     final old = outer.clipper;
     outer.clipper = ShapeBorderClipper(
       shape: _CapsuleShape(into),

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_flutter_sing_box.dart';
+import '../../helpers/tv_mode_helper.dart';
 
 /// VpnErrorListener 的监听语义：
 /// 1. 异常停止且 errMessage 非空 → 弹原始错误文案（规则集下载失败翻译为本地化提示）；
@@ -265,6 +266,78 @@ void main() {
     addTearDown(() => powerHintCanShowFailure.value = false);
     await denyPermission(tester);
     expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
+  });
+
+  // 电视上连接只能从主屏发起，失败时人就在主屏上：电源键下面写得出原因的（没给 VPN 权限、规则集
+  // 下载失败）不再弹一条一样的提示条，读屏播报一次；写不出原因的（别的连接失败）和别的命令出错照弹
+  group('电视上', () {
+    setUp(() => setTvMode(true));
+    tearDown(resetTvMode);
+
+    List<String> captureAnnouncements(WidgetTester tester) {
+      final said = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+        message,
+      ) async {
+        final data = (message as Map)['data'] as Map?;
+        if (data?['message'] case final String text) said.add(text);
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, null),
+      );
+      return said;
+    }
+
+    testWidgets('连接时没给 VPN 权限：不弹提示条，读屏播报一次原因和怎么办', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(960, 540);
+      addTearDown(tester.view.reset);
+      final said = captureAnnouncements(tester);
+      await denyPermission(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(said, hasLength(1));
+      expect(said.single, contains('VPN'));
+    });
+
+    testWidgets('连接时规则集下载失败：不弹提示条，读屏播报一次', (tester) async {
+      final said = captureAnnouncements(tester);
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.startError = Exception('start router: initialize rule-set[1]: initial rule-set: geoip-cn: Get "https://example.com/geoip-cn.srs": dial tcp: connection refused');
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(bloc.state.failure, isNotNull, reason: '前提：记成了一次连接失败');
+      expect(find.byType(SnackBar), findsNothing);
+      expect(said, hasLength(1));
+    });
+
+    testWidgets('别的原因连接失败（主屏只写「连接失败」，写不出原因）：照弹，写原因', (tester) async {
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('连接失败：内核启动失败'), findsOneWidget);
+    });
+
+    testWidgets('别的命令出错（这里是断开失败）：照弹', (tester) async {
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.throwOnStop = true;
+      bloc.add(const VpnStopRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    });
   });
 }
 

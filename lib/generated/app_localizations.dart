@@ -1010,20 +1010,8 @@ abstract class S {
   /// No description provided for @webImport.
   ///
   /// In zh, this message translates to:
-  /// **'Web 导入'**
+  /// **'用手机添加订阅'**
   String get webImport;
-
-  /// No description provided for @webImportTip.
-  ///
-  /// In zh, this message translates to:
-  /// **'用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV'**
-  String get webImportTip;
-
-  /// No description provided for @webImportWaiting.
-  ///
-  /// In zh, this message translates to:
-  /// **'等待手机提交…'**
-  String get webImportWaiting;
 
   /// No description provided for @webImportSuccess.
   ///
@@ -2602,6 +2590,108 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'更新中'**
   String get tvSubUpdating;
+
+  /// 电视日志页：筛选对话框标题下的说明（筛选只管以后收进来的日志；对话框没有「确定」，按返回键关）
+  ///
+  /// In zh, this message translates to:
+  /// **'勾上的等级以后才收进来，已经显示的不变；按返回键关闭'**
+  String get tvLogFilterNote;
+
+  /// 电视「用手机添加订阅」页：第一步
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机相机扫右边的二维码'**
+  String get tvImportStep1;
+
+  /// 电视「用手机添加订阅」页：第二步（「发送到 TV」是手机页面上那颗按钮的字）
+  ///
+  /// In zh, this message translates to:
+  /// **'在手机打开的页面里粘贴订阅链接，点「发送到 TV」'**
+  String get tvImportStep2;
+
+  /// 电视「用手机添加订阅」页：第三步
+  ///
+  /// In zh, this message translates to:
+  /// **'电视收到后自动导入'**
+  String get tvImportStep3;
+
+  /// 电视「用手机添加订阅」页：地址上面那一行
+  ///
+  /// In zh, this message translates to:
+  /// **'扫不了码时，在手机浏览器里打开'**
+  String get tvImportManual;
+
+  /// 电视「用手机添加订阅」页：等待时的状态行，time 是剩下的时间（m:ss），每秒改一次
+  ///
+  /// In zh, this message translates to:
+  /// **'等待手机提交 · {time} 后失效'**
+  String tvImportWaitingFor(String time);
+
+  /// 电视「用手机添加订阅」页：导入服务启动中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备…'**
+  String get tvImportPreparing;
+
+  /// 电视「用手机添加订阅」页：导入中的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载订阅，一般几秒钟。可以按返回键离开，导入会在后台做完。'**
+  String get tvImportImportingNote;
+
+  /// 电视「用手机添加订阅」页：成功后多久自己回去
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒后自动回到上一页'**
+  String tvImportAutoBack(int seconds);
+
+  /// 电视「用手机添加订阅」页：成功页上的按钮，按了马上回去
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get tvImportDone;
+
+  /// 电视：导入中离开了「用手机添加订阅」页、后来导入成功时的提示条
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅已导入'**
+  String get tvImportImportedToast;
+
+  /// 电视：通知权限被拒时的提示条（电视上的提示条不带按钮）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有通知权限：看不到代理的状态通知。下次连接时会再问一次。'**
+  String get tvNotificationDeniedTip;
+
+  /// 电视：通知权限被永久拒绝时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限已关闭：在电视的系统设置 >「应用」里找到 Clash Sing，打开通知。'**
+  String get tvNotificationOffTip;
+
+  /// 电视：本地网络权限被拒时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地网络权限：开着 VPN 时，连不上路由器、NAS 等局域网设备。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。'**
+  String get tvLocalNetworkTip;
+
+  /// 电视「用手机添加订阅」页：本地网络权限被拒时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地网络权限：手机可能打不开电视上的导入页。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。'**
+  String get tvWebImportLocalNetworkTip;
+
+  /// 电视「发现新版本」对话框：二维码左边的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机扫右边的二维码，打开下载页'**
+  String get tvUpdateScanTip;
+
+  /// 电视「发现新版本」对话框：唯一的按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get tvUpdateGotIt;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

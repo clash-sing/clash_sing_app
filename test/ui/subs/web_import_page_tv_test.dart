@@ -163,8 +163,11 @@ void main() {
     return posted;
   }
 
+  /// 等待态才有的地址那一行
+  final waitingPage = find.byKey(const ValueKey('tv-import-url'));
+
   Uri shownUrl(WidgetTester tester) =>
-      Uri.parse(tester.widget<SelectableText>(find.byType(SelectableText)).data!);
+      Uri.parse(tester.widget<Text>(waitingPage).data!);
 
   /// 交替驱动一段时间，走完页面里的短延时（300ms 刷盘等）
   Future<void> settle(WidgetTester tester, {int rounds = 30}) async {
@@ -182,11 +185,11 @@ void main() {
     final context = tester.element(find.byType(WebImportPageTv));
     await driveUntil(
       tester,
-      () => tester.any(find.text(S.of(context).webImportWaiting)),
+      () => tester.any(waitingPage),
       what: 'waiting 态',
     );
-    // URL 以 SelectableText 展示（http://IP:端口）
-    final urlText = tester.widget<SelectableText>(find.byType(SelectableText)).data;
+    // URL 以普通文字展示（http://IP:端口）
+    final urlText = tester.widget<Text>(waitingPage).data;
     expect(urlText, isNotNull);
     expect(urlText, startsWith('http://'));
 
@@ -204,7 +207,7 @@ void main() {
     await tester.tap(find.text(S.of(context).retry));
     await driveUntil(
       tester,
-      () => tester.any(find.text(S.of(context).webImportWaiting)),
+      () => tester.any(waitingPage),
       what: '重试后的 waiting 态',
     );
     expect(service.isRunning, isTrue);
@@ -241,10 +244,10 @@ void main() {
     final context = tester.element(find.byType(WebImportPageTv));
     await driveUntil(
       tester,
-      () => tester.any(find.text(S.of(context).webImportWaiting)),
+      () => tester.any(waitingPage),
       what: 'waiting 态',
     );
-    final urlText = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    final urlText = tester.widget<Text>(waitingPage).data!;
     final base = Uri.parse(urlText);
 
     // 在真实 zone 内发起两个并发 POST（不等待完成,完成状态经 Completer 观测）;
@@ -317,8 +320,8 @@ void main() {
 
     final context = tester.element(find.byType(WebImportPageTv));
     final l10n = S.of(context);
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
-    final base = Uri.parse(tester.widget<SelectableText>(find.byType(SelectableText)).data!);
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
+    final base = Uri.parse(tester.widget<Text>(waitingPage).data!);
     final posted = Completer<void>();
     await tester.runAsync(() async {
       const body = 'url=https%3A%2F%2Fexample.com%2Fsub';
@@ -357,7 +360,7 @@ void main() {
     final gate = Completer<WebImportResult>();
     await pumpPage(tester, importProfile: (link, name) => gate.future);
     final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
     final posted = await submit(tester, shownUrl(tester));
     await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
@@ -384,7 +387,7 @@ void main() {
     // 导入瞬间完成：服务若在成功的同一刻就强制关停，手机还没收完的结果页会被截断
     await pumpPage(tester, importProfile: (link, name) async => (profile: seeded, skipped: 0));
     final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
     await submit(tester, shownUrl(tester));
     // driveUntil 每轮推进 20ms：看到成功态时，成功之后最多过了 20ms
@@ -415,7 +418,7 @@ void main() {
       },
     );
     final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
     await submit(tester, shownUrl(tester));
     // driveUntil 每轮推进 20ms：看到导入被调用时，失败之后最多过了 20ms
@@ -443,7 +446,7 @@ void main() {
       ),
     );
     final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
     final posted = await submit(tester, shownUrl(tester));
     await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
@@ -453,7 +456,7 @@ void main() {
     expect(service.isRunning, isFalse);
 
     await tester.tap(find.text(l10n.retry));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
     expect(service.isRunning, isTrue);
   });
 
@@ -464,7 +467,7 @@ void main() {
       await bootstrapDb(tester);
       await pumpPage(tester, importProfile: (link, name) async => throw error);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
@@ -489,7 +492,7 @@ void main() {
       await bootstrapDb(tester);
       await pumpPage(tester, importProfile: (link, name) async => throw error);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
@@ -546,14 +549,14 @@ void main() {
       await bootstrapDb(tester);
       await pumpPage(tester);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
       await tester.pump(const Duration(minutes: 5));
       expect(find.text(l10n.webImportTimeout), findsOneWidget);
       expect(service.isRunning, isFalse);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
     });
 
@@ -567,7 +570,7 @@ void main() {
         ),
       );
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
@@ -575,7 +578,7 @@ void main() {
       expect(service.isRunning, isFalse);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
     });
   });
@@ -630,14 +633,14 @@ void main() {
       await bootstrapDb(tester);
       await openPage(tester);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       await focusElsewhere(tester);
 
       await tester.pump(const Duration(minutes: 5));
       expect(find.text(l10n.webImportTimeout), findsOneWidget);
 
       await pressSelectExpectRetry(tester);
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
     });
 
@@ -651,7 +654,7 @@ void main() {
         ),
       );
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       await focusElsewhere(tester);
 
       final posted = await submit(tester, shownUrl(tester));
@@ -659,7 +662,7 @@ void main() {
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
 
       await pressSelectExpectRetry(tester);
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
     });
 
@@ -667,7 +670,7 @@ void main() {
       await bootstrapDb(tester);
       final navigator = await openPage(tester);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
       unawaited(showDialog<void>(
         context: navigator.context,
@@ -687,6 +690,39 @@ void main() {
       expect(find.text(l10n.webImportTimeout), findsOneWidget);
       expect(FocusManager.instance.primaryFocus, dialogFocus, reason: '焦点被抢到了对话框下面的导入页');
     });
+
+    for (final dialog in [false, true]) {
+      testWidgets(dialog ? '成功态时上面盖着对话框：焦点留在对话框里' : '成功态：焦点从别处交给「完成」', (tester) async {
+        await bootstrapDb(tester);
+        final gate = Completer<WebImportResult>();
+        final navigator = await openPage(tester, importProfile: (link, name) => gate.future);
+        final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+        await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
+        final posted = await submit(tester, shownUrl(tester));
+        await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+        if (dialog) {
+          unawaited(showDialog<void>(
+            context: navigator.context,
+            builder: (_) => AlertDialog(
+              actions: [TextButton(autofocus: true, onPressed: () {}, child: const Text('知道了'))],
+            ),
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        } else {
+          await focusElsewhere(tester);
+        }
+        final before = FocusManager.instance.primaryFocus;
+
+        await tester.runAsync(() async => gate.complete((profile: null, skipped: 0)));
+        await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+        await tester.pump();
+        final done = Focus.of(tester.element(find.text(l10n.tvImportDone)));
+        expect(done.hasPrimaryFocus, !dialog);
+        if (dialog) expect(FocusManager.instance.primaryFocus, before);
+        await settle(tester);
+      });
+    }
 
     testWidgets('启动时取不到局域网地址：按确认键重试，不退出导入页', (tester) async {
       final entered = Completer<void>();
@@ -730,8 +766,7 @@ void main() {
     await bootstrapDb(tester);
     final gate = Completer<WebImportResult>();
     await pumpPage(tester, importProfile: (link, name) => gate.future);
-    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
     final posted = await submit(tester, shownUrl(tester));
     await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
 
@@ -748,7 +783,7 @@ void main() {
     expect(service.isRunning, isTrue);
   });
 
-  group('导入还没结束就按返回：导入失败的原因用提示条告诉用户', () {
+  group('导入还没结束就按返回：导入的结果用提示条告诉用户', () {
     // 退出动画放长：动画期间导入页仍在树里（mounted），只是路由已经不再活动
     const exitDuration = Duration(seconds: 10);
 
@@ -767,7 +802,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportImporting)), what: '正在导入');
@@ -804,6 +839,23 @@ void main() {
       expect(find.text('订阅列表'), findsOneWidget);
     });
 
+    for (final exited in [false, true]) {
+      testWidgets('${exited ? '页面已经销毁之后' : '退出动画还没结束时'}导入成功：弹出提示条「订阅已导入」', (tester) async {
+        final gate = await openSubmitAndPop(tester);
+        final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+        if (exited) await finishExit(tester);
+        expect(find.byType(WebImportPageTv), exited ? findsNothing : findsOneWidget);
+
+        await tester.runAsync(() async => gate.complete((profile: null, skipped: 0)));
+        await settle(tester, rounds: 10);
+        expect(snackBarText(l10n.tvImportImportedToast), findsWidgets);
+
+        if (!exited) await finishExit(tester);
+        expect(find.text('订阅列表'), findsOneWidget);
+        expect(service.isRunning, isFalse);
+      });
+    }
+
     testWidgets('页面已经销毁之后导入失败：弹出提示条写明原因', (tester) async {
       final gate = await openSubmitAndPop(tester);
       await finishExit(tester);
@@ -835,11 +887,12 @@ void main() {
       await tester.pump();
       await driveUntil(
         tester,
-        () => [l10n.webImportSuccess, l10n.webImportFailed, l10n.webImportWaiting]
-            .any((t) => tester.any(find.text(t))),
+        () =>
+            tester.any(waitingPage) ||
+            [l10n.webImportSuccess, l10n.webImportFailed].any((t) => tester.any(find.text(t))),
         what: '重试之后的状态',
       );
-      if (tester.any(find.text(l10n.webImportWaiting))) {
+      if (tester.any(waitingPage)) {
         final posted = await submit(tester, shownUrl(tester));
         await driveUntil(tester, () => posted.isCompleted, what: '再次提交');
         await driveUntil(
@@ -852,7 +905,7 @@ void main() {
 
     Future<S> submitUntilFailed(WidgetTester tester) async {
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
@@ -965,7 +1018,7 @@ void main() {
       // 设为当前一旦被调用就会失败：成功态说明没有调用它
       await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1, initialProfileId: 1);
       final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
@@ -1024,7 +1077,7 @@ void main() {
       expect(service.isRunning, isFalse);
 
       await tester.tap(find.text(l10n.retry));
-      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      await driveUntil(tester, () => tester.any(waitingPage), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
     });
 
@@ -1045,8 +1098,7 @@ void main() {
   testWidgets('离开页面时，旧页面晚一步的清理不关掉新页面已经起好的服务', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester);
-    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
 
     // 新页面先起好服务（路由退出动画期间，旧页面还没 dispose）
     await tester.runAsync(() async {
@@ -1069,8 +1121,7 @@ void main() {
     addTearDown(() => webImportLocalNetworkPermissionChecker = original);
     await bootstrapDb(tester);
     await pumpPage(tester);
-    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
-    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    await driveUntil(tester, () => tester.any(waitingPage), what: 'waiting 态');
     expect(asked, 1);
   });
 

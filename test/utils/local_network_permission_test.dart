@@ -182,14 +182,13 @@ void main() {
         PermissionHandlerPlatform.instance = _FakePermissionHandler(status: status, requestResult: request);
         final context = await pumpContext(tester);
         final l10n = S.of(context);
-        final tip = status.isPermanentlyDenied
-            ? l10n.webImportPermanentlyDeniedLocalNetworkTip
-            : l10n.webImportDeniedLocalNetworkTip;
+        final tip = l10n.tvWebImportLocalNetworkTip;
 
         expect(await requestLocalNetworkPermission(context, forWebImport: true), isFalse);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text(tip), findsOneWidget);
+        expect(find.byType(TextButton), findsNothing);
         await tester.pump(const Duration(seconds: 13));
         await tester.pumpAndSettle();
         expect(find.text(tip), findsNothing, reason: '电视上的权限说明一直留着');
@@ -204,6 +203,30 @@ void main() {
         await tester.pumpAndSettle(const Duration(seconds: 13));
       });
     }
+
+    // 电视上提示条不带按钮（要抢焦点才按得到），只写去哪里打开
+    group('电视上', () {
+      setUp(() => setTvMode(true));
+      tearDown(resetTvMode);
+
+      for (final (status, requestResult) in const [
+        (PermissionStatus.denied, PermissionStatus.denied),
+        (PermissionStatus.permanentlyDenied, null),
+        (PermissionStatus.denied, PermissionStatus.permanentlyDenied),
+      ]) {
+        testWidgets('被拒（$status → ${requestResult ?? '不再申请'}）：写电视上去哪里打开，不带「去设置」按钮', (tester) async {
+          PermissionHandlerPlatform.instance = _FakePermissionHandler(status: status, requestResult: requestResult);
+          final context = await pumpContext(tester);
+
+          expect(await requestLocalNetworkPermission(context), isFalse);
+          await tester.pumpAndSettle();
+          expect(find.text(S.of(context).tvLocalNetworkTip), findsOneWidget);
+          expect(find.text(S.of(context).goToSettings), findsNothing);
+          expect(find.byType(TextButton), findsNothing);
+          await tester.pumpAndSettle(const Duration(seconds: 13));
+        });
+      }
+    });
   });
 }
 

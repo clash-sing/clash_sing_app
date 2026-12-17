@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,6 +112,14 @@ void _showSettingsTip(
   required bool forWebImport,
 }) {
   final l10n = S.of(context);
+  // 电视上提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开
+  if (TvDetectService.instance.isTv) {
+    final message = forWebImport ? l10n.tvWebImportLocalNetworkTip : l10n.tvLocalNetworkTip;
+    permanentlyDenied
+        ? SnackBarUtil.showError(message, context: context)
+        : SnackBarUtil.show(message, context: context);
+    return;
+  }
   final message = switch ((forWebImport, permanentlyDenied)) {
     (true, true) => l10n.webImportPermanentlyDeniedLocalNetworkTip,
     (true, false) => l10n.webImportDeniedLocalNetworkTip,

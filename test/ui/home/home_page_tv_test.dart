@@ -613,7 +613,7 @@ void main() {
     bool brandShown(WidgetTester tester) =>
         tester.widget<SvgPicture>(brandLogo()).colorFilter == ColorFilter.mode(tone.sel, BlendMode.srcIn);
 
-    testWidgets('接住系统启动画面：深蓝底、正中一只白猫；约 500 毫秒移到左上角，主屏同时露出来；不循环', (tester) async {
+    testWidgets('接住系统启动画面：深蓝底、正中一只白猫；等系统把窗口淡入完（约 250 毫秒）才开始动，约 500 毫秒移到左上角，主屏同时露出来；不循环', (tester) async {
       TvIntro.arm(sdkInt: 33);
       await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
 
@@ -631,8 +631,15 @@ void main() {
       // 品牌位置的标志不多套一层透明度（弱的电视盒子上每层都要单独合成）
       expect(find.ancestor(of: brandLogo(), matching: find.byType(Opacity)), findsNothing);
 
-      // 一半：底色变淡、猫在半路上
+      // 系统还在把窗口淡入：停在第一帧的样子（这时就动，前一半在淡入里看不清）
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(backdrop(tester), TvIntro.splashBackground);
+      expect(tester.getRect(introLogo()), start);
+      expect(TvIntro.delay, const Duration(milliseconds: 250));
+
+      // 开始以后的一半：底色变淡、猫在半路上
+      await tester.pump(const Duration(milliseconds: 10));
       await tester.pump(const Duration(milliseconds: 250));
       final alpha = backdrop(tester).a;
       expect(alpha, greaterThan(0));
