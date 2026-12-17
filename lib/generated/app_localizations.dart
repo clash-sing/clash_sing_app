@@ -1088,7 +1088,7 @@ abstract class S {
   /// No description provided for @clashMode.
   ///
   /// In zh, this message translates to:
-  /// **'Clash 模式'**
+  /// **'出站模式'**
   String get clashMode;
 
   /// No description provided for @port.

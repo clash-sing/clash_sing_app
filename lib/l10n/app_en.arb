@@ -221,7 +221,7 @@
   "@syncSubscription": {},
   "deleteSubscription": "Delete subscription",
   "@deleteSubscription": {},
-  "clashMode": "Clash Mode",
+  "clashMode": "Outbound mode",
   "@clashMode": {},
   "port": "Port",
   "@port": {},

@@ -532,7 +532,7 @@ class SEn extends S {
   String get deleteSubscription => 'Delete subscription';
 
   @override
-  String get clashMode => 'Clash Mode';
+  String get clashMode => 'Outbound mode';
 
   @override
   String get port => 'Port';

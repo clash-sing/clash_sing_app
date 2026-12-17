@@ -221,7 +221,7 @@
   "@syncSubscription": {},
   "deleteSubscription": "刪除訂閱",
   "@deleteSubscription": {},
-  "clashMode": "Clash 模式",
+  "clashMode": "出站模式",
   "@clashMode": {},
   "port": "連接埠",
   "@port": {},

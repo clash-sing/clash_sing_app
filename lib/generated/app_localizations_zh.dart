@@ -519,7 +519,7 @@ class SZh extends S {
   String get deleteSubscription => '删除订阅';
 
   @override
-  String get clashMode => 'Clash 模式';
+  String get clashMode => '出站模式';
 
   @override
   String get port => '端口';
@@ -1885,7 +1885,7 @@ class SZhHant extends SZh {
   String get deleteSubscription => '刪除訂閱';
 
   @override
-  String get clashMode => 'Clash 模式';
+  String get clashMode => '出站模式';
 
   @override
   String get port => '連接埠';

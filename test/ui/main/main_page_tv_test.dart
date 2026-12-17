@@ -81,7 +81,7 @@ void main() {
     }
   });
 
-  testWidgets('子页里推入的页面（例如进阶配置）先按返回键退回子页，再按一次才回主屏', (tester) async {
+  testWidgets('子页里推入的页面（例如日志页）先按返回键退回子页，再按一次才回主屏', (tester) async {
     final router = await pumpMainPage(tester);
     router.go('/settings');
     await tester.pumpAndSettle();

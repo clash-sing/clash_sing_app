@@ -25,7 +25,7 @@ import '../../helpers/tv_mode_helper.dart';
 /// 左组列表（`tv-group-item-N`）与分组的节点网格（`tv-proxy-card-<tag>`）。
 ///
 /// 打开节点页时，右边先显示当前实际在用的节点所在的组，焦点落在正在用的节点上：
-/// 换节点只需要方向键挪过去按确认。页头只留测速；排序方式放在进阶配置里。
+/// 换节点只需要方向键挪过去按确认。页头只留测速；排序方式放在设置页里。
 void main() {
   setUp(SettingsStorage.mockInit); // 注入 MemoryStorage,隔离 MMKV(页面读排序/视图设置)
 
