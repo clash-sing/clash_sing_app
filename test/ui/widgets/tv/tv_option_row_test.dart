@@ -236,4 +236,103 @@ void main() {
     expect(row.bottom, lessThanOrEqualTo(720));
     expect(row.top, greaterThanOrEqualTo(0));
   });
+
+  testWidgets('左右键走到头就停在这一行，不跳到别的行', (tester) async {
+    await pump(
+      tester,
+      Column(children: [
+        TvOptionRow<int>(
+          key: const ValueKey('a'),
+          title: '主题',
+          options: const [('系统', 0), ('浅色', 1)],
+          value: 0,
+          onPick: (_) {},
+          autofocus: true,
+        ),
+        // 下一行的选项更多，最左边的选项比上一行的更靠左
+        TvOptionRow<int>(
+          key: const ValueKey('b'),
+          title: '语言',
+          options: const [('跟随系统', 0), ('English', 1), ('简体中文', 2), ('繁體中文', 3)],
+          value: 0,
+          onPick: (_) {},
+        ),
+      ]),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(focused(tester, 'a', '系统'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(focused(tester, 'a', '浅色'), isTrue);
+  });
+
+  testWidgets('点按（空鼠）别的选项：选中的和拿焦点的是同一个', (tester) async {
+    var value = 0;
+    await pump(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => Column(children: [
+          SizedBox(
+            width: double.infinity,
+            child: TvCard(autofocus: true, onActivate: () {}, child: const Text('上一项')),
+          ),
+          TvOptionRow<int>(
+            key: const ValueKey('row'),
+            title: '主题',
+            options: const [('系统', 0), ('浅色', 1), ('深色', 2)],
+            value: value,
+            onPick: (v) => setState(() => value = v),
+          ),
+        ]),
+      ),
+    );
+    await tester.tap(chip('row', '深色'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TvCard>(chip('row', '深色')).selected, isTrue);
+    expect(focused(tester, 'row', '深色'), isTrue);
+  });
+
+  testWidgets('读屏：每个选项是按钮，读出这一行的名字和选项名，带选中状态', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(
+      tester,
+      TvOptionRow<int>(
+        key: const ValueKey('row'),
+        title: '主题',
+        options: const [('系统', 0), ('浅色', 1)],
+        value: 1,
+        onPick: (_) {},
+      ),
+    );
+    final data = tester.getSemantics(chip('row', '浅色')).getSemanticsData();
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+    expect(data.label, contains('主题'));
+    expect(data.label, contains('浅色'));
+    handle.dispose();
+  });
+
+  testWidgets('在现在用的那个上按确认键（等于不改）以后再挪，焦点不会被拉回去', (tester) async {
+    await pump(
+      tester,
+      TvOptionRow<int>(
+        key: const ValueKey('row'),
+        title: '主题',
+        options: const [('系统', 0), ('浅色', 1), ('深色', 2)],
+        value: 0,
+        onPick: (_) {},
+        autofocus: true,
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(focused(tester, 'row', '浅色'), isTrue);
+  });
 }

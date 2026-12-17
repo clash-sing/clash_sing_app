@@ -233,8 +233,7 @@ class _LogPageTvState extends State<LogPageTv> {
         title: Text(S.of(context).filterLogLevel),
         content: SizedBox(
           width: 360,
-          // 级别共 9 项，小屏/大字号下可能超高，纵向滚动
-          // （同 settings_page_tv 选项对话框的处理）
+          // 级别共 8 项，小屏/大字号下可能超高，纵向滚动
           child: SingleChildScrollView(
             // 级别拼成一组拼块
             child: TvTileColumn(

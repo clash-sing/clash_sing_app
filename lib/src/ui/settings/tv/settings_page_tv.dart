@@ -89,10 +89,17 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
     return mode;
   }
 
+  /// 列表里和当前模式对应的那一项。内核给的当前模式和列表里的写法可能大小写不同
+  /// （如 Rule / rule），同 mobile 版 clash_mode_switch 按小写比较
+  String _currentClashMode(ClientClashMode clashMode) {
+    final current = clashMode.currentMode.toLowerCase();
+    return clashMode.modes.firstWhere((m) => m.toLowerCase() == current, orElse: () => clashMode.currentMode);
+  }
+
   /// 切换出站模式：选项来自内核返回的模式列表，当前模式经 VpnBloc 回推后刷新
   void _pickClashMode(ClientClashMode clashMode, String mode) {
     // 与 mobile 版一致：当前模式不重复下发
-    if (mode != clashMode.currentMode) {
+    if (mode.toLowerCase() != clashMode.currentMode.toLowerCase()) {
       sl<VpnBloc>().add(VpnClashModeChanged(mode));
     }
   }
@@ -110,10 +117,11 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final settings = context.watch<SettingsCubit>().state;
-    // 内核运行中时才有值（clash API 连接后才回推模式列表）
+    // 内核运行中时才有值（clash API 连接后才回推模式列表）；列表为空时同样按不了（同 mobile 版）
     final clashMode = context.select<VpnBloc, ClientClashMode?>(
       (bloc) => bloc.state.clashMode,
     );
+    final canPickMode = clashMode != null && clashMode.modes.isNotEmpty;
     final insecure = SettingsStorage().allowInsecureConnections;
     return Scaffold(
       backgroundColor: const Color(0x00000000),
@@ -161,7 +169,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
                 ),
             // 出站模式：可用性与 mobile 版一致——仅内核运行时可切换。内核未运行时
             // 没有模式列表，这一项改成下面的一行读数（按不了的不带底色、不进拼块）
-            if (clashMode != null)
+            if (canPickMode)
               (r) => TvOptionRow<String>(
                     key: const ValueKey('tv-setting-clash-mode'),
                     radius: r,
@@ -169,7 +177,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
                     options: [
                       for (final mode in clashMode.modes) (_clashModeLabel(context, mode), mode),
                     ],
-                    value: clashMode.currentMode,
+                    value: _currentClashMode(clashMode),
                     onPick: (mode) => _pickClashMode(clashMode, mode),
                   ),
           ]),
@@ -197,7 +205,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
           ]),
           // 纯展示条目：不可聚焦，方向遍历自动跳过
           _infoGroup(context, null, [
-            if (clashMode == null)
+            if (!canPickMode)
               TvInfoRow(
                 key: const ValueKey('tv-setting-clash-mode'),
                 title: l10n.clashMode,

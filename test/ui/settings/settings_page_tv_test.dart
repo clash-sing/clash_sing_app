@@ -37,7 +37,9 @@ void main() {
   Future<void> pumpSettings(
     WidgetTester tester, {
     VpnBloc? vpnBloc,
+    ProfileCubit Function(VpnBloc bloc)? makeProfileCubit,
   }) async {
+    final profileCubit_ = makeProfileCubit ?? (VpnBloc b) => ProfileCubit(vpnBloc: b, initialProfileId: 0);
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -64,7 +66,7 @@ void main() {
     // 页面命令与状态读取经 get_it 取 VpnBloc（与生产接线一致）
     sl.registerSingleton<VpnBloc>(bloc);
     addTearDown(() => sl.unregister<VpnBloc>());
-    final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: 0);
+    final profileCubit = profileCubit_(bloc);
     addTearDown(profileCubit.close);
     // 页面内部经 get_it 取 ProfileCubit（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
@@ -294,6 +296,37 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: '$key 应在第一屏');
     }
   });
+
+  testWidgets('日志等级：在现在用的那个上按确认键等于不改，不重新载入配置；换了才载入', (tester) async {
+    late _SpyProfileCubit spy;
+    await pumpSettings(tester, makeProfileCubit: (b) => spy = _SpyProfileCubit(b));
+    final l10n = S.of(tester.element(find.byType(SettingsPage)));
+    await pick(tester, 'tv-setting-log', l10n.defaultValue);
+    expect(spy.selected, isEmpty);
+    await pick(tester, 'tv-setting-log', 'INFO');
+    expect(spy.selected, [1]);
+  });
+
+  testWidgets('出站模式：内核给的当前模式和列表大小写不同（rule / Rule）时也认得出现在用的那个', (tester) async {
+    final bloc = _RecordingVpnBloc(
+      VpnState(clashMode: ClientClashMode(modes: const ['Rule', 'Global', 'Direct'], currentMode: 'rule')),
+    );
+    addTearDown(bloc.close);
+    await pumpSettings(tester, vpnBloc: bloc);
+    final l10n = S.of(tester.element(find.byType(SettingsPage)));
+    expect(tester.widget<TvCard>(chip('tv-setting-clash-mode', l10n.rule)).selected, isTrue);
+    await pick(tester, 'tv-setting-clash-mode', l10n.rule);
+    expect(bloc.events.whereType<VpnClashModeChanged>(), isEmpty, reason: '现在用的模式不重复下发');
+    await pick(tester, 'tv-setting-clash-mode', l10n.global);
+    expect(bloc.events.whereType<VpnClashModeChanged>().single.mode, 'Global');
+  });
+
+  testWidgets('出站模式：内核没给模式列表时是一行读数，不画按不了的面板', (tester) async {
+    final bloc = _RecordingVpnBloc(VpnState(clashMode: ClientClashMode(modes: const [], currentMode: '')));
+    addTearDown(bloc.close);
+    await pumpSettings(tester, vpnBloc: bloc);
+    expect(tester.widget(find.byKey(const ValueKey('tv-setting-clash-mode'), skipOffstage: false)), isA<TvInfoRow>());
+  });
 }
 
 // 页面级依赖由 BlocProvider / get_it 提供，不再需要 StateWrapperVM 替身。
@@ -325,4 +358,14 @@ class _SwitchableVpnBloc extends VpnBloc {
     _current = next;
     emit(next);
   }
+}
+
+/// 记下 select 的调用（重新载入配置的入口），不真的去读订阅库
+class _SpyProfileCubit extends ProfileCubit {
+  _SpyProfileCubit(VpnBloc bloc) : super(vpnBloc: bloc, initialProfileId: 1);
+
+  final selected = <int>[];
+
+  @override
+  Future<void> select(int profileId) async => selected.add(profileId);
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +15,8 @@ import 'tv_style.dart';
 /// 一进来就看得到现在是什么，按确认键等于不改。选项放不下一行时折到下一行（右对齐）。
 ///
 /// 方向键由这一行自己处理，不交给按几何找最近项的默认规则：
-/// - 左右键按选项的先后走，折行了也能走到下一行的选项；走到头再按交给默认规则。
+/// - 左右键按选项的先后走，折行了也能走到下一行的选项；走到头就停在这一行（交给默认规则会
+///   跳到别的行：各行的选项靠右排，最左边的选项对不齐）。
 /// - 上下键离开这一行，按整行的范围找紧挨着的上一行或下一行。选项靠右排，按选项自己的位置找，
 ///   会越过选项对不上的下一行，落到更远处整行宽的一项上。
 class TvOptionRow<T> extends StatefulWidget {
@@ -67,7 +70,7 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
   /// （默认只滚到拿焦点的选项露出来，这一行的上下边会被切掉）
   void _onRowFocus(bool hasFocus) {
     if (!hasFocus) return;
-    final current = _current;
+    final current = _tapped ?? _current;
     if (current >= 0) {
       final target = _nodes[current];
       if (!target.hasPrimaryFocus) target.requestFocus();
@@ -75,6 +78,20 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
     // 两个方向各确认一次：只在这一边露不全时才滚
     Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
     Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+  }
+
+  /// 点按（空鼠）从行外选中的那个：焦点进这一行时交给它，不交给旧的当前项
+  int? _tapped;
+
+  /// 选中第 [index] 个。遥控器按确认键时焦点已经在它上面。点按时它先要焦点再选中，
+  /// 焦点在稍后的微任务里才生效；这时值还没换，进行时的重定向会把焦点交给旧的当前项，
+  /// 所以先记下按的是哪个，焦点生效后就清掉。
+  void _pick(int index) {
+    if (!_nodes[index].hasPrimaryFocus) {
+      _tapped = index;
+      scheduleMicrotask(() => _tapped = null);
+    }
+    widget.onPick(widget.options[index].$2);
   }
 
   KeyEventResult _onRowKey(FocusNode node, KeyEvent event) {
@@ -85,8 +102,7 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
       final forward = (key == LogicalKeyboardKey.arrowRight) == (Directionality.of(context) == TextDirection.ltr);
       final next = index + (forward ? 1 : -1);
-      if (next < 0 || next >= _nodes.length) return KeyEventResult.ignored;
-      _nodes[next].requestFocus();
+      if (next >= 0 && next < _nodes.length) _nodes[next].requestFocus();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
@@ -172,8 +188,12 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
                     runSpacing: 4,
                     children: [
                       for (var i = 0; i < widget.options.length; i++)
+                        // 读屏：按钮、一组里只能选一个；读出行名和选项名
                         Semantics(
+                          button: true,
+                          inMutuallyExclusiveGroup: true,
                           selected: i == current,
+                          label: widget.title,
                           child: TvCard(
                             focusNode: _nodes[i],
                             autofocus: widget.autofocus && i == (current < 0 ? 0 : current),
@@ -181,7 +201,7 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
                             selected: i == current,
                             minHeight: 44,
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                            onActivate: () => widget.onPick(widget.options[i].$2),
+                            onActivate: () => _pick(i),
                             // 套一层 Row：块有最小高度，单独一个 Text 会贴着上边，Row 把它上下居中
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
