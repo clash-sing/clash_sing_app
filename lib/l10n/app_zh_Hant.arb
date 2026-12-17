@@ -559,5 +559,6 @@
   "tvPressToDisconnect": "按確認鍵中斷連線",
   "tvPressToRetry": "按確認鍵重試",
   "tvPressToRetryAllowVpn": "按確認鍵，在系統提示裡選「確定」",
-  "tvAddByPhone": "用手機掃碼新增"
+  "tvAddByPhone": "用手機掃碼新增",
+  "tvConnectToSwitchNode": "連線後才能換節點"
 }

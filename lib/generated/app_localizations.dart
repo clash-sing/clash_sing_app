@@ -77,8 +77,7 @@ abstract class S {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -2585,6 +2584,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'用手机扫码添加'**
   String get tvAddByPhone;
+
+  /// 电视主屏：没连接时节点行下面一行（节点页这时也列出节点，只是不能换）
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才能换节点'**
+  String get tvConnectToSwitchNode;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

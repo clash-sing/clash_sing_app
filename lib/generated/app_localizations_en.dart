@@ -1416,4 +1416,7 @@ class SEn extends S {
 
   @override
   String get tvAddByPhone => 'Scan with your phone to add';
+
+  @override
+  String get tvConnectToSwitchNode => 'Connect to switch nodes';
 }

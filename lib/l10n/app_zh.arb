@@ -649,5 +649,7 @@
   "tvPressToRetryAllowVpn": "按确认键，在系统提示里选「确定」",
   "@tvPressToRetryAllowVpn": {"description": "电视主屏：没有 VPN 权限时的「怎么办」"},
   "tvAddByPhone": "用手机扫码添加",
-  "@tvAddByPhone": {"description": "电视主屏：「添加订阅」下面一行，说明怎么添加"}
+  "@tvAddByPhone": {"description": "电视主屏：「添加订阅」下面一行，说明怎么添加"},
+  "tvConnectToSwitchNode": "连接后才能换节点",
+  "@tvConnectToSwitchNode": {"description": "电视主屏：没连接时节点行下面一行（节点页这时也列出节点，只是不能换）"}
 }

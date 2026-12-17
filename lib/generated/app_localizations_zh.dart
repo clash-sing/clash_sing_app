@@ -1366,6 +1366,9 @@ class SZh extends S {
 
   @override
   String get tvAddByPhone => '用手机扫码添加';
+
+  @override
+  String get tvConnectToSwitchNode => '连接后才能换节点';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2729,4 +2732,7 @@ class SZhHant extends SZh {
 
   @override
   String get tvAddByPhone => '用手機掃碼新增';
+
+  @override
+  String get tvConnectToSwitchNode => '連線後才能換節點';
 }
