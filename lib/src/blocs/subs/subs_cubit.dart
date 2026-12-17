@@ -36,7 +36,7 @@ class SubsCubit extends Cubit<SubsState> {
 
   static Future<bool> _syncClaimed(SubscriptionItemCubit items, int profileId, bool toast) {
     final done = items.sync(profileId, toast: toast);
-    items.claimResult(profileId);
+    items.claimResult(profileId, done);
     return done;
   }
 

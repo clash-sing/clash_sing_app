@@ -439,7 +439,7 @@ void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit
   final view = View.of(context);
   final direction = Directionality.of(context);
   final done = cubit.sync(profileId, toast: false);
-  if (!cubit.claimResult(profileId)) return;
+  if (!cubit.claimResult(profileId, done)) return;
   done.then((ok) {
     final entry = cubit.state.entryOf(profileId);
     SemanticsService.sendAnnouncement(

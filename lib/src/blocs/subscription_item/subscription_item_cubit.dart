@@ -136,7 +136,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   /// 排在在途同步后面的重抓（[sync] 的 rerunIfInFlight）：在途那一次结束后才开始。
   ///
-  /// 排着的时候，在途那一次抓的是改之前的链接，结果会被丢弃；这期间加入的调用拿到的是重抓的结果。
+  /// 排着的时候，在途那一次抓的是改之前的链接，成功也会被丢弃；这期间加入的调用拿到的是重抓的结果。
   final Map<int, Future<bool>> _rerun = {};
 
   /// 排着的重抓失败时弹不弹提示条：加入它的调用里有一方不要提示条（[sync] 的 toast 为假），就不弹。
@@ -149,14 +149,15 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 那一次更新结束时清掉；排着的重抓开始时，登记跟着转到它开始的那一次。
   final Set<Future<bool>> _resultClaimed = {};
 
-  /// 为这个订阅现在加入会拿到的那一次更新（排着的重抓，没有时是在途的那一次）登记「结束时由
-  /// 登记的一方告诉结果」。这一次还没登记过时记下并返回真；已经登记过返回假；没有在途的更新时也返回假。
+  /// 为 [run]（调用方刚从 [sync] 拿到的 future）登记「结束时由登记的一方告诉结果」。[run] 必须是
+  /// 这个订阅现在加入会拿到的那一次（排着的重抓，没有时是在途的那一次）：不是时（例如两步之间排上了
+  /// 重抓）返回假、不登记。还没登记过时记下并返回真；已经登记过返回假。
   ///
   /// 登记的有：页面发起的更新、「更新全部」（它在全部结束后说一句汇总）。自动更新、编辑保存后的
   /// 重抓不登记、也不播报，页面加入它们时由页面登记一次。一次更新只告诉一次结果。
-  bool claimResult(int profileId) {
+  bool claimResult(int profileId, Future<bool> run) {
     final target = _rerun[profileId] ?? _syncing[profileId];
-    return target != null && _resultClaimed.add(target);
+    return identical(target, run) && _resultClaimed.add(run);
   }
 
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
@@ -172,7 +173,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 就永远抓不到新 URL。为假时并发调用复用同一在途 future。
   ///
   /// 已经排着重抓时，不管 [rerunIfInFlight] 真假，调用拿到的都是那一次重抓：它开始时读的是库里
-  /// 的最新行，在途那一次的结果反正会被丢弃。加入的调用 [toast] 为假时，那一次重抓失败也不弹提示条。
+  /// 的最新行，在途那一次抓到的是旧链接，成功也会被丢弃。加入的调用 [toast] 为假时，那一次重抓失败也不弹提示条。
   ///
   /// [toast] 为假时失败不弹提示条，但不是静默：在订阅页上发起的更新用它——那一页上
   /// 条目自己会留一行「更新失败：原因」，再弹同一句话是重复。由调用方说明自己在哪里，
