@@ -82,6 +82,15 @@ void main() {
     // 看得见、点得到的应用（不含搜索框里的提示文字）
     final visibleApps = find.byWidgetPredicate((w) => w is Text && RegExp(r'^应用\d\d$').hasMatch(w.data ?? '')).hitTestable();
 
+    // 这一项应用露出来了：点得到，名字整行在搜索框下面、保存按钮上面（没被搜索框盖住，也没被保存按钮挡住）
+    void expectAppShown(WidgetTester tester, String name) {
+      final app = find.text(name);
+      expect(app.hitTestable(), findsOneWidget, reason: '$name 点不到（被盖住或在屏幕外）');
+      final rect = tester.getRect(app);
+      expect(rect.top, greaterThanOrEqualTo(tester.getRect(search).bottom), reason: '$name 被搜索框盖住');
+      expect(rect.bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '$name 被保存按钮挡住');
+    }
+
     Future<void> openAt(WidgetTester tester, Size size) async {
       apps = [
         for (var i = 0; i < 20; i++)
@@ -122,6 +131,7 @@ void main() {
         expect(field.bottom, lessThanOrEqualTo(saveTop), reason: '搜索框被保存按钮挡住');
         expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(size.height - 200), reason: '保存按钮被键盘盖住');
         expect(tester.getTopLeft(find.text('应用00')).dy, lessThan(saveTop), reason: '搜到的第一项没露出来');
+        expectAppShown(tester, '应用00');
         // 键盘弹出、页面换排法以后，焦点还在搜索框里，输入法还连着（键盘不会自己收起）
         expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
         expect(tester.testTextInput.isVisible, isTrue);
@@ -130,6 +140,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(tester.getRect(search).bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy));
+        expectAppShown(tester, '应用10');
       });
     }
 
@@ -193,6 +204,7 @@ void main() {
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(saveTop));
       expect(tester.getTopLeft(find.text('应用00')).dy, lessThan(saveTop));
+      expectAppShown(tester, '应用00');
 
       // 键盘收起：高度够了，回到顶部那一块固定的排法
       tester.view.viewInsets = FakeViewPadding.zero;
@@ -243,6 +255,7 @@ void main() {
       expect(tester.getTopLeft(item).dy, itemTop, reason: '换排法以后列表跳了');
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(itemTop));
+      expectAppShown(tester, tester.widget<Text>(item).data!);
     });
   });
 
