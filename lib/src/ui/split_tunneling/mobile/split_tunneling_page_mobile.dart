@@ -65,6 +65,11 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   bool _hadFocus = false;
   bool _wasPinnedAll = true;
   double? _lastViewport;
+  double? _lastMaxExtent;
+
+  // 这次有焦点以来对齐过搜索框，之后手指没有拖过：搜到的变少、滚动位置被夹到内容末尾以后，
+  // 结果再变多时补回对齐的位置
+  bool _aligned = false;
 
   static const _listBottom = 12.0;
 
@@ -173,23 +178,36 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、手指滚过以后都不往回拉。
   /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
   /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
+  ///
+  /// 对齐以后搜到的变少（搜不到、只剩几项），内容比对齐的位置短，滚动位置被夹到内容末尾；结果再变多时
+  /// 补回对齐的位置（内容仍然不够长就先到末尾），不然第一项只露出一小截。手指拖过以后不补。
   void _reveal() {
     final head = _headSliverKey.currentContext?.findRenderObject();
     if (!mounted || !_scroll.hasClients || head is! _RenderPageHead || head.geometry == null) return;
     final position = _scroll.position;
     final viewport = position.viewportDimension;
+    final maxExtent = position.maxScrollExtent;
     final focused = _searchFocus.hasFocus;
     final pinnedAll = head.pinnedAll;
     final shrunk = _lastViewport != null && viewport < _lastViewport!;
-    final trigger = focused && !pinnedAll && head.tailExtent > 0 && (!_hadFocus || _wasPinnedAll || shrunk);
+    final grew = _lastMaxExtent != null && maxExtent > _lastMaxExtent!;
+    final active = focused && !pinnedAll && head.tailExtent > 0;
+    final trigger = active && (!_hadFocus || _wasPinnedAll || shrunk);
+    final restore = active && _aligned && grew;
     _hadFocus = focused;
     _wasPinnedAll = pinnedAll;
     _lastViewport = viewport;
-    if (!trigger) return;
+    _lastMaxExtent = maxExtent;
+    if (trigger) {
+      _aligned = true;
+    } else if (!active) {
+      _aligned = false;
+    }
+    if (!trigger && !restore) return;
     final note = _noteKey.currentContext?.size?.height ?? 0;
-    final row = MediaQuery.textScalerOf(context).scale(_AppItem.minHeight) + Tiles.gap;
+    final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
     final target = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
-    if (position.pixels < target) position.jumpTo(target.clamp(position.minScrollExtent, position.maxScrollExtent));
+    if (position.pixels < target) position.jumpTo(target.clamp(position.minScrollExtent, maxExtent));
   }
 
   @override
@@ -367,12 +385,18 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       );
     }
 
-    // 两行应用：一行最矮 56，字号放大时跟着放大
-    final row = MediaQuery.textScalerOf(context).scale(_AppItem.minHeight);
+    // 两行应用：一行最矮 56，字号放大时跟着放大（缩小时不变）
+    final row = _AppItem.extentFor(MediaQuery.textScalerOf(context));
     return NotificationListener<ScrollMetricsNotification>(
       // 正文的高度变了（键盘、转屏、分屏）或内容变了：看要不要让搜索框露出来
       onNotification: (n) {
         if (n.depth == 0) _scheduleReveal();
+        return false;
+      },
+      child: NotificationListener<ScrollStartNotification>(
+      // 手指拖动列表：以后按手指的位置，结果恢复时不再补对齐
+      onNotification: (n) {
+        if (n.depth == 0 && n.dragDetails != null) _aligned = false;
         return false;
       },
       child: CustomScrollView(
@@ -396,6 +420,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -438,6 +463,9 @@ class _AppItem extends StatelessWidget {
 
   /// 一行应用最矮多高。
   static const double minHeight = 56;
+
+  /// 按系统字号估一行应用的高度：字号放大时跟着放大；缩小时 [Tile] 的最小高度不缩，仍按 [minHeight]。
+  static double extentFor(TextScaler scaler) => math.max(minHeight, scaler.scale(minHeight));
 
   final AppPackageModel appPackage;
   final bool isSelected;

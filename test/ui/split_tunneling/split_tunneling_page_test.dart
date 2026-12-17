@@ -84,7 +84,8 @@ void main() {
 
     // 这一项应用露出来了：点得到，名字整行在搜索框下面、保存按钮上面（没被搜索框盖住，也没被保存按钮挡住）
     void expectAppShown(WidgetTester tester, String name) {
-      final app = find.text(name);
+      // 只找列表里的名字，不算搜索框里输入的同一串字
+      final app = find.byWidgetPredicate((w) => w is Text && w.data == name);
       expect(app.hitTestable(), findsOneWidget, reason: '$name 点不到（被盖住或在屏幕外）');
       final rect = tester.getRect(app);
       expect(rect.top, greaterThanOrEqualTo(tester.getRect(search).bottom), reason: '$name 被搜索框盖住');
@@ -235,6 +236,76 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
       expect(pixels(tester), before, reason: '正文变高时又对齐了一次搜索框');
+    });
+
+    // 搜到的变少时内容变短，滚动位置被夹到新的最大值；结果恢复后要重新对齐，不能停在被夹住的地方
+    Future<void> searchWithKeyboard(WidgetTester tester) async {
+      await openAt(tester, const Size(700, 360));
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pumpAndSettle();
+      expectAppShown(tester, '应用00');
+    }
+
+    testWidgets('700×360 搜索结果变少后恢复：搜不到再清空，第一项重新露出来', (tester) async {
+      await searchWithKeyboard(tester);
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('没有找到应用'), findsOneWidget);
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expectAppShown(tester, '应用00');
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
+
+    testWidgets('700×360 搜索结果变少后恢复：搜不到、只剩一项、再删字，每一步搜到的第一项都露出来', (tester) async {
+      await searchWithKeyboard(tester);
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      // 只剩一项：内容仍比对齐的位置短，先滚到最底，这一项整行看得见
+      await tester.enterText(search, '应用19');
+      await tester.pumpAndSettle();
+      expectAppShown(tester, '应用19');
+      await tester.enterText(search, '应用1');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expectAppShown(tester, '应用10');
+    });
+
+    testWidgets('700×360 搜索结果变少后恢复：手指拖过以后按手指的位置，不往下拉', (tester) async {
+      await searchWithKeyboard(tester);
+      final aligned = pixels(tester);
+      // 对齐以后手指往下拖一点（往回看），再搜一个搜不到的词、清空
+      await tester.drag(visibleApps.first, const Offset(0, 30));
+      await tester.pumpAndSettle();
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      // 打字时框架会为露出光标稍微滚一点，这里只断言没有被拉回对齐的位置
+      expect(pixels(tester), lessThan(aligned), reason: '手指拖过以后结果恢复时又被拉下去对齐');
+    });
+
+    // 系统字号小于 1 倍时一行应用仍然最矮 56（不跟着缩小）：按 56 算放不放得下两行
+    testWidgets('字号 0.85 倍、正文只比顶部那一块多出不到两行应用：用矮屏的排法，往上滑时顶部那一块跟着走', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 0.85;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openAt(tester, const Size(390, 844));
+      final body = tester.getRect(find.byType(CustomScrollView));
+      final bar = 844 - body.height;
+      // 顶部那一块（含搜索框）的高度：第一项应用的上沿
+      final head = tester.getTopLeft(find.byKey(const ValueKey('com.example.app0'))).dy - body.top;
+      // 两行应用是 56 + 8 + 56 = 120：正文比顶部那一块多 117，第二行放不下
+      tester.view.physicalSize = Size(390, (bar + head + 117).roundToDouble());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final before = tester.getTopLeft(title).dy;
+      await tester.drag(find.text('应用00'), const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(title).dy, lessThan(before), reason: '放不下两整行应用时顶部那一块仍然钉住');
     });
 
     testWidgets('390×700 竖屏先滚列表，再点搜索、键盘弹出（换成整页一起滚）：列表停在原处', (tester) async {
