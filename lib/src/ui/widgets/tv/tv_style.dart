@@ -48,7 +48,7 @@ abstract final class TvStyle {
   /// 页头（标题和页头的按钮）那一行的高度。
   static const double headerHeight = 88;
 
-  /// 页头里带文字的胶囊按钮的高度。
+  /// 带文字的胶囊按钮的高度。
   static const double chipHeight = 48;
 
   // 字号（设计画布上的大小）。手机的字阶到 16 为止；电视隔得远，整体大一档。

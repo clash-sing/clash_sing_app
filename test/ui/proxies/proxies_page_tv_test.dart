@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
@@ -448,6 +449,35 @@ void main() {
     }
   });
 
+  testWidgets('组上按 ↑↓ 在组之间走：最下面的组按 ↓、最上面的组按 ↑ 都停住，不跳进网格', (tester) async {
+    await pumpProxies(tester, state: _buildState(nodes: 40, selected: {'-selector': 'n0'}, autoNodes: 40));
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+    await press(tester, up);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+
+    await press(tester, down, 2);
+    expect(focusIn(tester, 'tv-group-item-2'), isTrue);
+    expect(find.byKey(const ValueKey('tv-proxy-card-a0')), findsOneWidget);
+    await press(tester, down);
+    expect(focusIn(tester, 'tv-group-item-2'), isTrue);
+    await press(tester, up);
+    expect(focusIn(tester, 'tv-group-item-1'), isTrue);
+  });
+
+  testWidgets('按延迟排序、测速结果让拿着焦点的节点挪到最后（还没建出来的地方）：焦点跟着它，并滚进屏幕', (tester) async {
+    SettingsStorage().proxiesSortMode = ProxiesSortMode.delay;
+    await pumpProxies(tester, state: _buildState(nodes: 80, selected: {'-selector': 'n0'}, delayOf: (i) => 10 + i));
+    expect(focusIn(tester, 'tv-proxy-card-n0'), isTrue);
+
+    proxies.replace(_buildState(nodes: 80, selected: {'-selector': 'n0'}, delayOf: (i) => i == 0 ? 9999 : 10 + i));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(focusIn(tester, 'tv-proxy-card-n0'), isTrue);
+    final grid = tester.getRect(find.byType(GridView));
+    final card = tester.getRect(find.byKey(const ValueKey('tv-proxy-card-n0')));
+    expect(grid.contains(card.topLeft) && grid.contains(card.bottomRight), isTrue);
+  });
+
   testWidgets('拼块：左边的组一组，节点网格按列拼成一组，横竖的缝都是 4', (tester) async {
     await pumpProxies(tester);
     BorderRadius? radiusOf(String key) => tester
@@ -540,10 +570,26 @@ class _FakeProxiesCubit extends ProxiesCubit {
 
 /// [bigSelector]：换一个订阅，同名的 '-selector' 组里有 80 个节点，正在用的是最后一个 n79。
 /// [nodes]：'-selector' 组里换成 n0..n(nodes-1)，正在用的看 [selected]
-ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelector = false, int? nodes}) {
+/// [delayOf]：n0..n(nodes-1) 都测过速，延迟按它给。
+/// [autoNodes]：最后一组 '-auto' 改成能手动选的，里面是 a0..a(autoNodes-1)
+ProxiesState _buildState({
+  Map<String, String> selected = const {},
+  bool bigSelector = false,
+  int? nodes,
+  int Function(int i)? delayOf,
+  int? autoNodes,
+}) {
   final count = nodes ?? (bigSelector ? 80 : null);
   final items = count != null
-      ? [for (var i = 0; i < count; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)]
+      ? [
+          for (var i = 0; i < count; i++)
+            ClientGroupItem(
+              tag: 'n$i',
+              type: OutboundType.selector,
+              urlTestTime: delayOf == null ? 0 : 1000,
+              urlTestDelay: delayOf?.call(i) ?? 0,
+            ),
+        ]
       : [
           ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
           ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
@@ -551,9 +597,9 @@ ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelec
   final others = [
     ClientGroupItem(tag: '节点C', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
   ];
-  final auto = [
-    ClientGroupItem(tag: '节点D', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
-  ];
+  final auto = autoNodes != null
+      ? [for (var i = 0; i < autoNodes; i++) ClientGroupItem(tag: 'a$i', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)]
+      : [ClientGroupItem(tag: '节点D', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)];
   return ProxiesState(
     singBox: null,
     groups: [
@@ -576,9 +622,9 @@ ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelec
       // 自动选节点的组：节点只能看、不能选
       ClientGroup(
         tag: '-auto',
-        type: OutboundType.urltest,
-        selectable: false,
-        selected: '节点D',
+        type: autoNodes != null ? OutboundType.selector : OutboundType.urltest,
+        selectable: autoNodes != null,
+        selected: autoNodes != null ? 'a0' : '节点D',
         isExpand: false,
         items: auto,
       ),

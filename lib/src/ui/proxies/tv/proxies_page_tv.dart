@@ -80,6 +80,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     // 只读当时的值、不登记依赖：登记了以后每次进出节点页都要整页重建
     if (first || TickerMode.getValuesNotifier(context).value.enabled) return;
     _selectedGroup = null;
+    // 各节点的焦点也换新的：新订阅里同名的节点不是原来那个
+    _cardNodesGroup = null;
+    _cameFrom = null;
     // 等这一帧画完再让焦点管理忘掉：这一帧里刚拆掉的部件那时已经清理完，不会去查它们的祖先
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) TvFocusScope.forgetFocusIn(context);
@@ -119,9 +122,28 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
 
   bool _isMove(KeyEvent event) => event is KeyDownEvent || event is KeyRepeatEvent;
 
-  /// 组上按 →：进网格，落在这一组正在用的节点上（没有就第一个）；节点按不了时到测速，测速也按不了时停住
+  /// 左边有几组（上一次构建时）
+  int _groupCount = 0;
+
+  /// 组上按键：
+  /// - ↑↓ 在组之间走，最上、最下停住（左边下面空着时按几何找会跳进网格里随便一格）；
+  /// - → 进网格，落在这一组正在用的节点上（没有就第一个）；节点按不了时到测速，测速也按不了时停住。
   KeyEventResult _onGroupKey(int index, KeyEvent event) {
-    if (!_isMove(event) || event.logicalKey != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
+    if (!_isMove(event)) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
+      final next = index + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+      if (next >= 0 && next < _groupCount) {
+        FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+          _groupNode(next),
+          alignmentPolicy: key == LogicalKeyboardKey.arrowUp
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+      return KeyEventResult.handled;
+    }
+    if (key != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
     final layout = _layout;
     if (layout == null || layout.groupIndex != index) return KeyEventResult.handled;
     if (layout.pickable && layout.tags.isNotEmpty) {
@@ -206,12 +228,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       target = target.clamp(position.minScrollExtent, position.maxScrollExtent);
       if (target != position.pixels) controller.jumpTo(target);
     }
+    // 挂在焦点树上才算建好了（卡片滚出去被拆掉以后，节点的 context 还留着，但已经摘下来了）
     final node = _cardNode(layout.tags[index]);
-    if (node.context != null) {
+    if (node.parent != null) {
       node.requestFocus();
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) node.requestFocus();
+        if (mounted && node.parent != null) node.requestFocus();
       });
     }
   }
@@ -264,6 +287,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         ),
       );
     }
+    _groupCount = state.groups.length;
     _selectedGroup ??= math.max(
       0,
       state.groups.indexWhere((g) => g.tag == (liveGroup ?? state.singBox?.defaultGroup)),
@@ -369,7 +393,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         // 列数要先算出来，每一块的圆角按它在第几行第几列定
         final columns = math.max(1, ((constraints.maxWidth - padding.horizontal) / (maxCrossAxisExtent + Tiles.gap)).ceil());
         final row = selectedIndex < 0 ? 0 : selectedIndex ~/ columns;
-        _layout = _GridLayout(
+        final previous = _layout;
+        final layout = _layout = _GridLayout(
           groupIndex: groupIndex,
           groupTag: group.tag,
           tags: [for (final item in sortedItems) item.tag],
@@ -379,6 +404,17 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           pickable: pickable,
           connected: connected,
         );
+        // 按延迟排序时测速结果会让节点换位置：拿着焦点的那一格挪到了别处（可能挪到还没建出来的地方，
+        // 那一格被拆掉，焦点就丢了），焦点跟着它过去，并滚到它那里
+        final focused = _cardNodes.entries.firstWhereOrNull((e) => e.value.hasPrimaryFocus)?.key;
+        if (focused != null && previous != null && previous.groupTag == layout.groupTag) {
+          final to = layout.tags.indexOf(focused);
+          if (to >= 0 && to != previous.tags.indexOf(focused)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && identical(_layout, layout)) _focusCard(layout, to);
+            });
+          }
+        }
         return GridView.builder(
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
           key: ValueKey('tv-proxy-grid-${group.tag}-$_gridGeneration'),
