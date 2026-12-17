@@ -1,11 +1,13 @@
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'tv_focus.dart';
 import 'tv_style.dart';
 
-/// TV 可聚焦卡片：面板底色的一块，拿到焦点时外面一圈框并放大一点（见 [TvSurface]）。
+/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、底色略深（见 [TvSurface]）。
+/// 一组挨着的卡片拼成一个大圆角矩形：圆角由 [radius] 给（`tileRadius`，见 [TvTileColumn]）。
 /// OK 键 / 空格 / 点击 触发 [onActivate]；遥控器方向键由框架默认方向遍历处理。
 ///
 /// [onActivate] 为 null 时卡片不可聚焦（方向遍历会跳过），
@@ -21,7 +23,7 @@ class TvCard extends StatefulWidget {
     this.capsule = false,
     this.color,
     this.minHeight = 0,
-    this.lift = true,
+    this.radius,
     this.primary = false,
     this.autofocus = false,
     this.focusNode,
@@ -56,8 +58,8 @@ class TvCard extends StatefulWidget {
   final Color? color;
   final double minHeight;
 
-  /// 拿到焦点时放大（见 [TvSurface.lift]）。
-  final bool lift;
+  /// 每个角的圆角：在一组拼块里时由 `tileRadius` 算出（见 [TvSurface.radius]）。
+  final BorderRadius? radius;
 
   @override
   State<TvCard> createState() => _TvCardState();
@@ -81,7 +83,7 @@ class _TvCardState extends State<TvCard> {
       autofocus: widget.autofocus,
       enabled: widget.onActivate != null,
       // FocusableActionDetector 不主动重建子树，焦点变化需手动触发重建，
-      // 否则 hasFocus 驱动的放大/描边视觉不会刷新
+      // 否则 hasFocus 驱动的描边和底色不会刷新
       onFocusChange: (_) => setState(() {}),
       // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
       shortcuts: const {
@@ -101,30 +103,26 @@ class _TvCardState extends State<TvCard> {
           _node.requestFocus();
           widget.onActivate?.call();
         },
-        // 上下的留白见 [TvStyle.gap]
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: TvStyle.focusReach),
-          child: TvSurface(
-            focused: _node.hasFocus,
-            selected: widget.selected,
-            primary: widget.primary,
-            capsule: widget.capsule,
-            color: widget.color,
-            padding: widget.padding,
-            minHeight: widget.minHeight,
-            lift: widget.lift,
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(fontSize: TvStyle.body),
-              child: widget.leading == null
-                  ? widget.child
-                  : Row(
-                      children: [
-                        widget.leading!,
-                        const SizedBox(width: 16),
-                        Expanded(child: widget.child),
-                      ],
-                    ),
-            ),
+        child: TvSurface(
+          focused: _node.hasFocus,
+          selected: widget.selected,
+          primary: widget.primary,
+          capsule: widget.capsule,
+          radius: widget.radius,
+          color: widget.color,
+          padding: widget.padding,
+          minHeight: widget.minHeight,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(fontSize: TvStyle.body),
+            child: widget.leading == null
+                ? widget.child
+                : Row(
+                    children: [
+                      widget.leading!,
+                      const SizedBox(width: 16),
+                      Expanded(child: widget.child),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -133,7 +131,7 @@ class _TvCardState extends State<TvCard> {
 }
 
 /// TV 行式条目：最小高度 [TvStyle.hitExtent]，title/subtitle/trailing 布局。
-/// 只有一行字（没有 [subtitle]）时是胶囊，两行时是圆角块。
+/// 在一组拼块里时按 [radius] 画；单独一行时，只有一行字（没有 [subtitle]）是胶囊，两行是圆角块。
 class TvListItem extends StatelessWidget {
   final Widget title;
   final Widget? subtitle;
@@ -146,6 +144,12 @@ class TvListItem extends StatelessWidget {
   /// 出现时自己拿焦点（对话框里的默认项）
   final bool autofocus;
 
+  /// 在一组拼块里的圆角（见 [TvTileColumn]）
+  final BorderRadius? radius;
+
+  /// 外面要把焦点直接交给这一行时传入
+  final FocusNode? focusNode;
+
   const TvListItem({
     super.key,
     required this.title,
@@ -154,6 +158,8 @@ class TvListItem extends StatelessWidget {
     this.onActivate,
     this.selected = false,
     this.autofocus = false,
+    this.radius,
+    this.focusNode,
   });
 
   @override
@@ -167,6 +173,8 @@ class TvListItem extends StatelessWidget {
       // 按不了的一行不带底色（有底色的都能按）
       color: onActivate == null ? const Color(0x00000000) : null,
       capsule: subtitle == null,
+      radius: radius,
+      focusNode: focusNode,
       minHeight: TvStyle.hitExtent,
       padding: EdgeInsets.fromLTRB(24, subtitle == null ? 12 : 14, 20, subtitle == null ? 12 : 14),
       child: Row(
@@ -210,6 +218,9 @@ class TvSettingTile extends StatelessWidget {
   /// 出现时自己拿焦点（页面的第一项）
   final bool autofocus;
 
+  /// 在一组拼块里的圆角（见 [TvTileColumn]）
+  final BorderRadius? radius;
+
   const TvSettingTile({
     super.key,
     required this.title,
@@ -218,6 +229,7 @@ class TvSettingTile extends StatelessWidget {
     this.onActivate,
     this.alarm = false,
     this.autofocus = false,
+    this.radius,
   });
 
   @override
@@ -233,6 +245,31 @@ class TvSettingTile extends StatelessWidget {
       trailing: trailing,
       onActivate: onActivate,
       autofocus: autofocus,
+      radius: radius,
+    );
+  }
+}
+
+/// 竖排的一组拼块，和手机的拼块同一条规则：块和块之间隔 [Tiles.gap]，
+/// 每一块的每个角，贴着整组外轮廓的用 [Tiles.outer]，其余用 [Tiles.inner]（`tileRadius`）。
+/// 每一块由 [tiles] 里对应的函数按算好的圆角建出来。
+class TvTileColumn extends StatelessWidget {
+  const TvTileColumn({super.key, required this.tiles});
+
+  final List<Widget Function(BorderRadius radius)> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = tiles.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(height: Tiles.gap),
+          tiles[i](tileRadius(index: i, count: count)),
+        ],
+      ],
     );
   }
 }

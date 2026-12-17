@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:flutter/services.dart';
@@ -19,13 +20,34 @@ void main() {
     );
   }
 
-  /// 焦点框：块外面一圈正文色的描边
-  /// 先画底色那一块，再在外面画焦点框
-  PaintPattern focusRing() => paints
+  /// 先画底色那一块，再在里面画焦点框（[color] 色的描边）
+  PaintPattern focusRing(Color color) => paints
     ..rrect(style: PaintingStyle.fill)
-    ..rrect(style: PaintingStyle.stroke, color: tone.ink, strokeWidth: TvStyle.focusRingWidth);
+    ..rrect(style: PaintingStyle.stroke, color: color, strokeWidth: TvStyle.focusRingWidth);
 
-  testWidgets('TvCard 可获得焦点，聚焦后块外面出现正文色的焦点框', (tester) async {
+  /// 取出画出来的底色和焦点框
+  (RRect? fill, RRect? ring, Color? fillColor) painted(WidgetTester tester) {
+    RRect? fill, ring;
+    Color? fillColor;
+    expect(
+      tester.renderObject(find.byType(TvCard)),
+      paints
+        ..something((method, args) {
+          if (method == #drawRRect) {
+            final paint = args[1] as Paint;
+            if (paint.style == PaintingStyle.fill && fill == null) {
+              fill = args[0] as RRect;
+              fillColor = paint.color;
+            }
+            if (paint.style == PaintingStyle.stroke) ring = args[0] as RRect;
+          }
+          return ring != null;
+        }),
+    );
+    return (fill, ring, fillColor);
+  }
+
+  testWidgets('TvCard 可获得焦点，聚焦后块里面出现正文色的焦点框，底色略深一点', (tester) async {
     // 提供 onActivate：卡片可聚焦性与 onActivate 联动（enabled 跟随回调非空），
     // 实际使用中可聚焦卡片必有激活回调
     await pumpCard(
@@ -33,8 +55,9 @@ void main() {
       TvCard(onActivate: () {}, child: const Text('卡片内容')),
     );
 
-    // 初始无焦点：没有焦点框
-    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing()));
+    // 初始无焦点：没有焦点框，底色是面板色
+    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing(tone.ink)));
+    expect(tester.renderObject(find.byType(TvCard)), paints..rrect(style: PaintingStyle.fill, color: tone.card));
 
     // tap 使其获得焦点（TvCard 内部点击即 requestFocus）
     await tester.tap(find.byType(TvCard));
@@ -44,49 +67,58 @@ void main() {
       isTrue,
       reason: 'tap 后 TvCard 应持有焦点',
     );
-    expect(tester.renderObject(find.byType(TvCard)), focusRing());
+    expect(tester.renderObject(find.byType(TvCard)), focusRing(tone.ink));
+    expect(painted(tester).$3?.toARGB32(), tone.bar.toARGB32());
   });
 
-  testWidgets('选中的块是深蓝底；它拿到焦点时深蓝底和焦点框同时在', (tester) async {
+  testWidgets('选中的块是深蓝底；它拿到焦点时深蓝底还在，焦点框换成深蓝上的字色', (tester) async {
     await pumpCard(
       tester,
       TvCard(selected: true, onActivate: () {}, child: const Text('卡片内容')),
     );
     final fill = paints..rrect(style: PaintingStyle.fill, color: tone.sel);
     expect(tester.renderObject(find.byType(TvCard)), fill);
-    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing()));
+    expect(tester.renderObject(find.byType(TvCard)), isNot(focusRing(tone.onSel)));
 
     await tester.tap(find.byType(TvCard));
     await tester.pumpAndSettle();
     expect(tester.renderObject(find.byType(TvCard)), fill);
-    expect(tester.renderObject(find.byType(TvCard)), focusRing());
+    expect(tester.renderObject(find.byType(TvCard)), focusRing(tone.onSel));
   });
 
-  testWidgets('焦点框画在块的外面：比底色那一块大出一圈', (tester) async {
+  testWidgets('拼块：底色和焦点框都按给的圆角画，焦点框在块里面（不压到旁边的块）', (tester) async {
+    const radius = BorderRadius.only(
+      topLeft: Radius.circular(28),
+      topRight: Radius.circular(28),
+      bottomLeft: Radius.circular(8),
+      bottomRight: Radius.circular(8),
+    );
+    await pumpCard(
+      tester,
+      SizedBox(width: 300, child: TvCard(radius: radius, onActivate: () {}, child: const Text('卡片内容'))),
+    );
+    await tester.tap(find.byType(TvCard));
+    await tester.pumpAndSettle();
+    final (fill, ring, _) = painted(tester);
+    expect(fill!.tlRadiusX, 28);
+    expect(fill.blRadiusX, 8);
+    // 描边的中线在块边缘里面半个线宽：整圈描边都落在块里
+    const half = TvStyle.focusRingWidth / 2;
+    expect(ring!.left, closeTo(fill.left + half, 0.01));
+    expect(ring.width, closeTo(fill.width - 2 * half, 0.01));
+    expect(ring.tlRadiusX, closeTo(28 - half, 0.01));
+    expect(ring.blRadiusX, closeTo(8 - half, 0.01));
+  });
+
+  testWidgets('拿到焦点时不放大：拼块之间的缝不被挤掉，靠边的块不被推出屏幕', (tester) async {
     await pumpCard(
       tester,
       SizedBox(width: 300, child: TvCard(onActivate: () {}, child: const Text('卡片内容'))),
     );
+    final before = tester.getRect(find.text('卡片内容'));
     await tester.tap(find.byType(TvCard));
     await tester.pumpAndSettle();
-    RRect? fillRect, ringRect;
-    expect(
-      tester.renderObject(find.byType(TvCard)),
-      paints
-        ..something((method, args) {
-          if (method == #drawRRect) {
-            final paint = args[1] as Paint;
-            if (paint.style == PaintingStyle.fill) fillRect ??= args[0] as RRect;
-            if (paint.style == PaintingStyle.stroke) ringRect = args[0] as RRect;
-          }
-          return ringRect != null;
-        }),
-    );
-    expect(fillRect, isNotNull);
-    // 描边的中线离块边缘 = 隔开的距离 + 半个线宽
-    const out = TvStyle.focusRingGap + TvStyle.focusRingWidth / 2;
-    expect(ringRect!.left, closeTo(fillRect!.left - out, 0.01));
-    expect(ringRect!.width, closeTo(fillRect!.width + 2 * out, 0.01));
+    expect(tester.getRect(find.text('卡片内容')), before);
   });
 
   testWidgets('OK 键（Enter/Select）触发 onActivate', (tester) async {
@@ -106,5 +138,36 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(activations, 1, reason: 'OK（select）键应触发 onActivate');
+  });
+
+  testWidgets('一组拼块：块和块之间留一样的缝，只有贴着整组外轮廓的角是大圆角', (tester) async {
+    final got = <String, BorderRadius>{};
+    Widget tile(String name, BorderRadius r) {
+      got[name] = r;
+      return TvListItem(key: ValueKey(name), title: Text(name), radius: r, onActivate: () {});
+    }
+
+    await pumpCard(
+      tester,
+      SizedBox(
+        width: 300,
+        child: TvTileColumn(tiles: [
+          (r) => tile('a', r),
+          (r) => tile('b', r),
+          (r) => tile('c', r),
+        ]),
+      ),
+    );
+
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+    expect(got['a'], const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(got['b'], const BorderRadius.all(small));
+    expect(got['c'], const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
+    final a = tester.getRect(find.byKey(const ValueKey('a')));
+    final b = tester.getRect(find.byKey(const ValueKey('b')));
+    final c = tester.getRect(find.byKey(const ValueKey('c')));
+    expect(b.top - a.bottom, Tiles.gap);
+    expect(c.top - b.bottom, Tiles.gap);
   });
 }
