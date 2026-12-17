@@ -62,9 +62,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 上一次重建时的订阅和正在用的组
   (int, String?)? _seenFor;
 
-  /// 节点页不在前台时换了订阅，或者正在用的组变了（例如在主屏连上了）：忘掉上次看的是哪一组，
-  /// 也让焦点管理忘掉上次离开时的那一项。再打开时和第一次打开一样，显示正在用的节点所在的组，
-  /// 焦点落在正在用的节点上。节点页在前台时不动，免得正看着的组突然被换掉。
+  /// 节点页不在前台时换了订阅，或者正在用的组变了（例如在主屏连上了）：忘掉上次看的是哪一组、
+  /// 各组滚到了哪里，也让焦点管理忘掉上次离开时的那一项。再打开时和第一次打开一样，显示正在用的
+  /// 节点所在的组，滚到它那一行，焦点落在它上面。节点页在前台时不动，免得正看着的组突然被换掉。
   void _forgetSelectionIfChanged(int profileId, String? liveGroup) {
     final seen = (profileId, liveGroup);
     if (seen == _seenFor) return;
@@ -73,6 +73,16 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     if (first || TickerMode.valuesOf(context).enabled) return;
     _selectedGroup = null;
     TvFocusScope.forgetFocusIn(context);
+    // 新订阅里常有同名的组，按组名留着的滚动位置要作废：换新的控制器，网格也整个重建
+    // （同一个网格换控制器时会接着用原来的滚动位置）。等这一帧网格换上新的以后再释放旧的
+    final old = _gridControllers.values.toList();
+    _gridControllers.clear();
+    _gridGeneration++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final controller in old) {
+        controller.dispose();
+      }
+    });
   }
 
   FocusNode _groupNode(int index) => _groupNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'tv-group-$index'));
@@ -125,8 +135,6 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     });
     final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
     final profileId = context.select<ProfileCubit, int>((cubit) => cubit.state.profileId);
-    // 读这一下也让节点页在切到前台、切到后台时重建
-    TickerMode.valuesOf(context);
     _forgetSelectionIfChanged(profileId, liveGroup);
     if (state.groups.isEmpty) {
       final hasProfile = profileId > 0;
@@ -259,7 +267,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         final row = selectedIndex < 0 ? 0 : selectedIndex ~/ columns;
         return GridView.builder(
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
-          key: ValueKey('tv-proxy-grid-${group.tag}'),
+          key: ValueKey('tv-proxy-grid-${group.tag}-$_gridGeneration'),
           // 选中的节点在下面时，先滚到它的上一行，让它带着上下文出现在屏幕里
           controller: _gridController(group.tag, math.max(0, row - 1) * (mainAxisExtent + Tiles.gap)),
           padding: padding,
@@ -304,6 +312,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
 
   /// 每个分组的网格滚动控制器：第一次显示这一组时从 [initialOffset] 开始
   final Map<String, ScrollController> _gridControllers = {};
+
+  /// 网格作废过几次（见 [_forgetSelectionIfChanged]）：变了以后各组的网格整个重建
+  int _gridGeneration = 0;
 
   ScrollController _gridController(String tag, double initialOffset) =>
       _gridControllers.putIfAbsent(tag, () => ScrollController(initialScrollOffset: initialOffset));

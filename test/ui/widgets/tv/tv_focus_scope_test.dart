@@ -208,4 +208,35 @@ void main() {
       reason: '对话框关闭后方向键应恢复首焦',
     );
   });
+
+  testWidgets('forgetFocusIn：记着的那一项已经从树上拆掉了也不出错', (tester) async {
+    var active = 0;
+    var showA = true;
+    late StateSetter rebuild;
+    late BuildContext page;
+    await tester.pumpWidget(boilerplate(StatefulBuilder(builder: (context, setState) {
+      rebuild = setState;
+      return TvFocusScope(
+        activeKey: active,
+        child: Column(children: [
+          if (showA) TvCard(key: const ValueKey('a'), onActivate: () {}, child: const Text('a')),
+          Builder(builder: (context) {
+            page = context;
+            return TvCard(key: const ValueKey('b'), onActivate: () {}, child: const Text('b'));
+          }),
+        ]),
+      );
+    })));
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.text('a'))).hasFocus, isTrue);
+
+    // 切到另一块：「a」记在第 0 块名下；然后「a」被拆掉
+    rebuild(() => active = 1);
+    await tester.pumpAndSettle();
+    rebuild(() => showA = false);
+    await tester.pumpAndSettle();
+
+    TvFocusScope.forgetFocusIn(page);
+    expect(tester.takeException(), isNull);
+  });
 }

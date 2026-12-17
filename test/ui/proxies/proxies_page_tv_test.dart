@@ -30,6 +30,23 @@ void main() {
   setUp(SettingsStorage.mockInit); // 注入 MemoryStorage,隔离 MMKV(页面读排序/视图设置)
 
   late ProfileCubit profile;
+  late _FakeProxiesCubit proxies;
+
+  /// 和 App 里一样的路由结构：主屏和节点页是壳里的两个分支，打开时在节点页
+  GoRouter shellRouter() => GoRouter(
+    initialLocation: '/proxies',
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (c, s, shell) => TvFocusScope(activeKey: shell.currentIndex, child: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/', builder: (c, s) => Scaffold(body: TvCard(onActivate: () {}, child: const Text('home')))),
+          ]),
+          StatefulShellBranch(routes: [GoRoute(path: '/proxies', builder: (c, s) => const ProxiesPage())]),
+        ],
+      ),
+    ],
+  );
 
   /// [chain] 是 GroupCubit 给的选中链路（默认组一路选下去），最后一组是正在用的节点所在的组。
   /// [router] 不为 null 时按 App 里的路由结构放：主屏和节点页是壳里的两个分支，打开时在节点页
@@ -55,6 +72,7 @@ void main() {
 
 
     final proxiesCubit = _FakeProxiesCubit();
+    proxies = proxiesCubit;
     addTearDown(proxiesCubit.close);
     final fixed = _buildState();
     final groupCubit = _FixedGroupCubit(GroupState(
@@ -176,20 +194,7 @@ void main() {
   });
 
   testWidgets('换了订阅以后再打开节点页：回到正在用的节点所在的组、焦点在正在用的节点上，不回到上次看的组', (tester) async {
-    final router = GoRouter(
-      initialLocation: '/proxies',
-      routes: [
-        StatefulShellRoute.indexedStack(
-          builder: (c, s, shell) => TvFocusScope(activeKey: shell.currentIndex, child: shell),
-          branches: [
-            StatefulShellBranch(routes: [
-              GoRoute(path: '/', builder: (c, s) => Scaffold(body: TvCard(onActivate: () {}, child: const Text('home')))),
-            ]),
-            StatefulShellBranch(routes: [GoRoute(path: '/proxies', builder: (c, s) => const ProxiesPage())]),
-          ],
-        ),
-      ],
-    );
+    final router = shellRouter();
     await pumpProxies(tester, router: () => router);
     expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
 
@@ -207,6 +212,36 @@ void main() {
     router.go('/proxies');
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+  });
+
+  testWidgets('换了订阅、新订阅里同名的组很长：再打开时滚到正在用的节点那一行，焦点在它上面', (tester) async {
+    final router = shellRouter();
+    await pumpProxies(tester, router: () => router);
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+    router.go('/');
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    proxies.replace(_buildState(bigSelector: true));
+    // ignore: invalid_use_of_visible_for_testing_member
+    profile.emit(profile.state.copyWith(profileId: 2));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    router.go('/proxies');
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-proxy-card-n79'), isTrue);
+  });
+
+  testWidgets('节点页在前台时换了订阅：不重置，正看着的组不被换掉', (tester) async {
+    final router = shellRouter();
+    await pumpProxies(tester, router: () => router);
+    nodeOf(tester, 'tv-group-item-1').requestFocus();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
+
+    // ignore: invalid_use_of_visible_for_testing_member
+    profile.emit(profile.state.copyWith(profileId: 2));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
+    expect(cardHasFocus(tester, 'tv-group-item-1'), isTrue);
   });
 
   testWidgets('测速时延迟数字变淡：改文字颜色，不给每一格套一层透明度（弱的电视盒子上每层都要单独合成）', (tester) async {
@@ -328,6 +363,13 @@ class _FakeProxiesCubit extends ProxiesCubit {
   @override
   ProxiesState get state => _fixed;
 
+  /// 换了订阅：分组整个换成 [next]
+  void replace(ProxiesState next) {
+    _fixed = next;
+    // ignore: invalid_use_of_visible_for_testing_member
+    emit(_fixed);
+  }
+
   /// 换节点：内核回推以后这一组的选中项变成新选的节点
   @override
   void selectProxy({required String groupTag, required String outboundTag}) {
@@ -337,11 +379,14 @@ class _FakeProxiesCubit extends ProxiesCubit {
   }
 }
 
-ProxiesState _buildState({Map<String, String> selected = const {}}) {
-  final items = [
-    ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
-    ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
-  ];
+/// [bigSelector]：换一个订阅，同名的 '-selector' 组里有 80 个节点，正在用的是最后一个 n79
+ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelector = false}) {
+  final items = bigSelector
+      ? [for (var i = 0; i < 80; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)]
+      : [
+          ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
+          ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
+        ];
   final others = [
     ClientGroupItem(tag: '节点C', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
   ];
@@ -355,7 +400,7 @@ ProxiesState _buildState({Map<String, String> selected = const {}}) {
         tag: '-selector',
         type: OutboundType.selector,
         selectable: true,
-        selected: selected['-selector'] ?? '节点B',
+        selected: selected['-selector'] ?? (bigSelector ? 'n79' : '节点B'),
         isExpand: false,
         items: items,
       ),

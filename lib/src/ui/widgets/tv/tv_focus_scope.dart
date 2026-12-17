@@ -38,8 +38,11 @@ class TvFocusScope extends StatefulWidget {
     final state = page.findAncestorStateOfType<_TvFocusScopeState>();
     if (state == null) return;
     bool inside(FocusNode node) {
+      // 所在的部件已经拆掉了、或者已经不在这个焦点范围里的，一并忘掉：切回去时也用不上它。
+      // 先做这两样判断，不去查已经拆掉的部件的祖先
       final context = node.context;
-      if (context == null) return false;
+      if (context == null || !context.mounted) return true;
+      if (!node.ancestors.contains(state._scopeNode)) return true;
       if (identical(context, page)) return true;
       var found = false;
       context.visitAncestorElements((element) {
