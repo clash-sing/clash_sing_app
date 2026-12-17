@@ -70,9 +70,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     if (seen == _seenFor) return;
     final first = _seenFor == null;
     _seenFor = seen;
-    if (first || TickerMode.valuesOf(context).enabled) return;
+    // 只读当时的值、不登记依赖：登记了以后每次进出节点页都要整页重建
+    if (first || TickerMode.getValuesNotifier(context).value.enabled) return;
     _selectedGroup = null;
-    TvFocusScope.forgetFocusIn(context);
+    // 等这一帧画完再让焦点管理忘掉：这一帧里刚拆掉的部件那时已经清理完，不会去查它们的祖先
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) TvFocusScope.forgetFocusIn(context);
+    });
     // 新订阅里常有同名的组，按组名留着的滚动位置要作废：换新的控制器，网格也整个重建
     // （同一个网格换控制器时会接着用原来的滚动位置）。等这一帧网格换上新的以后再释放旧的
     final old = _gridControllers.values.toList();

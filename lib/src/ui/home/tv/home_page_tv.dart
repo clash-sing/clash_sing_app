@@ -651,11 +651,17 @@ class _Hint extends StatelessWidget {
       builder: (context, constraints) {
         // 高度按焦点在电源键上时的那段字留（它最长，可能两行）：焦点移走、字变短时，
         // 电源键和状态词不跟着上下跳。至少一行高：正在启停时这一行是空的
+        // 量的时候和 Text 画的时候用同一套：继承的字体和字距、语言、行高规则，否则折行的地方不一样
         final width = math.min(400.0, constraints.maxWidth);
+        final inherited = DefaultTextStyle.of(context);
         final full = TextPainter(
-          text: TextSpan(text: _text(l10n, failure, onPower: true), style: style),
+          text: TextSpan(text: _text(l10n, failure, onPower: true), style: inherited.style.merge(style)),
+          textAlign: TextAlign.center,
           textDirection: Directionality.of(context),
+          locale: Localizations.maybeLocaleOf(context),
           textScaler: MediaQuery.textScalerOf(context),
+          textHeightBehavior: inherited.textHeightBehavior ?? DefaultTextHeightBehavior.maybeOf(context),
+          textWidthBasis: inherited.textWidthBasis,
           maxLines: 2,
           ellipsis: '…',
         )..layout(maxWidth: width);

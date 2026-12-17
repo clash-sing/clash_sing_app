@@ -60,8 +60,9 @@ void main() {
     Future<bool> Function(BuildContext)? permissionChecker,
     Future<bool> Function(BuildContext)? localNetworkChecker,
     FlutterSingBox? singBox,
+    Size size = const Size(1280, 720),
   }) async {
-    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -200,6 +201,15 @@ void main() {
     await tester.pump();
     expect(find.text('Press OK to disconnect'), findsOneWidget);
     expect(tester.getRect(find.text('Press OK to disconnect')), hintBox, reason: '提示这一行的位置不跟着变');
+
+    // 屏幕窄一点时「Press OK to disconnect」刚好折成两行：留的高度要和真画出来的一样
+    for (final width in [880.0, 900.0, 905.0]) {
+      await pumpHome(tester, proxyState: const ProxyStarted(), size: Size(width, 720));
+      final box = tester.getRect(find.byKey(const ValueKey('tv-power-button')));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(tester.getRect(find.byKey(const ValueKey('tv-power-button'))), box, reason: '宽 $width');
+    }
 
     // 焦点在电源键上时提示是两行、移走后只剩一行：电源键不跟着上下跳
     await pumpHome(tester, proxyState: const ProxyStopped(), failure: VpnErrorKind.permissionDenied);
