@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/desktop/split_tunneling_page_desktop.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/mobile/split_tunneling_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -310,11 +311,18 @@ void main() {
       final body = tester.getRect(find.byType(CustomScrollView));
       final bar = 844 - body.height;
       // 顶部那一块（含搜索框）的高度：第一项应用的上沿
-      final head = tester.getTopLeft(find.byKey(const ValueKey('com.example.app0'))).dy - body.top;
-      // 两行应用是 56 + 8 + 56 = 120：正文比顶部那一块多 117，第二行放不下
+      final first = tester.getRect(find.byKey(const ValueKey('com.example.app0')));
+      final head = first.top - body.top;
+      expect(first.height, 56, reason: '字号缩小时一行应用应该仍是 56');
+      // 两行应用加间隔加列表底边留白是 56 + 4 + 56 + 12 = 128：正文比顶部那一块多 117，第二行放不下
       tester.view.physicalSize = Size(390, (bar + head + 117).roundToDouble());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(CustomScrollView)).height - head,
+        lessThan(2 * first.height + Tiles.gap + 12),
+        reason: '构造的正文放得下两行应用，测的不是放不下的边界',
+      );
       final before = tester.getTopLeft(title).dy;
       await tester.drag(find.text('应用00'), const Offset(0, -100));
       await tester.pumpAndSettle();
@@ -380,9 +388,14 @@ void main() {
       final row = first.height;
       expect(row, greaterThan(scaler.scale(56)), reason: '这个字号下一行应用应该比 scale(56) 高');
       // 两行应用加间隔加列表底边留白，少 3：第二行放不下
-      tester.view.physicalSize = Size(390, (bar + head + 2 * row + 8 + 12 - 3).roundToDouble());
+      tester.view.physicalSize = Size(390, (bar + head + 2 * row + Tiles.gap + 12 - 3).roundToDouble());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(CustomScrollView)).height - head,
+        lessThan(2 * row + Tiles.gap + 12),
+        reason: '构造的正文放得下两行应用，测的不是放不下的边界',
+      );
       final before = tester.getTopLeft(title).dy;
       await tester.drag(find.text('应用00'), const Offset(0, -100));
       await tester.pumpAndSettle();
@@ -518,6 +531,42 @@ void main() {
         expect(shownToReader(tester, RegExp('应用00')), isFalse, reason: '被盖住的应用在读屏里仍算看得见');
         // 下面露出来的应用照常读得到
         expect(shownToReader(tester, RegExp('应用05')), isTrue);
+        handle.dispose();
+      });
+
+      // 读屏报的「共几项」：滚动节点的列表项个数只算列出的应用，顶部那一块和搜索框不算
+      testWidgets('390×844 竖屏：读屏里列表的项数是列出的应用个数，搜索后跟着变，搜不到时不报个数', (tester) async {
+        final handle = tester.ensureSemantics();
+        await openAt(tester, const Size(390, 844));
+        // 带滚动位置的那个节点（列表分成钉住与滚动两部分时，它是滚动语义节点下面的一层）
+        int? count() {
+          SemanticsNode? scrolling(SemanticsNode node) {
+            if (node.getSemanticsData().scrollExtentMax != null) return node;
+            SemanticsNode? found;
+            node.visitChildren((child) {
+              found = scrolling(child);
+              return found == null;
+            });
+            return found;
+          }
+
+          final outer = tester.getSemantics(find.descendant(
+            of: list,
+            matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_ScrollSemantics'),
+          ));
+          return scrolling(outer)!.getSemanticsData().scrollChildCount;
+        }
+        expect(count(), 20, reason: '列出 20 个应用时读屏拿到的项数不对');
+
+        // 「应用1」搜到应用10～应用19
+        await tester.enterText(search, '应用1');
+        await tester.pumpAndSettle();
+        expect(count(), 10, reason: '搜索过滤以后项数没有跟着变');
+
+        await tester.enterText(search, 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('应用00'), findsNothing);
+        expect(count(), isNull, reason: '搜不到应用时不该报项数');
         handle.dispose();
       });
     });

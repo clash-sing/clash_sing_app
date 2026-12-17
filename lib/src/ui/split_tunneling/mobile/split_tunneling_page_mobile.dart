@@ -411,6 +411,8 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         return false;
       },
       child: CustomScrollView(
+        // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
+        semanticChildCount: message == null ? apps.length : null,
         slivers: [
           _PageHead(
             key: _headSliverKey,
