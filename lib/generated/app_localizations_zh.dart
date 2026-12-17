@@ -1351,6 +1351,12 @@ class SZh extends S {
 
   @override
   String get dataUsedUp => '流量已用完';
+
+  @override
+  String get tvPressToConnect => '按确认键连接';
+
+  @override
+  String get tvPressToDisconnect => '按确认键断开';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2699,4 +2705,10 @@ class SZhHant extends SZh {
 
   @override
   String get dataUsedUp => '流量已用完';
+
+  @override
+  String get tvPressToConnect => '按確認鍵連線';
+
+  @override
+  String get tvPressToDisconnect => '按確認鍵中斷連線';
 }

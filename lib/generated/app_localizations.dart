@@ -2554,6 +2554,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'流量已用完'**
   String get dataUsedUp;
+
+  /// No description provided for @tvPressToConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键连接'**
+  String get tvPressToConnect;
+
+  /// No description provided for @tvPressToDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键断开'**
+  String get tvPressToDisconnect;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

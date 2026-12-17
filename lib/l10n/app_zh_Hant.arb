@@ -554,5 +554,7 @@
   "@remainingShort": {"placeholders": {"amount": {"type": "String"}}},
   "expiresInDays": "{days} 天後到期",
   "@expiresInDays": {"placeholders": {"days": {"type": "int"}}},
-  "dataUsedUp": "流量已用完"
+  "dataUsedUp": "流量已用完",
+  "tvPressToConnect": "按確認鍵連線",
+  "tvPressToDisconnect": "按確認鍵中斷連線"
 }

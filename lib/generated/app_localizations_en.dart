@@ -1400,4 +1400,10 @@ class SEn extends S {
 
   @override
   String get dataUsedUp => 'Data used up';
+
+  @override
+  String get tvPressToConnect => 'Press OK to connect';
+
+  @override
+  String get tvPressToDisconnect => 'Press OK to disconnect';
 }

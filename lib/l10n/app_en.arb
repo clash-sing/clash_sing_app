@@ -554,5 +554,7 @@
   "@remainingShort": {"placeholders": {"amount": {"type": "String"}}},
   "expiresInDays": "{days, plural, =1{Expires in 1 day} other{Expires in {days} days}}",
   "@expiresInDays": {"placeholders": {"days": {"type": "int"}}},
-  "dataUsedUp": "Data used up"
+  "dataUsedUp": "Data used up",
+  "tvPressToConnect": "Press OK to connect",
+  "tvPressToDisconnect": "Press OK to disconnect"
 }
