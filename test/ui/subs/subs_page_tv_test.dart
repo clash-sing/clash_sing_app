@@ -255,6 +255,62 @@ void main() {
     expect(items.calls, isEmpty);
   });
 
+  group('在删除确认框里按住确认键', () {
+    Future<void> hold(WidgetTester tester, LogicalKeyboardKey key, int repeats) async {
+      await tester.sendKeyDownEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      for (var i = 0; i < repeats; i++) {
+        await tester.sendKeyRepeatEvent(key);
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('按住「删除」：删掉以后，连发不会把接手焦点的卡片设为当前、也不更新它', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 2);
+      await press(tester, right);
+      await press(tester, down);
+      await press(tester, ok);
+      await press(tester, down);
+      await hold(tester, ok, 3);
+
+      expect(subs.deleted, [2]);
+      expect(onCard(3), isTrue);
+      expect(subs.selected, isEmpty);
+      expect(items.calls, isEmpty);
+    });
+
+    testWidgets('按住「取消」：确认框关掉以后，连发不会把它再打开', (tester) async {
+      await bootstrapDb(tester);
+      await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+      final l10n = S.of(tester.element(find.byType(SubsPage)));
+      await press(tester, right);
+      await press(tester, down);
+      await press(tester, ok);
+      expect(find.text(l10n.confirmDelete), findsOneWidget);
+      // 奇数次连发：如果连发会把确认框再打开、再关掉，停下时它是开着的
+      await hold(tester, ok, 3);
+
+      expect(find.text(l10n.confirmDelete), findsNothing);
+      expect(focusIn(remove(2)), isTrue);
+      expect(subs.deleted, isEmpty);
+    });
+  });
+
+  testWidgets('方向键按住连发照常走', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 1);
+    await tester.sendKeyDownEvent(down);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyRepeatEvent(down);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyUpEvent(down);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(onCard(3), isTrue);
+  });
+
   testWidgets('胶囊拿着焦点时卡片不画描边', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);

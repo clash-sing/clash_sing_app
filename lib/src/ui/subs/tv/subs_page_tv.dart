@@ -85,7 +85,14 @@ class _SubsPageTvState extends State<SubsPageTv> {
   /// - 「删除」按下去打开确认框，焦点到「取消」上，连发会把确认框关掉再打开，来回闪；
   /// - 「更新」很快失败时，连发会一次次重新发起。
   /// 要在焦点派发之前拦：连发到的是确认框里的「取消」，或者冒泡到 App 默认的确认键快捷键上。
+  /// 连发落到卡片或胶囊上的情况（按下是在别处）由 [_onKey] 拦。
   KeyEventResult _dropHeldRepeats(KeyEvent event) {
+    // 新按下一个确认键时先清掉旧记录（上一次松开没被看到时，不让它一直拦着）；
+    // 按在这一页的卡片或胶囊上时，[_onKey] 随后会重新记下
+    if (event is KeyDownEvent && _activateKeys.contains(event.logicalKey)) {
+      _held = null;
+      return KeyEventResult.ignored;
+    }
     if (_held == null || event.physicalKey != _held) return KeyEventResult.ignored;
     if (event is KeyUpEvent) {
       _held = null;
@@ -106,6 +113,10 @@ class _SubsPageTvState extends State<SubsPageTv> {
   ///   最下面的「删除」往下是「添加订阅」，最上面的「更新」往上停住），→ 停住。
   KeyEventResult _onKey(_Part part, int id, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // 确认键的连发到了卡片或胶囊上一律不算数，不管是在哪里按下的：在确认框的「删除」上按住，
+    // 删掉以后焦点交给旁边的卡片，连发会把它设为当前；在「取消」上按住，焦点回到「删除」胶囊，
+    // 连发会把确认框再打开
+    if (event is KeyRepeatEvent && _activateKeys.contains(event.logicalKey)) return KeyEventResult.handled;
     if (event is KeyDownEvent && _activateKeys.contains(event.logicalKey)) {
       // 记下按住的是哪个键：松开之前它的连发都不算数（见 [_dropHeldRepeats]）
       _held = event.physicalKey;
