@@ -55,21 +55,24 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   final _searchFocus = FocusNode();
   String _query = '';
 
-  // 整页只有一个滚动：顶部那一块（标题、方式、说明和搜索框）是它最上面的一段，高度够时钉住不动，
-  // 矮屏时跟着列表滚走、只钉住搜索框（见 [_PageHead]）。换排法不换滚动，列表停在原处。
-  final _scroll = ScrollController();
+  // 整页只有一个滚动：顶部那一块（标题、方式、说明）和搜索框是它最上面的两段，高度够时都钉住不动，
+  // 矮屏时顶部那一块跟着列表滚走、只钉住搜索框（见 [_PageHead]）。换排法不换滚动，列表停在原处。
+  // 滚动不另给 controller：和原来的列表一样用页面的 PrimaryScrollController（iOS 点状态栏回到顶部）
   final _headSliverKey = GlobalKey();
   final _noteKey = GlobalKey();
+  final _tailLink = _TailLink();
 
   // 上一次检查时的样子：用来认出「刚拿到焦点」「刚换成矮屏的排法」「正文刚变矮」
   bool _hadFocus = false;
   bool _wasPinnedAll = true;
   double? _lastViewport;
-  double? _lastMaxExtent;
 
-  // 这次有焦点以来对齐过搜索框，之后手指没有拖过：搜到的变少、滚动位置被夹到内容末尾以后，
-  // 结果再变多时补回对齐的位置
-  bool _aligned = false;
+  // 这次有焦点以来对齐到的位置，之后没有别的滚动（手指、滚轮、键盘、读屏）：搜到的变少、滚动位置
+  // 被夹到内容末尾以后，结果再变多时补回这个位置
+  double? _alignTarget;
+
+  // [_reveal] 自己在滚：这时的滚动通知不算别的滚动
+  bool _revealing = false;
 
   static const _listBottom = 12.0;
 
@@ -165,7 +168,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     _searchFocus.removeListener(_scheduleReveal);
     _searchFocus.dispose();
     _search.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -175,39 +177,48 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   }
 
   /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、刚换成矮屏的排法、
-  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、手指滚过以后都不往回拉。
+  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、别的滚动以后都不往回拉。
   /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
   /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
   ///
   /// 对齐以后搜到的变少（搜不到、只剩几项），内容比对齐的位置短，滚动位置被夹到内容末尾；结果再变多时
-  /// 补回对齐的位置（内容仍然不够长就先到末尾），不然第一项只露出一小截。手指拖过以后不补。
+  /// 补回对齐时的位置（内容仍然不够长就先到末尾），不然第一项只露出一小截。只补被夹住的那一段：
+  /// 说明那一行变高这类改动不重新对齐；对齐以后有过别的滚动就不补。
   void _reveal() {
-    final head = _headSliverKey.currentContext?.findRenderObject();
-    if (!mounted || !_scroll.hasClients || head is! _RenderPageHead || head.geometry == null) return;
-    final position = _scroll.position;
+    final headContext = _headSliverKey.currentContext;
+    final head = headContext?.findRenderObject();
+    if (!mounted || headContext == null || head is! _RenderPageHead || head.geometry == null) return;
+    final position = headContext.findAncestorStateOfType<ScrollableState>()?.position;
+    if (position == null || !position.hasContentDimensions || !position.hasViewportDimension) return;
     final viewport = position.viewportDimension;
-    final maxExtent = position.maxScrollExtent;
     final focused = _searchFocus.hasFocus;
     final pinnedAll = head.pinnedAll;
     final shrunk = _lastViewport != null && viewport < _lastViewport!;
-    final grew = _lastMaxExtent != null && maxExtent > _lastMaxExtent!;
     final active = focused && !pinnedAll && head.tailExtent > 0;
     final trigger = active && (!_hadFocus || _wasPinnedAll || shrunk);
-    final restore = active && _aligned && grew;
     _hadFocus = focused;
     _wasPinnedAll = pinnedAll;
     _lastViewport = viewport;
-    _lastMaxExtent = maxExtent;
-    if (trigger) {
-      _aligned = true;
-    } else if (!active) {
-      _aligned = false;
+    if (!active) {
+      _alignTarget = null;
+      return;
     }
-    if (!trigger && !restore) return;
-    final note = _noteKey.currentContext?.size?.height ?? 0;
-    final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
-    final target = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
-    if (position.pixels < target) position.jumpTo(target.clamp(position.minScrollExtent, maxExtent));
+    if (trigger) {
+      final note = _noteKey.currentContext?.size?.height ?? 0;
+      final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
+      _alignTarget = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
+    } else if (_alignTarget == null || position.pixels >= position.maxScrollExtent) {
+      // 不是刚对齐，也没有被夹住以后又变长的内容可以补
+      return;
+    }
+    final target = _alignTarget!;
+    if (position.pixels >= target) return;
+    _revealing = true;
+    try {
+      position.jumpTo(math.min(target, position.maxScrollExtent));
+    } finally {
+      _revealing = false;
+    }
   }
 
   @override
@@ -393,21 +404,25 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         if (n.depth == 0) _scheduleReveal();
         return false;
       },
-      child: NotificationListener<ScrollStartNotification>(
-      // 手指拖动列表：以后按手指的位置，结果恢复时不再补对齐
+      child: NotificationListener<ScrollUpdateNotification>(
+      // 不是 [_reveal] 自己滚的（手指、鼠标滚轮、键盘、读屏）：以后按滚到的位置，结果恢复时不再补对齐
       onNotification: (n) {
-        if (n.depth == 0 && n.dragDetails != null) _aligned = false;
+        if (n.depth == 0 && !_revealing) _alignTarget = null;
         return false;
       },
       child: CustomScrollView(
-        controller: _scroll,
         slivers: [
           _PageHead(
             key: _headSliverKey,
             minListExtent: 2 * row + Tiles.gap + _listBottom,
-            head: head,
-            tail: listed ? ColoredBox(color: page, child: _searchField(l10n, tone)) : null,
+            tail: _tailLink,
+            child: head,
           ),
+          // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
+          if (listed)
+            PinnedHeaderSliver(
+              child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone))),
+            ),
           if (message != null)
             SliverFillRemaining(hasScrollBody: false, child: message)
           else
@@ -434,6 +449,9 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         child: TextField(
         controller: _search,
         focusNode: _searchFocus,
+        // 搜索框钉在上面：露出光标时不往上多留边距。多留的那一截伸出钉住的部分，滚动会当它没钉住，
+        // 把列表拉回搜索框原来的位置
+        scrollPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         onChanged: (v) => setState(() => _query = v),
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         decoration: InputDecoration(
@@ -464,8 +482,21 @@ class _AppItem extends StatelessWidget {
   /// 一行应用最矮多高。
   static const double minHeight = 56;
 
-  /// 按系统字号估一行应用的高度：字号放大时跟着放大；缩小时 [Tile] 的最小高度不缩，仍按 [minHeight]。
-  static double extentFor(TextScaler scaler) => math.max(minHeight, scaler.scale(minHeight));
+  // 应用名和包名的字号、一行的上下内边距
+  static const double _nameSize = 14;
+  static const double _packageSize = 11;
+  static const double _padding = 8;
+
+  // 一行字的高度按字号的 1.5 倍估：汉字落到系统字体，一行比拉丁字母高，估得宽一点
+  static const double _lineHeight = 1.5;
+
+  /// 按系统字号估一行应用的高度：两行字各自按系统字号放大，加上不缩放的上下内边距。
+  /// 非线性的字号（Android 14 起）小字放大得多，按字号分别放大才不偏小。
+  /// 1 倍字号时两行字估出来不到 [minHeight]，仍按 [minHeight]；缩小时 [Tile] 的最小高度也不缩。
+  static double extentFor(TextScaler scaler) => math.max(
+    minHeight,
+    2 * _padding + _lineHeight * (scaler.scale(_nameSize) + scaler.scale(_packageSize)),
+  );
 
   final AppPackageModel appPackage;
   final bool isSelected;
@@ -481,7 +512,7 @@ class _AppItem extends StatelessWidget {
       radius: radius,
       color: isSelected ? tone.sel : tone.card,
       selected: isSelected,
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, _padding, 14, _padding),
       minHeight: minHeight,
       onTap: onTap,
       child: Row(
@@ -496,13 +527,13 @@ class _AppItem extends StatelessWidget {
                   appPackage.appName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink),
+                  style: TextStyle(fontSize: _nameSize, fontWeight: FontWeight.w700, color: ink),
                 ),
                 Text(
                   appPackage.packageName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: mut),
+                  style: TextStyle(fontSize: _packageSize, color: mut),
                 ),
               ],
             ),
@@ -545,41 +576,107 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-enum _HeadSlot { head, tail }
+/// 搜索框的排版，交给顶部那一块定排法时用（见 [_PageHead]）。
+class _TailLink {
+  _RenderPageHead? head;
+  _RenderTailProbe? box;
+}
 
-/// 页面顶部那一块，放在应用列表的同一个滚动里：[head] 是标题、方式和说明，[tail] 是搜索框（不列应用时没有）。
-///
-/// 正文放得下这一块再加 [minListExtent] 时，整块钉在上面不动，应用从它下面滚过；放不下时（手机横屏、
-/// 键盘弹出）[head] 跟着列表滚走，只钉住 [tail]。用哪一种在排版时按这一帧的高度定，不靠上一帧量到的数；
-/// 两种排法是同一个滚动，滚动位置一样时列表画在同一个地方，换排法时列表不跳。
-class _PageHead extends SlottedMultiChildRenderObjectWidget<_HeadSlot, RenderBox> {
-  const _PageHead({super.key, required this.head, required this.tail, required this.minListExtent});
+/// 包着搜索框，把它登记到 [_TailLink]：顶部那一块排版时要知道搜索框多高。
+class _TailProbe extends SingleChildRenderObjectWidget {
+  const _TailProbe({required this.link, super.child});
 
-  final Widget head;
-  final Widget? tail;
-  final double minListExtent;
+  final _TailLink link;
 
   @override
-  Iterable<_HeadSlot> get slots => _HeadSlot.values;
+  _RenderTailProbe createRenderObject(BuildContext context) => _RenderTailProbe(link);
 
   @override
-  Widget? childForSlot(_HeadSlot slot) => switch (slot) {
-    _HeadSlot.head => head,
-    _HeadSlot.tail => tail,
-  };
-
-  @override
-  _RenderPageHead createRenderObject(BuildContext context) => _RenderPageHead(minListExtent);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderPageHead renderObject) {
-    renderObject.minListExtent = minListExtent;
+  void updateRenderObject(BuildContext context, _RenderTailProbe renderObject) {
+    renderObject.link = link;
   }
 }
 
-class _RenderPageHead extends RenderSliver
-    with SlottedContainerRenderObjectMixin<_HeadSlot, RenderBox>, RenderSliverHelpers {
-  _RenderPageHead(this._minListExtent);
+class _RenderTailProbe extends RenderProxyBox {
+  _RenderTailProbe(this._link);
+
+  _TailLink _link;
+  set link(_TailLink value) {
+    if (value == _link) return;
+    if (attached) _unregister();
+    _link = value;
+    if (attached) _register();
+  }
+
+  void _register() {
+    _link.box = this;
+    _link.head?.markNeedsLayout();
+  }
+
+  void _unregister() {
+    if (_link.box == this) _link.box = null;
+    _link.head?.markNeedsLayout();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _register();
+  }
+
+  @override
+  void detach() {
+    _unregister();
+    super.detach();
+  }
+
+  /// 搜索框的高度可能变了（字号、内容）：顶部那一块按新的高度重新定排法。
+  @override
+  void markNeedsLayout() {
+    super.markNeedsLayout();
+    _link.head?.markNeedsLayout();
+  }
+}
+
+/// 页面顶部那一块（标题、方式和说明），放在应用列表的同一个滚动里；搜索框是紧跟在它后面的
+/// [PinnedHeaderSliver]（不列应用时没有）。
+///
+/// 正文放得下这一块、搜索框再加 [minListExtent] 时，这一块钉在上面不动（和 [PinnedHeaderSliver]
+/// 一样），搜索框钉在它下面，应用从它们下面滚过；放不下时（手机横屏、键盘弹出）这一块是普通的一段，
+/// 跟着列表滚走，只钉住搜索框。用哪一种在排版时按这一帧的高度定，不靠上一帧量到的数；两种排法是
+/// 同一个滚动，滚动位置一样时列表画在同一个地方，换排法时列表不跳。
+///
+/// 矮屏的排法里这一块不算钉住的部分：读屏和键盘焦点移到滚出去的按钮上时，滚动会把它滚回来。
+class _PageHead extends SingleChildRenderObjectWidget {
+  // 和 PinnedHeaderSliver 一样包一层语义容器：钉住时整块作为一个节点移出滚动的内容
+  _PageHead({super.key, required this.tail, required this.minListExtent, required Widget child})
+    : super(child: Semantics(container: true, explicitChildNodes: true, child: child));
+
+  final _TailLink tail;
+  final double minListExtent;
+
+  @override
+  _RenderPageHead createRenderObject(BuildContext context) => _RenderPageHead(tail, minListExtent);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPageHead renderObject) {
+    renderObject
+      ..tail = tail
+      ..minListExtent = minListExtent;
+  }
+}
+
+class _RenderPageHead extends RenderSliverSingleBoxAdapter {
+  _RenderPageHead(this._tail, this._minListExtent);
+
+  _TailLink _tail;
+  set tail(_TailLink value) {
+    if (value == _tail) return;
+    if (attached && _tail.head == this) _tail.head = null;
+    _tail = value;
+    if (attached) _tail.head = this;
+    markNeedsLayout();
+  }
 
   double _minListExtent;
   set minListExtent(double value) {
@@ -588,8 +685,17 @@ class _RenderPageHead extends RenderSliver
     markNeedsLayout();
   }
 
-  RenderBox? get _head => childForSlot(_HeadSlot.head);
-  RenderBox? get _tail => childForSlot(_HeadSlot.tail);
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _tail.head = this;
+  }
+
+  @override
+  void detach() {
+    if (_tail.head == this) _tail.head = null;
+    super.detach();
+  }
 
   /// 标题、方式和说明的高度。
   double get headExtent => _headExtent;
@@ -603,73 +709,68 @@ class _RenderPageHead extends RenderSliver
   bool get pinnedAll => _pinnedAll;
   bool _pinnedAll = true;
 
-  /// [_head] 往上移出去了多少。
-  double _shift = 0;
-
   @override
   void performLayout() {
     assert(constraints.axisDirection == AxisDirection.down);
+    final child = this.child;
+    if (child == null) {
+      geometry = SliverGeometry.zero;
+      return;
+    }
     final box = constraints.asBoxConstraints();
-    _head?.layout(box, parentUsesSize: true);
-    _tail?.layout(box, parentUsesSize: true);
-    _headExtent = _head?.size.height ?? 0;
-    _tailExtent = _tail?.size.height ?? 0;
-    final total = _headExtent + _tailExtent;
+    child.layout(box, parentUsesSize: true);
+    _headExtent = child.size.height;
+    // 搜索框在后面那一段里，这时还没排：按同样的宽度先量一下它多高（不排版、不改它的状态）
+    final tail = _tail.box;
+    _tailExtent = tail != null && tail.attached ? tail.getDryLayout(box).height : 0;
+    final extent = _headExtent;
     final offset = constraints.scrollOffset;
-    _pinnedAll = constraints.viewportMainAxisExtent >= total + _minListExtent;
-    final pinned = _pinnedAll ? total : _tailExtent;
-    _shift = _pinnedAll ? 0 : math.min(offset, _headExtent);
-    final paintExtent = math.min(math.max(total - offset, pinned), constraints.remainingPaintExtent);
-    geometry = SliverGeometry(
-      scrollExtent: total,
-      paintExtent: paintExtent,
-      layoutExtent: clampDouble(total - offset, 0, paintExtent),
-      maxPaintExtent: total,
-      maxScrollObstructionExtent: pinned,
-      cacheExtent: calculateCacheOffset(constraints, from: 0, to: total),
-      hasVisualOverflow: true,
-    );
-  }
-
-  @override
-  double childMainAxisPosition(RenderBox child) => child == _tail ? _headExtent - _shift : -_shift;
-
-  @override
-  double childScrollOffset(RenderObject child) => child == _tail ? _headExtent : 0;
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) => applyPaintTransformForBoxChild(child, transform);
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (!geometry!.visible) return;
-    for (final child in [_head, _tail]) {
-      if (child != null) context.paintChild(child, offset + Offset(0, childMainAxisPosition(child)));
+    _pinnedAll = constraints.viewportMainAxisExtent >= _headExtent + _tailExtent + _minListExtent;
+    if (_pinnedAll) {
+      // 和 PinnedHeaderSliver 一样：一直画在最上面，让出的排版空间随滚动减少
+      geometry = SliverGeometry(
+        scrollExtent: extent,
+        paintExtent: math.min(extent, constraints.remainingPaintExtent),
+        layoutExtent: clampDouble(extent - offset, 0, constraints.remainingPaintExtent),
+        maxPaintExtent: extent,
+        maxScrollObstructionExtent: extent,
+        cacheExtent: calculateCacheOffset(constraints, from: 0, to: extent),
+        hasVisualOverflow: true,
+      );
+      (child.parentData! as SliverPhysicalParentData).paintOffset = Offset.zero;
+    } else {
+      // 和 SliverToBoxAdapter 一样：普通的一段，跟着滚动移出去
+      final paintExtent = calculatePaintOffset(constraints, from: 0, to: extent);
+      geometry = SliverGeometry(
+        scrollExtent: extent,
+        paintExtent: paintExtent,
+        cacheExtent: calculateCacheOffset(constraints, from: 0, to: extent),
+        maxPaintExtent: extent,
+        hitTestExtent: paintExtent,
+        hasVisualOverflow: extent > constraints.remainingPaintExtent || offset > 0,
+      );
+      setChildParentData(child, constraints, geometry!);
+    }
+    // 移不移出滚动的内容变了：语义跟着更新
+    final excluded = _pinnedAll && geometry!.layoutExtent < extent;
+    if (excluded != _excluded) {
+      _excluded = excluded;
+      markNeedsSemanticsUpdate();
     }
   }
 
-  /// 画着这一块的地方都由它接住：点到空白处也不会落到从下面滚过的应用上。
-  @override
-  bool hitTestSelf({required double mainAxisPosition, required double crossAxisPosition}) => true;
+  /// 钉住、盖在滚上来的内容上面。
+  bool _excluded = false;
 
   @override
-  bool hitTestChildren(SliverHitTestResult result, {required double mainAxisPosition, required double crossAxisPosition}) {
-    final boxResult = BoxHitTestResult.wrap(result);
-    // 搜索框画在上面，先试它
-    for (final child in [_tail, _head]) {
-      if (child != null &&
-          hitTestBoxChild(boxResult, child, mainAxisPosition: mainAxisPosition, crossAxisPosition: crossAxisPosition)) {
-        return true;
-      }
-    }
-    return false;
-  }
+  double childMainAxisPosition(RenderBox child) => _pinnedAll ? 0 : -constraints.scrollOffset;
 
   @override
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
-    // 钉住的部分不算在滚动的内容里（和框架的 PinnedHeaderSliver 一样）
-    if (geometry != null && geometry!.layoutExtent < _headExtent + _tailExtent) {
+    // 钉住、盖在滚上来的内容上面时不算在滚动的内容里（和 PinnedHeaderSliver 一样）。
+    // 矮屏的排法里它是普通的一段，留在滚动的内容里，滚出去以后读屏仍能把它滚回来
+    if (_excluded) {
       config.addTagForChildren(RenderViewport.excludeFromScrolling);
     }
   }

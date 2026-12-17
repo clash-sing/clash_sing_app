@@ -4,6 +4,8 @@ import 'package:clash_sing_app/src/ui/split_tunneling/desktop/split_tunneling_pa
 import 'package:clash_sing_app/src/ui/split_tunneling/mobile/split_tunneling_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/split_tunneling_page.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,12 +94,17 @@ void main() {
       expect(rect.bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '$name 被保存按钮挡住');
     }
 
-    Future<void> openAt(WidgetTester tester, Size size) async {
+    Future<void> openAt(
+      WidgetTester tester,
+      Size size, {
+      TargetPlatform platform = TargetPlatform.android,
+      TextScaler? textScaler,
+    }) async {
       apps = [
         for (var i = 0; i < 20; i++)
           {'appName': '应用${i.toString().padLeft(2, '0')}', 'packageName': 'com.example.app$i', 'firstInstallTime': i, 'isSystemApp': false},
       ];
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      debugDefaultTargetPlatformOverride = platform;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
@@ -107,6 +114,12 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
           home: const SplitTunnelingPage(),
         ),
       );
@@ -308,6 +321,90 @@ void main() {
       expect(tester.getTopLeft(title).dy, lessThan(before), reason: '放不下两整行应用时顶部那一块仍然钉住');
     });
 
+    testWidgets('700×360 搜索结果变少后恢复：鼠标滚轮滚过以后按滚到的位置，不往下拉', (tester) async {
+      await searchWithKeyboard(tester);
+      final aligned = pixels(tester);
+      // 对齐以后用鼠标滚轮往回滚一点（不是手指拖），再搜一个搜不到的词、清空
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.hover(tester.getCenter(visibleApps.first)));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -30)));
+      await tester.pumpAndSettle();
+      expect(pixels(tester), lessThan(aligned));
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(pixels(tester), lessThan(aligned), reason: '滚轮滚过以后结果恢复时又被拉回对齐的位置');
+    });
+
+    testWidgets('300×600 键盘弹出、对齐以后清空已选（说明变成两行、应用数不变）：不重新对齐', (tester) async {
+      await openAt(tester, const Size(300, 600));
+      final grid = find.byKey(const ValueKey('split-mode'));
+      double note() => tester.getRect(search).top - tester.getRect(grid).bottom;
+      // 还没选应用时说明长，胶囊换到下一行；选了一个以后说明短，放在一行
+      final tall = note();
+      await tester.tap(find.text('应用00'));
+      await tester.pumpAndSettle();
+      final short = note();
+      expect(tall, greaterThan(short));
+      final tail = tester.getRect(search).height + 4;
+      final viewport0 = tester.getRect(find.byType(CustomScrollView)).height;
+      // 键盘的高度：说明短时正文放得下「说明 + 搜索框 + 一行应用（56，间隔 4）」，对齐时露出说明；说明变长以后放不下
+      final inset = viewport0 - (tail + tall + 56);
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.byType(CustomScrollView)).height;
+      expect(viewport - tail - short, greaterThanOrEqualTo(60), reason: '测不到要测的情形');
+      expect(viewport - tail - tall, lessThan(60), reason: '测不到要测的情形');
+      expect(tester.getRect(find.text('全选')).bottom, lessThanOrEqualTo(tester.getRect(search).top));
+      expect(tester.getRect(find.text('全选')).top, greaterThanOrEqualTo(0), reason: '对齐时应该露出说明那一行');
+      final before = pixels(tester);
+
+      await tester.tap(find.text('清空'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+      expect(note(), tall, reason: '说明没有变高，测不到要测的情形');
+      expect(pixels(tester), before, reason: '说明区变高、应用数不变时又对齐了一次');
+    });
+
+    // Android 14 起系统字号是非线性放大：小字放大得多、大字放大得少。按 scale(56) 估一行会偏小
+    testWidgets('非线性字号（小字放大一倍）、正文只比顶部那一块多出不到两行应用：用矮屏的排法', (tester) async {
+      const scaler = _NonLinearScaler();
+      await openAt(tester, const Size(390, 844), textScaler: scaler);
+      final body = tester.getRect(find.byType(CustomScrollView));
+      final bar = 844 - body.height;
+      final first = tester.getRect(find.byKey(const ValueKey('com.example.app0')));
+      final head = first.top - body.top;
+      final row = first.height;
+      expect(row, greaterThan(scaler.scale(56)), reason: '这个字号下一行应用应该比 scale(56) 高');
+      // 两行应用加间隔加列表底边留白，少 3：第二行放不下
+      tester.view.physicalSize = Size(390, (bar + head + 2 * row + 8 + 12 - 3).roundToDouble());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final before = tester.getTopLeft(title).dy;
+      await tester.drag(find.text('应用00'), const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(title).dy, lessThan(before), reason: '放不下两整行应用时顶部那一块仍然钉住');
+    });
+
+    // iOS 上点状态栏回到顶部：系统发 handleScrollToTop，Scaffold 让页面的 PrimaryScrollController 回到顶部
+    testWidgets('iOS 竖屏：点状态栏，应用列表回到顶部', (tester) async {
+      // 状态栏的高度：Scaffold 只在状态栏那一条点得到自己时才处理
+      tester.view.padding = const FakeViewPadding(top: 40);
+      await openAt(tester, const Size(390, 844), platform: TargetPlatform.iOS);
+      tester.state<ScrollableState>(list).position.jumpTo(300);
+      await tester.pumpAndSettle();
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.statusBar.name,
+        SystemChannels.statusBar.codec.encodeMethodCall(const MethodCall('handleScrollToTop')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(pixels(tester), 0, reason: '点状态栏没有回到顶部');
+    });
+
     testWidgets('390×700 竖屏先滚列表，再点搜索、键盘弹出（换成整页一起滚）：列表停在原处', (tester) async {
       await openAt(tester, const Size(390, 700));
       await tester.drag(find.text('应用03'), const Offset(0, -300));
@@ -328,6 +425,102 @@ void main() {
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(itemTop));
       expectAppShown(tester, tester.widget<Text>(item).data!);
     });
+
+    group('读屏和键盘', () {
+      // 这一项在读屏里算不算看得见：不在语义树里，或在树里但标成隐藏，都算看不见
+      bool shownToReader(WidgetTester tester, Pattern label) {
+        final nodes = find.semantics.byLabel(label).evaluate().toList();
+        return nodes.any((n) => !n.getSemanticsData().flagsCollection.isHidden);
+      }
+
+      // 读屏里这一项在滚动的内容里：往上有一层带滚动动作的节点，中间没有被移出滚动的内容
+      bool inScrollingContent(SemanticsNode node) {
+        for (SemanticsNode? n = node.parent; n != null; n = n.parent) {
+          if (n.tags?.contains(RenderViewport.excludeFromScrolling) ?? false) return false;
+          final data = n.getSemanticsData();
+          if (data.hasAction(SemanticsAction.scrollUp) || data.hasAction(SemanticsAction.scrollDown)) return true;
+        }
+        return false;
+      }
+
+      // 滚出屏幕的部分也要找到（默认的查找跳过画不到的那一段）
+      final titleAnywhere = find.text('分应用代理', skipOffstage: false);
+      final selectAll = find.text('全选', skipOffstage: false);
+
+      testWidgets('700×360 顶部那一块滚出去以后：返回键仍在读屏滚动的内容里，showOnScreen 能把它滚回来', (tester) async {
+        final handle = tester.ensureSemantics();
+        await openAt(tester, const Size(700, 360));
+        tester.state<ScrollableState>(list).position.jumpTo(200);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(titleAnywhere).bottom, lessThanOrEqualTo(0), reason: '标题应该已经滚出去');
+
+        final back = find.semantics.byLabel('返回');
+        expect(inScrollingContent(back.evaluate().single), isTrue, reason: '返回键被移出了滚动的内容，读屏滚不回来');
+        tester.semantics.showOnScreen(back);
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(titleAnywhere).dy, greaterThanOrEqualTo(0), reason: '读屏够不到滚出去的返回键');
+        expect(title.hitTestable(), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('700×360 顶部那一块滚出去以后：读屏移到方式三格，showOnScreen 能滚回来', (tester) async {
+        final handle = tester.ensureSemantics();
+        await openAt(tester, const Size(700, 360));
+        tester.state<ScrollableState>(list).position.jumpTo(200);
+        await tester.pumpAndSettle();
+        final mode = find.descendant(
+          of: find.byKey(const ValueKey('split-mode'), skipOffstage: false),
+          matching: find.text('黑名单', skipOffstage: false),
+        );
+        expect(tester.getRect(mode).bottom, lessThanOrEqualTo(0), reason: '方式三格应该已经滚出去');
+
+        tester.semantics.showOnScreen(find.semantics.byLabel(RegExp('黑名单')));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(mode).top, greaterThanOrEqualTo(0), reason: '方式三格没滚回来');
+        expect(mode.hitTestable(), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('700×360 顶部那一块刚好滚出去、搜索框有焦点：Shift+Tab 回到「全选」时把它滚出来', (tester) async {
+        await openAt(tester, const Size(700, 360));
+        await tester.tap(search);
+        await tester.pumpAndSettle();
+        // 滚到顶部那一块刚好整个移出去：搜索框贴着上沿，下面的应用都没有被它盖住
+        final head = pixels(tester) + tester.getRect(search).top;
+        tester.state<ScrollableState>(list).position.jumpTo(head);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(search).top, 0);
+        expect(tester.getRect(selectAll).bottom, lessThanOrEqualTo(0), reason: '全选应该已经滚出去');
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus!.context!;
+        expect(
+          find.descendant(of: find.byElementPredicate((e) => e == focused, skipOffstage: false), matching: selectAll),
+          findsOneWidget,
+          reason: 'Shift+Tab 没有回到全选',
+        );
+        final rect = tester.getRect(selectAll);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: '键盘焦点到了全选，但它还在屏幕外');
+        expect(rect.bottom, lessThanOrEqualTo(tester.getRect(search).top), reason: '全选被钉住的搜索框盖住');
+      });
+
+      testWidgets('390×844 竖屏：滚到顶部那一块下面、被它盖住的应用，读屏里不算看得见', (tester) async {
+        final handle = tester.ensureSemantics();
+        await openAt(tester, const Size(390, 844));
+        expect(shownToReader(tester, RegExp('应用00')), isTrue);
+        // 滚 100：第一项整行移到顶部那一块底下
+        tester.state<ScrollableState>(list).position.jumpTo(100);
+        await tester.pumpAndSettle();
+        expect(find.text('应用00').hitTestable(), findsNothing, reason: '第一项应该被盖住');
+        expect(shownToReader(tester, RegExp('应用00')), isFalse, reason: '被盖住的应用在读屏里仍算看得见');
+        // 下面露出来的应用照常读得到
+        expect(shownToReader(tester, RegExp('应用05')), isTrue);
+        handle.dispose();
+      });
+    });
   });
 
   testWidgets('桌面平台宽屏：仍是原来的桌面实现', (tester) async {
@@ -335,4 +528,21 @@ void main() {
     expect(find.byType(SplitTunnelingPageDesktop), findsOneWidget);
     expect(find.byType(SplitTunnelingPageMobile), findsNothing);
   });
+}
+
+/// 小字放大一倍、大字放大得少，和 Android 14 起的非线性字号同一个走向。
+class _NonLinearScaler extends TextScaler {
+  const _NonLinearScaler();
+
+  @override
+  double scale(double fontSize) => fontSize <= 20 ? fontSize * 2 : 40 + (fontSize - 20) * 0.55;
+
+  @override
+  double get textScaleFactor => 2;
+
+  @override
+  bool operator ==(Object other) => other is _NonLinearScaler;
+
+  @override
+  int get hashCode => (_NonLinearScaler).hashCode;
 }
