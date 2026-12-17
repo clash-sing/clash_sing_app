@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -21,6 +22,7 @@ import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
@@ -50,7 +52,21 @@ class SplitTunnelingPageMobile extends StatefulWidget {
 
 class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   String _query = '';
+
+  // 整页只有一个滚动：顶部那一块（标题、方式、说明和搜索框）是它最上面的一段，高度够时钉住不动，
+  // 矮屏时跟着列表滚走、只钉住搜索框（见 [_PageHead]）。换排法不换滚动，列表停在原处。
+  final _scroll = ScrollController();
+  final _headSliverKey = GlobalKey();
+  final _noteKey = GlobalKey();
+
+  // 上一次检查时的样子：用来认出「刚拿到焦点」「刚换成矮屏的排法」「正文刚变矮」
+  bool _hadFocus = false;
+  bool _wasPinnedAll = true;
+  double? _lastViewport;
+
+  static const _listBottom = 12.0;
 
   static const _modes = [SplitTunnelingMode.off, SplitTunnelingMode.whitelist, SplitTunnelingMode.blacklist];
 
@@ -134,9 +150,46 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(_scheduleReveal);
+  }
+
+  @override
   void dispose() {
+    _searchFocus.removeListener(_scheduleReveal);
+    _searchFocus.dispose();
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _scheduleReveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、刚换成矮屏的排法、
+  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、手指滚过以后都不往回拉。
+  /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
+  /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
+  void _reveal() {
+    final head = _headSliverKey.currentContext?.findRenderObject();
+    if (!mounted || !_scroll.hasClients || head is! _RenderPageHead || head.geometry == null) return;
+    final position = _scroll.position;
+    final viewport = position.viewportDimension;
+    final focused = _searchFocus.hasFocus;
+    final pinnedAll = head.pinnedAll;
+    final shrunk = _lastViewport != null && viewport < _lastViewport!;
+    final trigger = focused && !pinnedAll && head.tailExtent > 0 && (!_hadFocus || _wasPinnedAll || shrunk);
+    _hadFocus = focused;
+    _wasPinnedAll = pinnedAll;
+    _lastViewport = viewport;
+    if (!trigger) return;
+    final note = _noteKey.currentContext?.size?.height ?? 0;
+    final row = MediaQuery.textScalerOf(context).scale(_AppItem.minHeight) + Tiles.gap;
+    final target = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
+    if (position.pixels < target) position.jumpTo(target.clamp(position.minScrollExtent, position.maxScrollExtent));
   }
 
   @override
@@ -145,8 +198,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     final cubit = context.read<SplitTunnelingCubit>();
     final l10n = S.of(context);
     final tone = AppTone.of(context);
-    final off = state.mode == SplitTunnelingMode.off;
-    final labels = [l10n.off, l10n.whitelist, l10n.blacklist];
     final q = _query.trim().toLowerCase();
     final apps = q.isEmpty
         ? state.appList
@@ -186,143 +237,193 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       )),
       body: MobileContent(child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
-              child: PageTitle(
-                title: l10n.splitTunneling,
-                leading: RoundIconButton(
-                  icon: CsIcons.arrowBack,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: SlideGrid(
-                key: const ValueKey('split-mode'),
-                count: 3,
-                columns: 3,
-                itemHeight: pointerExtent(48),
-                selected: _modes.indexOf(state.mode).clamp(0, 2),
-                labelOf: (i) => labels[i],
-                onSelect: (i) => cubit.updateMode(_modes[i]),
-                itemBuilder: (context, i, selected) =>
-                    FitLabel(labels[i], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            // 这一种方式是什么意思、选了几个：读数，直接写在页面上
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 14, 6),
-              child: NoteWithControls(
-                note: Text(
-                  _modeNote(state, l10n),
-                  style: TextStyle(fontSize: 11, color: tone.mut),
-                ),
-                controls: off
-                    ? null
-                    // 字号很大、屏很窄时整组一起缩小，不溢出
-                    : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              '${l10n.selected} ${state.selectedPackages.length}',
-                              // 等宽数字：个数变了，右边两颗胶囊不跟着挪
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: tone.ink,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // 「全选」只选当前列出的（搜索过就是搜到的那些）
-                          _pill(
-                            l10n.selectAllShown,
-                            apps.isEmpty ? null : () => cubit.selectAll([for (final a in apps) a.packageName]),
-                          ),
-                          const SizedBox(width: 4),
-                          _pill(l10n.clearSelection, state.selectedPackages.isEmpty ? null : cubit.clearSelection),
-                        ],
-                      ),
-                    ),
-              ),
-            ),
-            if (state.isLoading)
-              const Expanded(child: Center(child: CircularProgressIndicator()))
-            else if (state.error != null)
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(state.error!, textAlign: TextAlign.center, style: TextStyle(color: tone.bad)),
-                  ),
-                ),
-              )
-            else if (off)
-              const Spacer()
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
-                // 聚焦是整块一圈的深蓝框，圆角跟这一块走（主题里默认的焦点框是 8 的圆角，对不上）
-                child: FieldFrame(
-                  radius: _searchRadius,
-                  child: TextField(
-                  controller: _search,
-                  onChanged: (v) => setState(() => _query = v),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: tone.card,
-                    hintText: l10n.searchApps,
-                    hintStyle: TextStyle(fontSize: 14, color: tone.mut),
-                    contentPadding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-                    // 只用来给底色定圆角，不画线
-                    border: _searchShape,
-                    enabledBorder: _searchShape,
-                    focusedBorder: _searchShape,
-                  ),
-                ),
-                ),
-              ),
-              Expanded(
-                child: apps.isEmpty
-                    ? Center(child: Text(l10n.noMatchingApps, style: TextStyle(fontSize: 12, color: tone.mut)))
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                        itemCount: apps.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
-                        itemBuilder: (context, index) {
-                          final app = apps[index];
-                          // 勾选 / 取消时新的样子从手指落下的地方铺开：底色和字一起换
-                          return SelectionReveal(
-                            key: ValueKey(app.packageName),
-                            selected: state.selectedPackages.contains(app.packageName),
-                            builder: (context, selected) => _AppItem(
-                              appPackage: app,
-                              isSelected: selected,
-                              // 上面接着搜索框，所以第一块的上角是小圆角
-                              radius: tileRadius(index: index, count: apps.length, joinTop: true),
-                              onTap: () => cubit.toggleApp(app.packageName),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ],
-        ),
+        child: _body(context, state, cubit, l10n, tone, apps),
       )),
     ),
+    );
+  }
+
+  /// 正文：顶部那一块加应用列表，在同一个滚动里。高度够放下顶部那一块再加两行应用时，顶部那一块钉住，
+  /// 只有列表在下面滚（和原来一样）；矮屏（手机横屏、键盘弹出）放不下时，顶部那一块跟着列表滚走，
+  /// 只钉住搜索框，不溢出，也不把搜索框挤没。
+  Widget _body(
+    BuildContext context,
+    SplitTunnelingState state,
+    SplitTunnelingCubit cubit,
+    S l10n,
+    AppTone tone,
+    List<AppPackageModel> apps,
+  ) {
+    final off = state.mode == SplitTunnelingMode.off;
+    final listed = !state.isLoading && state.error == null && !off;
+    final labels = [l10n.off, l10n.whitelist, l10n.blacklist];
+    // 钉住的部分盖在滚上来的应用上面：铺上和页面一样的底色
+    final page = Theme.of(context).scaffoldBackgroundColor;
+    final head = ColoredBox(
+      color: page,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
+            child: PageTitle(
+              title: l10n.splitTunneling,
+              leading: RoundIconButton(
+                icon: CsIcons.arrowBack,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: SlideGrid(
+              key: const ValueKey('split-mode'),
+              count: 3,
+              columns: 3,
+              itemHeight: pointerExtent(48),
+              selected: _modes.indexOf(state.mode).clamp(0, 2),
+              labelOf: (i) => labels[i],
+              onSelect: (i) => cubit.updateMode(_modes[i]),
+              itemBuilder: (context, i, selected) =>
+                  FitLabel(labels[i], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          // 这一种方式是什么意思、选了几个：读数，直接写在页面上
+          Padding(
+            key: _noteKey,
+            padding: const EdgeInsets.fromLTRB(20, 8, 14, 6),
+            child: NoteWithControls(
+              note: Text(
+                _modeNote(state, l10n),
+                style: TextStyle(fontSize: 11, color: tone.mut),
+              ),
+              controls: off
+                  ? null
+                  // 字号很大、屏很窄时整组一起缩小，不溢出
+                  : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            '${l10n.selected} ${state.selectedPackages.length}',
+                            // 等宽数字：个数变了，右边两颗胶囊不跟着挪
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: tone.ink,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // 「全选」只选当前列出的（搜索过就是搜到的那些）
+                        _pill(
+                          l10n.selectAllShown,
+                          apps.isEmpty ? null : () => cubit.selectAll([for (final a in apps) a.packageName]),
+                        ),
+                        const SizedBox(width: 4),
+                        _pill(l10n.clearSelection, state.selectedPackages.isEmpty ? null : cubit.clearSelection),
+                      ],
+                    ),
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final Widget? message = state.isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : state.error != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(state.error!, textAlign: TextAlign.center, style: TextStyle(color: tone.bad)),
+            ),
+          )
+        : off
+        ? const SizedBox.shrink()
+        : apps.isEmpty
+        ? Center(child: Text(l10n.noMatchingApps, style: TextStyle(fontSize: 12, color: tone.mut)))
+        : null;
+    Widget item(BuildContext context, int index) {
+      final app = apps[index];
+      // 勾选 / 取消时新的样子从手指落下的地方铺开：底色和字一起换
+      return SelectionReveal(
+        key: ValueKey(app.packageName),
+        selected: state.selectedPackages.contains(app.packageName),
+        builder: (context, selected) => _AppItem(
+          appPackage: app,
+          isSelected: selected,
+          // 上面接着搜索框，所以第一块的上角是小圆角
+          radius: tileRadius(index: index, count: apps.length, joinTop: true),
+          onTap: () => cubit.toggleApp(app.packageName),
+        ),
+      );
+    }
+
+    // 两行应用：一行最矮 56，字号放大时跟着放大
+    final row = MediaQuery.textScalerOf(context).scale(_AppItem.minHeight);
+    return NotificationListener<ScrollMetricsNotification>(
+      // 正文的高度变了（键盘、转屏、分屏）或内容变了：看要不要让搜索框露出来
+      onNotification: (n) {
+        if (n.depth == 0) _scheduleReveal();
+        return false;
+      },
+      child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          _PageHead(
+            key: _headSliverKey,
+            minListExtent: 2 * row + Tiles.gap + _listBottom,
+            head: head,
+            tail: listed ? ColoredBox(color: page, child: _searchField(l10n, tone)) : null,
+          ),
+          if (message != null)
+            SliverFillRemaining(hasScrollBody: false, child: message)
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, _listBottom),
+              sliver: SliverList.separated(
+                itemCount: apps.length,
+                separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+                itemBuilder: item,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchField(S l10n, AppTone tone) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
+      // 聚焦是整块一圈的深蓝框，圆角跟这一块走（主题里默认的焦点框是 8 的圆角，对不上）
+      child: FieldFrame(
+        radius: _searchRadius,
+        child: TextField(
+        controller: _search,
+        focusNode: _searchFocus,
+        onChanged: (v) => setState(() => _query = v),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: tone.card,
+          hintText: l10n.searchApps,
+          hintStyle: TextStyle(fontSize: 14, color: tone.mut),
+          contentPadding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          // 只用来给底色定圆角，不画线
+          border: _searchShape,
+          enabledBorder: _searchShape,
+          focusedBorder: _searchShape,
+        ),
+      ),
+      ),
     );
   }
 }
@@ -334,6 +435,9 @@ class _AppItem extends StatelessWidget {
     required this.radius,
     required this.onTap,
   });
+
+  /// 一行应用最矮多高。
+  static const double minHeight = 56;
 
   final AppPackageModel appPackage;
   final bool isSelected;
@@ -350,7 +454,7 @@ class _AppItem extends StatelessWidget {
       color: isSelected ? tone.sel : tone.card,
       selected: isSelected,
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      minHeight: 56,
+      minHeight: minHeight,
       onTap: onTap,
       child: Row(
         children: [
@@ -410,5 +514,135 @@ class _AppIcon extends StatelessWidget {
       filterQuality: FilterQuality.low,
       gaplessPlayback: true,
     );
+  }
+}
+
+enum _HeadSlot { head, tail }
+
+/// 页面顶部那一块，放在应用列表的同一个滚动里：[head] 是标题、方式和说明，[tail] 是搜索框（不列应用时没有）。
+///
+/// 正文放得下这一块再加 [minListExtent] 时，整块钉在上面不动，应用从它下面滚过；放不下时（手机横屏、
+/// 键盘弹出）[head] 跟着列表滚走，只钉住 [tail]。用哪一种在排版时按这一帧的高度定，不靠上一帧量到的数；
+/// 两种排法是同一个滚动，滚动位置一样时列表画在同一个地方，换排法时列表不跳。
+class _PageHead extends SlottedMultiChildRenderObjectWidget<_HeadSlot, RenderBox> {
+  const _PageHead({super.key, required this.head, required this.tail, required this.minListExtent});
+
+  final Widget head;
+  final Widget? tail;
+  final double minListExtent;
+
+  @override
+  Iterable<_HeadSlot> get slots => _HeadSlot.values;
+
+  @override
+  Widget? childForSlot(_HeadSlot slot) => switch (slot) {
+    _HeadSlot.head => head,
+    _HeadSlot.tail => tail,
+  };
+
+  @override
+  _RenderPageHead createRenderObject(BuildContext context) => _RenderPageHead(minListExtent);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPageHead renderObject) {
+    renderObject.minListExtent = minListExtent;
+  }
+}
+
+class _RenderPageHead extends RenderSliver
+    with SlottedContainerRenderObjectMixin<_HeadSlot, RenderBox>, RenderSliverHelpers {
+  _RenderPageHead(this._minListExtent);
+
+  double _minListExtent;
+  set minListExtent(double value) {
+    if (value == _minListExtent) return;
+    _minListExtent = value;
+    markNeedsLayout();
+  }
+
+  RenderBox? get _head => childForSlot(_HeadSlot.head);
+  RenderBox? get _tail => childForSlot(_HeadSlot.tail);
+
+  /// 标题、方式和说明的高度。
+  double get headExtent => _headExtent;
+  double _headExtent = 0;
+
+  /// 搜索框的高度；没有搜索框是 0。
+  double get tailExtent => _tailExtent;
+  double _tailExtent = 0;
+
+  /// 整块都钉住（高度够）；false 是矮屏的排法：只钉住搜索框。
+  bool get pinnedAll => _pinnedAll;
+  bool _pinnedAll = true;
+
+  /// [_head] 往上移出去了多少。
+  double _shift = 0;
+
+  @override
+  void performLayout() {
+    assert(constraints.axisDirection == AxisDirection.down);
+    final box = constraints.asBoxConstraints();
+    _head?.layout(box, parentUsesSize: true);
+    _tail?.layout(box, parentUsesSize: true);
+    _headExtent = _head?.size.height ?? 0;
+    _tailExtent = _tail?.size.height ?? 0;
+    final total = _headExtent + _tailExtent;
+    final offset = constraints.scrollOffset;
+    _pinnedAll = constraints.viewportMainAxisExtent >= total + _minListExtent;
+    final pinned = _pinnedAll ? total : _tailExtent;
+    _shift = _pinnedAll ? 0 : math.min(offset, _headExtent);
+    final paintExtent = math.min(math.max(total - offset, pinned), constraints.remainingPaintExtent);
+    geometry = SliverGeometry(
+      scrollExtent: total,
+      paintExtent: paintExtent,
+      layoutExtent: clampDouble(total - offset, 0, paintExtent),
+      maxPaintExtent: total,
+      maxScrollObstructionExtent: pinned,
+      cacheExtent: calculateCacheOffset(constraints, from: 0, to: total),
+      hasVisualOverflow: true,
+    );
+  }
+
+  @override
+  double childMainAxisPosition(RenderBox child) => child == _tail ? _headExtent - _shift : -_shift;
+
+  @override
+  double childScrollOffset(RenderObject child) => child == _tail ? _headExtent : 0;
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => applyPaintTransformForBoxChild(child, transform);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!geometry!.visible) return;
+    for (final child in [_head, _tail]) {
+      if (child != null) context.paintChild(child, offset + Offset(0, childMainAxisPosition(child)));
+    }
+  }
+
+  /// 画着这一块的地方都由它接住：点到空白处也不会落到从下面滚过的应用上。
+  @override
+  bool hitTestSelf({required double mainAxisPosition, required double crossAxisPosition}) => true;
+
+  @override
+  bool hitTestChildren(SliverHitTestResult result, {required double mainAxisPosition, required double crossAxisPosition}) {
+    final boxResult = BoxHitTestResult.wrap(result);
+    // 搜索框画在上面，先试它
+    for (final child in [_tail, _head]) {
+      if (child != null &&
+          hitTestBoxChild(boxResult, child, mainAxisPosition: mainAxisPosition, crossAxisPosition: crossAxisPosition)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    // 钉住的部分不算在滚动的内容里（和框架的 PinnedHeaderSliver 一样）
+    if (geometry != null && geometry!.layoutExtent < _headExtent + _tailExtent) {
+      config.addTagForChildren(RenderViewport.excludeFromScrolling);
+    }
   }
 }
