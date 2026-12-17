@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -32,6 +33,13 @@ class GroupCubit extends Cubit<GroupState> {
   /// 连接代次：内核每离开一次 ProxyStarted 加一。上一条连接上发起的测速随之作废，
   /// 断开后很快又连上（中间的状态没被别处看到）也一样。
   int _connection = 0;
+
+  /// 已经处理过「连上后自己测一次」的那次连接（见 [_testAfterConnect]）。
+  int? _autoTested;
+
+  /// 离开上一次连接时留下的分组。内核重启可以不经过「已停止」，这时它会留到新的连接里，
+  /// 里面的测速结果是上一次的。
+  List<ClientGroup>? _previousGroups;
 
   /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
   /// 后回来的失败会让内核删掉先回来的延迟。连接和订阅也在键里，上一条连接上的请求不共用。
@@ -59,7 +67,10 @@ class GroupCubit extends Cubit<GroupState> {
           .map((s) => (s.proxyState, s.groups))
           .distinct()
           .listen((s) {
-            if (s.$1 is! ProxyStarted) _connection++;
+            if (s.$1 is! ProxyStarted) {
+              _connection++;
+              _previousGroups = s.$2;
+            }
             refresh();
           }),
     );
@@ -95,7 +106,54 @@ class GroupCubit extends Cubit<GroupState> {
     _emitIfChanged(
       GroupState(groups: groups, defaultGroup: singBox.defaultGroup),
     );
+    _testAfterConnect(groups);
   }
+
+  /// 连上后第一次在 [chain]（当前选中的链路）上看到自动选择组时，正在用的节点还没有测速结果的，
+  /// 逐个测这一组的节点，每次连接最多一次。只看正在用的那个：别的自动选择组可能有相同的节点，
+  /// 先测完了，它的结果不会让这一组换节点。
+  ///
+  /// 内核连上后自己会测一轮，但整批测完才写结果（sing-box 1.14.5 起），在那之前自动选择组
+  /// 一直用组里第一个节点；第一个不通或很慢时，要等好几秒才换。单个节点的测速接口每测完一个
+  /// 就让自动选择组重选，有一个测通就能用上。余下的比较仍由内核那一轮完成。
+  /// 测试地址不是 `https://` 开头时这个接口测不了（见 [clashApiDelayProbe]），只能等内核那一轮。
+  ///
+  /// 等分组的这段时间里用户已经点了测速的，不启动：用户那一轮正在逐个测，再发起一轮会让它作废。
+  /// 在途的请求按这一组的全部成员找，用户点的测速不只测 [_autoTestNodes]。
+  void _testAfterConnect(List<ClientGroup> chain) {
+    final all = _vpnBloc.state.groups;
+    if (chain.isEmpty || all == null || identical(all, _previousGroups) || _autoTested == _connection) return;
+    final index = chain.indexWhere((group) => group.type == OutboundType.urltest);
+    if (index < 0) return;
+    _autoTested = _connection;
+    final tag = chain[index].tag;
+    if (_recordTimeOf(chain.last.selected) != 0) return;
+    final profileId = _profileCubit.state.profileId;
+    if (leafNodes(tag, all).any((node) => _inFlight.containsKey((_connection, profileId, node)))) return;
+    unawaited(_testNodes(tag, null, untilFirstOk: true));
+  }
+
+  /// 自动选择组 [tag] 真正可能用上的节点：成员是手动选择组的，只取它选中的成员（内核比较时用的
+  /// 就是选中的那个，没选中的测通了也用不上），找不到选中的成员时这个组不算。其余同 [leafNodes]。
+  ///
+  /// 直连不测：它不经过节点，多半最先测通，内核会马上选中它，流量就改走直连。要不要用直连，
+  /// 留给内核整批测完以后比较。
+  List<String> _autoTestNodes(String tag, List<ClientGroup> groups) => leafNodes(tag, [
+    for (final group in groups)
+      ClientGroup(
+        tag: group.tag,
+        type: group.type,
+        selectable: group.selectable,
+        selected: group.selected,
+        isExpand: group.isExpand,
+        items: [
+          for (final item in group.items ?? const <ClientGroupItem>[])
+            if (item.type != OutboundType.direct &&
+                (group.type != OutboundType.selector || item.tag == group.selected))
+              item,
+        ],
+      ),
+  ]);
 
   void _setGroups(List<ClientGroup> groups, List<ClientGroup> allGroups) {
     final selectedTag = groups.last.selected;
@@ -153,7 +211,10 @@ class GroupCubit extends Cubit<GroupState> {
     unawaited(_testNodes(tag, onFallback));
   }
 
-  Future<void> _testNodes(String tag, void Function()? onFallback) async {
+  /// [untilFirstOk]：连上后自己测的那一轮（见 [_testAfterConnect]）。有一个节点测通就不再发起
+  /// 新的；用户没有点测速，所以不写、也不撤结论；测不成时不退回整组测速，内核自己正在测。
+  /// 只测可能用上的节点（[_autoTestNodes]）；用户点的测速测全部成员。
+  Future<void> _testNodes(String tag, void Function()? onFallback, {bool untilFirstOk = false}) async {
     // 这一轮的身份。结论属于「这一次连接 + 这个订阅」（见 LatencyVerdicts.useScope）：
     // 同一分组又测了一次、连接断开或重连、换了订阅、cubit 关了，这一轮就作废——不再发
     // 新请求，回来的结果不写，也不退回整组测速（内核可能已经停了或正在重启）。同一分组
@@ -169,13 +230,15 @@ class GroupCubit extends Cubit<GroupState> {
         _profileCubit.state.profileId == profileId &&
         _rounds[tag] == round;
 
-    final nodes = leafNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]);
+    final groups = _vpnBloc.state.groups ?? const <ClientGroup>[];
+    final nodes = untilFirstOk ? _autoTestNodes(tag, groups) : leafNodes(tag, groups);
     if (nodes.isEmpty) {
+      if (untilFirstOk) return;
       onFallback?.call();
       _vpnBloc.add(VpnUrlTest(tag));
       return;
     }
-    _verdicts.clearNodes(nodes);
+    if (!untilFirstOk) _verdicts.clearNodes(nodes);
     final probe = (_probeOverride ?? _clashApiProbe)();
     final recordTimes = <String, int>{};
     Future<NodeDelay> probeOnce(String node) {
@@ -186,6 +249,27 @@ class GroupCubit extends Cubit<GroupState> {
       );
       recordTimes[node] = request.recordTime;
       return request.result;
+    }
+
+    if (untilFirstOk) {
+      var passed = false;
+      // 后面的不用测了：正在用的节点有了结果（内核自己测出来的，或者界面进程冻结期间测通的）；
+      // 用户改选了别的节点，这一组不再使用；成员里的手动选择组换了选中的节点，要测的节点变了
+      bool needed() =>
+          state.groups.any((group) => group.tag == tag) &&
+          _recordTimeOf(state.groups.last.selected) == 0 &&
+          listEquals(_autoTestNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]), nodes);
+      _verdicts.beginRound();
+      try {
+        await testNodes(
+          nodes,
+          (node) => current() && needed() && !passed ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
+          onResult: (_, result) => passed = passed || result is NodeDelayOk,
+        );
+      } finally {
+        _verdicts.endRound();
+      }
+      return;
     }
 
     final bool tested;
@@ -221,7 +305,7 @@ class GroupCubit extends Cubit<GroupState> {
   }
 
   /// 本机 Clash API 的测速接口；测试地址和配置里自动选择组用的一样（订阅 → 全局 → 默认）；
-  /// 不是完整的 `https://` 地址时测不成，退回整组测速（见 [clashApiDelayProbe]）。
+  /// 不是完整的 `https://` 地址时测不成（见 [clashApiDelayProbe]）。
   NodeDelayProbe _clashApiProbe() {
     final profile = _subscriptionItemCubit.state.entryOf(_profileCubit.state.profileId)?.profile;
     return clashApiDelayProbe(

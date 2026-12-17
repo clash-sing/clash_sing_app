@@ -128,26 +128,7 @@ void main() async {
     );
   }
 
-  runApp(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
-        ),
-        BlocProvider(create: (_) => sl<SettingsCubit>()),
-        BlocProvider(create: (_) => sl<ProfileCubit>()),
-        BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
-        BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
-        BlocProvider(create: (_) => sl<GroupCubit>()),
-        BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
-        BlocProvider(create: (_) => sl<ProxiesCubit>()),
-        BlocProvider(create: (_) => sl<SubsCubit>()),
-        BlocProvider(create: (_) => sl<HomeConnectCubit>()),
-        BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
-      ],
-      child: const MyApp(),
-    ),
-  );
+  runApp(appProviders(child: const MyApp()));
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
@@ -158,6 +139,28 @@ void main() async {
     ImportLinkService.instance.start((link) => openImportLink(AppRouter().router, link));
   });
 }
+
+/// 根部提供的全部 Bloc / Cubit，实例都来自 [sl]。
+@visibleForTesting
+Widget appProviders({required Widget child}) => MultiBlocProvider(
+  providers: [
+    BlocProvider(
+      create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
+    ),
+    BlocProvider(create: (_) => sl<SettingsCubit>()),
+    BlocProvider(create: (_) => sl<ProfileCubit>()),
+    BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
+    BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
+    // 连上后的那次测速由它发起，不能等页面取用才创建：电视端的主页不用它
+    BlocProvider(lazy: false, create: (_) => sl<GroupCubit>()),
+    BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
+    BlocProvider(create: (_) => sl<ProxiesCubit>()),
+    BlocProvider(create: (_) => sl<SubsCubit>()),
+    BlocProvider(create: (_) => sl<HomeConnectCubit>()),
+    BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
+  ],
+  child: child,
+);
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
 Future<void> _initDesktopWindow() async {
