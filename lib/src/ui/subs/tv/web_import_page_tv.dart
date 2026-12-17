@@ -9,9 +9,12 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -23,8 +26,9 @@ typedef WebImportResult = ({ProfileEntry? profile, int skipped});
 /// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务，展示二维码与地址，
 /// 等待手机扫码打开页面提交订阅链接后导入。
 ///
-/// 状态机：idle（服务启动中）→ waiting（展示 URL）→ success / failed / timeout。
-/// 服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
+/// 状态机：idle（服务启动中）→ waiting（展示 URL）→ importing（收到提交、下载解析中）
+/// → success / failed；waiting 期间没有提交则转 timeout。failed / timeout 可以重试，
+/// 回到 idle 重新起服务；订阅已经落库、之后的步骤失败的，重试只补做那些步骤。服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
 ///
 /// [service] 与 [importProfile] 为可选注入点，仅供测试替换
 /// （默认使用全局单例服务与真实 ProfileService 导入，生产行为不变）。
@@ -37,12 +41,34 @@ class WebImportPageTv extends StatefulWidget {
   /// 导入实现（订阅链接 + 名称 → 落库后的订阅行和跳过的节点数）；null 时走真实导入链
   final Future<WebImportResult> Function(Uri link, String? name)? importProfile;
 
+  /// 导入结果 → 待落库的订阅行。
+  @visibleForTesting
+  static ProfileEntry entryFor(SubscriptionFetchResult result) => ProfileEntry(
+    // id/userOrder 为占位：分别由 DB 自增与仓库计算
+    id: 0,
+    userOrder: 0,
+    name: result.name,
+    url: result.subscribeUrl,
+    lastUpdated: DateTime.fromMillisecondsSinceEpoch(result.lastUpdated),
+    outboundsCount: result.outboundsCount,
+    uploadBytes: result.userInfo?.upload,
+    downloadBytes: result.userInfo?.download,
+    totalBytes: result.userInfo?.total,
+    expireAt: result.userInfo?.expire,
+    // 和手机添加页的默认值一样：不写的话自动更新永远不会到期（周期为空 = 不自动更新），
+    // 电视上又没有编辑订阅的页面，用户自己改不了
+    autoUpdateInterval: defaultAutoUpdateMinutes,
+  );
+
+  /// 新订阅的自动更新周期（分钟），和手机添加页表单的默认值一致。
+  static const int defaultAutoUpdateMinutes = 1440;
+
   @override
   State<WebImportPageTv> createState() => _WebImportPageTvState();
 }
 
 /// 导入流程阶段
-enum _ImportPhase { idle, waiting, success, failed, timeout }
+enum _ImportPhase { idle, waiting, importing, success, failed, timeout }
 
 class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 与 WebImportService.start 默认超时一致
@@ -62,6 +88,21 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈
   bool _submitHandled = false;
+
+  /// failed 态下面那一句原因；没有就只写「导入失败」。
+  String? _failureNote;
+
+  /// 第几轮（重试会重新开始一轮）。上一轮还没走完的异步续体看到轮次变了，
+  /// 就不再改页面状态、不再动服务。
+  int _round = 0;
+
+  /// 本轮已经落库的导入结果，和落库后还要不要「设为当前」。落库之后的步骤
+  /// （刷新列表、设为当前）失败时，重试只补做这些步骤：订阅仓库每次导入都新增
+  /// 一行，重新起服务、再导入一遍会留下两条同样的订阅。
+  ({WebImportResult result, bool select})? _landed;
+
+  /// 结果态（failed / timeout）里「重试」按钮的焦点。
+  final FocusNode _retryFocus = FocusNode();
 
   /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
   WebImportService get _service => widget.service ?? WebImportService.instance;
@@ -84,19 +125,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
           userAgent: SettingsStorage().userAgent,
         );
         final newId = await sl<ProfileRepository>().addProfile(
-          entry: ProfileEntry(
-            // id/userOrder 为占位：分别由 DB 自增与仓库计算
-            id: 0,
-            userOrder: 0,
-            name: result.name,
-            url: result.subscribeUrl,
-            lastUpdated: DateTime.fromMillisecondsSinceEpoch(result.lastUpdated),
-            outboundsCount: result.outboundsCount,
-            uploadBytes: result.userInfo?.upload,
-            downloadBytes: result.userInfo?.download,
-            totalBytes: result.userInfo?.total,
-            expireAt: result.userInfo?.expire,
-          ),
+          entry: WebImportPageTv.entryFor(result),
           configJson: jsonEncode(result.singBox.toJson()),
         );
         return (profile: sl<ProfileRepository>().getProfile(newId), skipped: result.skippedOutbounds.length);
@@ -107,24 +136,78 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   @override
   void initState() {
     super.initState();
-    // start() 前先记录兜底计时（与 service 同 5 分钟）
-    _deadline = Timer(_timeout, () {
-      if (!mounted) return;
-      if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
-        _service.stop();
-        setState(() => _phase = _ImportPhase.timeout);
-      }
+    _begin();
+    // Android 17 起没有本地网络权限时，同一局域网的手机可能连不进导入服务
+    // （系统的本地网络保护）。和连接入口一样只申请、不拦：被拒时检查函数自己给出说明，
+    // 说明讲的是手机连不进导入页
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(webImportLocalNetworkPermissionChecker(context));
     });
-    _start();
   }
 
-  Future<void> _start() async {
+  /// 开始一轮：重置状态，起兜底计时和导入服务。
+  void _begin() {
+    final round = ++_round;
+    _submitHandled = false;
+    _failureNote = null;
+    _skipped = 0;
+    _url = null;
+    _landed = null;
+    // start() 前先记录兜底计时（与 service 同 5 分钟）
+    _deadline?.cancel();
+    _deadline = Timer(_timeout, () {
+      if (!mounted || round != _round) return;
+      if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
+        _stopOwnService();
+        setState(() => _phase = _ImportPhase.timeout);
+        _focusRetryAfterFrame();
+      }
+    });
+    _start(round);
+  }
+
+  /// 本页最近一次启动服务时的代次号；还没启动过时为 null。
+  int? _serviceGeneration;
+
+  /// 关停本页启动的服务；服务已被别的页面重新启动时不动它。
+  Future<void> _stopOwnService() async {
+    final generation = _serviceGeneration;
+    if (generation != null) await _service.stopIfCurrent(generation);
+  }
+
+  /// 失败或超时后重试：订阅已经落库时只补做落库之后的步骤；
+  /// 否则回到 idle 重新起服务。
+  void _retry() {
+    // 遥控器连按：第一下已经离开结果态，后面的不再重复补做
+    if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout) return;
+    final landed = _landed;
+    if (landed != null) {
+      setState(() => _phase = _ImportPhase.importing);
+      _finish(() async => landed);
+      return;
+    }
+    setState(() => _phase = _ImportPhase.idle);
+    _begin();
+  }
+
+  Future<void> _start(int round) async {
     // bind 失败 3 次或无局域网 IP 时返回 null → 直接失败态
-    final url = await _service.start(onSubmit: _onSubmitted);
-    if (!mounted) return;
+    final starting = _service.start(onSubmit: (link, name) => _onSubmitted(round, link, name));
+    // start 的同步部分已经定下这次启动的代次号：之后本页只关自己这一次启动的服务
+    _serviceGeneration = _service.generation;
+    final url = await starting;
+    // 兜底计时到点已经转了超时态：迟到的启动结果不再改页面
+    if (!mounted || round != _round || _phase != _ImportPhase.idle) return;
     if (url == null) {
       _deadline?.cancel();
-      setState(() => _phase = _ImportPhase.failed);
+      // 只有服务确认取不到局域网地址时才写这句；绑定端口失败等写错原因，
+      // 用户会去查电视的网络
+      final noLan = _service.noLanAddress;
+      setState(() {
+        _phase = _ImportPhase.failed;
+        _failureNote = noLan ? S.of(context).webImportNoLanAddress : null;
+      });
+      _focusRetryAfterFrame();
       return;
     }
     setState(() {
@@ -133,15 +216,32 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     });
   }
 
-  Future<void> _onSubmitted(Uri link, String? name) async {
+  Future<void> _onSubmitted(int round, Uri link, String? name) async {
     // 幂等防护：首个有效提交后忽略后续（手机重复提交）
-    if (_submitHandled) return;
+    if (_submitHandled || round != _round) return;
     _submitHandled = true;
     _deadline?.cancel();
     // 回调内不可先 stop()——stop 的 close(force:true) 会截断尚未
     // 刷出的 200 成功页（手机端会看到 connection reset）。先离开等待态，
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
-    if (mounted) setState(() => _phase = _ImportPhase.success);
+    // 订阅还在下载解析：显示「正在导入」，不能先说成功
+    if (mounted) setState(() => _phase = _ImportPhase.importing);
+    // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
+    // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
+    final hadProfile = sl<ProfileCubit>().state.profileId > 0;
+    await _finish(() async {
+      final result = await _importProfileImpl(link, name);
+      // 订阅已经落库：之后的步骤失败时，重试从这里接着做
+      final landed = (result: result, select: !hadProfile && result.profile != null);
+      _landed = landed;
+      return landed;
+    });
+  }
+
+  /// [land] 给出已落库的导入结果（首次提交时由它导入落库，重试时直接给出上次的结果），
+  /// 之后刷新订阅列表、导入前没有订阅时「设为当前」。都成功后进入成功态，
+  /// 任何一步失败进入失败态。
+  Future<void> _finish(Future<({WebImportResult result, bool select})> Function() land) async {
     // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
     // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。subsVMProvider
     // 实为 autoDispose（.g.dart 的 isAutoDispose 为 true），捕获的 notifier 在
@@ -150,42 +250,91 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // ProfileCubit 是 get_it 单例，无页面生命周期绑定，可安全跨 await 使用。
     final subsNotifier = sl<SubsCubit>();
     final profileCubit = sl<ProfileCubit>();
-    // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
-    // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
-    final hadProfile = profileCubit.state.profileId > 0;
     try {
-      final (:profile, :skipped) = await _importProfileImpl(link, name);
-      if (mounted && skipped > 0) setState(() => _skipped = skipped);
+      final (:result, :select) = await land();
       subsNotifier.reload();
-      if (!hadProfile && profile != null) {
-        await profileCubit.select(profile.id);
+      if (select) {
+        await profileCubit.select(result.profile!.id);
       }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
-      // 导入流程完成后再关停服务，加 300ms 刷盘保险
-      await _service.stop();
+      setState(() {
+        _skipped = result.skipped;
+        _phase = _ImportPhase.success;
+      });
+      // 先等 300ms 再关停服务：关停是强制断开，导入瞬时完成时手机端的 200 结果页
+      // 可能还没发完（和失败路径同一顺序）
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      await _stopOwnService();
       if (!mounted) return;
       // 成功态停留 4 秒后返回列表页
       _popTimer = Timer(const Duration(seconds: 4), () {
         if (mounted) Navigator.of(context).pop();
       });
-    } catch (e) {
-      if (mounted) setState(() => _phase = _ImportPhase.failed);
-      // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
-      SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
-      // 对齐成功路径的 flush 边距：importProfile 瞬时失败（如 file:// 目标
-      // 缺失）时 force close 同样会截断手机端尚未刷出的 200 成功页
+    } catch (e, st) {
+      // 页面上只写归类后的原因，原始错误写进日志，排查时看得到
+      AppLogger.w('网页导入失败', tag: 'WebImportPageTv', error: e, stackTrace: st);
+      // 对齐成功路径的 flush 边距：importProfile 瞬时失败时 force close
+      // 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      await _service.stop();
+      // 只关本页启动的那一次服务：页面已经退出、新打开的导入页重新启动了服务时不动它
+      await _stopOwnService();
+      // 按了返回、路由还在退出动画里时页面仍然 mounted，但路由已经不再活动：
+      // 原因写在页面上会随页面一起消失，也要算作页面已经退出
+      if (!mounted || ModalRoute.of(context)?.isActive == false) {
+        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
+        // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
+        SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
+        return;
+      }
+      // 原因写在页面上：电视上的提示条一闪而过，离得远来不及看
+      setState(() {
+        _phase = _ImportPhase.failed;
+        _failureNote = _failureText(S.of(context), e);
+      });
+      _focusRetryAfterFrame();
     }
+  }
+
+  /// 进入 failed / timeout 态后，等这一帧画出「重试」按钮，再把焦点交给它。
+  ///
+  /// autofocus 只在焦点作用域里还没有已聚焦的节点时生效：等待期间用户按方向键
+  /// 把焦点移到了返回键等控件上时，autofocus 不起作用，按确认键会触发返回键、退出导入页。
+  /// 所以这里主动请求焦点。反过来，作用域里没有已聚焦节点时 autofocus 不看路由是不是
+  /// 在最上面，导入页上面盖着对话框时会把焦点从对话框抢到下面的按钮上，所以按钮上
+  /// 不用 autofocus；这里在导入页不是最上面的路由时不请求焦点。
+  void _focusRetryAfterFrame() {
+    final round = _round;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || round != _round) return;
+      if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      _retryFocus.requestFocus();
+    });
+  }
+
+  /// 导入失败的原因：能归类的写类别（「超时」「链接失效」等，和订阅条目上的写法一致），
+  /// 归不了类的下载错误（DioException）写和订阅下载失败一样的提示（有状态码时带上状态码），
+  /// Dio 的原文是给开发者看的英文；其余归不了类的写原文第一行；原文也没有时返回 null。
+  ///
+  /// 文件错误也写原文：网页导入只收 http/https 链接，不会有「本地订阅文件读不了」，
+  /// 这里抛出的文件错误是落库、设为当前时本机写配置文件失败，写成「文件读不了」是错的原因。
+  static String? _failureText(S l10n, Object error) {
+    final failure = classifySyncFailure(error);
+    if (failure != SyncFailure.other && failure != SyncFailure.fileUnreadable) {
+      return syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error));
+    }
+    if (error is DioException) return translateSubscriptionError(error);
+    final line = firstLineOf(error.toString());
+    return line.isEmpty ? null : line;
   }
 
   @override
   void dispose() {
     _deadline?.cancel();
     _popTimer?.cancel();
-    // 页面退出兜底关停服务（stop 幂等，已关停时无副作用）
-    _service.stop();
+    _retryFocus.dispose();
+    // 页面退出兜底关停服务（只关本页启动的那一次：新打开的导入页可能已经重新启动了服务）
+    _stopOwnService();
     super.dispose();
   }
 
@@ -199,6 +348,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
           child: switch (_phase) {
             _ImportPhase.idle => const CircularProgressIndicator(),
             _ImportPhase.waiting => _buildWaiting(context),
+            _ImportPhase.importing => _buildImporting(context),
             _ImportPhase.success => _buildResult(
               context,
               Icons.check_circle,
@@ -209,11 +359,14 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
               context,
               Icons.error_outline,
               S.of(context).webImportFailed,
+              note: _failureNote,
+              onRetry: _retry,
             ),
             _ImportPhase.timeout => _buildResult(
               context,
               Icons.schedule,
               S.of(context).webImportTimeout,
+              onRetry: _retry,
             ),
           },
         ),
@@ -259,8 +412,27 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     );
   }
 
-  /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）
-  Widget _buildResult(BuildContext context, IconData icon, String label, {String? note}) {
+  /// 导入中：收到手机的提交，订阅还在下载解析
+  Widget _buildImporting(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(),
+        const SizedBox(height: 24),
+        Text(S.of(context).webImportImporting, style: Theme.of(context).textTheme.headlineMedium),
+      ],
+    );
+  }
+
+  /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）；
+  /// [onRetry] 不为空时下面给一个「重试」按钮，进入结果态时直接拿到遥控器焦点
+  Widget _buildResult(
+    BuildContext context,
+    IconData icon,
+    String label, {
+    String? note,
+    VoidCallback? onRetry,
+  }) {
     final color = _phase == _ImportPhase.success
         ? Colors.green
         : Theme.of(context).colorScheme.error;
@@ -270,7 +442,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         Icon(icon, size: 96, color: color),
         const SizedBox(height: 24),
         Text(label, style: Theme.of(context).textTheme.headlineMedium),
-        // 跳过了节点：其余节点照常能用，所以仍是成功，只在下面补一句次要色的小字
+        // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）；失败页：失败的原因。
+        // 都在下面补一句次要色的小字
         if (note != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -278,6 +451,16 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
+        if (onRetry != null) ...[
+          const SizedBox(height: 32),
+          FilledButton.icon(
+            // 不用 autofocus，焦点由 _focusRetryAfterFrame 请求（原因见那里的注释）
+            focusNode: _retryFocus,
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(S.of(context).retry),
           ),
         ],
       ],

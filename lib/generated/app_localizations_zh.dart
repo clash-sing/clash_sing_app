@@ -497,6 +497,19 @@ class SZh extends S {
   String get webImportTimeout => '等待超时，请重试';
 
   @override
+  String get webImportImporting => '正在导入订阅…';
+
+  @override
+  String get webImportNoLanAddress => '没有取到电视的局域网地址，请确认电视已连上 Wi-Fi 或网线';
+
+  @override
+  String get webImportDeniedLocalNetworkTip => '没有本地网络权限：手机可能打不开电视上的导入页。';
+
+  @override
+  String get webImportPermanentlyDeniedLocalNetworkTip =>
+      '本地网络权限已关闭：手机可能打不开电视上的导入页。在「权限」>「附近的设备」中允许。';
+
+  @override
   String get setAsCurrent => '设为当前订阅';
 
   @override
@@ -1830,6 +1843,19 @@ class SZhHant extends SZh {
 
   @override
   String get webImportTimeout => '等待逾時，請重試';
+
+  @override
+  String get webImportImporting => '正在匯入訂閱…';
+
+  @override
+  String get webImportNoLanAddress => '沒有取得電視的區域網路位址，請確認電視已連上 Wi-Fi 或網路線';
+
+  @override
+  String get webImportDeniedLocalNetworkTip => '沒有本機網路權限：手機可能打不開電視上的匯入頁。';
+
+  @override
+  String get webImportPermanentlyDeniedLocalNetworkTip =>
+      '本機網路權限已關閉：手機可能打不開電視上的匯入頁。在「權限」>「鄰近裝置」中允許。';
 
   @override
   String get setAsCurrent => '設為目前訂閱';
