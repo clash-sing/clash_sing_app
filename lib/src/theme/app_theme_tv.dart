@@ -8,7 +8,6 @@ import 'app_tone.dart';
 ///
 /// - 焦点：Material 控件自己的焦点只是一层很淡的底色，隔着三米看不出来。TV 上能拿焦点的东西
 ///   都自己画焦点框（`TvSurface`），这里把框架的那一层去掉，不叠两种表示。
-/// - 左侧导航：深蓝的胶囊标当前页，和手机底部栏的选中项一样。
 /// - 字号：对话框、列表行按 TV 的字阶放大。
 ///
 /// [connected] 决定用未连接还是已连接的那一组色调（根部按连接状态切换，见 `TvRoot`）。
@@ -27,17 +26,6 @@ ThemeData _build(ThemeData base) {
     // 遥控器没有悬停，也没有点按的水波
     hoverColor: const Color(0x00000000),
     splashFactory: NoSplash.splashFactory,
-    navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: const Color(0x00000000),
-      elevation: 0,
-      // 当前页的深蓝胶囊和焦点框由各入口的图标自己画（见 MainPageTv），框架的指示块不用
-      useIndicator: false,
-      selectedIconTheme: IconThemeData(color: tone.onSel, size: 26),
-      unselectedIconTheme: IconThemeData(color: tone.mut, size: 26),
-      selectedLabelTextStyle: text.labelLarge?.copyWith(fontSize: TvStyle.label, fontWeight: FontWeight.w700, color: tone.ink),
-      unselectedLabelTextStyle: text.labelLarge?.copyWith(fontSize: TvStyle.label, fontWeight: FontWeight.w500, color: tone.mut),
-      labelType: NavigationRailLabelType.all,
-    ),
     dialogTheme: base.dialogTheme.copyWith(
       titleTextStyle: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: tone.ink),
       insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 32),

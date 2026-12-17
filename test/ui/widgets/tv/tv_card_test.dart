@@ -84,6 +84,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.renderObject(find.byType(TvCard)), fill);
     expect(tester.renderObject(find.byType(TvCard)), focusRing(tone.onSel));
+    // 描边往里收一圈，外面留一道深蓝：贴着边画的话，浅色的描边和外面浅色的底连成一片，
+    // 看起来只是块小了一圈，认不出焦点
+    final (f, ring, _) = painted(tester);
+    const inset = TvStyle.focusInsetOnSel + TvStyle.focusRingWidth / 2;
+    expect(ring!.left, closeTo(f!.left + inset, 0.01));
+    expect(ring.top, closeTo(f.top + inset, 0.01));
   });
 
   testWidgets('拼块：底色和焦点框都按给的圆角画，焦点框在块里面（不压到旁边的块）', (tester) async {

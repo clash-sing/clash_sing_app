@@ -49,7 +49,12 @@ class TvSurface extends StatelessWidget {
     final ink = dark ? tone.onSel : tone.ink;
     return CustomPaint(
       painter: _FillPainter(color: fill, radius: radius, capsule: capsule),
-      foregroundPainter: _InnerRingPainter(color: focused ? ink : null, radius: radius, capsule: capsule),
+      foregroundPainter: _InnerRingPainter(
+        color: focused ? ink : null,
+        radius: radius,
+        capsule: capsule,
+        inset: dark ? TvStyle.focusInsetOnSel : 0,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
@@ -88,21 +93,24 @@ class _FillPainter extends CustomPainter {
   bool shouldRepaint(_FillPainter old) => old.color != color || old.radius != radius || old.capsule != capsule;
 }
 
-/// 块里面的焦点描边：中线离块边缘半个线宽，整圈落在块里，每个角跟着块自己的圆角。
+/// 块里面的焦点描边：中线离块边缘 [inset] 加半个线宽，整圈落在块里，每个角跟着块自己的圆角。
 class _InnerRingPainter extends CustomPainter {
-  _InnerRingPainter({required this.color, required this.radius, required this.capsule});
+  _InnerRingPainter({required this.color, required this.radius, required this.capsule, required this.inset});
 
   /// null 表示没有焦点，不画。
   final Color? color;
   final BorderRadius? radius;
   final bool capsule;
 
+  /// 描边外面留出的一道块的底色（深蓝的块用，见 [TvStyle.focusInsetOnSel]）
+  final double inset;
+
   @override
   void paint(Canvas canvas, Size size) {
     final c = color;
     if (c == null) return;
     canvas.drawRRect(
-      _shape(size, radius, capsule).deflate(TvStyle.focusRingWidth / 2),
+      _shape(size, radius, capsule).deflate(inset + TvStyle.focusRingWidth / 2),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = TvStyle.focusRingWidth
@@ -111,7 +119,8 @@ class _InnerRingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_InnerRingPainter old) => old.color != color || old.radius != radius || old.capsule != capsule;
+  bool shouldRepaint(_InnerRingPainter old) =>
+      old.color != color || old.radius != radius || old.capsule != capsule || old.inset != inset;
 }
 
 /// 给自己带焦点、自己画样子的控件（例如复选框的一行）画和别处一样的块和焦点描边：

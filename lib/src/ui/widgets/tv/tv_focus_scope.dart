@@ -106,7 +106,7 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     final descendants = _scopeNode.descendants;
     final marked = descendants
         .whereType<_DefaultFocusMarker>()
-        .where(_isActive)
+        .where((marker) => marker.enabled && _isActive(marker))
         .expand((marker) => marker.descendants)
         .firstWhereOrNull(_isTarget);
     final target =
@@ -177,10 +177,16 @@ class _TvFocusScopeState extends State<TvFocusScope> {
 
 /// 标出页面的默认焦点：[TvFocusScope] 进入这一页（且没有记住上次的焦点）时，
 /// 焦点落在本组件下第一个能聚焦的项上。本身不能聚焦，也不进方向遍历。
+///
+/// 一项会在默认和不默认之间变（例如选中的节点换了）时，始终包着它、只改 [enabled]：
+/// 包与不包会改变部件树的形状，里面拿着焦点的那一项会被重建，焦点就丢了。
 class TvDefaultFocus extends StatefulWidget {
   final Widget child;
 
-  const TvDefaultFocus({super.key, required this.child});
+  /// 这一项现在是不是默认焦点
+  final bool enabled;
+
+  const TvDefaultFocus({super.key, required this.child, this.enabled = true});
 
   @override
   State<TvDefaultFocus> createState() => _TvDefaultFocusState();
@@ -196,10 +202,14 @@ class _TvDefaultFocusState extends State<TvDefaultFocus> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Focus(focusNode: _node, canRequestFocus: false, skipTraversal: true, child: widget.child);
+  Widget build(BuildContext context) {
+    _node.enabled = widget.enabled;
+    return Focus(focusNode: _node, canRequestFocus: false, skipTraversal: true, child: widget.child);
+  }
 }
 
 class _DefaultFocusMarker extends FocusNode {
   _DefaultFocusMarker() : super(debugLabel: 'tv-default-focus');
+
+  bool enabled = true;
 }
