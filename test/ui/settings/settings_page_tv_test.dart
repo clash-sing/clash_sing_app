@@ -38,9 +38,10 @@ void main() {
     WidgetTester tester, {
     VpnBloc? vpnBloc,
     ProfileCubit Function(VpnBloc bloc)? makeProfileCubit,
+    Size size = const Size(1280, 720),
   }) async {
     final profileCubit_ = makeProfileCubit ?? (VpnBloc b) => ProfileCubit(vpnBloc: b, initialProfileId: 0);
-    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -321,11 +322,27 @@ void main() {
     expect(bloc.events.whereType<VpnClashModeChanged>().single.mode, 'Global');
   });
 
-  testWidgets('出站模式：内核没给模式列表时是一行读数，不画按不了的面板', (tester) async {
+  testWidgets('出站模式：内核在运行、只是没给模式列表时不显示这一项（同手机），不写「服务未运行」', (tester) async {
     final bloc = _RecordingVpnBloc(VpnState(clashMode: ClientClashMode(modes: const [], currentMode: '')));
     addTearDown(bloc.close);
     await pumpSettings(tester, vpnBloc: bloc);
-    expect(tester.widget(find.byKey(const ValueKey('tv-setting-clash-mode'), skipOffstage: false)), isA<TvInfoRow>());
+    final l10n = S.of(tester.element(find.byType(SettingsPage)));
+    expect(find.byKey(const ValueKey('tv-setting-clash-mode'), skipOffstage: false), findsNothing);
+    expect(find.text(l10n.serviceNotRunning, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('960x540、1.3 倍字号、内核没运行：一路按下键能走到最后的「允许不安全连接」', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpSettings(tester, size: const Size(960, 540));
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final insecure = find.byKey(const ValueKey('tv-setting-insecure'), skipOffstage: false);
+    expect(insecure, findsOneWidget, reason: '最后一项要已经建好');
+    final node = Focus.of(tester.element(find.descendant(of: insecure, matching: find.byType(TvSurface), skipOffstage: false)));
+    expect(node.hasPrimaryFocus, isTrue);
   });
 }
 

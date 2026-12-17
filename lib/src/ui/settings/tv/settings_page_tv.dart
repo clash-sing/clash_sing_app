@@ -117,7 +117,8 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final settings = context.watch<SettingsCubit>().state;
-    // 内核运行中时才有值（clash API 连接后才回推模式列表）；列表为空时同样按不了（同 mobile 版）
+    // 内核运行中时才有值（clash API 连接后才回推模式列表）。列表为空时按不了，
+    // 内核却在运行，写「服务未运行」不对：同 mobile 版，这一项不显示
     final clashMode = context.select<VpnBloc, ClientClashMode?>(
       (bloc) => bloc.state.clashMode,
     );
@@ -126,127 +127,132 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: l10n.settings),
-      body: ListView(
+      // 不用按需建的列表：上下键只能走到已经建好的项。行内选值折行、字号放大时，
+      // 最后一项会落在按需建的范围以外，一路按下键走不到它。设置项不多，一次全建好
+      body: SingleChildScrollView(
         // 底部多留一些，最后一项不贴着屏幕底边
         padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
-        children: [
-          // 和手机设置页一样：主题和语言合成「外观与语言」一组
-          _group(context, l10n.appearanceAndLanguage, [
-            (r) => TvOptionRow<ThemeMode>(
-                  key: const ValueKey('tv-setting-theme'),
-                  radius: r,
-                  autofocus: true,
-                  title: l10n.appTheme,
-                  options: [
-                    for (final e in ThemeMode.values) (_getThemeString(context, e), e),
-                  ],
-                  value: settings.themeMode,
-                  onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
-                ),
-            // null 表示跟随系统（cubit 内部清空存储键）
-            (r) => TvOptionRow<Locale?>(
-                  key: const ValueKey('tv-setting-locale'),
-                  radius: r,
-                  title: l10n.appLanguage,
-                  options: [
-                    (l10n.systemDefault, null),
-                    for (final e in S.supportedLocales) (e.getLanguageLabel(context), e),
-                  ],
-                  value: settings.locale,
-                  onPick: (locale) => context.read<SettingsCubit>().updateLocale(locale),
-                ),
-          ]),
-          _group(context, l10n.outbounds, [
-            (r) => TvOptionRow<ProxiesSortMode>(
-                  key: const ValueKey('tv-setting-sort'),
-                  radius: r,
-                  title: l10n.sortBy,
-                  options: [
-                    for (final mode in ProxiesSortMode.values) (_sortLabel(context, mode), mode),
-                  ],
-                  value: SettingsStorage().proxiesSortMode,
-                  onPick: _applySort,
-                ),
-            // 出站模式：可用性与 mobile 版一致——仅内核运行时可切换。内核未运行时
-            // 没有模式列表，这一项改成下面的一行读数（按不了的不带底色、不进拼块）
-            if (canPickMode)
-              (r) => TvOptionRow<String>(
-                    key: const ValueKey('tv-setting-clash-mode'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 和手机设置页一样：主题和语言合成「外观与语言」一组
+            _group(context, l10n.appearanceAndLanguage, [
+              (r) => TvOptionRow<ThemeMode>(
+                    key: const ValueKey('tv-setting-theme'),
                     radius: r,
-                    title: l10n.clashMode,
+                    autofocus: true,
+                    title: l10n.appTheme,
                     options: [
-                      for (final mode in clashMode.modes) (_clashModeLabel(context, mode), mode),
+                      for (final e in ThemeMode.values) (_getThemeString(context, e), e),
                     ],
-                    value: _currentClashMode(clashMode),
-                    onPick: (mode) => _pickClashMode(clashMode, mode),
+                    value: settings.themeMode,
+                    onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
                   ),
-          ]),
-          // 和手机设置页的「日志」组同样两项、同样的顺序
-          _group(context, l10n.logs, [
-            (r) => TvSettingTile(
-                  key: const ValueKey('tv-setting-view-log'),
-                  radius: r,
-                  title: l10n.proxyLogs,
-                  trailing: _chevron,
-                  onActivate: () => context.push(AppRouter.log),
+              // null 表示跟随系统（cubit 内部清空存储键）
+              (r) => TvOptionRow<Locale?>(
+                    key: const ValueKey('tv-setting-locale'),
+                    radius: r,
+                    title: l10n.appLanguage,
+                    options: [
+                      (l10n.systemDefault, null),
+                      for (final e in S.supportedLocales) (e.getLanguageLabel(context), e),
+                    ],
+                    value: settings.locale,
+                    onPick: (locale) => context.read<SettingsCubit>().updateLocale(locale),
+                  ),
+            ]),
+            _group(context, l10n.outbounds, [
+              (r) => TvOptionRow<ProxiesSortMode>(
+                    key: const ValueKey('tv-setting-sort'),
+                    radius: r,
+                    title: l10n.sortBy,
+                    options: [
+                      for (final mode in ProxiesSortMode.values) (_sortLabel(context, mode), mode),
+                    ],
+                    value: SettingsStorage().proxiesSortMode,
+                    onPick: _applySort,
+                  ),
+              // 出站模式：可用性与 mobile 版一致——仅内核运行时可切换。内核未运行时
+              // 这一项改成下面的一行读数（按不了的不带底色、不进拼块）
+              if (canPickMode)
+                (r) => TvOptionRow<String>(
+                      key: const ValueKey('tv-setting-clash-mode'),
+                      radius: r,
+                      title: l10n.clashMode,
+                      options: [
+                        for (final mode in clashMode.modes) (_clashModeLabel(context, mode), mode),
+                      ],
+                      value: _currentClashMode(clashMode),
+                      onPick: (mode) => _pickClashMode(clashMode, mode),
+                    ),
+            ]),
+            // 和手机设置页的「日志」组同样两项、同样的顺序
+            _group(context, l10n.logs, [
+              (r) => TvSettingTile(
+                    key: const ValueKey('tv-setting-view-log'),
+                    radius: r,
+                    title: l10n.proxyLogs,
+                    trailing: _chevron,
+                    onActivate: () => context.push(AppRouter.log),
+                  ),
+              // 「默认」（null）清除存储键；LogLevel.name 为大写缩写，同 mobile 版下拉
+              (r) => TvOptionRow<LogLevel?>(
+                    key: const ValueKey('tv-setting-log'),
+                    radius: r,
+                    title: l10n.logLevel,
+                    options: [
+                      (l10n.defaultValue, null),
+                      for (final e in LogLevel.values) (e.name, e),
+                    ],
+                    value: SettingsStorage().logLevel,
+                    onPick: _applyLogLevel,
+                  ),
+            ]),
+            // 纯展示条目：不可聚焦，方向遍历自动跳过
+            _infoGroup(context, null, [
+              if (clashMode == null)
+                TvInfoRow(
+                  key: const ValueKey('tv-setting-clash-mode'),
+                  title: l10n.clashMode,
+                  value: l10n.serviceNotRunning,
                 ),
-            // 「默认」（null）清除存储键；LogLevel.name 为大写缩写，同 mobile 版下拉
-            (r) => TvOptionRow<LogLevel?>(
-                  key: const ValueKey('tv-setting-log'),
-                  radius: r,
-                  title: l10n.logLevel,
-                  options: [
-                    (l10n.defaultValue, null),
-                    for (final e in LogLevel.values) (e.name, e),
-                  ],
-                  value: SettingsStorage().logLevel,
-                  onPick: _applyLogLevel,
-                ),
-          ]),
-          // 纯展示条目：不可聚焦，方向遍历自动跳过
-          _infoGroup(context, null, [
-            if (!canPickMode)
+              // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
+              // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
+              // inbound），TV 端无修改入口故仅展示
               TvInfoRow(
-                key: const ValueKey('tv-setting-clash-mode'),
-                title: l10n.clashMode,
-                value: l10n.serviceNotRunning,
+                key: const ValueKey('tv-setting-ports'),
+                title: l10n.port,
+                value: '${CsSettingsStorage().mixedPort}',
               ),
-            // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
-            // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
-            // inbound），TV 端无修改入口故仅展示
-            TvInfoRow(
-              key: const ValueKey('tv-setting-ports'),
-              title: l10n.port,
-              value: '${CsSettingsStorage().mixedPort}',
-            ),
-          ]),
-          _infoGroup(context, l10n.version, [
-            TvInfoRow(
-              key: const ValueKey('tv-setting-version-singbox'),
-              title: 'sing-box',
-              value: singBoxVersion,
-            ),
-            TvInfoRow(
-              key: const ValueKey('tv-setting-version-app'),
-              title: 'Clash Sing',
-              value: PubspecReader().version,
-            ),
-          ]),
-          // 组名同手机：证书校验失败的提示里写的是「设置 → 进阶配置」
-          _group(context, l10n.advancedConfiguration, [
-            (r) => TvSettingTile(
-                  key: const ValueKey('tv-setting-insecure'),
-                  radius: r,
-                  title: l10n.allowInsecureTitle,
-                  // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
-                  subtitle: insecure ? l10n.allowInsecureOnNote : l10n.allowInsecureSubtitle,
-                  alarm: insecure,
-                  // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
-                  trailing: CsSwitch(value: insecure),
-                  onActivate: _toggleInsecure,
-                ),
-          ]),
-        ],
+            ]),
+            _infoGroup(context, l10n.version, [
+              TvInfoRow(
+                key: const ValueKey('tv-setting-version-singbox'),
+                title: 'sing-box',
+                value: singBoxVersion,
+              ),
+              TvInfoRow(
+                key: const ValueKey('tv-setting-version-app'),
+                title: 'Clash Sing',
+                value: PubspecReader().version,
+              ),
+            ]),
+            // 组名同手机：证书校验失败的提示里写的是「设置 → 进阶配置」
+            _group(context, l10n.advancedConfiguration, [
+              (r) => TvSettingTile(
+                    key: const ValueKey('tv-setting-insecure'),
+                    radius: r,
+                    title: l10n.allowInsecureTitle,
+                    // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
+                    subtitle: insecure ? l10n.allowInsecureOnNote : l10n.allowInsecureSubtitle,
+                    alarm: insecure,
+                    // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
+                    trailing: CsSwitch(value: insecure),
+                    onActivate: _toggleInsecure,
+                  ),
+            ]),
+          ],
+        ),
       ),
     );
   }

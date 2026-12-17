@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_option_row.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -310,6 +312,8 @@ void main() {
     final data = tester.getSemantics(chip('row', '浅色')).getSemanticsData();
     expect(data.flagsCollection.isButton, isTrue);
     expect(data.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+    expect(data.flagsCollection.isSelected, Tristate.isTrue);
+    expect(tester.getSemantics(chip('row', '系统')).getSemanticsData().flagsCollection.isSelected, Tristate.isFalse);
     expect(data.label, contains('主题'));
     expect(data.label, contains('浅色'));
     handle.dispose();
