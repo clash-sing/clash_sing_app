@@ -34,7 +34,7 @@ class WebImportPageTv extends StatefulWidget {
   /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
   final WebImportService? service;
 
-  /// 导入实现（订阅链接 + 名称 → 落库后的订阅行）；null 时走真实导入链
+  /// 导入实现（订阅链接 + 名称 → 落库后的订阅行和跳过的节点数）；null 时走真实导入链
   final Future<WebImportResult> Function(Uri link, String? name)? importProfile;
 
   @override
@@ -71,7 +71,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       widget.importProfile ?? _importProfileReal;
 
   /// 默认导入实现：下载解析 → 组装行落库（同 AddSubscriptionCubit.saveSubscription
-  /// 的导入链，返回落库后的订阅行供首启闭环「设为当前」使用）。
+  /// 的导入链，返回落库后的订阅行供首启闭环「设为当前」使用，以及跳过的节点数供成功页显示）。
   static Future<WebImportResult> _importProfileReal(Uri link, String? name) {
     // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值，结束后
     // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
