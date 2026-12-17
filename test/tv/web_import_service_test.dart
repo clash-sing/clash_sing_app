@@ -107,6 +107,16 @@ void main() {
       );
     });
 
+    test('名字认不出、又没有私有网段地址时，退回第一个可用地址（例如运营商级 NAT 的 100.64/10）', () async {
+      expect(
+        await hostWith([
+          _nic('tun0', ['172.19.0.1']),
+          _nic('mlan0', ['100.64.12.5']),
+        ]),
+        '100.64.12.5',
+      );
+    });
+
     test('只有隧道网卡时取不到地址，start 返回 null 且不留服务', () async {
       final svc = WebImportService.forTest(
         listInterfaces: () async => [_nic('tun0', ['172.19.0.1'])],

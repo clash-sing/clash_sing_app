@@ -100,9 +100,11 @@ class WebImportService {
   ///
   /// 跳过回环、链路本地（169.254/16）地址和虚拟网卡：VPN 连着时隧道网卡
   /// （如 tun0）常排在 Wi-Fi 前面，取第一个地址会拿到隧道地址。
-  /// 优先 Wi-Fi、有线网卡；名字认不出时取私有网段（10/8、172.16/12、192.168/16）的地址。
+  /// 优先 Wi-Fi、有线网卡；名字认不出时取私有网段（10/8、172.16/12、192.168/16）的地址；
+  /// 都没有时退回第一个剩下的地址（厂商自定义的网卡名、运营商级 NAT 100.64/10 等非私有网段的局域网）。
   static String? pickLanAddress(List<LanInterface> interfaces) {
     String? privateFallback;
+    String? anyFallback;
     for (final nic in interfaces) {
       final name = nic.name.toLowerCase();
       if (_virtualPrefixes.any(name.startsWith)) continue;
@@ -112,9 +114,10 @@ class WebImportService {
         }
         if (_lanPrefixes.any(name.startsWith)) return addr.address;
         if (privateFallback == null && _isPrivateIPv4(addr)) privateFallback = addr.address;
+        anyFallback ??= addr.address;
       }
     }
-    return privateFallback;
+    return privateFallback ?? anyFallback;
   }
 
   static bool _isPrivateIPv4(InternetAddress addr) {

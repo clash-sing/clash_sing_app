@@ -266,15 +266,14 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       // 对齐成功路径的 flush 边距：importProfile 瞬时失败时 force close
       // 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      // 只关本页启动的那一次服务：页面已经退出、新打开的导入页重新启动了服务时不动它
+      await _stopOwnService();
       if (!mounted) {
-        // 页面已经退出：dispose 已经关过服务，单例这时可能已被新打开的导入页
-        // 重新启动，不能再 stop。原因只能用提示条告诉用户
+        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
         // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
         SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
         return;
       }
-      await _stopOwnService();
-      if (!mounted) return;
       // 原因写在页面上：电视上的提示条一闪而过，离得远来不及看
       setState(() {
         _phase = _ImportPhase.failed;
