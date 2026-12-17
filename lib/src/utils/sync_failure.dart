@@ -139,8 +139,9 @@ bool _isNodesRejected(Object error) => error is Exception && error.toString().co
 
 /// 不能导入时，插件报错末尾列出的、内核用不了的节点名（按插件给的顺序）。认不出时是空列表。
 ///
-/// 每一项是 `<节点名> (<类型>): <原因>`，项之间用 `; ` 隔开。节点名本身带 ` (` 或 `; ` 时
-/// 可能拆错，这时只影响提示里写的名字。
+/// 每一项是 `<节点名> (<类型>): <原因>`，项之间用 `; ` 隔开。有一项认不出时整个返回空列表：
+/// 只写认出的几个，个数会写少。节点名本身带 ` (` 或 `; ` 时可能拆错，拆出的项认不出时返回空列表，
+/// 认得出时只影响提示里写的名字。
 List<String> rejectedNodesOf(Object error) {
   if (!_isNodesRejected(error)) return const [];
   final text = error.toString();
@@ -150,8 +151,10 @@ List<String> rejectedNodesOf(Object error) {
   final names = <String>[];
   for (final item in list.split('; ')) {
     // 节点名是订阅里的任意字符串，可能带换行
-    final match = RegExp(r'^(.+?) \([a-z0-9_-]+\): ', dotAll: true).firstMatch(item);
-    if (match != null) names.add(match.group(1)!);
+    // 类型是插件照抄的出站 type，可以带大写字母和点号
+    final match = RegExp(r'^(.+?) \([^()]+\): ', dotAll: true).firstMatch(item);
+    if (match == null) return const [];
+    names.add(match.group(1)!);
   }
   return names;
 }

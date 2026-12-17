@@ -123,6 +123,39 @@ void main() {
     expect(rejectedNodesOf(only), ['node-\na']);
   });
 
+  test('类型带大写字母或点号：认得出每一项，名字个数和插件列出的一样', () {
+    // 插件按出站的 type 原样写进括号，未建模的类型可以带大写字母和点号
+    final mixed = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-b: unknown uTLS fingerprint: invalid '
+      '(skipped: node-a (shadowsocks): unknown method: x; node-b (custom.v1): unknown uTLS fingerprint: invalid)',
+    );
+    expect(rejectedNodesOf(mixed), ['node-a', 'node-b']);
+    // 已建模的小写类型、含大写和点号的类型、经前置节点被跳过的一项（原因里带另一个节点名）
+    final withDetour = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-c: detour outbound skipped: node-b '
+      '(skipped: node-a (hysteria2): invalid: x; node-b (Custom.V2): unknown uTLS fingerprint: invalid; '
+      'node-c (shadowsocks): detour outbound skipped: node-b)',
+    );
+    expect(rejectedNodesOf(withDetour), ['node-a', 'node-b', 'node-c']);
+  });
+
+  test('有一项认不出：不写其中一部分名字，写不带名字的一句', () {
+    // 原始 tag 为空串的一项写成 ` (vless): …`，认不出名字
+    final partly = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-b: x '
+      '(skipped: node-a (shadowsocks): unknown method: x; node-b (Custom.V2): unknown uTLS fingerprint: invalid; '
+      ' (vless): invalid uuid)',
+    );
+    expect(rejectedNodesOf(partly), isEmpty);
+    expect(
+      syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(partly)),
+      '订阅里有不能用的节点，订阅的配置离不开它们',
+    );
+    // 全部认不出
+    final none = Exception('Invalid nodes cannot be skipped: route.final references x: y (skipped:  (vless): invalid uuid)');
+    expect(rejectedNodesOf(none), isEmpty);
+  });
+
   test('这两类的下一步是「重试」：链接没错，要等订阅改好', () {
     expect(syncFailureActionFor(SyncFailure.noUsableNodes), SyncFailureAction.retry);
     expect(syncFailureActionFor(SyncFailure.nodesRejected), SyncFailureAction.retry);
