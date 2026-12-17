@@ -291,4 +291,39 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('鼠标操作的平台、节点很多：窗口中间的整块小面板不超过窗口高的 0.75，最后一个节点也看得到', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(760, 600);
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final nodes = [
+        for (var i = 0; i < 30; i++)
+          SkippedOutbound(tag: 'node-$i', type: 'shadowsocks', reason: 'unknown method: chacha20-poly1305'),
+      ];
+      final (:cubit, :id) = await pumpSubscriptionRow(
+        tester,
+        fetcher: (profile) async => ok(profile.url, nodes),
+      );
+      await tester.runAsync(() => cubit.sync(id, toast: false));
+      await tester.pumpAndSettle();
+      await tester.tap(view);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final panel = find.byKey(const ValueKey('panel-dialog'));
+      expect(tester.getSize(panel).height, lessThanOrEqualTo(600 * 0.75 + 0.5));
+      final last = find.descendant(of: panel, matching: find.text('node-29'));
+      await tester.scrollUntilVisible(
+        last,
+        40,
+        scrollable: find.descendant(of: panel, matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }
