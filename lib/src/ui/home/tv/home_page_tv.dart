@@ -75,8 +75,11 @@ class _HomePageTvState extends State<HomePageTv> {
   void _maybeFocusPower(bool hasProfile) {
     if (_hadProfile == false && hasProfile) _focusPowerWhenShown = true;
     _hadProfile = hasProfile;
-    // 读这一下也让主屏在被盖住、重新露出来时重建
-    final shown = ModalRoute.isCurrentOf(context) ?? true;
+    // 两样都要看，读这两下也让主屏在被盖住、重新露出来时重建：
+    // - 分支里的路由是不是在最上面（分支自己推入的页面盖住主屏时不是）；
+    // - 有没有被壳外面的顶层页面（例如 Web 导入页）盖住：那时分支里的路由仍在最上面，
+    //   但主屏已经不在屏幕上，动画开关被关掉。
+    final shown = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
     if (!_focusPowerWhenShown || !shown) return;
     _focusPowerWhenShown = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -127,7 +130,7 @@ class _HomePageTvState extends State<HomePageTv> {
                 const SizedBox(height: 28),
                 _StatusLine(phase: phase),
                 const SizedBox(height: 6),
-                _Hint(phase: phase),
+                _Hint(phase: phase, power: _power),
               ],
             ),
           )
@@ -216,7 +219,7 @@ class _HomeWash extends StatefulWidget {
   final ConnectionPhase phase;
   final Widget child;
 
-  /// 连接中停住的那一小圈：比电源键（连同焦点框和外圈的转圈）大一圈，露出一道浅色的环
+  /// 连接中停住的那一小圈：比电源键（连同聚焦时外面的焦点框）大一圈，露出一道浅色的环
   static const double halo = _PowerButton.size / 2 + TvStyle.focusReach + 26;
 
   @override
@@ -392,6 +395,8 @@ class _NodeEntry extends StatelessWidget {
         size: TvStyle.title,
         unitSize: 12,
         timeoutSize: TvStyle.label,
+        // 一屏很多个延迟数字：测速时改颜色变淡，不给每个数字套一层透明度
+        dimWithColor: true,
       ),
       onActivate: open,
     );
@@ -590,34 +595,51 @@ class _StatusLine extends StatelessWidget {
 /// 报警红，一直留到下一次开始连接为止：失败时弹出的提示条几秒后就消失了，
 /// 回到主屏的人还要看得到原因。
 class _Hint extends StatelessWidget {
-  const _Hint({required this.phase});
+  const _Hint({required this.phase, required this.power});
 
   final ConnectionPhase phase;
 
+  /// 电源键的焦点：「按确认键…」只在焦点在电源键上时写，别的时候按确认键打开的是别的
+  final FocusNode power;
+
   @override
   Widget build(BuildContext context) {
+    final failure = context.select<VpnBloc, VpnErrorKind?>((bloc) => bloc.state.failure);
+    return ListenableBuilder(
+      listenable: power,
+      builder: (context, _) => _line(context, failure, onPower: power.hasFocus),
+    );
+  }
+
+  Widget _line(BuildContext context, VpnErrorKind? failure, {required bool onPower}) {
     final l10n = S.of(context);
     final tone = AppTone.of(context);
-    final failure = context.select<VpnBloc, VpnErrorKind?>((bloc) => bloc.state.failure);
     final failed = phase == ConnectionPhase.failed;
     final String text;
     if (failed) {
+      // 失败原因一直留着；焦点不在电源键上时只写原因（原因不明时状态词已经写了「连接失败」）
       final reason = switch (failure) {
         VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
         VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
         _ => null,
       };
       final retry = failure == VpnErrorKind.permissionDenied ? l10n.tvPressToRetryAllowVpn : l10n.tvPressToRetry;
-      text = reason == null ? retry : l10n.connectFailThen(reason, retry);
+      if (!onPower) {
+        text = reason ?? '';
+      } else {
+        text = reason == null ? retry : l10n.connectFailThen(reason, retry);
+      }
+    } else if (!onPower) {
+      text = '';
     } else {
       text = switch (phase) {
-        ConnectionPhase.idle || ConnectionPhase.failed => l10n.tvPressToConnect,
         ConnectionPhase.connected => l10n.tvPressToDisconnect,
         ConnectionPhase.connecting || ConnectionPhase.disconnecting => '',
+        _ => l10n.tvPressToConnect,
       };
     }
     return ConstrainedBox(
-      // 至少一行高：正在启停时这一行是空的，下面的东西不跳
+      // 至少一行高：正在启停时、焦点不在电源键上时这一行是空的，下面的东西不跳
       constraints: const BoxConstraints(minHeight: TvStyle.body * 1.5, maxWidth: 400),
       child: Text(
         text,
@@ -722,33 +744,24 @@ class _PowerButtonState extends State<_PowerButton> {
           scale: focused ? 1 + 2 * TvStyle.focusLift / size : 1.0,
           duration: still ? Duration.zero : Motion.press,
           curve: Motion.slide,
-          child: SizedBox.square(
-            dimension: size,
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                // 正在启停时不在外面转圈：一直转的圈在弱的电视盒子上每帧都要重画，
-                // 而且一转就是好几秒。正在连接由主屏底色停在电源键外面的那一圈和状态词说明
-                // 颜色直接取当时主题里的：连接 / 断开时整套配色由根部渐变。
-                // 不带模糊的光晕：连接的那一下由主屏底色从电源键铺开来表现（见 [_HomeWash]），
-                // 模糊阴影在配色渐变的每一帧都要重画，弱的电视盒子上这是最费的一块
-                CustomPaint(
-                  foregroundPainter: focused ? _FocusRing(tone.ink) : null,
-                  child: DecoratedBox(
-                    key: _PowerButton.discKey,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: tone.power,
-                      border: Border.all(color: tone.powerRing, width: 3),
-                    ),
-                    child: SizedBox.square(
-                      dimension: size,
-                      child: Icon(CsIcons.power, size: 64, color: tone.onPower),
-                    ),
-                  ),
-                ),
-              ],
+          // 正在启停时不在外面转圈：一直转的圈在弱的电视盒子上每帧都要重画，
+          // 而且一转就是好几秒。正在连接由主屏底色停在电源键外面的那一圈和状态词说明。
+          // 颜色直接取当时主题里的：连接 / 断开时整套配色由根部渐变。
+          // 不带模糊的光晕：连接的那一下由主屏底色从电源键铺开来表现（见 [_HomeWash]），
+          // 模糊阴影在配色渐变的每一帧都要重画，弱的电视盒子上这是最费的一块。
+          child: CustomPaint(
+            foregroundPainter: focused ? _FocusRing(tone.ink) : null,
+            child: DecoratedBox(
+              key: _PowerButton.discKey,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tone.power,
+                border: Border.all(color: tone.powerRing, width: 3),
+              ),
+              child: SizedBox.square(
+                dimension: size,
+                child: Icon(CsIcons.power, size: 64, color: tone.onPower),
+              ),
             ),
           ),
         ),

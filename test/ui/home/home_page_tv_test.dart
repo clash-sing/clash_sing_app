@@ -102,14 +102,21 @@ void main() {
       () => localNetworkPermissionChecker = originalLocalNetworkChecker,
     );
 
-    // 主屏放在和 App 里一样的焦点管理下；子页只写自己的路径，用来断言打开了哪一页
+    // 路由结构和 App 里一样：主屏和各子页是壳里的分支（外面包焦点管理），Web 导入是压在
+    // 整个壳上面的顶层页面。子页只写自己的路径，用来断言打开了哪一页
     Widget page(String path) => Scaffold(body: Text('page:$path'));
     final router = GoRouter(
       initialLocation: '/',
       routes: [
-        GoRoute(path: '/', builder: (c, s) => const TvFocusScope(child: HomePage())),
-        for (final path in ['/proxies', '/subs', '/settings', '/tv-web-import'])
-          GoRoute(path: path, builder: (c, s) => page(path)),
+        StatefulShellRoute.indexedStack(
+          builder: (c, s, shell) => TvFocusScope(activeKey: shell.currentIndex, child: shell),
+          branches: [
+            StatefulShellBranch(routes: [GoRoute(path: '/', builder: (c, s) => const HomePage())]),
+            for (final path in ['/proxies', '/subs', '/settings'])
+              StatefulShellBranch(routes: [GoRoute(path: path, builder: (c, s) => page(path))]),
+          ],
+        ),
+        GoRoute(path: '/tv-web-import', builder: (c, s) => page('/tv-web-import')),
       ],
     );
 
@@ -139,9 +146,11 @@ void main() {
 
   /// 某个元素自己的焦点节点：电源键的 key 挂在可聚焦区域里面；各行的 key 挂在整行上，
   /// 取行里面那块底的焦点
-  FocusNode nodeOf(WidgetTester tester, Key key) {
-    final inner = find.descendant(of: find.byKey(key), matching: find.byType(TvSurface));
-    return Focus.of(tester.element(inner.evaluate().isEmpty ? find.byKey(key) : inner.first));
+  /// 被上层页面盖住的主屏也能找到（[skipOffstage] 为 false）。
+  FocusNode nodeOf(WidgetTester tester, Key key, {bool skipOffstage = true}) {
+    final self = find.byKey(key, skipOffstage: skipOffstage);
+    final inner = find.descendant(of: self, matching: find.byType(TvSurface), skipOffstage: skipOffstage);
+    return Focus.of(tester.element(inner.evaluate().isEmpty ? self : inner.first));
   }
 
   bool hasFocus(WidgetTester tester, Key key) => nodeOf(tester, key).hasFocus;
@@ -177,6 +186,32 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: '$failure');
       expect(find.text('Press OK to connect'), findsNothing);
       expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    }
+  });
+
+  testWidgets('焦点不在电源键上时不写「按确认键…」（这时按确认键打开的是别的）；失败原因照常留着', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    expect(find.text('Press OK to disconnect'), findsOneWidget);
+    final hintBox = tester.getRect(find.text('Press OK to disconnect'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(find.text('Press OK to disconnect'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(find.text('Press OK to disconnect'), findsOneWidget);
+    expect(tester.getRect(find.text('Press OK to disconnect')), hintBox, reason: '提示这一行的位置不跟着变');
+
+    for (final (failure, focused, unfocused) in [
+      (VpnErrorKind.ruleSetDownload, 'Rules not loaded. Press OK to retry', 'Rules not loaded'),
+      // 原因不明：状态词已经写了「连接失败」，提示这一行空着，不重复
+      (VpnErrorKind.other, 'Press OK to retry', 'Connection failed'),
+    ]) {
+      await pumpHome(tester, proxyState: const ProxyStopped(), failure: failure);
+      expect(find.text(focused), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(find.text(focused), findsNothing);
+      expect(find.text(unfocused), findsOneWidget);
     }
   });
 
@@ -331,14 +366,32 @@ void main() {
   });
 
   testWidgets('加了第一个订阅、从 Web 导入回到主屏：焦点在电源键上，按确认键就能连接', (tester) async {
-    final router = await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+    final calls = <String>[];
+    final router = await pumpHome(
+      tester,
+      proxyState: const ProxyStopped(),
+      profileId: 0,
+      singBox: _RecordingSingBox(calls),
+    );
     await pressOk(tester);
+    // 等 Web 导入页完全盖住主屏（用户要用手机扫码、提交，成功总在这之后）
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.text('page:/tv-web-import'), findsOneWidget);
 
-    // 导入成功：当前订阅变成新加的这个，然后 Web 导入页自己退回主屏
+    // 导入成功：当前订阅变成新加的这个。Web 导入页还要停几秒显示成功，再自己退回主屏
     // ignore: invalid_use_of_visible_for_testing_member
     profile.emit(profile.state.copyWith(profileId: 1));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // 主屏还被盖着：焦点不能交给看不见的电源键，这时按确认键不能在后台连接
+    expect(nodeOf(tester, const ValueKey('tv-power-button'), skipOffstage: false).hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
+    expect(calls, isNot(contains('startVpn')));
+
     router.pop();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
