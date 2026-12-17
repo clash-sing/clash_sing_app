@@ -20,8 +20,8 @@ import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// SettingsPage 的 TV 分支测试：
-/// 1. TV 形态的设置页只有主题、语言、高级设置入口和版本，不含分应用代理/全局设置入口；
-/// 2. 不常改的设置都在高级设置页（从入口推入，按返回键回到设置页、焦点回到入口）；
+/// 1. TV 形态的设置页只有主题、语言、进阶配置入口和版本，不含分应用代理/全局设置入口；
+/// 2. 不常改的设置都在进阶配置页（从入口推入，按返回键回到设置页、焦点回到入口）；
 /// 3. 允许不安全连接开关：激活即写入 SettingsStorage 并同步 DioClient；
 /// 4. 日志级别、节点排序弹窗选择：写入 SettingsStorage（无订阅不触发重载）；
 /// 5. Clash 模式与端口显示条目存在性/切换下发；
@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  /// 打开高级设置页（按确认键，和遥控器一样）
+  /// 打开进阶配置页
   Future<void> openAdvanced(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('tv-setting-advanced')));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     expect(find.byKey(const ValueKey('tv-setting-advanced')), findsOneWidget);
     // 不常改的设置不在第一层
     for (final key in ['tv-setting-insecure', 'tv-setting-clash-mode', 'tv-setting-log', 'tv-setting-view-log']) {
-      expect(find.byKey(ValueKey(key)), findsNothing, reason: '$key 应在高级设置里');
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: '$key 应在进阶配置里');
     }
     // 排除项负断言：分应用代理/全局设置不进 TV 设置页
     expect(find.text(S.of(context).splitTunneling), findsNothing);
@@ -119,7 +119,7 @@ void main() {
     expect(find.text('1.14.1'), findsOneWidget);
   });
 
-  testWidgets('高级设置：不常改的设置都在这里，打开时焦点在第一项（节点排序），按返回键回到入口', (tester) async {
+  testWidgets('进阶配置：不常改的设置都在这里，打开时焦点在第一项（节点排序），按返回键回到入口', (tester) async {
     await pumpSettings(tester);
     await openAdvanced(tester);
 
@@ -148,7 +148,7 @@ void main() {
     expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-advanced'))).hasFocus, isTrue);
   });
 
-  testWidgets('设置项拼成拼块：主题和语言一组，高级设置单独一块；高级页里日志两项一组', (tester) async {
+  testWidgets('设置项拼成拼块：主题和语言一组，进阶配置单独一块；进阶配置页里日志两项一组', (tester) async {
     await pumpSettings(tester);
 
     BorderRadius? radiusOf(String key) => tester
@@ -237,7 +237,7 @@ void main() {
     await openAdvanced(tester);
     expect(SettingsStorage().logLevel, isNull);
 
-    // 高级组新增 Clash 模式/端口条目后日志条目落到首屏外,先滚动到位
+    // 进阶配置页有 Clash 模式/端口条目，日志条目落到首屏外,先滚动到位
     // (列表 children 为固定列表、全部即建,scrollUntilVisible 不会触发拖拽;
     // ensureVisible 的滚动动画由后续 pump 驱动,不可 await 其 future——
     // FakeAsync 下不 pump 它永远不完成,await 会死锁)
@@ -283,6 +283,22 @@ void main() {
     );
     double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key), skipOffstage: false)).dy;
     expect(top('tv-setting-ports'), lessThan(top('tv-setting-insecure')));
+  });
+
+  testWidgets('焦点在 Clash 模式上时内核停了：这一项变成读数，焦点交给同组的「排序」，不丢', (tester) async {
+    final bloc = _SwitchableVpnBloc(
+      VpnState(clashMode: ClientClashMode(modes: const ['Rule', 'global'], currentMode: 'Rule')),
+    );
+    addTearDown(bloc.close);
+    await pumpSettings(tester, vpnBloc: bloc);
+    await openAdvanced(tester);
+    nodeOf(tester, find.byKey(const ValueKey('tv-setting-clash-mode'))).requestFocus();
+    await tester.pump();
+
+    bloc.set(const VpnState());
+    await tester.pumpAndSettle();
+    expect(tester.widget(find.byKey(const ValueKey('tv-setting-clash-mode'))), isA<TvInfoRow>());
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-sort'))).hasFocus, isTrue);
   });
 
   testWidgets('内核运行时 Clash 模式弹窗选择下发 setClashMode', (tester) async {
@@ -331,4 +347,19 @@ class _RecordingVpnBloc extends VpnBloc {
 
   @override
   void add(VpnEvent event) => events.add(event);
+}
+
+/// 状态可以换的 VpnBloc 替身：模拟内核在页面打开期间停下
+class _SwitchableVpnBloc extends VpnBloc {
+  _SwitchableVpnBloc(this._current) : super(singBox: NoopFlutterSingBox());
+
+  VpnState _current;
+
+  @override
+  VpnState get state => _current;
+
+  void set(VpnState next) {
+    _current = next;
+    emit(next);
+  }
 }
