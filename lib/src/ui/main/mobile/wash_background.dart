@@ -9,12 +9,21 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 连接中先冒出一小圈停住，等结果。系统里关了动画时改成整页渐变。
 class WashBackground extends StatefulWidget {
-  const WashBackground({super.key, required this.phase, required this.origin, required this.child});
+  const WashBackground({
+    super.key,
+    required this.phase,
+    required this.origin,
+    required this.child,
+    this.halo = 74,
+  });
 
   final ConnectionPhase phase;
 
   /// 电源键中心离右边和下边的距离。
   final Offset origin;
+
+  /// 连接中那一小圈的半径（逻辑像素）：要比电源键大一圈才看得见。
+  final double halo;
   final Widget child;
 
   @override
@@ -25,13 +34,11 @@ class _WashBackgroundState extends State<WashBackground> with SingleTickerProvid
   /// 圆的半径占「铺满所需半径」的比例：0 是没有，1 是铺满。
   late final AnimationController _c = AnimationController(vsync: this, value: _target(widget.phase));
 
-  /// 连接中那一小圈的半径（逻辑像素）。
-  static const double _halo = 74;
   double _full = 1000;
 
   double _target(ConnectionPhase p) => switch (p) {
     ConnectionPhase.connected => 1,
-    ConnectionPhase.connecting => _halo / _full,
+    ConnectionPhase.connecting => widget.halo / _full,
     _ => 0,
   };
 

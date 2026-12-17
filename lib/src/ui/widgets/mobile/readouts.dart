@@ -143,6 +143,7 @@ class LatencyText extends StatelessWidget {
     this.size = 16,
     this.onSel = false,
     this.timeoutSize,
+    this.unitSize = 10,
   });
 
   final int delay;
@@ -156,6 +157,9 @@ class LatencyText extends StatelessWidget {
 
   /// 是否压在「选中」的深蓝底上（换用亮一档的颜色）。
   final bool onSel;
+
+  /// 「ms」的字号。
+  final double unitSize;
 
   /// 分档的界线：低于 150 快，低于 400 中，其余慢。
   /// 旧组件用的 `LatencyColorUtil` 是 250 / 400；TV 的延迟徽章不分档着色。
@@ -194,7 +198,7 @@ class LatencyText extends StatelessWidget {
           TextSpan(text: '$delay', style: AppType.numerals(fontSize: size, color: color)),
           TextSpan(
             text: ' ms',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(fontSize: unitSize, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -331,6 +335,7 @@ class SubscriptionReadout extends StatelessWidget {
     this.color,
     this.mutedColor,
     this.alarmColor,
+    this.scale = 1,
   });
 
   /// null 表示订阅没有提供流量和到期信息。
@@ -342,6 +347,9 @@ class SubscriptionReadout extends StatelessWidget {
   final Color? mutedColor;
   final Color? alarmColor;
 
+  /// 所有字号和间距一起乘的倍数（隔着几米看的大屏上用大一号的）。
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -352,8 +360,8 @@ class SubscriptionReadout extends StatelessWidget {
     final s = summary;
     if (s == null) {
       return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(l10n.noUsageInfo, style: TextStyle(fontSize: 11, color: mut)),
+        padding: EdgeInsets.only(top: 6 * scale),
+        child: Text(l10n.noUsageInfo, style: TextStyle(fontSize: 11 * scale, color: mut)),
       );
     }
     final date = s.expireAt == null ? '' : _ymd(s.expireAt!);
@@ -372,19 +380,19 @@ class SubscriptionReadout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(flex: 5, child: left),
-        const SizedBox(width: 12),
+        SizedBox(width: 12 * scale),
         Expanded(flex: 4, child: right),
       ],
     );
   }
 
   Widget _cell(BuildContext context, String big, String unit, String caption, Color color, Color mut, bool word) {
-    final numSize = small ? 30.0 : 44.0;
+    final numSize = (small ? 30.0 : 44.0) * scale;
     // 大数位置上的词（长期、不限、已到期）：粗体、放宽字距，和旁边的数字落在同一条基线上。
     // 汉字的字面高度要和数字的高度相当（数字高约 0.72 个字号，汉字高约 0.82 个字号），
     // 所以汉字的字号比数字小一档；拉丁字母用特粗。放不下时整个词缩小，不折行。
     final cjk = CjkLift.hasCjk(big);
-    final wordSize = cjk ? (small ? 25.0 : 36.0) : (small ? 21.0 : 28.0);
+    final wordSize = (cjk ? (small ? 25.0 : 36.0) : (small ? 21.0 : 28.0)) * scale;
     final style = word
         ? TextStyle(
             fontSize: wordSize,
@@ -401,7 +409,7 @@ class SubscriptionReadout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: numSize + 2,
+          height: numSize + 2 * scale,
           child: Align(
             alignment: Alignment.bottomLeft,
             child: FittedBox(
@@ -431,14 +439,14 @@ class SubscriptionReadout extends StatelessWidget {
                     child: Text(big, maxLines: 1, textScaler: TextScaler.noScaling, style: style),
                   ),
                   if (unit.isNotEmpty) ...[
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4 * scale),
                     // 「天」这样的汉字单位和「长期」一样上提（汉字底边比基线低）；GB 不动
                     Transform.translate(
-                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 : 0),
+                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 * scale : 0),
                       child: Text(
                         unit,
                         textScaler: TextScaler.noScaling,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+                        style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w700, color: color),
                       ),
                     ),
                   ],
@@ -447,14 +455,14 @@ class SubscriptionReadout extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4 * scale),
         // 默认字号下一行。系统字号放到 1.3 倍起可以折成两行：到期日期不能被截成「2027-03-…」
         // （英文「Expires 2027-03-01」在 1.3 倍下一行已经放不下。1.29 是给浮点留的余量）
         Text(
           caption,
           maxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.29 ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: mut),
+          style: TextStyle(fontSize: 11 * scale, color: mut),
         ),
       ],
     );
