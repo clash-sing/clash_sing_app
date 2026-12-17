@@ -134,9 +134,16 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 同一 profile 的在途同步 future：并发调用复用，避免重复抓取与重复落库。
   final Map<int, Future<bool>> _syncing = {};
 
-  /// 这个订阅是不是正在更新（[sync] 发起、还没结束）。界面据此不再发起第二次，
-  /// 也不再登记第二次结束时的提示。
-  bool isSyncing(int profileId) => _syncing.containsKey(profileId);
+  /// 在途的更新里，结果已经有人登记过、由登记的那一方告诉用户的订阅。那次更新结束时清掉。
+  final Set<int> _resultClaimed = {};
+
+  /// 为这个订阅在途的更新登记「结束时由登记的一方告诉结果」。这一次更新还没登记过时记下并返回真；
+  /// 已经登记过返回假；没有在途的更新时也返回假。
+  ///
+  /// 登记的有：页面发起的更新、「更新全部」（它在全部结束后说一句汇总）。自动更新、编辑保存后的
+  /// 重抓不登记、也不播报，页面加入它们时由页面登记一次。一次更新只告诉一次结果。
+  bool claimResult(int profileId) =>
+      _syncing.containsKey(profileId) && _resultClaimed.add(profileId);
 
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
@@ -175,6 +182,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
+      _resultClaimed.remove(profileId);
     });
     _syncing[profileId] = future;
     return future;
