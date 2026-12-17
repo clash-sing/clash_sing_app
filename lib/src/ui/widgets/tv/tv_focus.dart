@@ -259,46 +259,6 @@ class _InnerRingPainter extends CustomPainter {
       old.color != color || old.radius != radius || old.capsule != capsule || old.inset != inset;
 }
 
-/// 给自己带焦点、自己画样子的控件（例如复选框的一行）画和别处一样的块和焦点描边：
-/// 里面有东西拿到焦点时画描边。自己不拿焦点，不进方向遍历。
-class TvFocusWatch extends StatefulWidget {
-  const TvFocusWatch({super.key, required this.child, this.capsule = true, this.radius, this.color});
-
-  final Widget child;
-  final bool capsule;
-
-  /// 在一组拼块里的圆角（见 `TvTileColumn`）
-  final BorderRadius? radius;
-
-  /// 底色；不给时透明（控件自己有底色或不需要底色）。
-  final Color? color;
-
-  @override
-  State<TvFocusWatch> createState() => _TvFocusWatchState();
-}
-
-class _TvFocusWatchState extends State<TvFocusWatch> {
-  bool _has = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (v) {
-        if (mounted && _has != v) setState(() => _has = v);
-      },
-      child: TvSurface(
-        focused: _has,
-        capsule: widget.capsule,
-        radius: widget.radius,
-        color: widget.color ?? const Color(0x00000000),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 /// 在圆形的东西外面画一圈焦点框（主页的电源键：单独一个圆，不在拼块里）。
 /// 离边缘隔开 [TvStyle.focusRingGap]，宽 [TvStyle.focusRingWidth]。
 void paintTvFocusRing(Canvas canvas, Size size, Color color) {

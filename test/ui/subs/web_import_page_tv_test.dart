@@ -1125,7 +1125,7 @@ void main() {
     expect(asked, 1);
   });
 
-  test('Web 导入新建的订阅带默认的自动更新周期（和手机添加页一样是 1440 分钟）', () {
+  test('用手机添加的订阅带默认的自动更新周期（和手机添加页一样是 1440 分钟）', () {
     final entry = WebImportPageTv.entryFor(
       SubscriptionFetchResult(
         singBox: SingBox.fromJson(jsonDecode(_minimalConfigJson) as Map<String, dynamic>),

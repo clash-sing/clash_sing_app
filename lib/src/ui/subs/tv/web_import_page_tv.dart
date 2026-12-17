@@ -24,10 +24,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 一次 Web 导入的结果：落库后的订阅行，和导入时跳过了几个内核用不了的节点。
+/// 用手机添加一次订阅的结果：落库后的订阅行，和导入时跳过了几个内核用不了的节点。
 typedef WebImportResult = ({ProfileEntry? profile, int skipped});
 
-/// TV 全屏订阅 Web 导入页（标题「用手机添加订阅」）：临时启动局域网 HTTP 服务，展示二维码与地址，
+/// TV 全屏的「用手机添加订阅」页：临时启动局域网 HTTP 服务，展示二维码与地址，
 /// 等待手机扫码打开页面提交订阅链接后导入。
 ///
 /// 等待时左边写三步和地址，右边一个大二维码；状态行写还剩多久失效（每秒改一次字）。

@@ -146,7 +146,7 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     return event is KeyDownEvent && _arrowKeys.contains(event.logicalKey);
   }
 
-  /// 当前路由置顶守卫（T11）：scope 所在页面被顶层路由（log / Web 导入页）
+  /// 当前路由置顶守卫（T11）：scope 所在页面被顶层路由（日志页 / 「用手机添加订阅」页）
   /// 或对话框遮挡时不做焦点恢复，避免方向键把焦点送进不可见内容区、
   /// 后续 OK 键误激活不可见项。不在任何 ModalRoute 内时视为可见，
   /// 保持原有恢复行为。

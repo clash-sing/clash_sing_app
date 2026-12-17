@@ -45,7 +45,7 @@ final ValueNotifier<bool> tvHomeShowsFailure = ValueNotifier<bool>(false);
 /// TV 没有导航栏，日常要做的事都从这里出发：按确认键连接或断开；往右一格是节点，
 /// 再往下是订阅和设置，按确认键打开对应的页面，按返回键回到这里（焦点回到打开它的那一行）。
 /// 默认焦点在电源键上；还没有订阅时左边不放电源键，换成大号的灰色标志和「还没有订阅」，
-/// 焦点落在「添加订阅」上，按下去直接打开 Web 导入。
+/// 焦点落在「添加订阅」上，按下去直接打开「用手机添加订阅」页。
 ///
 /// 与手机版一致：启动前先请求通知权限（best-effort，被拒不阻断启动）。
 /// VPN 授权对话框由系统在 startVpn 时弹出，D-pad 确认。
@@ -125,7 +125,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
     return outer > 0 && inner > 0 ? dp * inner / outer : dp;
   }
 
-  /// 加了第一个订阅（通常是在压在主屏上面的 Web 导入页里加的）以后，回到主屏时焦点落在
+  /// 加了第一个订阅（通常是在压在主屏上面的「用手机添加订阅」页里加的）以后，回到主屏时焦点落在
   /// 电源键上：下一步就是连接。不这样做的话，回来时焦点会还给离开前的那一行，
   /// 而那一行已经从「添加订阅」换成了节点行。
   void _maybeFocusPower(bool hasProfile) {
@@ -133,7 +133,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
     _hadProfile = hasProfile;
     // 两样都要看，读这两下也让主屏在被盖住、重新露出来时重建：
     // - 分支里的路由是不是在最上面（分支自己推入的页面盖住主屏时不是）；
-    // - 有没有被壳外面的顶层页面（例如 Web 导入页）盖住：那时分支里的路由仍在最上面，
+    // - 有没有被壳外面的顶层页面（例如「用手机添加订阅」页）盖住：那时分支里的路由仍在最上面，
     //   但主屏已经不在屏幕上，动画开关被关掉。
     final shown = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
     if (!_focusPowerWhenShown || !shown) return;

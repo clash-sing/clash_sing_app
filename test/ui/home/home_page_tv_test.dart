@@ -111,7 +111,7 @@ void main() {
       () => localNetworkPermissionChecker = originalLocalNetworkChecker,
     );
 
-    // 路由结构和 App 里一样：主屏和各子页是壳里的分支（外面包焦点管理），Web 导入是压在
+    // 路由结构和 App 里一样：主屏和各子页是壳里的分支（外面包焦点管理），「用手机添加订阅」页是压在
     // 整个壳上面的顶层页面。子页只写自己的路径，用来断言打开了哪一页
     Widget page(String path) => Scaffold(body: Text('page:$path'));
     final router = GoRouter(
@@ -406,7 +406,7 @@ void main() {
     }
   });
 
-  testWidgets('没有订阅：左边是大号的灰色标志和「还没有订阅」，没有电源键；第一行是「添加订阅」并拿着焦点，按确认键打开 Web 导入', (tester) async {
+  testWidgets('没有订阅：左边是大号的灰色标志和「还没有订阅」，没有电源键；第一行是「添加订阅」并拿着焦点，按确认键打开「用手机添加订阅」页', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
 
     expect(find.byKey(const ValueKey('tv-home-sub')), findsNothing);
@@ -421,11 +421,11 @@ void main() {
     expect(find.descendant(of: add, matching: find.text('Scan with your phone to add')), findsOneWidget);
 
     await pressOk(tester);
-    // Web 导入是压在主屏上面的页面（按返回键回主屏），看页面而不是看地址
+    // 「用手机添加订阅」页是压在主屏上面的页面（按返回键回主屏），看页面而不是看地址
     expect(find.text('page:/tv-web-import'), findsOneWidget);
   });
 
-  testWidgets('加了第一个订阅、从 Web 导入回到主屏：焦点在电源键上，按确认键就能连接', (tester) async {
+  testWidgets('加了第一个订阅、从「用手机添加订阅」页回到主屏：焦点在电源键上，按确认键就能连接', (tester) async {
     final calls = <String>[];
     final router = await pumpHome(
       tester,
@@ -434,13 +434,13 @@ void main() {
       singBox: _RecordingSingBox(calls),
     );
     await pressOk(tester);
-    // 等 Web 导入页完全盖住主屏（用户要用手机扫码、提交，成功总在这之后）
+    // 等「用手机添加订阅」页完全盖住主屏（用户要用手机扫码、提交，成功总在这之后）
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('page:/tv-web-import'), findsOneWidget);
 
-    // 导入成功：当前订阅变成新加的这个。Web 导入页还要停几秒显示成功，再自己退回主屏
+    // 导入成功：当前订阅变成新加的这个。「用手机添加订阅」页还要停几秒显示成功，再自己退回主屏
     // ignore: invalid_use_of_visible_for_testing_member
     profile.emit(profile.state.copyWith(profileId: 1));
     for (var i = 0; i < 10; i++) {
