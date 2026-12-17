@@ -16,10 +16,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 操作菜单对话框 + Web 导入入口。
+/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 操作菜单对话框 + 末尾的「添加订阅」（打开 Web 导入页）。
 ///
 /// 从主屏的订阅行打开，按返回键回主屏。打开时焦点落在当前订阅上，按确认键弹出它的菜单；
-/// 还没有订阅时只有末尾的 Web 导入一行，焦点落在它上面。
+/// 还没有订阅时只有末尾的「添加订阅」一行，焦点落在它上面。
 class SubsPageTv extends StatelessWidget {
   const SubsPageTv({super.key});
 
@@ -32,7 +32,7 @@ class SubsPageTv extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
-      // 订阅拼成一组拼块（和手机订阅页一样），Web 导入另成一组。
+      // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
       body: ListView(
         // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边
@@ -155,7 +155,7 @@ class _SubCard extends StatelessWidget {
       ),
     );
     // 当前订阅是这一页的默认焦点
-    return isCurrent ? TvDefaultFocus(child: card) : card;
+    return TvDefaultFocus(enabled: isCurrent, child: card);
   }
 
   /// data 态内容：左边名称、节点数和上次更新（更新中、更新失败写在下面），右边两格读数

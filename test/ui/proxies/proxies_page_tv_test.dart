@@ -27,7 +27,12 @@ void main() {
   setUp(SettingsStorage.mockInit); // 注入 MemoryStorage,隔离 MMKV(页面读排序/视图设置)
 
   /// [chain] 是 GroupCubit 给的选中链路（默认组一路选下去），最后一组是正在用的节点所在的组
-  Future<void> pumpProxies(WidgetTester tester, {ProxyState proxyState = const ProxyStarted(), List<String> chain = const ['-selector']}) async {
+  Future<void> pumpProxies(
+    WidgetTester tester, {
+    ProxyState proxyState = const ProxyStarted(),
+    List<String> chain = const ['-selector'],
+    double textScale = 1,
+  }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -57,6 +62,10 @@ void main() {
           BlocProvider<GroupCubit>.value(value: groupCubit),
         ],
         child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           // 和 App 里一样放在焦点管理下，才看得出默认焦点落在哪里
           home: const TvFocusScope(child: ProxiesPage()),
           localizationsDelegates: S.localizationsDelegates,
@@ -142,6 +151,36 @@ void main() {
     expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
   });
 
+  testWidgets('按确认键换节点：焦点留在刚选的节点上，不丢', (tester) async {
+    await pumpProxies(tester);
+    nodeOf(tester, 'tv-proxy-card-节点A').requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点A'), isTrue);
+  });
+
+  testWidgets('不在最左一列的节点按左键：先到左边的节点，到了最左一列再按才回到组', (tester) async {
+    await pumpProxies(tester);
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点A'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-group-item-0'), isTrue);
+  });
+
+  testWidgets('系统字号放大：一格跟着变宽（少放一列），节点名不被挤得只剩半截', (tester) async {
+    await pumpProxies(tester);
+    final normal = tester.getSize(find.byKey(const ValueKey('tv-proxy-card-节点A'))).width;
+    await pumpProxies(tester, textScale: 1.3);
+    final large = tester.getSize(find.byKey(const ValueKey('tv-proxy-card-节点A'))).width;
+    expect(large, greaterThan(normal * 1.2));
+  });
+
   testWidgets('拼块：左边的组一组，节点网格按列拼成一组，横竖的缝都是 4', (tester) async {
     await pumpProxies(tester);
     BorderRadius? radiusOf(String key) => tester
@@ -211,13 +250,21 @@ class _FakeProxiesCubit extends ProxiesCubit {
         ),
       );
 
-  final ProxiesState _fixed = _buildState();
+  ProxiesState _fixed = _buildState();
 
   @override
   ProxiesState get state => _fixed;
+
+  /// 换节点：内核回推以后这一组的选中项变成新选的节点
+  @override
+  void selectProxy({required String groupTag, required String outboundTag}) {
+    _fixed = _buildState(selected: {groupTag: outboundTag});
+    // ignore: invalid_use_of_visible_for_testing_member
+    emit(_fixed);
+  }
 }
 
-ProxiesState _buildState() {
+ProxiesState _buildState({Map<String, String> selected = const {}}) {
   final items = [
     ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
     ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
@@ -235,7 +282,7 @@ ProxiesState _buildState() {
         tag: '-selector',
         type: OutboundType.selector,
         selectable: true,
-        selected: '节点B',
+        selected: selected['-selector'] ?? '节点B',
         isExpand: false,
         items: items,
       ),

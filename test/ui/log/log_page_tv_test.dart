@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,38 @@ void main() {
     expect(radiusOf(LogLevel.values.first.name), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
     expect(radiusOf(LogLevel.values[1].name), const BorderRadius.all(small));
     expect(radiusOf(LogLevel.values.last.name), const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
+  });
+
+  testWidgets('日志能用遥控器翻：从页头按下键进到日志里，上下键滚动；在最上面再按上键回到页头', (tester) async {
+    final many = LogState(
+      isListening: false,
+      logs: [for (var i = 0; i < 200; i++) SingBoxLog(log: 'info 第 $i 行', level: LogLevel.info)],
+      levelFilters: const {},
+    );
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(many));
+    final list = find.byKey(const ValueKey('tv-log-list'));
+    FocusNode focusOf(String key) =>
+        Focus.of(tester.element(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface))));
+    ScrollPosition position() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
+
+    // 有新日志时停在最底下
+    final bottom = position().pixels;
+    expect(bottom, position().maxScrollExtent);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.descendant(of: list, matching: find.byType(TvSurface)))).hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(position().pixels, lessThan(bottom));
+
+    // 一路翻到最上面，再按上键回到页头的按钮
+    position().jumpTo(0);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(focusOf('tv-log-filter').hasFocus || focusOf('tv-log-toggle').hasFocus || focusOf('tv-log-clear').hasFocus, isTrue);
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {

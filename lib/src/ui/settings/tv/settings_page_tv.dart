@@ -20,9 +20,9 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 设置页：只放会去改的几样——主题、语言，加一个「高级设置」入口和版本信息。
+/// TV 设置页：只放会去改的几样——主题、语言，加一个「进阶配置」入口和版本信息。
 ///
-/// 不常改的（允许不安全连接、Clash 模式、端口、节点排序、日志等级、看日志）收进高级设置页，
+/// 不常改的（允许不安全连接、Clash 模式、端口、节点排序、日志等级、看日志）收进进阶配置页，
 /// 从入口推入，按返回键回到这里（焦点回到入口）。分应用代理、全局设置、追加规则不进 TV。
 ///
 /// 能按的设置是面板色的一行；版本这类只能看的直接写在页面上，不带底色。
@@ -158,7 +158,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
   }
 }
 
-/// 高级设置：不常改的设置。从设置页推入（在设置这一页自己的导航栈里），按返回键回设置页。
+/// 进阶配置：不常改的设置。从设置页推入（在设置这一页自己的导航栈里），按返回键回设置页。
 /// 打开时焦点落在第一项（节点排序）上；会降低安全性的「允许不安全连接」排在最后，
 /// 进来随手按一下确认键不会碰到它。
 class _AdvancedSettingsPageTv extends StatefulWidget {
@@ -272,18 +272,17 @@ class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
                   trailing: _chevron,
                   onActivate: () => _pickSort(context),
                 ),
-            // Clash 模式：可用性与 mobile 版一致——仅内核运行时可切换（内核未运行时
-            // clashMode stream 无数据，副标题提示服务未运行且条目不可聚焦）
-            (r) => TvSettingTile(
-                  key: const ValueKey('tv-setting-clash-mode'),
-                  radius: r,
-                  title: S.of(context).clashMode,
-                  subtitle: clashMode == null
-                      ? S.of(context).serviceNotRunning
-                      : _clashModeLabel(context, clashMode.currentMode),
-                  trailing: clashMode == null ? null : _chevron,
-                  onActivate: clashMode == null ? null : () => _pickClashMode(context, clashMode),
-                ),
+            // Clash 模式：可用性与 mobile 版一致——仅内核运行时可切换。内核未运行时
+            // clashMode stream 无数据，这一项改成下面的一行读数（按不了的不带底色、不进拼块）
+            if (clashMode != null)
+              (r) => TvSettingTile(
+                    key: const ValueKey('tv-setting-clash-mode'),
+                    radius: r,
+                    title: S.of(context).clashMode,
+                    subtitle: _clashModeLabel(context, clashMode.currentMode),
+                    trailing: _chevron,
+                    onActivate: () => _pickClashMode(context, clashMode),
+                  ),
           ]),
           // 和手机设置页的「日志」组同样两项、同样的顺序
           _group(context, S.of(context).logs, [
@@ -303,6 +302,23 @@ class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
                   onActivate: () => _pickLogLevel(context),
                 ),
           ]),
+          // 只能看的读数排在最后一个能按的项前面：列表只滚到拿焦点的项，排在它后面的读数滚不出来
+          _infoGroup(context, null, [
+            if (clashMode == null)
+              TvInfoRow(
+                key: const ValueKey('tv-setting-clash-mode'),
+                title: S.of(context).clashMode,
+                value: S.of(context).serviceNotRunning,
+              ),
+            // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
+            // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
+            // inbound），TV 端无修改入口故仅展示
+            TvInfoRow(
+              key: const ValueKey('tv-setting-ports'),
+              title: S.of(context).port,
+              value: '${CsSettingsStorage().mixedPort}',
+            ),
+          ]),
           _group(context, null, [
             (r) => TvSettingTile(
                   key: const ValueKey('tv-setting-insecure'),
@@ -315,16 +331,6 @@ class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
                   trailing: CsSwitch(value: insecure),
                   onActivate: _toggleInsecure,
                 ),
-          ]),
-          _infoGroup(context, null, [
-            // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
-            // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
-            // inbound），TV 端无修改入口故仅展示
-            TvInfoRow(
-              key: const ValueKey('tv-setting-ports'),
-              title: S.of(context).port,
-              value: '${CsSettingsStorage().mixedPort}',
-            ),
           ]),
         ],
       ),

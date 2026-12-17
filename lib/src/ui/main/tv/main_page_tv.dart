@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// 主屏把这几件事直接摆出来，子页按返回键回主屏，这是遥控器上最自然的来回。
 ///
 /// - 返回键：在子页时拦下，回主屏；在主屏时不拦，交给系统（退出 App）。子页里自己推入的
-///   页面（例如高级设置）由所在分支的 Navigator 先处理，退回到分支根页之后才轮到这里。
+///   页面（例如进阶配置）由所在分支的 Navigator 先处理，退回到分支根页之后才轮到这里。
 /// - 焦点：内容区包 [TvFocusScope]，按分支记住离开前的焦点——从子页回主屏，焦点回到打开它的
 ///   那一行；第一次打开的子页，焦点落在页面标出的默认项上（见 [TvDefaultFocus]）。
 class MainPageTv extends StatelessWidget {

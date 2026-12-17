@@ -64,6 +64,7 @@ void main() {
   }
 
   late _FakeSubsCubit subs;
+  late ProfileCubit profile;
 
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
@@ -84,6 +85,7 @@ void main() {
       vpnBloc: vpnBloc,
       initialProfileId: currentProfileId,
     );
+    profile = profileCubit;
     addTearDown(profileCubit.close);
     final subscriptionItemCubit = SubscriptionItemCubit();
     addTearDown(subscriptionItemCubit.close);
@@ -244,6 +246,19 @@ void main() {
     await pumpSubs(tester, ids: ids, currentProfileId: 30);
 
     expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-30'), skipOffstage: false)).hasFocus, isTrue);
+  });
+
+  testWidgets('别的订阅设为当前以后：焦点留在它上面，不丢', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
+    await tester.pump();
+
+    // 设为当前：当前订阅换成 1（和 SubsCubit.select 之后 ProfileCubit 推出来的一样）
+    // ignore: invalid_use_of_visible_for_testing_member
+    profile.emit(profile.state.copyWith(profileId: 1));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).hasFocus, isTrue);
   });
 }
 

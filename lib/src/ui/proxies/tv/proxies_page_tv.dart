@@ -29,7 +29,7 @@ import 'package:material_ui/material_ui.dart';
 /// 不调内核 setGroupExpand。左边的组拿到焦点就切过去，不用按确认键。
 /// 打开时右边先显示选中链路里最后一个能手动选的组（正在用的节点在自动选节点的组里时，
 /// 显示把它选进来的那一组），焦点落在那一组选中的节点上：换节点就是方向键挪过去、按确认。
-/// 页头只有对当前组的测速；排序方式不常改，放在设置的高级设置里。
+/// 页头只有对当前组的测速；排序方式不常改，放在设置的进阶配置里。
 ///
 /// 没连接时节点和测速都按不了（内核没在跑），不带底色、拿不到焦点，焦点落在左边的组上。
 ///
@@ -168,7 +168,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                       final nodeMarked = connected &&
                           group.selectable &&
                           (group.items?.any((item) => item.tag == group.selected) ?? false);
-                      return index == groupIndex && !nodeMarked ? TvDefaultFocus(child: entry) : entry;
+                      return TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry);
                     },
                 ]),
               ],
@@ -227,7 +227,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     // 一格的高度跟着系统字号走：节点名两行（主行加副行）放大以后也不被裁掉
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     const padding = EdgeInsets.fromLTRB(0, 0, TvStyle.pageX, TvStyle.pageBottom);
-    const maxCrossAxisExtent = 300.0;
+    // 一格最宽多少跟着系统字号走：字放大了一格也放宽（少放一列），节点名不被挤得只剩半截
+    final maxCrossAxisExtent = 300.0 * textScale.clamp(1.0, 2.0);
     final mainAxisExtent = 28 + 40 * textScale;
     final selectedIndex = sortedItems.indexWhere((item) => item.tag == group.selected);
     final grid = LayoutBuilder(
@@ -334,6 +335,6 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         ],
       ),
     );
-    return selected && pickable ? TvDefaultFocus(child: card) : card;
+    return TvDefaultFocus(enabled: selected && pickable, child: card);
   }
 }

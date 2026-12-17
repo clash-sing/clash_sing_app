@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
@@ -10,12 +12,15 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（自动滚底，
-/// 焦点不进列表——日志条目为纯 Text 不可聚焦）。过滤用 AlertDialog
+/// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（有新日志时滚到底）。
+/// 日志列表整块能拿焦点：从页头按下键进去，上下键一次滚几行，翻到最上面再按上键回到页头；
+/// 拿着焦点、又不在最底下时（在往回看），新日志不把它拽回底部。过滤用 AlertDialog
 /// （showMenu 在 D-pad 下焦点体验不稳）。
 class LogPageTv extends StatefulWidget {
   const LogPageTv({super.key});
@@ -26,6 +31,29 @@ class LogPageTv extends StatefulWidget {
 
 class _LogPageTvState extends State<LogPageTv> {
   final ScrollController _controller = ScrollController();
+
+  /// 日志列表这一整块的焦点
+  final FocusNode _listNode = FocusNode(debugLabel: 'tv-log-list');
+  bool _listFocused = false;
+
+  /// 日志列表里的上下键：一次滚几行。已经在最上面时按上键交给方向遍历（回到页头）。
+  KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (!_controller.hasClients) return KeyEventResult.ignored;
+    final position = _controller.position;
+    final step = TvStyle.label * 1.5 * 4 * MediaQuery.textScalerOf(context).scale(1);
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      if (position.pixels <= position.minScrollExtent) return KeyEventResult.ignored;
+      _controller.jumpTo(math.max(position.minScrollExtent, position.pixels - step));
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      // 下面没有别的东西：到底了也留在这里
+      _controller.jumpTo(math.min(position.maxScrollExtent, position.pixels + step));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   /// 上次 build 时的日志条数：仅日志增长才跳底，避免 toggle/过滤等
   /// 无关 rebuild 把用户上翻的位置拽回底部
@@ -50,6 +78,7 @@ class _LogPageTvState extends State<LogPageTv> {
   @override
   void dispose() {
     _controller.dispose();
+    _listNode.dispose();
     super.dispose();
   }
 
@@ -63,9 +92,14 @@ class _LogPageTvState extends State<LogPageTv> {
     // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
     // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // 拿着焦点、又不在最底下：在往回看，不拽回去
+      final reading = _listNode.hasFocus &&
+          _controller.hasClients &&
+          _controller.position.pixels < _controller.position.maxScrollExtent - 1;
       if (logState.logs.length > _lastLogCount &&
           mounted &&
           running &&
+          !reading &&
           _controller.hasClients) {
         _controller.jumpTo(_controller.position.maxScrollExtent);
       }
@@ -124,11 +158,29 @@ class _LogPageTvState extends State<LogPageTv> {
               ),
             )
           else
-            ListView.builder(
-              controller: _controller,
-              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
-              itemCount: logState.logs.length,
-              itemBuilder: (context, index) => _buildLogLine(context, logState.logs[index]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 16, 0, TvStyle.pageX - 16, TvStyle.pageBottom - 12),
+              child: Focus(
+                key: const ValueKey('tv-log-list'),
+                focusNode: _listNode,
+                canRequestFocus: running,
+                onKeyEvent: _onListKey,
+                onFocusChange: (focused) {
+                  if (mounted && _listFocused != focused) setState(() => _listFocused = focused);
+                },
+                // 拿到焦点时整块里面一圈描边（和别处的块一样），平时不带底色
+                child: TvSurface(
+                  focused: _listFocused,
+                  color: const Color(0x00000000),
+                  radius: const BorderRadius.all(Radius.circular(Tiles.outer)),
+                  child: ListView.builder(
+                    controller: _controller,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    itemCount: logState.logs.length,
+                    itemBuilder: (context, index) => _buildLogLine(context, logState.logs[index]),
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -199,7 +251,7 @@ class _LogPageTvState extends State<LogPageTv> {
                         prev.levelFilters[level] != curr.levelFilters[level],
                     builder: (context, state) {
                       final checked = state.levelFilters[level];
-                      // 复选框这一行自己拿焦点；外面画和别处一样的焦点框
+                      // 复选框这一行自己拿焦点；块里面画和别处一样的焦点描边
                       return TvFocusWatch(
                         radius: r,
                         color: AppTone.of(context).card,

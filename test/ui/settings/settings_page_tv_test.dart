@@ -270,6 +270,21 @@ void main() {
     expect(find.text('8890'), findsOneWidget);
   });
 
+  testWidgets('内核没运行时 Clash 模式只是一行读数（不带底色、不在拼块里）；端口排在最后一个能按的项前面，滚得到', (tester) async {
+    await pumpSettings(tester);
+    await openAdvanced(tester);
+
+    final mode = find.byKey(const ValueKey('tv-setting-clash-mode'));
+    expect(tester.widget(mode), isA<TvInfoRow>());
+    // 排序那一组只剩它自己：整块大圆角
+    expect(
+      tester.widget<TvSurface>(find.descendant(of: find.byKey(const ValueKey('tv-setting-sort')), matching: find.byType(TvSurface))).radius,
+      const BorderRadius.all(Radius.circular(Tiles.outer)),
+    );
+    double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key), skipOffstage: false)).dy;
+    expect(top('tv-setting-ports'), lessThan(top('tv-setting-insecure')));
+  });
+
   testWidgets('内核运行时 Clash 模式弹窗选择下发 setClashMode', (tester) async {
     final recordingBloc = _RecordingVpnBloc(
       VpnState(
