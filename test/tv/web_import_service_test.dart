@@ -176,6 +176,25 @@ void main() {
       expect(await hostWith([_nic('foo0', ['127.0.0.1'])]), isNull);
     });
 
+    test('同一层有多个候选时取排在前面的那个', () async {
+      // 名字认不出、都是私有网段
+      expect(
+        await hostWith([
+          _nic('foo0', ['10.0.0.7']),
+          _nic('bar0', ['172.16.0.7']),
+        ]),
+        '10.0.0.7',
+      );
+      // 名字认不出、都不是私有网段
+      expect(
+        await hostWith([
+          _nic('foo0', ['100.64.12.5']),
+          _nic('bar0', ['100.64.12.6']),
+        ]),
+        '100.64.12.5',
+      );
+    });
+
     test('只有隧道网卡时取不到地址，start 返回 null 且不留服务', () async {
       final svc = WebImportService.forTest(
         listInterfaces: () async => [_nic('tun0', ['172.19.0.1'])],
