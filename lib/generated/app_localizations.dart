@@ -1445,6 +1445,18 @@ abstract class S {
   /// **'超时'**
   String get latencyTimeout;
 
+  /// No description provided for @nodeTimedOutTap.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前节点测速超时，点这里换节点'**
+  String get nodeTimedOutTap;
+
+  /// No description provided for @nodeTimedOutPickBelow.
+  ///
+  /// In zh, this message translates to:
+  /// **'测速超时，在下面换节点'**
+  String get nodeTimedOutPickBelow;
+
   /// No description provided for @activeTag.
   ///
   /// In zh, this message translates to:
