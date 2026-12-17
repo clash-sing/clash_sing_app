@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -105,6 +106,21 @@ void main() {
 
     final tile = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<CheckboxListTile>();
     expect((tile?.title as Text?)?.data, LogLevel.values.first.name);
+  });
+
+  testWidgets('筛选对话框里的级别拼成一组拼块', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+
+    BorderRadius? radiusOf(String level) => tester
+        .widget<TvSurface>(find.ancestor(of: find.widgetWithText(CheckboxListTile, level), matching: find.byType(TvSurface)))
+        .radius;
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+    expect(radiusOf(LogLevel.values.first.name), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(radiusOf(LogLevel.values[1].name), const BorderRadius.all(small));
+    expect(radiusOf(LogLevel.values.last.name), const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {

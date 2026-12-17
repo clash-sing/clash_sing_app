@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -183,14 +184,14 @@ class _LogPageTvState extends State<LogPageTv> {
           // 级别共 9 项，小屏/大字号下可能超高，纵向滚动
           // （同 settings_page_tv 选项对话框的处理）
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            // 级别拼成一组拼块
+            child: TvTileColumn(
+              tiles: [
                 for (final level in LogLevel.values)
                   // 对话框位于 overlay 路由中，不随页面重建；
                   // 须自订阅 provider 才能在勾选后即时刷新复选框
                   // （照抄 mobile 版菜单项的 Consumer 模式）
-                  BlocBuilder<LogCubit, LogState>(
+                  (r) => BlocBuilder<LogCubit, LogState>(
                     // 对话框位于 overlay 路由中，不随页面重建；
                     // 直接用页面级 Cubit 实例订阅，不依赖 overlay 祖先 BlocProvider
                     bloc: logCubit,
@@ -200,6 +201,8 @@ class _LogPageTvState extends State<LogPageTv> {
                       final checked = state.levelFilters[level];
                       // 复选框这一行自己拿焦点；外面画和别处一样的焦点框
                       return TvFocusWatch(
+                        radius: r,
+                        color: AppTone.of(context).card,
                         child: CheckboxListTile(
                           // 打开时焦点落在第一个级别上
                           autofocus: level == LogLevel.values.first,

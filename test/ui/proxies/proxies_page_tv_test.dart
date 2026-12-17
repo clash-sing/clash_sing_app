@@ -6,8 +6,10 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,9 +66,11 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  bool cardHasFocus(WidgetTester tester, String key) => Focus.of(
+  FocusNode nodeOf(WidgetTester tester, String key) => Focus.of(
     tester.element(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface)).first),
-  ).hasFocus;
+  );
+
+  bool cardHasFocus(WidgetTester tester, String key) => nodeOf(tester, key).hasFocus;
 
   testWidgets('渲染组列表与当前分组的节点', (tester) async {
     await pumpProxies(tester);
@@ -95,11 +99,68 @@ void main() {
     expect(find.byKey(const ValueKey('tv-proxies-sort')), findsNothing);
   });
 
-  testWidgets('没连接时写明连接后才能换节点', (tester) async {
+  testWidgets('没连接时写明连接后才能换节点；节点和测速都按不动、拿不到焦点，焦点在左边的组上', (tester) async {
     await pumpProxies(tester, proxyState: const ProxyStopped());
 
     final context = tester.element(find.byType(ProxiesPage));
     expect(find.text(S.of(context).nodesNotConnectedNote), findsOneWidget);
+    expect(nodeOf(tester, 'tv-proxy-card-节点A').canRequestFocus, isFalse);
+    expect(nodeOf(tester, 'tv-proxies-test').canRequestFocus, isFalse);
+    expect(cardHasFocus(tester, 'tv-group-item-0'), isTrue);
+  });
+
+  testWidgets('正在用的节点在自动选节点的组里：打开时显示链路里最后一个能手动选的组', (tester) async {
+    await pumpProxies(tester, chain: ['-selector', '-auto']);
+
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点B')), findsOneWidget);
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+  });
+
+  testWidgets('显示的是自动选节点的组：焦点落在左边这一组上，不落在测速上', (tester) async {
+    await pumpProxies(tester, chain: ['-auto']);
+
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点D')), findsOneWidget);
+    expect(cardHasFocus(tester, 'tv-group-item-2'), isTrue);
+  });
+
+  testWidgets('左边的组拿到焦点就切过去，不用再按确认键', (tester) async {
+    await pumpProxies(tester);
+
+    nodeOf(tester, 'tv-group-item-1').requestFocus();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点A')), findsNothing);
+  });
+
+  testWidgets('从最左一列的节点按左键：回到正在显示的那一组上，不跳到旁边的组', (tester) async {
+    await pumpProxies(tester, chain: ['-other']);
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点C'), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-group-item-1'), isTrue);
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
+  });
+
+  testWidgets('拼块：左边的组一组，节点网格按列拼成一组，横竖的缝都是 4', (tester) async {
+    await pumpProxies(tester);
+    BorderRadius? radiusOf(String key) => tester
+        .widget<TvSurface>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface)))
+        .radius;
+    Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+
+    expect(radiusOf('tv-group-item-0'), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(radiusOf('tv-group-item-1'), const BorderRadius.all(small));
+    expect(radiusOf('tv-group-item-2'), const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
+    expect(rect('tv-group-item-1').top - rect('tv-group-item-0').bottom, Tiles.gap);
+
+    // 两个节点排在同一行：左边一块的左边两角、右边一块的右边两角是大圆角
+    expect(rect('tv-proxy-card-节点A').top, rect('tv-proxy-card-节点B').top);
+    expect(radiusOf('tv-proxy-card-节点A'), const BorderRadius.only(topLeft: big, topRight: small, bottomLeft: big, bottomRight: small));
+    expect(radiusOf('tv-proxy-card-节点B'), const BorderRadius.only(topLeft: small, topRight: big, bottomLeft: small, bottomRight: big));
+    expect(rect('tv-proxy-card-节点B').left - rect('tv-proxy-card-节点A').right, Tiles.gap);
   });
 }
 
@@ -164,6 +225,9 @@ ProxiesState _buildState() {
   final others = [
     ClientGroupItem(tag: '节点C', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
   ];
+  final auto = [
+    ClientGroupItem(tag: '节点D', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
+  ];
   return ProxiesState(
     singBox: null,
     groups: [
@@ -183,7 +247,16 @@ ProxiesState _buildState() {
         isExpand: false,
         items: others,
       ),
+      // 自动选节点的组：节点只能看、不能选
+      ClientGroup(
+        tag: '-auto',
+        type: OutboundType.urltest,
+        selectable: false,
+        selected: '节点D',
+        isExpand: false,
+        items: auto,
+      ),
     ],
-    groupItems: {...items, ...others},
+    groupItems: {...items, ...others, ...auto},
   );
 }

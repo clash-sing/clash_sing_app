@@ -32,36 +32,45 @@ class SubsPageTv extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
-      body: ListView.builder(
-        // 左右留出焦点框伸出去的地方；底部多留一些，最后一项拿到焦点时不贴着屏幕底边
-        padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 8, 0, TvStyle.pageX - 8, TvStyle.pageBottom),
-        itemCount: state.profileIds.length + 1, // 末尾固定 Web 导入入口
-        itemBuilder: (context, index) {
-          if (index == state.profileIds.length) {
-            return const _WebImportEntry();
-          }
-          final id = state.profileIds[index];
-          return _SubCard(
-            key: ValueKey('tv-sub-card-$id'),
-            profileId: id,
-            isCurrent: id == currentId,
-          );
-        },
+      // 订阅拼成一组拼块（和手机订阅页一样），Web 导入另成一组。
+      // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
+      body: ListView(
+        // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
+        children: [
+          if (state.profileIds.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: TvStyle.gap),
+              child: TvTileColumn(tiles: [
+                for (final id in state.profileIds)
+                  (r) => _SubCard(
+                        key: ValueKey('tv-sub-card-$id'),
+                        profileId: id,
+                        isCurrent: id == currentId,
+                        radius: r,
+                      ),
+              ]),
+            ),
+          TvTileColumn(tiles: [(r) => _WebImportEntry(radius: r)]),
+        ],
       ),
     );
   }
 }
 
-/// Web 导入入口：面板色的一行，前面一个深蓝的圆形「+」（和手机「添加订阅」的样子一样）。
+/// 添加订阅（打开 Web 导入）：面板色的一行，前面一个深蓝的圆形「+」（和手机「添加订阅」的样子一样），
+/// 下面一行写怎么加：用手机扫码。
 class _WebImportEntry extends StatelessWidget {
-  const _WebImportEntry();
+  const _WebImportEntry({required this.radius});
+
+  final BorderRadius radius;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     return TvCard(
       key: const ValueKey('tv-web-import-entry'),
-      capsule: true,
+      radius: radius,
       minHeight: 64,
       padding: const EdgeInsets.fromLTRB(12, 10, 24, 10),
       onActivate: () => context.push(AppRouter.tvWebImport),
@@ -76,11 +85,23 @@ class _WebImportEntry extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: Text(
-              S.of(context).webImport,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: TvStyle.title, fontWeight: FontWeight.w700, color: tone.ink),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.of(context).addSubscription,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: TvStyle.title, height: 1.3, fontWeight: FontWeight.w700, color: tone.ink),
+                ),
+                Text(
+                  S.of(context).tvAddByPhone,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
+                ),
+              ],
             ),
           ),
         ],
@@ -97,15 +118,17 @@ class _WebImportEntry extends StatelessWidget {
 /// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。菜单在占位态仍可
 /// 打开——数据损坏的订阅需要经「删除」恢复。
 class _SubCard extends StatelessWidget {
-  const _SubCard({super.key, required this.profileId, required this.isCurrent});
+  const _SubCard({super.key, required this.profileId, required this.isCurrent, required this.radius});
 
   final int profileId;
   final bool isCurrent;
+  final BorderRadius radius;
 
   @override
   Widget build(BuildContext context) {
     final card = TvCard(
       selected: isCurrent,
+      radius: radius,
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
       onActivate: () => _showActionMenu(context),
       child: Builder(
@@ -207,53 +230,107 @@ class _SubCard extends StatelessWidget {
     );
   }
 
-  /// 操作菜单对话框：设为当前（当前订阅不列）/ 更新 / 删除，激活即执行并关闭
+  /// 操作菜单对话框：设为当前（当前订阅不列）/ 更新 一组，删除单独一组；激活即执行并关闭。
+  /// 删除不能撤销，选了以后再确认一次（和手机一样）。
   Future<void> _showActionMenu(BuildContext context) async {
     final name = context.read<SubscriptionItemCubit>().state.items[profileId]?.profile?.name;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        // 标题写是哪个订阅：菜单里的动作都是对它做的
-        title: Text(name ?? '--', maxLines: 1, overflow: TextOverflow.ellipsis),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          // 焦点先落在最常用的那一项：当前订阅是「更新」（它已经是当前的，不列「设为当前」），
-          // 别的订阅是「设为当前」
-          children: [
-            if (!isCurrent)
-              TvListItem(
-                autofocus: true,
-                title: Text(S.of(dialogContext).setAsCurrent),
-                onActivate: () {
-                  Navigator.of(dialogContext).pop();
-                  context.read<SubsCubit>().select(profileId);
-                },
-              ),
-            TvListItem(
-              autofocus: isCurrent,
-              title: Text(S.of(dialogContext).syncSubscription),
-              onActivate: () {
-                Navigator.of(dialogContext).pop();
-                // 内部自捕获异常并 SnackBar 提示，此处无需 await
-                context.read<SubscriptionItemCubit>().sync(profileId);
-              },
+      builder: (dialogContext) {
+        final l10n = S.of(dialogContext);
+        return AlertDialog(
+          // 标题写是哪个订阅：菜单里的动作都是对它做的
+          title: Text(name ?? '--', maxLines: 1, overflow: TextOverflow.ellipsis),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              // 焦点先落在最常用的那一项：当前订阅是「更新」（它已经是当前的，不列「设为当前」），
+              // 别的订阅是「设为当前」
+              children: [
+                TvTileColumn(tiles: [
+                  if (!isCurrent)
+                    (r) => TvListItem(
+                          autofocus: true,
+                          radius: r,
+                          title: Text(l10n.setAsCurrent),
+                          onActivate: () {
+                            Navigator.of(dialogContext).pop();
+                            context.read<SubsCubit>().select(profileId);
+                          },
+                        ),
+                  (r) => TvListItem(
+                        autofocus: isCurrent,
+                        radius: r,
+                        title: Text(l10n.syncSubscription),
+                        onActivate: () {
+                          Navigator.of(dialogContext).pop();
+                          // 内部自捕获异常并 SnackBar 提示，此处无需 await
+                          context.read<SubscriptionItemCubit>().sync(profileId);
+                        },
+                      ),
+                ]),
+                const SizedBox(height: TvStyle.gap),
+                TvTileColumn(tiles: [
+                  (r) => TvListItem(
+                        radius: r,
+                        // 删除写成红字（和手机菜单里的删除一样）
+                        title: Text(l10n.deleteSubscription, style: TextStyle(color: AppTone.of(dialogContext).bad)),
+                        onActivate: () {
+                          Navigator.of(dialogContext).pop();
+                          _confirmDelete(context, name);
+                        },
+                      ),
+                ]),
+              ],
             ),
-            TvListItem(
-              // 删除写成红字（和手机菜单里的删除一样）
-              title: Text(
-                S.of(dialogContext).deleteSubscription,
-                style: TextStyle(color: AppTone.of(dialogContext).bad),
-              ),
-              onActivate: () {
-                Navigator.of(dialogContext).pop();
-                context.read<SubsCubit>().delete(profileId);
-              },
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
+  }
+
+  /// 删除前再确认一次（文案和手机的确认框相同）。焦点先落在「取消」上：
+  /// 连按两下确认键不会把订阅删掉。
+  Future<void> _confirmDelete(BuildContext context, String? name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = S.of(dialogContext);
+        return AlertDialog(
+          title: Text(l10n.confirmDelete),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.confirmDeleteMsg(name ?? '--'),
+                  style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
+                ),
+                const SizedBox(height: TvStyle.gap),
+                TvTileColumn(tiles: [
+                  (r) => TvListItem(
+                        autofocus: true,
+                        radius: r,
+                        title: Text(l10n.cancel),
+                        onActivate: () => Navigator.of(dialogContext).pop(false),
+                      ),
+                  (r) => TvListItem(
+                        radius: r,
+                        title: Text(l10n.delete, style: TextStyle(color: AppTone.of(dialogContext).bad)),
+                        onActivate: () => Navigator.of(dialogContext).pop(true),
+                      ),
+                ]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (ok == true && context.mounted) context.read<SubsCubit>().delete(profileId);
   }
 }
 

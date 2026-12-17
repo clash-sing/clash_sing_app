@@ -106,34 +106,40 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: S.of(context).settings),
       body: ListView(
-        // 左右留出焦点框伸出去的地方；底部多留一些，最后一项不贴着屏幕底边
-        padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 8, 0, TvStyle.pageX - 8, TvStyle.pageBottom),
+        // 底部多留一些，最后一项不贴着屏幕底边
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
         children: [
-          _group(context, null, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-theme'),
-              title: S.of(context).appTheme,
-              subtitle: _getThemeString(context, settings.themeMode),
-              trailing: _chevron,
-              onActivate: () => _pickTheme(context),
-            ),
-            TvSettingTile(
-              key: const ValueKey('tv-setting-locale'),
-              title: S.of(context).appLanguage,
-              subtitle: _getLocaleString(context, settings.locale),
-              trailing: _chevron,
-              onActivate: () => _pickLocale(context),
-            ),
-            TvSettingTile(
-              key: const ValueKey('tv-setting-advanced'),
-              title: S.of(context).advancedConfiguration,
-              trailing: _chevron,
-              onActivate: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const _AdvancedSettingsPageTv()),
-              ),
-            ),
+          // 和手机设置页一样：主题和语言合成「外观与语言」一组
+          _group(context, S.of(context).appearanceAndLanguage, [
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-theme'),
+                  radius: r,
+                  title: S.of(context).appTheme,
+                  subtitle: _getThemeString(context, settings.themeMode),
+                  trailing: _chevron,
+                  onActivate: () => _pickTheme(context),
+                ),
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-locale'),
+                  radius: r,
+                  title: S.of(context).appLanguage,
+                  subtitle: _getLocaleString(context, settings.locale),
+                  trailing: _chevron,
+                  onActivate: () => _pickLocale(context),
+                ),
           ]),
-          _group(context, S.of(context).version, [
+          _group(context, null, [
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-advanced'),
+                  radius: r,
+                  title: S.of(context).advancedConfiguration,
+                  trailing: _chevron,
+                  onActivate: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const _AdvancedSettingsPageTv()),
+                  ),
+                ),
+          ]),
+          _infoGroup(context, S.of(context).version, [
             // 纯展示条目：不可聚焦，方向遍历自动跳过
             TvInfoRow(
               key: const ValueKey('tv-setting-version-singbox'),
@@ -153,7 +159,8 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
 }
 
 /// 高级设置：不常改的设置。从设置页推入（在设置这一页自己的导航栈里），按返回键回设置页。
-/// 打开时焦点落在第一项上。
+/// 打开时焦点落在第一项（节点排序）上；会降低安全性的「允许不安全连接」排在最后，
+/// 进来随手按一下确认键不会碰到它。
 class _AdvancedSettingsPageTv extends StatefulWidget {
   const _AdvancedSettingsPageTv();
 
@@ -253,33 +260,63 @@ class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: S.of(context).advancedConfiguration),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(TvStyle.pageX - 8, 0, TvStyle.pageX - 8, TvStyle.pageBottom),
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
         children: [
-          _group(context, null, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-insecure'),
-              autofocus: true,
-              title: S.of(context).allowInsecureTitle,
-              // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
-              subtitle: insecure ? S.of(context).allowInsecureOnNote : S.of(context).allowInsecureSubtitle,
-              alarm: insecure,
-              // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
-              trailing: CsSwitch(value: insecure),
-              onActivate: _toggleInsecure,
-            ),
+          _group(context, S.of(context).outbounds, [
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-sort'),
+                  radius: r,
+                  autofocus: true,
+                  title: S.of(context).sortBy,
+                  subtitle: _sortLabel(context, SettingsStorage().proxiesSortMode),
+                  trailing: _chevron,
+                  onActivate: () => _pickSort(context),
+                ),
             // Clash 模式：可用性与 mobile 版一致——仅内核运行时可切换（内核未运行时
             // clashMode stream 无数据，副标题提示服务未运行且条目不可聚焦）
-            TvSettingTile(
-              key: const ValueKey('tv-setting-clash-mode'),
-              title: S.of(context).clashMode,
-              subtitle: clashMode == null
-                  ? S.of(context).serviceNotRunning
-                  : _clashModeLabel(context, clashMode.currentMode),
-              trailing: clashMode == null ? null : _chevron,
-              onActivate: clashMode == null
-                  ? null
-                  : () => _pickClashMode(context, clashMode),
-            ),
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-clash-mode'),
+                  radius: r,
+                  title: S.of(context).clashMode,
+                  subtitle: clashMode == null
+                      ? S.of(context).serviceNotRunning
+                      : _clashModeLabel(context, clashMode.currentMode),
+                  trailing: clashMode == null ? null : _chevron,
+                  onActivate: clashMode == null ? null : () => _pickClashMode(context, clashMode),
+                ),
+          ]),
+          // 和手机设置页的「日志」组同样两项、同样的顺序
+          _group(context, S.of(context).logs, [
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-view-log'),
+                  radius: r,
+                  title: S.of(context).proxyLogs,
+                  trailing: _chevron,
+                  onActivate: () => context.push(AppRouter.log),
+                ),
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-log'),
+                  radius: r,
+                  title: S.of(context).logLevel,
+                  subtitle: SettingsStorage().logLevel?.name ?? S.of(context).defaultValue,
+                  trailing: _chevron,
+                  onActivate: () => _pickLogLevel(context),
+                ),
+          ]),
+          _group(context, null, [
+            (r) => TvSettingTile(
+                  key: const ValueKey('tv-setting-insecure'),
+                  radius: r,
+                  title: S.of(context).allowInsecureTitle,
+                  // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
+                  subtitle: insecure ? S.of(context).allowInsecureOnNote : S.of(context).allowInsecureSubtitle,
+                  alarm: insecure,
+                  // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
+                  trailing: CsSwitch(value: insecure),
+                  onActivate: _toggleInsecure,
+                ),
+          ]),
+          _infoGroup(context, null, [
             // 端口只读展示：数据来源同 mobile 端 global_settings 的端口项
             // （CsSettingsStorage().mixedPort 存储配置值，merge 时注入 mixed
             // inbound），TV 端无修改入口故仅展示
@@ -287,31 +324,6 @@ class _AdvancedSettingsPageTvState extends State<_AdvancedSettingsPageTv> {
               key: const ValueKey('tv-setting-ports'),
               title: S.of(context).port,
               value: '${CsSettingsStorage().mixedPort}',
-            ),
-          ]),
-          _group(context, S.of(context).outbounds, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-sort'),
-              title: S.of(context).sortBy,
-              subtitle: _sortLabel(context, SettingsStorage().proxiesSortMode),
-              trailing: _chevron,
-              onActivate: () => _pickSort(context),
-            ),
-          ]),
-          _group(context, S.of(context).logs, [
-            TvSettingTile(
-              key: const ValueKey('tv-setting-log'),
-              title: S.of(context).logLevel,
-              subtitle:
-                  SettingsStorage().logLevel?.name ?? S.of(context).defaultValue,
-              trailing: _chevron,
-              onActivate: () => _pickLogLevel(context),
-            ),
-            TvSettingTile(
-              key: const ValueKey('tv-setting-view-log'),
-              title: S.of(context).proxyLogs,
-              trailing: _chevron,
-              onActivate: () => context.push(AppRouter.log),
             ),
           ]),
         ],
@@ -349,51 +361,63 @@ Future<void> _showOptionsDialog<T>(
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < options.length; i++)
-                TvListItem(
-                  title: Text(options[i].$1),
-                  // 现在用的那一项：深蓝底（和手机的选项一样）
-                  selected: i == currentIndex,
-                  autofocus: i == (currentIndex < 0 ? 0 : currentIndex),
-                  onActivate: () {
-                    Navigator.pop(dialogContext);
-                    onPick(options[i].$2);
-                  },
-                ),
-            ],
-          ),
+          // 选项拼成一组拼块（和手机的选项面板一样）
+          child: TvTileColumn(tiles: [
+            for (var i = 0; i < options.length; i++)
+              (r) => TvListItem(
+                    radius: r,
+                    title: Text(options[i].$1),
+                    // 现在用的那一项：深蓝底（和手机的选项一样）
+                    selected: i == currentIndex,
+                    autofocus: i == (currentIndex < 0 ? 0 : currentIndex),
+                    onActivate: () {
+                      Navigator.pop(dialogContext);
+                      onPick(options[i].$2);
+                    },
+                  ),
+          ]),
         ),
       ),
     ),
   );
 }
 
-/// 分组：组名是一行小号的次要色粗体（同手机设置页的组名），下面是这一组的设置项。
-/// [header] 为空时不写组名（页面标题已经说明了这一组是什么）。
-Widget _group(BuildContext context, String? header, List<Widget> children) {
+/// 组名：一行小号的次要色粗体（同手机设置页的组名）。
+Widget _header(BuildContext context, String header) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 0, 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          header,
+          style: TextStyle(fontSize: TvStyle.label, fontWeight: FontWeight.w700, color: AppTone.of(context).mut),
+        ),
+      ),
+    );
+
+/// 一组能按的设置：拼成一组拼块（见 [TvTileColumn]）。组和组之间隔 [TvStyle.gap]。
+/// [header] 为空时不写组名（这一组只有一项，或页面标题已经说明了它是什么）。
+Widget _group(BuildContext context, String? header, List<Widget Function(BorderRadius radius)> tiles) {
   return Padding(
-    padding: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.only(bottom: TvStyle.gap),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (header != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 0, 0),
-            child: Text(
-              header,
-              style: TextStyle(
-                fontSize: TvStyle.label,
-                fontWeight: FontWeight.w700,
-                color: AppTone.of(context).mut,
-              ),
-            ),
-          ),
-        for (final child in children)
-          child,
+        if (header != null) _header(context, header),
+        TvTileColumn(tiles: tiles),
+      ],
+    ),
+  );
+}
+
+/// 一组只能看的读数：没有底色，不拼块。
+Widget _infoGroup(BuildContext context, String? header, List<Widget> rows) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: TvStyle.gap),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header != null) _header(context, header),
+        ...rows,
       ],
     ),
   );

@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:flutter/services.dart';
@@ -118,28 +119,56 @@ void main() {
     expect(find.text('1.14.1'), findsOneWidget);
   });
 
-  testWidgets('高级设置：不常改的设置都在这里，打开时焦点在第一项，按返回键回到入口', (tester) async {
+  testWidgets('高级设置：不常改的设置都在这里，打开时焦点在第一项（节点排序），按返回键回到入口', (tester) async {
     await pumpSettings(tester);
     await openAdvanced(tester);
 
     for (final key in [
-      'tv-setting-insecure',
-      'tv-setting-clash-mode',
-      'tv-setting-ports',
       'tv-setting-sort',
-      'tv-setting-log',
+      'tv-setting-clash-mode',
       'tv-setting-view-log',
+      'tv-setting-log',
+      'tv-setting-insecure',
+      'tv-setting-ports',
     ]) {
       await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 200);
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-insecure')), -200);
-    expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-insecure'))).hasFocus, isTrue);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-sort')), -200);
+    // 打开时焦点不落在会改变安全性的开关上：落在第一项，这个开关排在最后
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-sort'))).hasFocus, isTrue);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('tv-setting-insecure'), skipOffstage: false)).dy,
+      greaterThan(tester.getTopLeft(find.byKey(const ValueKey('tv-setting-log'), skipOffstage: false)).dy),
+    );
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('tv-setting-insecure')), findsNothing);
+    expect(find.byKey(const ValueKey('tv-setting-sort')), findsNothing);
     expect(nodeOf(tester, find.byKey(const ValueKey('tv-setting-advanced'))).hasFocus, isTrue);
+  });
+
+  testWidgets('设置项拼成拼块：主题和语言一组，高级设置单独一块；高级页里日志两项一组', (tester) async {
+    await pumpSettings(tester);
+
+    BorderRadius? radiusOf(String key) => tester
+        .widget<TvSurface>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface)))
+        .radius;
+    Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+    const top = BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small);
+    const bottom = BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big);
+
+    expect(radiusOf('tv-setting-theme'), top);
+    expect(radiusOf('tv-setting-locale'), bottom);
+    expect(rect('tv-setting-locale').top - rect('tv-setting-theme').bottom, Tiles.gap);
+    expect(radiusOf('tv-setting-advanced'), const BorderRadius.all(big));
+
+    await openAdvanced(tester);
+    expect(radiusOf('tv-setting-view-log'), top);
+    expect(radiusOf('tv-setting-log'), bottom);
+    expect(radiusOf('tv-setting-insecure'), const BorderRadius.all(big));
   });
 
   testWidgets('选项弹窗打开时焦点落在现在用的那一项上', (tester) async {
@@ -155,6 +184,26 @@ void main() {
       matching: find.byType(TvListItem),
     );
     expect(nodeOf(tester, current).hasFocus, isTrue);
+  });
+
+  testWidgets('选项弹窗里的选项拼成一组拼块', (tester) async {
+    await pumpSettings(tester);
+    final context = tester.element(find.byType(SettingsPage));
+    await tester.tap(find.byKey(const ValueKey('tv-setting-theme')));
+    await tester.pumpAndSettle();
+
+    BorderRadius? radiusOf(String text) => tester
+        .widget<TvSurface>(find.descendant(
+          of: find.ancestor(of: find.text(text).last, matching: find.byType(TvListItem)),
+          matching: find.byType(TvSurface),
+        ))
+        .radius;
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+    // 跟随系统、浅色、深色
+    expect(radiusOf(S.of(context).systemDefault), const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(radiusOf(S.of(context).themeLight), const BorderRadius.all(small));
+    expect(radiusOf(S.of(context).themeDark), const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
   });
 
   testWidgets('节点排序弹窗选择写入存储', (tester) async {

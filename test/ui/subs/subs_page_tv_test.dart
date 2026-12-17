@@ -8,7 +8,9 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +63,8 @@ void main() {
     });
   }
 
+  late _FakeSubsCubit subs;
+
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
     WidgetTester tester, {
@@ -85,6 +89,7 @@ void main() {
     addTearDown(subscriptionItemCubit.close);
 
     final subsCubit = _FakeSubsCubit(ids);
+    subs = subsCubit;
     addTearDown(subsCubit.close);
 
     await tester.pumpWidget(
@@ -112,7 +117,11 @@ void main() {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: []);
 
-    expect(find.byKey(const ValueKey('tv-web-import-entry')), findsOneWidget);
+    final entry = find.byKey(const ValueKey('tv-web-import-entry'));
+    expect(entry, findsOneWidget);
+    // 写要做的事和怎么做，不写「Web 导入」这种说法
+    expect(find.descendant(of: entry, matching: find.text('Add subscription')), findsOneWidget);
+    expect(find.descendant(of: entry, matching: find.text('Scan with your phone to add')), findsOneWidget);
   });
 
   testWidgets('有订阅时渲染订阅卡片且当前订阅有标记', (tester) async {
@@ -157,6 +166,85 @@ void main() {
 
     expect(nodeOf(tester, find.ancestor(of: find.text(S.of(context).setAsCurrent), matching: find.byType(TvListItem))).hasFocus, isTrue);
   });
+
+  BorderRadius? radiusOf(WidgetTester tester, Finder finder) =>
+      tester.widget<TvSurface>(find.descendant(of: finder, matching: find.byType(TvSurface)).first).radius;
+  const big = Radius.circular(Tiles.outer);
+  const small = Radius.circular(Tiles.inner);
+  const top = BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small);
+  const bottom = BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big);
+
+  testWidgets('订阅拼成一组拼块，Web 导入单独一块', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 1);
+
+    final a = find.byKey(const ValueKey('tv-sub-card-1'));
+    final b = find.byKey(const ValueKey('tv-sub-card-2'));
+    final web = find.byKey(const ValueKey('tv-web-import-entry'));
+    expect(radiusOf(tester, a), top);
+    expect(radiusOf(tester, b), bottom);
+    expect(radiusOf(tester, web), const BorderRadius.all(big));
+    expect(tester.getRect(b).top - tester.getRect(a).bottom, Tiles.gap);
+    expect(tester.getRect(web).top - tester.getRect(b).bottom, TvStyle.gap);
+  });
+
+  testWidgets('订阅菜单：设为当前和更新一组，删除单独一组', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final context = tester.element(find.byType(SubsPage));
+    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
+    expect(radiusOf(tester, item(S.of(context).setAsCurrent)), top);
+    expect(radiusOf(tester, item(S.of(context).syncSubscription)), bottom);
+    expect(radiusOf(tester, item(S.of(context).deleteSubscription)), const BorderRadius.all(big));
+  });
+
+  testWidgets('删除要再确认一次：焦点先在「取消」上，取消不删，确认才删', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final context = tester.element(find.byType(SubsPage));
+    final l10n = S.of(context);
+    Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
+
+    Future<void> openDelete() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      nodeOf(tester, item(l10n.deleteSubscription)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    await openDelete();
+    expect(find.text(l10n.confirmDelete), findsOneWidget);
+    expect(nodeOf(tester, item(l10n.cancel)).hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(subs.deleted, isEmpty);
+    expect(find.text(l10n.confirmDelete), findsNothing);
+
+    // 回到当前订阅上再来一次，这次选「删除」
+    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-2'))).requestFocus();
+    await tester.pump();
+    await openDelete();
+    nodeOf(tester, item(l10n.delete)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(subs.deleted, [2]);
+  });
+
+  testWidgets('订阅很多、当前的那个在一屏以外：打开时焦点仍落在它上面', (tester) async {
+    await bootstrapDb(tester);
+    final ids = [for (var i = 1; i <= 30; i++) i];
+    await pumpSubs(tester, ids: ids, currentProfileId: 30);
+
+    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-30'), skipOffstage: false)).hasFocus, isTrue);
+  });
 }
 
 /// 手工构造 profileIds，绕过真实 build 中的仓库依赖
@@ -165,7 +253,11 @@ class _FakeSubsCubit extends SubsCubit {
   _FakeSubsCubit(this.ids);
 
   final List<int> ids;
+  final deleted = <int>[];
 
   @override
   SubsState get state => SubsState(profileIds: ids);
+
+  @override
+  Future<void> delete(int profileId) async => deleted.add(profileId);
 }
