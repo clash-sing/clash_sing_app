@@ -29,7 +29,14 @@ import 'package:material_ui/material_ui.dart';
 /// 不调内核 setGroupExpand。左边的组拿到焦点就切过去，不用按确认键。
 /// 打开时右边先显示选中链路里最后一个能手动选的组（正在用的节点在自动选节点的组里时，
 /// 显示把它选进来的那一组），焦点落在那一组选中的节点上：换节点就是方向键挪过去、按确认。
-/// 页头只有对当前组的测速；排序方式不常改，放在设置页里。
+/// 网格上方一行写组名和项数，后面是对这一组的测速；排序方式不常改，放在设置页里。
+///
+/// 方向键按行列号走，不按几何猜（左右两栏、网格和测速离得近的不一定是要去的）：
+/// - 组：→ 进网格，落在这一组正在用的节点上（节点按不了时到测速）；
+/// - 节点：←→ 在一行里走（最左一列按 ← 回到正在显示的组，最右停住），↑↓ 按列走
+///   （下一行短了落在最后一个；最上一行按 ↑ 到测速）；
+/// - 测速：↓ 回到来的那个节点，← 回组。
+/// 网格滚动时让焦点那一格上下至少露出半行，不贴着边。
 ///
 /// 没连接时节点和测速都按不了（内核没在跑），不带底色、拿不到焦点，焦点落在左边的组上。
 ///
@@ -89,25 +96,124 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     });
   }
 
-  FocusNode _groupNode(int index) => _groupNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'tv-group-$index'));
+  FocusNode _groupNode(int index) => _groupNodes.putIfAbsent(
+        index,
+        () => FocusNode(debugLabel: 'tv-group-$index', onKeyEvent: (_, event) => _onGroupKey(index, event)),
+      );
 
-  /// 节点网格（量它的左边界用）
-  final GlobalKey _gridBox = GlobalKey();
+  /// 测速按钮的焦点
+  late final FocusNode _testNode = FocusNode(debugLabel: 'tv-proxies-test', onKeyEvent: (_, event) => _onTestKey(event));
 
-  /// 在最左一列的节点上按左键：回到正在显示的那一组。按几何找最近的会落到旁边的组上，
-  /// 而左边的组一拿到焦点就切过去，右边的节点就整个换掉了。
-  KeyEventResult _onGridKey(FocusNode node, KeyEvent event, int current) {
-    if (event.logicalKey != LogicalKeyboardKey.arrowLeft) return KeyEventResult.ignored;
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
-    final focused = FocusManager.instance.primaryFocus;
-    final box = _gridBox.currentContext?.findRenderObject();
-    if (focused == null || focused.context == null || box is! RenderBox || !box.attached) {
+  /// 正在显示的那一组里各节点的焦点，按节点名记（方向键按行列号把焦点交给它）。
+  /// 换了组以后旧的那些在下一帧释放
+  final Map<String, FocusNode> _cardNodes = {};
+  String? _cardNodesGroup;
+
+  FocusNode _cardNode(String tag) => _cardNodes.putIfAbsent(tag, () => FocusNode(debugLabel: 'tv-proxy-$tag'));
+
+  /// 上一次构建时网格的样子：方向键按它算下一格
+  _GridLayout? _layout;
+
+  /// 从网格按 ↑ 到测速时是从哪个节点上来的：按 ↓ 回到它
+  String? _cameFrom;
+
+  bool _isMove(KeyEvent event) => event is KeyDownEvent || event is KeyRepeatEvent;
+
+  /// 组上按 →：进网格，落在这一组正在用的节点上（没有就第一个）；节点按不了时到测速，测速也按不了时停住
+  KeyEventResult _onGroupKey(int index, KeyEvent event) {
+    if (!_isMove(event) || event.logicalKey != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
+    final layout = _layout;
+    if (layout == null || layout.groupIndex != index) return KeyEventResult.handled;
+    if (layout.pickable && layout.tags.isNotEmpty) {
+      _focusCard(layout, math.max(0, layout.tags.indexOf(layout.selected ?? '')));
+    } else if (layout.connected) {
+      _testNode.requestFocus();
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// 测速上按键：↓ 回到来的那个节点（没有就正在用的、再没有就第一个），← 回组，↑ → 停住
+  KeyEventResult _onTestKey(KeyEvent event) {
+    if (!_isMove(event)) return KeyEventResult.ignored;
+    final layout = _layout;
+    if (layout == null) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _groupNode(layout.groupIndex).requestFocus();
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      if (layout.pickable && layout.tags.isNotEmpty) {
+        var index = layout.tags.indexOf(_cameFrom ?? '');
+        if (index < 0) index = math.max(0, layout.tags.indexOf(layout.selected ?? ''));
+        _focusCard(layout, index);
+      }
+    } else if (key != LogicalKeyboardKey.arrowUp && key != LogicalKeyboardKey.arrowRight) {
       return KeyEventResult.ignored;
     }
-    final gridLeft = box.localToGlobal(Offset.zero).dx;
-    if (focused.rect.left - gridLeft > Tiles.gap + 1) return KeyEventResult.ignored;
-    _groupNode(current).requestFocus();
     return KeyEventResult.handled;
+  }
+
+  /// 网格里按方向键：按行列号找下一格
+  KeyEventResult _onGridKey(KeyEvent event) {
+    if (!_isMove(event)) return KeyEventResult.ignored;
+    final layout = _layout;
+    final focused = FocusManager.instance.primaryFocus;
+    if (layout == null || focused == null) return KeyEventResult.ignored;
+    final tag = _cardNodes.entries.firstWhereOrNull((e) => e.value == focused)?.key;
+    final index = tag == null ? -1 : layout.tags.indexOf(tag);
+    if (index < 0) return KeyEventResult.ignored;
+    final columns = layout.columns;
+    final count = layout.tags.length;
+    final row = index ~/ columns;
+    final col = index % columns;
+    final lastRow = (count - 1) ~/ columns;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        if (col == 0) {
+          _groupNode(layout.groupIndex).requestFocus();
+        } else {
+          _focusCard(layout, index - 1);
+        }
+      case LogicalKeyboardKey.arrowRight:
+        if (col < columns - 1 && index + 1 < count) _focusCard(layout, index + 1);
+      case LogicalKeyboardKey.arrowUp:
+        if (row == 0) {
+          _cameFrom = tag;
+          _testNode.requestFocus();
+        } else {
+          _focusCard(layout, index - columns);
+        }
+      case LogicalKeyboardKey.arrowDown:
+        // 下一行短了（最后一行没排满）：落在最后一个
+        if (row < lastRow) _focusCard(layout, math.min(index + columns, count - 1));
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// 把焦点交给第 [index] 格，并滚到它上下各露出半行（第一行、最后一行贴着网格的两头）。
+  /// 网格按需建：那一格还没建出来时先滚过去，等这一帧建好再交焦点
+  void _focusCard(_GridLayout layout, int index) {
+    final controller = _gridControllers[layout.groupTag];
+    if (controller != null && controller.hasClients) {
+      final position = controller.position;
+      final top = (index ~/ layout.columns) * (layout.cellHeight + Tiles.gap);
+      final bottom = top + layout.cellHeight;
+      final margin = layout.cellHeight / 2;
+      var target = position.pixels;
+      if (top - margin < target) target = top - margin;
+      if (bottom + margin > target + position.viewportDimension) target = bottom + margin - position.viewportDimension;
+      target = target.clamp(position.minScrollExtent, position.maxScrollExtent);
+      if (target != position.pixels) controller.jumpTo(target);
+    }
+    final node = _cardNode(layout.tags[index]);
+    if (node.context != null) {
+      node.requestFocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) node.requestFocus();
+      });
+    }
   }
 
   @override
@@ -118,6 +224,10 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     for (final node in _groupNodes.values) {
       node.dispose();
     }
+    for (final node in _cardNodes.values) {
+      node.dispose();
+    }
+    _testNode.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     super.dispose();
   }
@@ -163,26 +273,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final group = state.groups[groupIndex];
     return Scaffold(
       backgroundColor: const Color(0x00000000),
-      appBar: tvAppBar(
-        context,
-        title: l10n.proxyManagement,
-        actions: [
-          // 测速：对右侧当前展示的分组发起 url test
-          TvChip(
-            key: const ValueKey('tv-proxies-test'),
-            icon: const SweepIcon(icon: CsIcons.speed),
-            label: l10n.speedTestShort,
-            // 没连接时测不了（测速走内核）
-            onActivate: !connected
-                ? null
-                : () {
-                    context.read<ProxiesCubit>().testGroup(groupTag: group.tag);
-                    // 延迟数字先变淡、测速图标摆一下：看得见按下去了
-                    markLatencyTesting();
-                  },
-          ),
-        ],
-      ),
+      appBar: tvAppBar(context, title: l10n.proxyManagement),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -206,14 +297,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
               ],
             ),
           ),
-          Expanded(
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: (node, event) => _onGridKey(node, event, groupIndex),
-              child: KeyedSubtree(key: _gridBox, child: _buildNodeGrid(context, group, connected: connected)),
-            ),
-          ),
+          Expanded(child: _buildNodeGrid(context, group, groupIndex, connected: connected)),
         ],
       ),
     );
@@ -246,8 +330,24 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 右侧节点网格：按排序设置排列，按列拼成一组拼块；不可选组（如 urltest）的节点、
   /// 没连接时的节点不可聚焦。选中的节点标成默认焦点；它在下面看不见的地方时，
   /// 第一次显示就先滚到它那一行。
-  Widget _buildNodeGrid(BuildContext context, ClientGroup group, {required bool connected}) {
+  Widget _buildNodeGrid(BuildContext context, ClientGroup group, int groupIndex, {required bool connected}) {
     final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    // 换了组：上一组节点的焦点等这一帧把它们的卡片拆掉以后再释放，也忘掉是从哪个节点上去测速的
+    if (_cardNodesGroup != group.tag) {
+      final old = _cardNodes.values.toList();
+      _cardNodes.clear();
+      _cardNodesGroup = group.tag;
+      _cameFrom = null;
+      if (old.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          for (final node in old) {
+            node.dispose();
+          }
+        });
+      }
+    }
+    final pickable = connected && group.selectable;
     // 排序副本：不修改 state 原始列表（同手机版）
     // 逐个测速进行中保持原来的顺序
     final sortedItems = _order.sort(
@@ -269,6 +369,16 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         // 列数要先算出来，每一块的圆角按它在第几行第几列定
         final columns = math.max(1, ((constraints.maxWidth - padding.horizontal) / (maxCrossAxisExtent + Tiles.gap)).ceil());
         final row = selectedIndex < 0 ? 0 : selectedIndex ~/ columns;
+        _layout = _GridLayout(
+          groupIndex: groupIndex,
+          groupTag: group.tag,
+          tags: [for (final item in sortedItems) item.tag],
+          selected: group.selected,
+          columns: columns,
+          cellHeight: mainAxisExtent,
+          pickable: pickable,
+          connected: connected,
+        );
         return GridView.builder(
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
           key: ValueKey('tv-proxy-grid-${group.tag}-$_gridGeneration'),
@@ -293,23 +403,83 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       },
     );
     final note = !connected
-        ? S.of(context).nodesNotConnectedNote
+        ? l10n.nodesNotConnectedNote
         : group.selectable
         ? null
         // 自动选节点的组：节点只能看、不能选，上面写一句为什么按不动
-        : S.of(context).autoGroupHint;
-    if (note == null) return grid;
+        : l10n.autoGroupHint;
+    final count = group.items?.length ?? 0;
+    // 网格上方一行：组名和项数，后面是对这一组的测速（测的就是下面这些节点）。
+    // 名字很长时截断的是名字，「· N 项」留在后面；读屏仍读成一句
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
+      child: Row(
+        children: [
+          Flexible(
+            child: Semantics(
+              label: l10n.proxyGroupNamed(group.tag, count),
+              excludeSemantics: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      group.tag,
+                      key: const ValueKey('tv-proxies-group-name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: TvStyle.body, fontWeight: FontWeight.w700, color: tone.ink),
+                    ),
+                  ),
+                  Text(
+                    // 三种语言里名字都在最前面：去掉名字，剩下的就是「 · N 项」
+                    l10n.proxyGroupNamed('', count),
+                    maxLines: 1,
+                    style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: TvStyle.gap),
+          TvChip(
+            key: const ValueKey('tv-proxies-test'),
+            focusNode: _testNode,
+            icon: const SweepIcon(icon: CsIcons.speed),
+            label: l10n.speedTestShort,
+            // 没连接时测不了（测速走内核）
+            onActivate: !connected
+                ? null
+                : () {
+                    context.read<ProxiesCubit>().testGroup(groupTag: group.tag);
+                    // 延迟数字先变淡、测速图标摆一下：看得见按下去了
+                    markLatencyTesting();
+                  },
+          ),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
-          child: Text(
-            note,
-            style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
+        header,
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
+            child: Text(
+              note,
+              style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
+            ),
+          ),
+        Expanded(
+          // 网格里的方向键按行列号走（见 [_onGridKey]）
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (_, event) => _onGridKey(event),
+            child: grid,
           ),
         ),
-        Expanded(child: grid),
       ],
     );
   }
@@ -339,6 +509,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
     final card = TvCard(
       key: ValueKey('tv-proxy-card-${item.tag}'),
+      focusNode: _cardNode(item.tag),
       selected: selected,
       radius: radius,
       color: pickable ? null : const Color(0x00000000),
@@ -374,4 +545,38 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     );
     return TvDefaultFocus(enabled: selected && pickable, child: card);
   }
+}
+
+/// 上一次构建时网格的样子：方向键按它找下一格
+class _GridLayout {
+  const _GridLayout({
+    required this.groupIndex,
+    required this.groupTag,
+    required this.tags,
+    required this.selected,
+    required this.columns,
+    required this.cellHeight,
+    required this.pickable,
+    required this.connected,
+  });
+
+  /// 正在显示的组：左边第几个、组名
+  final int groupIndex;
+  final String groupTag;
+
+  /// 网格里的节点，按显示的先后
+  final List<String> tags;
+
+  /// 这一组正在用的节点
+  final String? selected;
+  final int columns;
+
+  /// 一格的高度（不含缝）
+  final double cellHeight;
+
+  /// 节点按得了（连着、这一组能手动选）
+  final bool pickable;
+
+  /// 连着（测速按得了）
+  final bool connected;
 }

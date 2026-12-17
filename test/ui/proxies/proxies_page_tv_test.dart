@@ -25,7 +25,10 @@ import '../../helpers/tv_mode_helper.dart';
 /// 左组列表（`tv-group-item-N`）与分组的节点网格（`tv-proxy-card-<tag>`）。
 ///
 /// 打开节点页时，右边先显示当前实际在用的节点所在的组，焦点落在正在用的节点上：
-/// 换节点只需要方向键挪过去按确认。页头只留测速；排序方式放在设置页里。
+/// 换节点只需要方向键挪过去按确认。测速在网格上方组名那一行；排序方式放在设置页里。
+///
+/// 方向键按行列号走、不按几何：从组按 → 进网格落在这一组正在用的节点上；网格里 ←→ 在一行里走、
+/// ↑↓ 按列走；最上一行按 ↑ 到测速，测速按 ↓ 回到来的那个节点、按 ← 回组；最左一列按 ← 回组。
 void main() {
   setUp(SettingsStorage.mockInit); // 注入 MemoryStorage,隔离 MMKV(页面读排序/视图设置)
 
@@ -55,6 +58,7 @@ void main() {
     ProxyState proxyState = const ProxyStarted(),
     List<String> chain = const ['-selector'],
     double textScale = 1,
+    ProxiesState? state,
     GoRouter Function()? router,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -72,9 +76,10 @@ void main() {
 
 
     final proxiesCubit = _FakeProxiesCubit();
+    if (state != null) proxiesCubit.replace(state);
     proxies = proxiesCubit;
     addTearDown(proxiesCubit.close);
-    final fixed = _buildState();
+    final fixed = state ?? _buildState();
     final groupCubit = _FixedGroupCubit(GroupState(
       groups: [for (final tag in chain) fixed.groups.firstWhere((g) => g.tag == tag)],
     ));
@@ -133,11 +138,21 @@ void main() {
     expect(cardHasFocus(tester, 'tv-proxy-card-节点C'), isTrue);
   });
 
-  testWidgets('页头只有测速，没有排序', (tester) async {
+  testWidgets('测速在网格上方组名那一行（写组名和项数），不在页头；没有排序', (tester) async {
     await pumpProxies(tester);
 
-    expect(find.byKey(const ValueKey('tv-proxies-test')), findsOneWidget);
+    final test = find.byKey(const ValueKey('tv-proxies-test'));
+    expect(test, findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: test), findsNothing);
     expect(find.byKey(const ValueKey('tv-proxies-sort')), findsNothing);
+    // 和测速同一行写组名和项数；在网格上面
+    final row = tester.getRect(test);
+    final name = tester.getRect(find.byKey(const ValueKey('tv-proxies-group-name')));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('tv-proxies-group-name'))).data, '-selector');
+    expect(find.text(' · 2 options'), findsOneWidget);
+    expect((name.center.dy - row.center.dy).abs(), lessThan(4));
+    expect(name.left, lessThan(row.left));
+    expect(row.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('tv-proxy-card-节点A'))).top));
   });
 
   testWidgets('没连接时写明连接后才能换节点；节点和测速都按不动、拿不到焦点，焦点在左边的组上', (tester) async {
@@ -289,6 +304,150 @@ void main() {
     expect(large, greaterThan(normal * 1.2));
   });
 
+  /// 焦点是否在 [key] 这一项（含它的子树）里
+  bool focusIn(WidgetTester tester, String key) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) return false;
+    final target = find.byKey(ValueKey(key), skipOffstage: false).evaluate().singleOrNull;
+    if (target == null) return false;
+    if (focused == target) return true;
+    var hit = false;
+    focused.visitAncestorElements((e) {
+      if (e == target) {
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    return hit;
+  }
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+  }
+
+  const up = LogicalKeyboardKey.arrowUp;
+  const down = LogicalKeyboardKey.arrowDown;
+  const left = LogicalKeyboardKey.arrowLeft;
+  const right = LogicalKeyboardKey.arrowRight;
+
+  testWidgets('最上一行按 ↑ 一次到测速；测速按 ↓ 回到来的那个节点，按 ← 回到正在显示的组，按 → 停住', (tester) async {
+    await pumpProxies(tester);
+    expect(focusIn(tester, 'tv-proxy-card-节点B'), isTrue);
+
+    await press(tester, up);
+    expect(focusIn(tester, 'tv-proxies-test'), isTrue);
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-proxies-test'), isTrue);
+    await press(tester, down);
+    expect(focusIn(tester, 'tv-proxy-card-节点B'), isTrue);
+
+    // 从左边那个节点上去，再下来还是它
+    await press(tester, left);
+    await press(tester, up);
+    expect(focusIn(tester, 'tv-proxies-test'), isTrue);
+    await press(tester, down);
+    expect(focusIn(tester, 'tv-proxy-card-节点A'), isTrue);
+
+    await press(tester, up);
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点A')), findsOneWidget);
+  });
+
+  testWidgets('从组按 → 进网格：落在这一组正在用的节点上（它不在最左一列），不按几何找最近的', (tester) async {
+    await pumpProxies(tester);
+    await press(tester, left, 2);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-proxy-card-节点B'), isTrue);
+  });
+
+  testWidgets('从组按 → 进网格：正在用的节点在下面没建出来的地方，也落在它上面，并滚进屏幕', (tester) async {
+    await pumpProxies(tester, state: _buildState(nodes: 80, selected: {'-selector': 'n75'}));
+    expect(focusIn(tester, 'tv-proxy-card-n75'), isTrue);
+    // 往上翻到顶，再回组
+    for (var i = 0; i < 20; i++) {
+      await press(tester, up);
+    }
+    expect(focusIn(tester, 'tv-proxies-test'), isTrue);
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-proxy-card-n75'), isTrue);
+    final grid = tester.getRect(find.byType(GridView));
+    final card = tester.getRect(find.byKey(const ValueKey('tv-proxy-card-n75')));
+    expect(grid.contains(card.topLeft) && grid.contains(card.bottomRight), isTrue);
+  });
+
+  testWidgets('这一组的节点按不了（自动选节点）：从组按 → 到测速', (tester) async {
+    await pumpProxies(tester, chain: ['-auto']);
+    expect(focusIn(tester, 'tv-group-item-2'), isTrue);
+
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-proxies-test'), isTrue);
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-group-item-2'), isTrue);
+  });
+
+  testWidgets('没连接（节点和测速都按不了）：从组按 → 停在组上', (tester) async {
+    await pumpProxies(tester, proxyState: const ProxyStopped());
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+  });
+
+  testWidgets('网格按行列号走：←→ 在一行里，到最右停住；↑↓ 按列；下一行短了，↓ 落在最后一个', (tester) async {
+    // 1280 宽一行 4 个：n0..n3 / n4 n5
+    await pumpProxies(tester, state: _buildState(nodes: 6, selected: {'-selector': 'n0'}));
+    expect(focusIn(tester, 'tv-proxy-card-n0'), isTrue);
+
+    await press(tester, right, 3);
+    expect(focusIn(tester, 'tv-proxy-card-n3'), isTrue);
+    await press(tester, right);
+    expect(focusIn(tester, 'tv-proxy-card-n3'), isTrue);
+    await press(tester, down);
+    expect(focusIn(tester, 'tv-proxy-card-n5'), isTrue);
+    await press(tester, down);
+    expect(focusIn(tester, 'tv-proxy-card-n5'), isTrue);
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-proxy-card-n4'), isTrue);
+    await press(tester, up);
+    expect(focusIn(tester, 'tv-proxy-card-n0'), isTrue);
+    await press(tester, left);
+    expect(focusIn(tester, 'tv-group-item-0'), isTrue);
+  });
+
+  testWidgets('网格滚动时，焦点那一格上下至少露出半行，不贴边', (tester) async {
+    await pumpProxies(tester, state: _buildState(nodes: 80, selected: {'-selector': 'n0'}));
+    final grid = tester.getRect(find.byType(GridView));
+    final rowHeight = tester.getSize(find.byKey(const ValueKey('tv-proxy-card-n0'))).height;
+
+    void check(int index) {
+      final card = tester.getRect(find.byKey(ValueKey('tv-proxy-card-n$index')));
+      final row = index ~/ 4;
+      if (row > 0) expect(card.top - grid.top, greaterThanOrEqualTo(rowHeight / 2 - 0.5), reason: 'n$index 上沿');
+      if (row < 19) expect(grid.bottom - card.bottom, greaterThanOrEqualTo(rowHeight / 2 - 0.5), reason: 'n$index 下沿');
+    }
+
+    for (var i = 1; i < 20; i++) {
+      await press(tester, down);
+      expect(focusIn(tester, 'tv-proxy-card-n${i * 4}'), isTrue);
+      check(i * 4);
+    }
+    for (var i = 18; i >= 0; i--) {
+      await press(tester, up);
+      expect(focusIn(tester, 'tv-proxy-card-n${i * 4}'), isTrue);
+      check(i * 4);
+    }
+  });
+
   testWidgets('拼块：左边的组一组，节点网格按列拼成一组，横竖的缝都是 4', (tester) async {
     await pumpProxies(tester);
     BorderRadius? radiusOf(String key) => tester
@@ -379,10 +538,12 @@ class _FakeProxiesCubit extends ProxiesCubit {
   }
 }
 
-/// [bigSelector]：换一个订阅，同名的 '-selector' 组里有 80 个节点，正在用的是最后一个 n79
-ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelector = false}) {
-  final items = bigSelector
-      ? [for (var i = 0; i < 80; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)]
+/// [bigSelector]：换一个订阅，同名的 '-selector' 组里有 80 个节点，正在用的是最后一个 n79。
+/// [nodes]：'-selector' 组里换成 n0..n(nodes-1)，正在用的看 [selected]
+ProxiesState _buildState({Map<String, String> selected = const {}, bool bigSelector = false, int? nodes}) {
+  final count = nodes ?? (bigSelector ? 80 : null);
+  final items = count != null
+      ? [for (var i = 0; i < count; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0)]
       : [
           ClientGroupItem(tag: '节点A', type: OutboundType.selector, urlTestTime: 1000, urlTestDelay: 120),
           ClientGroupItem(tag: '节点B', type: OutboundType.selector, urlTestTime: 0, urlTestDelay: 0),
