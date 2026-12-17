@@ -5,14 +5,19 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,10 +46,13 @@ void main() {
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
   late _StatefulFakeVpnBloc vpn;
+  // 测试里没有色调表：AppTone.of 取浅色、未连接的那一组
+  final tone = AppTone.resolve(Brightness.light, connected: false);
 
   Future<GoRouter> pumpHome(
     WidgetTester tester, {
     required ProxyState proxyState,
+    VpnErrorKind? failure,
     int profileId = 1,
     GroupState groups = const GroupState(),
     bool withSubscriptionData = false,
@@ -60,7 +68,7 @@ void main() {
     await setTvMode(true);
 
     final bloc = _StatefulFakeVpnBloc(
-      VpnState(proxyState: proxyState),
+      VpnState(proxyState: proxyState, failure: failure),
       singBox: singBox ?? _NoopSingBox(),
     );
     bloc.add(const VpnInitRequested());
@@ -157,6 +165,19 @@ void main() {
     expect(find.text('--'), findsOneWidget);
   });
 
+  testWidgets('连接失败：电源键下面写上一次为什么没连上、按确认键重试（一直留着，不只弹一下）', (tester) async {
+    for (final (failure, text) in [
+      (VpnErrorKind.ruleSetDownload, 'Rules not loaded. Press OK to retry'),
+      (VpnErrorKind.permissionDenied, 'VPN not allowed. Press OK, then choose OK in the system prompt'),
+      (VpnErrorKind.other, 'Press OK to retry'),
+    ]) {
+      await pumpHome(tester, proxyState: const ProxyStopped(), failure: failure);
+      expect(find.text(text), findsOneWidget, reason: '$failure');
+      expect(find.text('Press OK to connect'), findsNothing);
+      expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    }
+  });
+
   testWidgets('正在连接：电源键仍拿着焦点，焦点不丢', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarting());
 
@@ -168,6 +189,14 @@ void main() {
 
     expect(find.byKey(const ValueKey('tv-home-node')), findsOneWidget);
     expect(find.text('Connect to see proxies'), findsOneWidget);
+  });
+
+  testWidgets('已连接、分组还没到：节点行写「请稍候」，不写「连接后才能看到节点」', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+
+    expect(find.text('Connect to see proxies'), findsNothing);
+    final row = find.byKey(const ValueKey('tv-home-node'));
+    expect(find.descendant(of: row, matching: find.text('Please wait...')), findsOneWidget);
   });
 
   testWidgets('连接后节点行写当前用的节点和它所在的组', (tester) async {
@@ -217,6 +246,51 @@ void main() {
     }
   });
 
+  testWidgets('左上角是标志和应用名（和手机主页的页头一样）：只能看，焦点到不了', (tester) async {
+    for (final profileId in [1, 0]) {
+      await pumpHome(tester, proxyState: const ProxyStopped(), profileId: profileId);
+
+      final brand = find.byKey(const ValueKey('tv-home-brand'));
+      expect(find.descendant(of: brand, matching: find.text('Clash Sing')), findsOneWidget);
+      final logo = tester.widget<SvgPicture>(find.descendant(of: brand, matching: find.byType(SvgPicture)));
+      // 颜色取当时的色调：选中深蓝（也是主页标志的颜色）
+      expect(logo.colorFilter, ColorFilter.mode(tone.sel, BlendMode.srcIn));
+      // 在左上角：比右边的各行和电源键都高，靠左
+      final rect = tester.getRect(brand);
+      final first = profileId > 0 ? 'tv-home-node' : 'tv-home-add-sub';
+      expect(rect.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(ValueKey(first))).top));
+      expect(rect.left, lessThan(200));
+      // 里面没有能拿焦点的东西；从最上面一行往上按，焦点不离开这一行
+      final focusable = find.descendant(of: brand, matching: find.byType(Focus));
+      for (final e in focusable.evaluate()) {
+        expect((e.widget as Focus).canRequestFocus, isFalse);
+      }
+      nodeOf(tester, ValueKey(first)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(hasFocus(tester, ValueKey(first)), isTrue);
+    }
+  });
+
+  testWidgets('右边是两组拼块：节点和订阅拼成一组，设置另成一组', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped(), withSubscriptionData: true);
+
+    TvSurface surface(String key) =>
+        tester.widget<TvSurface>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface)));
+    Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    const big = Radius.circular(Tiles.outer);
+    const small = Radius.circular(Tiles.inner);
+
+    expect(surface('tv-home-node').radius,
+        const BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small));
+    expect(surface('tv-home-sub').radius,
+        const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
+    expect(surface('tv-home-settings').radius, const BorderRadius.all(big));
+    expect(rect('tv-home-sub').top - rect('tv-home-node').bottom, Tiles.gap);
+    expect(rect('tv-home-settings').top - rect('tv-home-sub').bottom, TvStyle.gap);
+  });
+
   testWidgets('右边各行按确认键打开对应的子页', (tester) async {
     for (final (key, path) in [
       ('tv-home-node', '/proxies'),
@@ -232,12 +306,19 @@ void main() {
     }
   });
 
-  testWidgets('没有订阅：第一行是「添加订阅」并拿着焦点，按确认键打开 Web 导入；电源键不能聚焦', (tester) async {
+  testWidgets('没有订阅：左边是大号的灰色标志和「还没有订阅」，没有电源键；第一行是「添加订阅」并拿着焦点，按确认键打开 Web 导入', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
 
     expect(find.byKey(const ValueKey('tv-home-sub')), findsNothing);
+    expect(find.byKey(const ValueKey('tv-power-button')), findsNothing);
+    final logo = tester.widget<SvgPicture>(find.byKey(const ValueKey('tv-home-empty-logo')));
+    expect(logo.colorFilter, ColorFilter.mode(tone.mut, BlendMode.srcIn));
+    expect(tester.getSize(find.byKey(const ValueKey('tv-home-empty-logo'))).width, greaterThanOrEqualTo(96));
+    expect(find.text('No subscriptions yet'), findsOneWidget);
     expect(hasFocus(tester, const ValueKey('tv-home-add-sub')), isTrue);
-    expect(nodeOf(tester, const ValueKey('tv-power-button')).canRequestFocus, isFalse);
+    // 下面一行说怎么加（用手机），不写「Web 导入」这种说法
+    final add = find.byKey(const ValueKey('tv-home-add-sub'));
+    expect(find.descendant(of: add, matching: find.text('Scan with your phone to add')), findsOneWidget);
 
     await pressOk(tester);
     // Web 导入是压在主屏上面的页面（按返回键回主屏），看页面而不是看地址

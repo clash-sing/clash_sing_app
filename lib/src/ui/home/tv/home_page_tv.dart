@@ -20,19 +20,22 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 主屏：左边是电源键和连接状态，右边是几行入口——当前节点、当前订阅、设置。
+/// TV 主屏：左上角是标志和应用名；左边是电源键和连接状态，右边是两组拼块——当前节点和当前订阅一组，
+/// 设置一组。
 ///
 /// TV 没有导航栏，日常要做的事都从这里出发：按确认键连接或断开；往右一格是节点，
 /// 再往下是订阅和设置，按确认键打开对应的页面，按返回键回到这里（焦点回到打开它的那一行）。
-/// 默认焦点在电源键上；还没有订阅时电源键不能用，焦点落在「添加订阅」上，按下去直接打开
-/// Web 导入。
+/// 默认焦点在电源键上；还没有订阅时左边不放电源键，换成大号的灰色标志和「还没有订阅」，
+/// 焦点落在「添加订阅」上，按下去直接打开 Web 导入。
 ///
 /// 与手机版一致：启动前先请求通知权限（best-effort，被拒不阻断启动）。
 /// VPN 授权对话框由系统在 startVpn 时弹出，D-pad 确认。
@@ -80,46 +83,63 @@ class _HomePageTvState extends State<HomePageTv> {
     final hasProfile = profileId > 0;
     final phase = connectionPhaseOf(proxyState, hasError: hasError);
     final l10n = S.of(context);
-    final power = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: _onPowerKey,
-          child: _PowerButton(state: proxyState, usable: hasProfile),
-        ),
-        const SizedBox(height: 28),
-        _StatusLine(phase: phase),
-        const SizedBox(height: 6),
-        _Hint(phase: phase, hasProfile: hasProfile),
-      ],
-    );
+    // 还没有订阅时没有电源键（按不动的键不放出来）：和手机的空主页一样，一个大号的灰色标志，
+    // 「还没有订阅」，一句话说订阅从哪里来；要做的事（添加订阅）在右边，焦点在那里
+    final left = hasProfile
+        ? TvDefaultFocus(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _onPowerKey,
+                  child: _PowerButton(state: proxyState),
+                ),
+                const SizedBox(height: 28),
+                _StatusLine(phase: phase),
+                const SizedBox(height: 6),
+                _Hint(phase: phase),
+              ],
+            ),
+          )
+        : const _Empty();
+    // 右边两组拼块，和手机主页一样：订阅和节点拼成一组（都是「现在走的是哪条线路」），
+    // 设置另成一组。没有订阅时第一组只有「添加订阅」一块。
     final entries = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasProfile) ...[
-          _NodeEntry(focusNode: _firstEntry),
-          _SubEntry(profileId: profileId),
-        ] else
+        if (hasProfile)
+          TvTileColumn(tiles: [
+            (r) => _NodeEntry(focusNode: _firstEntry, radius: r),
+            (r) => _SubEntry(profileId: profileId, radius: r),
+          ])
+        else
           TvDefaultFocus(
-            child: _Entry(
-              key: const ValueKey('tv-home-add-sub'),
-              focusNode: _firstEntry,
-              icon: CsIcons.add,
-              primary: true,
-              title: l10n.addSubscription,
-              subtitle: Text(l10n.webImport),
-              onActivate: () => context.push(AppRouter.tvWebImport),
-            ),
+            child: TvTileColumn(tiles: [
+              (r) => _Entry(
+                    key: const ValueKey('tv-home-add-sub'),
+                    focusNode: _firstEntry,
+                    radius: r,
+                    icon: CsIcons.add,
+                    primary: true,
+                    title: l10n.addSubscription,
+                    subtitle: Text(l10n.tvAddByPhone),
+                    onActivate: () => context.push(AppRouter.tvWebImport),
+                  ),
+            ]),
           ),
-        _Entry(
-          key: const ValueKey('tv-home-settings'),
-          icon: CsIcons.settings,
-          title: l10n.settings,
-          onActivate: () => context.go(AppRouter.settings),
-        ),
+        const SizedBox(height: TvStyle.gap),
+        TvTileColumn(tiles: [
+          (r) => _Entry(
+                key: const ValueKey('tv-home-settings'),
+                radius: r,
+                icon: CsIcons.settings,
+                title: l10n.settings,
+                onActivate: () => context.go(AppRouter.settings),
+              ),
+        ]),
       ],
     );
     return _HomeWash(
@@ -129,20 +149,24 @@ class _HomePageTvState extends State<HomePageTv> {
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.pageTop, TvStyle.pageX, TvStyle.pageBottom),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _Brand(),
                 Expanded(
-                  flex: 5,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      child: hasProfile ? TvDefaultFocus(child: power) : power,
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Center(child: SingleChildScrollView(child: left)),
+                      ),
+                      const SizedBox(width: TvStyle.pageX),
+                      Expanded(
+                        flex: 6,
+                        child: Center(child: SingleChildScrollView(child: entries)),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: TvStyle.pageX),
-                Expanded(
-                  flex: 6,
-                  child: Center(child: SingleChildScrollView(child: entries)),
                 ),
               ],
             ),
@@ -226,10 +250,14 @@ class _Entry extends StatelessWidget {
     this.trailing,
     this.primary = false,
     this.focusNode,
+    this.radius,
   });
 
   /// 外面要把焦点直接交给这一行时传入
   final FocusNode? focusNode;
+
+  /// 在拼块里的圆角
+  final BorderRadius? radius;
 
   final IconData icon;
   final String title;
@@ -250,6 +278,7 @@ class _Entry extends StatelessWidget {
     final tone = AppTone.of(context);
     return TvCard(
       focusNode: focusNode,
+      radius: radius,
       padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
       minHeight: 72,
       onActivate: onActivate,
@@ -294,11 +323,12 @@ class _Entry extends StatelessWidget {
 }
 
 /// 节点行：连接后写当前实际用的节点（默认组一路选下去的最后一个）、它所在的组和延迟；
-/// 没连接时只写「连接后才能看到节点」。按确认键打开节点页。
+/// 没连接时只写「连接后才能看到节点」，刚连上、分组还没到时写「请稍候」。按确认键打开节点页。
 class _NodeEntry extends StatelessWidget {
-  const _NodeEntry({this.focusNode});
+  const _NodeEntry({this.focusNode, this.radius});
 
   final FocusNode? focusNode;
+  final BorderRadius? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -307,12 +337,15 @@ class _NodeEntry extends StatelessWidget {
     final item = group?.items?.firstWhereOrNull((item) => item.tag == group.selected);
     void open() => context.go(AppRouter.proxies);
     if (group == null || item == null) {
+      // 已经连上、分组还没到（刚连上的那一下）：写「请稍候」，不写「连接后才能看到」
+      final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
       return _Entry(
         key: const ValueKey('tv-home-node'),
         focusNode: focusNode,
+        radius: radius,
         icon: CsIcons.public,
         title: l10n.outbounds,
-        subtitle: Text(l10n.connectToSeeProxies),
+        subtitle: Text(connected ? l10n.pleaseWait : l10n.connectToSeeProxies),
         onActivate: open,
       );
     }
@@ -320,6 +353,7 @@ class _NodeEntry extends StatelessWidget {
     return _Entry(
       key: const ValueKey('tv-home-node'),
       focusNode: focusNode,
+      radius: radius,
       icon: CsIcons.public,
       title: item.tag,
       titleWidget: Text(splitNodeName(item.tag).primary),
@@ -342,9 +376,10 @@ class _NodeEntry extends StatelessWidget {
 /// 数据来自 SubscriptionItemCubit 缓存；未加载/加载中/错误一律渲染占位 '--'，
 /// 不得让错误冒泡（TV 主屏始终可用）。
 class _SubEntry extends StatelessWidget {
-  const _SubEntry({required this.profileId});
+  const _SubEntry({required this.profileId, this.radius});
 
   final int profileId;
+  final BorderRadius? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -362,6 +397,7 @@ class _SubEntry extends StatelessWidget {
       });
       return _Entry(
         key: const ValueKey('tv-home-sub'),
+        radius: radius,
         icon: CsIcons.bookmark,
         title: l10n.subscriptions,
         subtitle: const Text('--'),
@@ -370,6 +406,7 @@ class _SubEntry extends StatelessWidget {
     }
     return _Entry(
       key: const ValueKey('tv-home-sub'),
+      radius: radius,
       icon: CsIcons.bookmark,
       title: profile.name,
       subtitle: Padding(
@@ -384,6 +421,83 @@ class _SubEntry extends StatelessWidget {
         ),
       ),
       onActivate: open,
+    );
+  }
+}
+
+/// 左上角的标志和应用名：和手机主页页头的同一种（标志用选中深蓝，名字是正文色粗体），
+/// 按电视的字阶放大。只能看，不拿焦点。只有主屏有这一行，子页的标题已经说明了是哪一页。
+///
+/// 颜色每次重建时从当时的色调取：连上以后整套配色换成品牌蓝，标志跟着换成那一组的选中色，
+/// 在铺开的底色上照样看得清。
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Row(
+        key: const ValueKey('tv-home-brand'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SvgPicture.asset(
+            'assets/images/logo.svg',
+            width: TvStyle.brandLogo,
+            height: TvStyle.brandLogo,
+            colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
+            // 装饰：读屏读后面的应用名
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: 12),
+          Text(
+            S.of(context).appTitle,
+            maxLines: 1,
+            style: TextStyle(fontSize: TvStyle.brandName, height: 1.2, fontWeight: FontWeight.w700, color: tone.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 还没有订阅时主屏的左边：大号的灰色标志、「还没有订阅」、一句话说订阅从哪里来
+/// （和手机的空主页同一个版式）。只能看，不拿焦点。
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SvgPicture.asset(
+          'assets/images/logo.svg',
+          key: const ValueKey('tv-home-empty-logo'),
+          width: TvStyle.emptyLogo,
+          height: TvStyle.emptyLogo,
+          colorFilter: ColorFilter.mode(tone.mut, BlendMode.srcIn),
+          excludeFromSemantics: true,
+        ),
+        const SizedBox(height: 28),
+        Text(
+          l10n.noSubscriptionsYet,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: TvStyle.pageTitle, height: 1.25, fontWeight: FontWeight.w700, color: tone.ink),
+        ),
+        const SizedBox(height: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Text(
+            l10n.firstRunHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -416,16 +530,23 @@ class _StatusLine extends StatelessWidget {
             child: const SizedBox.square(dimension: 14),
           ),
           const SizedBox(width: 12),
-          CjkLift(
-            text: word,
-            fontSize: TvStyle.status,
-            child: Text(
-              word,
-              style: TextStyle(
+          // 字号放大、词又长（英文）时整个词缩小到放得下，不截断、不撑破这一栏
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: CjkLift(
+                text: word,
                 fontSize: TvStyle.status,
-                height: 1.25,
-                fontWeight: FontWeight.w700,
-                color: failed ? tone.bad : tone.ink,
+                child: Text(
+                  word,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: TvStyle.status,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                    color: failed ? tone.bad : tone.ink,
+                  ),
+                ),
               ),
             ),
           ),
@@ -436,28 +557,51 @@ class _StatusLine extends StatelessWidget {
 }
 
 /// 状态下面一行小字：按确认键做什么。电视上没有「点击」。正在启停时这一行留空、不跳。
-/// 还没有订阅时写「还没有订阅」：这时电源键按不动。
+///
+/// 连接失败时写上一次为什么没连上、该怎么办（和手机电源键旁边那一句同样的原因），
+/// 报警红，一直留到下一次开始连接为止：失败时弹出的提示条几秒后就消失了，
+/// 回到主屏的人还要看得到原因。
 class _Hint extends StatelessWidget {
-  const _Hint({required this.phase, required this.hasProfile});
+  const _Hint({required this.phase});
 
   final ConnectionPhase phase;
-  final bool hasProfile;
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
-    final text = !hasProfile
-        ? l10n.noSubscriptionsYet
-        : switch (phase) {
-            ConnectionPhase.idle || ConnectionPhase.failed => l10n.tvPressToConnect,
-            ConnectionPhase.connected => l10n.tvPressToDisconnect,
-            ConnectionPhase.connecting || ConnectionPhase.disconnecting => '',
-          };
-    return SizedBox(
-      height: TvStyle.body * 1.5,
+    final tone = AppTone.of(context);
+    final failure = context.select<VpnBloc, VpnErrorKind?>((bloc) => bloc.state.failure);
+    final failed = phase == ConnectionPhase.failed;
+    final String text;
+    if (failed) {
+      final reason = switch (failure) {
+        VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
+        VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+        _ => null,
+      };
+      final retry = failure == VpnErrorKind.permissionDenied ? l10n.tvPressToRetryAllowVpn : l10n.tvPressToRetry;
+      text = reason == null ? retry : l10n.connectFailThen(reason, retry);
+    } else {
+      text = switch (phase) {
+        ConnectionPhase.idle || ConnectionPhase.failed => l10n.tvPressToConnect,
+        ConnectionPhase.connected => l10n.tvPressToDisconnect,
+        ConnectionPhase.connecting || ConnectionPhase.disconnecting => '',
+      };
+    }
+    return ConstrainedBox(
+      // 至少一行高：正在启停时这一行是空的，下面的东西不跳
+      constraints: const BoxConstraints(minHeight: TvStyle.body * 1.5, maxWidth: 400),
       child: Text(
         text,
-        style: TextStyle(fontSize: TvStyle.body, color: AppTone.of(context).mut),
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: TvStyle.body,
+          height: 1.5,
+          fontWeight: failed ? FontWeight.w600 : FontWeight.w400,
+          color: failed ? tone.bad : tone.mut,
+        ),
       ),
     );
   }
@@ -467,15 +611,14 @@ class _Hint extends StatelessWidget {
 ///
 /// stopped → `startVpn()`、started → `stopVpn()`。正在启停（starting/stopping）时
 /// 按确认键不做任何事，但焦点留在电源键上——变成不能聚焦的话，焦点会掉出页面，
-/// 连接好之后遥控器要先按方向键才找得回来。还没有订阅时（[usable] 为 false）变淡、不能聚焦。
+/// 连接好之后遥控器要先按方向键才找得回来。还没有订阅时主屏不放电源键（见 [_Empty]）。
 ///
-/// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心带光晕，正在启停时外圈转。
+/// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心，正在启停时外圈转。
 /// 聚焦时外面一圈焦点框并放大一点（见 [TvStyle]）。
 class _PowerButton extends StatefulWidget {
-  const _PowerButton({required this.state, required this.usable});
+  const _PowerButton({required this.state});
 
   final ProxyState state;
-  final bool usable;
 
   static const double size = 152;
 
@@ -530,7 +673,6 @@ class _PowerButtonState extends State<_PowerButton> {
     const size = _PowerButton.size;
     final button = FocusableActionDetector(
       focusNode: _node,
-      enabled: widget.usable,
       // 焦点变化需手动重建子树，驱动放大/外框视觉刷新（同 TvCard）
       onFocusChange: (_) => setState(() {}),
       // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
@@ -547,7 +689,7 @@ class _PowerButtonState extends State<_PowerButton> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         // 点击时顺带聚焦，与遥控器路径共享同一套聚焦视觉
-        onTap: widget.usable && !busy
+        onTap: !busy
             ? () {
                 _node.requestFocus();
                 _activate();
@@ -599,8 +741,7 @@ class _PowerButtonState extends State<_PowerButton> {
         ),
       ),
     );
-    // 还没有订阅：电源键按不动，画淡一些
-    return widget.usable ? button : Opacity(opacity: 0.45, child: button);
+    return button;
   }
 }
 
