@@ -15,6 +15,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
+import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
@@ -51,7 +52,7 @@ class HomePageTv extends StatefulWidget {
   State<HomePageTv> createState() => _HomePageTvState();
 }
 
-class _HomePageTvState extends State<HomePageTv> {
+class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateMixin {
   /// 右边第一行的焦点：电源键按右键直接到这里
   final FocusNode _firstEntry = FocusNode(debugLabel: 'tv-home-first-entry');
 
@@ -64,11 +65,50 @@ class _HomePageTvState extends State<HomePageTv> {
   /// 刚加了第一个订阅：主屏重新露出来时把焦点交给电源键
   bool _focusPowerWhenShown = false;
 
+  /// 冷启动的开场（见 [TvIntro]）：启动画面上猫的大小。null 表示不放，或者已经放完
+  double? _introFrom = TvIntro.take();
+  AnimationController? _intro;
+  CurvedAnimation? _introCurve;
+
+  /// 开场里的猫要落到的地方：品牌位置的标志（在 [_stackKey] 那一层里的位置）
+  Rect? _introTarget;
+  final GlobalKey _brandLogoKey = GlobalKey();
+  final GlobalKey _stackKey = GlobalKey();
+
   @override
   void dispose() {
+    _introCurve?.dispose();
+    _intro?.dispose();
     _firstEntry.dispose();
     _power.dispose();
     super.dispose();
+  }
+
+  /// 开场：等第一帧排好、量到品牌位置以后开始；放完拿掉那一层。焦点一开始就在电源键上，
+  /// 开场期间按键照常。
+  void _startIntro() {
+    final controller = _intro = AnimationController(vsync: this, duration: TvIntro.duration);
+    _introCurve = CurvedAnimation(parent: controller, curve: Motion.slide);
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) setState(() => _introFrom = null);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _introFrom == null) return;
+      final logo = _brandLogoKey.currentContext?.findRenderObject();
+      final stack = _stackKey.currentContext?.findRenderObject();
+      if (logo is RenderBox && stack is RenderBox && logo.hasSize && stack.hasSize) {
+        setState(() => _introTarget = logo.localToGlobal(Offset.zero, ancestor: stack) & logo.size);
+      }
+      controller.forward();
+    });
+  }
+
+  /// 启动画面上猫的大小换算到设计画布上：系统按 dp 画启动画面，画布整体放大过（见 `TvScale`）
+  double _introSize(BuildContext context, double dp) {
+    final view = View.of(context);
+    final outer = view.physicalSize.width / view.devicePixelRatio;
+    final inner = MediaQuery.sizeOf(context).width;
+    return outer > 0 && inner > 0 ? dp * inner / outer : dp;
   }
 
   /// 加了第一个订阅（通常是在压在主屏上面的 Web 导入页里加的）以后，回到主屏时焦点落在
@@ -114,6 +154,10 @@ class _HomePageTvState extends State<HomePageTv> {
     _maybeFocusPower(hasProfile);
     final phase = connectionPhaseOf(proxyState, hasError: hasError);
     final l10n = S.of(context);
+    // 系统关了动画：不放开场
+    if (_introFrom != null && MediaQuery.disableAnimationsOf(context)) _introFrom = null;
+    if (_introFrom != null && _intro == null) _startIntro();
+    final introFrom = _introFrom;
     // 还没有订阅时没有电源键（按不动的键不放出来）：和手机的空主页一样，一个大号的灰色标志，
     // 「还没有订阅」，一句话说订阅从哪里来；要做的事（添加订阅）在右边，焦点在那里。
     // 订阅删光了、内核还没停下时仍放电源键，能按它断开（和手机同一条判断）
@@ -176,7 +220,7 @@ class _HomePageTvState extends State<HomePageTv> {
         ]),
       ],
     );
-    return _HomeWash(
+    final home = _HomeWash(
       phase: phase,
       child: Scaffold(
         backgroundColor: const Color(0x00000000),
@@ -186,7 +230,7 @@ class _HomePageTvState extends State<HomePageTv> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Brand(),
+                _Brand(logoKey: _brandLogoKey, hideLogo: introFrom != null),
                 Expanded(
                   child: Row(
                     children: [
@@ -197,7 +241,16 @@ class _HomePageTvState extends State<HomePageTv> {
                       const SizedBox(width: TvStyle.pageX),
                       Expanded(
                         flex: 6,
-                        child: Center(child: SingleChildScrollView(child: entries)),
+                        child: Center(
+                          child: SingleChildScrollView(
+                            // 留出拿到焦点的行放大的那一点：滚动区域贴着行的边，不留就被切掉
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: TvStyle.focusGrowRoomX,
+                              vertical: TvStyle.focusGrowRoomY,
+                            ),
+                            child: entries,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -207,6 +260,24 @@ class _HomePageTvState extends State<HomePageTv> {
           ),
         ),
       ),
+    );
+    // 开场那一层盖在上面；放完只拿掉这一层，下面的主屏不重建
+    return Stack(
+      key: _stackKey,
+      fit: StackFit.passthrough,
+      children: [
+        home,
+        if (introFrom != null && _introCurve != null)
+          Positioned.fill(
+            child: TvIntroLayer(
+              key: const ValueKey('tv-home-intro'),
+              progress: _introCurve!,
+              from: _introSize(context, introFrom),
+              target: _introTarget,
+              endColor: AppTone.of(context).sel,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -272,7 +343,9 @@ class _HomeWashState extends State<_HomeWash> {
   }
 }
 
-/// 主屏右边的一行入口：图标、标题、标题下面一行读数，末尾一个向右的箭头（按下去去别的页面）。
+/// 主屏右边的一行入口：图标、标题、标题下面一行读数，按确认键去别的页面。
+///
+/// 末尾不放手机列表那种向右的箭头：电视上它像在说「按右键」，按右键却不动；能按由焦点的样子说明。
 class _Entry extends StatelessWidget {
   const _Entry({
     super.key,
@@ -348,8 +421,6 @@ class _Entry extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          const SizedBox(width: 8),
-          Icon(CsIcons.chevronRight, size: 26, color: tone.mut),
         ],
       ),
     );
@@ -467,7 +538,12 @@ class _SubEntry extends StatelessWidget {
 /// 颜色每次重建时从当时的色调取：连上以后整套配色换成品牌蓝，标志跟着换成那一组的选中色，
 /// 在铺开的底色上照样看得清。
 class _Brand extends StatelessWidget {
-  const _Brand();
+  const _Brand({required this.logoKey, required this.hideLogo});
+
+  final Key logoKey;
+
+  /// 冷启动的开场期间不画标志：开场里的那只猫正落到这里
+  final bool hideLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -478,13 +554,17 @@ class _Brand extends StatelessWidget {
         key: const ValueKey('tv-home-brand'),
         mainAxisSize: MainAxisSize.min,
         children: [
-          SvgPicture.asset(
-            'assets/images/logo.svg',
-            width: TvStyle.brandLogo,
-            height: TvStyle.brandLogo,
-            colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
-            // 装饰：读屏读后面的应用名
-            excludeFromSemantics: true,
+          Opacity(
+            opacity: hideLogo ? 0 : 1,
+            child: SvgPicture.asset(
+              'assets/images/logo.svg',
+              key: logoKey,
+              width: TvStyle.brandLogo,
+              height: TvStyle.brandLogo,
+              colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
+              // 装饰：读屏读后面的应用名
+              excludeFromSemantics: true,
+            ),
           ),
           const SizedBox(width: 12),
           Text(

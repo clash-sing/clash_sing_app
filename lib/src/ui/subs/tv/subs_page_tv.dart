@@ -215,8 +215,8 @@ class _SubsPageTvState extends State<SubsPageTv> {
       // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
       body: ListView(
-        // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边
-        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
+        // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边；上面留出拿到焦点放大的那一点，最上面的卡片不被切掉
+        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.pageX, TvStyle.pageBottom),
         children: [
           if (state.profileIds.isNotEmpty)
             Padding(

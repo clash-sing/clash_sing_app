@@ -117,15 +117,116 @@ void main() {
     expect(ring.blRadiusX, closeTo(8 - half, 0.01));
   });
 
-  testWidgets('拿到焦点时不放大：拼块之间的缝不被挤掉，靠边的块不被推出屏幕', (tester) async {
+  /// 块画出来的范围：底色那一层（在放大的那一层里面）换算到屏幕上的矩形
+  Rect paintedRect(WidgetTester tester, Finder card) =>
+      tester.getRect(find.descendant(of: card, matching: find.byType(CustomPaint)).first);
+
+  /// 放大了多少倍（按画出来的宽和布局的宽比）
+  double scaleOf(WidgetTester tester, Finder card) =>
+      paintedRect(tester, card).width / tester.getSize(card).width;
+
+  testWidgets('拿到焦点时放大：宽的块 1.03，按中心放大；失去焦点缩回', (tester) async {
     await pumpCard(
       tester,
       SizedBox(width: 300, child: TvCard(onActivate: () {}, child: const Text('卡片内容'))),
     );
-    final before = tester.getRect(find.text('卡片内容'));
-    await tester.tap(find.byType(TvCard));
+    final card = find.byType(TvCard);
+    final layout = tester.getRect(card);
+    expect(paintedRect(tester, card), layout);
+    await tester.tap(card);
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.text('卡片内容')), before);
+    final grown = paintedRect(tester, card);
+    expect(grown.width / layout.width, closeTo(1.03, 0.001));
+    expect(grown.center.dx, closeTo(layout.center.dx, 0.01));
+    expect(grown.center.dy, closeTo(layout.center.dy, 0.01));
+    // 布局不变：放大只在画的时候，旁边的块不被挤开
+    expect(tester.getRect(card), layout);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    expect(paintedRect(tester, card), layout);
+  });
+
+  testWidgets('胶囊放大 1.1；每边多出来的不超过块之间的缝（4），宽的胶囊放大得少一点', (tester) async {
+    for (final (width, expected) in [(80.0, 1.1), (160.0, 1 + 2 * Tiles.gap / 160)]) {
+      await pumpCard(
+        tester,
+        SizedBox(width: width, child: TvCard(capsule: true, onActivate: () {}, child: const Text('胶囊'))),
+      );
+      final card = find.byType(TvCard);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(scaleOf(tester, card), closeTo(expected, 0.001), reason: '宽 $width');
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('并排的块（节点网格）：左右多出来的不超过缝；单独的宽块左右最多多出 8，上下最多 4', (tester) async {
+    // 并排：每边最多多出 4
+    await pumpCard(
+      tester,
+      SizedBox(width: 300, child: TvCard(growRoomX: Tiles.gap, onActivate: () {}, child: const Text('格子'))),
+    );
+    var card = find.byType(TvCard);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(scaleOf(tester, card), closeTo(1 + 2 * Tiles.gap / 300, 0.001));
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    // 很宽的块（订阅卡片一类）：左右最多多出 8
+    await pumpCard(
+      tester,
+      SizedBox(width: 800, child: TvCard(onActivate: () {}, child: const Text('很宽'))),
+    );
+    card = find.byType(TvCard);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(scaleOf(tester, card), closeTo(1 + 2 * 8 / 800, 0.001));
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    // 很高的块：上下最多多出 4（拼块上下之间的缝）
+    await pumpCard(
+      tester,
+      SizedBox(width: 100, height: 400, child: TvCard(onActivate: () {}, child: const Text('很高'))),
+    );
+    card = find.byType(TvCard);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(scaleOf(tester, card), closeTo(1 + 2 * Tiles.gap / 400, 0.001));
+  });
+
+  testWidgets('放大是一下过渡（不循环）；系统关了动画时直接到位', (tester) async {
+    await pumpCard(
+      tester,
+      SizedBox(width: 300, child: TvCard(onActivate: () {}, child: const Text('卡片内容'))),
+    );
+    final card = find.byType(TvCard);
+    await tester.tap(card);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    final mid = scaleOf(tester, card);
+    expect(mid, greaterThan(1.0));
+    expect(mid, lessThan(1.03));
+    await tester.pumpAndSettle();
+    expect(scaleOf(tester, card), closeTo(1.03, 0.001));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(width: 300, child: TvCard(onActivate: () {}, child: const Text('另一块'))),
+            ),
+          ),
+        ),
+      ),
+    );
+    final other = find.byType(TvCard);
+    await tester.tap(other);
+    await tester.pump();
+    expect(scaleOf(tester, other), closeTo(1.03, 0.001));
   });
 
   testWidgets('按不了的 TvChip：字和图标变淡、拿不到焦点；变淡改颜色，不套一层透明度', (tester) async {

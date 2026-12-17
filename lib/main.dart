@@ -33,6 +33,7 @@ import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_root.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
@@ -93,6 +94,8 @@ void main() async {
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
+  // 电视冷启动：主屏第一次出现时接住系统启动画面放一次开场（详见 src/ui/home/tv/tv_intro.dart）
+  if (TvDetectService.instance.isTv) await TvIntro.armFromDevice();
   // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
   await StableDensity.instance.init();
   // 注册 Windows 彩色 emoji 字体

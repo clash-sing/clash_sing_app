@@ -171,6 +171,7 @@ class _LogPageTvState extends State<LogPageTv> {
                 // 拿到焦点时整块里面一圈描边（和别处的块一样），平时不带底色
                 child: TvSurface(
                   focused: _listFocused,
+                  grow: false,
                   color: const Color(0x00000000),
                   radius: const BorderRadius.all(Radius.circular(Tiles.outer)),
                   child: ListView.builder(

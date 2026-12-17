@@ -14,6 +14,7 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
@@ -198,6 +199,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsNothing);
   });
+
+  testWidgets('日志列表拿到焦点时只画描边，不放大（放大以后整片字会晃、会糊）', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(_twoLogsState()));
+    final list = find.byKey(const ValueKey('tv-log-list'));
+    Focus.of(tester.element(find.descendant(of: list, matching: find.byType(TvSurface)))).requestFocus();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(paintedRectOf(tester, list), tester.getRect(find.descendant(of: list, matching: find.byType(TvSurface))));
+  });
+
 }
 
 /// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；

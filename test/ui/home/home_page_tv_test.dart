@@ -6,7 +6,9 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -24,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// HomePage 的 TV 分支测试：主屏是电源键加右边几行入口（节点、订阅、设置）。
@@ -61,6 +64,8 @@ void main() {
     Future<bool> Function(BuildContext)? localNetworkChecker,
     FlutterSingBox? singBox,
     Size size = const Size(1280, 720),
+    int warmFrames = 5,
+    bool disableAnimations = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -132,6 +137,12 @@ void main() {
             BlocProvider<GroupCubit>.value(value: groupCubit),
           ],
           child: MaterialApp.router(
+            builder: disableAnimations
+                ? (context, child) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                      child: child!,
+                    )
+                : null,
             routerConfig: router,
             localizationsDelegates: S.localizationsDelegates,
             supportedLocales: S.supportedLocales,
@@ -139,7 +150,7 @@ void main() {
         ),
     );
     // 推几帧让首焦落下（连接动效还在进行时 pumpAndSettle 会等它走完）
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < warmFrames; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     return router;
@@ -313,8 +324,14 @@ void main() {
       final logo = tester.widget<SvgPicture>(find.descendant(of: brand, matching: find.byType(SvgPicture)));
       // 颜色取当时的色调：选中深蓝（也是主页标志的颜色）
       expect(logo.colorFilter, ColorFilter.mode(tone.sel, BlendMode.srcIn));
+      // 标志 36、名字 24：名字比子页的标题（26）小一档，不比行标题（18）还小太多
+      expect(tester.getSize(find.descendant(of: brand, matching: find.byType(SvgPicture))), const Size(36, 36));
+      expect(tester.widget<Text>(find.descendant(of: brand, matching: find.text('Clash Sing'))).style!.fontSize, 24);
       // 在左上角：比右边的各行和电源键都高，靠左
       final rect = tester.getRect(brand);
+      // 安全区：离屏幕左边 48、上边 27（Android TV 设计指南的 5%）
+      expect(rect.left, 48);
+      expect(rect.top, 27);
       final first = profileId > 0 ? 'tv-home-node' : 'tv-home-add-sub';
       expect(rect.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(ValueKey(first))).top));
       expect(rect.left, lessThan(200));
@@ -538,6 +555,133 @@ void main() {
 
     expect(calls, ['notification', 'localNetwork', 'startVpn']);
   });
+
+  testWidgets('右边各行末尾不放「›」：电视上它像「按右键」，按右键却不动；拿到焦点的样子已经说明能按', (tester) async {
+    for (final profileId in [1, 0]) {
+      await pumpHome(tester, proxyState: const ProxyStarted(), profileId: profileId, withSubscriptionData: true);
+      expect(find.byIcon(CsIcons.chevronRight), findsNothing, reason: 'profileId $profileId');
+    }
+  });
+
+  testWidgets('右边的行拿到焦点放大：整块都看得见，不被这一列的边切掉', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted(), withSubscriptionData: true);
+    for (final key in ['tv-home-node', 'tv-home-sub', 'tv-home-settings']) {
+      nodeOf(tester, ValueKey(key)).requestFocus();
+      await tester.pumpAndSettle();
+      final row = find.byKey(ValueKey(key));
+      expect(paintedRectOf(tester, row).width, greaterThan(tester.getSize(row).width), reason: key);
+      expectNotClipped(tester, row);
+    }
+  });
+
+  testWidgets('主屏上按返回键：页面不拦，交给系统退出 App（连接不断）', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    // 遥控器的返回键先作为按键交给界面：主屏不处理它
+    // （测试的按键模拟里 Android 的扫描码表没有这个键，借网页的键表发；只看逻辑键）
+    final down = await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.browserBack, platform: 'web');
+    final up = await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.browserBack, platform: 'web');
+    expect(down, isFalse);
+    expect(up, isFalse);
+    // 没人处理的返回键由系统变成「返回」：主屏是最底下一层，交给系统退出 App
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls, contains('SystemNavigator.pop'));
+    expect(vpn.state.proxyState, isA<ProxyStarted>());
+  });
+
+  group('冷启动的开场', () {
+    tearDown(TvIntro.debugReset);
+
+    Finder intro() => find.byKey(const ValueKey('tv-home-intro'));
+    Finder introLogo() => find.byKey(const ValueKey('tv-home-intro-logo'));
+    Finder brandLogo() =>
+        find.descendant(of: find.byKey(const ValueKey('tv-home-brand')), matching: find.byType(SvgPicture));
+
+    /// 开场那一层的底色
+    Color backdrop(WidgetTester tester) =>
+        tester.widget<ColoredBox>(find.descendant(of: intro(), matching: find.byType(ColoredBox)).first).color;
+
+    /// 品牌位置的标志画不画出来（开场期间藏着，由开场的那只猫落到这里）
+    bool brandShown(WidgetTester tester) {
+      final hidden = find.ancestor(of: brandLogo(), matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0));
+      return hidden.evaluate().isEmpty;
+    }
+
+    testWidgets('接住系统启动画面：深蓝底、正中一只白猫；约 500 毫秒移到左上角，主屏同时露出来；不循环', (tester) async {
+      TvIntro.arm(sdkInt: 33);
+      await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
+
+      // 第一帧：和系统启动画面一样
+      expect(intro(), findsOneWidget);
+      expect(backdrop(tester), TvIntro.splashBackground);
+      final start = tester.getRect(introLogo());
+      expect(start.center.dx, closeTo(640, 0.5));
+      expect(start.center.dy, closeTo(360, 0.5));
+      expect(start.width, closeTo(TvIntro.splashLogoFor(33), 0.5));
+      expect(tester.widget<SvgPicture>(introLogo()).colorFilter, const ColorFilter.mode(TvIntro.splashLogo, BlendMode.srcIn));
+      expect(brandShown(tester), isFalse);
+      // 焦点一开始就在电源键上：开场期间按确认键照常连接
+      expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+
+      // 一半：底色变淡、猫在半路上
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final alpha = backdrop(tester).a;
+      expect(alpha, greaterThan(0));
+      expect(alpha, lessThan(1));
+      final mid = tester.getRect(introLogo());
+      expect(mid.center.dx, lessThan(start.center.dx));
+      expect(mid.width, lessThan(start.width));
+
+      // 到位：开场那一层拿掉，品牌位置的标志露出来；之后没有动画在跑
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(intro(), findsNothing);
+      expect(brandShown(tester), isTrue);
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('一个进程只放一次：主屏再建一次不放；没有冷启动（没有调用 arm）也不放', (tester) async {
+      await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
+      expect(intro(), findsNothing);
+
+      TvIntro.arm(sdkInt: 33);
+      await pumpHome(tester, proxyState: const ProxyStopped());
+      await tester.pumpAndSettle();
+      expect(intro(), findsNothing);
+      // 换一棵树重建主屏
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
+      expect(intro(), findsNothing);
+      expect(brandShown(tester), isTrue);
+    });
+
+    testWidgets('系统关了动画：不放开场，主屏直接出来', (tester) async {
+      TvIntro.arm(sdkInt: 33);
+      await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0, disableAnimations: true);
+      expect(intro(), findsNothing);
+      expect(brandShown(tester), isTrue);
+      // 也不留着等下一次
+      expect(TvIntro.take(), isNull);
+    });
+
+    test('启动画面上猫的大小：Android 12 起系统按 288dp 画整张启动图标，之前的启动页是 96dp', () {
+      // 启动图标单色层是 108 见方，标志图那一块正方形占其中 58.24
+      expect(TvIntro.splashLogoFor(31), closeTo(288 * 58.24 / 108, 0.1));
+      expect(TvIntro.splashLogoFor(33), closeTo(288 * 58.24 / 108, 0.1));
+      expect(TvIntro.splashLogoFor(30), closeTo(96 * 58.24 / 108, 0.1));
+      // 读不到系统版本时按新系统算（电视盒子新机多是 Android 12 以上）
+      expect(TvIntro.splashLogoFor(null), TvIntro.splashLogoFor(31));
+    });
+  });
+
 }
 
 /// 不触碰平台通道的空插件替身：4 条流返回空流。

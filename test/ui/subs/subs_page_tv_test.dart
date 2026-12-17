@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
@@ -602,6 +603,17 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(onCard(1), isTrue);
   });
+
+  testWidgets('页边是安全区：卡片离屏幕左边 48；拿到焦点的卡片放大后不被列表的边切掉', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 1);
+    final card = find.byKey(const ValueKey('tv-sub-card-1'));
+    expect(tester.getRect(card).left, 48);
+    expect(onCard(1), isTrue);
+    expect(paintedRectOf(tester, card).width, greaterThan(tester.getSize(card).width));
+    expectNotClipped(tester, card);
+  });
+
 }
 
 /// 手工构造 profileIds，绕过真实 build 中的仓库依赖

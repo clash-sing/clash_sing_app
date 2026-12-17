@@ -50,6 +50,9 @@ class ProxiesPageTv extends StatefulWidget {
   State<ProxiesPageTv> createState() => _ProxiesPageTvState();
 }
 
+/// 节点网格最上面一行前面留的空：拿到焦点的格子放大时不被网格的上边切掉
+const double _gridTop = TvStyle.focusGrowRoomY;
+
 class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 当前选中组索引（纯 UI 态，不调内核 setGroupExpand）；null 表示还没定，
   /// 第一次有分组数据时取正在用的节点所在的组
@@ -219,7 +222,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final controller = _gridControllers[layout.groupTag];
     if (controller != null && controller.hasClients) {
       final position = controller.position;
-      final top = (index ~/ layout.columns) * (layout.cellHeight + Tiles.gap);
+      final top = _gridTop + (index ~/ layout.columns) * (layout.cellHeight + Tiles.gap);
       final bottom = top + layout.cellHeight;
       final margin = layout.cellHeight / 2;
       var target = position.pixels;
@@ -304,8 +307,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           SizedBox(
             width: 248,
             child: ListView(
-              // 左边和页头标题对齐
-              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.gap, TvStyle.pageBottom),
+              // 左边和页头标题对齐；上面留出拿到焦点放大的那一点，最上面的组不被切掉
+              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.gap - TvStyle.focusGrowRoomY, TvStyle.pageBottom),
               children: [
                 TvTileColumn(tiles: [
                   for (var index = 0; index < state.groups.length; index++)
@@ -382,7 +385,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     );
     // 一格的高度跟着系统字号走：节点名两行（主行加副行）放大以后也不被裁掉
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    const padding = EdgeInsets.fromLTRB(0, 0, TvStyle.pageX, TvStyle.pageBottom);
+    // 左边和上面留出格子拿到焦点放大的那一点（不超过格子之间的缝），贴边的格子不被网格的边切掉
+    const padding = EdgeInsets.fromLTRB(Tiles.gap, _gridTop, TvStyle.pageX, TvStyle.pageBottom);
     // 一格最宽多少跟着系统字号走：字放大了一格也放宽（少放一列），节点名不被挤得只剩半截
     final maxCrossAxisExtent = 300.0 * textScale.clamp(1.0, 2.0);
     final mainAxisExtent = 28 + 40 * textScale;
@@ -419,7 +423,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
           key: ValueKey('tv-proxy-grid-${group.tag}-$_gridGeneration'),
           // 选中的节点在下面时，先滚到它的上一行，让它带着上下文出现在屏幕里
-          controller: _gridController(group.tag, math.max(0, row - 1) * (mainAxisExtent + Tiles.gap)),
+          controller: _gridController(group.tag, row < 2 ? 0 : _gridTop + (row - 1) * (mainAxisExtent + Tiles.gap)),
           padding: padding,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
@@ -545,6 +549,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
     final card = TvCard(
       key: ValueKey('tv-proxy-card-${item.tag}'),
+      // 格子左右挨着格子：放大时每边多出来的不超过缝
+      growRoomX: Tiles.gap,
       focusNode: _cardNode(item.tag),
       selected: selected,
       radius: radius,

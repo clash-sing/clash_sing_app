@@ -27,9 +27,13 @@ class TvCard extends StatefulWidget {
     this.primary = false,
     this.autofocus = false,
     this.focusNode,
+    this.growRoomX,
   });
 
   final Widget child;
+
+  /// 拿到焦点放大时左右每边最多多出多少（见 [TvSurface.growRoomX]）。
+  final double? growRoomX;
 
   /// 出现时直接拿到焦点（同按钮的 autofocus）。
   final bool autofocus;
@@ -112,6 +116,7 @@ class _TvCardState extends State<TvCard> {
           color: widget.color,
           padding: widget.padding,
           minHeight: widget.minHeight,
+          growRoomX: widget.growRoomX,
           child: DefaultTextStyle.merge(
             style: const TextStyle(fontSize: TvStyle.body),
             child: widget.leading == null

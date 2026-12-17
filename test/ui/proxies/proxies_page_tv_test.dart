@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
@@ -498,6 +499,37 @@ void main() {
     expect(radiusOf('tv-proxy-card-节点B'), const BorderRadius.only(topLeft: small, topRight: big, bottomLeft: small, bottomRight: big));
     expect(rect('tv-proxy-card-节点B').left - rect('tv-proxy-card-节点A').right, Tiles.gap);
   });
+
+  testWidgets('页边是安全区：左边的组离屏幕左边 48（Android TV 设计指南的 5%）', (tester) async {
+    await pumpProxies(tester);
+    expect(tester.getRect(find.byKey(const ValueKey('tv-group-item-0'))).left, 48);
+  });
+
+  testWidgets('拿到焦点的格子放大：不压到旁边的格子，也不被网格的边切掉', (tester) async {
+    await pumpProxies(tester);
+    for (final key in ['tv-proxy-card-节点A', 'tv-proxy-card-节点B']) {
+      nodeOf(tester, key).requestFocus();
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      final card = find.byKey(ValueKey(key));
+      final painted = paintedRectOf(tester, card);
+      expect(painted.width, greaterThan(tester.getSize(card).width), reason: '$key 放大了');
+      expectNotClipped(tester, card);
+      for (final other in find.byWidgetPredicate((w) => w is TvCard && w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('tv-proxy-card-')).evaluate()) {
+        if (other.widget.key == ValueKey(key)) continue;
+        final r = tester.getRect(find.byWidget(other.widget));
+        final overlap = painted.intersect(r);
+        expect(overlap.width <= 0.01 || overlap.height <= 0.01, isTrue, reason: '$key 放大后压到了 ${other.widget.key}');
+      }
+    }
+  });
+
+  testWidgets('左边的组拿到焦点放大：不被组列表的边切掉', (tester) async {
+    await pumpProxies(tester);
+    nodeOf(tester, 'tv-group-item-0').requestFocus();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expectNotClipped(tester, find.byKey(const ValueKey('tv-group-item-0')));
+  });
+
 }
 
 /// 固定状态的 VpnBloc 替身
