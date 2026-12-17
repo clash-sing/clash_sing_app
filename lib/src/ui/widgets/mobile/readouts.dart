@@ -477,6 +477,7 @@ String subscriptionSpoken(
   bool current = false,
   SyncStatus? sync,
   SyncFailure? failure,
+  List<String> failureNodes = const [],
   required SubscriptionSummary? summary,
   String? tail,
 }) {
@@ -486,7 +487,7 @@ String subscriptionSpoken(
     name,
     if (current) l10n.activeTag,
     if (sync == SyncStatus.loading) l10n.a11ySyncing,
-    if (sync == SyncStatus.error) syncFailedText(l10n, failure),
+    if (sync == SyncStatus.error) syncFailedText(l10n, failure, nodes: failureNodes),
     if (s == null)
       l10n.noUsageInfo
     else ...[

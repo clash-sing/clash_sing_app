@@ -1,0 +1,96 @@
+import 'dart:convert';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 订阅里有内核不认的节点时，整份导不进的两种情况：走真实的解析器。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // 内核不认的 shadowsocks 加密方式
+  const badCipher = 'chacha20-poly1305';
+  String clash(List<String> proxies) => [
+    'proxies:',
+    for (final p in proxies) '  - $p',
+    'proxy-groups:',
+    '  - {name: 节点选择, type: select, proxies: [${proxies.map((p) => RegExp(r'name: ([^,]+)').firstMatch(p)!.group(1)).join(', ')}]}',
+    'rules:',
+    '  - MATCH,节点选择',
+  ].join('\n');
+  String ss(String name, String cipher) =>
+      '{name: $name, type: ss, server: example.com, port: 8388, cipher: $cipher, password: pw}';
+  Map<String, dynamic> node(String tag, String method) =>
+      {'type': 'shadowsocks', 'tag': tag, 'server': 'example.com', 'server_port': 8388, 'method': method, 'password': 'pw'};
+
+  Future<Object> failureOf(String body) async {
+    try {
+      await SingBoxConfigProvider.provide(body);
+    } catch (e) {
+      return e;
+    }
+    fail('这段内容不该导入成功：$body');
+  }
+
+  final zh = lookupS(const Locale('zh'));
+
+  /// 原生订阅：插件自带的完整模板换上给定的出站（插件只在配置模型读得进时跳过节点）。
+  Future<String> native(List<Map<String, dynamic>> outbounds, {String? routeFinal, bool keepRules = true}) async {
+    final template = jsonDecode(
+      await rootBundle.loadString('packages/flutter_sing_box/assets/configs/singbox_config_template.json'),
+    ) as Map<String, dynamic>;
+    template['outbounds'] = outbounds;
+    final route = template['route'] as Map<String, dynamic>;
+    if (routeFinal != null) route['final'] = routeFinal;
+    if (!keepRules) {
+      route.remove('final');
+      route['rules'] = [];
+    }
+    return jsonEncode(template);
+  }
+
+  test('Clash 订阅的节点全部不能用：写「没有能用的节点」，不写「内容不是订阅」', () async {
+    final e = await failureOf(clash([ss('node-a', badCipher), ss('node-b', badCipher)]));
+    expect(classifySyncFailure(e), SyncFailure.noUsableNodes, reason: '$e');
+    expect(rejectedNodesOf(e), isEmpty);
+  });
+
+  test('原生订阅的节点全部不能用：同样写「没有能用的节点」', () async {
+    final e = await failureOf(await native([
+      {'type': 'direct', 'tag': 'direct'},
+      node('node-a', badCipher),
+    ], keepRules: false));
+    expect(classifySyncFailure(e), SyncFailure.noUsableNodes, reason: '$e');
+  });
+
+  test('原生订阅的坏节点被 route.final 直接用到：写出节点名', () async {
+    final e = await failureOf(await native([
+      {'type': 'selector', 'tag': 'proxy', 'outbounds': ['node-good', 'node-bad']},
+      node('node-good', 'aes-256-gcm'),
+      node('node-bad', badCipher),
+      {'type': 'direct', 'tag': 'direct'},
+    ], routeFinal: 'node-bad'));
+    expect(classifySyncFailure(e), SyncFailure.nodesRejected, reason: '$e');
+    expect(rejectedNodesOf(e), ['node-bad']);
+    expect(saveFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '保存失败：节点 node-bad 不能用，订阅的配置离不开它');
+    expect(syncFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '更新失败：节点 node-bad 不能用，订阅的配置离不开它');
+  });
+
+  test('节点名多于两个时只写前两个和总数', () {
+    final e = Exception('Invalid nodes cannot be skipped: route.final references a: x (skipped: a (shadowsocks): x; b (vmess): y; c (vless): z)');
+    expect(rejectedNodesOf(e), ['a', 'b', 'c']);
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用，订阅的配置离不开其中的节点');
+  });
+
+  test('认不出节点名时写不带名字的一句', () {
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected), '订阅里有不能用的节点，订阅的配置离不开它们');
+  });
+
+  test('这两类的下一步是「重试」：链接没错，要等订阅改好', () {
+    expect(syncFailureActionFor(SyncFailure.noUsableNodes), SyncFailureAction.retry);
+    expect(syncFailureActionFor(SyncFailure.nodesRejected), SyncFailureAction.retry);
+    expect(syncFailureLabel(zh, SyncFailure.noUsableNodes), '订阅里没有能用的节点');
+  });
+}

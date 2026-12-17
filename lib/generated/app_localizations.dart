@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -77,7 +77,8 @@ abstract class S {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -85,7 +86,9 @@ abstract class S {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1612,6 +1615,66 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'文件读不了'**
   String get syncFailureFileUnreadable;
+
+  /// No description provided for @syncFailureNoUsableNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅里没有能用的节点'**
+  String get syncFailureNoUsableNodes;
+
+  /// No description provided for @syncFailureNodeRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {name} 不能用，订阅的配置离不开它'**
+  String syncFailureNodeRejected(String name);
+
+  /// No description provided for @syncFailureNodesRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {names} 不能用，订阅的配置离不开其中的节点'**
+  String syncFailureNodesRejected(String names);
+
+  /// No description provided for @syncFailureNodesRejectedUnnamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅里有不能用的节点，订阅的配置离不开它们'**
+  String get syncFailureNodesRejectedUnnamed;
+
+  /// No description provided for @syncFailureNodesRejectedMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {names} 等 {count} 个不能用，订阅的配置离不开其中的节点'**
+  String syncFailureNodesRejectedMore(String names, int count);
+
+  /// No description provided for @nodeNameSeparator.
+  ///
+  /// In zh, this message translates to:
+  /// **'、'**
+  String get nodeNameSeparator;
+
+  /// No description provided for @skippedNodesRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过 {count} 个不能用的节点'**
+  String skippedNodesRow(int count);
+
+  /// No description provided for @skippedNodesView.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看'**
+  String get skippedNodesView;
+
+  /// No description provided for @skippedNodesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过的节点'**
+  String get skippedNodesTitle;
+
+  /// No description provided for @skippedNodesNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。'**
+  String get skippedNodesNote;
 
   /// No description provided for @a11ySyncAllDone.
   ///

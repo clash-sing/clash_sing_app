@@ -806,6 +806,44 @@ class SZh extends S {
   String get syncFailureFileUnreadable => '文件读不了';
 
   @override
+  String get syncFailureNoUsableNodes => '订阅里没有能用的节点';
+
+  @override
+  String syncFailureNodeRejected(String name) {
+    return '节点 $name 不能用，订阅的配置离不开它';
+  }
+
+  @override
+  String syncFailureNodesRejected(String names) {
+    return '节点 $names 不能用，订阅的配置离不开其中的节点';
+  }
+
+  @override
+  String get syncFailureNodesRejectedUnnamed => '订阅里有不能用的节点，订阅的配置离不开它们';
+
+  @override
+  String syncFailureNodesRejectedMore(String names, int count) {
+    return '节点 $names 等 $count 个不能用，订阅的配置离不开其中的节点';
+  }
+
+  @override
+  String get nodeNameSeparator => '、';
+
+  @override
+  String skippedNodesRow(int count) {
+    return '跳过 $count 个不能用的节点';
+  }
+
+  @override
+  String get skippedNodesView => '查看';
+
+  @override
+  String get skippedNodesTitle => '跳过的节点';
+
+  @override
+  String get skippedNodesNote => '这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。';
+
+  @override
   String get a11ySyncAllDone => '全部订阅已更新';
 
   @override
@@ -2101,6 +2139,44 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailureFileUnreadable => '檔案讀不了';
+
+  @override
+  String get syncFailureNoUsableNodes => '訂閱裡沒有能用的節點';
+
+  @override
+  String syncFailureNodeRejected(String name) {
+    return '節點 $name 不能用，訂閱的配置離不開它';
+  }
+
+  @override
+  String syncFailureNodesRejected(String names) {
+    return '節點 $names 不能用，訂閱的配置離不開其中的節點';
+  }
+
+  @override
+  String get syncFailureNodesRejectedUnnamed => '訂閱裡有不能用的節點，訂閱的配置離不開它們';
+
+  @override
+  String syncFailureNodesRejectedMore(String names, int count) {
+    return '節點 $names 等 $count 個不能用，訂閱的配置離不開其中的節點';
+  }
+
+  @override
+  String get nodeNameSeparator => '、';
+
+  @override
+  String skippedNodesRow(int count) {
+    return '跳過 $count 個不能用的節點';
+  }
+
+  @override
+  String get skippedNodesView => '查看';
+
+  @override
+  String get skippedNodesTitle => '跳過的節點';
+
+  @override
+  String get skippedNodesNote => '這些節點內核用不了，匯入時去掉了，其餘節點照常可用。原因是匯入檢查給出的原文。';
 
   @override
   String get a11ySyncAllDone => '全部訂閱已更新';

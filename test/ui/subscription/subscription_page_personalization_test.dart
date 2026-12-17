@@ -761,6 +761,46 @@ void main() {
       expect(find.descendant(of: line, matching: find.text('保存失败：Bad state: disk full')), findsOneWidget);
     });
 
+    testWidgets('节点不能用、配置离不开它：写出是哪个节点，不是截断的英文原文', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://example.com/sub');
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) async => throw Exception(
+          'Invalid nodes cannot be skipped: route.final references node-b: invalid uuid '
+          '(skipped: node-b (vless): invalid uuid)',
+        ),
+      );
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，订阅的配置离不开它')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('订阅里一个能用的节点都没有：写「订阅里没有能用的节点」，不是「内容不是订阅」', (tester) async {
+      await bootstrapDb(tester);
+      mockClipboard(tester, 'https://example.com/sub');
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) async => throw Exception('Error: Bad state: No element'),
+      );
+      final line = find.byKey(const ValueKey('save-failure'));
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: line, matching: find.text('保存失败：订阅里没有能用的节点')), findsOneWidget);
+    });
+
     testWidgets('英文界面、320 宽：证书那一句折成几行，不溢出', (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
