@@ -59,25 +59,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   // 矮屏时顶部那一块跟着列表滚走、只钉住搜索框（见 [_PageHead]）。换排法不换滚动，列表停在原处。
   // 滚动不另给 controller：和原来的列表一样用页面的 PrimaryScrollController（iOS 点状态栏回到顶部）
   final _headSliverKey = GlobalKey();
-  final _noteKey = GlobalKey();
   final _tailLink = _TailLink();
-
-  // 上一次检查时的样子：用来认出「刚拿到焦点」「刚换成矮屏的排法」「正文刚变矮」
-  bool _hadFocus = false;
-  bool _wasPinnedAll = true;
-  double? _lastViewport;
-
-  // 按在页面上的手指数；该对齐时有手指按着或列表正在滚，这次对齐先推迟（[_pending]）
-  int _pointers = 0;
-  bool _pending = false;
-
-  // [_reveal] 自己在滚：这时的滚动通知不算用户的滚动
-  bool _revealing = false;
-
-  // 这次拿到焦点以后用户用手指拖过列表（含拖过顶端、底端）：之后正文再变矮、推迟的对齐都不再对齐。
-  // 键盘弹出是一段动画，正文分好几帧变矮，只清掉 [_pending] 挡不住后面几帧。
-  // 只算手指拖动：输入框为露出光标的滚动（键盘弹出时框架自己会滚）不算
-  bool _userScrolled = false;
 
   // 翻页键的处理（见 [_PageScrollAction]）；只建一次，重建时不让 Actions 通知下面的部件
   late final _pageScroll = _PageScrollAction(_pinnedCover);
@@ -166,61 +148,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    _searchFocus.addListener(_scheduleReveal);
-  }
-
-  @override
   void dispose() {
-    _searchFocus.removeListener(_scheduleReveal);
     _searchFocus.dispose();
     _search.dispose();
     super.dispose();
-  }
-
-  void _scheduleReveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
-  /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、正文刚变矮（键盘弹出、
-  /// 输入法变高，含因此换成矮屏的排法）这几个时候往下滚一次；正文变高、内容变化都不滚。
-  /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
-  /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
-  ///
-  /// 手指按着页面或列表正在滚时不跳（会打断手指），这次对齐推迟到最后一个手指抬起、滚动停下以后；
-  /// 这次拿到焦点以后用户用手指拖过列表，正文再变矮也不再对齐。
-  void _reveal() {
-    final headContext = _headSliverKey.currentContext;
-    final head = headContext?.findRenderObject();
-    if (!mounted || headContext == null || head is! _RenderPageHead || head.geometry == null) return;
-    final position = headContext.findAncestorStateOfType<ScrollableState>()?.position;
-    if (position == null || !position.hasContentDimensions || !position.hasViewportDimension) return;
-    final viewport = position.viewportDimension;
-    final focused = _searchFocus.hasFocus;
-    final pinnedAll = head.pinnedAll;
-    final shrunk = _lastViewport != null && viewport < _lastViewport!;
-    if (focused && !_hadFocus) _userScrolled = false;
-    final active = focused && !pinnedAll && head.tailExtent > 0;
-    // 换成矮屏的排法只在正文同时变矮时对齐；说明那一行变高之类的内容变化引起的换排法不滚
-    final trigger = active && (!_hadFocus || (_wasPinnedAll && shrunk) || (!_userScrolled && (_pending || shrunk)));
-    _hadFocus = focused;
-    _wasPinnedAll = pinnedAll;
-    _lastViewport = viewport;
-    _pending = trigger && (_pointers > 0 || position.isScrollingNotifier.value);
-    if (!trigger || _pending) return;
-    final note = _noteKey.currentContext?.size?.height ?? 0;
-    final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
-    final target = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
-    if (position.pixels >= target) return;
-    _revealing = true;
-    try {
-      position.jumpTo(math.min(target, position.maxScrollExtent));
-    } finally {
-      _revealing = false;
-    }
-    _userScrolled = false;
   }
 
   /// 钉住、盖在列表上面的高度（钉住的排法是顶部那一块加搜索框，矮屏的排法只有搜索框）；
@@ -231,11 +162,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     final state = headContext?.findAncestorStateOfType<ScrollableState>();
     if (head is! _RenderPageHead || state == null) return null;
     return (state: state, covered: head.pinnedAll ? head.headExtent + head.tailExtent : head.tailExtent);
-  }
-
-  /// 推迟的那一次对齐：最后一个手指抬起、滚动停下以后再判断。
-  void _resumePending() {
-    if (_pending && _pointers == 0) _scheduleReveal();
   }
 
   @override
@@ -338,7 +264,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
           ),
           // 这一种方式是什么意思、选了几个：读数，直接写在页面上
           Padding(
-            key: _noteKey,
             padding: const EdgeInsets.fromLTRB(20, 8, 14, 6),
             child: NoteWithControls(
               note: Text(
@@ -415,43 +340,9 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
 
     // 两行应用：一行最矮 56，字号放大时跟着放大（缩小时不变）
     final row = _AppItem.extentFor(MediaQuery.textScalerOf(context));
-    return NotificationListener<ScrollMetricsNotification>(
-      // 正文的高度变了（键盘、转屏、分屏）或内容变了：看要不要让搜索框露出来
-      // 这个通知由排版时排进的微任务发出，这时一帧已经画完、不在构建和排版中：直接对齐，
-      // 紧接着的下一帧就画在对齐的位置
-      onNotification: (n) {
-        if (n.depth == 0) _reveal();
-        return false;
-      },
-      child: NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.depth != 0) return false;
-        if (n is ScrollUpdateNotification && !_revealing) {
-          // 推迟期间用户自己滚过（手指、滚轮、键盘、读屏）：按用户滚到的位置，不再对齐
-          _pending = false;
-          if (n.dragDetails != null) _userScrolled = true;
-        } else if (n is OverscrollNotification && n.dragDetails != null) {
-          // 拖到顶端、底端以后接着拖：只发 OverscrollNotification，不发 ScrollUpdateNotification
-          _pending = false;
-          _userScrolled = true;
-        } else if (n is ScrollEndNotification) {
-          _resumePending();
-        }
-        return false;
-      },
-      child: Listener(
-      onPointerDown: (_) => _pointers++,
-      onPointerUp: (_) {
-        _pointers--;
-        _resumePending();
-      },
-      onPointerCancel: (_) {
-        _pointers--;
-        _resumePending();
-      },
+    return Actions(
       // 翻页键（PageDown / PageUp）：视口里含钉住的部分，框架按整个视口的 0.8 翻页会跳过被盖住的那一截，
       // 改成按露出列表的那一截算；按行滚动等其余情况仍交给框架
-      child: Actions(
       actions: {ScrollIntent: _pageScroll},
       child: CustomScrollView(
         // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
@@ -466,7 +357,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
           // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
           if (listed)
             PinnedHeaderSliver(
-              child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone))),
+              child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone, row))),
             ),
           if (message != null)
             SliverFillRemaining(hasScrollBody: false, child: message)
@@ -481,13 +372,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
             ),
         ],
       ),
-      ),
-      ),
-      ),
     );
   }
 
-  Widget _searchField(S l10n, AppTone tone) {
+  Widget _searchField(S l10n, AppTone tone, double row) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
       // 聚焦是整块一圈的深蓝框，圆角跟这一块走（主题里默认的焦点框是 8 的圆角，对不上）
@@ -496,9 +384,9 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         child: TextField(
         controller: _search,
         focusNode: _searchFocus,
-        // 搜索框钉在上面：露出光标时不往上多留边距。多留的那一截伸出钉住的部分，滚动会当它没钉住，
-        // 把列表拉回搜索框原来的位置
-        scrollPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        // 拿到焦点、键盘弹出时由输入框自己滚动露出光标：下面多留一行应用的高度，矮屏时搜索框下面露出第一行。
+        // 上面不多留：多留的那一截伸出钉住的部分，滚动会当它没钉住，把列表拉回搜索框原来的位置
+        scrollPadding: EdgeInsets.fromLTRB(20, 0, 20, 20 + row),
         onChanged: (v) => setState(() => _query = v),
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         decoration: InputDecoration(

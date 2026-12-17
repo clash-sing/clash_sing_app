@@ -211,8 +211,7 @@ void main() {
       expect(editable.focusNode.hasFocus, isTrue, reason: '换排法以后搜索框丢了焦点，键盘会收起');
       expect(editable.controller.text, '应用');
       expect(tester.testTextInput.isVisible, isTrue, reason: '换排法以后输入法断开了');
-      // 标题滚出去了；高度够时「已选、全选、清空」那一行留在搜索框上面（全选配合搜索用）
-      expect(tester.getTopLeft(title).dy, lessThan(0));
+      // 只滚到搜索框和下面一行应用露出来为止：「已选、全选、清空」那一行仍在搜索框上面（全选配合搜索用）
       expect(tester.getRect(find.text('全选')).top, greaterThanOrEqualTo(0), reason: '全选被滚出去了');
       expect(tester.getRect(find.text('全选')).bottom, lessThanOrEqualTo(tester.getRect(search).top));
       final saveTop = tester.getTopLeft(save).dy;
@@ -249,10 +248,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
-      expect(pixels(tester), before, reason: '正文变高时又对齐了一次搜索框');
+      expect(pixels(tester), before, reason: '正文变高时页面被拉回搜索框');
     });
 
-    // 搜到的变少时内容变短，滚动位置被夹到新的最大值；结果恢复后要重新对齐，不能停在被夹住的地方
+    // 700×360 点搜索、键盘弹出，搜索框和第一项露出来
     Future<void> searchWithKeyboard(WidgetTester tester) async {
       await openAt(tester, const Size(700, 360));
       await tester.tap(search);
@@ -262,19 +261,17 @@ void main() {
       expectAppShown(tester, '应用00');
     }
 
-    // 搜不到时内容变短，滚动位置被框架夹到新的末尾；结果恢复以后停在那里，不自动滚回对齐的位置
-    testWidgets('700×360 搜不到再清空：不自动滚，搜索框和第一项仍看得见', (tester) async {
+    // 搜不到时内容变短，滚动位置被框架夹到新的末尾；结果恢复以后搜索框和第一项仍看得见
+    testWidgets('700×360 搜不到再清空：搜索框和第一项仍看得见', (tester) async {
       await searchWithKeyboard(tester);
-      final aligned = pixels(tester);
+      final shown = pixels(tester);
       await tester.enterText(search, 'zzz');
       await tester.pumpAndSettle();
       expect(find.text('没有找到应用'), findsOneWidget);
-      expect(pixels(tester), lessThan(aligned), reason: '搜不到时滚动位置应该被夹到内容末尾');
+      expect(pixels(tester), lessThan(shown), reason: '搜不到时滚动位置应该被夹到内容末尾');
       await tester.enterText(search, '');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // 打字时框架为露出光标会稍微滚一点；这里只断言没有被拉回对齐的位置
-      expect(pixels(tester), lessThan(aligned), reason: '结果变多时页面被拉回对齐的位置');
       final saveTop = tester.getTopLeft(save).dy;
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(saveTop));
@@ -309,9 +306,9 @@ void main() {
       expect(tester.getTopLeft(title).dy, lessThan(before), reason: '放不下两整行应用时顶部那一块仍然钉住');
     });
 
-    // 正文的高度变了以后，滚动在那一帧画完后才发出 ScrollMetricsNotification；对齐要在紧接着的下一帧画出来，
+    // 键盘弹出的那一帧画完以后输入框滚动露出光标；紧接着的下一帧就要画在露出的位置，
     // 不能再等一帧（中间那一帧能看到一次跳动）
-    testWidgets('700×360 键盘弹出：下一帧就画在对齐的位置，不多等一帧', (tester) async {
+    testWidgets('700×360 键盘弹出：下一帧就画在露出搜索框的位置，不多等一帧', (tester) async {
       await openAt(tester, const Size(700, 360));
       await tester.tap(search);
       await tester.pumpAndSettle();
@@ -321,68 +318,12 @@ void main() {
       final field = tester.getRect(search);
       final first = tester.getRect(find.text('应用00'));
       await tester.pumpAndSettle();
-      expect(field, tester.getRect(search), reason: '对齐晚了一帧以上');
-      expect(first, tester.getRect(find.text('应用00')), reason: '对齐晚了一帧以上');
+      expect(field, tester.getRect(search), reason: '露出搜索框晚了一帧以上');
+      expect(first, tester.getRect(find.text('应用00')), reason: '露出搜索框晚了一帧以上');
       expectAppShown(tester, '应用00');
     });
 
-    // 键盘开着、搜索框已经对齐；先往回滚一点（看上面的），再在列表上按下手指
-    Future<double> alignedThenScrolledBack(WidgetTester tester) async {
-      await openAt(tester, const Size(360, 640));
-      await tester.tap(search);
-      await tester.pump();
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      await tester.pumpAndSettle();
-      final aligned = pixels(tester);
-      tester.state<ScrollableState>(list).position.jumpTo(aligned - 30);
-      await tester.pumpAndSettle();
-      return aligned;
-    }
-
-    testWidgets('360×640 键盘开着、手指按在列表上不动时正文又变矮（候选条出现）：不跳，抬起手指以后再对齐', (tester) async {
-      final aligned = await alignedThenScrolledBack(tester);
-      final before = pixels(tester);
-      final gesture = await tester.startGesture(tester.getCenter(visibleApps.first));
-      await tester.pump();
-      // 手指按着不动，正文又矮了 40（输入法的候选条）
-      tester.view.viewInsets = const FakeViewPadding(bottom: 340);
-      await tester.pump();
-      await tester.pump();
-      expect(pixels(tester), before, reason: '手指按着时页面跳了');
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
-      // 手指抬起、没有滚过：补上这次对齐（正文变矮了，对齐的位置不比原来靠前）
-      expect(pixels(tester), greaterThanOrEqualTo(aligned), reason: '抬起手指以后没有补上推迟的那一次对齐');
-    });
-
-    testWidgets('360×640 键盘开着、手指正拖着列表时正文又变矮：拖动不被打断，松手以后不把页面拉回去', (tester) async {
-      await alignedThenScrolledBack(tester);
-      // 按住一项往下拖（往回看），拖动已经开始；搜索框仍整个看得见
-      final gesture = await tester.startGesture(tester.getCenter(visibleApps.first));
-      for (var i = 0; i < 4; i++) {
-        await gesture.moveBy(const Offset(0, 10));
-        await tester.pump();
-      }
-      tester.view.viewInsets = const FakeViewPadding(bottom: 340);
-      await tester.pump();
-      await tester.pump();
-      expect(tester.getRect(search).bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '搜索框应该仍看得见');
-      final during = pixels(tester);
-      await gesture.moveBy(const Offset(0, 20));
-      await tester.pump();
-      expect(pixels(tester), during - 20, reason: '正文变矮时的对齐打断了拖动，列表不再跟着手指');
-      // 停一会儿再松手（没有甩出去的速度），滚动停在手指放开的地方
-      await tester.pump(const Duration(milliseconds: 500));
-      final released = pixels(tester);
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(pixels(tester), released, reason: '用户自己滚过以后，推迟的对齐又把页面拉了回去');
-    });
-
-    testWidgets('300×600 键盘弹出、对齐以后清空已选（说明变成两行、应用数不变）：不重新对齐', (tester) async {
+    testWidgets('300×600 键盘弹出以后清空已选（说明变成两行、应用数不变）：不滚动', (tester) async {
       await openAt(tester, const Size(300, 600));
       final grid = find.byKey(const ValueKey('split-mode'));
       double note() => tester.getRect(search).top - tester.getRect(grid).bottom;
@@ -394,7 +335,7 @@ void main() {
       expect(tall, greaterThan(short));
       final tail = tester.getRect(search).height + 4;
       final viewport0 = tester.getRect(find.byType(CustomScrollView)).height;
-      // 键盘的高度：说明短时正文放得下「说明 + 搜索框 + 一行应用（56，间隔 4）」，对齐时露出说明；说明变长以后放不下
+      // 键盘的高度：说明短时正文放得下「说明 + 搜索框 + 一行应用（56，间隔 4）」，露出搜索框时说明还在上面；说明变长以后放不下
       final inset = viewport0 - (tail + tall + 56);
       await tester.tap(search);
       await tester.pump();
@@ -404,34 +345,68 @@ void main() {
       expect(viewport - tail - short, greaterThanOrEqualTo(60), reason: '测不到要测的情形');
       expect(viewport - tail - tall, lessThan(60), reason: '测不到要测的情形');
       expect(tester.getRect(find.text('全选')).bottom, lessThanOrEqualTo(tester.getRect(search).top));
-      expect(tester.getRect(find.text('全选')).top, greaterThanOrEqualTo(0), reason: '对齐时应该露出说明那一行');
+      expect(tester.getRect(find.text('全选')).top, greaterThanOrEqualTo(0), reason: '说明那一行应该还看得见');
       final before = pixels(tester);
 
       await tester.tap(find.text('清空'));
       await tester.pumpAndSettle();
       expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
       expect(note(), tall, reason: '说明没有变高，测不到要测的情形');
-      expect(pixels(tester), before, reason: '说明区变高、应用数不变时又对齐了一次');
+      expect(pixels(tester), before, reason: '说明区变高、应用数不变时页面滚动了');
     });
 
-    // 键盘弹出是一段动画：正文分好几帧变矮，每一帧都可能要对齐。用户在中途自己滚过（含拖过顶端）以后，后面几帧不再对齐
-    testWidgets('360×640 键盘弹出的动画中途按住列表拖回顶端（拖过头），再松手：不被拉回对齐的位置', (tester) async {
-      await openAt(tester, const Size(360, 640));
-      await tester.tap(search);
-      await tester.pumpAndSettle();
-      // 前几帧：正文变矮、换成矮屏的排法并对齐
-      for (final inset in [100.0, 200.0, 240.0]) {
-        tester.view.viewInsets = FakeViewPadding(bottom: inset);
-        await tester.pump();
+    // 第一行应用整行露出来：在搜索框下面、正文和保存按钮上面
+    void expectFirstRowShown(WidgetTester tester) {
+      final row = tester.getRect(find.byKey(const ValueKey('com.example.app0')));
+      final body = tester.getRect(find.byType(CustomScrollView));
+      expect(tester.getRect(search).top, greaterThanOrEqualTo(body.top), reason: '搜索框被推出正文上沿');
+      expect(row.top, greaterThanOrEqualTo(tester.getRect(search).bottom), reason: '第一行被搜索框盖住');
+      expect(row.bottom, lessThanOrEqualTo(body.bottom), reason: '第一行没有整行露出来');
+      expect(row.bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '第一行被保存按钮挡住');
+    }
+
+    Future<void> moveKeyboard(WidgetTester tester, double from, double to) async {
+      for (var i = 1; i <= 12; i++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: from + (to - from) * i / 12);
+        await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(pixels(tester), greaterThan(0), reason: '测不到要测的情形：动画中途还没换成矮屏的排法');
-      // 按住列表往下拖，拖到顶端以后接着拖；键盘还在一帧一帧升起
-      final gesture = await tester.startGesture(tester.getCenter(visibleApps.first));
-      var inset = 240.0;
+      await tester.pumpAndSettle();
+    }
+
+    // 键盘弹出是一段动画，正文分好几帧变矮；焦点一直在搜索框里时键盘也可能收起再弹出（例如按返回键收起键盘再点搜索框）
+    for (final (size, inset) in [(const Size(915, 412), 200.0), (const Size(360, 640), 300.0)]) {
+      testWidgets('${size.width.toInt()}×${size.height.toInt()} 键盘分多帧弹出、收起再弹出：搜索框和第一行应用都露出来', (tester) async {
+        await openAt(tester, size);
+        await tester.tap(search);
+        await tester.pump();
+        await moveKeyboard(tester, 0, inset);
+        expect(tester.takeException(), isNull);
+        expectFirstRowShown(tester);
+
+        // 先用手指拖回顶端看方式三格，收起键盘，再弹出（焦点一直在搜索框里）
+        final body = tester.getRect(find.byType(CustomScrollView));
+        await tester.dragFrom(Offset(body.center.dx, body.bottom - 8), const Offset(0, 400));
+        await tester.pumpAndSettle();
+        expect(pixels(tester), 0, reason: '测不到要测的情形：没有拖到顶端');
+        await moveKeyboard(tester, inset, 0);
+        expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+        await moveKeyboard(tester, 0, inset);
+        expect(tester.takeException(), isNull);
+        expectFirstRowShown(tester);
+      });
+    }
+
+    testWidgets('915×412 键盘弹出以后拖回顶端看方式三格（拖过头），再松手：停在顶端', (tester) async {
+      await openAt(tester, const Size(915, 412));
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pumpAndSettle();
+      expect(pixels(tester), greaterThan(0));
+      final body = tester.getRect(find.byType(CustomScrollView));
+      final gesture = await tester.startGesture(Offset(body.center.dx, body.bottom - 8));
       for (var i = 0; i < 12; i++) {
         await gesture.moveBy(const Offset(0, 30));
-        if (inset < 300) inset += 10;
-        tester.view.viewInsets = FakeViewPadding(bottom: inset);
         await tester.pump();
       }
       expect(pixels(tester), 0, reason: '测不到要测的情形：没有拖到顶端');
@@ -439,32 +414,12 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(pixels(tester), 0, reason: '用户在键盘动画中途拖回顶端，松手后又被拉回对齐的位置');
-    });
-
-    // 键盘弹出时输入框自己也会为露出光标滚一下列表；那不算用户滚过，后面正文变矮时仍要对齐
-    testWidgets('700×360 键盘一下子弹出和分多帧弹出：停在同一个对齐的位置', (tester) async {
-      await searchWithKeyboard(tester);
-      final once = pixels(tester);
-      tester.view.viewInsets = FakeViewPadding.zero;
-      await tester.pumpAndSettle();
-      FocusManager.instance.primaryFocus?.unfocus();
-      tester.state<ScrollableState>(list).position.jumpTo(0);
-      await tester.pumpAndSettle();
-      await tester.tap(search);
-      await tester.pump();
-      for (var i = 1; i <= 12; i++) {
-        tester.view.viewInsets = FakeViewPadding(bottom: 200 * i / 12);
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(pixels(tester), once, reason: '两种弹出方式停的位置不同');
-      expectAppShown(tester, '应用00');
+      expect(pixels(tester), 0, reason: '拖回顶端松手以后又被拉了回去');
+      expect(find.byKey(const ValueKey('split-mode')).hitTestable(), findsOneWidget);
     });
 
     // 说明那一行变高（白名单里选中的从 1 个变成 0 个，窄屏上长说明折成两行）会让页面换成矮屏的排法；
-    // 正文没有变矮，这次换排法不对齐
+    // 正文没有变矮，这次换排法不滚动
     testWidgets('300 宽、键盘开着、正文刚够钉住顶部：取消勾选唯一选中的一项（说明变成两行）：不滚动，标题仍看得见', (tester) async {
       await openAt(tester, const Size(300, 600));
       final grid = find.byKey(const ValueKey('split-mode'));
