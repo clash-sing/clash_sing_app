@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 /// Android 17 的系统版本号（API level）。
 const int _android17 = 37;
 
-/// 这台设备该用哪个隧道协议栈。null 表示不指定，由内核按默认选（mixed：系统 TCP + gvisor UDP）。
+/// 这台设备该用哪个隧道协议栈。null 表示不指定：订阅自带的保留，
+/// 没有自带时由内核按默认选（mixed：系统 TCP + gvisor UDP）。
 ///
 /// Android 17 起有「本地网络保护」：目标版本 37 及以上的应用，没有 `ACCESS_LOCAL_NETWORK`
 /// 权限时，自己的套接字不能和本机网卡所在网段通信（TCP 表现为握手超时，没有任何报错）。
@@ -19,7 +20,7 @@ const int _android17 = 37;
 /// 实测（目标版本 37）：Android 17 真机和 Android 17 模拟器上默认协议栈
 /// TCP 全部超时；改成 gvisor，或者授予 ACCESS_LOCAL_NETWORK，都恢复；Android 16 不受影响。
 ///
-/// 只在 Android 17 及以上换：旧系统没有这项限制，保持内核的默认选择（sing-box 默认用
+/// 只在 Android 17 及以上换：旧系统没有这项限制，保持订阅或内核的选择（sing-box 默认用
 /// 系统 TCP 协议栈；gvisor 在用户态处理 TCP，开销是否更大这次没有量）。
 /// Android 上取不到系统版本时按最保险的来（gvisor 各版本都能用）。
 String? tunStackFor({required bool isAndroid, required int? sdkInt}) {
@@ -28,21 +29,21 @@ String? tunStackFor({required bool isAndroid, required int? sdkInt}) {
   return null;
 }
 
-/// 把协议栈写进配置里的 tun 入站。[stack] 为 null 时不动。
+/// 把协议栈写进配置里的 tun 入站，入站自带的 `stack` 也换掉。[stack] 为 null 时不动，
+/// 入站自带的保留。
 ///
-/// 直接改序列化以后的配置：插件的 `TunInbound` 模型里没有 `stack` 字段（sing-box 本身支持），
-/// 订阅里自带的 `stack` 在解析成模型时就丢了，所以走到这里的入站都没有这个键。入站已经有
-/// `stack` 时不覆盖，是给以后模型补上这个字段时留的。
+/// 原生 sing-box 订阅的 tun 入站可以自带 `stack`。指定了协议栈就不保留它：缺少本地网络权限时，
+/// system / mixed 的 TCP 转发会被拦（见 [tunStackFor]），订阅写的是它们时照样连不通。
 ///
 /// 已知的缺口：原生侧开机自启、覆盖安装后自启、系统的「始终开启的 VPN」不经过这里，读的是
 /// 上一次写出的文件。从没有这段逻辑的版本升上来（或系统从 16 升到 17）后的第一次自启，
-/// 用的还是没有 `stack` 的旧配置，要在应用里断开重连一次才换过来。
+/// 用的还是没换成 gvisor 的旧配置，要在应用里断开重连一次才换过来。
 void applyTunStack(Map<String, dynamic> config, String? stack) {
   if (stack == null) return;
   final inbounds = config['inbounds'];
   if (inbounds is! List) return;
   for (final inbound in inbounds) {
-    if (inbound is Map && inbound['type'] == 'tun' && inbound['stack'] == null) {
+    if (inbound is Map && inbound['type'] == 'tun') {
       inbound['stack'] = stack;
     }
   }

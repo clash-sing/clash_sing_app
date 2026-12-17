@@ -329,8 +329,8 @@ class MergeSingboxConfig {
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
-    // Android 17 及以上隧道改用 gvisor 协议栈：默认协议栈的 TCP 转发会被系统的本地网络保护
-    // 拦住（见 tun_stack.dart）
+    // Android 17 及以上隧道改用 gvisor 协议栈，订阅自带的也换掉：system / mixed 的 TCP 转发
+    // 会被系统的本地网络保护拦住（见 tun_stack.dart）
     final Map<String, dynamic> config = singBox.toJson();
     applyTunStack(config, await resolveTunStack());
     await file.writeAsString(jsonEncode(config));
