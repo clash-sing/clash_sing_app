@@ -69,7 +69,7 @@ void main() {
     expect(rejectedNodesOf(e), isEmpty);
   });
 
-  test('原生订阅的节点全部不能用：同样写「没有能用的节点」', () async {
+  test('原生订阅的节点全部不能用：插件明确报错，写「没有能用的节点」', () async {
     final e = await failureOf(await native([
       {'type': 'direct', 'tag': 'direct'},
       node('node-a', badCipher),
