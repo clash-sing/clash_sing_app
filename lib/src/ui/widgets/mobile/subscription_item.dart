@@ -102,9 +102,11 @@ class SubscriptionItem extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: Text(
                       syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
-                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因。
+                      // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
+                      //（名字最多写两个，见 syncFailureLabel）
+                      maxLines: entry.failure == SyncFailure.nodesRejected ? null : 2,
+                      overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -721,52 +723,49 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
       final tone = AppTone.of(sheetContext);
       return SafeArea(
         child: ConstrainedBox(
-          // 节点很多时面板不盖满整屏，清单在里面滚动
+          // 节点很多时面板不盖满整屏，在里面滚动。标题和说明跟清单一起滚：只滚清单时，
+          // 矮的屏上字号调大，固定的那一截能把清单挤得没有高度
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.skippedNodesTitle,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(l10n.skippedNodesNote, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final node in skipped)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  displayNodeName(node.tag),
-                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${node.type} · ${node.reason}',
-                                  style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.skippedNodesTitle,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(l10n.skippedNodesNote, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                  const SizedBox(height: 12),
+                  for (final node in skipped)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 显示出来是空的名字（只有不画的旗、只有空白）：不留一行空白的标题
+                          if (displayNodeName(node.tag).trim().isNotEmpty) ...[
+                            Text(
+                              displayNodeName(node.tag),
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                            ),
+                            const SizedBox(height: 2),
+                          ],
+                          Text(
+                            '${node.type} · ${node.reason}',
+                            style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

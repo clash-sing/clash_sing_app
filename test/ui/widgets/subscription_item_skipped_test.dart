@@ -97,6 +97,69 @@ void main() {
     expect(find.text('vless · invalid uuid'), findsOneWidget);
   });
 
+  testWidgets('矮的屏、英文、字号放大一倍：面板的标题、说明和清单一起滚动，不溢出，最后一个节点也看得到', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 320);
+    addTearDown(tester.view.reset);
+    final nodes = [
+      for (var i = 0; i < 8; i++)
+        SkippedOutbound(tag: 'node-$i', type: 'shadowsocks', reason: 'unknown method: chacha20-poly1305'),
+    ];
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      locale: const Locale('en'),
+      fetcher: (profile) async => ok(profile.url, nodes),
+    );
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
+    await tester.tap(view);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // 面板开着时字号放大一倍（横屏、分屏、小窗口里同样矮）
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: '面板里的内容溢出了');
+
+    final sheet = find.byType(BottomSheet);
+    final last = find.descendant(of: sheet, matching: find.text('node-7'));
+    await tester.scrollUntilVisible(
+      last,
+      40,
+      scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: chacha20-poly1305')).hitTestable(), findsWidgets);
+    // 面板仍不超过屏高的 0.75
+    expect(tester.getSize(sheet).height, lessThanOrEqualTo(320 * 0.75 + 0.5));
+  });
+
+  testWidgets('显示出来名字是空的节点（只有不画的旗）：面板里不留一行空白的标题，只写类型和原因', (tester) async {
+    // 两个区域指示符拼成一面显示时不画的旗：T + W
+    const hidden = SkippedOutbound(tag: '\u{1F1F9}\u{1F1FC}', type: 'shadowsocks', reason: 'unknown method: x');
+    const blank = SkippedOutbound(tag: '  ', type: 'vless', reason: 'invalid uuid');
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) async => ok(profile.url, [hidden, blank, skippedB]),
+    );
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
+    await tester.tap(view);
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? '').trim().isEmpty)),
+      findsNothing,
+    );
+    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: x')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('vless · invalid uuid')), findsWidgets);
+    // 名字不空的照常有标题
+    expect(find.descendant(of: sheet, matching: find.text('node-b')), findsOneWidget);
+  });
+
   testWidgets('跳过的那一行和失败行一样高：多出来的是「8 的缝 + 胶囊 32」，块底留白仍是 14', (tester) async {
     final (:cubit, :id) = await pumpSubscriptionRow(
       tester,
