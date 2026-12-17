@@ -46,6 +46,7 @@ void main() {
   /// [permissionChecker] / [singBox] 不传即走真实实现；传入假实现用于断言
   /// 「先检查权限、再启动内核」的调用顺序。
   late _StatefulFakeVpnBloc vpn;
+  late ProfileCubit profile;
   // 测试里没有色调表：AppTone.of 取浅色、未连接的那一组
   final tone = AppTone.resolve(Brightness.light, connected: false);
 
@@ -76,6 +77,7 @@ void main() {
     addTearDown(bloc.close);
 
     final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: profileId);
+    profile = profileCubit;
     addTearDown(profileCubit.close);
     final subscriptionItemCubit = withSubscriptionData ? _LoadedItems(profileId) : SubscriptionItemCubit();
     addTearDown(subscriptionItemCubit.close);
@@ -128,7 +130,7 @@ void main() {
           ),
         ),
     );
-    // 正在启停时外圈一直在转，等不到静止：推几帧让首焦落下即可
+    // 推几帧让首焦落下（连接动效还在进行时 pumpAndSettle 会等它走完）
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -178,23 +180,26 @@ void main() {
     }
   });
 
-  testWidgets('正在连接：电源键仍拿着焦点，焦点不丢', (tester) async {
+  testWidgets('正在连接：电源键仍拿着焦点，焦点不丢；没有一直转的圈（弱的电视盒子上每帧都要重画）', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarting());
 
     expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // 连接中的那一圈停住不动：等得到静止
+    await tester.pumpAndSettle();
   });
 
-  testWidgets('未连接时节点行写「连接后才能看到节点」', (tester) async {
+  testWidgets('未连接时节点行写「连接后才能换节点」（节点页没连接时也列出节点，只是不能换）', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-home-node')), findsOneWidget);
-    expect(find.text('Connect to see proxies'), findsOneWidget);
+    expect(find.text('Connect to switch nodes'), findsOneWidget);
   });
 
-  testWidgets('已连接、分组还没到：节点行写「请稍候」，不写「连接后才能看到节点」', (tester) async {
+  testWidgets('已连接、分组还没到：节点行写「请稍候」，不写「连接后才能换节点」', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 
-    expect(find.text('Connect to see proxies'), findsNothing);
+    expect(find.text('Connect to switch nodes'), findsNothing);
     final row = find.byKey(const ValueKey('tv-home-node'));
     expect(find.descendant(of: row, matching: find.text('Please wait...')), findsOneWidget);
   });
@@ -323,6 +328,30 @@ void main() {
     await pressOk(tester);
     // Web 导入是压在主屏上面的页面（按返回键回主屏），看页面而不是看地址
     expect(find.text('page:/tv-web-import'), findsOneWidget);
+  });
+
+  testWidgets('加了第一个订阅、从 Web 导入回到主屏：焦点在电源键上，按确认键就能连接', (tester) async {
+    final router = await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+    await pressOk(tester);
+    expect(find.text('page:/tv-web-import'), findsOneWidget);
+
+    // 导入成功：当前订阅变成新加的这个，然后 Web 导入页自己退回主屏
+    // ignore: invalid_use_of_visible_for_testing_member
+    profile.emit(profile.state.copyWith(profileId: 1));
+    await tester.pump();
+    router.pop();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+  });
+
+  testWidgets('订阅删光了、内核还没停下：仍然放电源键，能按它断开（和手机一样）', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted(), profileId: 0);
+
+    expect(find.byKey(const ValueKey('tv-home-empty-logo')), findsNothing);
+    expect(nodeOf(tester, const ValueKey('tv-power-button')).canRequestFocus, isTrue);
+    expect(find.byKey(const ValueKey('tv-home-add-sub')), findsOneWidget);
   });
 
   testWidgets('连接的那一下：主屏底下铺着和手机同一种底色，从电源键的中心铺开', (tester) async {

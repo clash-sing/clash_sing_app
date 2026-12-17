@@ -53,10 +53,35 @@ class _HomePageTvState extends State<HomePageTv> {
   /// 右边第一行的焦点：电源键按右键直接到这里
   final FocusNode _firstEntry = FocusNode(debugLabel: 'tv-home-first-entry');
 
+  /// 电源键的焦点
+  final FocusNode _power = FocusNode(debugLabel: 'tv-home-power');
+
+  /// 上一次重建时有没有订阅（null：还没建过）
+  bool? _hadProfile;
+
+  /// 刚加了第一个订阅：主屏重新露出来时把焦点交给电源键
+  bool _focusPowerWhenShown = false;
+
   @override
   void dispose() {
     _firstEntry.dispose();
+    _power.dispose();
     super.dispose();
+  }
+
+  /// 加了第一个订阅（通常是在压在主屏上面的 Web 导入页里加的）以后，回到主屏时焦点落在
+  /// 电源键上：下一步就是连接。不这样做的话，回来时焦点会还给离开前的那一行，
+  /// 而那一行已经从「添加订阅」换成了节点行。
+  void _maybeFocusPower(bool hasProfile) {
+    if (_hadProfile == false && hasProfile) _focusPowerWhenShown = true;
+    _hadProfile = hasProfile;
+    // 读这一下也让主屏在被盖住、重新露出来时重建
+    final shown = ModalRoute.isCurrentOf(context) ?? true;
+    if (!_focusPowerWhenShown || !shown) return;
+    _focusPowerWhenShown = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _power.context != null) _power.requestFocus();
+    });
   }
 
   /// 电源键上按右键：到右边第一行。按几何找最近的会落到订阅行（右边一列的中心在它那里），
@@ -81,12 +106,15 @@ class _HomePageTvState extends State<HomePageTv> {
       (cubit) => cubit.state.profileId,
     );
     final hasProfile = profileId > 0;
+    _maybeFocusPower(hasProfile);
     final phase = connectionPhaseOf(proxyState, hasError: hasError);
     final l10n = S.of(context);
     // 还没有订阅时没有电源键（按不动的键不放出来）：和手机的空主页一样，一个大号的灰色标志，
-    // 「还没有订阅」，一句话说订阅从哪里来；要做的事（添加订阅）在右边，焦点在那里
-    final left = hasProfile
+    // 「还没有订阅」，一句话说订阅从哪里来；要做的事（添加订阅）在右边，焦点在那里。
+    // 订阅删光了、内核还没停下时仍放电源键，能按它断开（和手机同一条判断）
+    final left = powerOperable(profileId: profileId, state: proxyState)
         ? TvDefaultFocus(
+            enabled: hasProfile,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -94,7 +122,7 @@ class _HomePageTvState extends State<HomePageTv> {
                   canRequestFocus: false,
                   skipTraversal: true,
                   onKeyEvent: _onPowerKey,
-                  child: _PowerButton(state: proxyState),
+                  child: _PowerButton(state: proxyState, focusNode: _power),
                 ),
                 const SizedBox(height: 28),
                 _StatusLine(phase: phase),
@@ -323,7 +351,7 @@ class _Entry extends StatelessWidget {
 }
 
 /// 节点行：连接后写当前实际用的节点（默认组一路选下去的最后一个）、它所在的组和延迟；
-/// 没连接时只写「连接后才能看到节点」，刚连上、分组还没到时写「请稍候」。按确认键打开节点页。
+/// 没连接时写「连接后才能换节点」，刚连上、分组还没到时写「请稍候」。按确认键打开节点页。
 class _NodeEntry extends StatelessWidget {
   const _NodeEntry({this.focusNode, this.radius});
 
@@ -337,7 +365,7 @@ class _NodeEntry extends StatelessWidget {
     final item = group?.items?.firstWhereOrNull((item) => item.tag == group.selected);
     void open() => context.go(AppRouter.proxies);
     if (group == null || item == null) {
-      // 已经连上、分组还没到（刚连上的那一下）：写「请稍候」，不写「连接后才能看到」
+      // 已经连上、分组还没到（刚连上的那一下）：写「请稍候」，不写「连接后才能换节点」
       final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
       return _Entry(
         key: const ValueKey('tv-home-node'),
@@ -345,7 +373,7 @@ class _NodeEntry extends StatelessWidget {
         radius: radius,
         icon: CsIcons.public,
         title: l10n.outbounds,
-        subtitle: Text(connected ? l10n.pleaseWait : l10n.connectToSeeProxies),
+        subtitle: Text(connected ? l10n.pleaseWait : l10n.tvConnectToSwitchNode),
         onActivate: open,
       );
     }
@@ -613,12 +641,13 @@ class _Hint extends StatelessWidget {
 /// 按确认键不做任何事，但焦点留在电源键上——变成不能聚焦的话，焦点会掉出页面，
 /// 连接好之后遥控器要先按方向键才找得回来。还没有订阅时主屏不放电源键（见 [_Empty]）。
 ///
-/// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心，正在启停时外圈转。
+/// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心。正在启停时不转圈（见下面）。
 /// 聚焦时外面一圈焦点框并放大一点（见 [TvStyle]）。
 class _PowerButton extends StatefulWidget {
-  const _PowerButton({required this.state});
+  const _PowerButton({required this.state, required this.focusNode});
 
   final ProxyState state;
+  final FocusNode focusNode;
 
   static const double size = 152;
 
@@ -630,13 +659,7 @@ class _PowerButton extends StatefulWidget {
 }
 
 class _PowerButtonState extends State<_PowerButton> {
-  final FocusNode _node = FocusNode();
-
-  @override
-  void dispose() {
-    _node.dispose();
-    super.dispose();
-  }
+  FocusNode get _node => widget.focusNode;
 
   /// 正在启动/停止：按确认键不响应（焦点仍留在这里）
   bool get _busy => switch (widget.state) {
@@ -673,7 +696,7 @@ class _PowerButtonState extends State<_PowerButton> {
     const size = _PowerButton.size;
     final button = FocusableActionDetector(
       focusNode: _node,
-      // 焦点变化需手动重建子树，驱动放大/外框视觉刷新（同 TvCard）
+      // 焦点变化需手动重建子树，刷新放大和外面的焦点框
       onFocusChange: (_) => setState(() {}),
       // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
       shortcuts: const {
@@ -705,18 +728,8 @@ class _PowerButtonState extends State<_PowerButton> {
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                if (busy)
-                  Positioned.fill(
-                    left: -TvStyle.focusReach,
-                    top: -TvStyle.focusReach,
-                    right: -TvStyle.focusReach,
-                    bottom: -TvStyle.focusReach,
-                    child: CircularProgressIndicator(
-                      strokeWidth: TvStyle.focusRingWidth,
-                      color: tone.sel,
-                      backgroundColor: const Color(0x00000000),
-                    ),
-                  ),
+                // 正在启停时不在外面转圈：一直转的圈在弱的电视盒子上每帧都要重画，
+                // 而且一转就是好几秒。正在连接由主屏底色停在电源键外面的那一圈和状态词说明
                 // 颜色直接取当时主题里的：连接 / 断开时整套配色由根部渐变。
                 // 不带模糊的光晕：连接的那一下由主屏底色从电源键铺开来表现（见 [_HomeWash]），
                 // 模糊阴影在配色渐变的每一帧都要重画，弱的电视盒子上这是最费的一块
