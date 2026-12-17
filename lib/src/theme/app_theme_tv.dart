@@ -9,6 +9,7 @@ import 'app_tone.dart';
 /// - 焦点：Material 控件自己的焦点只是一层很淡的底色，隔着三米看不出来。TV 上能拿焦点的东西
 ///   都自己画焦点框（`TvSurface`），这里把框架的那一层去掉，不叠两种表示。
 /// - 字号：对话框、列表行按 TV 的字阶放大。
+/// - 对话框：描一道边，压暗的页面上也看得出对话框的边界。
 ///
 /// [connected] 决定用未连接还是已连接的那一组色调（根部按连接状态切换，见 `TvRoot`）。
 ThemeData tvTheme(Brightness brightness, {required bool connected}) => _cache.putIfAbsent(
@@ -27,6 +28,12 @@ ThemeData _build(ThemeData base) {
     hoverColor: const Color(0x00000000),
     splashFactory: NoSplash.splashFactory,
     dialogTheme: base.dialogTheme.copyWith(
+      // 对话框背后的页面被压暗以后，和对话框的底色很近（深色时几乎一样），看不出对话框的边。
+      // 描一道边，不用阴影（模糊阴影在弱的电视盒子上很费）
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        side: BorderSide(color: tone.bar, width: 2),
+      ),
       titleTextStyle: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: tone.ink),
       insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 32),
     ),

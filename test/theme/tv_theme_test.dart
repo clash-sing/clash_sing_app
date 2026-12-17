@@ -37,6 +37,18 @@ void main() {
       }
     });
 
+    test('对话框描一道边：压暗的页面上，对话框和背后的块颜色太近，看不出边界（不用阴影）', () {
+      for (final brightness in Brightness.values) {
+        for (final connected in [false, true]) {
+          final theme = tvTheme(brightness, connected: connected);
+          final shape = theme.dialogTheme.shape as RoundedRectangleBorder;
+          expect(shape.side.width, greaterThan(0));
+          expect(shape.side.color, theme.extension<AppTone>()!.bar);
+          expect(theme.dialogTheme.elevation, 0);
+        }
+      }
+    });
+
     test('themesFor：TV 用 TV 那一套，其它形态用手机那一套', () {
       expect(themesFor(isTv: true), (tvLightTheme, tvDarkTheme));
       expect(themesFor(isTv: false), (lightTheme, darkTheme));

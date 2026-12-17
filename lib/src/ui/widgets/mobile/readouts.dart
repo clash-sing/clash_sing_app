@@ -144,6 +144,7 @@ class LatencyText extends StatelessWidget {
     this.onSel = false,
     this.timeoutSize,
     this.unitSize = 10,
+    this.dimWithColor = false,
   });
 
   final int delay;
@@ -161,13 +162,23 @@ class LatencyText extends StatelessWidget {
   /// 「ms」的字号。
   final double unitSize;
 
+  /// 测速时变淡的做法：false 时整段文字渐隐（一层透明度）；true 时直接把文字颜色调淡，不渐变。
+  /// 一屏有很多个延迟数字、硬件又弱的时候用 true：每一层透明度都要单独合成。
+  final bool dimWithColor;
+
   /// 分档的界线：低于 150 快，低于 400 中，其余慢。
-  /// 旧组件用的 `LatencyColorUtil` 是 250 / 400；TV 的延迟徽章不分档着色。
+  /// 旧组件用的 `LatencyColorUtil` 是 250 / 400。
   static const int fastBelow = 150;
   static const int mediumBelow = 400;
 
   @override
   Widget build(BuildContext context) {
+    if (dimWithColor) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: latencyTesting,
+        builder: (context, testing, _) => _buildText(context, dim: testing),
+      );
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: latencyTesting,
       builder: (context, testing, child) =>
@@ -176,22 +187,24 @@ class LatencyText extends StatelessWidget {
     );
   }
 
-  Widget _buildText(BuildContext context) {
+  Widget _buildText(BuildContext context, {bool dim = false}) {
     final tone = AppTone.of(context);
+    // 和渐隐到的那一档一样淡
+    Color faded(Color c) => dim ? c.withValues(alpha: c.a * 0.28) : c;
     if (!tested) {
-      return Text('--', style: AppType.numerals(fontSize: size, color: onSel ? tone.onSel.withValues(alpha: 0.78) : tone.mut));
+      return Text('--', style: AppType.numerals(fontSize: size, color: faded(onSel ? tone.onSel.withValues(alpha: 0.78) : tone.mut)));
     }
     if (delay <= 0) {
       return Text(
         S.of(context).latencyTimeout,
-        style: TextStyle(fontSize: timeoutSize ?? size * 0.8, fontWeight: FontWeight.w700, color: onSel ? tone.slowOnSel : tone.slow),
+        style: TextStyle(fontSize: timeoutSize ?? size * 0.8, fontWeight: FontWeight.w700, color: faded(onSel ? tone.slowOnSel : tone.slow)),
       );
     }
-    final color = delay < fastBelow
+    final color = faded(delay < fastBelow
         ? (onSel ? tone.fastOnSel : tone.fast)
         : delay < mediumBelow
         ? (onSel ? tone.mediumOnSel : tone.medium)
-        : (onSel ? tone.slowOnSel : tone.slow);
+        : (onSel ? tone.slowOnSel : tone.slow));
     return Text.rich(
       TextSpan(
         children: [

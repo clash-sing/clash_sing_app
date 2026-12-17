@@ -63,34 +63,34 @@ class TvChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 现在按不了：不带底色、变淡（有底色的都能按），也拿不到焦点
+    // 现在按不了：不带底色、字和图标变淡（有底色的都能按），也拿不到焦点。
+    // 变淡直接调颜色，不套一层透明度：透明度要单独合成一层，弱的电视盒子上能省则省
     final enabled = onActivate != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: TvCard(
-        capsule: true,
-        primary: primary && enabled,
-        selected: selected,
-        color: enabled ? null : const Color(0x00000000),
-        minHeight: TvStyle.chipHeight,
-        padding: EdgeInsets.fromLTRB(icon == null ? 22 : 16, 8, 22, 8),
-        onActivate: onActivate,
-        autofocus: autofocus,
+    final tone = AppTone.of(context);
+    final faded = enabled ? null : (selected ? tone.onSel : tone.ink).withValues(alpha: 0.45);
+    return TvCard(
+      capsule: true,
+      primary: primary && enabled,
+      selected: selected,
+      color: enabled ? null : const Color(0x00000000),
+      minHeight: TvStyle.chipHeight,
+      padding: EdgeInsets.fromLTRB(icon == null ? 22 : 16, 8, 22, 8),
+      onActivate: onActivate,
+      autofocus: autofocus,
       focusNode: focusNode,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              IconTheme.merge(data: const IconThemeData(size: 22), child: icon!),
-              const SizedBox(width: 8),
-            ],
-            Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(fontSize: TvStyle.body, fontWeight: FontWeight.w700, height: 1.25),
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            IconTheme.merge(data: IconThemeData(size: 22, color: faded), child: icon!),
+            const SizedBox(width: 8),
           ],
-        ),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(fontSize: TvStyle.body, fontWeight: FontWeight.w700, height: 1.25, color: faded),
+          ),
+        ],
       ),
     );
   }

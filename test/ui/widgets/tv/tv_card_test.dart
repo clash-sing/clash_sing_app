@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +126,17 @@ void main() {
     await tester.tap(find.byType(TvCard));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('卡片内容')), before);
+  });
+
+  testWidgets('按不了的 TvChip：字和图标变淡、拿不到焦点；变淡改颜色，不套一层透明度', (tester) async {
+    await pumpCard(tester, const TvChip(label: '测速', icon: Icon(Icons.speed)));
+
+    expect(find.byType(Opacity), findsNothing);
+    final text = tester.widget<RichText>(find.descendant(of: find.byType(TvChip), matching: find.byType(RichText)).last);
+    expect(text.text.style!.color!.a, lessThan(0.5));
+    final icon = tester.widget<RichText>(find.descendant(of: find.byType(Icon), matching: find.byType(RichText)));
+    expect(icon.text.style!.color!.a, lessThan(0.5));
+    expect(Focus.of(tester.element(find.text('测速'))).canRequestFocus, isFalse);
   });
 
   testWidgets('OK 键（Enter/Select）触发 onActivate', (tester) async {
