@@ -92,6 +92,29 @@ void main() {
     });
   }
 
+  for (final MapEntry(key: width, value: frame) in frames.entries) {
+    testWidgets('$frame（宽 ${width.toInt()}）：「订阅」页上面另开了一页时按返回键：先关上那一页，留在「订阅」页', (tester) async {
+      final rig = ShellRig();
+      addTearDown(rig.dispose);
+      await rig.pump(tester, width: width);
+      await goTab(tester, 2);
+
+      final shell = find.byType(width < 720 ? FloatingBar : DesktopSidebar);
+      Navigator.of(tester.element(shell), rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('pushed-page'))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('pushed-page'), findsOneWidget);
+
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(handled, isTrue);
+      expect(find.text('pushed-page'), findsNothing, reason: '返回键先关上面那一页');
+      expect(currentTab(tester), 2, reason: '关上那一页以后还在「订阅」页，不跳回主页');
+    });
+  }
+
   testWidgets('侧栏（宽 915）：在日志页按返回键：回到主页，不退出', (tester) async {
     final rig = ShellRig();
     addTearDown(rig.dispose);
