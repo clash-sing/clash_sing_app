@@ -142,6 +142,9 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 排着的重抓失败时弹不弹提示条：加入它的调用里有一方不要提示条（[sync] 的 toast 为假），就不弹。
   final Map<int, bool> _rerunToast = {};
 
+  /// 在途的更新有不要提示条的一方加入过（[sync] 的 toast 为假）：这一次失败不弹提示条。
+  final Set<int> _quietRun = {};
+
   /// 结果已经有人登记过、由登记的那一方告诉用户的更新（[_syncing] 或 [_rerun] 里的 future）。
   /// 那一次更新结束时清掉；排着的重抓开始时，登记跟着转到它开始的那一次。
   final Set<Future<bool>> _resultClaimed = {};
@@ -176,7 +179,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 这里不去猜当前是哪个页面。
   ///
   /// 复用在途的更新时（上面两种情况之外的并发调用），弹不弹提示条以先发起的那一次为准：
-  /// 后来的调用拿到的是同一个 future，它自己的 [silent]、[toast] 不起作用。
+  /// 后来的调用拿到的是同一个 future，它自己的 [silent] 不起作用；只有 [toast] 为假会让
+  /// 那一次失败不弹提示条（订阅页加入别处发起的更新时，那一页不弹提示条）。
   Future<bool> sync(
     int profileId, {
     bool silent = false,
@@ -191,7 +195,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
     final existing = _syncing[profileId];
     if (existing != null) {
-      if (!rerunIfInFlight) return existing;
+      if (!rerunIfInFlight) {
+        if (!toast) _quietRun.add(profileId);
+        return existing;
+      }
       late final Future<bool> rerun;
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
       rerun = existing.catchError((Object _) => false).then((_) {
@@ -211,6 +218,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
+      _quietRun.remove(profileId);
       _resultClaimed.remove(future);
     });
     _syncing[profileId] = future;
@@ -344,7 +352,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         tag: 'SubscriptionItemCubit',
         error: e,
       );
-      if (!silent && toast) {
+      if (!silent && toast && !_quietRun.contains(profileId)) {
         // 提示条用下载错误自己的那句话（连接超时、接收超时、HTTP 状态码各不相同），
         // TV、桌面、手机都一样。条目里留的那一行才用类别
         SnackBarUtil.showError(

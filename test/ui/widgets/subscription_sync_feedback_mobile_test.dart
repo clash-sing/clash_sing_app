@@ -279,6 +279,30 @@ void main() {
     expect(find.byType(SnackBar), findsNothing, reason: '订阅页上的更新失败只在条目里留一行，不弹提示条');
   });
 
+  testWidgets('别处发起、失败会弹提示条的更新还没结束时从订阅页选「更新订阅」：失败不弹提示条', (tester) async {
+    final fetch = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+    var calls = 0;
+    final row = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) {
+        calls++;
+        return fetch.future;
+      },
+    );
+    final context = tester.element(find.byType(SubscriptionItem));
+    final l10n = S.of(context);
+
+    // 别的页面保存后直接开始更新（那一方失败时要弹提示条）；订阅页上选「更新订阅」加入它
+    row.cubit.sync(row.id, rerunIfInFlight: true);
+    await waitUntil(tester, () => calls == 1);
+    syncFromSubscriptionsPage(context, row.cubit, row.id, l10n);
+    expect(calls, 1, reason: '加入在途的更新，不多抓');
+
+    await finish(tester, row, fetch, success: false);
+
+    expect(find.byType(SnackBar), findsNothing, reason: '订阅页上的更新失败只在条目里留一行，不弹提示条');
+  });
+
   testWidgets('一次更新结束之后再从面板选「更新订阅」：再抓一次，结束后再告诉一次结果', (tester) async {
     final said = captureAnnouncements(tester);
     var calls = 0;
