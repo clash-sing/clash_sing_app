@@ -77,12 +77,19 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     Future<WebImportResult> Function(Uri link, String? name)? importProfile,
+    int selectFailures = 0,
+    int reloadFailures = 0,
+    int initialProfileId = 0,
   }) {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
-    final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
+    final profileCubit = _FlakySelectCubit(
+      vpnBloc: vpnBloc,
+      failures: selectFailures,
+      initialProfileId: initialProfileId,
+    );
     addTearDown(profileCubit.close);
-    final subsCubit = _FakeSubsCubit();
+    final subsCubit = _FakeSubsCubit(failures: reloadFailures);
     addTearDown(subsCubit.close);
     // 页面内部经 get_it 取 SubsCubit（与生产接线一致）
     sl.registerSingleton<SubsCubit>(subsCubit);
@@ -409,6 +416,160 @@ void main() {
     expect(service.isRunning, isTrue);
   });
 
+  group('订阅已落库、之后的步骤失败', () {
+    /// 导入实现：真的往库里加一行，记下被调用了几次
+    Future<WebImportResult> Function(Uri, String?) landing(ProfileRepository profiles, List<int> calls) =>
+        (link, name) async {
+          calls.add(1);
+          final id = await profiles.addProfile(
+            entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: link.toString()),
+            configJson: _minimalConfigJson,
+          );
+          return (profile: profiles.getProfile(id), skipped: 0);
+        };
+
+    /// 按重试，然后一直驱动到成功页或失败页；修复前重试会回到等待态，
+    /// 这时像用户那样在手机上再提交一次
+    Future<void> retryAndDrive(WidgetTester tester, S l10n) async {
+      await tester.tap(find.text(l10n.retry));
+      await tester.pump();
+      await driveUntil(
+        tester,
+        () => [l10n.webImportSuccess, l10n.webImportFailed, l10n.webImportWaiting]
+            .any((t) => tester.any(find.text(t))),
+        what: '重试之后的状态',
+      );
+      if (tester.any(find.text(l10n.webImportWaiting))) {
+        final posted = await submit(tester, shownUrl(tester));
+        await driveUntil(tester, () => posted.isCompleted, what: '再次提交');
+        await driveUntil(
+          tester,
+          () => tester.any(find.text(l10n.webImportSuccess)) || tester.any(find.text(l10n.webImportFailed)),
+          what: '再次提交之后的结果',
+        );
+      }
+    }
+
+    Future<S> submitUntilFailed(WidgetTester tester) async {
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      expect(find.text(l10n.retry), findsOneWidget);
+      return l10n;
+    }
+
+    testWidgets('设为当前失败：按重试只补做设为当前，进入成功态，库里只有一条订阅', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1);
+      final l10n = await submitUntilFailed(tester);
+      expect(find.text('Exception: merge failed'), findsOneWidget);
+
+      await retryAndDrive(tester, l10n);
+      expect(calls.length, 1, reason: '按重试又导入了一遍');
+      expect(profiles.getProfiles().length, 1);
+      expect(find.text(l10n.webImportSuccess), findsOneWidget);
+      expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      expect(service.isRunning, isFalse);
+      await settle(tester);
+    });
+
+    testWidgets('设为当前连续失败：重试仍停在失败页、仍可重试，导入不再调用', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 2);
+      final l10n = await submitUntilFailed(tester);
+
+      await retryAndDrive(tester, l10n);
+      expect(find.text(l10n.webImportFailed), findsOneWidget);
+      expect(find.text(l10n.retry), findsOneWidget);
+      expect(service.isRunning, isFalse);
+
+      await retryAndDrive(tester, l10n);
+      expect(find.text(l10n.webImportSuccess), findsOneWidget);
+      expect(calls.length, 1, reason: '按重试又导入了一遍');
+      expect(profiles.getProfiles().length, 1);
+      await settle(tester);
+    });
+
+    testWidgets('导入前已有当前订阅：不调用设为当前，落库后直接进入成功态', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      // 设为当前一旦被调用就会失败：成功态说明没有调用它
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1, initialProfileId: 1);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+      expect(calls.length, 1);
+      expect(profiles.getProfiles().length, 1);
+      await settle(tester);
+    });
+
+    testWidgets('刷新订阅列表失败：按重试不再导入，进入成功态', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), reloadFailures: 1);
+      final l10n = await submitUntilFailed(tester);
+
+      await retryAndDrive(tester, l10n);
+      expect(calls.length, 1, reason: '按重试又导入了一遍');
+      expect(profiles.getProfiles().length, 1);
+      expect(find.text(l10n.webImportSuccess), findsOneWidget);
+      expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      await settle(tester);
+    });
+  });
+
+  group('启动结果', () {
+    testWidgets('服务启动超过 5 分钟才返回：页面停在超时态，重试后新一轮正常', (tester) async {
+      final entered = Completer<void>();
+      final gate = Completer<List<LanInterface>>();
+      service = WebImportService.forTest(
+        listInterfaces: () {
+          if (!entered.isCompleted) entered.complete();
+          return gate.future;
+        },
+      );
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => entered.isCompleted, what: '进入网卡查询');
+
+      await tester.pump(const Duration(minutes: 5));
+      expect(find.text(l10n.webImportTimeout), findsOneWidget);
+
+      // 网卡查询这时才返回
+      await tester.runAsync(() async => gate.complete([
+            (name: 'wlan0', addresses: [InternetAddress('192.168.1.23')]),
+          ]));
+      await settle(tester, rounds: 10);
+      expect(find.text(l10n.webImportTimeout), findsOneWidget, reason: '超时态被迟到的启动结果改写');
+      expect(find.text(l10n.webImportFailed), findsNothing);
+      expect(service.isRunning, isFalse);
+
+      await tester.tap(find.text(l10n.retry));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      expect(service.isRunning, isTrue);
+    });
+
+    testWidgets('端口绑定连续失败：失败页不写「取不到局域网地址」，仍给重试', (tester) async {
+      await bootstrapDb(tester);
+      await IOOverrides.runZoned(
+        () => pumpPage(tester),
+        serverSocketBind: (address, port, {backlog = 0, v6Only = false, shared = false}) =>
+            Future.error(const SocketException('bind failed')),
+      );
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      expect(find.text(l10n.webImportNoLanAddress), findsNothing, reason: '绑定端口失败被写成取不到局域网地址');
+      expect(find.text(l10n.retry), findsOneWidget);
+    });
+  });
+
   testWidgets('打开页面时申请本地网络权限（Android 17 起手机要连进来需要它）', (tester) async {
     var asked = 0;
     final original = localNetworkPermissionChecker;
@@ -449,9 +610,35 @@ const _minimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖;profileId=0 → hasProfile=false
 /// （触发首启闭环路径）;reload 置空避免真实仓库读取链
 class _FakeSubsCubit extends SubsCubit {
+  _FakeSubsCubit({this.failures = 0});
+
+  /// 前几次 reload 抛错（模拟订阅已落库、刷新列表时失败）
+  int failures;
+
   @override
   SubsState get state => const SubsState();
 
   @override
-  void reload() {}
+  void reload() {
+    if (failures > 0) {
+      failures--;
+      throw Exception('reload failed');
+    }
+  }
+}
+
+/// 前几次「设为当前」抛错（模拟合并配置时写文件失败），之后走真实的 select
+class _FlakySelectCubit extends ProfileCubit {
+  _FlakySelectCubit({required super.vpnBloc, required this.failures, super.initialProfileId});
+
+  int failures;
+
+  @override
+  Future<void> select(int profileId) async {
+    if (failures > 0) {
+      failures--;
+      throw Exception('merge failed');
+    }
+    await super.select(profileId);
+  }
 }

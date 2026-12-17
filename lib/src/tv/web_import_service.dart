@@ -36,12 +36,18 @@ class WebImportService {
 
   bool get isRunning => _server != null;
 
+  /// 上一次 [start] 返回 null 是因为取不到局域网地址。每次 start 开始时复位；
+  /// 绑定端口失败、被 stop 或新的 start 取代时保持为假，页面据此决定写不写这条原因。
+  bool get noLanAddress => _noLanAddress;
+  bool _noLanAddress = false;
+
   /// 启动并返回展示用 URL；bind 连续失败 3 次、取不到局域网 IP，
   /// 或启动过程中被 [stop] / 新的 [start] 取代时返回 null。
   Future<Uri?> start({
     required void Function(Uri subscribeLink, String? name) onSubmit,
     Duration timeout = const Duration(minutes: 5),
   }) async {
+    _noLanAddress = false;
     // stop 同步把代次号加一：在第一个 await 之前读出代次号，紧跟着发来的 stop
     // 或新的 start 加的一才会落在这次启动的代次号之后，下面的比对才看得到
     final stopping = stop();
@@ -63,6 +69,7 @@ class WebImportService {
     }
     final ip = pickLanAddress(await _listInterfaces());
     if (ip == null || generation != _generation) {
+      if (generation == _generation) _noLanAddress = true;
       await bound.close(force: true);
       return null;
     }

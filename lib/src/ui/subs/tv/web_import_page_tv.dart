@@ -27,7 +27,7 @@ typedef WebImportResult = ({ProfileEntry? profile, int skipped});
 ///
 /// 状态机：idle（服务启动中）→ waiting（展示 URL）→ importing（收到提交、下载解析中）
 /// → success / failed；waiting 期间没有提交则转 timeout。failed / timeout 可以重试，
-/// 回到 idle 重新起服务。服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
+/// 回到 idle 重新起服务；订阅已经落库、之后的步骤失败的，重试只补做那些步骤。服务超时是内部 stop（无回调），页面自起同长度兜底计时到点转 timeout 态。
 ///
 /// [service] 与 [importProfile] 为可选注入点，仅供测试替换
 /// （默认使用全局单例服务与真实 ProfileService 导入，生产行为不变）。
@@ -95,6 +95,11 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 就不再改页面状态、不再动服务。
   int _round = 0;
 
+  /// 本轮已经落库的导入结果，和落库后还要不要「设为当前」。落库之后的步骤
+  /// （刷新列表、设为当前）失败时，重试只补做这些步骤：订阅仓库每次导入都新增
+  /// 一行，重新起服务、再导入一遍会留下两条同样的订阅。
+  ({WebImportResult result, bool select})? _landed;
+
   /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
   WebImportService get _service => widget.service ?? WebImportService.instance;
 
@@ -142,6 +147,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     _failureNote = null;
     _skipped = 0;
     _url = null;
+    _landed = null;
     // start() 前先记录兜底计时（与 service 同 5 分钟）
     _deadline?.cancel();
     _deadline = Timer(_timeout, () {
@@ -154,8 +160,15 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     _start(round);
   }
 
-  /// 失败或超时后重试：回到 idle 重新起服务。
+  /// 失败或超时后重试：订阅已经落库时只补做落库之后的步骤；
+  /// 否则回到 idle 重新起服务。
   void _retry() {
+    final landed = _landed;
+    if (landed != null) {
+      setState(() => _phase = _ImportPhase.importing);
+      _finish(() async => landed);
+      return;
+    }
     setState(() => _phase = _ImportPhase.idle);
     _begin();
   }
@@ -163,12 +176,16 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   Future<void> _start(int round) async {
     // bind 失败 3 次或无局域网 IP 时返回 null → 直接失败态
     final url = await _service.start(onSubmit: (link, name) => _onSubmitted(round, link, name));
-    if (!mounted || round != _round) return;
+    // 兜底计时到点已经转了超时态：迟到的启动结果不再改页面
+    if (!mounted || round != _round || _phase != _ImportPhase.idle) return;
     if (url == null) {
       _deadline?.cancel();
+      // 只有服务确认取不到局域网地址时才写这句；绑定端口失败等写错原因，
+      // 用户会去查电视的网络
+      final noLan = _service.noLanAddress;
       setState(() {
         _phase = _ImportPhase.failed;
-        _failureNote = S.of(context).webImportNoLanAddress;
+        _failureNote = noLan ? S.of(context).webImportNoLanAddress : null;
       });
       return;
     }
@@ -188,6 +205,22 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
     // 订阅还在下载解析：显示「正在导入」，不能先说成功
     if (mounted) setState(() => _phase = _ImportPhase.importing);
+    // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
+    // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
+    final hadProfile = sl<ProfileCubit>().state.profileId > 0;
+    await _finish(() async {
+      final result = await _importProfileImpl(link, name);
+      // 订阅已经落库：之后的步骤失败时，重试从这里接着做
+      final landed = (result: result, select: !hadProfile && result.profile != null);
+      _landed = landed;
+      return landed;
+    });
+  }
+
+  /// [land] 给出已落库的导入结果（首次提交时由它导入落库，重试时直接给出上次的结果），
+  /// 之后刷新订阅列表、导入前没有订阅时「设为当前」。都成功后进入成功态，
+  /// 任何一步失败进入失败态。
+  Future<void> _finish(Future<({WebImportResult result, bool select})> Function() land) async {
     // notifier 必须在 await 前捕获：导入耗时数秒，期间用户可能已退出页面，
     // ref 随 element 销毁，await 后再 ref.read 会抛 StateError。subsVMProvider
     // 实为 autoDispose（.g.dart 的 isAutoDispose 为 true），捕获的 notifier 在
@@ -196,18 +229,15 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // ProfileCubit 是 get_it 单例，无页面生命周期绑定，可安全跨 await 使用。
     final subsNotifier = sl<SubsCubit>();
     final profileCubit = sl<ProfileCubit>();
-    // 首启闭环：导入前无任何订阅时自动「设为当前」（镜像 add_subscription_vm
-    // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
-    final hadProfile = profileCubit.state.profileId > 0;
     try {
-      final (:profile, :skipped) = await _importProfileImpl(link, name);
+      final (:result, :select) = await land();
       subsNotifier.reload();
-      if (!hadProfile && profile != null) {
-        await profileCubit.select(profile.id);
+      if (select) {
+        await profileCubit.select(result.profile!.id);
       }
       if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
       setState(() {
-        _skipped = skipped;
+        _skipped = result.skipped;
         _phase = _ImportPhase.success;
       });
       // 导入流程完成后再关停服务，加 300ms 刷盘保险
