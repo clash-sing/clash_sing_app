@@ -1,8 +1,11 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+
+import '../helpers/tv_mode_helper.dart';
 
 /// 本地网络权限的判定与申请流程。
 ///
@@ -167,6 +170,35 @@ void main() {
         findsNothing,
       );
     });
+
+    // 电视上提示条排队显示，带按钮的默认不自己消失：导入页的权限说明一直留着的话，
+    // 离开导入页以后别处的提示条都排在它后面看不到
+    for (final (name, status, request) in [
+      ('申请后被拒', PermissionStatus.denied, PermissionStatus.denied),
+      ('已被永久拒绝', PermissionStatus.permanentlyDenied, null),
+    ]) {
+      testWidgets('电视上 Web 导入$name：权限说明到时间自己收起，后面的提示条显示出来', (tester) async {
+        addTearDown(resetTvMode);
+        await setTvMode(true);
+        PermissionHandlerPlatform.instance = _FakePermissionHandler(status: status, requestResult: request);
+        final context = await pumpContext(tester);
+        final l10n = S.of(context);
+        final tip = status.isPermanentlyDenied
+            ? l10n.webImportPermanentlyDeniedLocalNetworkTip
+            : l10n.webImportDeniedLocalNetworkTip;
+
+        expect(await requestLocalNetworkPermission(context, forWebImport: true), isFalse);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(tip), findsOneWidget);
+        SnackBarUtil.show('示例：之后的提示', context: context);
+
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+        expect(find.text(tip), findsNothing, reason: '电视上的权限说明一直留着');
+        expect(find.text('示例：之后的提示'), findsOneWidget);
+      });
+    }
   });
 }
 

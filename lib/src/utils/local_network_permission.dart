@@ -123,9 +123,15 @@ void _showSettingsTip(
       openAppSettings();
     },
   );
+  // Web 导入的说明到时间自己收起：电视上提示条排队显示，带按钮的默认不自己消失，
+  // 它一直留着的话，离开导入页以后别处的提示条都排在它后面
+  final persist = forWebImport ? false : null;
+  final duration = forWebImport
+      ? SnackBarUtil.readTime(message, error: permanentlyDenied, withAction: true)
+      : null;
   if (permanentlyDenied) {
-    SnackBarUtil.showError(message, context: context, action: action);
+    SnackBarUtil.showError(message, context: context, action: action, duration: duration, persist: persist);
   } else {
-    SnackBarUtil.show(message, context: context, action: action);
+    SnackBarUtil.show(message, context: context, action: action, duration: duration, persist: persist);
   }
 }

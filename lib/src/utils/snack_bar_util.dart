@@ -31,12 +31,14 @@ class SnackBarUtil {
     return withAction && time < defaultDuration ? defaultDuration : time;
   }
 
-  static void show(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
-    _show(context, message, error: false, duration: duration, action: action);
+  /// [persist] 只对 TV 的提示条起作用：带按钮的提示条默认不自己消失（框架的默认），
+  /// 传 false 时到 [duration] 就收起。
+  static void show(String message, {BuildContext? context, Duration? duration, SnackBarAction? action, bool? persist}) {
+    _show(context, message, error: false, duration: duration, action: action, persist: persist);
   }
 
-  static void showError(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
-    _show(context, message, error: true, duration: duration, action: action);
+  static void showError(String message, {BuildContext? context, Duration? duration, SnackBarAction? action, bool? persist}) {
+    _show(context, message, error: true, duration: duration, action: action, persist: persist);
   }
 
   static void showSuccess(String message, {BuildContext? context, Duration? duration, SnackBarAction? action}) {
@@ -51,6 +53,7 @@ class SnackBarUtil {
     bool success = false,
     Duration? duration,
     SnackBarAction? action,
+    bool? persist,
   }) {
     final messenger = context != null && context.mounted
         ? ScaffoldMessenger.of(context)
@@ -77,6 +80,7 @@ class SnackBarUtil {
               : null,
           duration: duration ?? defaultDuration,
           action: action,
+          persist: persist,
         ),
       );
       if (action != null) _trackAction(queued);
