@@ -140,6 +140,7 @@ void main() {
     for (final size in [const Size(915, 412), const Size(700, 360)]) {
       testWidgets('${size.width.toInt()}×${size.height.toInt()} 点搜索、键盘弹出：不溢出，搜索框和搜到的第一项在键盘和保存按钮上面', (tester) async {
         await openAt(tester, size);
+        final titleBefore = tester.getTopLeft(title).dy;
         expect(tester.takeException(), isNull, reason: '没弹键盘就已经溢出');
 
         await tester.tap(search);
@@ -165,6 +166,12 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(tester.getRect(search).bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy));
         expectAppShown(tester, '应用10', belowFieldOnly: short);
+        // 确认已经换成矮屏的排法：露出搜索框时标题跟着页面往上滚走了（钉住时标题不动）
+        expect(
+          tester.getTopLeft(find.text('分应用代理', skipOffstage: false)).dy,
+          lessThan(titleBefore),
+          reason: '键盘弹出后顶部那一块仍然钉住，没有换成矮屏的排法',
+        );
       });
     }
 
@@ -228,6 +235,8 @@ void main() {
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(saveTop));
       expect(tester.getTopLeft(find.text('应用00')).dy, lessThan(saveTop));
       expectAppShown(tester, '应用00');
+      // 确认已经换成整页一起滚：露出搜索框时标题跟着页面往上移了（钉住时标题不动）
+      expect(tester.getTopLeft(title).dy, lessThan(titleBefore.dy), reason: '键盘弹出后顶部那一块仍然钉住，没有换成整页一起滚');
 
       // 键盘收起：高度够了，回到顶部那一块固定的排法
       tester.view.viewInsets = FakeViewPadding.zero;
@@ -511,6 +520,7 @@ void main() {
       final before = pixels(tester);
       final item = find.text(tester.widget<Text>(visibleApps.first).data!);
       final itemTop = tester.getTopLeft(item).dy;
+      final titleBefore = tester.getTopLeft(title).dy;
 
       await tester.tap(search);
       await tester.pump();
@@ -523,6 +533,12 @@ void main() {
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
       expect(pinnedBottom(tester), lessThanOrEqualTo(itemTop));
       expectAppShown(tester, tester.widget<Text>(item).data!);
+      // 确认已经换成整页一起滚：滚动位置不变，标题跟着页面往上滚走了（钉住时标题不动）
+      expect(
+        tester.getTopLeft(find.text('分应用代理', skipOffstage: false)).dy,
+        lessThan(titleBefore),
+        reason: '键盘弹出后顶部那一块仍然钉住，没有换成整页一起滚',
+      );
     });
 
     // 整页一个滚动、视口里含钉住的部分：翻页的距离只按钉住部分下面露出列表的那一截算，
