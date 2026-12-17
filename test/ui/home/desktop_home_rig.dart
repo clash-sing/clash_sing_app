@@ -41,6 +41,9 @@ class _FixedGroupCubit extends GroupCubit {
   GroupState get state => _state;
 
   @override
+  void refresh() {}
+
+  @override
   void selectOutbound(String groupTag, String outboundTag) {}
 
   @override
