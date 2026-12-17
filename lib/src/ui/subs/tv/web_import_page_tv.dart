@@ -139,9 +139,27 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // Android 17 起没有本地网络权限时，同一局域网的手机可能连不进导入服务
     // （系统的本地网络保护）。和连接入口一样只申请、不拦：被拒时检查函数自己给出说明，
     // 说明讲的是手机连不进导入页
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(webImportLocalNetworkPermissionChecker(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final before = SnackBarUtil.shownCount;
+      await webImportLocalNetworkPermissionChecker(context);
+      // 申请期间弹过提示条：那是本页的权限说明，记下它的序号，离开页面时收起
+      if (SnackBarUtil.shownCount > before) _permissionTipCount = SnackBarUtil.shownCount;
     });
+  }
+
+  /// 本页弹出的本地网络权限说明是第几条提示条；没有弹过时为 null。
+  int? _permissionTipCount;
+
+  /// 离开页面时收起本页的权限说明（之后弹过别的提示条时不动）。
+  ///
+  /// 电视上带按钮的提示条不会自己消失，提示条又是排队显示的：它一直留着的话，
+  /// 之后的提示条（包括导入页离开后的失败原因）都要等它关掉才显示。它说的只是导入页的事。
+  void _hidePermissionTip() {
+    final count = _permissionTipCount;
+    if (count == null) return;
+    _permissionTipCount = null;
+    SnackBarUtil.hideIfStill(count);
   }
 
   /// 开始一轮：重置状态，起兜底计时和导入服务。
@@ -279,7 +297,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       // 原因写在页面上会随页面一起消失，也要算作页面已经退出
       if (!mounted || ModalRoute.of(context)?.isActive == false) {
         // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
+        // 先收起本页的权限说明：失败原因排在它后面就看不到（dispose 已经收起过时这里什么也不做）。
         // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
+        _hidePermissionTip();
         SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
         return;
       }
@@ -328,6 +348,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     _deadline?.cancel();
     _popTimer?.cancel();
     _retryFocus.dispose();
+    _hidePermissionTip();
     // 页面退出兜底关停服务（只关本页启动的那一次：新打开的导入页可能已经重新启动了服务）
     _stopOwnService();
     super.dispose();

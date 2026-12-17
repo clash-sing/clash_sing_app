@@ -16,6 +16,7 @@ import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/tv_mode_helper.dart';
 
 /// WebImportPageTv 注入化后的状态机测试（页面为顶层路由直接渲染，
 /// 不经 ResponsiveLayout，与 isTvProvider 无关）：
@@ -746,6 +748,105 @@ void main() {
       await settle(tester, rounds: 10);
       expect(snackBarText('Exception: boom'), findsWidgets);
       expect(service.isRunning, isFalse);
+    });
+  });
+
+  group('电视上本地网络权限被拒：导入页离开以后，它弹出的权限提示条不挡住后面的提示条', () {
+    // 退出动画放长：动画期间导入页仍在树里（mounted），只是路由已经不再活动
+    const exitDuration = Duration(seconds: 10);
+    const permissionTip = '示例：本地网络权限被拒，手机可能打不开导入页';
+
+    Finder snackBarText(String text) => find.descendant(of: find.byType(SnackBar), matching: find.text(text));
+
+    /// 电视形态下在订阅列表上打开导入页，等到等待态；[deny] 为真时权限检查像被拒那样
+    /// 弹出带「去设置」按钮的提示条（电视上带按钮的提示条不会自己消失）。返回控制导入结果的 gate。
+    Future<(GlobalKey<NavigatorState>, Completer<WebImportResult>)> openPage(
+      WidgetTester tester, {
+      required bool deny,
+    }) async {
+      addTearDown(resetTvMode);
+      await setTvMode(true);
+      final original = webImportLocalNetworkPermissionChecker;
+      webImportLocalNetworkPermissionChecker = (context) async {
+        if (!deny) return true;
+        SnackBarUtil.show(
+          permissionTip,
+          context: context,
+          action: SnackBarAction(label: '去设置', onPressed: () {}),
+        );
+        return false;
+      };
+      addTearDown(() => webImportLocalNetworkPermissionChecker = original);
+      await bootstrapDb(tester);
+      final gate = Completer<WebImportResult>();
+      final navigator = GlobalKey<NavigatorState>();
+      await pumpPage(tester, navigatorKey: navigator);
+      unawaited(navigator.currentState!.push(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: exitDuration,
+        pageBuilder: (_, _, _) => WebImportPageTv(service: service, importProfile: (link, name) => gate.future),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+      )));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      return (navigator, gate);
+    }
+
+    /// 走完退出动画，直到导入页从树里移除
+    Future<void> finishExit(WidgetTester tester) async {
+      await tester.pump(exitDuration);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('按返回后导入在退出动画期间失败：失败原因的提示条显示出来', (tester) async {
+      final (navigator, gate) = await openPage(tester, deny: true);
+      expect(snackBarText(permissionTip), findsWidgets);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportImporting)), what: '正在导入');
+
+      navigator.currentState!.pop();
+      await tester.pump();
+      await tester.runAsync(() async => gate.completeError(Exception('boom')));
+      await settle(tester, rounds: 10);
+      expect(find.byType(WebImportPageTv), findsOneWidget, reason: '退出动画应当还没结束');
+      // 权限提示条一直留着的话，失败原因排在它后面，用户看不到
+      expect(snackBarText('Exception: boom'), findsWidgets, reason: '失败原因排在导入页的权限提示条后面');
+      expect(snackBarText(permissionTip), findsNothing);
+      await finishExit(tester);
+    });
+
+    testWidgets('按返回离开导入页：之后别处弹出的提示条显示出来', (tester) async {
+      final (navigator, _) = await openPage(tester, deny: true);
+      expect(snackBarText(permissionTip), findsWidgets);
+
+      navigator.currentState!.pop();
+      await tester.pump();
+      await finishExit(tester);
+      expect(find.byType(WebImportPageTv), findsNothing);
+
+      SnackBarUtil.show('示例：之后的提示');
+      await settle(tester, rounds: 5);
+      expect(snackBarText('示例：之后的提示'), findsWidgets, reason: '之后的提示条排在导入页的权限提示条后面');
+      expect(snackBarText(permissionTip), findsNothing);
+    });
+
+    testWidgets('权限检查没有弹出提示条：离开导入页时不收起别处弹出的提示条', (tester) async {
+      final (navigator, _) = await openPage(tester, deny: false);
+      // 别处弹出的一条带按钮的提示条（不会自己消失）
+      SnackBarUtil.show('示例：别处的提示', action: SnackBarAction(label: '示例按钮', onPressed: () {}));
+      await settle(tester, rounds: 3);
+      expect(snackBarText('示例：别处的提示'), findsWidgets);
+
+      navigator.currentState!.pop();
+      await tester.pump();
+      await finishExit(tester);
+      expect(find.byType(WebImportPageTv), findsNothing);
+      await settle(tester, rounds: 3);
+      expect(snackBarText('示例：别处的提示'), findsWidgets, reason: '离开导入页时收起了别处的提示条');
     });
   });
 
