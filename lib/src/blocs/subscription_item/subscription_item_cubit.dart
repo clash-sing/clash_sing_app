@@ -134,16 +134,24 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 同一 profile 的在途同步 future：并发调用复用，避免重复抓取与重复落库。
   final Map<int, Future<bool>> _syncing = {};
 
-  /// 在途的更新里，结果已经有人登记过、由登记的那一方告诉用户的订阅。那次更新结束时清掉。
-  final Set<int> _resultClaimed = {};
+  /// 排在在途同步后面的重抓（[sync] 的 rerunIfInFlight）：在途那一次结束后才开始。
+  ///
+  /// 排着的时候，在途那一次抓的是改之前的链接，结果会被丢弃；这期间加入的调用拿到的是重抓的结果。
+  final Map<int, Future<bool>> _rerun = {};
 
-  /// 为这个订阅在途的更新登记「结束时由登记的一方告诉结果」。这一次更新还没登记过时记下并返回真；
-  /// 已经登记过返回假；没有在途的更新时也返回假。
+  /// 结果已经有人登记过、由登记的那一方告诉用户的更新（[_syncing] 或 [_rerun] 里的 future）。
+  /// 那一次更新结束时清掉；排着的重抓开始时，登记跟着转到它开始的那一次。
+  final Set<Future<bool>> _resultClaimed = {};
+
+  /// 为这个订阅现在加入会拿到的那一次更新（排着的重抓，没有时是在途的那一次）登记「结束时由
+  /// 登记的一方告诉结果」。这一次还没登记过时记下并返回真；已经登记过返回假；没有在途的更新时也返回假。
   ///
   /// 登记的有：页面发起的更新、「更新全部」（它在全部结束后说一句汇总）。自动更新、编辑保存后的
   /// 重抓不登记、也不播报，页面加入它们时由页面登记一次。一次更新只告诉一次结果。
-  bool claimResult(int profileId) =>
-      _syncing.containsKey(profileId) && _resultClaimed.add(profileId);
+  bool claimResult(int profileId) {
+    final target = _rerun[profileId] ?? _syncing[profileId];
+    return target != null && _resultClaimed.add(target);
+  }
 
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
@@ -155,7 +163,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// [rerunIfInFlight] 为真且在途同步存在时，本调用先等在途同步结束，
   /// 再发起一次全新同步（返回新的 future）。编辑保存路径必须用它：在途
   /// 抓取用的是旧 URL，其结果会在 `_sync` 内因 URL 变更被丢弃，不重跑
-  /// 就永远抓不到新 URL。为假时保持原行为——并发调用复用同一在途 future。
+  /// 就永远抓不到新 URL。为假时并发调用复用同一在途 future。
+  ///
+  /// 已经排着重抓时，不管 [rerunIfInFlight] 真假，调用拿到的都是那一次重抓：它开始时读的是库里
+  /// 的最新行，在途那一次的结果反正会被丢弃。
   ///
   /// [toast] 为假时失败不弹提示条，但不是静默：在订阅页上发起的更新用它——那一页上
   /// 条目自己会留一行「更新失败：原因」，再弹同一句话是重复。由调用方说明自己在哪里，
@@ -169,20 +180,31 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     bool rerunIfInFlight = false,
     bool toast = true,
   }) {
+    // 已经排着重抓：它开始时读库里的最新行，再要求重抓或加入都拿它
+    final queued = _rerun[profileId];
+    if (queued != null) return queued;
     final existing = _syncing[profileId];
     if (existing != null) {
       if (!rerunIfInFlight) return existing;
+      late final Future<bool> rerun;
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
-      return existing
-          .catchError((Object _) => false)
-          .then((_) => sync(profileId, silent: silent, toast: toast));
+      rerun = existing.catchError((Object _) => false).then((_) {
+        _rerun.remove(profileId);
+        final next = sync(profileId, silent: silent, toast: toast);
+        // 排着的时候有人登记过结果：登记跟着转到这一次
+        if (_resultClaimed.remove(rerun)) _resultClaimed.add(next);
+        return next;
+      });
+      _rerun[profileId] = rerun;
+      return rerun;
     }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例
-    final future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
+    late final Future<bool> future;
+    future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
-      _resultClaimed.remove(profileId);
+      _resultClaimed.remove(future);
     });
     _syncing[profileId] = future;
     return future;

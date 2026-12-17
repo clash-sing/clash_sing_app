@@ -5,6 +5,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -192,6 +193,53 @@ void main() {
     await finish(tester, row, fetch, success: true);
 
     expect(said, [l10n.a11ySyncAllDone], reason: '「更新全部」结束时说一句汇总，这个订阅不再单独说一句');
+  });
+
+  testWidgets('编辑保存排着重抓时从已经打开的面板选「更新订阅」：读屏告诉的是新链接那一次的结果', (tester) async {
+    final said = captureAnnouncements(tester);
+    final urls = <String>[];
+    final fetches = (await tester.runAsync(
+      () async => [Completer<SubscriptionFetchResult>(), Completer<SubscriptionFetchResult>()],
+    ))!;
+    final row = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) {
+        urls.add(profile.url);
+        return fetches[urls.length - 1].future;
+      },
+    );
+    final context = tester.element(find.byType(SubscriptionItem));
+    final l10n = S.of(context);
+
+    // 自动更新在抓旧链接；这期间编辑页改了链接并保存：等这一次结束后用新链接重抓
+    await openSheet(tester);
+    row.cubit.sync(row.id, silent: true);
+    await waitUntil(tester, () => urls.length == 1);
+    await tester.runAsync(() async {
+      final profiles = sl<ProfileRepository>();
+      await profiles.updateProfile(profiles.getProfile(row.id)!.copyWith(url: 'https://example.com/new'));
+    });
+    row.cubit.sync(row.id, rerunIfInFlight: true, toast: false);
+    await pickSync(tester, l10n);
+
+    // 旧链接那一次结束：结果丢弃，不算这一次的结果
+    await tester.runAsync(() async {
+      fetches[0].complete(ok('https://example.com/sub'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await waitUntil(tester, () => urls.length == 2);
+    await tester.pump();
+    expect(said, isEmpty, reason: '旧链接那一次的结果被丢弃，不告诉；实际播报了：$said');
+    expect(urls.last, 'https://example.com/new');
+
+    // 重抓开始以后再选一次：同一次重抓，不再登记
+    syncFromSubscriptionsPage(context, row.cubit, row.id, l10n);
+    expect(urls, hasLength(2), reason: '加入在途的重抓，不多抓一次');
+
+    await finish(tester, row, fetches[1], success: false);
+
+    expect(said, hasLength(1), reason: '新链接那一次恰好告诉一次，实际播报了：$said');
+    expect(said.single, isNot(l10n.a11ySyncDone));
   });
 
   testWidgets('一次更新结束之后再从面板选「更新订阅」：再抓一次，结束后再告诉一次结果', (tester) async {
