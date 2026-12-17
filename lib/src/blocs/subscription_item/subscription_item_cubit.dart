@@ -139,6 +139,9 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 排着的时候，在途那一次抓的是改之前的链接，结果会被丢弃；这期间加入的调用拿到的是重抓的结果。
   final Map<int, Future<bool>> _rerun = {};
 
+  /// 排着的重抓失败时弹不弹提示条：加入它的调用里有一方不要提示条（[sync] 的 toast 为假），就不弹。
+  final Map<int, bool> _rerunToast = {};
+
   /// 结果已经有人登记过、由登记的那一方告诉用户的更新（[_syncing] 或 [_rerun] 里的 future）。
   /// 那一次更新结束时清掉；排着的重抓开始时，登记跟着转到它开始的那一次。
   final Set<Future<bool>> _resultClaimed = {};
@@ -166,7 +169,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 就永远抓不到新 URL。为假时并发调用复用同一在途 future。
   ///
   /// 已经排着重抓时，不管 [rerunIfInFlight] 真假，调用拿到的都是那一次重抓：它开始时读的是库里
-  /// 的最新行，在途那一次的结果反正会被丢弃。
+  /// 的最新行，在途那一次的结果反正会被丢弃。加入的调用 [toast] 为假时，那一次重抓失败也不弹提示条。
   ///
   /// [toast] 为假时失败不弹提示条，但不是静默：在订阅页上发起的更新用它——那一页上
   /// 条目自己会留一行「更新失败：原因」，再弹同一句话是重复。由调用方说明自己在哪里，
@@ -182,7 +185,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   }) {
     // 已经排着重抓：它开始时读库里的最新行，再要求重抓或加入都拿它
     final queued = _rerun[profileId];
-    if (queued != null) return queued;
+    if (queued != null) {
+      if (!toast) _rerunToast[profileId] = false;
+      return queued;
+    }
     final existing = _syncing[profileId];
     if (existing != null) {
       if (!rerunIfInFlight) return existing;
@@ -190,12 +196,13 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
       rerun = existing.catchError((Object _) => false).then((_) {
         _rerun.remove(profileId);
-        final next = sync(profileId, silent: silent, toast: toast);
+        final next = sync(profileId, silent: silent, toast: _rerunToast.remove(profileId) ?? toast);
         // 排着的时候有人登记过结果：登记跟着转到这一次
         if (_resultClaimed.remove(rerun)) _resultClaimed.add(next);
         return next;
       });
       _rerun[profileId] = rerun;
+      _rerunToast[profileId] = toast;
       return rerun;
     }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例

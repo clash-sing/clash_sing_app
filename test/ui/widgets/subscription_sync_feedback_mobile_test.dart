@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show SnackBar;
 
 import 'subscription_row_harness.dart';
 
@@ -240,6 +241,42 @@ void main() {
 
     expect(said, hasLength(1), reason: '新链接那一次恰好告诉一次，实际播报了：$said');
     expect(said.single, isNot(l10n.a11ySyncDone));
+  });
+
+  testWidgets('别处编辑保存排着重抓（失败会弹提示条）时从订阅页选「更新订阅」：重抓失败不弹提示条', (tester) async {
+    final urls = <String>[];
+    final fetches = (await tester.runAsync(
+      () async => [Completer<SubscriptionFetchResult>(), Completer<SubscriptionFetchResult>()],
+    ))!;
+    final row = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) {
+        urls.add(profile.url);
+        return fetches[urls.length - 1].future;
+      },
+    );
+    final context = tester.element(find.byType(SubscriptionItem));
+    final l10n = S.of(context);
+
+    // 自动更新在抓旧链接；别的页面改了链接并保存（那一方失败时要弹提示条）
+    row.cubit.sync(row.id, silent: true);
+    await waitUntil(tester, () => urls.length == 1);
+    await tester.runAsync(() async {
+      final profiles = sl<ProfileRepository>();
+      await profiles.updateProfile(profiles.getProfile(row.id)!.copyWith(url: 'https://example.com/new'));
+    });
+    row.cubit.sync(row.id, rerunIfInFlight: true);
+    // 订阅页上选「更新订阅」：加入排着的重抓
+    syncFromSubscriptionsPage(context, row.cubit, row.id, l10n);
+
+    await tester.runAsync(() async {
+      fetches[0].complete(ok('https://example.com/sub'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await waitUntil(tester, () => urls.length == 2);
+    await finish(tester, row, fetches[1], success: false);
+
+    expect(find.byType(SnackBar), findsNothing, reason: '订阅页上的更新失败只在条目里留一行，不弹提示条');
   });
 
   testWidgets('一次更新结束之后再从面板选「更新订阅」：再抓一次，结束后再告诉一次结果', (tester) async {
