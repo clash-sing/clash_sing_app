@@ -105,6 +105,9 @@ class _FakeGroupCubit extends GroupCubit {
   GroupState get state => _state;
 
   @override
+  void refresh() {}
+
+  @override
   void selectOutbound(String groupTag, String outboundTag) {}
 
   /// 页面发起测速的次数。
