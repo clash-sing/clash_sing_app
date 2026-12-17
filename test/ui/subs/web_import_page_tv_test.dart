@@ -805,6 +805,11 @@ void main() {
       expect(profiles.getProfiles().length, 1);
       expect(find.text(l10n.webImportSuccess), findsOneWidget);
       expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      // 库里的选中值在落库时就已写好（库里原来没有订阅时自动选中），只看它分不出重试有没有设为当前：
+      // 再看设为当前确实被调用并成功（首次失败一次、重试成功一次），当前订阅换成了这一条
+      final cubit = sl<ProfileCubit>() as _FlakySelectCubit;
+      expect(cubit.calls, 2, reason: '重试没有补做设为当前');
+      expect(cubit.state.profileId, profiles.getProfiles().single.id);
       expect(service.isRunning, isFalse);
       await settle(tester);
     });
@@ -821,6 +826,11 @@ void main() {
       expect(calls.length, 1, reason: '按重试又导入了一遍');
       expect(profiles.getProfiles().length, 1);
       expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      // 库里的选中值在落库时就已写好（库里原来没有订阅时自动选中），只看它分不出重试有没有设为当前：
+      // 再看设为当前确实被调用并成功（首次失败一次、重试成功一次），当前订阅换成了这一条
+      final cubit = sl<ProfileCubit>() as _FlakySelectCubit;
+      expect(cubit.calls, 2, reason: '重试没有补做设为当前');
+      expect(cubit.state.profileId, profiles.getProfiles().single.id);
       expect(service.isRunning, isFalse);
       await settle(tester);
     });
@@ -908,6 +918,10 @@ void main() {
       expect(profiles.getProfiles().length, 1);
       expect(find.text(l10n.webImportSuccess), findsOneWidget);
       expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      // 首次在刷新列表时就失败、还没走到设为当前；重试要补做一次，当前订阅换成了这一条
+      final cubit = sl<ProfileCubit>() as _FlakySelectCubit;
+      expect(cubit.calls, 1, reason: '重试没有补做设为当前');
+      expect(cubit.state.profileId, profiles.getProfiles().single.id);
       await settle(tester);
     });
   });
