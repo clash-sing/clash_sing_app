@@ -52,7 +52,6 @@ class SplitTunnelingPageMobile extends StatefulWidget {
 
 class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   final _search = TextEditingController();
-  final _searchFocus = FocusNode();
   String _query = '';
 
   // 整页只有一个滚动：顶部那一块（标题、方式、说明）和搜索框是它最上面的两段，高度够时都钉住不动，
@@ -149,7 +148,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
 
   @override
   void dispose() {
-    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -215,7 +213,8 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     );
   }
 
-  /// 正文：顶部那一块加应用列表，在同一个滚动里。高度够放下顶部那一块再加两行应用时，顶部那一块钉住，
+  /// 正文：顶部那一块加应用列表，在同一个滚动里。高度够放下顶部那一块、搜索框和两行应用（连同列表的
+  /// 间隔和底边留白，规则见 [_PageHead]）时，顶部那一块钉住，
   /// 只有列表在下面滚（和原来一样）；矮屏（手机横屏、键盘弹出）放不下时，顶部那一块跟着列表滚走，
   /// 只钉住搜索框，不溢出，也不把搜索框挤没。
   Widget _body(
@@ -383,7 +382,6 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         radius: _searchRadius,
         child: TextField(
         controller: _search,
-        focusNode: _searchFocus,
         // 拿到焦点、键盘弹出时由输入框自己滚动露出光标：下面多留一行应用的高度，矮屏时搜索框下面露出第一行。
         // 上面不多留：多留的那一截伸出钉住的部分，滚动会当它没钉住，把列表拉回搜索框原来的位置
         scrollPadding: EdgeInsets.fromLTRB(20, 0, 20, 20 + row),
