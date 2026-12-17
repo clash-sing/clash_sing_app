@@ -285,7 +285,7 @@ void main() {
     expect(top('tv-setting-ports'), lessThan(top('tv-setting-insecure')));
   });
 
-  testWidgets('焦点在 Clash 模式上时内核停了：这一项变成读数，焦点交给同组的「排序」，不丢', (tester) async {
+  testWidgets('焦点在 Clash 模式上时内核停了：这一项变成读数，焦点回到上一个拿过焦点的项（打开时的「排序」），不丢', (tester) async {
     final bloc = _SwitchableVpnBloc(
       VpnState(clashMode: ClientClashMode(modes: const ['Rule', 'global'], currentMode: 'Rule')),
     );

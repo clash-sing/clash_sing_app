@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -127,7 +129,8 @@ class _HomePageTvState extends State<HomePageTv> {
                   onKeyEvent: _onPowerKey,
                   child: _PowerButton(state: proxyState, focusNode: _power),
                 ),
-                const SizedBox(height: 28),
+                // 连接中停在电源键外面的那一圈不压到状态词：状态词从那一圈的外沿再往下一点开始
+                const SizedBox(height: _HomeWash.halo - _PowerButton.size / 2 + 6),
                 _StatusLine(phase: phase),
                 const SizedBox(height: 6),
                 _Hint(phase: phase, power: _power),
@@ -589,7 +592,8 @@ class _StatusLine extends StatelessWidget {
   }
 }
 
-/// 状态下面一行小字：按确认键做什么。电视上没有「点击」。正在启停时这一行留空、不跳。
+/// 状态下面一行小字：按确认键做什么。电视上没有「点击」。只在焦点在电源键上时写
+/// （焦点在别处时按确认键打开的是别的）；正在启停时、焦点不在电源键上时这一行留空，不跳。
 ///
 /// 连接失败时写上一次为什么没连上、该怎么办（和手机电源键旁边那一句同样的原因），
 /// 报警红，一直留到下一次开始连接为止：失败时弹出的提示条几秒后就消失了，
@@ -611,12 +615,9 @@ class _Hint extends StatelessWidget {
     );
   }
 
-  Widget _line(BuildContext context, VpnErrorKind? failure, {required bool onPower}) {
-    final l10n = S.of(context);
-    final tone = AppTone.of(context);
-    final failed = phase == ConnectionPhase.failed;
-    final String text;
-    if (failed) {
+  /// [onPower]：焦点在不在电源键上
+  String _text(S l10n, VpnErrorKind? failure, {required bool onPower}) {
+    if (phase == ConnectionPhase.failed) {
       // 失败原因一直留着；焦点不在电源键上时只写原因（原因不明时状态词已经写了「连接失败」）
       final reason = switch (failure) {
         VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
@@ -624,35 +625,47 @@ class _Hint extends StatelessWidget {
         _ => null,
       };
       final retry = failure == VpnErrorKind.permissionDenied ? l10n.tvPressToRetryAllowVpn : l10n.tvPressToRetry;
-      if (!onPower) {
-        text = reason ?? '';
-      } else {
-        text = reason == null ? retry : l10n.connectFailThen(reason, retry);
-      }
-    } else if (!onPower) {
-      text = '';
-    } else {
-      text = switch (phase) {
-        ConnectionPhase.connected => l10n.tvPressToDisconnect,
-        ConnectionPhase.connecting || ConnectionPhase.disconnecting => '',
-        _ => l10n.tvPressToConnect,
-      };
+      if (!onPower) return reason ?? '';
+      return reason == null ? retry : l10n.connectFailThen(reason, retry);
     }
-    return ConstrainedBox(
-      // 至少一行高：正在启停时、焦点不在电源键上时这一行是空的，下面的东西不跳
-      constraints: const BoxConstraints(minHeight: TvStyle.body * 1.5, maxWidth: 400),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: TvStyle.body,
-          height: 1.5,
-          fontWeight: failed ? FontWeight.w600 : FontWeight.w400,
-          color: failed ? tone.bad : tone.mut,
-        ),
-      ),
+    if (!onPower) return '';
+    return switch (phase) {
+      ConnectionPhase.connected => l10n.tvPressToDisconnect,
+      ConnectionPhase.connecting || ConnectionPhase.disconnecting => '',
+      _ => l10n.tvPressToConnect,
+    };
+  }
+
+  Widget _line(BuildContext context, VpnErrorKind? failure, {required bool onPower}) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    final failed = phase == ConnectionPhase.failed;
+    final style = TextStyle(
+      fontSize: TvStyle.body,
+      height: 1.5,
+      fontWeight: failed ? FontWeight.w600 : FontWeight.w400,
+      color: failed ? tone.bad : tone.mut,
+    );
+    final text = _text(l10n, failure, onPower: onPower);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 高度按焦点在电源键上时的那段字留（它最长，可能两行）：焦点移走、字变短时，
+        // 电源键和状态词不跟着上下跳。至少一行高：正在启停时这一行是空的
+        final width = math.min(400.0, constraints.maxWidth);
+        final full = TextPainter(
+          text: TextSpan(text: _text(l10n, failure, onPower: true), style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 2,
+          ellipsis: '…',
+        )..layout(maxWidth: width);
+        final minHeight = math.max(TvStyle.body * 1.5, full.height);
+        full.dispose();
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight, maxWidth: width),
+          child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+        );
+      },
     );
   }
 }

@@ -201,6 +201,14 @@ void main() {
     expect(find.text('Press OK to disconnect'), findsOneWidget);
     expect(tester.getRect(find.text('Press OK to disconnect')), hintBox, reason: '提示这一行的位置不跟着变');
 
+    // 焦点在电源键上时提示是两行、移走后只剩一行：电源键不跟着上下跳
+    await pumpHome(tester, proxyState: const ProxyStopped(), failure: VpnErrorKind.permissionDenied);
+    final powerBox = tester.getRect(find.byKey(const ValueKey('tv-power-button')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(find.text('VPN not allowed'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('tv-power-button'))), powerBox);
+
     for (final (failure, focused, unfocused) in [
       (VpnErrorKind.ruleSetDownload, 'Rules not loaded. Press OK to retry', 'Rules not loaded'),
       // 原因不明：状态词已经写了「连接失败」，提示这一行空着，不重复
@@ -412,6 +420,9 @@ void main() {
 
     final wash = tester.widget<WashBackground>(find.byType(WashBackground));
     expect(wash.phase, ConnectionPhase.connecting);
+    // 停住的那一圈不压到下面的状态词
+    final center = tester.getCenter(find.byKey(const ValueKey('tv-power-button')));
+    expect(tester.getRect(find.text('Connecting')).top, greaterThanOrEqualTo(center.dy + wash.halo));
     // 连接中停住的那一小圈要比电源键大，才不会整个藏在电源键下面
     final power = tester.getRect(find.byKey(const ValueKey('tv-power-button')));
     expect(wash.halo, greaterThan(power.width / 2 + 10));
