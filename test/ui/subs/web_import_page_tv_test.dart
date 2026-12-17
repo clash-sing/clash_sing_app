@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show scaffoldMessengerKey;
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -81,6 +82,7 @@ void main() {
     int selectFailures = 0,
     int reloadFailures = 0,
     int initialProfileId = 0,
+    GlobalKey<NavigatorState>? navigatorKey,
   }) {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -105,10 +107,16 @@ void main() {
             BlocProvider<ProfileCubit>.value(value: profileCubit),
           ],
           child: MaterialApp(
-            home: WebImportPageTv(
-              service: service,
-              importProfile: importProfile,
-            ),
+            // 给了 navigatorKey：首页是订阅列表，导入页由测试自己 push（走真实的路由进出）；
+            // 同时接上全局提示条，页面离开后的提示条才看得到
+            navigatorKey: navigatorKey,
+            scaffoldMessengerKey: navigatorKey == null ? null : scaffoldMessengerKey,
+            home: navigatorKey != null
+                ? const Scaffold(body: Text('订阅列表'))
+                : WebImportPageTv(
+                    service: service,
+                    importProfile: importProfile,
+                  ),
             localizationsDelegates: S.localizationsDelegates,
             supportedLocales: S.supportedLocales,
           ),
@@ -482,6 +490,74 @@ void main() {
     await tester.runAsync(() async => gate.completeError(Exception('boom')));
     await settle(tester);
     expect(service.isRunning, isTrue);
+  });
+
+  group('导入还没结束就按返回：导入失败的原因用提示条告诉用户', () {
+    // 退出动画放长：动画期间导入页仍在树里（mounted），只是路由已经不再活动
+    const exitDuration = Duration(seconds: 10);
+
+    /// 在订阅列表上打开导入页，等到等待态、提交、导入挂起，然后按返回；返回控制导入结果的 gate。
+    Future<Completer<WebImportResult>> openSubmitAndPop(WidgetTester tester) async {
+      await bootstrapDb(tester);
+      final gate = Completer<WebImportResult>();
+      final navigator = GlobalKey<NavigatorState>();
+      await pumpPage(tester, navigatorKey: navigator);
+      unawaited(navigator.currentState!.push(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: exitDuration,
+        pageBuilder: (_, _, _) => WebImportPageTv(service: service, importProfile: (link, name) => gate.future),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+      )));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportImporting)), what: '正在导入');
+
+      // 按返回：路由开始退出
+      navigator.currentState!.pop();
+      await tester.pump();
+      return gate;
+    }
+
+    /// 走完退出动画，直到导入页从树里移除
+    Future<void> finishExit(WidgetTester tester) async {
+      await tester.pump(exitDuration);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    Finder snackBarText(String text) => find.descendant(of: find.byType(SnackBar), matching: find.text(text));
+
+    testWidgets('退出动画还没结束时导入失败：弹出提示条写明原因，页面随后离开', (tester) async {
+      final gate = await openSubmitAndPop(tester);
+      // 退出动画进行中：导入页还在树里
+      expect(find.byType(WebImportPageTv), findsOneWidget);
+
+      await tester.runAsync(() async => gate.completeError(Exception('boom')));
+      // 走完 300ms 等待与关服务；总时长远小于退出动画
+      await settle(tester, rounds: 10);
+      expect(find.byType(WebImportPageTv), findsOneWidget, reason: '退出动画应当还没结束');
+      // 原因写在正在退出的页面上，会随页面消失；必须用提示条
+      expect(snackBarText('Exception: boom'), findsWidgets);
+      expect(service.isRunning, isFalse);
+
+      await finishExit(tester);
+      expect(find.byType(WebImportPageTv), findsNothing);
+      expect(find.text('订阅列表'), findsOneWidget);
+    });
+
+    testWidgets('页面已经销毁之后导入失败：弹出提示条写明原因', (tester) async {
+      final gate = await openSubmitAndPop(tester);
+      await finishExit(tester);
+      expect(find.byType(WebImportPageTv), findsNothing);
+
+      await tester.runAsync(() async => gate.completeError(Exception('boom')));
+      await settle(tester, rounds: 10);
+      expect(snackBarText('Exception: boom'), findsWidgets);
+      expect(service.isRunning, isFalse);
+    });
   });
 
   group('订阅已落库、之后的步骤失败', () {

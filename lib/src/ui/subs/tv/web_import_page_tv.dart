@@ -268,7 +268,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       // 只关本页启动的那一次服务：页面已经退出、新打开的导入页重新启动了服务时不动它
       await _stopOwnService();
-      if (!mounted) {
+      // 按了返回、路由还在退出动画里时页面仍然 mounted，但路由已经不再活动：
+      // 原因写在页面上会随页面一起消失，也要算作页面已经退出
+      if (!mounted || ModalRoute.of(context)?.isActive == false) {
         // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
         // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
         SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
