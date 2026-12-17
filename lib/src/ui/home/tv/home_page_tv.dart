@@ -33,6 +33,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 主屏现在露在外面、有电源键（连接失败的原因写在电源键下面，看得见）。
+///
+/// `VpnErrorListener` 靠它决定电视上连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍）；
+/// 在子页、被顶层页面盖住、没有订阅时照弹，不能什么都不说。
+final ValueNotifier<bool> tvHomeShowsFailure = ValueNotifier<bool>(false);
+
 /// TV 主屏：左上角是标志和应用名；左边是电源键和连接状态，右边是两组拼块——当前节点和当前订阅一组，
 /// 设置一组。
 ///
@@ -46,12 +52,6 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 颜色和手机一样：电源键用电源键的那组颜色，已连接时整套配色换成品牌蓝（由根部渐变）；
 /// 状态词前的圆点失败时变红。
-/// 主屏现在露在外面、有电源键（连接失败的原因写在电源键下面，看得见）。
-///
-/// `VpnErrorListener` 靠它决定电视上连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍）；
-/// 在子页、被顶层页面盖住、没有订阅时照弹，不能什么都不说。
-final ValueNotifier<bool> tvHomeShowsFailure = ValueNotifier<bool>(false);
-
 class HomePageTv extends StatefulWidget {
   const HomePageTv({super.key});
 
