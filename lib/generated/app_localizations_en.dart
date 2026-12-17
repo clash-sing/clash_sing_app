@@ -1424,6 +1424,9 @@ class SEn extends S {
       'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
 
   @override
+  String get tvLogLevel => 'Level';
+
+  @override
   String get tvImportStep1 =>
       'Scan the QR code on the right with your phone camera';
 

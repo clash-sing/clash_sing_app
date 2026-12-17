@@ -654,6 +654,8 @@
   "@tvSubUpdating": {"description": "电视订阅页：这个订阅正在更新时「更新」胶囊上的字（再按不会重复发起）"},
   "tvLogFilterNote": "勾上的等级以后才收进来，已经显示的不变；按返回键关闭",
   "@tvLogFilterNote": {"description": "电视日志页：筛选对话框标题下的说明（筛选只管以后收进来的日志；对话框没有「确定」，按返回键关）"},
+  "tvLogLevel": "日志等级",
+  "@tvLogLevel": {"description": "电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）"},
   "tvImportStep1": "用手机相机扫右边的二维码",
   "@tvImportStep1": {"description": "电视「用手机添加订阅」页：第一步"},
   "tvImportStep2": "在手机打开的页面里粘贴订阅链接，点「发送到 TV」",

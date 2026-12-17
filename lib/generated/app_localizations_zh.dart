@@ -1374,6 +1374,9 @@ class SZh extends S {
   String get tvLogFilterNote => '勾上的等级以后才收进来，已经显示的不变；按返回键关闭';
 
   @override
+  String get tvLogLevel => '日志等级';
+
+  @override
   String get tvImportStep1 => '用手机相机扫右边的二维码';
 
   @override
@@ -2796,6 +2799,9 @@ class SZhHant extends SZh {
 
   @override
   String get tvLogFilterNote => '勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉';
+
+  @override
+  String get tvLogLevel => '日誌等級';
 
   @override
   String get tvImportStep1 => '用手機相機掃右邊的二維碼';

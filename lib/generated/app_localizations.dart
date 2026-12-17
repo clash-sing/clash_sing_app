@@ -2597,6 +2597,12 @@ abstract class S {
   /// **'勾上的等级以后才收进来，已经显示的不变；按返回键关闭'**
   String get tvLogFilterNote;
 
+  /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
+  ///
+  /// In zh, this message translates to:
+  /// **'日志等级'**
+  String get tvLogLevel;
+
   /// 电视「用手机添加订阅」页：第一步
   ///
   /// In zh, this message translates to:

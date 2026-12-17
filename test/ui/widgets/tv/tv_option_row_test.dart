@@ -122,7 +122,7 @@ void main() {
     expect(tester.getSize(chip('row', '浅色')).height, TvStyle.chipHeight);
   });
 
-  testWidgets('一行只比选项高出上下各 6（不再按一行触控高度另外撑高）：同屏放得下更多项', (tester) async {
+  testWidgets('一行就是选项加上下各 6（optionRowExtent），不另外撑高：同屏放得下更多项', (tester) async {
     await pump(
       tester,
       Align(
@@ -136,7 +136,7 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byKey(const ValueKey('row'))).height, lessThanOrEqualTo(TvStyle.chipHeight + 12));
+    expect(tester.getSize(find.byKey(const ValueKey('row'))).height, TvStyle.optionRowExtent);
   });
 
   testWidgets('下键不跳行：下一行的选项和这里的选项上下不对齐时，也落到紧挨着的下一行', (tester) async {

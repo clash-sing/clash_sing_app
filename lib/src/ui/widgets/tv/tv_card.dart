@@ -6,9 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'tv_focus.dart';
 import 'tv_style.dart';
 
-/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、底色略深（见 [TvSurface]）。
+/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、底色略深，并放大一点（见 [TvSurface]）。
 /// 一组挨着的卡片拼成一个大圆角矩形：圆角由 [radius] 给（`tileRadius`，见 [TvTileColumn]）。
-/// OK 键 / 空格 / 点击 触发 [onActivate]；遥控器方向键由框架默认方向遍历处理。
+/// OK 键 / 空格 / 点击 触发 [onActivate]。方向键不在这里处理：交给外面（页面自己的按键处理，
+/// 或者框架默认的方向遍历）。
 ///
 /// [onActivate] 为 null 时卡片不可聚焦（方向遍历会跳过），
 /// 避免纯展示卡片截停遥控器焦点。
@@ -155,6 +156,9 @@ class TvListItem extends StatelessWidget {
   /// 外面要把焦点直接交给这一行时传入
   final FocusNode? focusNode;
 
+  /// 这一行最矮多高（设置页和行内选值的行对齐时传 [TvStyle.optionRowExtent]）
+  final double minHeight;
+
   const TvListItem({
     super.key,
     required this.title,
@@ -165,6 +169,7 @@ class TvListItem extends StatelessWidget {
     this.autofocus = false,
     this.radius,
     this.focusNode,
+    this.minHeight = TvStyle.hitExtent,
   });
 
   @override
@@ -180,7 +185,7 @@ class TvListItem extends StatelessWidget {
       capsule: subtitle == null,
       radius: radius,
       focusNode: focusNode,
-      minHeight: TvStyle.hitExtent,
+      minHeight: minHeight,
       padding: EdgeInsets.fromLTRB(24, subtitle == null ? 12 : 14, 20, subtitle == null ? 12 : 14),
       child: Row(
         children: [
@@ -210,7 +215,7 @@ class TvListItem extends StatelessWidget {
   }
 }
 
-/// TV 设置行：语义化包装（title/subtitle 为 String）
+/// TV 设置行：语义化包装（title/subtitle 为 String）。没有副标题时和同一页行内选值的行一样高
 class TvSettingTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -251,6 +256,7 @@ class TvSettingTile extends StatelessWidget {
       onActivate: onActivate,
       autofocus: autofocus,
       radius: radius,
+      minHeight: TvStyle.optionRowExtent,
     );
   }
 }

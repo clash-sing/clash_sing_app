@@ -260,6 +260,14 @@ void main() {
     expect(find.descendant(of: row, matching: find.byType(Icon, skipOffstage: false)), findsNothing);
   });
 
+  testWidgets('只有一行字的开关行（代理日志）和行内选值的行一样高，同一页的行高不参差', (tester) async {
+    await pumpSettings(tester);
+    double height(String key) => tester.getSize(find.byKey(ValueKey(key), skipOffstage: false)).height;
+    final optionRow = height('tv-setting-theme');
+    expect(height('tv-setting-log'), optionRow);
+    expect(height('tv-setting-view-log'), optionRow);
+  });
+
   testWidgets('拼块：外观与语言一组，节点两项一组，日志两项一组；允许不安全连接单独一块', (tester) async {
     final bloc = _RecordingVpnBloc(
       VpnState(clashMode: ClientClashMode(modes: const ['Rule', 'global'], currentMode: 'Rule')),

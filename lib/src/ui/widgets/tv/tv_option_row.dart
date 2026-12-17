@@ -166,7 +166,7 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
       onFocusChange: _onRowFocus,
       onKeyEvent: _onRowKey,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: TvStyle.hitExtent),
+        constraints: const BoxConstraints(minHeight: TvStyle.optionRowExtent),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: tone.card,

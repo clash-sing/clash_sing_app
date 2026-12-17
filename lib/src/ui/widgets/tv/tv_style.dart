@@ -57,7 +57,7 @@ abstract final class TvStyle {
   /// 不在拼块里的单独一块的圆角（拼块的圆角见 `tileRadius`）；一行高的按钮是胶囊。
   static const double radius = 28;
 
-  /// 列表里一行（行式条目、行内选值那一行）的最小高度。
+  /// 列表里一行（行式条目）的最小高度。
   static const double hitExtent = 56.0;
 
   /// 页头（标题和页头的按钮）那一行的高度。
@@ -65,6 +65,9 @@ abstract final class TvStyle {
 
   /// 带文字的胶囊按钮的高度（Compose for TV 的按钮最矮 40）。
   static const double chipHeight = 48;
+
+  /// 行内选值那一行的高度：胶囊上下各留 6。设置页的开关行也取这个高度，同一页的行一样高。
+  static const double optionRowExtent = chipHeight + 12;
 
   // 字号（设计画布上的大小）。手机的字阶到 16 为止；电视隔得远，整体大一档。
   /// 说明、读数的标签。

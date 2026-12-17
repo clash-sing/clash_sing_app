@@ -560,6 +560,7 @@
   "tvSubUpdate": "Update",
   "tvSubUpdating": "Updating",
   "tvLogFilterNote": "Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.",
+  "tvLogLevel": "Level",
   "tvImportStep1": "Scan the QR code on the right with your phone camera",
   "tvImportStep2": "Paste the subscription link on the page that opens, then tap the send button",
   "tvImportStep3": "The TV imports it automatically",

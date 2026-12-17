@@ -197,7 +197,7 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
               (r) => TvOptionRow<LogLevel?>(
                     key: const ValueKey('tv-setting-log'),
                     radius: r,
-                    title: l10n.logLevel,
+                    title: l10n.tvLogLevel,
                     options: [
                       (l10n.defaultValue, null),
                       for (final e in LogLevel.values) (e.name, e),
