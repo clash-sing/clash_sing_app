@@ -758,7 +758,8 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
                             const SizedBox(height: 2),
                           ],
                           Text(
-                            '${node.type} · ${node.reason}',
+                            // 原因里可能带着别的节点名（例如被跳过的前置节点），同样按界面上节点名的样子写
+                            '${node.type} · ${displayNodeName(node.reason)}',
                             style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
                           ),
                         ],

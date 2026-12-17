@@ -97,6 +97,23 @@ void main() {
     expect(find.text('vless · invalid uuid'), findsOneWidget);
   });
 
+  testWidgets('「查看」：原因里提到的节点名同样按界面上的样子写（不画的旗去掉）', (tester) async {
+    // 前置节点被跳过时，原因里带着那个节点的名字
+    const tw = '\u{1F1F9}\u{1F1FC}';
+    const skippedDetour = SkippedOutbound(tag: 'node-e', type: 'vless', reason: 'detour outbound skipped: $tw node-f');
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) async => ok(profile.url, [skippedDetour]),
+    );
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
+
+    await tester.tap(view);
+    await tester.pumpAndSettle();
+    expect(find.text('vless · detour outbound skipped: node-f'), findsOneWidget);
+    expect(find.textContaining(tw), findsNothing);
+  });
+
   testWidgets('矮的屏、英文、字号放大一倍：面板的标题、说明和清单一起滚动，不溢出，最后一个节点也看得到', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(640, 320);
