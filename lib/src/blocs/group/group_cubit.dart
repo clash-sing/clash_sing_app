@@ -109,9 +109,9 @@ class GroupCubit extends Cubit<GroupState> {
     _testAfterConnect(groups);
   }
 
-  /// 连上后第一次拿到分组时，[chain]（当前选中的链路）上有自动选择组、正在用的节点还没有
-  /// 测速结果的，逐个测这一组的节点，每次连接最多一次。只看正在用的那个：别的自动选择组可能有相同的
-  /// 节点，先测完了，它的结果不会让这一组换节点。
+  /// 连上后第一次在 [chain]（当前选中的链路）上看到自动选择组时，正在用的节点还没有测速结果的，
+  /// 逐个测这一组的节点，每次连接最多一次。只看正在用的那个：别的自动选择组可能有相同的节点，
+  /// 先测完了，它的结果不会让这一组换节点。
   ///
   /// 内核连上后自己会测一轮，但整批测完才写结果（sing-box 1.14.5 起），在那之前自动选择组
   /// 一直用组里第一个节点；第一个不通或很慢时，要等好几秒才换。单个节点的测速接口每测完一个
@@ -123,9 +123,9 @@ class GroupCubit extends Cubit<GroupState> {
   void _testAfterConnect(List<ClientGroup> chain) {
     final all = _vpnBloc.state.groups;
     if (chain.isEmpty || all == null || identical(all, _previousGroups) || _autoTested == _connection) return;
-    _autoTested = _connection;
     final index = chain.indexWhere((group) => group.type == OutboundType.urltest);
     if (index < 0) return;
+    _autoTested = _connection;
     final tag = chain[index].tag;
     if (_recordTimeOf(chain.last.selected) != 0) return;
     final profileId = _profileCubit.state.profileId;
@@ -248,16 +248,17 @@ class GroupCubit extends Cubit<GroupState> {
 
     if (untilFirstOk) {
       var passed = false;
-      // 用户改选了别的节点：这一组不再使用，或者成员里的手动选择组换了选中的节点、要测的节点变了，
-      // 后面的不用测
-      bool inUse() =>
+      // 后面的不用测了：正在用的节点有了结果（内核自己测出来的，或者界面进程冻结期间测通的）；
+      // 用户改选了别的节点，这一组不再使用；成员里的手动选择组换了选中的节点，要测的节点变了
+      bool needed() =>
           state.groups.any((group) => group.tag == tag) &&
+          _recordTimeOf(state.groups.last.selected) == 0 &&
           listEquals(_autoTestNodes(tag, _vpnBloc.state.groups ?? const <ClientGroup>[]), nodes);
       _verdicts.beginRound();
       try {
         await testNodes(
           nodes,
-          (node) => current() && inUse() && !passed ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
+          (node) => current() && needed() && !passed ? probeOnce(node) : Future.value(const NodeDelayUnknown()),
           onResult: (_, result) => passed = passed || result is NodeDelayOk,
         );
       } finally {

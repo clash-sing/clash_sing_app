@@ -100,18 +100,17 @@ List<ClientGroup> _groups({String selected = 'auto', Set<String> tested = const 
 ];
 
 /// 选择组 proxy 选中自动选择组 auto；auto 的成员是 [members]，其中的分组在 [inner] 里。
-/// [tested] 是已经有测速结果的节点；auto 正在用 [using]，不写时是第一个成员。
+/// [tested] 是已经有测速结果的节点；auto 正在用第一个成员。
 List<ClientGroup> _nestedGroups(
   List<String> members,
   List<({String tag, String type, String selected, List<String> members})> inner, {
   Set<String> tested = const {},
-  String? using,
 }) {
   final types = {'auto': 'urltest', for (final g in inner) g.tag: g.type};
   return [
     for (final g in [
       (tag: 'proxy', type: 'selector', selected: 'auto', members: ['auto']),
-      (tag: 'auto', type: 'urltest', selected: using ?? members.first, members: members),
+      (tag: 'auto', type: 'urltest', selected: members.first, members: members),
       ...inner,
     ])
       ClientGroup(
@@ -254,6 +253,21 @@ void main() {
     expect(t.asked, _nodes.take(10));
   });
 
+  test('正在用的节点已经有了结果（内核自己测出来的）：不再发起新的', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups());
+    await t.push(const ProxyStarted(), _groups(tested: {'node-5'}));
+    await t.reply('node-0', const NodeDelayFailed());
+    expect(t.asked, _nodes.take(10));
+  });
+
+  test('连上时用的是手动选的节点，内核还没测完就改选自动选择组：照样测', () async {
+    final t = _Rig();
+    await t.push(const ProxyStarted(), _groups(selected: 'node-0'));
+    await t.push(const ProxyStarted(), _groups());
+    expect(t.asked, _nodes.take(10));
+  });
+
   test('测的时候节点列表不重排，测完再排：结果一个一个回来，列表不能在手指下面跳', () async {
     final t = _Rig();
     expect(t.verdicts.testing, isFalse);
@@ -369,15 +383,14 @@ void main() {
       expect(t.asked, _nodes.take(10), reason: '改选了手动选择组以后，自动一轮不应当再发起新的请求');
     });
 
-    test('只是自动选择组自己换了节点、有了测速结果：接着测后面的节点', () async {
-      List<ClientGroup> groups({String? using, String inner = 'node-11', Set<String> tested = const {}}) =>
+    test('里面的自动选择组自己换了节点、没在用的节点有了结果：接着测后面的节点', () async {
+      List<ClientGroup> groups({String inner = 'node-11', Set<String> tested = const {}}) =>
           _nestedGroups(
             [..._nodes.take(10), 's1', 'u1'],
             [
               (tag: 's1', type: 'selector', selected: 'node-10', members: ['other-10', 'node-10']),
               (tag: 'u1', type: 'urltest', selected: inner, members: ['node-11', 'node-12']),
             ],
-            using: using,
             tested: tested,
           );
       final t = _Rig();
@@ -386,9 +399,6 @@ void main() {
       await t.push(const ProxyStarted(), groups(inner: 'node-12', tested: {'node-3', 'node-12'}));
       await t.reply('node-0', const NodeDelayFailed());
       expect(t.asked, _nodes.take(11), reason: '要测的节点没有变，自动一轮应当照常往下测');
-      await t.push(const ProxyStarted(), groups(using: 'u1', inner: 'node-12', tested: {'node-3', 'node-12'}));
-      await t.reply('node-1', const NodeDelayFailed());
-      expect(t.asked, _nodes.take(12), reason: '要测的节点没有变，自动一轮应当照常往下测');
     });
 
     test('用户点的测速：仍测全部成员', () async {
