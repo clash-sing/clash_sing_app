@@ -976,12 +976,13 @@ void main() {
 
   testWidgets('打开页面时申请本地网络权限（Android 17 起手机要连进来需要它）', (tester) async {
     var asked = 0;
-    final original = localNetworkPermissionChecker;
-    localNetworkPermissionChecker = (context) async {
+    // 导入页用自己的检查入口：被拒时的说明讲的是手机连不进导入页，不是连接时的局域网设备
+    final original = webImportLocalNetworkPermissionChecker;
+    webImportLocalNetworkPermissionChecker = (context) async {
       asked++;
       return true;
     };
-    addTearDown(() => localNetworkPermissionChecker = original);
+    addTearDown(() => webImportLocalNetworkPermissionChecker = original);
     await bootstrapDb(tester);
     await pumpPage(tester);
     final l10n = S.of(tester.element(find.byType(WebImportPageTv)));

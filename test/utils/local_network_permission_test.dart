@@ -135,6 +135,38 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('Web 导入申请后被拒：提示手机可能打不开导入页，不说局域网设备', (tester) async {
+      final fake = _FakePermissionHandler(
+        status: PermissionStatus.denied,
+        requestResult: PermissionStatus.denied,
+      );
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context, forWebImport: true), isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text(S.of(context).webImportDeniedLocalNetworkTip), findsOneWidget);
+      expect(find.text(S.of(context).deniedLocalNetworkPermissionTip), findsNothing);
+      expect(find.text(S.of(context).goToSettings), findsOneWidget);
+    });
+
+    testWidgets('Web 导入时已被永久拒绝：提示手机可能打不开导入页并引导去设置', (tester) async {
+      final fake = _FakePermissionHandler(status: PermissionStatus.permanentlyDenied);
+      PermissionHandlerPlatform.instance = fake;
+      final context = await pumpContext(tester);
+
+      expect(await requestLocalNetworkPermission(context, forWebImport: true), isFalse);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(S.of(context).webImportPermanentlyDeniedLocalNetworkTip),
+        findsOneWidget,
+      );
+      expect(
+        find.text(S.of(context).permanentlyDeniedLocalNetworkPermissionTip),
+        findsNothing,
+      );
+    });
   });
 }
 

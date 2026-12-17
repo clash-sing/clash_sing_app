@@ -137,9 +137,10 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     super.initState();
     _begin();
     // Android 17 起没有本地网络权限时，同一局域网的手机可能连不进导入服务
-    // （系统的本地网络保护）。和连接入口一样只申请、不拦：被拒时检查函数自己给出说明
+    // （系统的本地网络保护）。和连接入口一样只申请、不拦：被拒时检查函数自己给出说明，
+    // 说明讲的是手机连不进导入页
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(localNetworkPermissionChecker(context));
+      if (mounted) unawaited(webImportLocalNetworkPermissionChecker(context));
     });
   }
 

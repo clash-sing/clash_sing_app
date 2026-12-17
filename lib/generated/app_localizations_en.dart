@@ -515,6 +515,14 @@ class SEn extends S {
       'Couldn\'t get the TV\'s local network address. Check that the TV is connected to Wi-Fi or Ethernet.';
 
   @override
+  String get webImportDeniedLocalNetworkTip =>
+      'No local network permission: your phone may not be able to open the TV\'s import page.';
+
+  @override
+  String get webImportPermanentlyDeniedLocalNetworkTip =>
+      'Local network permission is off: your phone may not be able to open the TV\'s import page. Allow it under Permissions > Nearby devices.';
+
+  @override
   String get setAsCurrent => 'Set as current';
 
   @override
