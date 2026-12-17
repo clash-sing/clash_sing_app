@@ -789,7 +789,9 @@ void main() {
       mockClipboard(tester, 'https://example.com/sub');
       await pumpPage(
         tester,
-        fetch: ({required link, name, userAgent}) async => throw Exception('Error: Bad state: No element'),
+        fetch: ({required link, name, userAgent}) async => throw Exception(
+          'Invalid nodes cannot be skipped: no usable proxy outbound left (skipped: node-a (shadowsocks): unknown method: x)',
+        ),
       );
       final line = find.byKey(const ValueKey('save-failure'));
       await tester.tap(find.byKey(const ValueKey('paste-link')));

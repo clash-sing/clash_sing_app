@@ -51,9 +51,21 @@ void main() {
     return jsonEncode(template);
   }
 
-  test('Clash 订阅的节点全部不能用：写「没有能用的节点」，不写「内容不是订阅」', () async {
+  test('节点都能用、只是没有 select 分组：不写「没有能用的节点」', () async {
+    // 插件对这种订阅和节点全坏的 Clash 订阅抛同一句通用的解析错误，分不出是哪一种
+    final e = await failureOf([
+      'proxies:',
+      '  - ${ss('node-a', 'aes-128-gcm')}',
+      '  - ${ss('node-b', 'aes-128-gcm')}',
+      'proxy-groups:',
+      '  - {name: auto, type: url-test, proxies: [node-a, node-b], url: http://example.com, interval: 300}',
+    ].join('\n'));
+    expect(classifySyncFailure(e), isNot(SyncFailure.noUsableNodes), reason: '$e');
+  });
+
+  test('Clash 订阅的节点全部不能用：插件只给通用的解析错误，按原来的规则分类', () async {
     final e = await failureOf(clash([ss('node-a', badCipher), ss('node-b', badCipher)]));
-    expect(classifySyncFailure(e), SyncFailure.noUsableNodes, reason: '$e');
+    expect(classifySyncFailure(e), SyncFailure.notSubscription, reason: '$e');
     expect(rejectedNodesOf(e), isEmpty);
   });
 

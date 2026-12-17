@@ -126,13 +126,13 @@ bool _isParseFailureFromPlugin(Object error) {
 /// **这依赖插件的文案**：插件改了这一句，这里要跟着改（有测试走真实的解析器守着）。
 const _nodesRejectedPrefix = 'Invalid nodes cannot be skipped: ';
 
-/// 节点全被跳过：原生订阅里插件报「no usable proxy outbound left」；Clash 和分享链接订阅
-/// 在去掉全部节点后，插件生成分组时报 `Bad state: No element`（包成 `Exception: Error: …`）。
+/// 节点全被跳过：只认插件明确报出的「no usable proxy outbound left」。
+/// Clash 和分享链接订阅的节点全被去掉时，插件报的是 `Bad state: No element`；没有 select 分组
+/// 的订阅（节点都能用）也报这一句，分不出是哪一种，所以它仍按通用的解析错误分类。
 bool _isNoUsableNodes(Object error) {
   if (error is! Exception) return false;
   final text = error.toString();
-  return (text.contains(_nodesRejectedPrefix) && text.contains('no usable proxy outbound left')) ||
-      text.startsWith('Exception: Error: Bad state: No element');
+  return text.contains(_nodesRejectedPrefix) && text.contains('no usable proxy outbound left');
 }
 
 bool _isNodesRejected(Object error) => error is Exception && error.toString().contains(_nodesRejectedPrefix);
