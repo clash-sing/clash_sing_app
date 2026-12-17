@@ -16,12 +16,14 @@ import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_path_provider.dart';
@@ -478,6 +480,62 @@ void main() {
 
     testWidgets('文案含 File not exists 的错误：失败页写原文第一行', (tester) async {
       await failWith(tester, Exception('File not exists'), 'Exception: File not exists');
+    });
+  });
+
+  group('导入失败的原因：下载订阅出错', () {
+    /// 导入抛出 [error]，走到失败页
+    Future<S> failWith(WidgetTester tester, Object error) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester, importProfile: (link, name) async => throw error);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      return l10n;
+    }
+
+    // 服务器中途断开、返回 3xx 等归不了类的下载错误：Dio 的原文是给开发者看的英文
+    for (final (name, error) in [
+      (
+        '连接中途断开',
+        DioException(
+          requestOptions: RequestOptions(path: 'https://example.com/sub'),
+          type: DioExceptionType.unknown,
+          error: const HttpException('Connection closed before full header was received'),
+        ),
+      ),
+      (
+        '服务器返回 3xx',
+        DioException(
+          requestOptions: RequestOptions(path: 'https://example.com/sub'),
+          type: DioExceptionType.badResponse,
+          response: Response(requestOptions: RequestOptions(path: 'https://example.com/sub'), statusCode: 302),
+        ),
+      ),
+    ]) {
+      testWidgets('$name：失败页不写 Dio 的英文原文，写和订阅下载失败一样的提示', (tester) async {
+        final l10n = await failWith(tester, error);
+        expect(find.textContaining('DioException'), findsNothing);
+        expect(find.text(translateSubscriptionError(error)), findsOneWidget);
+        expect(find.text(l10n.retry), findsOneWidget);
+      });
+    }
+
+    testWidgets('导入失败时把原始错误写进日志：页面上只有归类后的原因', (tester) async {
+      final events = <LogEvent>[];
+      void listener(LogEvent event) => events.add(event);
+      Logger.addLogListener(listener);
+      addTearDown(() => Logger.removeLogListener(listener));
+      final error = Exception('示例：导入出错');
+
+      await failWith(tester, error);
+      expect(
+        events.where((e) => e.level == Level.warning && identical(e.error, error)),
+        isNotEmpty,
+        reason: '导入失败的原始错误没有写进日志',
+      );
     });
   });
 

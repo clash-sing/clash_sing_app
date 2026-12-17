@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
@@ -269,7 +270,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       _popTimer = Timer(const Duration(seconds: 4), () {
         if (mounted) Navigator.of(context).pop();
       });
-    } catch (e) {
+    } catch (e, st) {
+      // 页面上只写归类后的原因，原始错误写进日志，排查时看得到
+      AppLogger.w('网页导入失败', tag: 'WebImportPageTv', error: e, stackTrace: st);
       // 对齐成功路径的 flush 边距：importProfile 瞬时失败时 force close
       // 同样会截断手机端尚未刷出的 200 成功页
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -310,7 +313,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   }
 
   /// 导入失败的原因：能归类的写类别（「超时」「链接失效」等，和订阅条目上的写法一致），
-  /// 归不了类的写原文第一行；原文也没有时返回 null。
+  /// 归不了类的下载错误（DioException）写和订阅下载失败一样的提示（有状态码时带上状态码），
+  /// Dio 的原文是给开发者看的英文；其余归不了类的写原文第一行；原文也没有时返回 null。
   ///
   /// 文件错误也写原文：网页导入只收 http/https 链接，不会有「本地订阅文件读不了」，
   /// 这里抛出的文件错误是落库、设为当前时本机写配置文件失败，写成「文件读不了」是错的原因。
@@ -319,6 +323,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     if (failure != SyncFailure.other && failure != SyncFailure.fileUnreadable) {
       return syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error));
     }
+    if (error is DioException) return translateSubscriptionError(error);
     final line = firstLineOf(error.toString());
     return line.isEmpty ? null : line;
   }
