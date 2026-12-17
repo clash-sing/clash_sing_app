@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/split_tunneling/desktop/split_tunneling_page_desktop.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +17,9 @@ class SplitTunnelingPage extends StatelessWidget {
       create: (_) => SplitTunnelingCubit(),
       child: ResponsiveLayout(
         mobileUI: SplitTunnelingPageMobile(),
-        desktopUI: SplitTunnelingPageDesktop(),
+        // 宽屏的实现只用在桌面平台。Android 宽屏（平板横屏）也用完整的那一页，
+        // 不然同一台设备转个方向就少一个功能
+        desktopUI: isDesktopPlatform ? SplitTunnelingPageDesktop() : null,
       ),
     );
   }
