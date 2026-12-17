@@ -84,13 +84,21 @@ void main() {
     // 看得见、点得到的应用（不含搜索框里的提示文字）
     final visibleApps = find.byWidgetPredicate((w) => w is Text && RegExp(r'^应用\d\d$').hasMatch(w.data ?? '')).hitTestable();
 
-    // 这一项应用露出来了：点得到，名字整行在搜索框下面、保存按钮上面（没被搜索框盖住，也没被保存按钮挡住）
-    void expectAppShown(WidgetTester tester, String name) {
+    // 列表露出来的上沿：钉住的搜索框那一段的下沿。那一段是输入框加下边 Tiles.gap 的留白，
+    // 留白也铺了页面底色、盖在滚上来的列表上面，所以比输入框下沿再往下 Tiles.gap
+    double pinnedBottom(WidgetTester tester) => tester.getRect(search).bottom + Tiles.gap;
+
+    // 这一项应用露出来了：点得到，名字整行在钉住的搜索框那一段下面、保存按钮上面（没被盖住，也没被保存按钮挡住）。
+    // [belowFieldOnly]：正文矮于「输入框上沿 + 光标 + scrollPadding 下边 + 一行应用」时（700×360、键盘 200），
+    // 输入框露出光标以后第一行放不下，上沿压在钉住的那一段下面：输入框下沿 49、钉住那一段下沿 53，
+    // 第一行 39～95、名字 49～69，名字最上面 4 像素在留白底下。这时只要求名字不在输入框底下
+    void expectAppShown(WidgetTester tester, String name, {bool belowFieldOnly = false}) {
       // 只找列表里的名字，不算搜索框里输入的同一串字
       final app = find.byWidgetPredicate((w) => w is Text && w.data == name);
       expect(app.hitTestable(), findsOneWidget, reason: '$name 点不到（被盖住或在屏幕外）');
       final rect = tester.getRect(app);
-      expect(rect.top, greaterThanOrEqualTo(tester.getRect(search).bottom), reason: '$name 被搜索框盖住');
+      final top = belowFieldOnly ? tester.getRect(search).bottom : pinnedBottom(tester);
+      expect(rect.top, greaterThanOrEqualTo(top), reason: '$name 被搜索框盖住');
       expect(rect.bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '$name 被保存按钮挡住');
     }
 
@@ -146,7 +154,8 @@ void main() {
         expect(field.bottom, lessThanOrEqualTo(saveTop), reason: '搜索框被保存按钮挡住');
         expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(size.height - 200), reason: '保存按钮被键盘盖住');
         expect(tester.getTopLeft(find.text('应用00')).dy, lessThan(saveTop), reason: '搜到的第一项没露出来');
-        expectAppShown(tester, '应用00');
+        final short = size == const Size(700, 360);
+        expectAppShown(tester, '应用00', belowFieldOnly: short);
         // 键盘弹出、页面换排法以后，焦点还在搜索框里，输入法还连着（键盘不会自己收起）
         expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
         expect(tester.testTextInput.isVisible, isTrue);
@@ -155,7 +164,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(tester.getRect(search).bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy));
-        expectAppShown(tester, '应用10');
+        expectAppShown(tester, '应用10', belowFieldOnly: short);
       });
     }
 
@@ -258,7 +267,7 @@ void main() {
       await tester.pump();
       tester.view.viewInsets = const FakeViewPadding(bottom: 200);
       await tester.pumpAndSettle();
-      expectAppShown(tester, '应用00');
+      expectAppShown(tester, '应用00', belowFieldOnly: true);
     }
 
     // 搜不到时内容变短，滚动位置被框架夹到新的末尾；结果恢复以后搜索框和第一项仍看得见
@@ -320,7 +329,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(field, tester.getRect(search), reason: '露出搜索框晚了一帧以上');
       expect(first, tester.getRect(find.text('应用00')), reason: '露出搜索框晚了一帧以上');
-      expectAppShown(tester, '应用00');
+      expectAppShown(tester, '应用00', belowFieldOnly: true);
     });
 
     testWidgets('300×600 键盘弹出以后清空已选（说明变成两行、应用数不变）：不滚动', (tester) async {
@@ -355,12 +364,12 @@ void main() {
       expect(pixels(tester), before, reason: '说明区变高、应用数不变时页面滚动了');
     });
 
-    // 第一行应用整行露出来：在搜索框下面、正文和保存按钮上面
+    // 第一行应用整行露出来：在钉住的搜索框那一段下面、正文和保存按钮上面
     void expectFirstRowShown(WidgetTester tester) {
       final row = tester.getRect(find.byKey(const ValueKey('com.example.app0')));
       final body = tester.getRect(find.byType(CustomScrollView));
       expect(tester.getRect(search).top, greaterThanOrEqualTo(body.top), reason: '搜索框被推出正文上沿');
-      expect(row.top, greaterThanOrEqualTo(tester.getRect(search).bottom), reason: '第一行被搜索框盖住');
+      expect(row.top, greaterThanOrEqualTo(pinnedBottom(tester)), reason: '第一行被搜索框盖住');
       expect(row.bottom, lessThanOrEqualTo(body.bottom), reason: '第一行没有整行露出来');
       expect(row.bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '第一行被保存按钮挡住');
     }
@@ -512,7 +521,7 @@ void main() {
       expect(pixels(tester), before, reason: '换排法以后滚动位置变了');
       expect(tester.getTopLeft(item).dy, itemTop, reason: '换排法以后列表跳了');
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
-      expect(tester.getRect(search).bottom, lessThanOrEqualTo(itemTop));
+      expect(pinnedBottom(tester), lessThanOrEqualTo(itemTop));
       expectAppShown(tester, tester.widget<Text>(item).data!);
     });
 
@@ -527,9 +536,8 @@ void main() {
         return row.evaluate().isEmpty ? null : tester.getRect(row);
       }
 
-      // 可见区：搜索框下沿到正文下沿
-      (double, double) shownRange(WidgetTester tester) =>
-          (tester.getRect(search).bottom, tester.getRect(body).bottom);
+      // 可见区：钉住的搜索框那一段的下沿到正文下沿
+      (double, double) shownRange(WidgetTester tester) => (pinnedBottom(tester), tester.getRect(body).bottom);
       bool overlaps(WidgetTester tester, int i) {
         final r = rowRect(tester, i);
         final (top, bottom) = shownRange(tester);
