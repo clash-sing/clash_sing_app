@@ -17,6 +17,7 @@ import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -384,6 +385,73 @@ void main() {
     expect(service.isRunning, isTrue);
   });
 
+  group('导入失败的原因：本地写文件出错时写原文', () {
+    // 网页导入只收 http/https 链接，不存在「本地订阅文件读不了」；导入或落库之后抛出的
+    // 文件错误是本机写配置文件失败，写成「文件读不了」会把人引到错的方向
+    Future<void> failWith(WidgetTester tester, Object error, String expectedLine) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester, importProfile: (link, name) async => throw error);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      expect(find.text(l10n.syncFailureFileUnreadable), findsNothing, reason: '写配置文件失败被写成了文件读不了');
+      expect(find.text(expectedLine), findsOneWidget);
+      expect(find.text(l10n.retry), findsOneWidget);
+    }
+
+    testWidgets('写配置文件失败（FileSystemException）：失败页写原文第一行', (tester) async {
+      const error = FileSystemException('Cannot write file', '/data/example/profile_1.json');
+      await failWith(tester, error, error.toString().split('\n').first.trim());
+    });
+
+    testWidgets('文案含 File not exists 的错误：失败页写原文第一行', (tester) async {
+      await failWith(tester, Exception('File not exists'), 'Exception: File not exists');
+    });
+  });
+
+  group('遥控器确认键重试', () {
+    // 电视没有触摸屏：结果态出现时「重试」要直接拿到焦点，按确认键就能重试。
+    // 这里不点按、不手动给焦点，焦点没拿到时按键没有反应
+    testWidgets('超时态：按确认键重试，回到等待态', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+      await tester.pump(const Duration(minutes: 5));
+      expect(find.text(l10n.webImportTimeout), findsOneWidget);
+      expect(service.isRunning, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      expect(service.isRunning, isTrue);
+    });
+
+    testWidgets('失败态：按确认键重试，回到等待态', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        importProfile: (link, name) async => throw DioException(
+          requestOptions: RequestOptions(path: '/sub'),
+          type: DioExceptionType.receiveTimeout,
+        ),
+      );
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      expect(find.text(l10n.syncFailureTimeout), findsOneWidget);
+      expect(service.isRunning, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      expect(service.isRunning, isTrue);
+    });
+  });
+
   testWidgets('取不到局域网地址：写明原因并给「重试」', (tester) async {
     service = WebImportService.forTest(listInterfaces: () async => []);
     await bootstrapDb(tester);
@@ -471,6 +539,22 @@ void main() {
       expect(calls.length, 1, reason: '按重试又导入了一遍');
       expect(profiles.getProfiles().length, 1);
       expect(find.text(l10n.webImportSuccess), findsOneWidget);
+      expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
+      expect(service.isRunning, isFalse);
+      await settle(tester);
+    });
+
+    testWidgets('设为当前失败：按遥控器确认键重试，只补做设为当前，进入成功态', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1);
+      final l10n = await submitUntilFailed(tester);
+
+      // 不点按、不手动给焦点：「重试」进入失败态时要自己拿到焦点
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+      expect(calls.length, 1, reason: '按重试又导入了一遍');
+      expect(profiles.getProfiles().length, 1);
       expect(profiles.selectedProfileId, profiles.getProfiles().single.id);
       expect(service.isRunning, isFalse);
       await settle(tester);
