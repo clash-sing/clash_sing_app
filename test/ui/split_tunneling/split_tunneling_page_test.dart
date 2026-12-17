@@ -99,9 +99,10 @@ void main() {
       Size size, {
       TargetPlatform platform = TargetPlatform.android,
       TextScaler? textScaler,
+      int count = 20,
     }) async {
       apps = [
-        for (var i = 0; i < 20; i++)
+        for (var i = 0; i < count; i++)
           {'appName': '应用${i.toString().padLeft(2, '0')}', 'packageName': 'com.example.app$i', 'firstInstallTime': i, 'isSystemApp': false},
       ];
       debugDefaultTargetPlatformOverride = platform;
@@ -473,6 +474,139 @@ void main() {
       expect(tester.getRect(search).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(search).bottom, lessThanOrEqualTo(itemTop));
       expectAppShown(tester, tester.widget<Text>(item).data!);
+    });
+
+    // 整页一个滚动、视口里含钉住的部分：翻页的距离只按钉住部分下面露出列表的那一截算，
+    // 连续翻页时没有整行应用被跳过（翻页前最后一行的下一行，翻页后至少露出一部分）
+    group('键盘翻页（PageDown / PageUp）', () {
+      const count = 40;
+      final body = find.byType(CustomScrollView);
+      String name(int i) => '应用${i.toString().padLeft(2, '0')}';
+      Rect? rowRect(WidgetTester tester, int i) {
+        final row = find.byKey(ValueKey('com.example.app$i'), skipOffstage: false);
+        return row.evaluate().isEmpty ? null : tester.getRect(row);
+      }
+
+      // 可见区：搜索框下沿到正文下沿
+      (double, double) shownRange(WidgetTester tester) =>
+          (tester.getRect(search).bottom, tester.getRect(body).bottom);
+      bool overlaps(WidgetTester tester, int i) {
+        final r = rowRect(tester, i);
+        final (top, bottom) = shownRange(tester);
+        return r != null && r.bottom > top && r.top < bottom;
+      }
+
+      // 可见区里整行露出来的应用
+      List<int> fullyShown(WidgetTester tester) {
+        final (top, bottom) = shownRange(tester);
+        return [
+          for (var i = 0; i < count; i++)
+            if (rowRect(tester, i) case final r? when r.top >= top && r.bottom <= bottom) i,
+        ];
+      }
+
+      // 键盘焦点放到这一项应用上（和 Tab 移过去一样，是这一行自己的焦点）
+      Future<void> focusApp(WidgetTester tester, int i) async {
+        final node = Focus.of(tester.element(find.text(name(i))));
+        node.requestFocus();
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus, node, reason: '焦点没放到 ${name(i)} 上');
+      }
+
+      // 每次翻页前把焦点放到可见区里第一个整行露出的应用上（和用方向键移过去一样）：焦点所在的应用滚出去、
+      // 被列表回收以后，焦点回到路由的焦点范围，不再在列表里
+      Future<void> pageThrough(WidgetTester tester, LogicalKeyboardKey key, int pages) async {
+        final down = key == LogicalKeyboardKey.pageDown;
+        for (var p = 0; p < pages; p++) {
+          final rows = fullyShown(tester);
+          expect(rows, isNotEmpty, reason: '可见区里没有整行露出的应用');
+          await focusApp(tester, rows.first);
+          final next = down ? rows.last + 1 : rows.first - 1;
+          expect(next, inInclusiveRange(0, count - 1), reason: '应用不够连续翻 $pages 页');
+          final before = pixels(tester);
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(pixels(tester), isNot(before), reason: '按 ${down ? 'PageDown' : 'PageUp'} 没有滚动');
+          expect(overlaps(tester, next), isTrue, reason: '${down ? 'PageDown' : 'PageUp'} 跳过了 ${name(next)}');
+        }
+      }
+
+      testWidgets('360×800 顶部钉住：焦点在列表里，连按 PageDown 不跳过整行应用', (tester) async {
+        await openAt(tester, const Size(360, 800), count: count);
+        final titleBefore = tester.getTopLeft(title);
+        await pageThrough(tester, LogicalKeyboardKey.pageDown, 3);
+        expect(tester.getTopLeft(title), titleBefore, reason: '测的不是钉住的排法');
+      });
+
+      testWidgets('360×800 顶部钉住：从列表末尾连按 PageUp 不跳过整行应用', (tester) async {
+        await openAt(tester, const Size(360, 800), count: count);
+        final titleBefore = tester.getTopLeft(title);
+        final position = tester.state<ScrollableState>(list).position;
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        await pageThrough(tester, LogicalKeyboardKey.pageUp, 3);
+        expect(tester.getTopLeft(title), titleBefore, reason: '测的不是钉住的排法');
+      });
+
+      testWidgets('700×360 矮屏（顶部那一块已滚走）：PageDown、PageUp 不跳过整行应用', (tester) async {
+        await openAt(tester, const Size(700, 360), count: count);
+        tester.state<ScrollableState>(list).position.jumpTo(400);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text('分应用代理', skipOffstage: false)).bottom,
+          lessThanOrEqualTo(0),
+          reason: '测的不是矮屏的排法',
+        );
+        await pageThrough(tester, LogicalKeyboardKey.pageDown, 3);
+        await pageThrough(tester, LogicalKeyboardKey.pageUp, 3);
+      });
+
+      testWidgets('焦点在搜索框里按 PageDown / PageUp：不抛异常，输入的字和列表位置不变', (tester) async {
+        await openAt(tester, const Size(360, 800), count: count);
+        await tester.tap(search);
+        await tester.enterText(search, '应用');
+        await tester.pumpAndSettle();
+        final before = pixels(tester);
+        for (final key in [LogicalKeyboardKey.pageDown, LogicalKeyboardKey.pageUp, LogicalKeyboardKey.pageDown]) {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+        final editable = tester.widget<EditableText>(find.byType(EditableText));
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.controller.text, '应用');
+        expect(pixels(tester), before, reason: '焦点在搜索框里时翻页键滚动了列表');
+      });
+
+      testWidgets('Ctrl+↓ 按行滚动：仍是一次 50', (tester) async {
+        await openAt(tester, const Size(360, 800), count: count);
+        await focusApp(tester, fullyShown(tester).first);
+        expect(pixels(tester), 0);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(pixels(tester), 50, reason: '按行滚动的距离变了');
+      });
+
+      testWidgets('搜不到应用时，焦点在方式三格上按 PageDown / PageUp：不抛异常', (tester) async {
+        await openAt(tester, const Size(360, 800), count: count);
+        await tester.enterText(search, 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('没有找到应用'), findsOneWidget);
+        final mode = find.descendant(of: find.byKey(const ValueKey('split-mode')), matching: find.text('黑名单'));
+        final node = Focus.of(tester.element(mode));
+        node.requestFocus();
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus, node);
+        for (final key in [LogicalKeyboardKey.pageDown, LogicalKeyboardKey.pageUp]) {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+        expect(pixels(tester), 0);
+      });
     });
 
     group('读屏和键盘', () {

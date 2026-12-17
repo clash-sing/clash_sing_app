@@ -74,6 +74,9 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   // [_reveal] 自己在滚：这时的滚动通知不算用户的滚动
   bool _revealing = false;
 
+  // 翻页键的处理（见 [_PageScrollAction]）；只建一次，重建时不让 Actions 通知下面的部件
+  late final _pageScroll = _PageScrollAction(_pinnedCover);
+
   static const _listBottom = 12.0;
 
   static const _modes = [SplitTunnelingMode.off, SplitTunnelingMode.whitelist, SplitTunnelingMode.blacklist];
@@ -210,6 +213,16 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     } finally {
       _revealing = false;
     }
+  }
+
+  /// 钉住、盖在列表上面的高度（钉住的排法是顶部那一块加搜索框，矮屏的排法只有搜索框）；
+  /// 拿不到顶部那一块时是 null。
+  ({ScrollableState state, double covered})? _pinnedCover() {
+    final headContext = _headSliverKey.currentContext;
+    final head = headContext?.findRenderObject();
+    final state = headContext?.findAncestorStateOfType<ScrollableState>();
+    if (head is! _RenderPageHead || state == null) return null;
+    return (state: state, covered: head.pinnedAll ? head.headExtent + head.tailExtent : head.tailExtent);
   }
 
   /// 推迟的那一次对齐：最后一个手指抬起、滚动停下以后再判断。
@@ -423,6 +436,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         _pointers--;
         _resumePending();
       },
+      // 翻页键（PageDown / PageUp）：视口里含钉住的部分，框架按整个视口的 0.8 翻页会跳过被盖住的那一截，
+      // 改成按露出列表的那一截算；按行滚动等其余情况仍交给框架
+      child: Actions(
+      actions: {ScrollIntent: _pageScroll},
       child: CustomScrollView(
         // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
         semanticChildCount: message == null ? apps.length : null,
@@ -450,6 +467,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
               ),
             ),
         ],
+      ),
       ),
       ),
       ),
@@ -483,6 +501,34 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         ),
       ),
       ),
+    );
+  }
+}
+
+/// 纵向翻页时，翻页的距离按视口减去钉住、盖住列表的部分算（框架默认按整个视口）。
+/// 其余的滚动意图（按行、横向）和拿不到顶部那一块时，照框架的 [ScrollAction] 处理。
+class _PageScrollAction extends ScrollAction {
+  _PageScrollAction(this._cover);
+
+  final ({ScrollableState state, double covered})? Function() _cover;
+
+  @override
+  void invoke(ScrollIntent intent, [BuildContext? context]) {
+    final cover = intent.type == ScrollIncrementType.page ? _cover() : null;
+    if (cover == null || axisDirectionToAxis(intent.direction) != axisDirectionToAxis(cover.state.axisDirection)) {
+      super.invoke(intent, context);
+      return;
+    }
+    final state = cover.state;
+    final position = state.position;
+    // 和框架一样：不允许用户滚动时不动
+    final physics = state.resolvedPhysics;
+    if (physics != null && !physics.shouldAcceptUserOffset(position)) return;
+    final increment = 0.8 * math.max(0.0, position.viewportDimension - cover.covered);
+    position.moveTo(
+      position.pixels + (intent.direction == state.axisDirection ? increment : -increment),
+      duration: const Duration(milliseconds: 100),
+      curve: Curves.easeInOut,
     );
   }
 }
