@@ -2,28 +2,48 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+/// 一块网卡：名字和它的 IPv4 地址。
+typedef LanInterface = ({String name, List<InternetAddress> addresses});
+
 /// 局域网 Web 导入服务：TV 端临时起 HTTP 服务，手机浏览器打开
 /// http://`<TV的IP>:<端口>` 粘贴订阅 URL 推送到 TV。
 ///
 /// 仅在导入流程期间存活：随机端口、一次性提交、超时自动关停。
 class WebImportService {
-  WebImportService._();
+  WebImportService._({Future<List<LanInterface>> Function()? listInterfaces})
+      : _listInterfaces = listInterfaces ?? _systemInterfaces;
   static final WebImportService instance = WebImportService._();
-  factory WebImportService.forTest() => WebImportService._();
+  factory WebImportService.forTest({Future<List<LanInterface>> Function()? listInterfaces}) =>
+      WebImportService._(listInterfaces: listInterfaces);
+
+  /// 列出本机网卡；测试替换成固定列表
+  final Future<List<LanInterface>> Function() _listInterfaces;
+
+  static Future<List<LanInterface>> _systemInterfaces() async {
+    final list =
+        await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+    return [for (final nic in list) (name: nic.name, addresses: nic.addresses)];
+  }
 
   HttpServer? _server;
   Timer? _timer;
   void Function(Uri link, String? name)? _onSubmit;
 
+  /// 每次 start / stop 加一。start 里每个 await 之后比对：变了说明这次启动
+  /// 已经被 stop 或新的 start 取代，关掉自己绑定的端口后返回 null，
+  /// 不覆盖新一次的服务和回调。
+  int _generation = 0;
+
   bool get isRunning => _server != null;
 
-  /// 启动并返回展示用 URL；bind 连续失败 3 次或取不到局域网 IP 返回 null。
+  /// 启动并返回展示用 URL；bind 连续失败 3 次、取不到局域网 IP，
+  /// 或启动过程中被 [stop] / 新的 [start] 取代时返回 null。
   Future<Uri?> start({
     required void Function(Uri subscribeLink, String? name) onSubmit,
     Duration timeout = const Duration(minutes: 5),
   }) async {
     await stop();
-    _onSubmit = onSubmit;
+    final generation = ++_generation;
     HttpServer? bound;
     for (var i = 0; i < 3 && bound == null; i++) {
       try {
@@ -33,31 +53,60 @@ class WebImportService {
       }
     }
     if (bound == null) return null;
-    final ip = await _lanIp();
-    if (ip == null) {
+    if (generation != _generation) {
       await bound.close(force: true);
       return null;
     }
-    _server = bound;
+    final ip = pickLanAddress(await _listInterfaces());
+    if (ip == null || generation != _generation) {
+      await bound.close(force: true);
+      return null;
+    }
+    final server = bound;
+    _server = server;
+    _onSubmit = onSubmit;
     _resetTimer(timeout);
-    bound.listen((request) => _handle(request, timeout),
-        onError: (_) {}, onDone: () => _server = null);
-    return Uri(scheme: 'http', host: ip, port: bound.port);
+    server.listen((request) => _handle(request, timeout),
+        onError: (_) {}, onDone: () {
+      if (identical(_server, server)) _server = null;
+    });
+    return Uri(scheme: 'http', host: ip, port: server.port);
   }
 
-  /// 取本机局域网 IPv4（排除 loopback）
-  Future<String?> _lanIp() async {
-    final list =
-        await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
-    for (final nic in list) {
+  /// 隧道、464XLAT 等虚拟网卡的名字前缀：它们的地址同一局域网里的手机连不上。
+  static const _virtualPrefixes = ['tun', 'tap', 'ppp', 'wg', 'ipsec', 'clat', 'dummy', 'rmnet', 'p2p'];
+
+  /// Wi-Fi、有线网卡的名字前缀（Android 上是 wlan / eth，其它系统常见 en）。
+  static const _lanPrefixes = ['wlan', 'eth', 'en'];
+
+  /// 从网卡列表里选手机能连上的局域网 IPv4。
+  ///
+  /// 跳过回环、链路本地（169.254/16）地址和虚拟网卡：VPN 连着时隧道网卡
+  /// （如 tun0）常排在 Wi-Fi 前面，取第一个地址会拿到隧道地址。
+  /// 优先 Wi-Fi、有线网卡；名字认不出时取私有网段（10/8、172.16/12、192.168/16）的地址。
+  static String? pickLanAddress(List<LanInterface> interfaces) {
+    String? privateFallback;
+    for (final nic in interfaces) {
+      final name = nic.name.toLowerCase();
+      if (_virtualPrefixes.any(name.startsWith)) continue;
       for (final addr in nic.addresses) {
-        if (!addr.isLoopback) return addr.address;
+        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback || addr.isLinkLocal) {
+          continue;
+        }
+        if (_lanPrefixes.any(name.startsWith)) return addr.address;
+        if (privateFallback == null && _isPrivateIPv4(addr)) privateFallback = addr.address;
       }
     }
-    return null;
+    return privateFallback;
+  }
+
+  static bool _isPrivateIPv4(InternetAddress addr) {
+    final b = addr.rawAddress;
+    return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
   }
 
   Future<void> stop() async {
+    _generation++;
     _timer?.cancel();
     _timer = null;
     final server = _server;
@@ -83,7 +132,8 @@ class WebImportService {
         final name = fields['name']?.trim();
         final link = Uri.tryParse(rawUrl);
         final valid = link != null &&
-            (link.isScheme('http') || link.isScheme('https') || link.isScheme('file'));
+            (link.isScheme('http') || link.isScheme('https')) &&
+            link.host.isNotEmpty;
         if (!valid) {
           await _respond(request, 400, _resultHtml(false));
           return;
@@ -130,5 +180,5 @@ button{background:#1E6B52;color:#fff;border:0;border-radius:8px}</style></head>
   static String _resultHtml(bool ok) => '''
 <!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body><h3>${ok ? '已发送，请在 TV 上确认' : '链接无效：仅支持 http(s):// 或 file://'}</h3></body></html>''';
+<body><h3>${ok ? '已发送到电视，导入结果请在电视上查看' : '链接无效：只支持 http:// 或 https:// 开头的订阅链接'}</h3></body></html>''';
 }
