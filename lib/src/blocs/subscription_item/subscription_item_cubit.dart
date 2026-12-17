@@ -134,6 +134,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 同一 profile 的在途同步 future：并发调用复用，避免重复抓取与重复落库。
   final Map<int, Future<bool>> _syncing = {};
 
+  /// 这个订阅是不是正在更新（[sync] 发起、还没结束）。界面据此不再发起第二次，
+  /// 也不再登记第二次结束时的提示。
+  bool isSyncing(int profileId) => _syncing.containsKey(profileId);
+
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
   ///
