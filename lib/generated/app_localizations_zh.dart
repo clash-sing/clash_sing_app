@@ -497,6 +497,12 @@ class SZh extends S {
   String get webImportTimeout => '等待超时，请重试';
 
   @override
+  String get webImportImporting => '正在导入订阅…';
+
+  @override
+  String get webImportNoLanAddress => '没有取到电视的局域网地址，请确认电视已连上 Wi-Fi 或网线';
+
+  @override
   String get setAsCurrent => '设为当前订阅';
 
   @override
@@ -1830,6 +1836,12 @@ class SZhHant extends SZh {
 
   @override
   String get webImportTimeout => '等待逾時，請重試';
+
+  @override
+  String get webImportImporting => '正在匯入訂閱…';
+
+  @override
+  String get webImportNoLanAddress => '沒有取得電視的區域網路位址，請確認電視已連上 Wi-Fi 或網路線';
 
   @override
   String get setAsCurrent => '設為目前訂閱';

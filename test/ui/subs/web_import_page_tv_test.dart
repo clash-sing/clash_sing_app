@@ -14,6 +14,8 @@ import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/ui/subs/tv/web_import_page_tv.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -122,6 +124,38 @@ void main() {
     if (!condition()) fail('等待超时: $what');
   }
 
+  /// 用原始 Socket 向导入页的服务提交一个订阅链接（原因见「重复提交幂等」用例的注释）；
+  /// 返回的 Completer 在收到响应后完成
+  Future<Completer<void>> submit(WidgetTester tester, Uri base) async {
+    final posted = Completer<void>();
+    await tester.runAsync(() async {
+      const body = 'url=https%3A%2F%2Fexample.com%2Fsub';
+      final socket = await Socket.connect(base.host, base.port);
+      socket.write(
+        'POST /import HTTP/1.1\r\n'
+        'Host: ${base.host}:${base.port}\r\n'
+        'Content-Type: application/x-www-form-urlencoded\r\n'
+        'Content-Length: ${utf8.encode(body).length}\r\n'
+        'Connection: close\r\n'
+        '\r\n'
+        '$body',
+      );
+      unawaited(socket.cast<List<int>>().transform(utf8.decoder).join().then((_) => posted.complete()));
+    });
+    return posted;
+  }
+
+  Uri shownUrl(WidgetTester tester) =>
+      Uri.parse(tester.widget<SelectableText>(find.byType(SelectableText)).data!);
+
+  /// 交替驱动一段时间，走完页面里的短延时（300ms 刷盘等）
+  Future<void> settle(WidgetTester tester, {int rounds = 30}) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
   testWidgets('服务启动后 waiting 态展示地址,超时转 timeout 态', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester);
@@ -147,6 +181,15 @@ void main() {
     await tester.pump(const Duration(minutes: 5));
     expect(find.text(S.of(context).webImportTimeout), findsOneWidget);
     expect(service.isRunning, isFalse);
+
+    // 超时后可以直接重试：回到等待态，服务重新监听
+    await tester.tap(find.text(S.of(context).retry));
+    await driveUntil(
+      tester,
+      () => tester.any(find.text(S.of(context).webImportWaiting)),
+      what: '重试后的 waiting 态',
+    );
+    expect(service.isRunning, isTrue);
   });
 
   testWidgets('重复提交幂等:仅首个触发导入并停在 success 态', (tester) async {
@@ -162,7 +205,7 @@ void main() {
           name: 'seed',
           url: 'https://example.com/seed',
         ),
-        configJson: '{}',
+        configJson: _minimalConfigJson,
       );
       seeded = profiles.getProfile(id)!;
     });
@@ -248,7 +291,7 @@ void main() {
     await tester.runAsync(() async {
       final id = await profiles.addProfile(
         entry: ProfileEntry(id: 0, userOrder: 0, name: 'seed', url: 'https://example.com/seed'),
-        configJson: '{}',
+        configJson: _minimalConfigJson,
       );
       seeded = profiles.getProfile(id)!;
     });
@@ -282,7 +325,126 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
   });
+
+  testWidgets('提交后先显示「正在导入」，导入完成以后才显示成功', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late ProfileEntry seeded;
+    await tester.runAsync(() async {
+      final id = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'seed', url: 'https://example.com/seed'),
+        configJson: _minimalConfigJson,
+      );
+      seeded = profiles.getProfile(id)!;
+    });
+    final gate = Completer<WebImportResult>();
+    await pumpPage(tester, importProfile: (link, name) => gate.future);
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+    final posted = await submit(tester, shownUrl(tester));
+    await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportImporting)), what: '正在导入');
+    // 订阅还在下载：不能先说成功
+    expect(find.text(l10n.webImportSuccess), findsNothing);
+
+    await tester.runAsync(() async => gate.complete((profile: seeded, skipped: 0)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+    expect(find.text(l10n.webImportImporting), findsNothing);
+    await settle(tester);
+  });
+
+  testWidgets('导入失败：页面上写出原因并给「重试」，按重试回到等待态', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(
+      tester,
+      importProfile: (link, name) async => throw DioException(
+        requestOptions: RequestOptions(path: '/sub'),
+        type: DioExceptionType.receiveTimeout,
+      ),
+    );
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+    final posted = await submit(tester, shownUrl(tester));
+    await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+    // 原因写在页面上（电视上的提示条一闪就过，离得远看不清）
+    expect(find.text(l10n.syncFailureTimeout), findsOneWidget);
+    expect(service.isRunning, isFalse);
+
+    await tester.tap(find.text(l10n.retry));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+    expect(service.isRunning, isTrue);
+  });
+
+  testWidgets('取不到局域网地址：写明原因并给「重试」', (tester) async {
+    service = WebImportService.forTest(listInterfaces: () async => []);
+    await bootstrapDb(tester);
+    await pumpPage(tester);
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+    expect(find.text(l10n.webImportNoLanAddress), findsOneWidget);
+    expect(find.text(l10n.retry), findsOneWidget);
+  });
+
+  testWidgets('导入还没结束就离开页面：之后导入失败，不会关掉新打开的导入服务', (tester) async {
+    await bootstrapDb(tester);
+    final gate = Completer<WebImportResult>();
+    await pumpPage(tester, importProfile: (link, name) => gate.future);
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    final posted = await submit(tester, shownUrl(tester));
+    await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+
+    // 离开页面（dispose 关掉服务），再打开一次导入（服务是同一个单例）
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      expect(await service.start(onSubmit: (_, _) {}), isNotNull);
+    });
+    expect(service.isRunning, isTrue);
+
+    // 旧页面的导入这时才失败
+    await tester.runAsync(() async => gate.completeError(Exception('boom')));
+    await settle(tester);
+    expect(service.isRunning, isTrue);
+  });
+
+  testWidgets('打开页面时申请本地网络权限（Android 17 起手机要连进来需要它）', (tester) async {
+    var asked = 0;
+    final original = localNetworkPermissionChecker;
+    localNetworkPermissionChecker = (context) async {
+      asked++;
+      return true;
+    };
+    addTearDown(() => localNetworkPermissionChecker = original);
+    await bootstrapDb(tester);
+    await pumpPage(tester);
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    expect(asked, 1);
+  });
+
+  test('Web 导入新建的订阅带默认的自动更新周期（和手机添加页一样是 1440 分钟）', () {
+    final entry = WebImportPageTv.entryFor(
+      SubscriptionFetchResult(
+        singBox: SingBox.fromJson(jsonDecode(_minimalConfigJson) as Map<String, dynamic>),
+        name: '示例订阅',
+        outboundsCount: 2,
+        lastUpdated: 0,
+        subscribeUrl: 'https://example.com/sub',
+        webPageUrl: '',
+        isLocalFile: false,
+      ),
+    );
+    expect(entry.autoUpdateInterval, 1440);
+    expect(entry.url, 'https://example.com/sub');
+  });
 }
+
+/// 最小的 sing-box 配置：只用来构造导入结果
+const _minimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+    '[{"type":"selector","tag":"proxy","outbounds":["direct"]},'
+    '{"type":"direct","tag":"direct"}],"route":{}}';
 
 /// 绕过真实 build 中的 MMKV / 内核 stream 依赖;profileId=0 → hasProfile=false
 /// （触发首启闭环路径）;reload 置空避免真实仓库读取链

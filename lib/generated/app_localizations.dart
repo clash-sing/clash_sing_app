@@ -1043,6 +1043,18 @@ abstract class S {
   /// **'等待超时，请重试'**
   String get webImportTimeout;
 
+  /// No description provided for @webImportImporting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入订阅…'**
+  String get webImportImporting;
+
+  /// No description provided for @webImportNoLanAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有取到电视的局域网地址，请确认电视已连上 Wi-Fi 或网线'**
+  String get webImportNoLanAddress;
+
   /// No description provided for @setAsCurrent.
   ///
   /// In zh, this message translates to:

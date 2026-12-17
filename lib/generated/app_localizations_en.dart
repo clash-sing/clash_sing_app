@@ -508,6 +508,13 @@ class SEn extends S {
   String get webImportTimeout => 'Timed out, please retry';
 
   @override
+  String get webImportImporting => 'Importing subscription…';
+
+  @override
+  String get webImportNoLanAddress =>
+      'Couldn\'t get the TV\'s local network address. Check that the TV is connected to Wi-Fi or Ethernet.';
+
+  @override
   String get setAsCurrent => 'Set as current';
 
   @override
