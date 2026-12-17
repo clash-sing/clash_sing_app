@@ -980,6 +980,9 @@ void main() {
       final cubit = sl<ProfileCubit>() as _FlakySelectCubit;
       expect(cubit.calls, 1, reason: '重试没有补做设为当前');
       expect(cubit.state.profileId, profiles.getProfiles().single.id);
+      // 刷新列表是首次失败的那一步，重试要补做：首次 1 次（抛错）+ 重试 1 次（成功）
+      final subs = sl<SubsCubit>() as _FakeSubsCubit;
+      expect(subs.calls, 2, reason: '重试没有补做刷新订阅列表');
       await settle(tester);
     });
   });
@@ -1092,11 +1095,15 @@ class _FakeSubsCubit extends SubsCubit {
   /// 前几次 reload 抛错（模拟订阅已落库、刷新列表时失败）
   int failures;
 
+  /// reload 被调用的次数（含抛错的那几次）
+  int calls = 0;
+
   @override
   SubsState get state => const SubsState();
 
   @override
   void reload() {
+    calls++;
     if (failures > 0) {
       failures--;
       throw Exception('reload failed');
