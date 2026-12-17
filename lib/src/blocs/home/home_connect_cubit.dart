@@ -28,7 +28,7 @@ class HomeConnectCubit extends Cubit<HomeConnectState> {
   /// 请求代次：重试后用于丢弃旧请求的迟到结果。
   int _generation = 0;
 
-  /// 排着的下一次自动重试。
+  /// 排着的下一次获取：自动重试，或 [refresh] 的等待。
   Timer? _retryTimer;
 
   HomeConnectCubit({
@@ -41,10 +41,17 @@ class HomeConnectCubit extends Cubit<HomeConnectState> {
   }
 
   /// 人点刷新、或连接状态变了时调用。之前排着的自动重试作废，失败的话按这一次重新排。
-  Future<void> refresh() async {
+  ///
+  /// [settle] 大于零时先等这么久再取，期间写「加载中」；等待中又调用一次就重新等。出口可能
+  /// 接连换几次的时候用：只在停下以后取一次，不对查询站点连发请求。
+  Future<void> refresh({Duration settle = Duration.zero}) async {
     _retryTimer?.cancel();
     final generation = ++_generation;
     emit(state.copyWith(isLoading: true));
+    if (settle > Duration.zero) {
+      _retryTimer = Timer(settle, () => _load(generation, attempt: 0));
+      return;
+    }
     await _load(generation, attempt: 0);
   }
 

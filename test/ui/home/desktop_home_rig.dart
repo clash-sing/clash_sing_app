@@ -41,25 +41,34 @@ class _FixedGroupCubit extends GroupCubit {
   GroupState get state => _state;
 
   @override
+  void refresh() {}
+
+  @override
   void selectOutbound(String groupTag, String outboundTag) {}
 
   @override
-  void testGroup({String? groupTag}) {}
+  void testGroup({String? groupTag, void Function()? onFallback}) {}
 }
 
-/// 一个可以手动选的分组加三个节点。
-SingBox homeFixture() => SingBox.fromJson({
+/// 一个代理组加它的节点 [nodes]，第一个是选中的；[selectable] 为假时是自动选择组。
+/// [nested]：代理组选中的是里面的一个组 inner，它的成员也是 [nodes]，能不能手动选和外层相反。
+SingBox homeFixture({
+  bool selectable = true,
+  bool nested = false,
+  List<String> nodes = const ['node-a', 'node-b', 'node-c'],
+}) => SingBox.fromJson({
   'dns': <String, dynamic>{},
   'inbounds': <dynamic>[],
   'route': <String, dynamic>{},
   'outbounds': [
     {
-      'type': 'selector',
+      'type': selectable ? 'selector' : 'urltest',
       'tag': 'proxy',
-      'outbounds': ['node-a', 'node-b', 'node-c'],
-      'default': 'node-a',
+      'outbounds': [if (nested) 'inner', ...nodes],
+      if (selectable) 'default': nested ? 'inner' : nodes.first,
     },
-    for (final (i, tag) in ['node-a', 'node-b', 'node-c'].indexed)
+    if (nested) {'type': selectable ? 'urltest' : 'selector', 'tag': 'inner', 'outbounds': nodes},
+    for (final (i, tag) in nodes.indexed)
       {'type': 'socks', 'tag': tag, 'server': '192.0.2.1', 'server_port': i + 1},
   ],
 });
@@ -72,11 +81,29 @@ VpnState connectedState() => VpnState(
 
 /// 鼠标操作的平台上的主页（放在桌面主框架的标记里），内核、订阅、代理组都用替身。
 class DesktopHomeRig {
-  DesktopHomeRig({int profileId = 1, SubscriptionItemEntry? entry, Future<IpModel?> Function()? ipLoader}) {
+  DesktopHomeRig({
+    int profileId = 1,
+    SubscriptionItemEntry? entry,
+    Future<IpModel?> Function()? ipLoader,
+    bool selectable = true,
+    bool nested = false,
+    List<String> nodes = const ['node-a', 'node-b', 'node-c'],
+  }) {
+    final innerType = selectable ? OutboundType.urltest : OutboundType.selector;
+    final items = [
+      for (final tag in nodes) ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+    ];
     profile = ProfileCubit(vpnBloc: vpn, initialProfileId: profileId);
     subscription = _FixedSubscriptionItemCubit(
       SubscriptionItemsState(
-        items: {1: entry ?? SubscriptionItemEntry(singBox: homeFixture(), syncStatus: SyncStatus.success)},
+        items: {
+          1:
+              entry ??
+              SubscriptionItemEntry(
+                singBox: homeFixture(selectable: selectable, nested: nested, nodes: nodes),
+                syncStatus: SyncStatus.success,
+              ),
+        },
       ),
     );
     group = _FixedGroupCubit(
@@ -84,15 +111,24 @@ class DesktopHomeRig {
         groups: [
           ClientGroup(
             tag: 'proxy',
-            type: OutboundType.selector,
-            selectable: true,
-            selected: 'node-a',
+            type: selectable ? OutboundType.selector : OutboundType.urltest,
+            selectable: selectable,
+            selected: nested ? 'inner' : nodes.first,
             isExpand: false,
             items: [
-              for (final tag in ['node-a', 'node-b', 'node-c'])
-                ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+              if (nested) ClientGroupItem(tag: 'inner', type: innerType, urlTestTime: 0, urlTestDelay: 0),
+              ...items,
             ],
           ),
+          if (nested)
+            ClientGroup(
+              tag: 'inner',
+              type: innerType,
+              selectable: !selectable,
+              selected: nodes.first,
+              isExpand: false,
+              items: items,
+            ),
         ],
         defaultGroup: 'proxy',
       ),

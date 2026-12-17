@@ -300,6 +300,8 @@
   "connectToSeeProxies": "連線後才能看到節點",
   "tapPowerHint": "按右下角的電源鍵連線",
   "latencyTimeout": "逾時",
+  "nodeTimedOutTap": "目前節點測速逾時，點這裡換節點",
+  "nodeTimedOutPickBelow": "測速逾時，在下面換節點",
   "activeTag": "目前",
   "moreActions": "更多操作",
   "remainingOf": "剩餘流量，共 {total}",

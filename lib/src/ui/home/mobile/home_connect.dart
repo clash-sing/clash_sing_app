@@ -186,6 +186,13 @@ bool exitIpChanged(ProxyState previous, ProxyState current) {
   return current is ProxyStarted || current is ProxyStopped;
 }
 
+/// 连接中当前节点从 [previous] 换成了 [current]（手动换了节点，或自动选择组换了节点）之后，
+/// 出口变了，要重新获取出口 IP。只比较节点名：延迟数字更新不算换节点。
+///
+/// 有一边没有节点（刚连上、断开、切成直连）不在这里取：连上和断开由 [exitIpChanged] 管。
+bool exitNodeChanged(String? previous, String? current) =>
+    previous != null && current != null && previous != current;
+
 /// 主页读数行里出口 IP 那一段文字。
 ///
 /// 遮蔽（[hidden]）时只写 [hiddenLabel]：地址和国旗都不出现在屏幕上（国旗会露出出口在

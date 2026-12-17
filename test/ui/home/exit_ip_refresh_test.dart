@@ -87,4 +87,20 @@ void main() {
     expect(exitIpChanged(const ProxyStarted(), const ProxyStarted()), isFalse);
     expect(exitIpChanged(const ProxyStopped(), const ProxyStopped()), isFalse);
   });
+
+  group('连接中换了节点', () {
+    test('当前节点换了（手动换、自动选择组换了）：出口变了，重新获取', () {
+      expect(exitNodeChanged('node-a', 'node-b'), isTrue);
+    });
+
+    test('节点没换（只是延迟数字更新）：不重新获取', () {
+      expect(exitNodeChanged('node-a', 'node-a'), isFalse);
+    });
+
+    test('一边没有节点（刚连上、断开、切成直连）：不在这里取，连上和断开另有一次', () {
+      expect(exitNodeChanged(null, 'node-a'), isFalse);
+      expect(exitNodeChanged('node-a', null), isFalse);
+      expect(exitNodeChanged(null, null), isFalse);
+    });
+  });
 }

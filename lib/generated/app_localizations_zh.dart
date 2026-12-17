@@ -704,6 +704,12 @@ class SZh extends S {
   String get latencyTimeout => '超时';
 
   @override
+  String get nodeTimedOutTap => '当前节点测速超时，点这里换节点';
+
+  @override
+  String get nodeTimedOutPickBelow => '测速超时，在下面换节点';
+
+  @override
   String get activeTag => '当前';
 
   @override
@@ -1993,6 +1999,12 @@ class SZhHant extends SZh {
 
   @override
   String get latencyTimeout => '逾時';
+
+  @override
+  String get nodeTimedOutTap => '目前節點測速逾時，點這裡換節點';
+
+  @override
+  String get nodeTimedOutPickBelow => '測速逾時，在下面換節點';
 
   @override
   String get activeTag => '目前';
