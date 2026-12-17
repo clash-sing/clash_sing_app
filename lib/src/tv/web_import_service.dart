@@ -91,14 +91,15 @@ class WebImportService {
   }
 
   /// 隧道、464XLAT 等虚拟网卡的名字前缀：它们的地址同一局域网里的手机连不上。
-  static const _virtualPrefixes = ['tun', 'tap', 'ppp', 'wg', 'ipsec', 'clat', 'dummy', 'rmnet', 'p2p'];
+  /// 464XLAT 的网卡在 Android 10 以前叫 clat4，之后叫 v4-<网卡>（如 v4-wlan0）。
+  static const _virtualPrefixes = ['tun', 'tap', 'ppp', 'wg', 'ipsec', 'clat', 'v4-', 'dummy', 'rmnet', 'p2p'];
 
   /// Wi-Fi、有线网卡的名字前缀（Android 上是 wlan / eth，其它系统常见 en）。
   static const _lanPrefixes = ['wlan', 'eth', 'en'];
 
   /// 从网卡列表里选手机能连上的局域网 IPv4。
   ///
-  /// 跳过回环、链路本地（169.254/16）地址和虚拟网卡：VPN 连着时隧道网卡
+  /// 跳过回环、链路本地（169.254/16）、464XLAT（192.0.0.0/29）地址和虚拟网卡：VPN 连着时隧道网卡
   /// （如 tun0）常排在 Wi-Fi 前面，取第一个地址会拿到隧道地址。
   /// 优先 Wi-Fi、有线网卡；名字认不出时取私有网段（10/8、172.16/12、192.168/16）的地址；
   /// 都没有时退回第一个剩下的地址（厂商自定义的网卡名、运营商级 NAT 100.64/10 等非私有网段的局域网）。
@@ -109,7 +110,10 @@ class WebImportService {
       final name = nic.name.toLowerCase();
       if (_virtualPrefixes.any(name.startsWith)) continue;
       for (final addr in nic.addresses) {
-        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback || addr.isLinkLocal) {
+        if (addr.type != InternetAddressType.IPv4 ||
+            addr.isLoopback ||
+            addr.isLinkLocal ||
+            _isXlatIPv4(addr)) {
           continue;
         }
         if (_lanPrefixes.any(name.startsWith)) return addr.address;
@@ -118,6 +122,12 @@ class WebImportService {
       }
     }
     return privateFallback ?? anyFallback;
+  }
+
+  /// 192.0.0.0/29：464XLAT 本机一侧的地址（RFC 7335），网卡名认不出时也不能给手机。
+  static bool _isXlatIPv4(InternetAddress addr) {
+    final b = addr.rawAddress;
+    return b[0] == 192 && b[1] == 0 && b[2] == 0 && b[3] < 8;
   }
 
   static bool _isPrivateIPv4(InternetAddress addr) {

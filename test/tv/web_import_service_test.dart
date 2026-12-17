@@ -117,6 +117,23 @@ void main() {
       );
     });
 
+    test('跳过 464XLAT 的网卡和地址（Android 10 起网卡名是 v4-<网卡>，地址在 192.0.0.0/29）', () async {
+      expect(
+        await hostWith([
+          _nic('v4-wlan0', ['192.0.0.4']),
+          _nic('mlan0', ['100.64.12.5']),
+        ]),
+        '100.64.12.5',
+      );
+      expect(
+        await hostWith([
+          _nic('foo0', ['192.0.0.4']),
+          _nic('bar0', ['100.64.12.5']),
+        ]),
+        '100.64.12.5',
+      );
+    });
+
     test('只有隧道网卡时取不到地址，start 返回 null 且不留服务', () async {
       final svc = WebImportService.forTest(
         listInterfaces: () async => [_nic('tun0', ['172.19.0.1'])],
