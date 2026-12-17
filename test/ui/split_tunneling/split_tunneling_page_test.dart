@@ -329,6 +329,67 @@ void main() {
       expect(tester.getTopLeft(title).dy, lessThan(before), reason: '放不下两整行应用时顶部那一块仍然钉住');
     });
 
+    // 正文的高度变了以后，滚动在那一帧画完后才发出 ScrollMetricsNotification；对齐要在紧接着的下一帧画出来，
+    // 不能再等一帧（中间那一帧能看到一次跳动）
+    testWidgets('700×360 键盘弹出：下一帧就画在对齐的位置，不多等一帧', (tester) async {
+      await openAt(tester, const Size(700, 360));
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pump(); // 这一帧按新的高度排版，画完后发出通知
+      await tester.pump(); // 下一帧
+      final field = tester.getRect(search);
+      final first = tester.getRect(find.text('应用00'));
+      await tester.pumpAndSettle();
+      expect(field, tester.getRect(search), reason: '对齐晚了一帧以上');
+      expect(first, tester.getRect(find.text('应用00')), reason: '对齐晚了一帧以上');
+      expectAppShown(tester, '应用00');
+    });
+
+    testWidgets('700×360 搜索结果变少后恢复：结果变多的下一帧就补回对齐的位置', (tester) async {
+      await searchWithKeyboard(tester);
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      await tester.enterText(search, '');
+      await tester.pump();
+      await tester.pump();
+      final first = tester.getRect(find.text('应用00'));
+      await tester.pumpAndSettle();
+      expect(first, tester.getRect(find.text('应用00')), reason: '补对齐晚了一帧以上');
+      expectAppShown(tester, '应用00');
+    });
+
+    testWidgets('360×640 键盘开着、手指正拖着列表时正文又变矮（候选条出现）：拖动不被打断，松手以后再对齐', (tester) async {
+      await openAt(tester, const Size(360, 640));
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      final aligned = pixels(tester);
+      // 按住一项往下拖（往回看），拖动已经开始；搜索框仍整个看得见
+      final gesture = await tester.startGesture(tester.getCenter(visibleApps.first));
+      for (var i = 0; i < 4; i++) {
+        await gesture.moveBy(const Offset(0, 10));
+        await tester.pump();
+      }
+      expect(pixels(tester), lessThan(aligned));
+      // 手指还按着，正文又矮了 40（输入法的候选条）
+      tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getRect(search).bottom, lessThanOrEqualTo(tester.getTopLeft(save).dy), reason: '搜索框应该仍看得见');
+      final during = pixels(tester);
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      expect(pixels(tester), during - 20, reason: '正文变矮时的对齐打断了拖动，列表不再跟着手指');
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+      // 松手、滚动停下以后再判断：正文比拖动前矮，对齐一次
+      expect(pixels(tester), aligned, reason: '滚动停下以后没有补上推迟的那一次对齐');
+    });
+
     testWidgets('700×360 搜索结果变少后恢复：鼠标滚轮滚过以后按滚到的位置，不往下拉', (tester) async {
       await searchWithKeyboard(tester);
       final aligned = pixels(tester);
