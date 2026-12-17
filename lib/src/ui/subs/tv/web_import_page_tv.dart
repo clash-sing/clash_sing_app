@@ -361,10 +361,11 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     return line.isEmpty ? null : line;
   }
 
-  /// 成功后回到打开这一页的地方（「完成」和到点自动回去共用）。
+  /// 成功后回到打开这一页的地方（「完成」和到点自动回去共用）。已经在退出了（按了返回键，
+  /// 退出动画还没放完，这一页还挂着）时什么也不做，否则会把下面那一页也退掉。
   void _leave() {
     _popTimer?.cancel();
-    if (mounted) Navigator.of(context).pop();
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) Navigator.of(context).pop();
   }
 
   @override

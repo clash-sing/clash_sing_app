@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -8,6 +10,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/home/home_page.dart';
+import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
@@ -186,6 +189,28 @@ void main() {
     expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
     // 订阅摘要容忍 provider AsyncError：渲染占位而非抛错（容忍路径真实执行）
     expect(find.text('--'), findsOneWidget);
+  });
+
+  testWidgets('主屏露在外面、有电源键时才算写得出失败原因：换到子页、被顶层页面盖住、没有订阅、主屏拆掉都不算', (tester) async {
+    final router = await pumpHome(tester, proxyState: const ProxyStopped());
+    expect(tvHomeShowsFailure.value, isTrue);
+    router.go('/subs');
+    await tester.pumpAndSettle();
+    expect(tvHomeShowsFailure.value, isFalse, reason: '在订阅页');
+    router.go('/');
+    await tester.pumpAndSettle();
+    expect(tvHomeShowsFailure.value, isTrue);
+    unawaited(router.push('/tv-web-import'));
+    await tester.pumpAndSettle();
+    expect(tvHomeShowsFailure.value, isFalse, reason: '被顶层页面盖住');
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(tvHomeShowsFailure.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(tvHomeShowsFailure.value, isFalse, reason: '主屏拆掉了');
+
+    await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+    expect(tvHomeShowsFailure.value, isFalse, reason: '没有订阅：没有电源键');
   });
 
   testWidgets('连接失败：电源键下面写上一次为什么没连上、按确认键重试（一直留着，不只弹一下）', (tester) async {

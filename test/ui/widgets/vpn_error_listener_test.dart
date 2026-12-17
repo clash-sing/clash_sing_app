@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:flutter/services.dart';
@@ -268,11 +269,18 @@ void main() {
     expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
   });
 
-  // 电视上连接只能从主屏发起，失败时人就在主屏上：电源键下面写得出原因的（没给 VPN 权限、规则集
-  // 下载失败）不再弹一条一样的提示条，读屏播报一次；写不出原因的（别的连接失败）和别的命令出错照弹
+  // 电视上主屏露在外面时，电源键下面写得出原因的连接失败（没给 VPN 权限、规则集下载失败）不再弹
+  // 一条一样的提示条，读屏播报一次；写不出原因的（别的连接失败）、不在主屏上时（在订阅页、设置页
+  // 换订阅或改设置引起的重载失败）和别的命令出错照弹
   group('电视上', () {
-    setUp(() => setTvMode(true));
-    tearDown(resetTvMode);
+    setUp(() async {
+      await setTvMode(true);
+      tvHomeShowsFailure.value = true;
+    });
+    tearDown(() async {
+      tvHomeShowsFailure.value = false;
+      await resetTvMode();
+    });
 
     List<String> captureAnnouncements(WidgetTester tester) {
       final said = <String>[];
@@ -312,6 +320,20 @@ void main() {
       expect(bloc.state.failure, isNotNull, reason: '前提：记成了一次连接失败');
       expect(find.byType(SnackBar), findsNothing);
       expect(said, hasLength(1));
+    });
+
+    testWidgets('不在主屏上（子页里换订阅、改设置引起重载）时规则集下载失败：照弹', (tester) async {
+      tvHomeShowsFailure.value = false;
+      final said = captureAnnouncements(tester);
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.startError = Exception('start router: initialize rule-set[1]: initial rule-set: geoip-cn: Get "https://example.com/geoip-cn.srs": dial tcp: connection refused');
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(said, isEmpty);
     });
 
     testWidgets('别的原因连接失败（主屏只写「连接失败」，写不出原因）：照弹，写原因', (tester) async {

@@ -46,6 +46,12 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 颜色和手机一样：电源键用电源键的那组颜色，已连接时整套配色换成品牌蓝（由根部渐变）；
 /// 状态词前的圆点失败时变红。
+/// 主屏现在露在外面、有电源键（连接失败的原因写在电源键下面，看得见）。
+///
+/// `VpnErrorListener` 靠它决定电视上连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍）；
+/// 在子页、被顶层页面盖住、没有订阅时照弹，不能什么都不说。
+final ValueNotifier<bool> tvHomeShowsFailure = ValueNotifier<bool>(false);
+
 class HomePageTv extends StatefulWidget {
   const HomePageTv({super.key});
 
@@ -81,6 +87,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    tvHomeShowsFailure.value = false;
     _introWait?.cancel();
     _introCurve?.dispose();
     _intro?.dispose();
@@ -159,6 +166,11 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
     );
     final hasProfile = profileId > 0;
     _maybeFocusPower(hasProfile);
+    // 和 [_maybeFocusPower] 一样看主屏露没露在外面（读这两下，被盖住、重新露出来时会重建）
+    tvHomeShowsFailure.value =
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled &&
+        powerOperable(profileId: profileId, state: proxyState);
     final phase = connectionPhaseOf(proxyState, hasError: hasError);
     final l10n = S.of(context);
     // 系统关了动画：不放开场

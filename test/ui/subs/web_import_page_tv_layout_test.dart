@@ -68,6 +68,7 @@ void main() {
     WidgetTester tester, {
     Future<WebImportResult> Function(Uri link, String? name)? importProfile,
     Locale? locale,
+    bool middle = false,
   }) async {
     await bootstrapDb(tester);
     tester.view.physicalSize = const Size(960, 540);
@@ -95,6 +96,13 @@ void main() {
         ),
       ),
     );
+    if (middle) {
+      // 再垫一页（订阅页的位置）：返回多退了一页时能看出来
+      unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('middle', key: ValueKey('middle'))),
+      )));
+      await tester.pumpAndSettle();
+    }
     unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(
       builder: (_) => WebImportPageTv(service: service, importProfile: importProfile ?? (link, name) => Completer<WebImportResult>().future),
     )));
@@ -177,6 +185,24 @@ void main() {
     // 自己回去的计时已经取消：不会再退一页
     await tester.pump(const Duration(seconds: 6));
     expect(find.byKey(const ValueKey('opener')), findsOneWidget);
+  });
+
+  testWidgets('成功页上按返回键，退出的过程中到了自动回去的时间：只退一页', (tester) async {
+    final done = Completer<WebImportResult>();
+    await pumpPage(tester, importProfile: (link, name) => done.future, middle: true);
+    service.submit!(Uri.parse('https://example.com/sub'), null);
+    await tester.pump();
+    done.complete((profile: null, skipped: 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // 自动回去的计时还差 100 毫秒时按返回键；退出动画还没放完计时就到了
+    await tester.pump(const Duration(milliseconds: 3900));
+    expect(find.byType(WebImportPageTv), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.byType(WebImportPageTv), findsNothing);
+    expect(find.byKey(const ValueKey('middle')), findsOneWidget, reason: '多退了一页');
   });
 
   testWidgets('导入中按返回离开，后来导入成功：弹提示条「订阅已导入」', (tester) async {
