@@ -74,6 +74,11 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   // [_reveal] 自己在滚：这时的滚动通知不算用户的滚动
   bool _revealing = false;
 
+  // 这次拿到焦点以后用户用手指拖过列表（含拖过顶端、底端）：之后正文再变矮、推迟的对齐都不再对齐。
+  // 键盘弹出是一段动画，正文分好几帧变矮，只清掉 [_pending] 挡不住后面几帧。
+  // 只算手指拖动：输入框为露出光标的滚动（键盘弹出时框架自己会滚）不算
+  bool _userScrolled = false;
+
   // 翻页键的处理（见 [_PageScrollAction]）；只建一次，重建时不让 Actions 通知下面的部件
   late final _pageScroll = _PageScrollAction(_pinnedCover);
 
@@ -179,13 +184,13 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、刚换成矮屏的排法、
-  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、内容变化都不滚。
+  /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、正文刚变矮（键盘弹出、
+  /// 输入法变高，含因此换成矮屏的排法）这几个时候往下滚一次；正文变高、内容变化都不滚。
   /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
   /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
   ///
   /// 手指按着页面或列表正在滚时不跳（会打断手指），这次对齐推迟到最后一个手指抬起、滚动停下以后；
-  /// 推迟期间用户自己滚过就不再对齐。
+  /// 这次拿到焦点以后用户用手指拖过列表，正文再变矮也不再对齐。
   void _reveal() {
     final headContext = _headSliverKey.currentContext;
     final head = headContext?.findRenderObject();
@@ -196,8 +201,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     final focused = _searchFocus.hasFocus;
     final pinnedAll = head.pinnedAll;
     final shrunk = _lastViewport != null && viewport < _lastViewport!;
+    if (focused && !_hadFocus) _userScrolled = false;
     final active = focused && !pinnedAll && head.tailExtent > 0;
-    final trigger = active && (_pending || !_hadFocus || _wasPinnedAll || shrunk);
+    // 换成矮屏的排法只在正文同时变矮时对齐；说明那一行变高之类的内容变化引起的换排法不滚
+    final trigger = active && (!_hadFocus || (_wasPinnedAll && shrunk) || (!_userScrolled && (_pending || shrunk)));
     _hadFocus = focused;
     _wasPinnedAll = pinnedAll;
     _lastViewport = viewport;
@@ -213,6 +220,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     } finally {
       _revealing = false;
     }
+    _userScrolled = false;
   }
 
   /// 钉住、盖在列表上面的高度（钉住的排法是顶部那一块加搜索框，矮屏的排法只有搜索框）；
@@ -421,6 +429,11 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         if (n is ScrollUpdateNotification && !_revealing) {
           // 推迟期间用户自己滚过（手指、滚轮、键盘、读屏）：按用户滚到的位置，不再对齐
           _pending = false;
+          if (n.dragDetails != null) _userScrolled = true;
+        } else if (n is OverscrollNotification && n.dragDetails != null) {
+          // 拖到顶端、底端以后接着拖：只发 OverscrollNotification，不发 ScrollUpdateNotification
+          _pending = false;
+          _userScrolled = true;
         } else if (n is ScrollEndNotification) {
           _resumePending();
         }

@@ -414,6 +414,91 @@ void main() {
       expect(pixels(tester), before, reason: '说明区变高、应用数不变时又对齐了一次');
     });
 
+    // 键盘弹出是一段动画：正文分好几帧变矮，每一帧都可能要对齐。用户在中途自己滚过（含拖过顶端）以后，后面几帧不再对齐
+    testWidgets('360×640 键盘弹出的动画中途按住列表拖回顶端（拖过头），再松手：不被拉回对齐的位置', (tester) async {
+      await openAt(tester, const Size(360, 640));
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      // 前几帧：正文变矮、换成矮屏的排法并对齐
+      for (final inset in [100.0, 200.0, 240.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump();
+      }
+      expect(pixels(tester), greaterThan(0), reason: '测不到要测的情形：动画中途还没换成矮屏的排法');
+      // 按住列表往下拖，拖到顶端以后接着拖；键盘还在一帧一帧升起
+      final gesture = await tester.startGesture(tester.getCenter(visibleApps.first));
+      var inset = 240.0;
+      for (var i = 0; i < 12; i++) {
+        await gesture.moveBy(const Offset(0, 30));
+        if (inset < 300) inset += 10;
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump();
+      }
+      expect(pixels(tester), 0, reason: '测不到要测的情形：没有拖到顶端');
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(pixels(tester), 0, reason: '用户在键盘动画中途拖回顶端，松手后又被拉回对齐的位置');
+    });
+
+    // 键盘弹出时输入框自己也会为露出光标滚一下列表；那不算用户滚过，后面正文变矮时仍要对齐
+    testWidgets('700×360 键盘一下子弹出和分多帧弹出：停在同一个对齐的位置', (tester) async {
+      await searchWithKeyboard(tester);
+      final once = pixels(tester);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      tester.state<ScrollableState>(list).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.tap(search);
+      await tester.pump();
+      for (var i = 1; i <= 12; i++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: 200 * i / 12);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(pixels(tester), once, reason: '两种弹出方式停的位置不同');
+      expectAppShown(tester, '应用00');
+    });
+
+    // 说明那一行变高（白名单里选中的从 1 个变成 0 个，窄屏上长说明折成两行）会让页面换成矮屏的排法；
+    // 正文没有变矮，这次换排法不对齐
+    testWidgets('300 宽、键盘开着、正文刚够钉住顶部：取消勾选唯一选中的一项（说明变成两行）：不滚动，标题仍看得见', (tester) async {
+      await openAt(tester, const Size(300, 600));
+      final grid = find.byKey(const ValueKey('split-mode'));
+      double note() => tester.getRect(search).top - tester.getRect(grid).bottom;
+      final tall = note();
+      await tester.tap(find.text('应用00'));
+      await tester.pumpAndSettle();
+      final short = note();
+      expect(tall - short, greaterThan(8), reason: '测不到要测的情形：说明没有变高');
+      final body = tester.getRect(find.byType(CustomScrollView));
+      final head = tester.getRect(find.byKey(const ValueKey('com.example.app0'))).top - body.top;
+      // 键盘的高度：说明短时正文比顶部那一块（含搜索框）多出两行应用加间隔加底边留白（128）再多 4，刚够钉住；说明变长以后不够
+      final inset = body.height - (head + 128 + 4);
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pumpAndSettle();
+      expect(pixels(tester), 0);
+      final titleBefore = tester.getTopLeft(title);
+      expect(titleBefore.dy, greaterThanOrEqualTo(0));
+
+      await tester.tap(find.text('应用00'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+      expect(note(), tall, reason: '测不到要测的情形：说明没有变高');
+      expect(pixels(tester), 0, reason: '说明变高、换成矮屏的排法时页面滚动了');
+      expect(tester.getTopLeft(title), titleBefore, reason: '标题被滚走了');
+      // 确认已经换成矮屏的排法：往上滑时标题跟着走
+      await tester.drag(find.text('应用01'), const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(title).dy, lessThan(titleBefore.dy), reason: '测不到要测的情形：没有换成矮屏的排法');
+    });
+
     // Android 14 起系统字号是非线性放大：小字放大得多、大字放大得少。按 scale(56) 估一行会偏小
     testWidgets('非线性字号（小字放大一倍）、正文只比顶部那一块多出不到两行应用：用矮屏的排法', (tester) async {
       const scaler = _NonLinearScaler();
