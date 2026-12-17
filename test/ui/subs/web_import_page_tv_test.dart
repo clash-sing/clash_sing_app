@@ -385,11 +385,50 @@ void main() {
     await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
 
     await submit(tester, shownUrl(tester));
+    // driveUntil 每轮推进 20ms：看到成功态时，成功之后最多过了 20ms
     await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
     expect(service.isRunning, isTrue);
 
+    // 成功后不到 300ms（最多 250ms）：服务还在
+    await tester.pump(const Duration(milliseconds: 230));
+    expect(service.isRunning, isTrue, reason: '成功后不到 300ms 服务就关了');
+
+    // 越过 300ms：服务关掉
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(service.isRunning, isFalse);
+
     await settle(tester);
     expect(service.isRunning, isFalse);
+  });
+
+  testWidgets('导入失败后服务同样多留一小段时间再关：手机那边的结果页先发完', (tester) async {
+    await bootstrapDb(tester);
+    var imported = false;
+    // 导入瞬间失败：服务若在失败的同一刻就强制关停，手机还没收完的结果页会被截断
+    await pumpPage(
+      tester,
+      importProfile: (link, name) async {
+        imported = true;
+        throw Exception('boom');
+      },
+    );
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+    await submit(tester, shownUrl(tester));
+    // driveUntil 每轮推进 20ms：看到导入被调用时，失败之后最多过了 20ms
+    await driveUntil(tester, () => imported, what: '导入被调用');
+    expect(service.isRunning, isTrue);
+
+    // 失败后不到 300ms（最多 250ms）：服务还在，页面还没写失败
+    await tester.pump(const Duration(milliseconds: 230));
+    expect(service.isRunning, isTrue, reason: '失败后不到 300ms 服务就关了');
+    expect(find.text(l10n.webImportFailed), findsNothing);
+
+    // 越过 300ms：服务关掉，随后进入失败态
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(service.isRunning, isFalse);
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
   });
 
   testWidgets('导入失败：页面上写出原因并给「重试」，按重试回到等待态', (tester) async {
@@ -480,6 +519,133 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
       expect(service.isRunning, isTrue);
+    });
+  });
+
+  group('焦点此前停在返回键上：进入结果态后按确认键仍是重试，不退出导入页', () {
+    // 导入页经路由打开，AppBar 带返回键。等待期间用户按方向键可能把焦点移到返回键上；
+    // 「重试」的 autofocus 在焦点作用域里已有焦点时不生效，按确认键会触发返回键
+    Future<NavigatorState> openPage(
+      WidgetTester tester, {
+      Future<WebImportResult> Function(Uri link, String? name)? importProfile,
+    }) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await pumpPage(tester, navigatorKey: navigator);
+      unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => WebImportPageTv(service: service, importProfile: importProfile),
+      )));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(BackButton), findsOneWidget);
+      return navigator.currentState!;
+    }
+
+    /// 把焦点放到 AppBar 的返回键上
+    Future<void> focusBackButton(WidgetTester tester) async {
+      final node = Focus.of(
+        tester.element(find.descendant(of: find.byType(BackButton), matching: find.byType(Icon))),
+      );
+      node.requestFocus();
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, node, reason: '焦点没有落到返回键上');
+    }
+
+    /// 结果态出现后按确认键：导入页必须还在（确认键触发的是重试，不是返回键）
+    Future<void> pressSelectExpectRetry(WidgetTester tester) async {
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(WebImportPageTv), findsOneWidget, reason: '确认键触发了返回键，导入页被弹出');
+    }
+
+    testWidgets('超时态：按确认键重试，回到等待态', (tester) async {
+      await bootstrapDb(tester);
+      await openPage(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await focusBackButton(tester);
+
+      await tester.pump(const Duration(minutes: 5));
+      expect(find.text(l10n.webImportTimeout), findsOneWidget);
+
+      await pressSelectExpectRetry(tester);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      expect(service.isRunning, isTrue);
+    });
+
+    testWidgets('首次提交导入失败：按确认键重试，回到等待态', (tester) async {
+      await bootstrapDb(tester);
+      await openPage(
+        tester,
+        importProfile: (link, name) async => throw DioException(
+          requestOptions: RequestOptions(path: '/sub'),
+          type: DioExceptionType.receiveTimeout,
+        ),
+      );
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+      await focusBackButton(tester);
+
+      final posted = await submit(tester, shownUrl(tester));
+      await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+
+      await pressSelectExpectRetry(tester);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: '重试后的 waiting 态');
+      expect(service.isRunning, isTrue);
+    });
+
+    testWidgets('导入页上面盖着对话框时进入超时态：焦点留在对话框里，不抢到下面的「重试」', (tester) async {
+      await bootstrapDb(tester);
+      final navigator = await openPage(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+      unawaited(showDialog<void>(
+        context: navigator.context,
+        builder: (_) => AlertDialog(
+          content: const Text('示例对话框'),
+          actions: [TextButton(autofocus: true, onPressed: () {}, child: const Text('知道了'))],
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final dialogFocus = FocusManager.instance.primaryFocus;
+      expect(dialogFocus, isNotNull);
+
+      await tester.pump(const Duration(minutes: 5));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(l10n.webImportTimeout), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus, dialogFocus, reason: '焦点被抢到了对话框下面的导入页');
+    });
+
+    testWidgets('启动时取不到局域网地址：按确认键重试，不退出导入页', (tester) async {
+      final entered = Completer<void>();
+      final gate = Completer<List<LanInterface>>();
+      var calls = 0;
+      service = WebImportService.forTest(
+        listInterfaces: () {
+          calls++;
+          if (calls > 1) return Future.value(<LanInterface>[]);
+          if (!entered.isCompleted) entered.complete();
+          return gate.future;
+        },
+      );
+      await bootstrapDb(tester);
+      await openPage(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await driveUntil(tester, () => entered.isCompleted, what: '进入网卡查询');
+      await focusBackButton(tester);
+
+      await tester.runAsync(() async => gate.complete(<LanInterface>[]));
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
+      expect(find.text(l10n.webImportNoLanAddress), findsOneWidget);
+
+      await pressSelectExpectRetry(tester);
+      await driveUntil(tester, () => calls == 2, what: '重试后再次查询网卡');
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: '重试后的 failed 态');
     });
   });
 
@@ -689,6 +855,28 @@ void main() {
 
       await retryAndDrive(tester, l10n);
       expect(find.text(l10n.webImportSuccess), findsOneWidget);
+      expect(calls.length, 1, reason: '按重试又导入了一遍');
+      expect(profiles.getProfiles().length, 1);
+      await settle(tester);
+    });
+
+    testWidgets('设为当前连续失败：按确认键连续两次重试，第二次失败后「重试」仍拿到焦点', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 2);
+      final l10n = await submitUntilFailed(tester);
+
+      // 第一次重试：只补做设为当前，又失败，「重试」重新出现
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(find.text(l10n.webImportImporting), findsOneWidget);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: '第二次 failed 态');
+
+      // 第二次重试：「重试」要再次拿到焦点，按确认键补做成功
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
       expect(calls.length, 1, reason: '按重试又导入了一遍');
       expect(profiles.getProfiles().length, 1);
       await settle(tester);

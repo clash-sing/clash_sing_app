@@ -100,6 +100,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 一行，重新起服务、再导入一遍会留下两条同样的订阅。
   ({WebImportResult result, bool select})? _landed;
 
+  /// 结果态（failed / timeout）里「重试」按钮的焦点。
+  final FocusNode _retryFocus = FocusNode();
+
   /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
   WebImportService get _service => widget.service ?? WebImportService.instance;
 
@@ -155,6 +158,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
         _stopOwnService();
         setState(() => _phase = _ImportPhase.timeout);
+        _focusRetryAfterFrame();
       }
     });
     _start(round);
@@ -201,6 +205,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _phase = _ImportPhase.failed;
         _failureNote = noLan ? S.of(context).webImportNoLanAddress : null;
       });
+      _focusRetryAfterFrame();
       return;
     }
     setState(() {
@@ -282,7 +287,25 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _phase = _ImportPhase.failed;
         _failureNote = _failureText(S.of(context), e);
       });
+      _focusRetryAfterFrame();
     }
+  }
+
+  /// 进入 failed / timeout 态后，等这一帧画出「重试」按钮，再把焦点交给它。
+  ///
+  /// autofocus 只在焦点作用域里还没有已聚焦的节点时生效：等待期间用户按方向键
+  /// 把焦点移到了返回键等控件上时，autofocus 不起作用，按确认键会触发返回键、退出导入页。
+  /// 所以这里主动请求焦点。反过来，作用域里没有已聚焦节点时 autofocus 不看路由是不是
+  /// 在最上面，导入页上面盖着对话框时会把焦点从对话框抢到下面的按钮上，所以按钮上
+  /// 不用 autofocus；这里在导入页不是最上面的路由时不请求焦点。
+  void _focusRetryAfterFrame() {
+    final round = _round;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || round != _round) return;
+      if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      _retryFocus.requestFocus();
+    });
   }
 
   /// 导入失败的原因：能归类的写类别（「超时」「链接失效」等，和订阅条目上的写法一致），
@@ -303,6 +326,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   void dispose() {
     _deadline?.cancel();
     _popTimer?.cancel();
+    _retryFocus.dispose();
     // 页面退出兜底关停服务（只关本页启动的那一次：新打开的导入页可能已经重新启动了服务）
     _stopOwnService();
     super.dispose();
@@ -426,7 +450,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         if (onRetry != null) ...[
           const SizedBox(height: 32),
           FilledButton.icon(
-            autofocus: true,
+            // 不用 autofocus，焦点由 _focusRetryAfterFrame 请求（原因见那里的注释）
+            focusNode: _retryFocus,
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
             label: Text(S.of(context).retry),
