@@ -476,6 +476,23 @@ void main() {
       await settle(tester);
     });
 
+    testWidgets('重试连按两下：只补做一次设为当前', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final calls = <int>[];
+      await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1);
+      final cubit = sl<ProfileCubit>() as _FlakySelectCubit;
+      final l10n = await submitUntilFailed(tester);
+      expect(cubit.calls, 1);
+
+      // 同一帧里按两下（遥控器连按），页面还没来得及重建
+      await tester.tap(find.text(l10n.retry));
+      await tester.tap(find.text(l10n.retry), warnIfMissed: false);
+      await tester.pump();
+      await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+      await settle(tester);
+      expect(cubit.calls, 2, reason: '重试一次只该补做一次设为当前');
+    });
+
     testWidgets('设为当前连续失败：重试仍停在失败页、仍可重试，导入不再调用', (tester) async {
       final profiles = await bootstrapDb(tester);
       final calls = <int>[];
@@ -570,6 +587,22 @@ void main() {
     });
   });
 
+  testWidgets('离开页面时，旧页面晚一步的清理不关掉新页面已经起好的服务', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester);
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+    // 新页面先起好服务（路由退出动画期间，旧页面还没 dispose）
+    await tester.runAsync(() async {
+      expect(await service.start(onSubmit: (_, _) {}), isNotNull);
+    });
+    // 旧页面这时才 dispose
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester, rounds: 5);
+    expect(service.isRunning, isTrue);
+  });
+
   testWidgets('打开页面时申请本地网络权限（Android 17 起手机要连进来需要它）', (tester) async {
     var asked = 0;
     final original = localNetworkPermissionChecker;
@@ -633,8 +666,12 @@ class _FlakySelectCubit extends ProfileCubit {
 
   int failures;
 
+  /// select 被调用的次数（含失败的）
+  int calls = 0;
+
   @override
   Future<void> select(int profileId) async {
+    calls++;
     if (failures > 0) {
       failures--;
       throw Exception('merge failed');

@@ -153,16 +153,27 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     _deadline = Timer(_timeout, () {
       if (!mounted || round != _round) return;
       if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
-        _service.stop();
+        _stopOwnService();
         setState(() => _phase = _ImportPhase.timeout);
       }
     });
     _start(round);
   }
 
+  /// 本页最近一次启动服务时的代次号；还没启动过时为 null。
+  int? _serviceGeneration;
+
+  /// 关停本页启动的服务；服务已被别的页面重新启动时不动它。
+  Future<void> _stopOwnService() async {
+    final generation = _serviceGeneration;
+    if (generation != null) await _service.stopIfCurrent(generation);
+  }
+
   /// 失败或超时后重试：订阅已经落库时只补做落库之后的步骤；
   /// 否则回到 idle 重新起服务。
   void _retry() {
+    // 遥控器连按：第一下已经离开结果态，后面的不再重复补做
+    if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout) return;
     final landed = _landed;
     if (landed != null) {
       setState(() => _phase = _ImportPhase.importing);
@@ -175,7 +186,10 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   Future<void> _start(int round) async {
     // bind 失败 3 次或无局域网 IP 时返回 null → 直接失败态
-    final url = await _service.start(onSubmit: (link, name) => _onSubmitted(round, link, name));
+    final starting = _service.start(onSubmit: (link, name) => _onSubmitted(round, link, name));
+    // start 的同步部分已经定下这次启动的代次号：之后本页只关自己这一次启动的服务
+    _serviceGeneration = _service.generation;
+    final url = await starting;
     // 兜底计时到点已经转了超时态：迟到的启动结果不再改页面
     if (!mounted || round != _round || _phase != _ImportPhase.idle) return;
     if (url == null) {
@@ -241,7 +255,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _phase = _ImportPhase.success;
       });
       // 导入流程完成后再关停服务，加 300ms 刷盘保险
-      await _service.stop();
+      await _stopOwnService();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       if (!mounted) return;
       // 成功态停留 4 秒后返回列表页
@@ -259,7 +273,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
         return;
       }
-      await _service.stop();
+      await _stopOwnService();
       if (!mounted) return;
       // 原因写在页面上：电视上的提示条一闪而过，离得远来不及看
       setState(() {
@@ -284,8 +298,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   void dispose() {
     _deadline?.cancel();
     _popTimer?.cancel();
-    // 页面退出兜底关停服务（stop 幂等，已关停时无副作用）
-    _service.stop();
+    // 页面退出兜底关停服务（只关本页启动的那一次：新打开的导入页可能已经重新启动了服务）
+    _stopOwnService();
     super.dispose();
   }
 

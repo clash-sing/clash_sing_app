@@ -67,7 +67,13 @@ class WebImportService {
       await bound.close(force: true);
       return null;
     }
-    final ip = pickLanAddress(await _listInterfaces());
+    String? ip;
+    try {
+      ip = pickLanAddress(await _listInterfaces());
+    } catch (_) {
+      // 列网卡失败按取不到地址处理：抛出去的话绑好的端口没人关，页面也停在启动中
+      ip = null;
+    }
     if (ip == null || generation != _generation) {
       if (generation == _generation) _noLanAddress = true;
       await bound.close(force: true);
@@ -114,6 +120,19 @@ class WebImportService {
   static bool _isPrivateIPv4(InternetAddress addr) {
     final b = addr.rawAddress;
     return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+  }
+
+  /// 当前的代次号。[start] 在同步部分就定下这次启动的代次号，
+  /// 调用 start 之后立刻读到的就是它，留给 [stopIfCurrent] 用。
+  int get generation => _generation;
+
+  /// 只在服务仍是代次号为 [generation] 的那一次启动时关停。
+  ///
+  /// 服务是全局单例：旧页面在退出动画结束后才清理，这时新打开的导入页可能已经
+  /// 重新启动了服务，无条件 [stop] 会把新页面的服务关掉。
+  Future<void> stopIfCurrent(int generation) async {
+    if (generation != _generation) return;
+    await stop();
   }
 
   Future<void> stop() async {

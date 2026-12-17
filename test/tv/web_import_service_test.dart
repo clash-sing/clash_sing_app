@@ -253,6 +253,13 @@ void main() {
     });
   });
 
+  test('列网卡时出错：start 返回 null，不抛异常，不留监听', () async {
+    final svc = WebImportService.forTest(listInterfaces: () async => throw const SocketException('boom'));
+    addTearDown(svc.stop);
+    expect(await svc.start(onSubmit: (_, _) {}), isNull);
+    expect(svc.isRunning, isFalse);
+  });
+
   test('POST file:// 地址回 400，不触发 onSubmit', () async {
     var called = false;
     final url = await service.start(onSubmit: (_, _) => called = true);
