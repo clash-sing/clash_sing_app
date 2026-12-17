@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -658,6 +659,113 @@ void main() {
     });
   });
 
+  group('跳过的节点', () {
+    const skippedA = SkippedOutbound(tag: 'node-a', type: 'shadowsocks', reason: 'unknown method: x');
+
+    Future<int> addRow() async {
+      final id = await repo.addProfile(entry: _entryOf('K'), configJson: kMinimalConfigJson);
+      // 尾部的 select 与这组断言无关：用会失败的那个，只记日志
+      final profileCubit = _ThrowingSelectProfileCubit(id);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      return id;
+    }
+
+    test('更新成功时记下这次跳过的节点；下一次没跳过就清掉', () async {
+      final id = await addRow();
+      var skipped = [skippedA];
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async => _fetchResultOf(subscribeUrl: profile.url, skipped: skipped),
+      );
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(id, silent: true), isTrue);
+      expect(cubit.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
+
+      skipped = const [];
+      expect(await cubit.sync(id, silent: true), isTrue);
+      expect(cubit.state.entryOf(id)?.skipped, isEmpty);
+    });
+
+    test('更新失败时留着上一次跳过的节点（配置还是上一次的）', () async {
+      final id = await addRow();
+      var fail = false;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          if (fail) throw Exception('network down');
+          return _fetchResultOf(subscribeUrl: profile.url, skipped: [skippedA]);
+        },
+      );
+      addTearDown(cubit.close);
+
+      await cubit.sync(id, silent: true);
+      fail = true;
+      expect(await cubit.sync(id, silent: true), isFalse);
+      final entry = cubit.state.entryOf(id);
+      expect(entry?.syncStatus, SyncStatus.error);
+      expect(entry?.skipped.map((s) => s.tag), ['node-a']);
+    });
+
+    test('更新失败、节点不能跳过：条目上记下节点名；下一次成功就清掉', () async {
+      final id = await addRow();
+      var fail = true;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          if (fail) {
+            throw Exception(
+              'Invalid nodes cannot be skipped: route.final references node-b: unknown method: x '
+              '(skipped: node-b (shadowsocks): unknown method: x)',
+            );
+          }
+          return _fetchResultOf(subscribeUrl: profile.url);
+        },
+      );
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(id, silent: true), isFalse);
+      expect(cubit.state.entryOf(id)?.failure, SyncFailure.nodesRejected);
+      expect(cubit.state.entryOf(id)?.failureNodes, ['node-b']);
+
+      fail = false;
+      expect(await cubit.sync(id, silent: true), isTrue);
+      expect(cubit.state.entryOf(id)?.failureNodes, isEmpty);
+    });
+
+    test('添加订阅时跳过的节点：条目还没加载也记得住，加载完就有', () async {
+      final id = await repo.addProfile(entry: _entryOf('N'), configJson: kMinimalConfigJson);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      cubit.noteSkipped(id, [skippedA]);
+      await cubit.ensureLoaded(id);
+
+      expect(cubit.state.entryOf(id)?.syncStatus, SyncStatus.success);
+      expect(cubit.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
+    });
+
+    test('添加订阅时跳过的节点：条目已经加载过，直接记上', () async {
+      final id = await repo.addProfile(entry: _entryOf('M'), configJson: kMinimalConfigJson);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      await cubit.ensureLoaded(id);
+      cubit.noteSkipped(id, [skippedA]);
+
+      expect(cubit.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
+    });
+
+    test('添加订阅时没跳过节点：不建条目，也不影响之后的加载', () async {
+      final id = await repo.addProfile(entry: _entryOf('E'), configJson: kMinimalConfigJson);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      cubit.noteSkipped(id, const []);
+      expect(cubit.state.entryOf(id), isNull);
+      await cubit.ensureLoaded(id);
+      expect(cubit.state.entryOf(id)?.skipped, isEmpty);
+    });
+  });
+
   test('sync 尾部 select 失败只记日志：不产生未处理异步错误，同步结果不变', () async {
     final aId = await repo.addProfile(
       entry: _entryOf('A', url: 'https://old.example.com/sub'),
@@ -710,6 +818,7 @@ SubscriptionFetchResult _fetchResultOf({
   int outboundsCount = 1,
   int lastUpdated = kFetchedEpochMillis,
   UserInfo? userInfo,
+  List<SkippedOutbound> skipped = const [],
 }) => SubscriptionFetchResult(
   singBox: SingBox.fromJson(
     jsonDecode(kMinimalConfigJson) as Map<String, dynamic>,
@@ -721,6 +830,7 @@ SubscriptionFetchResult _fetchResultOf({
   webPageUrl: '',
   isLocalFile: false,
   userInfo: userInfo,
+  skippedOutbounds: skipped,
 );
 
 ProfileEntry _entryOf(

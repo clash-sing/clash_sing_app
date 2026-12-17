@@ -17,6 +17,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 一次 Web 导入的结果：落库后的订阅行，和导入时跳过了几个内核用不了的节点。
+typedef WebImportResult = ({ProfileEntry? profile, int skipped});
+
 /// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务，展示二维码与地址，
 /// 等待手机扫码打开页面提交订阅链接后导入。
 ///
@@ -31,8 +34,8 @@ class WebImportPageTv extends StatefulWidget {
   /// 导入 HTTP 服务；null 时使用全局单例 WebImportService.instance
   final WebImportService? service;
 
-  /// 导入实现（订阅链接 + 名称 → 落库后的订阅行）；null 时走真实导入链
-  final Future<ProfileEntry?> Function(Uri link, String? name)? importProfile;
+  /// 导入实现（订阅链接 + 名称 → 落库后的订阅行和跳过的节点数）；null 时走真实导入链
+  final Future<WebImportResult> Function(Uri link, String? name)? importProfile;
 
   @override
   State<WebImportPageTv> createState() => _WebImportPageTvState();
@@ -54,6 +57,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 成功态停留计时（4 秒后返回列表页）
   Timer? _popTimer;
 
+  /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个不能用的节点」。
+  int _skipped = 0;
+
   /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈
   bool _submitHandled = false;
 
@@ -61,12 +67,12 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   WebImportService get _service => widget.service ?? WebImportService.instance;
 
   /// 实际使用的导入实现：测试注入 mock，默认走真实导入链
-  Future<ProfileEntry?> Function(Uri link, String? name) get _importProfileImpl =>
+  Future<WebImportResult> Function(Uri link, String? name) get _importProfileImpl =>
       widget.importProfile ?? _importProfileReal;
 
   /// 默认导入实现：下载解析 → 组装行落库（同 AddSubscriptionCubit.saveSubscription
-  /// 的导入链，返回落库后的订阅行供首启闭环「设为当前」使用）。
-  static Future<ProfileEntry?> _importProfileReal(Uri link, String? name) {
+  /// 的导入链，返回落库后的订阅行供首启闭环「设为当前」使用，以及跳过的节点数供成功页显示）。
+  static Future<WebImportResult> _importProfileReal(Uri link, String? name) {
     // TV 导入是新建订阅，尚无 profile 行：下载策略取全局默认值，结束后
     // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
     return withDownloadPolicy(
@@ -93,7 +99,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
           ),
           configJson: jsonEncode(result.singBox.toJson()),
         );
-        return sl<ProfileRepository>().getProfile(newId);
+        return (profile: sl<ProfileRepository>().getProfile(newId), skipped: result.skippedOutbounds.length);
       },
     );
   }
@@ -148,7 +154,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // 的 saveSubscription 尾部三行），首页大开关与代理页导入后立即可用
     final hadProfile = profileCubit.state.profileId > 0;
     try {
-      final profile = await _importProfileImpl(link, name);
+      final (:profile, :skipped) = await _importProfileImpl(link, name);
+      if (mounted && skipped > 0) setState(() => _skipped = skipped);
       subsNotifier.reload();
       if (!hadProfile && profile != null) {
         await profileCubit.select(profile.id);
@@ -196,6 +203,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
               context,
               Icons.check_circle,
               S.of(context).webImportSuccess,
+              note: _skipped > 0 ? S.of(context).skippedNodesRow(_skipped) : null,
             ),
             _ImportPhase.failed => _buildResult(
               context,
@@ -252,7 +260,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   }
 
   /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）
-  Widget _buildResult(BuildContext context, IconData icon, String label) {
+  Widget _buildResult(BuildContext context, IconData icon, String label, {String? note}) {
     final color = _phase == _ImportPhase.success
         ? Colors.green
         : Theme.of(context).colorScheme.error;
@@ -262,6 +270,16 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         Icon(icon, size: 96, color: color),
         const SizedBox(height: 24),
         Text(label, style: Theme.of(context).textTheme.headlineMedium),
+        // 跳过了节点：其余节点照常能用，所以仍是成功，只在下面补一句次要色的小字
+        if (note != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            note,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }

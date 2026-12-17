@@ -413,13 +413,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看
-          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg);
+          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg, nodes: saveResult.nodes);
         }
       }
     } catch (e) {
       // 保存异常兜底（仓库/配置文件写失败等）：同样写在页面上，停留本页
       AppLogger.w('保存订阅失败', tag: 'SubscriptionPage', error: e);
-      if (mounted && !stale()) _showSaveFailure(classifySyncFailure(e), detail: e.toString());
+      if (mounted && !stale()) _showSaveFailure(classifySyncFailure(e), detail: e.toString(), nodes: rejectedNodesOf(e));
     } finally {
       mounted ? setState(() => _saving = false) : _saving = false;
     }
@@ -490,10 +490,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   String? _saveFailureDetail;
   String _failedLink = '';
 
-  void _showSaveFailure(SyncFailure? failure, {String? detail}) {
+  /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
+  List<String> _saveFailureNodes = const [];
+
+  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
+      _saveFailureNodes = nodes;
       if (_profile == null && failure == SyncFailure.certificate) _certOffered = true;
       _saveFailureDetail = detail;
       _failedLink = _controllerSubscriptionLink.text;
@@ -611,7 +615,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
     final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
     if (_saveFailed) {
-      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail);
+      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail, nodes: _saveFailureNodes);
       _linkNoteKey = const ValueKey('save-failure');
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;

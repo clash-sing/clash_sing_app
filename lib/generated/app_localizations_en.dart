@@ -823,6 +823,52 @@ class SEn extends S {
   String get syncFailureFileUnreadable => 'can\'t read the file';
 
   @override
+  String get syncFailureNoUsableNodes => 'no usable nodes in the subscription';
+
+  @override
+  String syncFailureNodeRejected(String name) {
+    return 'node $name can\'t be used, and the subscription\'s config depends on it';
+  }
+
+  @override
+  String syncFailureNodesRejected(String names) {
+    return 'nodes $names can\'t be used, and the subscription\'s config depends on some of them';
+  }
+
+  @override
+  String get syncFailureNodesRejectedUnnamed =>
+      'some nodes can\'t be used, and the subscription\'s config depends on them';
+
+  @override
+  String syncFailureNodesRejectedMore(String names, int count) {
+    return 'nodes $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+  }
+
+  @override
+  String get nodeNameSeparator => ', ';
+
+  @override
+  String skippedNodesRow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count unusable nodes',
+      one: 'Skipped 1 unusable node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get skippedNodesView => 'View';
+
+  @override
+  String get skippedNodesTitle => 'Skipped nodes';
+
+  @override
+  String get skippedNodesNote =>
+      'The core can\'t use these nodes, so they were left out on import. The other nodes work as usual. Each reason is the original text from the import check.';
+
+  @override
   String get a11ySyncAllDone => 'All subscriptions updated';
 
   @override

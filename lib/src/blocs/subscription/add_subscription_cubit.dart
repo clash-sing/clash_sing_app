@@ -238,6 +238,8 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
         ),
         configJson: jsonEncode(result.singBox.toJson()),
       );
+      // 跳过的节点记到新订阅的条目上：这一页保存后就关了，只能在条目上告诉用户
+      sl<SubscriptionItemCubit>().noteSkipped(newId, result.skippedOutbounds);
       sl<SubsCubit>().reload();
       final profileCubit = sl<ProfileCubit>();
       if (profileCubit.state.profileId <= 0) {
@@ -258,7 +260,12 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       AppLogger.w('保存订阅失败', tag: 'AddSubscriptionCubit', error: e);
       // 页面可能已经关了（Cubit 跟着页面走）：结果照样返回，只是不再发状态
       if (!isClosed) emit(state.copyWith(isLoading: false));
-      return SaveResult(isSuccess: false, errorMsg: e.toString(), failure: classifySyncFailure(e));
+      return SaveResult(
+        isSuccess: false,
+        errorMsg: e.toString(),
+        failure: classifySyncFailure(e),
+        nodes: rejectedNodesOf(e),
+      );
     }
   }
 

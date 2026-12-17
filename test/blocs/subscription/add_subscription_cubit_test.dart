@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -11,6 +12,7 @@ import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -181,6 +183,56 @@ void main() {
     // 首个订阅保存后自动选中（经 select 落 app_state 并驱动 Cubit 状态）
     expect(repo.selectedProfileId, row.id);
     expect(profileCubit.state.profileId, row.id);
+  });
+
+  test('保存成功但跳过了节点：跳过的节点记到新订阅的条目上（添加页关了，只能在条目上说）', () async {
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    const skipped = SkippedOutbound(tag: 'node-a', type: 'shadowsocks', reason: 'unknown method: x');
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async => SubscriptionFetchResult(
+        singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+        name: 'fetched',
+        outboundsCount: 1,
+        lastUpdated: 1700000000000,
+        subscribeUrl: link.toString(),
+        webPageUrl: '',
+        isLocalFile: false,
+        skippedOutbounds: const [skipped],
+      ),
+    );
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('订阅K')
+      ..updateLink('https://example.com/sub');
+    final result = await cubit.saveSubscription();
+
+    expect(result.isSuccess, isTrue);
+    final id = repo.getProfiles().single.id;
+    final items = sl<SubscriptionItemCubit>();
+    await items.ensureLoaded(id);
+    expect(items.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
+  });
+
+  test('保存失败、节点不能跳过：结果里带上节点名，添加页据此写出是哪个节点', () async {
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async => throw Exception(
+        'Invalid nodes cannot be skipped: route.final references node-b: unknown method: x '
+        '(skipped: node-b (shadowsocks): unknown method: x)',
+      ),
+    );
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('订阅R')
+      ..updateLink('https://example.com/sub');
+    final result = await cubit.saveSubscription();
+
+    expect(result.isSuccess, isFalse);
+    expect(result.failure, SyncFailure.nodesRejected);
+    expect(result.nodes, ['node-b']);
   });
 
   test('保存期间表单又被改了（遮罩挡不住已经有焦点的键盘输入）：落库的是点保存那一刻的值，和下载用的一致', () async {

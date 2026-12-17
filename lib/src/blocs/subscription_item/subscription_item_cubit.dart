@@ -50,6 +50,26 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   final Set<int> _loading = {};
 
+  /// 添加订阅时跳过的节点，条目还没加载时先放在这里，加载完记到条目上。
+  final Map<int, List<SkippedOutbound>> _pendingSkipped = {};
+
+  /// 记下添加订阅时跳过的节点（更新时跳过的由 [sync] 自己记）。
+  ///
+  /// 添加页保存后就关了，跳过的节点只能留在订阅条目上告诉用户。新订阅的条目这时多半还没
+  /// 加载：先记着，等 [ensureLoaded] 加载完再记到条目上。
+  void noteSkipped(int profileId, List<SkippedOutbound> skipped) {
+    final entry = state.entryOf(profileId);
+    if (entry != null && !entry.isLoading) {
+      _put(profileId, entry.copyWith(skipped: skipped));
+      return;
+    }
+    if (skipped.isEmpty) {
+      _pendingSkipped.remove(profileId);
+    } else {
+      _pendingSkipped[profileId] = skipped;
+    }
+  }
+
   /// 首次需要时加载；已加载或加载中的 profileId 直接跳过。
   Future<void> ensureLoaded(int profileId) async {
     if (state.entryOf(profileId) != null || _loading.contains(profileId)) {
@@ -82,6 +102,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: entry,
           singBox: singBox,
           syncStatus: SyncStatus.success,
+          skipped: _pendingSkipped[profileId] ?? const [],
         ),
       );
     } catch (e) {
@@ -94,6 +115,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       );
     } finally {
       _loading.remove(profileId);
+      _pendingSkipped.remove(profileId);
     }
   }
 
@@ -192,6 +214,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
             profile: latest,
             singBox: entry?.singBox,
             syncStatus: SyncStatus.success,
+            skipped: entry?.skipped ?? const [],
           ),
         );
         AppLogger.w(
@@ -230,6 +253,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: updatedProfile,
           singBox: result.singBox,
           syncStatus: SyncStatus.success,
+          skipped: result.skippedOutbounds,
         ),
       );
       final profileCubit = sl<ProfileCubit>();
@@ -266,7 +290,12 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
-            .copyWith(profile: latest, syncStatus: SyncStatus.error, failure: failure),
+            .copyWith(
+              profile: latest,
+              syncStatus: SyncStatus.error,
+              failure: failure,
+              failureNodes: rejectedNodesOf(e),
+            ),
       );
       // 原文进日志（静默的自动更新也记）
       AppLogger.w(
@@ -287,6 +316,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   /// 删除订阅后清理缓存（避免已删除 profile 的条目残留）。
   void invalidate(int profileId) {
+    _pendingSkipped.remove(profileId);
     final items = Map<int, SubscriptionItemEntry>.from(state.items)..remove(profileId);
     emit(SubscriptionItemsState(items: items));
   }

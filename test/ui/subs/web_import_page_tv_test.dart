@@ -74,7 +74,7 @@ void main() {
 
   Future<void> pumpPage(
     WidgetTester tester, {
-    Future<ProfileEntry?> Function(Uri link, String? name)? importProfile,
+    Future<WebImportResult> Function(Uri link, String? name)? importProfile,
   }) {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -168,7 +168,7 @@ void main() {
     });
     var importCalls = 0;
     // gate 控制首个导入挂起,确保第二个 POST 到达时首个尚未完成
-    final gate = Completer<ProfileEntry?>();
+    final gate = Completer<WebImportResult>();
     await pumpPage(
       tester,
       importProfile: (link, name) async {
@@ -221,7 +221,7 @@ void main() {
 
     // 放行导入:页面停在 success 态（onSelectSubscription 等被 fake 掉）
     await tester.runAsync(() async {
-      gate.complete(seeded);
+      gate.complete((profile: seeded, skipped: 0));
     });
     await driveUntil(
       tester,
@@ -229,6 +229,8 @@ void main() {
       what: 'success 态',
     );
     expect(importCalls, 1);
+    // 导入时没跳过节点：成功页上不写「跳过 0 个」
+    expect(find.text(S.of(context).skippedNodesRow(0)), findsNothing);
 
     // 交替驱动走完成功路径（stop/300ms 延迟/4s pop）,避免测试结束时
     // 残留 pending fake timer
@@ -236,6 +238,47 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  });
+
+  testWidgets('导入时跳过了节点：成功页上多一句「跳过 N 个不能用的节点」；没跳过就不写', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late ProfileEntry seeded;
+    await tester.runAsync(() async {
+      final id = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'seed', url: 'https://example.com/seed'),
+        configJson: '{}',
+      );
+      seeded = profiles.getProfile(id)!;
+    });
+    await pumpPage(tester, importProfile: (link, name) async => (profile: seeded, skipped: 2));
+
+    final context = tester.element(find.byType(WebImportPageTv));
+    final l10n = S.of(context);
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+    final base = Uri.parse(tester.widget<SelectableText>(find.byType(SelectableText)).data!);
+    final posted = Completer<void>();
+    await tester.runAsync(() async {
+      const body = 'url=https%3A%2F%2Fexample.com%2Fsub';
+      final socket = await Socket.connect(base.host, base.port);
+      socket.write(
+        'POST /import HTTP/1.1\r\n'
+        'Host: ${base.host}:${base.port}\r\n'
+        'Content-Type: application/x-www-form-urlencoded\r\n'
+        'Content-Length: ${utf8.encode(body).length}\r\n'
+        'Connection: close\r\n'
+        '\r\n'
+        '$body',
+      );
+      unawaited(socket.cast<List<int>>().transform(utf8.decoder).join().then((_) => posted.complete()));
+    });
+    await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
+    await driveUntil(tester, () => tester.any(find.text(l10n.skippedNodesRow(2))), what: '跳过的那一句');
+    expect(find.text(l10n.webImportSuccess), findsOneWidget);
+
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 200));
     }
   });
