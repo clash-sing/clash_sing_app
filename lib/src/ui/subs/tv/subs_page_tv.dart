@@ -68,12 +68,23 @@ class _SubsPageTvState extends State<SubsPageTv> {
         ),
       );
 
+  static final Set<LogicalKeyboardKey> _activateKeys = {
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.space,
+  };
+
   /// 方向键按订阅的先后走，不按几何猜（胶囊和卡片在同一行里，几何上离得近的不一定是要去的）：
   /// - 卡片：→ 到「更新」，↑↓ 到上一张、下一张卡片（最后一张往下是「添加订阅」）；
   /// - 「更新」「删除」：← 回卡片，↑↓ 在胶囊这一列里走（跨到相邻卡片的胶囊，
   ///   最下面的「删除」往下是「添加订阅」，最上面的「更新」往上停住），→ 停住。
   KeyEventResult _onKey(_Part part, int id, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // 卡片上按住确认键不连发：别的订阅按下去就成了当前订阅，连发的那几下会接着把它更新一次。
+    // 要在焦点节点上拦：只让卡片的快捷键不认连发不够，连发的按键会冒泡到 App 默认的确认键快捷键上，照样触发卡片
+    if (part == _Part.card && event is KeyRepeatEvent && _activateKeys.contains(event.logicalKey)) {
+      return KeyEventResult.handled;
+    }
     final ids = context.read<SubsCubit>().state.profileIds;
     final i = ids.indexOf(id);
     if (i < 0) return KeyEventResult.ignored;

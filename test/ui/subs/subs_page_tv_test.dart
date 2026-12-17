@@ -205,6 +205,51 @@ void main() {
     expect(items.calls, isEmpty);
   });
 
+  testWidgets('别的订阅上按住确认键（连发）：只设为当前，不接着更新它', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+
+    await press(tester, up);
+    await tester.sendKeyDownEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyRepeatEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.sendKeyUpEvent(ok);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    expect(subs.selected, [1]);
+    expect(items.calls, isEmpty);
+  });
+
+  testWidgets('胶囊拿着焦点时卡片不画描边', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    bool cardRing() => tester.widget<TvSurface>(find.descendant(of: tile(2), matching: find.byType(TvSurface)).first).focused;
+
+    expect(cardRing(), isTrue);
+    await press(tester, right);
+    expect(focusIn(update(2)), isTrue);
+    expect(cardRing(), isFalse);
+    await press(tester, left);
+    expect(cardRing(), isTrue);
+  });
+
+  testWidgets('1.3 倍字号、960×540：不溢出，两颗胶囊一样宽，「更新中」不改变胶囊宽度', (tester) async {
+    await bootstrapDb(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    tester.view.physicalSize = const Size(960, 540);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    final before = tester.getSize(update(2)).width;
+    expect(tester.getSize(remove(2)).width, before);
+    items.put(2, const SubscriptionItemEntry(syncStatus: SyncStatus.loading));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(tester.getSize(update(2)).width, before);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('当前订阅上按确认键：更新它（失败只写在卡片上，不弹提示条），不弹菜单', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
