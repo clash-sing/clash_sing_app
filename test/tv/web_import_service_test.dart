@@ -134,6 +134,24 @@ void main() {
       );
     });
 
+    // 下面四条每条只靠一条排除规则：地址都不在别的规则的范围里，也没有可以优先选的别的网卡
+    test('只有 464XLAT 网卡（v4-<网卡> 或 clat）、地址是普通私有地址时，取不到地址', () async {
+      expect(await hostWith([_nic('v4-wlan0', ['10.0.0.1'])]), isNull);
+      expect(await hostWith([_nic('clat4', ['10.0.0.1'])]), isNull);
+    });
+
+    test('名字认不出的网卡只有链路本地地址（169.254/16）时，取不到地址', () async {
+      expect(await hostWith([_nic('foo0', ['169.254.10.2'])]), isNull);
+    });
+
+    test('名字认不出的网卡只有 192.0.0.0/29 地址时，取不到地址', () async {
+      expect(await hostWith([_nic('foo0', ['192.0.0.4'])]), isNull);
+    });
+
+    test('名字认不出的网卡只有回环地址时，取不到地址', () async {
+      expect(await hostWith([_nic('foo0', ['127.0.0.1'])]), isNull);
+    });
+
     test('只有隧道网卡时取不到地址，start 返回 null 且不留服务', () async {
       final svc = WebImportService.forTest(
         listInterfaces: () async => [_nic('tun0', ['172.19.0.1'])],
