@@ -23,7 +23,6 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
@@ -68,15 +67,12 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
   bool _wasPinnedAll = true;
   double? _lastViewport;
 
-  // 这次有焦点以来对齐到的位置，之后没有别的滚动（手指、滚轮、键盘、读屏）：搜到的变少、滚动位置
-  // 被夹到内容末尾以后，结果再变多时补回这个位置
-  double? _alignTarget;
+  // 按在页面上的手指数；该对齐时有手指按着或列表正在滚，这次对齐先推迟（[_pending]）
+  int _pointers = 0;
+  bool _pending = false;
 
-  // [_reveal] 自己在滚：这时的滚动通知不算别的滚动
+  // [_reveal] 自己在滚：这时的滚动通知不算用户的滚动
   bool _revealing = false;
-
-  // 该对齐的时候手指正拖着列表（或列表正在惯性滚动）：先不对齐，等这次滚动停下以后再判断
-  bool _revealAfterScroll = false;
 
   static const _listBottom = 12.0;
 
@@ -180,26 +176,13 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// 正文的高度或内容变了：[ScrollMetricsNotification] 在那一帧画完以后才发出，这时直接对齐，
-  /// 紧接着的下一帧就画在对齐的位置；再挂到下一帧画完以后，中间会多画一帧没对齐的样子。
-  /// 不在这个阶段（构建、排版中）收到时，仍挂到这一帧画完以后。
-  void _revealAfterMetrics() {
-    final phase = SchedulerBinding.instance.schedulerPhase;
-    if (phase == SchedulerPhase.postFrameCallbacks || phase == SchedulerPhase.idle) {
-      _reveal();
-    } else {
-      _scheduleReveal();
-    }
-  }
-
   /// 矮屏的排法里搜索框有焦点时，让搜索框和搜到的结果看得见：只在刚拿到焦点、刚换成矮屏的排法、
-  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、别的滚动以后都不往回拉。
+  /// 正文刚变矮（键盘弹出、输入法变高）这几个时候往下滚一次；正文变高、内容变化都不滚。
   /// 往下滚到搜索框上面露出「已选、全选、清空」那一行（全选配合搜索用）；那样放不下一行应用时，
   /// 只露搜索框。已经滚过这个位置（在看下面的结果）就不动。
   ///
-  /// 对齐以后搜到的变少（搜不到、只剩几项），内容比对齐的位置短，滚动位置被夹到内容末尾；结果再变多时
-  /// 补回对齐时的位置（内容仍然不够长就先到末尾），不然第一项只露出一小截。只补被夹住的那一段：
-  /// 说明那一行变高这类改动不重新对齐；对齐以后有过别的滚动就不补。
+  /// 手指按着页面或列表正在滚时不跳（会打断手指），这次对齐推迟到最后一个手指抬起、滚动停下以后；
+  /// 推迟期间用户自己滚过就不再对齐。
   void _reveal() {
     final headContext = _headSliverKey.currentContext;
     final head = headContext?.findRenderObject();
@@ -211,29 +194,15 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     final pinnedAll = head.pinnedAll;
     final shrunk = _lastViewport != null && viewport < _lastViewport!;
     final active = focused && !pinnedAll && head.tailExtent > 0;
-    final trigger = active && (!_hadFocus || _wasPinnedAll || shrunk);
-    // 手指正拖着列表（或列表正在惯性滚动）：这时跳过去会打断这次滚动。先不对齐，也不记下这一次的
-    // 样子，等滚动停下以后按那时的样子再判断一次
-    if (trigger && position.isScrollingNotifier.value) {
-      _revealAfterScroll = true;
-      return;
-    }
+    final trigger = active && (_pending || !_hadFocus || _wasPinnedAll || shrunk);
     _hadFocus = focused;
     _wasPinnedAll = pinnedAll;
     _lastViewport = viewport;
-    if (!active) {
-      _alignTarget = null;
-      return;
-    }
-    if (trigger) {
-      final note = _noteKey.currentContext?.size?.height ?? 0;
-      final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
-      _alignTarget = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
-    } else if (_alignTarget == null || position.pixels >= position.maxScrollExtent) {
-      // 不是刚对齐，也没有被夹住以后又变长的内容可以补
-      return;
-    }
-    final target = _alignTarget!;
+    _pending = trigger && (_pointers > 0 || position.isScrollingNotifier.value);
+    if (!trigger || _pending) return;
+    final note = _noteKey.currentContext?.size?.height ?? 0;
+    final row = _AppItem.extentFor(MediaQuery.textScalerOf(context)) + Tiles.gap;
+    final target = viewport - head.tailExtent - note >= row ? head.headExtent - note : head.headExtent;
     if (position.pixels >= target) return;
     _revealing = true;
     try {
@@ -241,6 +210,11 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     } finally {
       _revealing = false;
     }
+  }
+
+  /// 推迟的那一次对齐：最后一个手指抬起、滚动停下以后再判断。
+  void _resumePending() {
+    if (_pending && _pointers == 0) _scheduleReveal();
   }
 
   @override
@@ -422,22 +396,32 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     final row = _AppItem.extentFor(MediaQuery.textScalerOf(context));
     return NotificationListener<ScrollMetricsNotification>(
       // 正文的高度变了（键盘、转屏、分屏）或内容变了：看要不要让搜索框露出来
+      // 这个通知由排版时排进的微任务发出，这时一帧已经画完、不在构建和排版中：直接对齐，
+      // 紧接着的下一帧就画在对齐的位置
       onNotification: (n) {
-        if (n.depth == 0) _revealAfterMetrics();
+        if (n.depth == 0) _reveal();
         return false;
       },
       child: NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.depth != 0) return false;
         if (n is ScrollUpdateNotification && !_revealing) {
-          // 不是 [_reveal] 自己滚的（手指、鼠标滚轮、键盘、读屏）：以后按滚到的位置，结果恢复时不再补对齐
-          _alignTarget = null;
-        } else if (n is ScrollEndNotification && _revealAfterScroll) {
-          // 拖动时推迟的那一次对齐：滚动停下了，再判断一次
-          _revealAfterScroll = false;
-          _scheduleReveal();
+          // 推迟期间用户自己滚过（手指、滚轮、键盘、读屏）：按用户滚到的位置，不再对齐
+          _pending = false;
+        } else if (n is ScrollEndNotification) {
+          _resumePending();
         }
         return false;
+      },
+      child: Listener(
+      onPointerDown: (_) => _pointers++,
+      onPointerUp: (_) {
+        _pointers--;
+        _resumePending();
+      },
+      onPointerCancel: (_) {
+        _pointers--;
+        _resumePending();
       },
       child: CustomScrollView(
         // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
@@ -466,6 +450,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
               ),
             ),
         ],
+      ),
       ),
       ),
     );
