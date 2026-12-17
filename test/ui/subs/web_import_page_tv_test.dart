@@ -369,6 +369,29 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('导入成功后服务多留一小段时间再关：手机那边的结果页先发完', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late ProfileEntry seeded;
+    await tester.runAsync(() async {
+      final id = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'seed', url: 'https://example.com/seed'),
+        configJson: _minimalConfigJson,
+      );
+      seeded = profiles.getProfile(id)!;
+    });
+    // 导入瞬间完成：服务若在成功的同一刻就强制关停，手机还没收完的结果页会被截断
+    await pumpPage(tester, importProfile: (link, name) async => (profile: seeded, skipped: 0));
+    final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportWaiting)), what: 'waiting 态');
+
+    await submit(tester, shownUrl(tester));
+    await driveUntil(tester, () => tester.any(find.text(l10n.webImportSuccess)), what: 'success 态');
+    expect(service.isRunning, isTrue);
+
+    await settle(tester);
+    expect(service.isRunning, isFalse);
+  });
+
   testWidgets('导入失败：页面上写出原因并给「重试」，按重试回到等待态', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(

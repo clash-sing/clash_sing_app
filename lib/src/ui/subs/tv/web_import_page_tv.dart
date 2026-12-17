@@ -254,9 +254,10 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _skipped = result.skipped;
         _phase = _ImportPhase.success;
       });
-      // 导入流程完成后再关停服务，加 300ms 刷盘保险
-      await _stopOwnService();
+      // 先等 300ms 再关停服务：关停是强制断开，导入瞬时完成时手机端的 200 结果页
+      // 可能还没发完（和失败路径同一顺序）
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      await _stopOwnService();
       if (!mounted) return;
       // 成功态停留 4 秒后返回列表页
       _popTimer = Timer(const Duration(seconds: 4), () {
