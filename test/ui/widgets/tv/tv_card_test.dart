@@ -289,4 +289,48 @@ void main() {
     expect(b.top - a.bottom, Tiles.gap);
     expect(c.top - b.bottom, Tiles.gap);
   });
+
+  testWidgets('拼块里的一行（有圆角、单行字）按块放大，不按胶囊：和两行的行放大得一样', (tester) async {
+    const radius = BorderRadius.all(Radius.circular(8));
+    await pumpCard(
+      tester,
+      SizedBox(width: 300, child: TvCard(capsule: true, radius: radius, onActivate: () {}, child: const Text('一行'))),
+    );
+    final card = find.byType(TvCard);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(scaleOf(tester, card), closeTo(1.03, 0.001));
+  });
+
+  testWidgets('放大以后点哪里就是哪里：块里面的按钮按画出来的位置接点击', (tester) async {
+    var inner = 0;
+    await pumpCard(
+      tester,
+      SizedBox(
+        width: 600,
+        child: TvCard(
+          onActivate: () {},
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              key: const ValueKey('inner'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => inner++,
+              child: const SizedBox(width: 40, height: 40),
+            ),
+          ),
+        ),
+      ),
+    );
+    final card = find.byType(TvCard);
+    final before = tester.getRect(find.byKey(const ValueKey('inner')));
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    final after = tester.getRect(find.byKey(const ValueKey('inner')));
+    // 放大以后按钮画到了右边一点：点它画出来的右边那一条（原来的位置以外）
+    expect(after.right, greaterThan(before.right + 2));
+    await tester.tapAt(Offset((before.right + after.right) / 2, after.center.dy));
+    expect(inner, 1);
+  });
+
 }

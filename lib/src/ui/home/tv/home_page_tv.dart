@@ -226,7 +226,13 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
         backgroundColor: const Color(0x00000000),
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.pageTop, TvStyle.pageX, TvStyle.pageBottom),
+            // 右边少留放大的那一点：右边一列里面留了它（见下面），行的右边仍离屏幕边 [TvStyle.pageX]
+            padding: const EdgeInsets.fromLTRB(
+              TvStyle.pageX,
+              TvStyle.pageTop,
+              TvStyle.pageX - TvStyle.focusGrowRoomX,
+              TvStyle.pageBottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -266,7 +272,8 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
       key: _stackKey,
       fit: StackFit.passthrough,
       children: [
-        home,
+        // 开场那一层每帧都在变，主屏本身不跟着每帧重画
+        RepaintBoundary(child: home),
         if (introFrom != null && _introCurve != null)
           Positioned.fill(
             child: TvIntroLayer(
@@ -554,17 +561,15 @@ class _Brand extends StatelessWidget {
         key: const ValueKey('tv-home-brand'),
         mainAxisSize: MainAxisSize.min,
         children: [
-          Opacity(
-            opacity: hideLogo ? 0 : 1,
-            child: SvgPicture.asset(
-              'assets/images/logo.svg',
-              key: logoKey,
-              width: TvStyle.brandLogo,
-              height: TvStyle.brandLogo,
-              colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
-              // 装饰：读屏读后面的应用名
-              excludeFromSemantics: true,
-            ),
+          SvgPicture.asset(
+            'assets/images/logo.svg',
+            key: logoKey,
+            width: TvStyle.brandLogo,
+            height: TvStyle.brandLogo,
+            // 开场期间画成透明（不套一层透明度：那一层在开场以后也要一直单独合成）
+            colorFilter: ColorFilter.mode(hideLogo ? const Color(0x00000000) : tone.sel, BlendMode.srcIn),
+            // 装饰：读屏读后面的应用名
+            excludeFromSemantics: true,
           ),
           const SizedBox(width: 12),
           Text(

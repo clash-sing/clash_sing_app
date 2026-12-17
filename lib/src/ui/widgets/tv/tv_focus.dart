@@ -30,8 +30,8 @@ class TvSurface extends StatelessWidget {
     this.grow = true,
   });
 
-  /// 放大时左右每边最多多出多少。不给时胶囊取 [TvStyle.focusGrowRoomY]（胶囊常常并排），
-  /// 别的块取 [TvStyle.focusGrowRoomX]。并排的块（节点网格）传块之间的缝。
+  /// 放大时左右每边最多多出多少。不给时单独的胶囊取 [TvStyle.focusGrowRoomY]（胶囊常常并排），
+  /// 别的块（包括拼块里只有一行字的行）取 [TvStyle.focusGrowRoomX]。并排的块（节点网格）传块之间的缝。
   final double? growRoomX;
 
   /// 拿到焦点时放不放大。整块是一大片内容的（日志列表）不放大：放大以后字会糊、整片会晃。
@@ -82,6 +82,8 @@ class TvSurface extends StatelessWidget {
     );
     if (!grow) return surface;
     final still = MediaQuery.disableAnimationsOf(context);
+    // 给了圆角（在一组拼块里）的一行不是胶囊的样子，按块放大
+    final pill = capsule && radius == null;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: focused ? 1 : 0),
       duration: still ? Duration.zero : Motion.press,
@@ -89,8 +91,8 @@ class TvSurface extends StatelessWidget {
       child: surface,
       builder: (context, t, child) => _Grow(
         t: t,
-        scale: capsule ? TvStyle.focusGrowCapsule : TvStyle.focusGrow,
-        roomX: growRoomX ?? (capsule ? TvStyle.focusGrowRoomY : TvStyle.focusGrowRoomX),
+        scale: pill ? TvStyle.focusGrowCapsule : TvStyle.focusGrow,
+        roomX: growRoomX ?? (pill ? TvStyle.focusGrowRoomY : TvStyle.focusGrowRoomX),
         roomY: TvStyle.focusGrowRoomY,
         child: child,
       ),
@@ -181,6 +183,18 @@ class _RenderGrow extends RenderProxyBox {
       _transformFor(factor),
       super.paint,
       oldLayer: layer is TransformLayer ? layer! as TransformLayer : null,
+    );
+  }
+
+  /// 点击也按画出来的位置算：块里面的按钮放大后挪了一点，点它画出来的地方要点得到
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final factor = _factor;
+    if (factor == 1) return super.hitTestChildren(result, position: position);
+    return result.addWithPaintTransform(
+      transform: _transformFor(factor),
+      position: position,
+      hitTest: (result, position) => super.hitTestChildren(result, position: position),
     );
   }
 

@@ -236,6 +236,8 @@ class _LogPageTvState extends State<LogPageTv> {
           width: 360,
           // 级别共 8 项，小屏/大字号下可能超高，纵向滚动
           child: SingleChildScrollView(
+            // 留出拿到焦点的级别放大的那一点：内容比对话框高、要滚动时，滚动区会切掉超出的部分
+            padding: const EdgeInsets.symmetric(horizontal: TvStyle.focusGrowRoomX, vertical: TvStyle.focusGrowRoomY),
             // 级别拼成一组拼块
             child: TvTileColumn(
               tiles: [

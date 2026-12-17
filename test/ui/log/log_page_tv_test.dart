@@ -208,6 +208,21 @@ void main() {
     expect(paintedRectOf(tester, list), tester.getRect(find.descendant(of: list, matching: find.byType(TvSurface))));
   });
 
+
+  testWidgets('筛选对话框在 960×540 上滚得动时：拿到焦点的级别放大后不被滚动区的边切掉', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted());
+    tester.view.physicalSize = const Size(960, 540);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+    final first = find.ancestor(of: find.widgetWithText(CheckboxListTile, LogLevel.values.first.name), matching: find.byType(TvSurface));
+    // 先确认这里真的会裁：内容比滚动区高
+    final scroll = tester.state<ScrollableState>(find.ancestor(of: first, matching: find.byType(Scrollable)).first);
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    expect(paintedRectOf(tester, first).width, greaterThan(tester.getSize(first).width));
+    expectNotClipped(tester, first);
+  });
+
 }
 
 /// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；

@@ -12,7 +12,7 @@ import 'dart:ui' show Size;
 ///   面板色的块描边用正文色，并且底色略深一点；深蓝的块描边用深蓝上的字色，往里收一圈
 ///   （[focusInsetOnSel]），外面留一道深蓝。
 ///   描边画在块里面，拼块之间 4 的缝不会被压住；块同时放大一点（[focusGrow]），
-///   每边多出来的不超过缝，拼块的缝不会被挤掉。
+///   上下多出来的不超过缝，左右挨着别的块时也不超过缝，拼块的缝不会被挤掉。
 abstract final class TvStyle {
   /// 设计画布的宽度。界面按这个宽度排，再整体放大到屏幕上（见 `TvScale`）：
   /// 1080p 的电视不管系统报的像素比是 1、1.5 还是 2，看到的都是同一个大小。
@@ -57,13 +57,13 @@ abstract final class TvStyle {
   /// 不在拼块里的单独一块的圆角（拼块的圆角见 `tileRadius`）；一行高的按钮是胶囊。
   static const double radius = 28;
 
-  /// 最小可命中高度。
+  /// 列表里一行（行式条目、行内选值那一行）的最小高度。
   static const double hitExtent = 56.0;
 
   /// 页头（标题和页头的按钮）那一行的高度。
   static const double headerHeight = 88;
 
-  /// 带文字的胶囊按钮的高度。能按的项最矮就是它（Compose for TV 的按钮最矮 40）。
+  /// 带文字的胶囊按钮的高度（Compose for TV 的按钮最矮 40）。
   static const double chipHeight = 48;
 
   // 字号（设计画布上的大小）。手机的字阶到 16 为止；电视隔得远，整体大一档。

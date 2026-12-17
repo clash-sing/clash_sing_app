@@ -307,8 +307,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           SizedBox(
             width: 248,
             child: ListView(
-              // 左边和页头标题对齐；上面留出拿到焦点放大的那一点，最上面的组不被切掉
-              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.gap - TvStyle.focusGrowRoomY, TvStyle.pageBottom),
+              // 左边和页头标题对齐；上面留出拿到焦点放大的那一点，最上面的组不被切掉；
+              // 右边少留网格左边多留的那一条缝，两栏之间的距离不变
+              padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.gap - Tiles.gap, TvStyle.pageBottom),
               children: [
                 TvTileColumn(tiles: [
                   for (var index = 0; index < state.groups.length; index++)

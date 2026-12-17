@@ -571,6 +571,8 @@ void main() {
       final row = find.byKey(ValueKey(key));
       expect(paintedRectOf(tester, row).width, greaterThan(tester.getSize(row).width), reason: key);
       expectNotClipped(tester, row);
+      // 右边的行和左上角的品牌一样离屏幕边 48（放大时才伸进页边那一点）
+      expect(tester.getRect(row).right, 1280 - 48, reason: key);
     }
   });
 
@@ -608,10 +610,8 @@ void main() {
         tester.widget<ColoredBox>(find.descendant(of: intro(), matching: find.byType(ColoredBox)).first).color;
 
     /// 品牌位置的标志画不画出来（开场期间藏着，由开场的那只猫落到这里）
-    bool brandShown(WidgetTester tester) {
-      final hidden = find.ancestor(of: brandLogo(), matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0));
-      return hidden.evaluate().isEmpty;
-    }
+    bool brandShown(WidgetTester tester) =>
+        tester.widget<SvgPicture>(brandLogo()).colorFilter == ColorFilter.mode(tone.sel, BlendMode.srcIn);
 
     testWidgets('接住系统启动画面：深蓝底、正中一只白猫；约 500 毫秒移到左上角，主屏同时露出来；不循环', (tester) async {
       TvIntro.arm(sdkInt: 33);
@@ -628,6 +628,8 @@ void main() {
       expect(brandShown(tester), isFalse);
       // 焦点一开始就在电源键上：开场期间按确认键照常连接
       expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+      // 品牌位置的标志不多套一层透明度（弱的电视盒子上每层都要单独合成）
+      expect(find.ancestor(of: brandLogo(), matching: find.byType(Opacity)), findsNothing);
 
       // 一半：底色变淡、猫在半路上
       await tester.pump();
@@ -653,7 +655,9 @@ void main() {
       expect(intro(), findsNothing);
 
       TvIntro.arm(sdkInt: 33);
-      await pumpHome(tester, proxyState: const ProxyStopped());
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
+      expect(intro(), findsOneWidget);
       await tester.pumpAndSettle();
       expect(intro(), findsNothing);
       // 换一棵树重建主屏
@@ -661,6 +665,23 @@ void main() {
       await pumpHome(tester, proxyState: const ProxyStopped(), warmFrames: 0);
       expect(intro(), findsNothing);
       expect(brandShown(tester), isTrue);
+    });
+
+    testWidgets('开场期间按确认键：照常连接（不用等开场放完）', (tester) async {
+      final calls = <String>[];
+      TvIntro.arm(sdkInt: 33);
+      await pumpHome(
+        tester,
+        proxyState: const ProxyStopped(),
+        warmFrames: 0,
+        permissionChecker: (context) async => true,
+        singBox: _RecordingSingBox(calls),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(intro(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(calls, contains('startVpn'));
     });
 
     testWidgets('系统关了动画：不放开场，主屏直接出来', (tester) async {
