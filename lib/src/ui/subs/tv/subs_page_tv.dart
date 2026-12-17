@@ -7,19 +7,23 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 操作菜单对话框 + 末尾的「添加订阅」（打开 Web 导入页）。
+/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 末尾的「添加订阅」（打开 Web 导入页）。
 ///
-/// 从主屏的订阅行打开，按返回键回主屏。打开时焦点落在当前订阅上，按确认键弹出它的菜单；
-/// 还没有订阅时只有末尾的「添加订阅」一行，焦点落在它上面。
+/// 从主屏的订阅行打开，按返回键回主屏。打开时焦点落在当前订阅上。确认键直接做事、不弹菜单：
+/// 别的订阅上是「设为当前」（留在这一页），当前订阅上是「更新」。每张卡片最右边竖排
+/// 「更新」「删除」两颗胶囊：从卡片按 → 到「更新」，按 ← 回卡片；上下键在卡片之间走，
+/// 在胶囊上时在胶囊这一列里走。还没有订阅时只有末尾的「添加订阅」一行，焦点落在它上面。
 class SubsPageTv extends StatefulWidget {
   const SubsPageTv({super.key});
 
@@ -27,17 +31,86 @@ class SubsPageTv extends StatefulWidget {
   State<SubsPageTv> createState() => _SubsPageTvState();
 }
 
+/// 订阅卡片上能拿焦点的三处
+enum _Part { card, update, delete }
+
 class _SubsPageTvState extends State<SubsPageTv> {
-  /// 各订阅卡片的焦点，按订阅记：删掉一个订阅时要把焦点交给它旁边的那一项
+  /// 各订阅卡片和它两颗胶囊的焦点，按订阅记：方向键按订阅的先后找下一项，
+  /// 删掉一个订阅时要把焦点交给它旁边的那一项
   final Map<int, FocusNode> _cards = {};
+  final Map<int, FocusNode> _updates = {};
+  final Map<int, FocusNode> _deletes = {};
 
-  /// 「添加订阅」的焦点
-  final FocusNode _add = FocusNode(debugLabel: 'tv-subs-add');
+  /// 「添加订阅」的焦点：往上回到最后一张卡片
+  late final FocusNode _add = FocusNode(
+    debugLabel: 'tv-subs-add',
+    onKeyEvent: (_, event) {
+      final ids = context.read<SubsCubit>().state.profileIds;
+      if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.arrowUp || ids.isEmpty) {
+        return KeyEventResult.ignored;
+      }
+      _moveTo(_node(_Part.card, ids.last), up: true);
+      return KeyEventResult.handled;
+    },
+  );
 
-  FocusNode _cardNode(int id) => _cards.putIfAbsent(id, () => FocusNode(debugLabel: 'tv-sub-card-$id'));
+  Map<int, FocusNode> _mapOf(_Part part) => switch (part) {
+        _Part.card => _cards,
+        _Part.update => _updates,
+        _Part.delete => _deletes,
+      };
+
+  FocusNode _node(_Part part, int id) => _mapOf(part).putIfAbsent(
+        id,
+        () => FocusNode(
+          debugLabel: 'tv-sub-${part.name}-$id',
+          onKeyEvent: (_, event) => _onKey(part, id, event),
+        ),
+      );
+
+  /// 方向键按订阅的先后走，不按几何猜（胶囊和卡片在同一行里，几何上离得近的不一定是要去的）：
+  /// - 卡片：→ 到「更新」，↑↓ 到上一张、下一张卡片（最后一张往下是「添加订阅」）；
+  /// - 「更新」「删除」：← 回卡片，↑↓ 在胶囊这一列里走（跨到相邻卡片的胶囊，
+  ///   最下面的「删除」往下是「添加订阅」，最上面的「更新」往上停住），→ 停住。
+  KeyEventResult _onKey(_Part part, int id, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final ids = context.read<SubsCubit>().state.profileIds;
+    final i = ids.indexOf(id);
+    if (i < 0) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final up = key == LogicalKeyboardKey.arrowUp;
+    final down = key == LogicalKeyboardKey.arrowDown;
+    final left = key == LogicalKeyboardKey.arrowLeft;
+    final right = key == LogicalKeyboardKey.arrowRight;
+    FocusNode? next(_Part part) => i + 1 < ids.length ? _node(part, ids[i + 1]) : _add;
+    final FocusNode? target = switch (part) {
+      _Part.card when right => _node(_Part.update, id),
+      _Part.card when down => next(_Part.card),
+      _Part.card when up && i > 0 => _node(_Part.card, ids[i - 1]),
+      _Part.update when left => _node(_Part.card, id),
+      _Part.update when down => _node(_Part.delete, id),
+      _Part.update when up => i > 0 ? _node(_Part.delete, ids[i - 1]) : _node(_Part.update, id),
+      _Part.delete when left => _node(_Part.card, id),
+      _Part.delete when up => _node(_Part.update, id),
+      _Part.delete when down => next(_Part.update),
+      _Part.update || _Part.delete when right => _node(part, id),
+      _ => null,
+    };
+    if (target == null) return KeyEventResult.ignored;
+    if (!target.hasPrimaryFocus) _moveTo(target, up: up);
+    return KeyEventResult.handled;
+  }
+
+  /// 交出焦点并把它滚进屏幕（和框架的方向遍历一样：往上走时露出上沿，往下走时露出下沿）
+  void _moveTo(FocusNode node, {required bool up}) {
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      node,
+      alignmentPolicy: up ? ScrollPositionAlignmentPolicy.keepVisibleAtStart : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
 
   /// 删掉 [id] 之前把焦点交给它后面的那个订阅，没有后面的交给前面的，一个都不剩时交给「添加订阅」。
-  /// 不这样做的话，拿着焦点的卡片被删掉以后焦点只剩在页面上，屏幕上看不到焦点，确认键也没有反应。
+  /// 不这样做的话，拿着焦点的那一项被删掉以后焦点只剩在页面上，屏幕上看不到焦点，确认键也没有反应。
   void _focusNeighbourOf(int id) {
     final ids = context.read<SubsCubit>().state.profileIds;
     final index = ids.indexOf(id);
@@ -47,13 +120,15 @@ class _SubsPageTvState extends State<SubsPageTv> {
         : index > 0
             ? ids[index - 1]
             : null;
-    (neighbour == null ? _add : _cardNode(neighbour)).requestFocus();
+    (neighbour == null ? _add : _node(_Part.card, neighbour)).requestFocus();
   }
 
   @override
   void dispose() {
-    for (final node in _cards.values) {
-      node.dispose();
+    for (final part in _Part.values) {
+      for (final node in _mapOf(part).values) {
+        node.dispose();
+      }
     }
     _add.dispose();
     super.dispose();
@@ -66,11 +141,14 @@ class _SubsPageTvState extends State<SubsPageTv> {
       (cubit) => cubit.state.profileId,
     );
     // 已经删掉的订阅：等这一帧把它的卡片拆掉以后再释放它的焦点
-    final gone = _cards.keys.where((id) => !state.profileIds.contains(id)).toList();
+    final gone = <FocusNode>[
+      for (final part in _Part.values)
+        for (final id in _mapOf(part).keys.where((id) => !state.profileIds.contains(id)).toList())
+          _mapOf(part).remove(id)!,
+    ];
     if (gone.isNotEmpty) {
-      final nodes = [for (final id in gone) _cards.remove(id)!];
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        for (final node in nodes) {
+        for (final node in gone) {
           node.dispose();
         }
       });
@@ -94,7 +172,9 @@ class _SubsPageTvState extends State<SubsPageTv> {
                         profileId: id,
                         isCurrent: id == currentId,
                         radius: r,
-                        focusNode: _cardNode(id),
+                        focusNode: _node(_Part.card, id),
+                        updateNode: _node(_Part.update, id),
+                        deleteNode: _node(_Part.delete, id),
                         beforeDelete: () => _focusNeighbourOf(id),
                       ),
               ]),
@@ -160,13 +240,16 @@ class _WebImportEntry extends StatelessWidget {
   }
 }
 
-/// 订阅卡片：左边名称、节点数和上次更新，右边剩余流量和到期两格读数（和手机同一种读数）；
-/// 当前订阅是深蓝的整块并写着「当前」，OK/点击打开操作菜单（设为当前 / 更新 / 删除；当前订阅不列「设为当前」）。
+/// 订阅卡片：左边名称、节点数和上次更新，中间剩余流量和到期两格读数（和手机同一种读数），
+/// 最右边竖排「更新」「删除」两颗胶囊。当前订阅是深蓝的整块并写着「当前」。
+///
+/// 确认键：别的订阅设为当前，当前订阅更新（更新中再按不重复发起）。胶囊和卡片是并排的
+/// 两个焦点：胶囊拿着焦点时卡片不画描边，看得出确认键按下去是哪一项。
 ///
 /// 当前标记与描边挂在卡片框架上，不依赖订阅数据；中部内容 provider
 /// 依赖 MMKV / 文件系统，测试或数据缺失时 AsyncError/loading 一律渲染
-/// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。菜单在占位态仍可
-/// 打开——数据损坏的订阅需要经「删除」恢复。
+/// 占位 '--'，不得让错误冒泡（同 TV 首页订阅摘要）。占位态仍有两颗胶囊——
+/// 数据损坏的订阅需要经「删除」恢复。
 class _SubCard extends StatelessWidget {
   const _SubCard({
     super.key,
@@ -174,6 +257,8 @@ class _SubCard extends StatelessWidget {
     required this.isCurrent,
     required this.radius,
     required this.focusNode,
+    required this.updateNode,
+    required this.deleteNode,
     required this.beforeDelete,
   });
 
@@ -181,43 +266,106 @@ class _SubCard extends StatelessWidget {
   final bool isCurrent;
   final BorderRadius radius;
   final FocusNode focusNode;
+  final FocusNode updateNode;
+  final FocusNode deleteNode;
 
   /// 确认删除以后、真正删掉之前调用：把焦点交给旁边的那一项
   final VoidCallback beforeDelete;
 
+  /// 正在更新（不是第一次读入）：这时再按「更新」不重复发起
+  static bool _updating(SubscriptionItemEntry? entry) =>
+      entry != null && !entry.isLoading && entry.syncStatus == SyncStatus.loading;
+
+  /// 更新这个订阅。失败不弹提示条：卡片上自己会留一行「更新失败：原因」。
+  /// 已经在更新时什么都不做（按钮不变成按不了：拿着焦点的项变成按不了会丢焦点）。
+  void _sync(BuildContext context) {
+    final items = context.read<SubscriptionItemCubit>();
+    if (_updating(items.state.entryOf(profileId))) return;
+    // 内部自捕获异常，此处无需 await
+    items.sync(profileId, toast: false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final card = TvCard(
-      focusNode: focusNode,
-      selected: isCurrent,
-      radius: radius,
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-      onActivate: () => _showActionMenu(context),
-      child: Builder(
-        builder: (context) {
-          final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
-            (cubit) => cubit.state.items[profileId],
+    final l10n = S.of(context);
+    final updating = context.select<SubscriptionItemCubit, bool>(
+      (cubit) => _updating(cubit.state.entryOf(profileId)),
+    );
+    final content = Builder(
+      builder: (context) {
+        final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
+          (cubit) => cubit.state.items[profileId],
+        );
+        if (entry == null || entry.isLoading || entry.profile == null) {
+          // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
+            }
+          });
+          return Row(
+            children: [
+              const Expanded(child: _Placeholder()),
+              if (isCurrent) _CurrentTag(profileId: profileId),
+            ],
           );
-          if (entry == null || entry.isLoading || entry.profile == null) {
-            // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) {
-                context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
-              }
-            });
-            return Row(
+        }
+        return _buildContent(context, entry);
+      },
+    );
+    final chipWidth = _ActionChip.widthFor(context, [l10n.tvSubUpdate, l10n.tvSubUpdating, l10n.delete]);
+    return ListenableBuilder(
+      listenable: focusNode,
+      builder: (context, child) => TvSurface(
+        focused: focusNode.hasFocus,
+        selected: isCurrent,
+        radius: radius,
+        child: child!,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            // 当前订阅是这一页的默认焦点
+            child: TvDefaultFocus(
+              enabled: isCurrent,
+              child: _CardFocus(
+                focusNode: focusNode,
+                onActivate: () => isCurrent ? _sync(context) : context.read<SubsCubit>().select(profileId),
+                child: Padding(padding: const EdgeInsets.fromLTRB(24, 18, 16, 18), child: content),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Expanded(child: _Placeholder()),
-                if (isCurrent) _CurrentTag(profileId: profileId),
+                _ActionChip(
+                  key: ValueKey('tv-sub-update-$profileId'),
+                  focusNode: updateNode,
+                  width: chipWidth,
+                  label: updating ? l10n.tvSubUpdating : l10n.tvSubUpdate,
+                  semanticsLabel: updating ? l10n.a11ySyncing : l10n.syncSubscription,
+                  onActivate: () => _sync(context),
+                ),
+                const SizedBox(height: 8),
+                _ActionChip(
+                  key: ValueKey('tv-sub-delete-$profileId'),
+                  focusNode: deleteNode,
+                  width: chipWidth,
+                  label: l10n.delete,
+                  semanticsLabel: l10n.deleteSubscription,
+                  onActivate: () => _confirmDelete(
+                    context,
+                    context.read<SubscriptionItemCubit>().state.entryOf(profileId)?.profile?.name,
+                  ),
+                ),
               ],
-            );
-          }
-          return _buildContent(context, entry);
-        },
+            ),
+          ),
+        ],
       ),
     );
-    // 当前订阅是这一页的默认焦点
-    return TvDefaultFocus(enabled: isCurrent, child: card);
   }
 
   /// data 态内容：左边名称、节点数和上次更新（更新中、更新失败写在下面），右边两格读数
@@ -292,67 +440,6 @@ class _SubCard extends StatelessWidget {
     );
   }
 
-  /// 操作菜单对话框：设为当前（当前订阅不列）/ 更新 一组，删除单独一组；激活即执行并关闭。
-  /// 删除不能撤销，选了以后再确认一次（和手机一样）。
-  Future<void> _showActionMenu(BuildContext context) async {
-    final name = context.read<SubscriptionItemCubit>().state.items[profileId]?.profile?.name;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final l10n = S.of(dialogContext);
-        return AlertDialog(
-          // 标题写是哪个订阅：菜单里的动作都是对它做的
-          title: Text(name ?? '--', maxLines: 1, overflow: TextOverflow.ellipsis),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              // 焦点先落在最常用的那一项：当前订阅是「更新」（它已经是当前的，不列「设为当前」），
-              // 别的订阅是「设为当前」
-              children: [
-                TvTileColumn(tiles: [
-                  if (!isCurrent)
-                    (r) => TvListItem(
-                          autofocus: true,
-                          radius: r,
-                          title: Text(l10n.setAsCurrent),
-                          onActivate: () {
-                            Navigator.of(dialogContext).pop();
-                            context.read<SubsCubit>().select(profileId);
-                          },
-                        ),
-                  (r) => TvListItem(
-                        autofocus: isCurrent,
-                        radius: r,
-                        title: Text(l10n.syncSubscription),
-                        onActivate: () {
-                          Navigator.of(dialogContext).pop();
-                          // 内部自捕获异常并 SnackBar 提示，此处无需 await
-                          context.read<SubscriptionItemCubit>().sync(profileId);
-                        },
-                      ),
-                ]),
-                const SizedBox(height: TvStyle.gap),
-                TvTileColumn(tiles: [
-                  (r) => TvListItem(
-                        radius: r,
-                        // 删除写成红字（和手机菜单里的删除一样）
-                        title: Text(l10n.deleteSubscription, style: TextStyle(color: AppTone.of(dialogContext).bad)),
-                        onActivate: () {
-                          Navigator.of(dialogContext).pop();
-                          _confirmDelete(context, name);
-                        },
-                      ),
-                ]),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   /// 删除前再确认一次（文案和手机的确认框相同）。焦点先落在「取消」上：
   /// 连按两下确认键不会把订阅删掉。
   Future<void> _confirmDelete(BuildContext context, String? name) async {
@@ -381,7 +468,7 @@ class _SubCard extends StatelessWidget {
                         onActivate: () => Navigator.of(dialogContext).pop(false),
                       ),
                 ]),
-                // 和菜单一样，「删除」单独一块
+                // 「删除」单独一块，不和「取消」拼在一起
                 const SizedBox(height: TvStyle.gap),
                 TvTileColumn(tiles: [
                   (r) => TvListItem(
@@ -402,7 +489,110 @@ class _SubCard extends StatelessWidget {
   }
 }
 
-/// 占位内容：loading / error 态渲染 '--'（卡片框架仍可聚焦，菜单可用）
+/// 卡片本身的焦点：确认键、点击都触发 [onActivate]。描边由外面的整块卡片按这个焦点画
+/// （卡片和它的胶囊是并排的两个焦点，所以不用 `TvCard`：那样胶囊会落在卡片的焦点下面）。
+class _CardFocus extends StatelessWidget {
+  const _CardFocus({required this.focusNode, required this.onActivate, required this.child});
+
+  final FocusNode focusNode;
+  final VoidCallback onActivate;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      focusNode: focusNode,
+      // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格（同 TvCard）
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onActivate()),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          focusNode.requestFocus();
+          onActivate();
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 卡片最右边的一颗胶囊（「更新」「删除」）。两颗一样宽：按几种写法里最长的那个留宽度，
+/// 「更新」变成「更新中」时不变宽，卡片里的读数不跟着挪。底色用页面色（`page`）：
+/// 卡片拿到焦点时底色换成 `bar`，胶囊用这两种颜色都会和卡片混在一起；深蓝的当前订阅上也是这个颜色。
+/// 胶囊拿到焦点时底色不变，只画描边。
+class _ActionChip extends StatelessWidget {
+  const _ActionChip({
+    super.key,
+    required this.focusNode,
+    required this.width,
+    required this.label,
+    required this.semanticsLabel,
+    required this.onActivate,
+  });
+
+  final FocusNode focusNode;
+  final double width;
+  final String label;
+
+  /// 读屏念的说法：胶囊上的字很短，读屏要说全是对订阅做什么
+  final String semanticsLabel;
+  final VoidCallback onActivate;
+
+  static const double _padX = 18;
+  static const TextStyle _style = TextStyle(fontSize: TvStyle.body, fontWeight: FontWeight.w700, height: 1.25);
+
+  /// 胶囊的宽度：[labels] 里最长的那个（按当前字号量）加左右内边距
+  static double widthFor(BuildContext context, List<String> labels) {
+    final style = DefaultTextStyle.of(context).style.merge(_style);
+    var widest = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return (widest + _padX * 2).ceilToDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return TvCard(
+      focusNode: focusNode,
+      capsule: true,
+      color: tone.page,
+      minHeight: TvStyle.chipHeight,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      onActivate: onActivate,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: width,
+            child: Semantics(
+              label: semanticsLabel,
+              excludeSemantics: true,
+              child: Text(label, maxLines: 1, textAlign: TextAlign.center, style: _style.copyWith(color: tone.ink)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 占位内容：loading / error 态渲染 '--'（卡片框架仍可聚焦，两颗胶囊仍可用）
 class _Placeholder extends StatelessWidget {
   const _Placeholder();
 

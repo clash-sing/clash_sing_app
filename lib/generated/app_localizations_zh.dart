@@ -1369,6 +1369,12 @@ class SZh extends S {
 
   @override
   String get tvConnectToSwitchNode => '连接后才能换节点';
+
+  @override
+  String get tvSubUpdate => '更新';
+
+  @override
+  String get tvSubUpdating => '更新中';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2735,4 +2741,10 @@ class SZhHant extends SZh {
 
   @override
   String get tvConnectToSwitchNode => '連線後才能換節點';
+
+  @override
+  String get tvSubUpdate => '更新';
+
+  @override
+  String get tvSubUpdating => '更新中';
 }

@@ -2590,6 +2590,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'连接后才能换节点'**
   String get tvConnectToSwitchNode;
+
+  /// 电视订阅页：订阅卡片右边的「更新」胶囊（竖排，字要短）
+  ///
+  /// In zh, this message translates to:
+  /// **'更新'**
+  String get tvSubUpdate;
+
+  /// 电视订阅页：这个订阅正在更新时「更新」胶囊上的字（再按不会重复发起）
+  ///
+  /// In zh, this message translates to:
+  /// **'更新中'**
+  String get tvSubUpdating;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

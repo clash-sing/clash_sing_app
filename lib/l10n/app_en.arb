@@ -560,5 +560,7 @@
   "tvPressToRetry": "Press OK to retry",
   "tvPressToRetryAllowVpn": "Press OK, then choose OK in the system prompt",
   "tvAddByPhone": "Scan with your phone to add",
-  "tvConnectToSwitchNode": "Connect to switch nodes"
+  "tvConnectToSwitchNode": "Connect to switch nodes",
+  "tvSubUpdate": "Update",
+  "tvSubUpdating": "Updating"
 }

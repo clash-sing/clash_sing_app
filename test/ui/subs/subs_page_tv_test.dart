@@ -27,8 +27,10 @@ import '../../helpers/tv_mode_helper.dart';
 /// 1. 空订阅列表末尾固定渲染 Web 导入入口（`tv-web-import-entry`）；
 /// 2. 有订阅时渲染订阅卡片（`tv-sub-card-N`），
 ///    且当前订阅叠加选中标记（`tv-sub-card-current-N`）；
-/// 3. 打开时焦点落在当前订阅上；菜单打开时焦点落在最常用的那一项上：
-///    当前订阅是「更新」（它已经是当前的，不再列「设为当前」），别的订阅是「设为当前」。
+/// 3. 打开时焦点落在当前订阅上；确认键直接做事，不弹菜单：别的订阅设为当前，当前订阅更新；
+/// 4. 卡片最右边竖排「更新」「删除」两颗胶囊：→ 到达、← 回卡片，上下键在胶囊这一列里走。
+///
+/// 焦点路径都用方向键走，断言焦点在哪一项的子树里（不认内部用的是哪个焦点节点）。
 ///
 /// 订阅卡片数据经 SubscriptionItemCubit 懒加载：假 ids 不在库中时落错误
 /// 条目，卡片渲染占位（容忍路径，与旧 MMKV 时代的 AsyncError 等价）。
@@ -65,6 +67,7 @@ void main() {
 
   late _FakeSubsCubit subs;
   late ProfileCubit profile;
+  late _FakeItemCubit items;
 
   /// 强制 isTv=true 渲染 TV 形态（视口取 TV 尺度 1280x720）
   Future<void> pumpSubs(
@@ -87,11 +90,15 @@ void main() {
     );
     profile = profileCubit;
     addTearDown(profileCubit.close);
-    final subscriptionItemCubit = SubscriptionItemCubit();
+    final subscriptionItemCubit = _FakeItemCubit();
+    items = subscriptionItemCubit;
     addTearDown(subscriptionItemCubit.close);
 
     final subsCubit = _FakeSubsCubit(ids);
     subs = subsCubit;
+    // 和真的一样：设为当前以后 ProfileCubit 推出新的当前订阅
+    // ignore: invalid_use_of_visible_for_testing_member
+    subsCubit.onSelect = (id) => profileCubit.emit(profileCubit.state.copyWith(profileId: id));
     addTearDown(subsCubit.close);
 
     await tester.pumpWidget(
@@ -134,39 +141,208 @@ void main() {
     expect(find.byKey(const ValueKey('tv-sub-card-current-1')), findsOneWidget);
   });
 
-  FocusNode nodeOf(WidgetTester tester, Finder finder) =>
-      Focus.of(tester.element(find.descendant(of: finder, matching: find.byType(TvSurface)).first));
+  /// 焦点是否在 [finder] 这一项（含它的子树）里
+  bool focusIn(Finder finder) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) return false;
+    final targets = finder.evaluate().toSet();
+    if (targets.contains(focused)) return true;
+    var hit = false;
+    focused.visitAncestorElements((e) {
+      if (targets.contains(e)) {
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    return hit;
+  }
+
+  Finder tile(int id) => find.byKey(ValueKey('tv-sub-card-$id'), skipOffstage: false);
+  Finder update(int id) => find.byKey(ValueKey('tv-sub-update-$id'), skipOffstage: false);
+  Finder remove(int id) => find.byKey(ValueKey('tv-sub-delete-$id'), skipOffstage: false);
+  final addEntry = find.byKey(const ValueKey('tv-web-import-entry'));
+
+  /// 焦点在卡片本身上（不在它的两颗胶囊上）
+  bool onCard(int id) => focusIn(tile(id)) && !focusIn(update(id)) && !focusIn(remove(id));
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+  }
+
+  const right = LogicalKeyboardKey.arrowRight;
+  const left = LogicalKeyboardKey.arrowLeft;
+  const up = LogicalKeyboardKey.arrowUp;
+  const down = LogicalKeyboardKey.arrowDown;
+  const ok = LogicalKeyboardKey.select;
+
+  Finder inDialog(String text) =>
+      find.ancestor(of: find.descendant(of: find.byType(AlertDialog), matching: find.text(text)), matching: find.byType(TvListItem));
 
   testWidgets('打开时焦点落在当前订阅上', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
 
-    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-2'))).hasFocus, isTrue);
+    expect(onCard(2), isTrue);
   });
 
-  testWidgets('当前订阅的菜单：焦点在「更新」上，没有「设为当前」', (tester) async {
+  testWidgets('别的订阅上按确认键：设为当前，不弹菜单，留在这页，焦点留在这张卡上', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
-    final context = tester.element(find.byType(SubsPage));
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await press(tester, up);
+    expect(onCard(1), isTrue);
+    await press(tester, ok);
 
-    expect(find.text(S.of(context).setAsCurrent), findsNothing);
-    expect(nodeOf(tester, find.ancestor(of: find.text(S.of(context).syncSubscription), matching: find.byType(TvListItem))).hasFocus, isTrue);
+    expect(subs.selected, [1]);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SubsPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-sub-card-current-1')), findsOneWidget);
+    expect(onCard(1), isTrue);
+    expect(items.calls, isEmpty);
   });
 
-  testWidgets('别的订阅的菜单：焦点在「设为当前」上', (tester) async {
+  testWidgets('当前订阅上按确认键：更新它（失败只写在卡片上，不弹提示条），不弹菜单', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
-    final context = tester.element(find.byType(SubsPage));
 
-    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await press(tester, ok);
+
+    expect(items.calls, [(2, false)]);
+    expect(subs.selected, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(onCard(2), isTrue);
+  });
+
+  testWidgets('卡片 → 到「更新」，↓ 到「删除」，← 回卡片；「更新」上 ← 也回卡片', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 2);
+    final l10n = S.of(tester.element(find.byType(SubsPage)));
+    expect(find.descendant(of: update(2), matching: find.text(l10n.tvSubUpdate)), findsOneWidget);
+    expect(find.descendant(of: remove(2), matching: find.text(l10n.delete)), findsOneWidget);
+
+    await press(tester, right);
+    expect(focusIn(update(2)), isTrue);
+    await press(tester, left);
+    expect(onCard(2), isTrue);
+
+    await press(tester, right);
+    await press(tester, down);
+    expect(focusIn(remove(2)), isTrue);
+    await press(tester, left);
+    expect(onCard(2), isTrue);
+
+    // 胶囊右边没有东西：按 → 停在原地
+    await press(tester, right);
+    await press(tester, right);
+    expect(focusIn(update(2)), isTrue);
+  });
+
+  testWidgets('两颗胶囊竖排在卡片最右边', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+
+    final card = tester.getRect(tile(2));
+    final u = tester.getRect(update(2));
+    final d = tester.getRect(remove(2));
+    expect(card.contains(u.center) && card.contains(d.center), isTrue);
+    expect(d.top, greaterThan(u.bottom));
+    expect(u.left, d.left);
+    expect(u.width, d.width);
+    expect(card.right - u.right, lessThan(24));
+  });
+
+  testWidgets('上下键在胶囊这一列里走：跨到相邻卡片的胶囊，最下面的「删除」往下是「添加订阅」', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 1);
+
+    await press(tester, right);
+    expect(focusIn(update(1)), isTrue);
+    // 最上面的「更新」往上：停住
+    await press(tester, up);
+    expect(focusIn(update(1)), isTrue);
+
+    await press(tester, down);
+    expect(focusIn(remove(1)), isTrue);
+    await press(tester, down);
+    expect(focusIn(update(2)), isTrue);
+    await press(tester, down, 3);
+    expect(focusIn(remove(3)), isTrue);
+    await press(tester, up);
+    expect(focusIn(update(3)), isTrue);
+    await press(tester, up);
+    expect(focusIn(remove(2)), isTrue);
+
+    await press(tester, down, 2);
+    await press(tester, down);
+    expect(focusIn(addEntry), isTrue);
+    // 从「添加订阅」往上回到最后一张卡片
+    await press(tester, up);
+    expect(onCard(3), isTrue);
+  });
+
+  testWidgets('卡片上按上下键在卡片之间走，不跑进胶囊', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 1);
+
+    await press(tester, down);
+    expect(onCard(2), isTrue);
+    await press(tester, down);
+    expect(onCard(3), isTrue);
+    await press(tester, down);
+    expect(focusIn(addEntry), isTrue);
+    await press(tester, up, 3);
+    expect(onCard(1), isTrue);
+  });
+
+  testWidgets('「更新」胶囊：按确认键更新这个订阅（不弹提示条），不管是不是当前的', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+
+    await press(tester, up);
+    await press(tester, right);
+    await press(tester, ok);
+
+    expect(items.calls, [(1, false)]);
+    expect(subs.selected, isEmpty);
+    expect(focusIn(update(1)), isTrue);
+  });
+
+  testWidgets('更新中：胶囊写「更新中」、仍拿着焦点；再按（胶囊或当前卡片）不重复发起', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
+    final l10n = S.of(tester.element(find.byType(SubsPage)));
+
+    await press(tester, right);
+    items.put(2, const SubscriptionItemEntry(syncStatus: SyncStatus.loading));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
-    expect(nodeOf(tester, find.ancestor(of: find.text(S.of(context).setAsCurrent), matching: find.byType(TvListItem))).hasFocus, isTrue);
+    expect(find.descendant(of: update(2), matching: find.text(l10n.tvSubUpdating)), findsOneWidget);
+    expect(find.descendant(of: update(2), matching: find.text(l10n.tvSubUpdate)), findsNothing);
+    expect(focusIn(update(2)), isTrue);
+
+    await press(tester, ok);
+    expect(items.calls, isEmpty);
+    expect(focusIn(update(2)), isTrue);
+
+    await press(tester, left);
+    await press(tester, ok);
+    expect(items.calls, isEmpty);
+    expect(onCard(2), isTrue);
+
+    // 别的订阅不受影响
+    expect(find.descendant(of: update(1), matching: find.text(l10n.tvSubUpdate)), findsOneWidget);
+
+    // 更新完（这次失败了）：又写「更新」，能再按
+    items.put(2, const SubscriptionItemEntry(syncStatus: SyncStatus.error));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.descendant(of: update(2), matching: find.text(l10n.tvSubUpdate)), findsOneWidget);
+    await press(tester, right);
+    await press(tester, ok);
+    expect(items.calls, [(2, false)]);
   });
 
   BorderRadius? radiusOf(WidgetTester tester, Finder finder) =>
@@ -180,108 +356,74 @@ void main() {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 1);
 
-    final a = find.byKey(const ValueKey('tv-sub-card-1'));
-    final b = find.byKey(const ValueKey('tv-sub-card-2'));
-    final web = find.byKey(const ValueKey('tv-web-import-entry'));
+    final a = tile(1);
+    final b = tile(2);
     expect(radiusOf(tester, a), top);
     expect(radiusOf(tester, b), bottom);
-    expect(radiusOf(tester, web), const BorderRadius.all(big));
+    expect(radiusOf(tester, addEntry), const BorderRadius.all(big));
     expect(tester.getRect(b).top - tester.getRect(a).bottom, Tiles.gap);
-    expect(tester.getRect(web).top - tester.getRect(b).bottom, TvStyle.gap);
+    expect(tester.getRect(addEntry).top - tester.getRect(b).bottom, TvStyle.gap);
   });
 
-  testWidgets('订阅菜单：设为当前和更新一组，删除单独一组', (tester) async {
+  testWidgets('「删除」胶囊：要再确认一次，焦点先在「取消」上，取消不删，确认才删', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
-    final context = tester.element(find.byType(SubsPage));
-    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    final l10n = S.of(tester.element(find.byType(SubsPage)));
 
-    Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
-    expect(radiusOf(tester, item(S.of(context).setAsCurrent)), top);
-    expect(radiusOf(tester, item(S.of(context).syncSubscription)), bottom);
-    expect(radiusOf(tester, item(S.of(context).deleteSubscription)), const BorderRadius.all(big));
-  });
-
-  testWidgets('删除要再确认一次：焦点先在「取消」上，取消不删，确认才删', (tester) async {
-    await bootstrapDb(tester);
-    await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
-    final context = tester.element(find.byType(SubsPage));
-    final l10n = S.of(context);
-    Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
-
-    Future<void> openDelete() async {
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-      nodeOf(tester, item(l10n.deleteSubscription)).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    }
-
-    await openDelete();
+    await press(tester, right);
+    await press(tester, down);
+    await press(tester, ok);
     expect(find.text(l10n.confirmDelete), findsOneWidget);
-    expect(nodeOf(tester, item(l10n.cancel)).hasFocus, isTrue);
-    // 和菜单一样，「删除」单独一块，不和「取消」拼在一起
-    expect(radiusOf(tester, item(l10n.cancel)), const BorderRadius.all(big));
-    expect(radiusOf(tester, item(l10n.delete)), const BorderRadius.all(big));
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(focusIn(inDialog(l10n.cancel)), isTrue);
+    // 「删除」单独一块，不和「取消」拼在一起
+    expect(radiusOf(tester, inDialog(l10n.cancel)), const BorderRadius.all(big));
+    expect(radiusOf(tester, inDialog(l10n.delete)), const BorderRadius.all(big));
+    await press(tester, ok);
     expect(subs.deleted, isEmpty);
     expect(find.text(l10n.confirmDelete), findsNothing);
+    // 取消以后焦点回到「删除」胶囊上
+    expect(focusIn(remove(2)), isTrue);
 
-    // 回到当前订阅上再来一次，这次选「删除」
-    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-2'))).requestFocus();
-    await tester.pump();
-    await openDelete();
-    nodeOf(tester, item(l10n.delete)).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await press(tester, ok);
+    await press(tester, down);
+    expect(focusIn(inDialog(l10n.delete)), isTrue);
+    await press(tester, ok);
     expect(subs.deleted, [2]);
   });
 
-  group('删掉拿着焦点的订阅：焦点交给下一个，没有下一个交给上一个，一个都不剩时交给「添加订阅」', () {
+  group('删掉一个订阅：焦点交给下一张卡片，没有下一张交给上一张，一个都不剩时交给「添加订阅」', () {
+    /// 从拿着焦点的卡片出发，用方向键走到「删除」并确认
     Future<void> deleteFocused(WidgetTester tester) async {
-      final l10n = S.of(tester.element(find.byType(SubsPage)));
-      Finder item(String text) => find.ancestor(of: find.text(text), matching: find.byType(TvListItem));
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-      nodeOf(tester, item(l10n.deleteSubscription)).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-      nodeOf(tester, item(l10n.delete)).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await press(tester, right);
+      await press(tester, down);
+      await press(tester, ok);
+      await press(tester, down);
+      await press(tester, ok);
     }
-
-    bool cardFocused(WidgetTester tester, String key) => nodeOf(tester, find.byKey(ValueKey(key))).hasFocus;
 
     testWidgets('中间的', (tester) async {
       await bootstrapDb(tester);
       await pumpSubs(tester, ids: [1, 2, 3], currentProfileId: 2);
-      expect(cardFocused(tester, 'tv-sub-card-2'), isTrue);
+      expect(onCard(2), isTrue);
       await deleteFocused(tester);
       expect(subs.deleted, [2]);
-      expect(cardFocused(tester, 'tv-sub-card-3'), isTrue);
+      expect(onCard(3), isTrue);
     });
 
     testWidgets('最后一个', (tester) async {
       await bootstrapDb(tester);
       await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
       await deleteFocused(tester);
-      expect(cardFocused(tester, 'tv-sub-card-1'), isTrue);
+      expect(subs.deleted, [2]);
+      expect(onCard(1), isTrue);
     });
 
     testWidgets('唯一的一个', (tester) async {
       await bootstrapDb(tester);
       await pumpSubs(tester, ids: [1], currentProfileId: 1);
       await deleteFocused(tester);
-      expect(cardFocused(tester, 'tv-web-import-entry'), isTrue);
+      expect(subs.deleted, [1]);
+      expect(focusIn(addEntry), isTrue);
     });
   });
 
@@ -290,20 +432,19 @@ void main() {
     final ids = [for (var i = 1; i <= 30; i++) i];
     await pumpSubs(tester, ids: ids, currentProfileId: 30);
 
-    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-30'), skipOffstage: false)).hasFocus, isTrue);
+    expect(onCard(30), isTrue);
   });
 
-  testWidgets('别的订阅设为当前以后：焦点留在它上面，不丢', (tester) async {
+  testWidgets('当前订阅从别处换了：焦点留在原来那张卡上，不丢', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 2);
-    nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).requestFocus();
-    await tester.pump();
+    await press(tester, up);
+    expect(onCard(1), isTrue);
 
-    // 设为当前：当前订阅换成 1（和 SubsCubit.select 之后 ProfileCubit 推出来的一样）
     // ignore: invalid_use_of_visible_for_testing_member
     profile.emit(profile.state.copyWith(profileId: 1));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(nodeOf(tester, find.byKey(const ValueKey('tv-sub-card-1'))).hasFocus, isTrue);
+    expect(onCard(1), isTrue);
   });
 }
 
@@ -314,6 +455,8 @@ class _FakeSubsCubit extends SubsCubit {
 
   List<int> ids;
   final deleted = <int>[];
+  final selected = <int>[];
+  void Function(int id)? onSelect;
 
   @override
   SubsState get state => SubsState(profileIds: ids);
@@ -325,4 +468,25 @@ class _FakeSubsCubit extends SubsCubit {
     ids = [...ids]..remove(profileId);
     emit(SubsState(profileIds: ids));
   }
+
+  @override
+  void select(int profileId) {
+    selected.add(profileId);
+    onSelect?.call(profileId);
+  }
+}
+
+/// 只记下发起了哪些更新（订阅、弹不弹提示条），不真的去抓；[put] 摆出更新中、更新失败这类状态
+class _FakeItemCubit extends SubscriptionItemCubit {
+  final calls = <(int, bool)>[];
+
+  @override
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
+    calls.add((profileId, toast));
+    return true;
+  }
+
+  void put(int profileId, SubscriptionItemEntry entry) =>
+      // ignore: invalid_use_of_visible_for_testing_member
+      emit(SubscriptionItemsState(items: {...state.items, profileId: entry}));
 }

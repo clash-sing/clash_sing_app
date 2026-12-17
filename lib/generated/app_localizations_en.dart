@@ -1419,4 +1419,10 @@ class SEn extends S {
 
   @override
   String get tvConnectToSwitchNode => 'Connect to switch nodes';
+
+  @override
+  String get tvSubUpdate => 'Update';
+
+  @override
+  String get tvSubUpdating => 'Updating';
 }
