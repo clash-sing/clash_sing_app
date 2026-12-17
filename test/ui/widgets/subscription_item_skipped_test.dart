@@ -52,7 +52,8 @@ void main() {
     expect(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)), findsOneWidget);
     // 「查看」可点 48
     expect(tester.getSize(view).height, greaterThanOrEqualTo(48));
-    expect(tester.getSemantics(view).label, '${zh.skippedNodesTitle}，$kRowName');
+    // 读屏先说动作，和失败行的「重试，订阅名」一样
+    expect(tester.getSemantics(view).label, '${zh.skippedNodesView}，${zh.skippedNodesTitle}，$kRowName');
 
     skipped = const [];
     await tester.runAsync(() => cubit.sync(id, toast: false));

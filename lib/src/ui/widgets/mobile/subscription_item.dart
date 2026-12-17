@@ -700,7 +700,7 @@ class _SkippedLineState extends State<_SkippedLine> {
             size: CapsuleSize.action,
             grow: false,
             color: widget.capsuleColor,
-            semanticLabel: '${l10n.skippedNodesTitle}${l10n.a11ySeparator}${widget.profileName}',
+            semanticLabel: '${l10n.skippedNodesView}${l10n.a11ySeparator}${l10n.skippedNodesTitle}${l10n.a11ySeparator}${widget.profileName}',
             onTap: () => showSkippedNodes(context, _shown),
             child: CapsuleLabel(l10n.skippedNodesView, size: CapsuleSize.action, maxScale: 1.3, color: widget.ink),
           ),
