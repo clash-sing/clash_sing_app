@@ -32,6 +32,26 @@ class TvFocusScope extends StatefulWidget {
 
   const TvFocusScope({super.key, required this.child, this.initialFocus, this.activeKey});
 
+  /// 忘掉 [page] 这一页里记着的离开前的焦点：下次切回这一页时按默认焦点来。
+  /// 页面在后台时内容整个换了（例如换了订阅），上次那一项已经不合适时用。
+  static void forgetFocusIn(BuildContext page) {
+    final state = page.findAncestorStateOfType<_TvFocusScopeState>();
+    if (state == null) return;
+    bool inside(FocusNode node) {
+      final context = node.context;
+      if (context == null) return false;
+      if (identical(context, page)) return true;
+      var found = false;
+      context.visitAncestorElements((element) {
+        found = identical(element, page);
+        return !found;
+      });
+      return found;
+    }
+
+    state._lastFocus.removeWhere((_, node) => inside(node));
+  }
+
   @override
   State<TvFocusScope> createState() => _TvFocusScopeState();
 }

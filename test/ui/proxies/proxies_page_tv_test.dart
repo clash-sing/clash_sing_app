@@ -6,13 +6,16 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/proxies_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
@@ -22,16 +25,20 @@ import '../../helpers/tv_mode_helper.dart';
 /// 左组列表（`tv-group-item-N`）与分组的节点网格（`tv-proxy-card-<tag>`）。
 ///
 /// 打开节点页时，右边先显示当前实际在用的节点所在的组，焦点落在正在用的节点上：
-/// 换节点只需要方向键挪过去按确认。页头只留测速；排序方式放在高级设置里。
+/// 换节点只需要方向键挪过去按确认。页头只留测速；排序方式放在进阶配置里。
 void main() {
   setUp(SettingsStorage.mockInit); // 注入 MemoryStorage,隔离 MMKV(页面读排序/视图设置)
 
-  /// [chain] 是 GroupCubit 给的选中链路（默认组一路选下去），最后一组是正在用的节点所在的组
+  late ProfileCubit profile;
+
+  /// [chain] 是 GroupCubit 给的选中链路（默认组一路选下去），最后一组是正在用的节点所在的组。
+  /// [router] 不为 null 时按 App 里的路由结构放：主屏和节点页是壳里的两个分支，打开时在节点页
   Future<void> pumpProxies(
     WidgetTester tester, {
     ProxyState proxyState = const ProxyStarted(),
     List<String> chain = const ['-selector'],
     double textScale = 1,
+    GoRouter Function()? router,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -43,6 +50,7 @@ void main() {
     final vpnBloc = _FixedVpnBloc(VpnState(proxyState: proxyState));
     addTearDown(vpnBloc.close);
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 1);
+    profile = profileCubit;
     addTearDown(profileCubit.close);
 
 
@@ -61,16 +69,22 @@ void main() {
           BlocProvider<ProxiesCubit>.value(value: proxiesCubit),
           BlocProvider<GroupCubit>.value(value: groupCubit),
         ],
-        child: MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          // 和 App 里一样放在焦点管理下，才看得出默认焦点落在哪里
-          home: const TvFocusScope(child: ProxiesPage()),
-          localizationsDelegates: S.localizationsDelegates,
-          supportedLocales: S.supportedLocales,
-        ),
+        child: router != null
+            ? MaterialApp.router(
+                routerConfig: router(),
+                localizationsDelegates: S.localizationsDelegates,
+                supportedLocales: S.supportedLocales,
+              )
+            : MaterialApp(
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: child!,
+                ),
+                // 和 App 里一样放在焦点管理下，才看得出默认焦点落在哪里
+                home: const TvFocusScope(child: ProxiesPage()),
+                localizationsDelegates: S.localizationsDelegates,
+                supportedLocales: S.supportedLocales,
+              ),
       ));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
@@ -159,6 +173,65 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(cardHasFocus(tester, 'tv-proxy-card-节点A'), isTrue);
+  });
+
+  testWidgets('换了订阅以后再打开节点页：回到正在用的节点所在的组、焦点在正在用的节点上，不回到上次看的组', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/proxies',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (c, s, shell) => TvFocusScope(activeKey: shell.currentIndex, child: shell),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/', builder: (c, s) => Scaffold(body: TvCard(onActivate: () {}, child: const Text('home')))),
+            ]),
+            StatefulShellBranch(routes: [GoRoute(path: '/proxies', builder: (c, s) => const ProxiesPage())]),
+          ],
+        ),
+      ],
+    );
+    await pumpProxies(tester, router: () => router);
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+
+    // 看了看另一组，回主屏
+    nodeOf(tester, 'tv-group-item-1').requestFocus();
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('tv-proxy-card-节点C')), findsOneWidget);
+    router.go('/');
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    // 在别处换了订阅，再打开节点页
+    // ignore: invalid_use_of_visible_for_testing_member
+    profile.emit(profile.state.copyWith(profileId: 2));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    router.go('/proxies');
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(cardHasFocus(tester, 'tv-proxy-card-节点B'), isTrue);
+  });
+
+  testWidgets('测速时延迟数字变淡：改文字颜色，不给每一格套一层透明度（弱的电视盒子上每层都要单独合成）', (tester) async {
+    await pumpProxies(tester);
+    // 节点 A 测过速（120 ms）：取数字那一段的颜色
+    Color colorOf() {
+      final latency = find.descendant(of: find.byKey(const ValueKey('tv-proxy-card-节点A')), matching: find.byType(LatencyText));
+      final rich = tester.widget<RichText>(find.descendant(of: latency, matching: find.byType(RichText)));
+      Color? color;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && span.text == '120') color = span.style!.color;
+        return color == null;
+      });
+      return color!;
+    }
+    final before = colorOf();
+
+    latencyTesting.value = true;
+    addTearDown(() => latencyTesting.value = false);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    final latency = find.descendant(of: find.byKey(const ValueKey('tv-proxy-card-节点A')), matching: find.byType(LatencyText));
+    expect(find.ancestor(of: find.descendant(of: latency, matching: find.byType(RichText)), matching: find.byType(AnimatedOpacity)), findsNothing);
+    expect(find.ancestor(of: find.descendant(of: latency, matching: find.byType(RichText)), matching: find.byType(Opacity)), findsNothing);
+    expect(colorOf().a, lessThan(before.a));
   });
 
   testWidgets('不在最左一列的节点按左键：先到左边的节点，到了最左一列再按才回到组', (tester) async {

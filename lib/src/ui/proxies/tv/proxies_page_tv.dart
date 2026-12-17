@@ -59,6 +59,22 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 左边每一组的焦点：从节点网格往左回来时直接交给正在显示的那一组
   final Map<int, FocusNode> _groupNodes = {};
 
+  /// 上一次重建时的订阅和正在用的组
+  (int, String?)? _seenFor;
+
+  /// 节点页不在前台时换了订阅，或者正在用的组变了（例如在主屏连上了）：忘掉上次看的是哪一组，
+  /// 也让焦点管理忘掉上次离开时的那一项。再打开时和第一次打开一样，显示正在用的节点所在的组，
+  /// 焦点落在正在用的节点上。节点页在前台时不动，免得正看着的组突然被换掉。
+  void _forgetSelectionIfChanged(int profileId, String? liveGroup) {
+    final seen = (profileId, liveGroup);
+    if (seen == _seenFor) return;
+    final first = _seenFor == null;
+    _seenFor = seen;
+    if (first || TickerMode.valuesOf(context).enabled) return;
+    _selectedGroup = null;
+    TvFocusScope.forgetFocusIn(context);
+  }
+
   FocusNode _groupNode(int index) => _groupNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'tv-group-$index'));
 
   /// 节点网格（量它的左边界用）
@@ -108,8 +124,12 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       return (chain.lastWhereOrNull((g) => g.selectable) ?? chain.lastOrNull)?.tag;
     });
     final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
+    final profileId = context.select<ProfileCubit, int>((cubit) => cubit.state.profileId);
+    // 读这一下也让节点页在切到前台、切到后台时重建
+    TickerMode.valuesOf(context);
+    _forgetSelectionIfChanged(profileId, liveGroup);
     if (state.groups.isEmpty) {
-      final hasProfile = context.select<ProfileCubit, bool>((cubit) => cubit.state.profileId > 0);
+      final hasProfile = profileId > 0;
       return Scaffold(
         backgroundColor: const Color(0x00000000),
         appBar: tvAppBar(context, title: l10n.proxyManagement),
@@ -330,6 +350,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
             size: TvStyle.title,
             unitSize: 12,
             timeoutSize: TvStyle.label,
+            // 一屏很多个延迟数字：测速时改颜色变淡，不给每个数字套一层透明度
+            dimWithColor: true,
             onSel: selected,
           ),
         ],
