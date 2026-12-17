@@ -556,5 +556,8 @@
   "@expiresInDays": {"placeholders": {"days": {"type": "int"}}},
   "dataUsedUp": "Data used up",
   "tvPressToConnect": "Press OK to connect",
-  "tvPressToDisconnect": "Press OK to disconnect"
+  "tvPressToDisconnect": "Press OK to disconnect",
+  "tvPressToRetry": "Press OK to retry",
+  "tvPressToRetryAllowVpn": "Press OK, then choose OK in the system prompt",
+  "tvAddByPhone": "Scan with your phone to add"
 }

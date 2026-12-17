@@ -77,7 +77,8 @@ abstract class S {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -2566,6 +2567,24 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'按确认键断开'**
   String get tvPressToDisconnect;
+
+  /// 电视主屏：连接失败后电源键下面的「怎么办」
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键重试'**
+  String get tvPressToRetry;
+
+  /// 电视主屏：没有 VPN 权限时的「怎么办」
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键，在系统提示里选「确定」'**
+  String get tvPressToRetryAllowVpn;
+
+  /// 电视主屏：「添加订阅」下面一行，说明怎么添加
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机扫码添加'**
+  String get tvAddByPhone;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

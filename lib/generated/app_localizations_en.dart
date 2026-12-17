@@ -1406,4 +1406,14 @@ class SEn extends S {
 
   @override
   String get tvPressToDisconnect => 'Press OK to disconnect';
+
+  @override
+  String get tvPressToRetry => 'Press OK to retry';
+
+  @override
+  String get tvPressToRetryAllowVpn =>
+      'Press OK, then choose OK in the system prompt';
+
+  @override
+  String get tvAddByPhone => 'Scan with your phone to add';
 }

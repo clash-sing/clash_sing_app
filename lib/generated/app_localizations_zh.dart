@@ -1357,6 +1357,15 @@ class SZh extends S {
 
   @override
   String get tvPressToDisconnect => '按确认键断开';
+
+  @override
+  String get tvPressToRetry => '按确认键重试';
+
+  @override
+  String get tvPressToRetryAllowVpn => '按确认键，在系统提示里选「确定」';
+
+  @override
+  String get tvAddByPhone => '用手机扫码添加';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2711,4 +2720,13 @@ class SZhHant extends SZh {
 
   @override
   String get tvPressToDisconnect => '按確認鍵中斷連線';
+
+  @override
+  String get tvPressToRetry => '按確認鍵重試';
+
+  @override
+  String get tvPressToRetryAllowVpn => '按確認鍵，在系統提示裡選「確定」';
+
+  @override
+  String get tvAddByPhone => '用手機掃碼新增';
 }
