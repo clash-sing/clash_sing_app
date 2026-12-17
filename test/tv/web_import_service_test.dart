@@ -120,10 +120,17 @@ void main() {
   group('启动过程中被停止或被新的启动取代', () {
     test('启动还没完成时 stop：start 返回 null，服务不再监听', () async {
       final gate = Completer<List<LanInterface>>();
-      final svc = WebImportService.forTest(listInterfaces: () => gate.future);
+      // 进入网卡查询时发信号：stop 一定落在网卡查询期间，不靠固定延时去猜
+      final entered = Completer<void>();
+      final svc = WebImportService.forTest(
+        listInterfaces: () {
+          entered.complete();
+          return gate.future;
+        },
+      );
       addTearDown(svc.stop);
       final pending = svc.start(onSubmit: (_, _) {});
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await entered.future;
       await svc.stop();
       gate.complete([_nic('wlan0', ['192.168.1.23'])]);
       expect(await pending, isNull);
@@ -132,18 +139,24 @@ void main() {
 
     test('前一次启动晚于后一次完成：前一次作废，提交只交给后一次的回调', () async {
       final firstGate = Completer<List<LanInterface>>();
+      // 第一次进入网卡查询时发信号：第二次 start 一定落在第一次的网卡查询期间
+      final firstEntered = Completer<void>();
       var calls = 0;
       final svc = WebImportService.forTest(
         listInterfaces: () {
           calls++;
-          return calls == 1 ? firstGate.future : Future.value([_nic('wlan0', ['192.168.1.23'])]);
+          if (calls == 1) {
+            firstEntered.complete();
+            return firstGate.future;
+          }
+          return Future.value([_nic('wlan0', ['192.168.1.23'])]);
         },
       );
       addTearDown(svc.stop);
       var firstSubmits = 0;
       Uri? secondGot;
       final first = svc.start(onSubmit: (_, _) => firstSubmits++);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await firstEntered.future;
       final second = await svc.start(onSubmit: (link, _) => secondGot = link);
       expect(second, isNotNull);
       firstGate.complete([_nic('wlan0', ['192.168.1.23'])]);
@@ -167,6 +180,76 @@ void main() {
       await svc.stop();
       expect(svc.isRunning, isFalse);
       expect(() => client.getUrl(local).then((r) => r.close()), throwsA(anything));
+    });
+  });
+
+  group('不等待地紧接着 stop 或 start', () {
+    Future<List<LanInterface>> wlan() async => [_nic('wlan0', ['192.168.1.23'])];
+
+    /// 向本机回环上的导入服务提交一个订阅链接（服务监听所有地址，假网卡的地址只用于展示）
+    Future<int> post(HttpClient client, int port) async {
+      final req = await client.postUrl(Uri(scheme: 'http', host: '127.0.0.1', port: port, path: '/import'));
+      req.headers.contentType = ContentType('application', 'x-www-form-urlencoded');
+      req.write('url=https%3A%2F%2Fexample.com%2Fsub');
+      final resp = await req.close();
+      await resp.drain<void>();
+      return resp.statusCode;
+    }
+
+    test('start 之后立即 stop：start 返回 null，服务不再监听', () async {
+      final svc = WebImportService.forTest(listInterfaces: wlan);
+      addTearDown(svc.stop);
+      final pending = svc.start(onSubmit: (_, _) {});
+      await svc.stop();
+      expect(await pending, isNull, reason: 'stop 之前发起的 start 仍然启动了服务');
+      expect(svc.isRunning, isFalse);
+    });
+
+    test('前一个服务还在关闭时连续两次 start：只有后一次生效，提交只交给后一次的回调', () async {
+      final svc = WebImportService.forTest(listInterfaces: wlan);
+      addTearDown(svc.stop);
+      expect(await svc.start(onSubmit: (_, _) {}), isNotNull);
+
+      var firstSubmits = 0;
+      Uri? secondGot;
+      final first = svc.start(onSubmit: (_, _) => firstSubmits++);
+      final second = svc.start(onSubmit: (link, _) => secondGot = link);
+      expect(await first, isNull, reason: '先发起的 start 覆盖了后发起的 start');
+      final url = await second;
+      expect(url, isNotNull);
+      expect(svc.isRunning, isTrue);
+
+      final client = HttpClient();
+      addTearDown(client.close);
+      expect(await post(client, url!.port), 200);
+      expect(secondGot.toString(), 'https://example.com/sub');
+      expect(firstSubmits, 0);
+    });
+
+    test('端口绑定期间 stop：start 返回 null，绑定好的端口关掉', () async {
+      final svc = WebImportService.forTest(listInterfaces: wlan);
+      addTearDown(svc.stop);
+      // 先在回环上绑一个真实端口，等 stop 之后再交给服务：stop 一定落在绑定期间
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = socket.port;
+      final bindEntered = Completer<void>();
+      final bindGate = Completer<void>();
+      final pending = IOOverrides.runZoned(
+        () => svc.start(onSubmit: (_, _) {}),
+        serverSocketBind: (address, bindPort, {backlog = 0, v6Only = false, shared = false}) async {
+          bindEntered.complete();
+          await bindGate.future;
+          return socket;
+        },
+      );
+      await bindEntered.future;
+      await svc.stop();
+      bindGate.complete();
+      expect(await pending, isNull);
+      expect(svc.isRunning, isFalse);
+      final client = HttpClient();
+      addTearDown(client.close);
+      await expectLater(post(client, port), throwsA(isA<SocketException>()));
     });
   });
 

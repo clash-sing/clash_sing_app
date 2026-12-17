@@ -42,8 +42,12 @@ class WebImportService {
     required void Function(Uri subscribeLink, String? name) onSubmit,
     Duration timeout = const Duration(minutes: 5),
   }) async {
-    await stop();
-    final generation = ++_generation;
+    // stop 同步把代次号加一：在第一个 await 之前读出代次号，紧跟着发来的 stop
+    // 或新的 start 加的一才会落在这次启动的代次号之后，下面的比对才看得到
+    final stopping = stop();
+    final generation = _generation;
+    await stopping;
+    if (generation != _generation) return null;
     HttpServer? bound;
     for (var i = 0; i < 3 && bound == null; i++) {
       try {
