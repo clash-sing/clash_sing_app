@@ -25,7 +25,7 @@ import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// SubsPage 的 TV 分支测试：
-/// 1. 空订阅列表末尾固定渲染 Web 导入入口（`tv-web-import-entry`）；
+/// 1. 空订阅列表末尾固定渲染「添加订阅」入口（`tv-web-import-entry`）；
 /// 2. 有订阅时渲染订阅卡片（`tv-sub-card-N`），
 ///    且当前订阅叠加选中标记（`tv-sub-card-current-N`）；
 /// 3. 打开时焦点落在当前订阅上；确认键直接做事，不弹菜单：别的订阅设为当前，当前订阅更新；
@@ -123,7 +123,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  testWidgets('空订阅时显示 Web 导入入口卡片', (tester) async {
+  testWidgets('空订阅时显示「添加订阅」入口卡片', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: []);
 
@@ -509,7 +509,7 @@ void main() {
   const top = BorderRadius.only(topLeft: big, topRight: big, bottomLeft: small, bottomRight: small);
   const bottom = BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big);
 
-  testWidgets('订阅拼成一组拼块，Web 导入单独一块', (tester) async {
+  testWidgets('订阅拼成一组拼块，「添加订阅」单独一块', (tester) async {
     await bootstrapDb(tester);
     await pumpSubs(tester, ids: [1, 2], currentProfileId: 1);
 
@@ -584,12 +584,35 @@ void main() {
     });
   });
 
-  testWidgets('订阅很多、当前的那个在一屏以外：打开时焦点仍落在它上面', (tester) async {
+  testWidgets('订阅很多、当前的那个在一屏以外：打开时焦点仍落在它上面，列表滚到它，整张卡片看得见', (tester) async {
     await bootstrapDb(tester);
     final ids = [for (var i = 1; i <= 30; i++) i];
     await pumpSubs(tester, ids: ids, currentProfileId: 30);
 
     expect(onCard(30), isTrue);
+    final screen = Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+    final card = tester.getRect(tile(30));
+    expect(screen.contains(card.topLeft) && screen.contains(card.bottomRight - const Offset(1, 1)), isTrue,
+        reason: '当前订阅的卡片在 $card，屏幕是 $screen');
+  });
+
+  testWidgets('打开时滚到的当前订阅不贴着屏幕的边，上下都露出相邻的卡片', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [for (var i = 1; i <= 30; i++) i], currentProfileId: 15);
+
+    expect(onCard(15), isTrue);
+    final list = tester.getRect(find.byType(ListView));
+    final half = tester.getSize(tile(15)).height / 2;
+    expect(tester.getRect(tile(15)).top - list.top, greaterThan(half));
+    expect(list.bottom - tester.getRect(tile(15)).bottom, greaterThan(half));
+  });
+
+  testWidgets('当前订阅本来就整张看得见：打开时列表不滚', (tester) async {
+    await bootstrapDb(tester);
+    await pumpSubs(tester, ids: [for (var i = 1; i <= 30; i++) i], currentProfileId: 4);
+
+    expect(onCard(4), isTrue);
+    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, 0);
   });
 
   testWidgets('当前订阅从别处换了：焦点留在原来那张卡上，不丢', (tester) async {

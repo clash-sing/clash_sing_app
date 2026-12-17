@@ -13,12 +13,13 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 末尾的「添加订阅」（打开 Web 导入页）。
+/// TV 订阅页：卡片列表（当前订阅是深蓝的整块，和手机一样）+ 末尾的「添加订阅」（打开「用手机添加订阅」页）。
 ///
 /// 从主屏的订阅行打开，按返回键回主屏。打开时焦点落在当前订阅上。确认键直接做事、不弹菜单：
 /// 别的订阅上是「设为当前」（留在这一页），当前订阅上是「更新」。每张卡片最右边竖排
@@ -112,6 +113,32 @@ class _SubsPageTvState extends State<SubsPageTv> {
   void initState() {
     super.initState();
     FocusManager.instance.addEarlyKeyEventHandler(_dropHeldRepeats);
+    FocusManager.instance.addListener(_revealFirstFocus);
+  }
+
+  /// 打开这一页时焦点落在当前订阅上，它可能在一屏以外：焦点框不会自己把列表带过去，
+  /// 要滚到它，屏幕上才看得到焦点。只管第一次落进这一页的焦点，之后由方向键各自滚动。
+  void _revealFirstFocus() {
+    final focused = FocusManager.instance.primaryFocus;
+    final inPage = focused != null &&
+        (focused == _add || _Part.values.any((part) => _mapOf(part).containsValue(focused)));
+    if (!inPage) return;
+    FocusManager.instance.removeListener(_revealFirstFocus);
+    final target = focused.context;
+    if (target == null || !target.mounted) return;
+    // 滚到整张卡片：焦点只在卡片左边的正文上，右边那列胶囊可能比正文高
+    BuildContext card = target;
+    target.visitAncestorElements((element) {
+      if (element.widget is! _SubCard) return true;
+      card = element;
+      return false;
+    });
+    final box = card.findRenderObject();
+    final position = Scrollable.maybeOf(card)?.position;
+    if (box == null || position == null) return;
+    // 本来就整张看得见时不滚；要滚就滚到中间，上下都露出相邻的卡片，不贴着屏幕的边
+    if (RenderAbstractViewport.of(box).getOffsetToReveal(box, 1).offset <= position.pixels) return;
+    Scrollable.ensureVisible(card, alignment: 0.5);
   }
 
   /// 方向键按订阅的先后走，不按几何猜（胶囊和卡片在同一行里，几何上离得近的不一定是要去的）：
@@ -181,6 +208,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_dropHeldRepeats);
+    FocusManager.instance.removeListener(_revealFirstFocus);
     for (final part in _Part.values) {
       for (final node in _mapOf(part).values) {
         node.dispose();
@@ -242,7 +270,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
   }
 }
 
-/// 添加订阅（打开 Web 导入）：面板色的一行，前面一个深蓝的圆形「+」（和手机「添加订阅」的样子一样），
+/// 添加订阅（打开「用手机添加订阅」页）：面板色的一行，前面一个深蓝的圆形「+」（和手机「添加订阅」的样子一样），
 /// 下面一行写怎么加：用手机扫码。
 class _WebImportEntry extends StatelessWidget {
   const _WebImportEntry({required this.radius, required this.focusNode});
