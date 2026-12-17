@@ -229,6 +229,8 @@ void main() {
       what: 'success 态',
     );
     expect(importCalls, 1);
+    // 导入时没跳过节点：成功页上不写「跳过 0 个」
+    expect(find.text(S.of(context).skippedNodesRow(0)), findsNothing);
 
     // 交替驱动走完成功路径（stop/300ms 延迟/4s pop）,避免测试结束时
     // 残留 pending fake timer
