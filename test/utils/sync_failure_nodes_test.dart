@@ -60,7 +60,8 @@ void main() {
       'proxy-groups:',
       '  - {name: auto, type: url-test, proxies: [node-a, node-b], url: http://example.com, interval: 300}',
     ].join('\n'));
-    expect(classifySyncFailure(e), isNot(SyncFailure.noUsableNodes), reason: '$e');
+    expect(classifySyncFailure(e), SyncFailure.notSubscription, reason: '$e');
+    expect(rejectedNodesOf(e), isEmpty);
   });
 
   test('Clash 订阅的节点全部不能用：插件只给通用的解析错误，按原来的规则分类', () async {
@@ -94,6 +95,13 @@ void main() {
     final e = Exception('Invalid nodes cannot be skipped: route.final references a: x (skipped: a (shadowsocks): x; b (vmess): y; c (vless): z)');
     expect(rejectedNodesOf(e), ['a', 'b', 'c']);
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用，订阅的配置离不开其中的节点');
+  });
+
+  test('节点的原因里带着「no usable proxy outbound left」：仍按真正的原因分类', () {
+    // 原因里的值来自订阅（例如 uuid），只认插件写在前缀后面的那一句
+    final e = Exception('Invalid nodes cannot be skipped: route.final references node-a: invalid uuid: no usable proxy outbound left '
+        '(skipped: node-a (vless): invalid uuid: no usable proxy outbound left)');
+    expect(classifySyncFailure(e), SyncFailure.nodesRejected, reason: '$e');
   });
 
   test('认不出节点名时写不带名字的一句', () {
