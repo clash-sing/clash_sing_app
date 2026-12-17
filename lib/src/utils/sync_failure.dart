@@ -149,7 +149,8 @@ List<String> rejectedNodesOf(Object error) {
   final list = text.substring(start + '(skipped: '.length, text.length - 1);
   final names = <String>[];
   for (final item in list.split('; ')) {
-    final match = RegExp(r'^(.+?) \([a-z0-9_-]+\): ').firstMatch(item);
+    // 节点名是订阅里的任意字符串，可能带换行
+    final match = RegExp(r'^(.+?) \([a-z0-9_-]+\): ', dotAll: true).firstMatch(item);
     if (match != null) names.add(match.group(1)!);
   }
   return names;
@@ -207,7 +208,9 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.other => l10n.syncFailureOther,
 };
 
+// 有显示出来是空的名字时写不带名字的一句：去掉空名字再按剩下的写，个数会写少
 String _nodesRejectedLabel(S l10n, List<String> names) => switch (names.length) {
+  _ when names.any((name) => name.trim().isEmpty) => l10n.syncFailureNodesRejectedUnnamed,
   0 => l10n.syncFailureNodesRejectedUnnamed,
   1 => l10n.syncFailureNodeRejected(names.single),
   2 => l10n.syncFailureNodesRejected(names.join(l10n.nodeNameSeparator)),

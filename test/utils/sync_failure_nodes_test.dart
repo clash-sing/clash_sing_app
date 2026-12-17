@@ -88,6 +88,41 @@ void main() {
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected), '订阅里有不能用的节点，订阅的配置离不开它们');
   });
 
+  test('显示名为空的节点：写不带名字的一句，不写空名字，也不少算个数', () {
+    // 两个区域指示符拼成一面显示时不画的旗：T + W
+    const hiddenFlag = '\u{1F1F9}\u{1F1FC}';
+    const unnamed = '订阅里有不能用的节点，订阅的配置离不开它们';
+    // 全部为空：只有不画的旗 / 只有空白
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: [hiddenFlag]), unnamed);
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['  ']), unnamed);
+    // 部分为空
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', hiddenFlag]), unnamed);
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', 'node-b', ' ']), unnamed);
+    // 全部非空：照常写名字
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['$hiddenFlag node-a']), '节点 node-a 不能用，订阅的配置离不开它');
+  });
+
+  test('节点名带换行：仍认得出这一项，名字个数和插件列出的一样', () {
+    // 换行在末项
+    final last = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-a: x '
+      '(skipped: node-a (shadowsocks): unknown method: x; node-\nb (tuic): invalid uuid: y)',
+    );
+    expect(rejectedNodesOf(last), ['node-a', 'node-\nb']);
+    // 换行在首项
+    final first = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-a: x '
+      '(skipped: node-\na (shadowsocks): unknown method: x; node-b (tuic): invalid uuid: y)',
+    );
+    expect(rejectedNodesOf(first), ['node-\na', 'node-b']);
+    // 唯一一项
+    final only = Exception(
+      'Invalid nodes cannot be skipped: route.final references node-a: x '
+      '(skipped: node-\na (shadowsocks): unknown method: x)',
+    );
+    expect(rejectedNodesOf(only), ['node-\na']);
+  });
+
   test('这两类的下一步是「重试」：链接没错，要等订阅改好', () {
     expect(syncFailureActionFor(SyncFailure.noUsableNodes), SyncFailureAction.retry);
     expect(syncFailureActionFor(SyncFailure.nodesRejected), SyncFailureAction.retry);
