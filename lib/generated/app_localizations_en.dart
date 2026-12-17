@@ -837,7 +837,7 @@ class SEn extends S {
 
   @override
   String get syncFailureNodesRejectedUnnamed =>
-      'some nodes in the subscription can\'t be used, and the subscription\'s config depends on them';
+      'some nodes can\'t be used, and the subscription\'s config depends on them';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {

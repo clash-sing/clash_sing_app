@@ -333,7 +333,7 @@
   "syncFailureNoUsableNodes": "no usable nodes in the subscription",
   "syncFailureNodeRejected": "node {name} can't be used, and the subscription's config depends on it",
   "syncFailureNodesRejected": "nodes {names} can't be used, and the subscription's config depends on some of them",
-  "syncFailureNodesRejectedUnnamed": "some nodes in the subscription can't be used, and the subscription's config depends on them",
+  "syncFailureNodesRejectedUnnamed": "some nodes can't be used, and the subscription's config depends on them",
   "syncFailureNodesRejectedMore": "nodes {names} and others ({count} in all) can't be used, and the subscription's config depends on some of them",
   "nodeNameSeparator": ", ",
   "skippedNodesRow": "{count, plural, =1{Skipped 1 unusable node} other{Skipped {count} unusable nodes}}",
