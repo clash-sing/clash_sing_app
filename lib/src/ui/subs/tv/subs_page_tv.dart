@@ -183,7 +183,8 @@ class _SubsPageTvState extends State<SubsPageTv> {
     );
   }
 
-  /// 订阅的内容变了（更新失败时卡片多出一行），卡片可能变高，把拿着焦点的那一项挤出屏幕：
+  /// 订阅的内容变了（更新失败时卡片多出一行）、订阅多了或少了（删除当前订阅要先写好配置，
+  /// 焦点交出去以后过一会儿卡片才消失），拿着焦点的那一项可能被挤出屏幕：
   /// 原来整块看得见的，等这一帧排好后滚到仍然整块看得见。原来就不在屏幕里的（列表被滚开了）不动。
   void _keepFocusShown() {
     final item = _focusedItem;
@@ -336,8 +337,11 @@ class _SubsPageTvState extends State<SubsPageTv> {
       appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
       // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
-      body: BlocListener<SubscriptionItemCubit, SubscriptionItemsState>(
-        listener: (_, _) => _keepFocusShown(),
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<SubscriptionItemCubit, SubscriptionItemsState>(listener: (_, _) => _keepFocusShown()),
+          BlocListener<SubsCubit, SubsState>(listener: (_, _) => _keepFocusShown()),
+        ],
         child: ListView(
           // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边；上面留出拿到焦点放大的那一点，最上面的卡片不被切掉
           padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.pageX, TvStyle.pageBottom),

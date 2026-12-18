@@ -159,6 +159,9 @@ class FakeSubsCubit extends SubsCubit {
   List<int> ids;
   final deleted = <int>[];
 
+  /// 从确认删除到卡片消失隔多久（真的删除当前订阅时要先写好配置）
+  Duration deleteDelay = Duration.zero;
+
   @override
   SubsState get state => SubsState(profileIds: ids);
 
@@ -170,6 +173,7 @@ class FakeSubsCubit extends SubsCubit {
   @override
   Future<void> delete(int profileId) async {
     deleted.add(profileId);
+    if (deleteDelay > Duration.zero) await Future<void>.delayed(deleteDelay);
     replace([...ids]..remove(profileId));
   }
 }

@@ -323,9 +323,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
           SnackBarUtil.showSuccess(l10n.tvImportImportedToast);
           return;
         }
-        // 下载出错的提示是完整的一句，带着下一步（例如证书没过时是哪个站点、到哪里放行）；
-        // 离开页面以后没有「重试」可按，这一句不能省成类别
-        if (e is DioException) {
+        // 证书没过时写完整的一句：是哪个站点、到哪里可以放行
+        if (classifySyncFailure(e) == SyncFailure.certificate) {
           SnackBarUtil.showError(translateSubscriptionError(e));
           return;
         }

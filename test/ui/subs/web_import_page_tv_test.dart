@@ -869,7 +869,7 @@ void main() {
       expect(service.isRunning, isFalse);
     });
 
-    testWidgets('证书校验没过：提示条写出是哪个站点、到哪里可以放行', (tester) async {
+    testWidgets('证书校验没过：提示条写完整的一句，带着站点名', (tester) async {
       final gate = await openSubmitAndPop(tester);
       await finishExit(tester);
 
@@ -881,6 +881,22 @@ void main() {
       await settle(tester, rounds: 10);
       expect(translateSubscriptionError(error), contains('example.com'));
       expect(snackBarText(translateSubscriptionError(error)), findsWidgets);
+    });
+
+    testWidgets('服务器出错：提示条写归类后的原因，不叫人去查链接', (tester) async {
+      final gate = await openSubmitAndPop(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await finishExit(tester);
+
+      final options = RequestOptions(path: 'https://example.com/sub');
+      final error = DioException(
+        requestOptions: options,
+        response: Response<void>(requestOptions: options, statusCode: 503),
+        type: DioExceptionType.badResponse,
+      );
+      await tester.runAsync(() async => gate.completeError(error));
+      await settle(tester, rounds: 10);
+      expect(snackBarText(l10n.tvImportFailedBecause(l10n.syncFailureServerError)), findsWidgets);
     });
 
     testWidgets('订阅已经加好、设为当前失败：提示条写「订阅已导入」，不写导入失败', (tester) async {

@@ -80,15 +80,41 @@ void main() {
     }
   });
 
+  testWidgets('删除以后隔一会儿卡片才消失（要先写好配置）：接过焦点的那张仍整张露出来', (tester) async {
+    final page = await pumpSubsTv(tester, ids: [1, 2, 3, 4, 5], currentId: 1);
+    // 先走到底再回来，列表停在「第一张的『删除』刚好露出来」的位置
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, down, 10);
+    expectAddAtEnd(tester);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowUp, 7);
+    final surface = find.descendant(of: find.byKey(const ValueKey('tv-sub-delete-1')), matching: find.byType(TvSurface)).first;
+    expect(tester.widget<TvSurface>(surface).focused, isTrue);
+    final position = Scrollable.of(tester.element(surface)).position;
+    expect(position.pixels, greaterThan(0), reason: '列表停在最上面，测不出');
+
+    page.subs.deleteDelay = const Duration(milliseconds: 400);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    await settleFrames(tester);
+    expect(page.subs.deleted, [1]);
+    final card = find.byKey(const ValueKey('tv-sub-card-2'));
+    final next = find.descendant(of: card, matching: find.byType(TvSurface)).first;
+    expect(tester.widget<TvSurface>(next).focused, isTrue, reason: '焦点应该在第 2 张卡片上');
+    expectNotClipped(tester, card);
+  });
+
   group('大字号下更新失败，卡片多出一行、变高', () {
     const ids = [1, 2, 3, 4, 5];
 
     SubscriptionItemEntry entry(int id, {SyncFailure? failure}) => SubscriptionItemEntry(
-          // 名字折成两行，正文比右边的胶囊高：多出一行时卡片才会变高
+          // 带上流量，正文和右边的胶囊差不多高：多出一行时卡片才会变高
           profile: ProfileEntry(
             id: id,
             userOrder: id,
-            name: '示例订阅 $id，名字很长，一行放不下，要折成两行',
+            name: '示例订阅 $id',
             url: 'https://example.com/sub',
             totalBytes: 100 << 30,
             uploadBytes: 0,
