@@ -51,23 +51,21 @@ void main() {
     return jsonEncode(template);
   }
 
-  test('节点都能用、只是没有 select 分组：不写「没有能用的节点」', () async {
-    // 插件对这种订阅和节点全坏的 Clash 订阅抛同一句通用的解析错误，分不出是哪一种
-    final e = await failureOf([
+  test('节点都能用、只是没有 select 分组：插件补一个手动选择的组，导得进', () async {
+    final config = await SingBoxConfigProvider.provide([
       'proxies:',
       '  - ${ss('node-a', 'aes-128-gcm')}',
       '  - ${ss('node-b', 'aes-128-gcm')}',
       'proxy-groups:',
       '  - {name: auto, type: url-test, proxies: [node-a, node-b], url: http://example.com, interval: 300}',
     ].join('\n'));
-    expect(classifySyncFailure(e), SyncFailure.notSubscription, reason: '$e');
-    expect(rejectedNodesOf(e), isEmpty);
+    final selectors = config.outbounds.where((o) => o.type == OutboundType.selector);
+    expect(selectors, isNotEmpty);
   });
 
-  test('Clash 订阅的节点全部不能用：插件只给通用的解析错误，按原来的规则分类', () async {
+  test('Clash 订阅的节点全部不能用：插件明确报错，写「没有能用的节点」', () async {
     final e = await failureOf(clash([ss('node-a', badCipher), ss('node-b', badCipher)]));
-    expect(classifySyncFailure(e), SyncFailure.notSubscription, reason: '$e');
-    expect(rejectedNodesOf(e), isEmpty);
+    expect(classifySyncFailure(e), SyncFailure.noUsableNodes, reason: '$e');
   });
 
   test('原生订阅的节点全部不能用：插件明确报错，写「没有能用的节点」', () async {

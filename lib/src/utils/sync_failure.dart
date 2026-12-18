@@ -128,8 +128,6 @@ const _nodesRejectedPrefix = 'Invalid nodes cannot be skipped: ';
 
 /// 节点全被跳过：只认插件明确报出的「no usable proxy outbound left」，而且要紧跟在前缀后面：
 /// 后面的原因里带着订阅里的值（例如 uuid），可能恰好含这几个词。
-/// Clash 和分享链接订阅的节点全被去掉时，插件报的是 `Bad state: No element`；没有 select 分组
-/// 的订阅（节点都能用）也报这一句，分不出是哪一种，所以它仍按通用的解析错误分类。
 bool _isNoUsableNodes(Object error) =>
     error is Exception && error.toString().contains('${_nodesRejectedPrefix}no usable proxy outbound left (skipped: ');
 
