@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -176,7 +177,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         t.cancel();
         return;
       }
-      setState(() => _secondsLeft--);
+      // 按已经过去的时间算，不逐次减：应用被系统冻结一段时间，漏掉的回调不补，
+      // 但漏掉的次数算在 tick 里
+      setState(() => _secondsLeft = math.max(0, _timeout.inSeconds - t.tick));
     });
     _deadline = Timer(_timeout, () {
       if (!mounted || round != _round) return;
@@ -300,7 +303,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       await _stopOwnService();
       if (!mounted) return;
       // 成功态停留一会儿后返回列表页（按「完成」可以马上回去）
-      _popTimer = Timer(_successStay, _leave);
+      _leaveAfterStay();
     } catch (e, st) {
       // 页面上只写归类后的原因，原始错误写进日志，排查时看得到
       AppLogger.w('网页导入失败', tag: 'WebImportPageTv', error: e, stackTrace: st);
@@ -359,6 +362,32 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     if (error is DioException) return translateSubscriptionError(error);
     final line = firstLineOf(error.toString());
     return line.isEmpty ? null : line;
+  }
+
+  /// 上面没有盖着别的路由（例如对话框）。
+  bool _uncovered = true;
+
+  /// 盖在上面的对话框关掉了，导入页又是最上面的路由。盖着的时候不抢焦点、也不自动返回，
+  /// 所以在结果态时这里补上：焦点交给「完成」「重试」，成功态重新停留一会儿再返回。
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final uncovered = ModalRoute.isCurrentOf(context) ?? true;
+    if (uncovered == _uncovered) return;
+    _uncovered = uncovered;
+    if (!uncovered) {
+      _popTimer?.cancel();
+      return;
+    }
+    _focusResultAfterFrame();
+    if (_phase == _ImportPhase.success) _leaveAfterStay();
+  }
+
+  /// 成功态：停留 [_successStay] 后返回，从现在算起。上面盖着对话框时先不计，关掉以后再从头计。
+  void _leaveAfterStay() {
+    _popTimer?.cancel();
+    if (!_uncovered) return;
+    _popTimer = Timer(_successStay, _leave);
   }
 
   /// 成功后回到打开这一页的地方（「完成」和到点自动回去共用）。已经在退出了（按了返回键，
@@ -589,6 +618,9 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
             constraints: const BoxConstraints(maxWidth: 560),
             child: Text(
               note,
+              // 原因里带着订阅里的节点名，没有长度限制：太长时截断，不把下面的按钮挤出屏幕
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
             ),
