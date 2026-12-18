@@ -71,6 +71,10 @@ void main() {
             BlocProvider<VpnBloc>.value(value: vpn),
             BlocProvider<ProfileCubit>.value(value: profile),
             BlocProvider<ProxiesCubit>.value(value: proxies),
+            // 电视节点页打开时先显示正在用的节点所在的组：从选中链路取
+            BlocProvider<GroupCubit>(
+              create: (_) => GroupCubit(vpnBloc: vpn, profileCubit: profile, subscriptionItemCubit: items),
+            ),
           ],
           child: MaterialApp(
             theme: lightTheme,

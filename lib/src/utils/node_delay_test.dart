@@ -77,7 +77,7 @@ List<String> leafNodes(String groupTag, List<ClientGroup> groups) {
 
 /// 逐个测 [tags]，同时最多 [concurrency] 个（内核整组测速也是一批 10 个），每测完一个就
 /// 调用 [onResult]。有一个没测成（[NodeDelayUnknown]）就不再发起新的，等已发起的结束后
-/// 返回 false，由调用方退回内核的整组测速；全部测成返回 true。
+/// 返回 false，由调用方决定要不要退回内核的整组测速；全部测成返回 true。
 Future<bool> testNodes(
   List<String> tags,
   NodeDelayProbe probe, {
@@ -105,7 +105,7 @@ Future<bool> testNodes(
 /// 经本机的 Clash API（`127.0.0.1:[port]`）测一个节点。[url] 是测试地址，空字符串时
 /// 不传，内核用它自己的默认地址。
 ///
-/// [url] 不是完整的 `https://` 地址时测不成（[NodeDelayUnknown]），由调用方退回整组测速：
+/// [url] 不是完整的 `https://` 地址时测不成（[NodeDelayUnknown]）：
 /// 内核的这个接口会丢掉 `http://` 地址、改用默认地址，测出来的不是设置的那个地址；没有协议头
 /// 或主机名、有写错的字符、端口不在 1～65535 的地址，内核对每个节点都回 503，和节点不通分不开。
 ///

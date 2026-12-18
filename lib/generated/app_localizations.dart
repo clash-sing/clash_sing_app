@@ -1010,20 +1010,8 @@ abstract class S {
   /// No description provided for @webImport.
   ///
   /// In zh, this message translates to:
-  /// **'Web 导入'**
+  /// **'用手机添加订阅'**
   String get webImport;
-
-  /// No description provided for @webImportTip.
-  ///
-  /// In zh, this message translates to:
-  /// **'用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV'**
-  String get webImportTip;
-
-  /// No description provided for @webImportWaiting.
-  ///
-  /// In zh, this message translates to:
-  /// **'等待手机提交…'**
-  String get webImportWaiting;
 
   /// No description provided for @webImportSuccess.
   ///
@@ -1042,6 +1030,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'等待超时，请重试'**
   String get webImportTimeout;
+
+  /// No description provided for @webImportImporting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入订阅…'**
+  String get webImportImporting;
+
+  /// No description provided for @webImportNoLanAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有取到电视的局域网地址，请确认电视已连上 Wi-Fi 或网线'**
+  String get webImportNoLanAddress;
+
+  /// No description provided for @webImportDeniedLocalNetworkTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地网络权限：手机可能打不开电视上的导入页。'**
+  String get webImportDeniedLocalNetworkTip;
+
+  /// No description provided for @webImportPermanentlyDeniedLocalNetworkTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地网络权限已关闭：手机可能打不开电视上的导入页。在「权限」>「附近的设备」中允许。'**
+  String get webImportPermanentlyDeniedLocalNetworkTip;
 
   /// No description provided for @setAsCurrent.
   ///
@@ -1064,7 +1076,7 @@ abstract class S {
   /// No description provided for @clashMode.
   ///
   /// In zh, this message translates to:
-  /// **'Clash 模式'**
+  /// **'出站模式'**
   String get clashMode;
 
   /// No description provided for @port.
@@ -1445,6 +1457,18 @@ abstract class S {
   /// **'超时'**
   String get latencyTimeout;
 
+  /// No description provided for @nodeTimedOutTap.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前节点测速超时，点这里换节点'**
+  String get nodeTimedOutTap;
+
+  /// No description provided for @nodeTimedOutPickBelow.
+  ///
+  /// In zh, this message translates to:
+  /// **'测速超时，在下面换节点'**
+  String get nodeTimedOutPickBelow;
+
   /// No description provided for @activeTag.
   ///
   /// In zh, this message translates to:
@@ -1600,6 +1624,66 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'文件读不了'**
   String get syncFailureFileUnreadable;
+
+  /// No description provided for @syncFailureNoUsableNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅里没有能用的节点'**
+  String get syncFailureNoUsableNodes;
+
+  /// No description provided for @syncFailureNodeRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {name} 不能用，订阅的配置离不开它'**
+  String syncFailureNodeRejected(String name);
+
+  /// No description provided for @syncFailureNodesRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {names} 不能用，订阅的配置离不开其中的节点'**
+  String syncFailureNodesRejected(String names);
+
+  /// No description provided for @syncFailureNodesRejectedUnnamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅里有不能用的节点，订阅的配置离不开它们'**
+  String get syncFailureNodesRejectedUnnamed;
+
+  /// No description provided for @syncFailureNodesRejectedMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点 {names} 等 {count} 个不能用，订阅的配置离不开其中的节点'**
+  String syncFailureNodesRejectedMore(String names, int count);
+
+  /// No description provided for @nodeNameSeparator.
+  ///
+  /// In zh, this message translates to:
+  /// **'、'**
+  String get nodeNameSeparator;
+
+  /// No description provided for @skippedNodesRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过 {count} 个不能用的节点'**
+  String skippedNodesRow(int count);
+
+  /// No description provided for @skippedNodesView.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看'**
+  String get skippedNodesView;
+
+  /// No description provided for @skippedNodesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过的节点'**
+  String get skippedNodesTitle;
+
+  /// No description provided for @skippedNodesNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。'**
+  String get skippedNodesNote;
 
   /// No description provided for @a11ySyncAllDone.
   ///
@@ -2458,6 +2542,168 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'流量已用完'**
   String get dataUsedUp;
+
+  /// No description provided for @tvPressToConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键连接'**
+  String get tvPressToConnect;
+
+  /// No description provided for @tvPressToDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键断开'**
+  String get tvPressToDisconnect;
+
+  /// 电视主屏：连接失败后电源键下面的「怎么办」
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键重试'**
+  String get tvPressToRetry;
+
+  /// 电视主屏：没有 VPN 权限时的「怎么办」
+  ///
+  /// In zh, this message translates to:
+  /// **'按确认键，在系统提示里选「确定」'**
+  String get tvPressToRetryAllowVpn;
+
+  /// 电视主屏：「添加订阅」下面一行，说明怎么添加
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机扫码添加'**
+  String get tvAddByPhone;
+
+  /// 电视主屏：没连接时节点行下面一行（节点页这时也列出节点，只是不能换）
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才能换节点'**
+  String get tvConnectToSwitchNode;
+
+  /// 电视订阅页：订阅卡片右边的「更新」胶囊（竖排，字要短）
+  ///
+  /// In zh, this message translates to:
+  /// **'更新'**
+  String get tvSubUpdate;
+
+  /// 电视订阅页：这个订阅正在更新时「更新」胶囊上的字（再按不会重复发起）
+  ///
+  /// In zh, this message translates to:
+  /// **'更新中'**
+  String get tvSubUpdating;
+
+  /// 电视日志页：筛选对话框标题下的说明（筛选只管以后收进来的日志；对话框没有「确定」，按返回键关）
+  ///
+  /// In zh, this message translates to:
+  /// **'勾上的等级以后才收进来，已经显示的不变；按返回键关闭'**
+  String get tvLogFilterNote;
+
+  /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
+  ///
+  /// In zh, this message translates to:
+  /// **'日志等级'**
+  String get tvLogLevel;
+
+  /// 电视「用手机添加订阅」页：第一步
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机相机扫右边的二维码'**
+  String get tvImportStep1;
+
+  /// 电视「用手机添加订阅」页：第二步（「发送到 TV」是手机页面上那颗按钮的字）
+  ///
+  /// In zh, this message translates to:
+  /// **'在手机打开的页面里粘贴订阅链接，点「发送到 TV」'**
+  String get tvImportStep2;
+
+  /// 电视「用手机添加订阅」页：第三步
+  ///
+  /// In zh, this message translates to:
+  /// **'电视收到后自动导入'**
+  String get tvImportStep3;
+
+  /// 电视「用手机添加订阅」页：地址上面那一行
+  ///
+  /// In zh, this message translates to:
+  /// **'扫不了码时，在手机浏览器里打开'**
+  String get tvImportManual;
+
+  /// 电视「用手机添加订阅」页：等待时的状态行，time 是剩下的时间（m:ss），每秒改一次
+  ///
+  /// In zh, this message translates to:
+  /// **'等待手机提交 · {time} 后失效'**
+  String tvImportWaitingFor(String time);
+
+  /// 电视「用手机添加订阅」页：导入服务启动中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备…'**
+  String get tvImportPreparing;
+
+  /// 电视「用手机添加订阅」页：导入中的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载订阅，一般几秒钟。可以按返回键离开，导入会在后台做完。'**
+  String get tvImportImportingNote;
+
+  /// 电视「用手机添加订阅」页：成功后多久自己回去
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒后自动回到上一页'**
+  String tvImportAutoBack(int seconds);
+
+  /// 电视「用手机添加订阅」页：成功页上的按钮，按了马上回去
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get tvImportDone;
+
+  /// 电视：导入中离开了「用手机添加订阅」页、后来导入成功时的提示条
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅已导入'**
+  String get tvImportImportedToast;
+
+  /// 电视：导入中离开了「用手机添加订阅」页、后来导入失败时的提示条；reason 是失败的类别，或者原文的第一行
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败：{reason}'**
+  String tvImportFailedBecause(String reason);
+
+  /// 电视：通知权限被拒时的提示条（电视上的提示条不带按钮）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有通知权限：看不到代理的状态通知。下次连接时会再问一次。'**
+  String get tvNotificationDeniedTip;
+
+  /// 电视：通知权限被永久拒绝时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限已关闭：在电视的系统设置 >「应用」里找到 Clash Sing，打开通知。'**
+  String get tvNotificationOffTip;
+
+  /// 电视：本地网络权限被拒时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地网络权限：开着 VPN 时，连不上路由器、NAS 等局域网设备。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。'**
+  String get tvLocalNetworkTip;
+
+  /// 电视「用手机添加订阅」页：本地网络权限被拒时的提示条（不带按钮，写怎么做）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地网络权限：手机可能打不开电视上的导入页。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。'**
+  String get tvWebImportLocalNetworkTip;
+
+  /// 电视「发现新版本」对话框：二维码左边的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机扫右边的二维码，打开下载页'**
+  String get tvUpdateScanTip;
+
+  /// 电视「发现新版本」对话框：唯一的按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get tvUpdateGotIt;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

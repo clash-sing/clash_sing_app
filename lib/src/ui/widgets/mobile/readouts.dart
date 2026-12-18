@@ -10,10 +10,16 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 订阅表里的到期时间（epoch 秒；兼容毫秒）转成日期。
+///
+/// 数值是订阅给的，可能是任何整数：超出 [DateTime] 能表示的范围时（例如按纳秒写的）当成没有到期时间。
 DateTime? expiryDate(int? value) {
   if (value == null || value <= 0) return null;
-  return DateTime.fromMillisecondsSinceEpoch(value > 100000000000 ? value : value * 1000);
+  final ms = value > 100000000000 ? value : value * 1000;
+  return ms > _maxDateMs ? null : DateTime.fromMillisecondsSinceEpoch(ms);
 }
+
+/// [DateTime] 能表示的最大毫秒数，再大就抛错。
+const int _maxDateMs = 8640000000000000;
 
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -143,6 +149,8 @@ class LatencyText extends StatelessWidget {
     this.size = 16,
     this.onSel = false,
     this.timeoutSize,
+    this.unitSize = 10,
+    this.dimWithColor = false,
   });
 
   final int delay;
@@ -157,13 +165,26 @@ class LatencyText extends StatelessWidget {
   /// 是否压在「选中」的深蓝底上（换用亮一档的颜色）。
   final bool onSel;
 
+  /// 「ms」的字号。
+  final double unitSize;
+
+  /// 测速时变淡的做法：false 时整段文字渐隐（一层透明度）；true 时直接把文字颜色调淡，不渐变。
+  /// 一屏有很多个延迟数字、硬件又弱的时候用 true：每一层透明度都要单独合成。
+  final bool dimWithColor;
+
   /// 分档的界线：低于 150 快，低于 400 中，其余慢。
-  /// 旧组件用的 `LatencyColorUtil` 是 250 / 400；TV 的延迟徽章不分档着色。
+  /// 旧组件用的 `LatencyColorUtil` 是 250 / 400。
   static const int fastBelow = 150;
   static const int mediumBelow = 400;
 
   @override
   Widget build(BuildContext context) {
+    if (dimWithColor) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: latencyTesting,
+        builder: (context, testing, _) => _buildText(context, dim: testing),
+      );
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: latencyTesting,
       builder: (context, testing, child) =>
@@ -172,29 +193,31 @@ class LatencyText extends StatelessWidget {
     );
   }
 
-  Widget _buildText(BuildContext context) {
+  Widget _buildText(BuildContext context, {bool dim = false}) {
     final tone = AppTone.of(context);
+    // 和渐隐到的那一档一样淡
+    Color faded(Color c) => dim ? c.withValues(alpha: c.a * 0.28) : c;
     if (!tested) {
-      return Text('--', style: AppType.numerals(fontSize: size, color: onSel ? tone.onSel.withValues(alpha: 0.78) : tone.mut));
+      return Text('--', style: AppType.numerals(fontSize: size, color: faded(onSel ? tone.onSel.withValues(alpha: 0.78) : tone.mut)));
     }
     if (delay <= 0) {
       return Text(
         S.of(context).latencyTimeout,
-        style: TextStyle(fontSize: timeoutSize ?? size * 0.8, fontWeight: FontWeight.w700, color: onSel ? tone.slowOnSel : tone.slow),
+        style: TextStyle(fontSize: timeoutSize ?? size * 0.8, fontWeight: FontWeight.w700, color: faded(onSel ? tone.slowOnSel : tone.slow)),
       );
     }
-    final color = delay < fastBelow
+    final color = faded(delay < fastBelow
         ? (onSel ? tone.fastOnSel : tone.fast)
         : delay < mediumBelow
         ? (onSel ? tone.mediumOnSel : tone.medium)
-        : (onSel ? tone.slowOnSel : tone.slow);
+        : (onSel ? tone.slowOnSel : tone.slow));
     return Text.rich(
       TextSpan(
         children: [
           TextSpan(text: '$delay', style: AppType.numerals(fontSize: size, color: color)),
           TextSpan(
             text: ' ms',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(fontSize: unitSize, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -213,7 +236,7 @@ const String kDisplayCjkGlyphs = '长期不限已到今天長';
 /// 给它的宽度放不下整句时（英文、字号调大）只写原因：前面的图标已经表示失败，
 /// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。
 class SyncNote extends StatelessWidget {
-  const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor});
+  const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor, this.fontSize = 11});
 
   final SyncStatus? status;
 
@@ -222,12 +245,16 @@ class SyncNote extends StatelessWidget {
   final Color? color;
   final Color? badColor;
 
+  /// 字号；前面的图标（更新中的圈）比它大 3。电视上隔得远，传电视的字号。
+  final double fontSize;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final iconSize = fontSize + 3;
     return switch (status) {
       SyncStatus.loading => SizedBox.square(
-        dimension: 14,
+        dimension: iconSize,
         child: CircularProgressIndicator(
           strokeWidth: 2,
           color: color ?? tone.mut,
@@ -241,7 +268,7 @@ class SyncNote extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final l10n = S.of(context);
-            final style = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
+            final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
             var text = syncFailedText(l10n, failure);
             final reason = failure;
             if (reason != null && reason != SyncFailure.other && box.hasBoundedWidth) {
@@ -251,14 +278,14 @@ class SyncNote extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(context),
                 maxLines: 1,
               )..layout();
-              // 图标 14 + 缝 3
-              if (painter.width > box.maxWidth - 17) text = syncFailureLabel(l10n, reason);
+              // 减去图标和缝 3
+              if (painter.width > box.maxWidth - iconSize - 3) text = syncFailureLabel(l10n, reason);
               painter.dispose();
             }
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(CsIcons.syncProblem, size: 14, color: badColor ?? tone.bad),
+                Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
                 const SizedBox(width: 3),
                 Flexible(
                   child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
@@ -282,6 +309,7 @@ class NodeLabel extends StatelessWidget {
     this.color,
     this.mutedColor,
     this.fontSize = 14,
+    this.secondaryFontSize = 11,
     this.weight = FontWeight.w700,
   });
 
@@ -293,6 +321,9 @@ class NodeLabel extends StatelessWidget {
   final Color? mutedColor;
 
   final double fontSize;
+
+  /// 副行的字号。电视上隔得远，传电视的字号。
+  final double secondaryFontSize;
   final FontWeight weight;
 
   @override
@@ -315,7 +346,7 @@ class NodeLabel extends StatelessWidget {
             second,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: mutedColor ?? tone.mut, height: 1.35),
+            style: TextStyle(fontSize: secondaryFontSize, color: mutedColor ?? tone.mut, height: 1.35),
           ),
       ],
     );
@@ -331,6 +362,7 @@ class SubscriptionReadout extends StatelessWidget {
     this.color,
     this.mutedColor,
     this.alarmColor,
+    this.scale = 1,
   });
 
   /// null 表示订阅没有提供流量和到期信息。
@@ -342,6 +374,9 @@ class SubscriptionReadout extends StatelessWidget {
   final Color? mutedColor;
   final Color? alarmColor;
 
+  /// 所有字号和间距一起乘的倍数（隔着几米看的大屏上用大一号的，见 `TvStyle.readoutScale`）。
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -352,8 +387,8 @@ class SubscriptionReadout extends StatelessWidget {
     final s = summary;
     if (s == null) {
       return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(l10n.noUsageInfo, style: TextStyle(fontSize: 11, color: mut)),
+        padding: EdgeInsets.only(top: 6 * scale),
+        child: Text(l10n.noUsageInfo, style: TextStyle(fontSize: 11 * scale, color: mut)),
       );
     }
     final date = s.expireAt == null ? '' : _ymd(s.expireAt!);
@@ -372,19 +407,19 @@ class SubscriptionReadout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(flex: 5, child: left),
-        const SizedBox(width: 12),
+        SizedBox(width: 12 * scale),
         Expanded(flex: 4, child: right),
       ],
     );
   }
 
   Widget _cell(BuildContext context, String big, String unit, String caption, Color color, Color mut, bool word) {
-    final numSize = small ? 30.0 : 44.0;
+    final numSize = (small ? 30.0 : 44.0) * scale;
     // 大数位置上的词（长期、不限、已到期）：粗体、放宽字距，和旁边的数字落在同一条基线上。
     // 汉字的字面高度要和数字的高度相当（数字高约 0.72 个字号，汉字高约 0.82 个字号），
     // 所以汉字的字号比数字小一档；拉丁字母用特粗。放不下时整个词缩小，不折行。
     final cjk = CjkLift.hasCjk(big);
-    final wordSize = cjk ? (small ? 25.0 : 36.0) : (small ? 21.0 : 28.0);
+    final wordSize = (cjk ? (small ? 25.0 : 36.0) : (small ? 21.0 : 28.0)) * scale;
     final style = word
         ? TextStyle(
             fontSize: wordSize,
@@ -401,7 +436,7 @@ class SubscriptionReadout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: numSize + 2,
+          height: numSize + 2 * scale,
           child: Align(
             alignment: Alignment.bottomLeft,
             child: FittedBox(
@@ -431,14 +466,14 @@ class SubscriptionReadout extends StatelessWidget {
                     child: Text(big, maxLines: 1, textScaler: TextScaler.noScaling, style: style),
                   ),
                   if (unit.isNotEmpty) ...[
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4 * scale),
                     // 「天」这样的汉字单位和「长期」一样上提（汉字底边比基线低）；GB 不动
                     Transform.translate(
-                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 : 0),
+                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 * scale : 0),
                       child: Text(
                         unit,
                         textScaler: TextScaler.noScaling,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+                        style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w700, color: color),
                       ),
                     ),
                   ],
@@ -447,14 +482,14 @@ class SubscriptionReadout extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4 * scale),
         // 默认字号下一行。系统字号放到 1.3 倍起可以折成两行：到期日期不能被截成「2027-03-…」
         // （英文「Expires 2027-03-01」在 1.3 倍下一行已经放不下。1.29 是给浮点留的余量）
         Text(
           caption,
           maxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.29 ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: mut),
+          style: TextStyle(fontSize: 11 * scale, color: mut),
         ),
       ],
     );
@@ -477,6 +512,7 @@ String subscriptionSpoken(
   bool current = false,
   SyncStatus? sync,
   SyncFailure? failure,
+  List<String> failureNodes = const [],
   required SubscriptionSummary? summary,
   String? tail,
 }) {
@@ -486,7 +522,7 @@ String subscriptionSpoken(
     name,
     if (current) l10n.activeTag,
     if (sync == SyncStatus.loading) l10n.a11ySyncing,
-    if (sync == SyncStatus.error) syncFailedText(l10n, failure),
+    if (sync == SyncStatus.error) syncFailedText(l10n, failure, nodes: failureNodes),
     if (s == null)
       l10n.noUsageInfo
     else ...[

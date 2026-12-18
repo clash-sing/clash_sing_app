@@ -33,6 +33,8 @@ import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_root.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
@@ -97,6 +99,8 @@ void main() async {
   }
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
   await TvDetectService.instance.init();
+  // 电视冷启动：主屏第一次出现时接住系统启动画面放一次开场（详见 src/ui/home/tv/tv_intro.dart）
+  if (TvDetectService.instance.isTv) await TvIntro.armFromDevice();
   // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
   await StableDensity.instance.init();
   // 注册 Windows 彩色 emoji 字体
@@ -133,26 +137,7 @@ void main() async {
     );
   }
 
-  runApp(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
-        ),
-        BlocProvider(create: (_) => sl<SettingsCubit>()),
-        BlocProvider(create: (_) => sl<ProfileCubit>()),
-        BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
-        BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
-        BlocProvider(create: (_) => sl<GroupCubit>()),
-        BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
-        BlocProvider(create: (_) => sl<ProxiesCubit>()),
-        BlocProvider(create: (_) => sl<SubsCubit>()),
-        BlocProvider(create: (_) => sl<HomeConnectCubit>()),
-        BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
-      ],
-      child: const MyApp(),
-    ),
-  );
+  runApp(appProviders(child: const MyApp()));
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
@@ -163,6 +148,28 @@ void main() async {
     ImportLinkService.instance.start((link) => openImportLink(AppRouter().router, link));
   });
 }
+
+/// 根部提供的全部 Bloc / Cubit，实例都来自 [sl]。
+@visibleForTesting
+Widget appProviders({required Widget child}) => MultiBlocProvider(
+  providers: [
+    BlocProvider(
+      create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
+    ),
+    BlocProvider(create: (_) => sl<SettingsCubit>()),
+    BlocProvider(create: (_) => sl<ProfileCubit>()),
+    BlocProvider(create: (_) => sl<GlobalSettingsCubit>()),
+    BlocProvider(create: (_) => sl<SubscriptionItemCubit>()),
+    // 连上后的那次测速由它发起，不能等页面取用才创建：电视端的主页不用它
+    BlocProvider(lazy: false, create: (_) => sl<GroupCubit>()),
+    BlocProvider(create: (_) => sl<HomeProxiesCubit>()),
+    BlocProvider(create: (_) => sl<ProxiesCubit>()),
+    BlocProvider(create: (_) => sl<SubsCubit>()),
+    BlocProvider(create: (_) => sl<HomeConnectCubit>()),
+    BlocProvider(create: (_) => sl<WindowsServiceCubit>()),
+  ],
+  child: child,
+);
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
 Future<void> _initDesktopWindow() async {
@@ -255,7 +262,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
     // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
-    // TV 保持原来的主题和根部结构：新界面没有在 TV 上验证过
+    // TV 用同一套色调，根部换成 TV 自己的（不按手机的宽度放大，按电视的画布放大）
     final isTv = TvDetectService.instance.isTv;
     final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
@@ -279,7 +286,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
           });
-          if (isTv) return child!;
+          if (isTv) return TvRoot(child: child!);
           // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
           // AnimatedTheme 负责让所有颜色渐变过去。
           final connected = context.select<VpnBloc, bool>(

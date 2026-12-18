@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +21,12 @@ typedef LocalNetworkPermissionChecker = Future<bool> Function(
 LocalNetworkPermissionChecker localNetworkPermissionChecker =
     ensureLocalNetworkPermission;
 
+/// TV Web 导入页的本地网络权限检查入口：被拒时的说明讲手机连不进导入页。
+///
+/// 测试替换此变量来断言导入页会申请权限。
+LocalNetworkPermissionChecker webImportLocalNetworkPermissionChecker =
+    (context) => ensureLocalNetworkPermission(context, forWebImport: true);
+
 /// 申请本地网络权限并返回是否已授予（Android 17 起才有这项权限）。
 ///
 /// Android 17 起，目标版本 37 的应用没有 `ACCESS_LOCAL_NETWORK` 时，自己的套接字
@@ -28,7 +35,12 @@ LocalNetworkPermissionChecker localNetworkPermissionChecker =
 ///
 /// 返回值是 best-effort，不应当作启动前置条件——调用方照常启动内核，
 /// 被拒时这里只负责用 SnackBar 说明「开着 VPN 时访问不了局域网设备」并引导去设置。
-Future<bool> ensureLocalNetworkPermission(BuildContext context) async {
+/// [forWebImport] 为真时说明换成「手机可能打不开电视上的导入页」：TV Web 导入要让
+/// 同一局域网的手机连进本机起的服务，和开着 VPN 访问局域网设备不是一回事。
+Future<bool> ensureLocalNetworkPermission(
+  BuildContext context, {
+  bool forWebImport = false,
+}) async {
   if (!io.Platform.isAndroid) return true;
   int? sdkInt;
   try {
@@ -47,25 +59,32 @@ Future<bool> ensureLocalNetworkPermission(BuildContext context) async {
     return true;
   }
   if (!context.mounted) return false;
-  return requestLocalNetworkPermission(context);
+  return requestLocalNetworkPermission(context, forWebImport: forWebImport);
 }
 
 /// 申请本地网络权限（不含平台与系统版本判定），被拒时给出说明。
 @visibleForTesting
-Future<bool> requestLocalNetworkPermission(BuildContext context) async {
+Future<bool> requestLocalNetworkPermission(
+  BuildContext context, {
+  bool forWebImport = false,
+}) async {
   try {
     final status = await Permission.accessLocalNetwork.status;
     if (status.isGranted) return true;
     if (!status.isDenied) {
       // permanentlyDenied / restricted 等：系统不会再弹框，直接引导去设置
       if (!context.mounted) return false;
-      _showSettingsTip(context, permanentlyDenied: true);
+      _showSettingsTip(context, permanentlyDenied: true, forWebImport: forWebImport);
       return false;
     }
     final result = await Permission.accessLocalNetwork.request();
     if (!context.mounted) return false;
     if (result.isGranted) return true;
-    _showSettingsTip(context, permanentlyDenied: result.isPermanentlyDenied);
+    _showSettingsTip(
+      context,
+      permanentlyDenied: result.isPermanentlyDenied,
+      forWebImport: forWebImport,
+    );
     return false;
   } catch (e) {
     // 权限申请失败不阻断连接；局域网访问失败时用户可在系统设置里补授权
@@ -87,10 +106,24 @@ bool shouldRequestLocalNetworkPermission({
   return sdkInt != null && sdkInt >= _android17SdkInt;
 }
 
-void _showSettingsTip(BuildContext context, {required bool permanentlyDenied}) {
-  final message = permanentlyDenied
-      ? S.of(context).permanentlyDeniedLocalNetworkPermissionTip
-      : S.of(context).deniedLocalNetworkPermissionTip;
+void _showSettingsTip(
+  BuildContext context, {
+  required bool permanentlyDenied,
+  required bool forWebImport,
+}) {
+  final l10n = S.of(context);
+  // 电视上提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开
+  if (TvDetectService.instance.isTv) {
+    final message = forWebImport ? l10n.tvWebImportLocalNetworkTip : l10n.tvLocalNetworkTip;
+    SnackBarUtil.showPermissionNotice(message, context: context, error: permanentlyDenied);
+    return;
+  }
+  final message = switch ((forWebImport, permanentlyDenied)) {
+    (true, true) => l10n.webImportPermanentlyDeniedLocalNetworkTip,
+    (true, false) => l10n.webImportDeniedLocalNetworkTip,
+    (false, true) => l10n.permanentlyDeniedLocalNetworkPermissionTip,
+    (false, false) => l10n.deniedLocalNetworkPermissionTip,
+  };
   final action = SnackBarAction(
     label: S.of(context).goToSettings,
     onPressed: () {

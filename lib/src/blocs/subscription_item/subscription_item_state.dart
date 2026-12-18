@@ -15,6 +15,15 @@ final class SubscriptionItemEntry extends Equatable {
   /// 进程重启后没有。界面据此在条目里留一行「更新失败：原因」。
   final SyncFailure? failure;
 
+  /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（从插件的报错里取；取不到是空的）。
+  /// 和 [failure] 一起记、一起清。
+  final List<String> failureNodes;
+
+  /// 最近一次导入（添加或更新成功）时跳过的节点：内核用不了，导入时去掉了。下一次更新成功时
+  /// 换成那一次的（没跳过就是空的）；更新失败时留着，因为配置还是上一次的。同样不落库，
+  /// 进程重启后没有。界面据此在条目里留一行「跳过 N 个不能用的节点」。
+  final List<SkippedOutbound> skipped;
+
   const SubscriptionItemEntry({
     this.profile,
     this.singBox,
@@ -22,6 +31,8 @@ final class SubscriptionItemEntry extends Equatable {
     this.error,
     this.isLoading = false,
     this.failure,
+    this.failureNodes = const [],
+    this.skipped = const [],
   });
 
   int? get totalData => profile?.totalBytes;
@@ -43,7 +54,7 @@ final class SubscriptionItemEntry extends Equatable {
   }
 
   @override
-  List<Object?> get props => [profile, singBox, syncStatus, error, isLoading, failure];
+  List<Object?> get props => [profile, singBox, syncStatus, error, isLoading, failure, failureNodes, skipped];
 
   SubscriptionItemEntry copyWith({
     ProfileEntry? profile,
@@ -52,6 +63,8 @@ final class SubscriptionItemEntry extends Equatable {
     String? error,
     bool? isLoading,
     SyncFailure? failure,
+    List<String>? failureNodes,
+    List<SkippedOutbound>? skipped,
   }) {
     return SubscriptionItemEntry(
       profile: profile ?? this.profile,
@@ -60,6 +73,8 @@ final class SubscriptionItemEntry extends Equatable {
       error: error ?? this.error,
       isLoading: isLoading ?? this.isLoading,
       failure: failure ?? this.failure,
+      failureNodes: failureNodes ?? this.failureNodes,
+      skipped: skipped ?? this.skipped,
     );
   }
 }

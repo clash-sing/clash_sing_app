@@ -80,6 +80,7 @@ dependency_overrides:
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，多车道并行构建后统一发布（任一构建 job 失败则整体不发布）：
 
+- **verify-tag**（ubuntu）：前置门禁，校验 tag 指向的提交位于 `main` 分支主线（`--first-parent`）且版本号与 `pubspec.yaml`（去掉 `+N`）一致；非 `main` 主线误推 `v*` tag 时在创建草稿 Release 前直接失败。
 - **prepare-release**（ubuntu）：幂等创建 draft release（已存在则复用）。产物传递**不走 actions/upload-artifact**——仓库的 Actions 存储配额曾被其默认 90 天保留累积耗尽（2.16GB，月度用量判定下删光存量仍被拒上传），release 资产不占该配额，故各车道改名后 `gh release upload --clobber` 直传 draft。注意 prepare-release 与 release 两个 job 无 checkout，gh 命令必须显式 `--repo` 指定仓库（否则 gh 调 git 推断远端失败）。
 - **build-android**（ubuntu，`environment: release`）：build_runner → 按单步 env 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ `if: always()` 清理 keystore → 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
 - **build-android-32**（ubuntu，`environment: release`）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`），同上使用单步 env 注入签名并在构建后立即清理。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
@@ -129,7 +130,7 @@ lib/
 
 **UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
-**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `StableDensity.init()` → `EmojiFontLoader.load()` → `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` → `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
 
 ### Android TV 形态
 
@@ -137,10 +138,10 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 - **形态探测**：`src/tv/tv_detect.dart` 的 `TvDetectService` 启动时经原生 channel（`isTv`）查询一次，结果全程不变；原生侧双重判定 `uiMode == TELEVISION || hasSystemFeature(leanback)`（部分盒子 uiMode 返回 NORMAL，只判一项会漏），非 Android 平台 channel 抛 `MissingPluginException` 兜底 false。Dart 侧消费方直接读取 `TvDetectService.instance.isTv`（启动时一次性探测，无状态）。
 - **形态分发**：`ui/widgets/responsive_layout.dart` 的 `ResponsiveLayout` 接收 `mobileUI` / `desktopUI` / `tvUI` 三份实现，**先判 TV 再判宽度断点**——TV 屏宽必然命中 desktop 断点，顺序反了就永远进不去 TV 分支。未传 `tvUI` 的 feature 自动回退原分支，因此 TV 改造可按 feature 渐进交付（当前已有 `tv/` 实现的 feature：home / log / main / proxies / settings / subs）。
-- **焦点**：`ui/widgets/tv/` 下 `TvCard` / `TvStyle` / `TvFocusScope`（首焦管理 + 焦点意外丢失后按方向键恢复到首个可聚焦项）。TV 无触摸屏，一切交互走 D-pad，改 TV 页面不能只验触控。
-- **Web 导入**：TV 上敲订阅链接不现实，`src/tv/web_import_service.dart` 在导入流程期间起一个局域网 HTTP 服务（随机端口、一次性提交、默认 5 分钟超时自动关停，仅导入期间存活），手机浏览器打开 `http://<TV的IP>:<端口>` 粘贴链接推送给 TV。页面在 `ui/subs/tv/web_import_page_tv.dart`。
+- **焦点**：`ui/widgets/tv/` 下 `TvCard` / `TvStyle` / `TvFocusScope`（首焦管理 + 焦点意外丢失后按方向键恢复到首个可聚焦项）；根部的 `TvRoot` 换 TV 色调、按 960 宽的画布整体放大，并丢掉确认键按住时的连发。TV 无触摸屏，一切交互走 D-pad，改 TV 页面不能只验触控。
+- **Web 导入**（界面上叫「用手机添加订阅」）：TV 上敲订阅链接不现实，`src/tv/web_import_service.dart` 在导入流程期间起一个局域网 HTTP 服务（随机端口、一次性提交、默认 5 分钟超时自动关停，仅导入期间存活），手机浏览器打开 `http://<TV的IP>:<端口>` 粘贴链接推送给 TV。页面在 `ui/subs/tv/web_import_page_tv.dart`。
 - **Android 侧声明**（`android/app/src/main/AndroidManifest.xml`）：activity 同时挂 `LAUNCHER` 与 `LEANBACK_LAUNCHER` category，`android.software.leanback` 与 `android.hardware.touchscreen` 均为 `required="false"`——不强制 leanback 才不影响手机侧载安装，不声明 touchscreen 可选会被部分 TV 环境拒装。
-- **验证与测试**：`docs/superpowers/tv-verify-checklist.md` 是 TV 改动的手动验证清单（模拟器 D-pad 全流程、返回键逐层、盒子真机复验项），改 TV 代码后照它走一遍；测试放 `test/tv/`（探测与服务）与 `test/ui/**/*_tv_test.dart`（各页 TV 形态）。
+- **验证与测试**：`docs/superpowers/tv-verify-checklist.md` 是 TV 改动的手动验证清单（模拟器 D-pad 全流程、返回键逐层、盒子真机复验项），改 TV 代码后照它走一遍；测试放 `test/tv/`（探测与服务）与 `test/ui/**/*_tv*_test.dart`（各页 TV 形态）。
 
 ## Key Patterns
 
@@ -150,7 +151,7 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
 - **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
 - **系统代理端口回退（仅 Windows）**：Windows 端系统代理端口支持自动回退，设置页在首选与实际不同时显示实际端口。
-- **Android 17 适配**：目标版本 37。Android 17 及以上写配置时给 tun 入站加 `stack=gvisor`（`utils/tun_stack.dart`），绕开本地网络保护导致的隧道 TCP 无声超时；连接前申请 `ACCESS_LOCAL_NETWORK`（`utils/local_network_permission.dart`，手机与 TV 两条入口都接），拒绝只影响局域网访问。原生侧直接启动（开机自启 / 系统「始终开启的 VPN」）不经过 Dart 重写配置，升级后首次自启可能仍用旧配置。
+- **Android 17 适配**：目标版本 37。Android 17 及以上写配置时给 tun 入站写 `stack=gvisor`，订阅自带的 `stack` 也换掉（`utils/tun_stack.dart`），绕开本地网络保护导致的隧道 TCP 无声超时；连接前申请 `ACCESS_LOCAL_NETWORK`（`utils/local_network_permission.dart`，手机与 TV 两条入口都接），拒绝只影响局域网访问。原生侧直接启动（开机自启 / 系统「始终开启的 VPN」）不经过 Dart 重写配置，升级后首次自启可能仍用旧配置。
 - **持久化**：结构化数据用 **SQLite（drift）**：`src/storage/db/` 下 `profiles` / `append_rules` / `app_state` 三表，`ProfileRepository` / `AppendRuleRepository` 是唯一读写入口（选中态事务、配置文件原子写）；键值偏好仍用 **MMKV**（`SettingsStorage`），不使用 SharedPreferences；订阅配置文件本体存 `<存储根>/profiles/profile_<id>.json`（存储根与路径契约由插件 `CoreStorage` 持有；merge 末尾写 `using_config` / `selected_profile_name` 交接键供原生侧定位配置）。旧版本的 profile JSON 与附加规则由 `LegacyMigrator` 在启动时一次性迁入（门槛常量 `kV1MigrationBuild`，发布后冻结；迁移失败不写门槛、下次启动重试，本次不阻断启动）。按订阅个性化（UA / 测试 URL / 证书校验）经 `SettingsResolver` 解析：订阅值优先，空值回退全局。
 - **状态管理**：**已统一为 `flutter_bloc` + `get_it`**：状态类放 `lib/src/blocs/<feature>/`（`XxxCubit` + `XxxState`，手写 Equatable/copyWith），依赖经 `sl<T>()` 注入（`src/injection.dart`），根级 `MultiBlocProvider` 在 `main.dart` 挂载；UI 用 `context.watch/select/read` 与 `BlocBuilder` 消费。新增状态先建 Cubit，不要再引入其它状态管理库。迁移设计见 `docs/superpowers/specs/2026-10-25-riverpod-to-bloc-migration-design.md`。
 - **路由**：GoRouter，底部导航使用 `StatefulShellRoute.indexedStack` 保持各 tab 状态。独立页面（subscription 编辑、全局设置等）作为顶层路由。

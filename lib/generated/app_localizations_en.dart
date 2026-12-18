@@ -489,14 +489,7 @@ class SEn extends S {
   String get goToDownload => 'Download';
 
   @override
-  String get webImport => 'Web Import';
-
-  @override
-  String get webImportTip =>
-      'Scan the QR code below with your phone camera, or open the address below in a browser and send the subscription link to the TV';
-
-  @override
-  String get webImportWaiting => 'Waiting for phone…';
+  String get webImport => 'Add from phone';
 
   @override
   String get webImportSuccess => 'Imported';
@@ -508,6 +501,21 @@ class SEn extends S {
   String get webImportTimeout => 'Timed out, please retry';
 
   @override
+  String get webImportImporting => 'Importing subscription…';
+
+  @override
+  String get webImportNoLanAddress =>
+      'Couldn\'t get the TV\'s local network address. Check that the TV is connected to Wi-Fi or Ethernet.';
+
+  @override
+  String get webImportDeniedLocalNetworkTip =>
+      'No local network permission: your phone may not be able to open the TV\'s import page.';
+
+  @override
+  String get webImportPermanentlyDeniedLocalNetworkTip =>
+      'Local network permission is off: your phone may not be able to open the TV\'s import page. Allow it under Permissions > Nearby devices.';
+
+  @override
   String get setAsCurrent => 'Set as current';
 
   @override
@@ -517,7 +525,7 @@ class SEn extends S {
   String get deleteSubscription => 'Delete subscription';
 
   @override
-  String get clashMode => 'Clash Mode';
+  String get clashMode => 'Outbound mode';
 
   @override
   String get port => 'Port';
@@ -720,6 +728,12 @@ class SEn extends S {
   String get latencyTimeout => 'Timeout';
 
   @override
+  String get nodeTimedOutTap => 'Latency test timed out. Tap to switch';
+
+  @override
+  String get nodeTimedOutPickBelow => 'Timed out. Pick another below';
+
+  @override
   String get activeTag => 'Active';
 
   @override
@@ -815,6 +829,52 @@ class SEn extends S {
 
   @override
   String get syncFailureFileUnreadable => 'can\'t read the file';
+
+  @override
+  String get syncFailureNoUsableNodes => 'no usable nodes in the subscription';
+
+  @override
+  String syncFailureNodeRejected(String name) {
+    return 'node $name can\'t be used, and the subscription\'s config depends on it';
+  }
+
+  @override
+  String syncFailureNodesRejected(String names) {
+    return 'nodes $names can\'t be used, and the subscription\'s config depends on some of them';
+  }
+
+  @override
+  String get syncFailureNodesRejectedUnnamed =>
+      'some nodes can\'t be used, and the subscription\'s config depends on them';
+
+  @override
+  String syncFailureNodesRejectedMore(String names, int count) {
+    return 'nodes $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+  }
+
+  @override
+  String get nodeNameSeparator => ', ';
+
+  @override
+  String skippedNodesRow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count unusable nodes',
+      one: 'Skipped 1 unusable node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get skippedNodesView => 'View';
+
+  @override
+  String get skippedNodesTitle => 'Skipped nodes';
+
+  @override
+  String get skippedNodesNote =>
+      'The core can\'t use these nodes, so they were left out on import. The other nodes work as usual. Each reason is the original text from the import check.';
 
   @override
   String get a11ySyncAllDone => 'All subscriptions updated';
@@ -1333,4 +1393,102 @@ class SEn extends S {
 
   @override
   String get dataUsedUp => 'Data used up';
+
+  @override
+  String get tvPressToConnect => 'Press OK to connect';
+
+  @override
+  String get tvPressToDisconnect => 'Press OK to disconnect';
+
+  @override
+  String get tvPressToRetry => 'Press OK to retry';
+
+  @override
+  String get tvPressToRetryAllowVpn =>
+      'Press OK, then choose OK in the system prompt';
+
+  @override
+  String get tvAddByPhone => 'Scan with your phone to add';
+
+  @override
+  String get tvConnectToSwitchNode => 'Connect to switch nodes';
+
+  @override
+  String get tvSubUpdate => 'Update';
+
+  @override
+  String get tvSubUpdating => 'Updating';
+
+  @override
+  String get tvLogFilterNote =>
+      'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
+
+  @override
+  String get tvLogLevel => 'Level';
+
+  @override
+  String get tvImportStep1 =>
+      'Scan the QR code on the right with your phone camera';
+
+  @override
+  String get tvImportStep2 =>
+      'Paste the subscription link on the page that opens, then tap the send button';
+
+  @override
+  String get tvImportStep3 => 'The TV imports it automatically';
+
+  @override
+  String get tvImportManual =>
+      'Can\'t scan? Open this in your phone\'s browser';
+
+  @override
+  String tvImportWaitingFor(String time) {
+    return 'Waiting for phone · expires in $time';
+  }
+
+  @override
+  String get tvImportPreparing => 'Preparing…';
+
+  @override
+  String get tvImportImportingNote =>
+      'Downloading the subscription, usually a few seconds. You can press Back to leave; the import finishes in the background.';
+
+  @override
+  String tvImportAutoBack(int seconds) {
+    return 'Going back automatically in $seconds s';
+  }
+
+  @override
+  String get tvImportDone => 'Done';
+
+  @override
+  String get tvImportImportedToast => 'Subscription imported';
+
+  @override
+  String tvImportFailedBecause(String reason) {
+    return 'Import failed: $reason';
+  }
+
+  @override
+  String get tvNotificationDeniedTip =>
+      'No notification permission: you won\'t see the proxy status notification. You\'ll be asked again next time you connect.';
+
+  @override
+  String get tvNotificationOffTip =>
+      'Notifications are off: in the TV\'s system settings, open Apps, find Clash Sing and turn notifications on.';
+
+  @override
+  String get tvLocalNetworkTip =>
+      'No local network permission: while the VPN is on, routers, NAS and other local devices can\'t be reached. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+
+  @override
+  String get tvWebImportLocalNetworkTip =>
+      'No local network permission: your phone may not be able to open the TV\'s import page. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+
+  @override
+  String get tvUpdateScanTip =>
+      'Scan the QR code on the right with your phone to open the download page';
+
+  @override
+  String get tvUpdateGotIt => 'Got it';
 }

@@ -62,5 +62,8 @@ class SaveResult {
   /// 失败的类别（见 `classifySyncFailure`）。页面按它写中文的原因；[errorMsg] 是给人看的那句话
   /// （下载错误是 `translateSubscriptionError` 翻译过的，别的是异常的文本）。
   final SyncFailure? failure;
-  SaveResult({required this.isSuccess, this.errorMsg, this.failure});
+
+  /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（见 `rejectedNodesOf`）。
+  final List<String> nodes;
+  SaveResult({required this.isSuccess, this.errorMsg, this.failure, this.nodes = const []});
 }

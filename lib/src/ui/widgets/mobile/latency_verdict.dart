@@ -21,8 +21,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// 判断不了的情况：测速命令没有被内核执行（例如正在重载）时，也会在等待之后写「超时」。
 ///
-/// 逐个节点测速（`node_delay_test.dart`）时，内核对每个节点单独回答通不通：测不通的节点
-/// 由 [markNodeFailed] 马上记下，不用等上面的估算时间。
+/// 逐个节点测速（`node_delay_test.dart`）时，每个节点有自己的结论：内核回答不通、或者到点
+/// 没有回答的节点，由 [markNodeFailed] 马上记下，不用等上面的估算时间。
 class LatencyVerdicts {
   LatencyVerdicts({this.settleOrder = const Duration(milliseconds: 1500)});
 
@@ -156,16 +156,20 @@ class LatencyVerdicts {
     tick.value++;
   }
 
+  /// 逐个测速时 [node] 没有测通（内核回答不通，或者到点没有回答），之后也没有测通。
+  /// 不看整组估算：那是按时间推算的，节点可能还在排队，或者没有测到。
+  bool nodeFailed(String node, {required int urlTestTime, DateTime? now}) {
+    final failed = _failedNodes[node];
+    return failed != null &&
+        (urlTestTime == 0 || urlTestTime == failed.recordTime) &&
+        (now ?? DateTime.now()).difference(failed.at) < keep;
+  }
+
   /// [group] 里这个节点是不是「测过但没有结果」。[urlTestTime] 是内核给的测速时间，0 表示没有记录。
   /// [node] 是显示的那个节点：逐个测速时它测不通，马上算超时，记录仍是发起测速时的那一条也算；
   /// 时间不同的记录是之后测通的，不算。整组估算只对没有记录的节点下结论。
   bool timedOut(String group, {required int urlTestTime, String? node, DateTime? now}) {
-    final failed = node == null ? null : _failedNodes[node];
-    if (failed != null &&
-        (urlTestTime == 0 || urlTestTime == failed.recordTime) &&
-        (now ?? DateTime.now()).difference(failed.at) < keep) {
-      return true;
-    }
+    if (node != null && nodeFailed(node, urlTestTime: urlTestTime, now: now)) return true;
     if (urlTestTime != 0) return false;
     final test = _tests[group];
     if (test == null) return false;

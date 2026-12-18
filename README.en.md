@@ -20,8 +20,8 @@ Website: [clashsing.com](https://clashsing.com)
 
 ## What it does
 
-- **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import. A single share link (such as `vless://…`) cannot be imported directly. On Android phones and Windows you can also import a local file (json, yaml, yml, or txt).
-- **One-tap connect**: accept the system permission prompts on first connect; after that, traffic goes through the node or direct, according to the selected mode.
+- **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import; individual nodes that cannot be used are skipped automatically, with the reasons listed on the subscription entry. A single share link (such as `vless://…`) cannot be imported directly. On Android phones, tablets, and Windows you can also import a local file (json, yaml, yml, or txt); on Android TV you can scan a QR code on the "Add from phone" page to send a subscription link from a phone on the same local network.
+- **One-tap connect**: accept the system permission prompts (on first connect on Android, on first launch on Windows); once connected, traffic goes through the node or direct, according to the selected mode.
 - **Switch nodes**: change the node on the home screen; traffic moves to the new node right away.
 - **Disconnect cleanly**: on disconnect the virtual network interface is removed and the phone goes back to a direct connection.
 - **Recovers after network changes**: after switching between Wi-Fi and mobile data, or turning airplane mode on and off, the connection comes back and traffic goes through the node again.
@@ -41,8 +41,9 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 No installers for macOS, Linux, or iOS yet.
 
 - **Requirements**: Android 8.0 or later; Windows 10 or 11 on x64, or Windows 11 on arm64.
-- **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it uses the TV interface automatically.
+- **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it switches automatically to the TV interface built for a remote control.
 - **Windows 11 on arm64**: install the x64 installer; the app runs under x64 emulation.
+- **Windows blocks the download or the installer**: the Windows installer is not code-signed, so Microsoft Defender SmartScreen may stop you twice. If Edge says the file "isn't commonly downloaded", open the **…** menu on that download and choose **Keep**, then click the arrow next to **Delete** and choose **Keep anyway**. Once it is downloaded, check its SHA256 as described in [Verify your download](#verify-your-download). If it matches, run it; when "Windows protected your PC" appears, click **More info**, then **Run anyway**. If it does not match, do not run it; download it again from the Releases page above.
 - **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
 
 ## Verify your download
