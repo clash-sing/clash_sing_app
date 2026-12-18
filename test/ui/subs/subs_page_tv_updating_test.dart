@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,5 +35,10 @@ void main() {
 
     expect(find.byType(SyncNote), findsOneWidget);
     expect(tester.getSize(find.byType(SyncNote)).height, greaterThan(0));
+    // 隔着几米看：字不小于电视上最小的一档，图标比字大一点
+    final text = find.descendant(of: find.byType(SyncNote), matching: find.byType(Text));
+    expect(tester.widget<Text>(text).style!.fontSize, greaterThanOrEqualTo(TvStyle.caption));
+    final icon = find.descendant(of: find.byType(SyncNote), matching: find.byType(Icon));
+    expect(tester.widget<Icon>(icon).size, greaterThan(tester.widget<Text>(text).style!.fontSize!));
   });
 }

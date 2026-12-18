@@ -62,6 +62,7 @@ Future<SubsTvHarness> pumpSubsTv(
   Map<int, String> names = const {},
   double textScale = 1,
   Locale? locale,
+  ThemeData? theme,
 }) async {
   SettingsStorage.mockInit();
   CsSettingsStorage.mockInit();
@@ -141,6 +142,7 @@ Future<SubsTvHarness> pumpSubsTv(
       child: MaterialApp.router(
         routerConfig: router,
         locale: locale,
+        theme: theme,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
       ),

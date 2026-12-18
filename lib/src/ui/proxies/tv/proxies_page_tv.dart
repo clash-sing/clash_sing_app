@@ -120,6 +120,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     if (first || TickerMode.getValuesNotifier(context).value.enabled) return;
     _selectedGroup = null;
     _selectedTag = null;
+    _revealedTag = null;
     _spot = null;
     // 各节点的焦点也换新的：新订阅里同名的节点不是原来那个
     _cardNodesGroup = null;
@@ -267,6 +268,10 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         _focusCard(layout, layout.tags.indexOf(target.node!), holdOnGroup: true);
     }
   }
+
+  /// 左边的列表上一次为哪一组滚过。显示的组换了（第一次打开、跟着正在用的组换）就滚到它，
+  /// 焦点不动；没有换时留在原来滚到的地方
+  String? _revealedTag;
 
   /// 左边组列表的滚动
   final ScrollController _groupScroll = ScrollController();
@@ -502,6 +507,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       _layout = null;
       _groupCount = 0;
       _selectedGroup = null;
+      _revealedTag = null;
       final hasProfile = profileId > 0;
       return Scaffold(
         backgroundColor: const Color(0x00000000),
@@ -527,6 +533,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final groupIndex = _selectedGroup = math.min(_selectedGroup!, state.groups.length - 1);
     final group = state.groups[groupIndex];
     _selectedTag = group.tag;
+    if (_revealedTag != group.tag) {
+      _revealedTag = group.tag;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final shown = _layout?.groupIndex;
+        if (mounted && shown != null) _revealGroup(shown);
+      });
+    }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: l10n.proxyManagement),

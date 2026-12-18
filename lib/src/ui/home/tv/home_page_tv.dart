@@ -409,7 +409,7 @@ class _Entry extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  /// 代替 [title] 的标题（例如节点名要去掉旗）；无障碍读的仍是 [title]
+  /// 代替 [title] 的标题（例如节点名只写前半段）；读屏要读的和画出来的不一样时由它自己写明
   final Widget? titleWidget;
   final Widget? subtitle;
 
@@ -500,7 +500,11 @@ class _NodeEntry extends StatelessWidget {
       radius: radius,
       icon: CsIcons.public,
       title: item.tag,
-      titleWidget: Text(splitNodeName(item.tag).primary),
+      // 画面上只写「|」前面的一段，读屏读完整的名字
+      titleWidget: Text(
+        splitNodeName(item.tag).primary,
+        semanticsLabel: spokenNodeName(item.tag, l10n.a11ySeparator),
+      ),
       subtitle: Text(group.tag),
       // 测不通、结论到期时只重画延迟这一格，主屏不重建
       trailing: ListenableBuilder(

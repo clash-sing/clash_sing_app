@@ -236,7 +236,7 @@ const String kDisplayCjkGlyphs = '长期不限已到今天長';
 /// 给它的宽度放不下整句时（英文、字号调大）只写原因：前面的图标已经表示失败，
 /// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。
 class SyncNote extends StatelessWidget {
-  const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor});
+  const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor, this.fontSize = 11});
 
   final SyncStatus? status;
 
@@ -245,12 +245,16 @@ class SyncNote extends StatelessWidget {
   final Color? color;
   final Color? badColor;
 
+  /// 字号；前面的图标（更新中的圈）比它大 3。电视上隔得远，传电视的字号。
+  final double fontSize;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final iconSize = fontSize + 3;
     return switch (status) {
       SyncStatus.loading => SizedBox.square(
-        dimension: 14,
+        dimension: iconSize,
         child: CircularProgressIndicator(
           strokeWidth: 2,
           color: color ?? tone.mut,
@@ -264,7 +268,7 @@ class SyncNote extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final l10n = S.of(context);
-            final style = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
+            final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
             var text = syncFailedText(l10n, failure);
             final reason = failure;
             if (reason != null && reason != SyncFailure.other && box.hasBoundedWidth) {
@@ -274,14 +278,14 @@ class SyncNote extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(context),
                 maxLines: 1,
               )..layout();
-              // 图标 14 + 缝 3
-              if (painter.width > box.maxWidth - 17) text = syncFailureLabel(l10n, reason);
+              // 减去图标和缝 3
+              if (painter.width > box.maxWidth - iconSize - 3) text = syncFailureLabel(l10n, reason);
               painter.dispose();
             }
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(CsIcons.syncProblem, size: 14, color: badColor ?? tone.bad),
+                Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
                 const SizedBox(width: 3),
                 Flexible(
                   child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),

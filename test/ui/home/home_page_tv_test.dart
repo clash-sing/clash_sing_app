@@ -191,6 +191,32 @@ void main() {
     expect(find.text('--'), findsOneWidget);
   });
 
+  testWidgets('节点名带「|」：画面上只写前半段，读屏读到完整的名字', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStarted(),
+      groups: GroupState(
+        defaultGroup: 'proxy',
+        groups: [
+          ClientGroup(
+            tag: 'proxy',
+            type: 'selector',
+            selectable: true,
+            selected: 'node-a | 0.5x',
+            isExpand: true,
+            items: [ClientGroupItem(tag: 'node-a | 0.5x', type: 'vmess', urlTestTime: 1, urlTestDelay: 88)],
+          ),
+        ],
+      ),
+    );
+
+    final row = find.byKey(const ValueKey('tv-home-node'));
+    expect(find.descendant(of: row, matching: find.text('node-a')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'node-a, 0\.5x')), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('主屏露在外面、有电源键时才算写得出失败原因：换到子页、被顶层页面盖住、没有订阅、主屏拆掉都不算', (tester) async {
     final router = await pumpHome(tester, proxyState: const ProxyStopped());
     expect(tvHomeShowsFailure.value, isTrue);

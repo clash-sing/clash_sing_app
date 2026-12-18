@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'subs_page_tv_harness.dart';
@@ -8,8 +10,16 @@ import 'subs_page_tv_harness.dart';
 /// 删除确认框里的订阅名是外部给的，没有长度限制：很长时截断，两颗按钮始终在屏幕里，
 /// 名字后面的半句话也在。
 void main() {
-  Future<void> openDialog(WidgetTester tester, String name, Locale locale) async {
-    await pumpSubsTv(tester, ids: [1], currentId: 1, names: {1: name}, textScale: 1.3, locale: locale);
+  Future<void> openDialog(WidgetTester tester, String name, Locale locale, {double textScale = 1.3}) async {
+    await pumpSubsTv(
+      tester,
+      ids: [1],
+      currentId: 1,
+      names: {1: name},
+      textScale: textScale,
+      locale: locale,
+      theme: tvLightTheme,
+    );
     await press(tester, LogicalKeyboardKey.arrowRight);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
@@ -31,10 +41,13 @@ void main() {
     '很多国旗': 'a${'🇯🇵' * 1000}',
   };
 
-  for (final MapEntry(key: locale, value: text) in locales.entries) {
+  for (final (textScale, MapEntry(key: locale, value: text)) in [
+    for (final scale in [1.3, 2.0])
+      for (final entry in locales.entries) (scale, entry),
+  ]) {
     for (final MapEntry(key: what, value: name) in longNames.entries) {
-      testWidgets('${locale.languageCode}，1.3 倍字号，订阅名是$what：「取消」「删除」都在屏幕里，后半句还在', (tester) async {
-        await openDialog(tester, name, locale);
+      testWidgets('${locale.languageCode}，$textScale 倍字号，订阅名是$what：「取消」「删除」都在屏幕里，后半句还在', (tester) async {
+        await openDialog(tester, name, locale, textScale: textScale);
 
         expect(tester.takeException(), isNull);
         const screen = Rect.fromLTWH(0, 0, 960, 540);
@@ -47,6 +60,32 @@ void main() {
       });
     }
   }
+
+  testWidgets('2 倍字号、订阅名很长：打开时焦点在「取消」上，↓ 一次到「删除」；↑ 到文字上，按 ↓ 滚到末尾再回到「取消」', (tester) async {
+    await openDialog(tester, '订' * 2000, const Locale('zh'), textScale: 2);
+    bool focused(String label) => Focus.of(
+      tester.element(
+        find.descendant(of: find.widgetWithText(TvListItem, label), matching: find.byType(TvSurface)).first,
+      ),
+    ).hasPrimaryFocus;
+
+    expect(focused('取消'), isTrue);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    final delete = find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(TvListItem, '删除'));
+    expect(
+      Focus.of(tester.element(find.descendant(of: delete, matching: find.byType(TvSurface)))).hasPrimaryFocus,
+      isTrue,
+    );
+    await press(tester, LogicalKeyboardKey.arrowUp, 2);
+    expect(focused('取消'), isFalse);
+    for (var i = 0; i < 10 && !focused('取消'); i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focused('取消'), isTrue);
+    final line = find.textContaining('此操作不可撤销');
+    final viewport = tester.getRect(find.ancestor(of: line, matching: find.byType(Scrollable)).first);
+    expect(tester.getRect(line).bottom, lessThanOrEqualTo(viewport.bottom + 0.01));
+  });
 
   testWidgets('正常长度的订阅名一字不变', (tester) async {
     const name = '示例订阅 🇯🇵  node-a（每月 500 GB，2 台设备）- example.com';

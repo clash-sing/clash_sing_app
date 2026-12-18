@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -89,23 +90,30 @@ class _TvUpdateDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(message, style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink)),
-                      const SizedBox(height: 12),
-                      Text(l10n.tvUpdateScanTip, style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink)),
-                    ],
+            Flexible(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TvScrollText(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(message, style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink)),
+                          const SizedBox(height: 12),
+                          Text(
+                            l10n.tvUpdateScanTip,
+                            style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 20),
-                // 纯白底黑模块：跟随主题配色会扫不出（见 QrCodeView 的说明）
-                QrCodeView(data: releasesPageUrl, size: 160),
-              ],
+                  const SizedBox(width: 20),
+                  // 纯白底黑模块：跟随主题配色会扫不出（见 QrCodeView 的说明）
+                  QrCodeView(data: releasesPageUrl, size: 160),
+                ],
+              ),
             ),
             const SizedBox(height: TvStyle.gap),
             TvTileColumn(

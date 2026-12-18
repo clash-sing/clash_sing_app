@@ -88,4 +88,46 @@ void main() {
       rig.expectFocused('tv-group-item-$i');
     }
   });
+
+  testWidgets('打开时焦点在节点上、正在显示的组在左列首屏以外：左列滚到它，焦点不动', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-27');
+    rig.expectFocused('tv-proxy-card-n27-0');
+    rig.expectInView('tv-group-item-27');
+  });
+
+  testWidgets('在主屏时正在用的组变了、新的组在左列首屏以外：回来时左列滚到它，焦点在节点上', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-0');
+    await rig.go('/');
+    rig.group.push(chainOf(groups(), 'group-25'));
+    await rig.settle();
+    await rig.go('/proxies');
+    expect(rig.shownGroup, 'group-25');
+    rig.expectFocused('tv-proxy-card-n25-0');
+    rig.expectInView('tv-group-item-25');
+
+    // 往回换到上面的组也一样
+    await rig.go('/');
+    rig.group.push(chainOf(groups(), 'group-1'));
+    await rig.settle();
+    await rig.go('/proxies');
+    rig.expectFocused('tv-proxy-card-n1-0');
+    rig.expectInView('tv-group-item-1');
+  });
+
+  testWidgets('打开时分组还没到、之后才到：左列也滚到正在显示的组', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: const []);
+    rig.group.push(chainOf(groups(), 'group-27'));
+    await rig.pushGroups(groups());
+    rig.expectFocused('tv-proxy-card-n27-0');
+    rig.expectInView('tv-group-item-27');
+  });
+
+  testWidgets('显示的组没有换：重建时左列留在原来滚到的地方', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-27');
+    final position = Scrollable.of(rig.nodeOf('tv-group-item-27').context!).position;
+    position.jumpTo(0);
+    await rig.settle();
+    await rig.pushGroups(groups());
+    expect(position.pixels, 0);
+  });
 }

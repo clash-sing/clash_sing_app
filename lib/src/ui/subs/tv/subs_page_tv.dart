@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
@@ -539,6 +540,7 @@ class _SubCard extends StatelessWidget {
                   failure: data.failure,
                   color: mut,
                   badColor: isCurrent ? tone.slowOnSel : tone.bad,
+                  fontSize: TvStyle.caption,
                 ),
               ],
             ],
@@ -589,9 +591,13 @@ class _SubCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  l10n.confirmDeleteMsg(name == null ? '--' : _shortName(name)),
-                  style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
+                Flexible(
+                  child: TvScrollText(
+                    child: Text(
+                      l10n.confirmDeleteMsg(name == null ? '--' : _shortName(name)),
+                      style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: TvStyle.gap),
                 TvTileColumn(tiles: [
