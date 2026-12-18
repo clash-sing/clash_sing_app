@@ -40,7 +40,7 @@ class _TvScrollTextState extends State<TvScrollText> {
     return false;
   }
 
-  /// ↑↓ 一次滚三行；到头了交给方向遍历（回到按钮）
+  /// ↑↓ 一次滚三行，看得见的高度放不下三行时少滚几行（至少一行）；到头了交给方向遍历（回到按钮）
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     final delta = switch (event.logicalKey) {
@@ -50,7 +50,9 @@ class _TvScrollTextState extends State<TvScrollText> {
     };
     if (delta == 0 || !_controller.hasClients) return KeyEventResult.ignored;
     final position = _controller.position;
-    final step = TvStyle.body * 1.5 * 3 * MediaQuery.textScalerOf(context).scale(1);
+    final line = MediaQuery.textScalerOf(context).scale(TvStyle.body) * 1.5;
+    // 滚的行数不超过整行露得出来的行数，不然中间有的行一次都露不全；上边的内边距 8 占掉一点高度
+    final step = line * ((position.viewportDimension - 8) / line).floor().clamp(1, 3);
     final target = math.min(math.max(position.pixels + delta * step, position.minScrollExtent), position.maxScrollExtent);
     if (target == position.pixels) return KeyEventResult.ignored;
     _controller.jumpTo(target);

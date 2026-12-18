@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
@@ -205,38 +206,43 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
         : const _Empty();
     // 右边两组拼块，和手机主页一样：订阅和节点拼成一组（都是「现在走的是哪条线路」），
     // 设置另成一组。没有订阅时第一组只有「添加订阅」一块。
+    // 字号放大、一列放不下时：走到第一行滚到顶，走到最后一行滚到底，整行连同放大的那一点都露出来。
     final entries = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hasProfile)
           TvTileColumn(tiles: [
-            (r) => _NodeEntry(focusNode: _firstEntry, radius: r),
+            (r) => TvListEnd.top(child: _NodeEntry(focusNode: _firstEntry, radius: r)),
             (r) => _SubEntry(profileId: profileId, radius: r),
           ])
         else
           TvDefaultFocus(
             child: TvTileColumn(tiles: [
-              (r) => _Entry(
-                    key: const ValueKey('tv-home-add-sub'),
-                    focusNode: _firstEntry,
-                    radius: r,
-                    icon: CsIcons.add,
-                    primary: true,
-                    title: l10n.addSubscription,
-                    subtitle: Text(l10n.tvAddByPhone),
-                    onActivate: () => context.push(AppRouter.tvWebImport),
+              (r) => TvListEnd.top(
+                    child: _Entry(
+                      key: const ValueKey('tv-home-add-sub'),
+                      focusNode: _firstEntry,
+                      radius: r,
+                      icon: CsIcons.add,
+                      primary: true,
+                      title: l10n.addSubscription,
+                      subtitle: Text(l10n.tvAddByPhone),
+                      onActivate: () => context.push(AppRouter.tvWebImport),
+                    ),
                   ),
             ]),
           ),
         const SizedBox(height: TvStyle.gap),
         TvTileColumn(tiles: [
-          (r) => _Entry(
-                key: const ValueKey('tv-home-settings'),
-                radius: r,
-                icon: CsIcons.settings,
-                title: l10n.settings,
-                onActivate: () => context.go(AppRouter.settings),
+          (r) => TvListEnd(
+                child: _Entry(
+                  key: const ValueKey('tv-home-settings'),
+                  radius: r,
+                  icon: CsIcons.settings,
+                  title: l10n.settings,
+                  onActivate: () => context.go(AppRouter.settings),
+                ),
               ),
         ]),
       ],
