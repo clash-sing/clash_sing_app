@@ -300,6 +300,13 @@ void main() {
     final last = find.descendant(of: find.widgetWithText(TvListItem, LogLevel.panic.name), matching: find.byType(TvSurface));
     expect(Focus.of(tester.element(last)).hasPrimaryFocus, isTrue);
     expectNotClipped(tester, last);
+
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+    }
+    expect(Focus.of(tester.element(first)).hasPrimaryFocus, isTrue);
+    expectNotClipped(tester, first);
   });
 
 }

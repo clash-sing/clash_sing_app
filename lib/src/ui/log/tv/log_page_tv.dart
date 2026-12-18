@@ -9,7 +9,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
@@ -286,8 +286,9 @@ class _LogPageTvState extends State<LogPageTv> {
                   // 对话框位于 overlay 路由中，不随页面重建；
                   // 须自订阅 provider 才能在勾选后即时刷新右边的 ✓
                   // （照抄 mobile 版菜单项的 Consumer 模式）
-                  (r) => TvListEnd(
-                    enabled: level == LogLevel.values.last,
+                  (r) => TvListEdge(
+                    first: level == LogLevel.trace,
+                    last: level == LogLevel.values.last,
                     child: BlocBuilder<LogCubit, LogState>(
                       // 对话框位于 overlay 路由中，不随页面重建；
                       // 直接用页面级 Cubit 实例订阅，不依赖 overlay 祖先 BlocProvider

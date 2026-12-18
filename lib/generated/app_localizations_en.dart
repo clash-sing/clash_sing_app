@@ -1465,6 +1465,11 @@ class SEn extends S {
   String get tvImportImportedToast => 'Subscription imported';
 
   @override
+  String tvImportFailedBecause(String reason) {
+    return 'Import failed: $reason';
+  }
+
+  @override
   String get tvNotificationDeniedTip =>
       'No notification permission: you won\'t see the proxy status notification. You\'ll be asked again next time you connect.';
 

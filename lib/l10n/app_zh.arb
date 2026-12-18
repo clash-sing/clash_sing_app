@@ -676,6 +676,8 @@
   "@tvImportDone": {"description": "电视「用手机添加订阅」页：成功页上的按钮，按了马上回去"},
   "tvImportImportedToast": "订阅已导入",
   "@tvImportImportedToast": {"description": "电视：导入中离开了「用手机添加订阅」页、后来导入成功时的提示条"},
+  "tvImportFailedBecause": "导入失败：{reason}",
+  "@tvImportFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
   "tvNotificationDeniedTip": "没有通知权限：看不到代理的状态通知。下次连接时会再问一次。",
   "@tvNotificationDeniedTip": {"description": "电视：通知权限被拒时的提示条（电视上的提示条不带按钮）"},
   "tvNotificationOffTip": "通知权限已关闭：在电视的系统设置 >「应用」里找到 Clash Sing，打开通知。",

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -9,7 +11,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -165,6 +167,18 @@ class _SubsPageTvState extends State<SubsPageTv> {
     return card;
   }
 
+  /// [item] 的上边贴着列表上边、下边贴着列表下边时，列表各滚到哪里；上下各算上拿到焦点放大的那一点
+  ({double top, double bottom})? _revealRange(BuildContext item) {
+    final box = item.findRenderObject();
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (box is! RenderBox || viewport == null) return null;
+    final rect = (Offset.zero & box.size).inflate(TvStyle.focusGrowRoomY);
+    return (
+      top: viewport.getOffsetToReveal(box, 0, rect: rect).offset,
+      bottom: viewport.getOffsetToReveal(box, 1, rect: rect).offset,
+    );
+  }
+
   /// 拿着焦点的那一项没有整块露出来时，滚到它
   void _revealFocus() {
     final item = _focusedItem;
@@ -173,13 +187,12 @@ class _SubsPageTvState extends State<SubsPageTv> {
     final card = _cardOf(item);
     // 焦点在胶囊上时，胶囊整颗看得见就不用滚；焦点在卡片上时看整张卡片
     final onChip = item.findAncestorWidgetOfExactType<_ActionChip>() != null;
-    final box = (onChip ? item : card).findRenderObject();
     final position = Scrollable.maybeOf(card)?.position;
-    if (box == null || position == null) return;
+    final range = _revealRange(onChip ? item : card);
+    if (position == null || range == null) return;
     // 本来就整块看得见时不滚；要滚就滚到中间，上下都露出相邻的卡片，不贴着屏幕的边
-    final viewport = RenderAbstractViewport.of(box);
-    final belowTop = viewport.getOffsetToReveal(box, 0).offset >= position.pixels - precisionErrorTolerance;
-    final aboveBottom = viewport.getOffsetToReveal(box, 1).offset <= position.pixels + precisionErrorTolerance;
+    final belowTop = range.top >= position.pixels - precisionErrorTolerance;
+    final aboveBottom = range.bottom <= position.pixels + precisionErrorTolerance;
     if (belowTop && aboveBottom) return;
     Scrollable.ensureVisible(card, alignment: 0.5);
   }
@@ -227,25 +240,21 @@ class _SubsPageTvState extends State<SubsPageTv> {
   }
 
   /// 交出焦点并把它滚进屏幕（和框架的方向遍历一样：往上走时露出上沿，往下走时露出下沿）。
-  /// 走到卡片上时露出整张卡片，连同放大多出来的一点：焦点只在卡片左边的正文上，
-  /// 只露出正文的话，卡片的下边和描边还在屏幕外面。
+  /// 放大多出来的一点也要露出来，否则描边会被切掉；走到卡片上时露出整张卡片：
+  /// 焦点只在卡片左边的正文上，只露出正文的话，卡片的下边还在屏幕外面。
   void _moveTo(FocusNode node, {required bool up}) {
     FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
       node,
       alignmentPolicy: up ? ScrollPositionAlignmentPolicy.keepVisibleAtStart : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
     final item = node.context;
-    if (item == null || !_cards.containsValue(node)) return;
-    final card = _cardOf(item);
-    final box = card.findRenderObject();
-    final position = Scrollable.maybeOf(card)?.position;
-    if (box is! RenderBox || position == null) return;
-    final viewport = RenderAbstractViewport.of(box);
-    final rect = (Offset.zero & box.size).inflate(TvStyle.focusGrowRoomY);
-    final top = viewport.getOffsetToReveal(box, 0, rect: rect).offset;
-    final bottom = viewport.getOffsetToReveal(box, 1, rect: rect).offset;
+    // 「添加订阅」是最后一项，由 [TvListEdge] 滚到底
+    if (item == null || node == _add) return;
+    final position = Scrollable.maybeOf(item)?.position;
+    final range = _revealRange(_cards.containsValue(node) ? _cardOf(item) : item);
+    if (position == null || range == null) return;
     // 卡片比一屏还高时（字号很大）露出的是上沿
-    final offset = position.pixels.clamp(bottom < top ? bottom : top, top);
+    final double offset = math.min(math.max(position.pixels, range.bottom), range.top);
     if (offset != position.pixels) {
       position.jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
     }
@@ -323,7 +332,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
                       ),
               ]),
             ),
-          TvTileColumn(tiles: [(r) => TvListEnd(child: _WebImportEntry(radius: r, focusNode: _add))]),
+          TvTileColumn(tiles: [(r) => TvListEdge(last: true, child: _WebImportEntry(radius: r, focusNode: _add))]),
         ],
       ),
     );

@@ -571,6 +571,8 @@
   "tvImportAutoBack": "Going back automatically in {seconds} s",
   "tvImportDone": "Done",
   "tvImportImportedToast": "Subscription imported",
+  "tvImportFailedBecause": "Import failed: {reason}",
+  "@tvImportFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
   "tvNotificationDeniedTip": "No notification permission: you won't see the proxy status notification. You'll be asked again next time you connect.",
   "tvNotificationOffTip": "Notifications are off: in the TV's system settings, open Apps, find Clash Sing and turn notifications on.",
   "tvLocalNetworkTip": "No local network permission: while the VPN is on, routers, NAS and other local devices can't be reached. In the TV's system settings, open Apps, find Clash Sing and allow \"Nearby devices\".",

@@ -823,6 +823,7 @@ void main() {
 
     testWidgets('退出动画还没结束时导入失败：弹出提示条写明原因，页面随后离开', (tester) async {
       final gate = await openSubmitAndPop(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       // 退出动画进行中：导入页还在树里
       expect(find.byType(WebImportPageTv), findsOneWidget);
 
@@ -831,7 +832,7 @@ void main() {
       await settle(tester, rounds: 10);
       expect(find.byType(WebImportPageTv), findsOneWidget, reason: '退出动画应当还没结束');
       // 原因写在正在退出的页面上，会随页面消失；必须用提示条
-      expect(snackBarText('Exception: boom'), findsWidgets);
+      expect(snackBarText(l10n.tvImportFailedBecause('Exception: boom')), findsWidgets);
       expect(service.isRunning, isFalse);
 
       await finishExit(tester);
@@ -858,13 +859,24 @@ void main() {
 
     testWidgets('页面已经销毁之后导入失败：弹出提示条写明原因', (tester) async {
       final gate = await openSubmitAndPop(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       await finishExit(tester);
       expect(find.byType(WebImportPageTv), findsNothing);
 
       await tester.runAsync(() async => gate.completeError(Exception('boom')));
       await settle(tester, rounds: 10);
-      expect(snackBarText('Exception: boom'), findsWidgets);
+      expect(snackBarText(l10n.tvImportFailedBecause('Exception: boom')), findsWidgets);
       expect(service.isRunning, isFalse);
+    });
+
+    testWidgets('能归类的失败：提示条写类别，不写异常原文', (tester) async {
+      final gate = await openSubmitAndPop(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await finishExit(tester);
+
+      await tester.runAsync(() async => gate.completeError(Exception('Invalid base64 string')));
+      await settle(tester, rounds: 10);
+      expect(snackBarText(l10n.tvImportFailedBecause(l10n.syncFailureNotSubscription)), findsWidgets);
     });
   });
 

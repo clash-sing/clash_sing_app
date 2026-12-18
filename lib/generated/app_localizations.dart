@@ -2663,6 +2663,12 @@ abstract class S {
   /// **'订阅已导入'**
   String get tvImportImportedToast;
 
+  /// No description provided for @tvImportFailedBecause.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败：{reason}'**
+  String tvImportFailedBecause(String reason);
+
   /// 电视：通知权限被拒时的提示条（电视上的提示条不带按钮）
   ///
   /// In zh, this message translates to:

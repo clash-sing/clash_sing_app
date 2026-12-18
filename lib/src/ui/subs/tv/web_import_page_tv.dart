@@ -315,8 +315,12 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       await _stopOwnService();
       if (_exited) {
         // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
-        // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
-        SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
+        // 写法和页面上的一样
+        final messenger = SnackBarUtil.messengerContext;
+        if (messenger == null || !messenger.mounted) return;
+        final l10n = S.of(messenger);
+        final reason = _failureText(l10n, e);
+        SnackBarUtil.showError(reason == null ? l10n.webImportFailed : l10n.tvImportFailedBecause(reason));
         return;
       }
       // 原因写在页面上：电视上的提示条一闪而过，离得远来不及看

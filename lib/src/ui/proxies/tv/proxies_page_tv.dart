@@ -15,7 +15,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
@@ -585,8 +585,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                       final nodeMarked = connected &&
                           group.selectable &&
                           (group.items?.any((item) => item.tag == group.selected) ?? false);
-                      return TvListEnd(
-                        enabled: index == state.groups.length - 1,
+                      return TvListEdge(
+                        first: index == 0,
+                        last: index == state.groups.length - 1,
                         child: TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry),
                       );
                     },

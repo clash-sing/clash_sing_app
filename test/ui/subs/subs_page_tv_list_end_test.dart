@@ -51,4 +51,29 @@ void main() {
       expectCardShown(id);
     }
   });
+
+  testWidgets('在胶囊这一列里上下走，走到的胶囊连同放大的描边都在屏幕里', (tester) async {
+    const ids = [1, 2, 3, 4, 5, 6];
+    await pumpSubsTv(tester, ids: ids, currentId: 1);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    final chips = [
+      for (final id in ids) ...['tv-sub-update-$id', 'tv-sub-delete-$id'],
+    ];
+
+    void expectChipShown(String key) {
+      final chip = find.byKey(ValueKey(key));
+      final surface = find.descendant(of: chip, matching: find.byType(TvSurface)).first;
+      expect(tester.widget<TvSurface>(surface).focused, isTrue, reason: '焦点应该在 $key 上');
+      expectNotClipped(tester, chip);
+    }
+
+    for (final key in chips.skip(1)) {
+      await press(tester, down);
+      expectChipShown(key);
+    }
+    for (final key in chips.reversed.skip(1)) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expectChipShown(key);
+    }
+  });
 }

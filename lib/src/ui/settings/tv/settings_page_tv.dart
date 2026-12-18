@@ -11,7 +11,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_option_row.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -137,7 +137,8 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
           children: [
             // 和手机设置页一样：主题和语言合成「外观与语言」一组
             _group(context, l10n.appearanceAndLanguage, [
-              (r) => TvListEnd.top(
+              (r) => TvListEdge(
+                    first: true,
                     child: TvOptionRow<ThemeMode>(
                       key: const ValueKey('tv-setting-theme'),
                       radius: r,
@@ -240,7 +241,8 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
             ]),
             // 组名同手机：证书校验失败的提示里写的是「设置 → 进阶配置」
             _group(context, l10n.advancedConfiguration, [
-              (r) => TvListEnd(
+              (r) => TvListEdge(
+                    last: true,
                     child: TvSettingTile(
                       key: const ValueKey('tv-setting-insecure'),
                       radius: r,

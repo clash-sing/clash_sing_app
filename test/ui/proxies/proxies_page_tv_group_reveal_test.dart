@@ -99,6 +99,14 @@ void main() {
     expectListEnd(tester, find.byKey(const ValueKey('tv-group-item-29')));
   });
 
+  testWidgets('从下面的组一路按 ↑ 回到第一组：左列滚到顶，放大的那一点不被切掉', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-12');
+    await rig.press(left);
+    await rig.press(down, 4);
+    await rig.press(up, 16);
+    expectRevealed(tester, rig, 'tv-group-item-0');
+  });
+
   testWidgets('打开时焦点在节点上、正在显示的组在左列首屏以外：左列滚到它，焦点不动', (tester) async {
     final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-27');
     rig.expectFocused('tv-proxy-card-n27-0');

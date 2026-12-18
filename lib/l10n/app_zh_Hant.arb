@@ -571,6 +571,8 @@
   "tvImportAutoBack": "{seconds} 秒後自動回到上一頁",
   "tvImportDone": "完成",
   "tvImportImportedToast": "訂閱已匯入",
+  "tvImportFailedBecause": "匯入失敗：{reason}",
+  "@tvImportFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
   "tvNotificationDeniedTip": "沒有通知權限：看不到代理的狀態通知。下次連線時會再問一次。",
   "tvNotificationOffTip": "通知權限已關閉：在電視的系統設定 >「應用程式」裡找到 Clash Sing，開啟通知。",
   "tvLocalNetworkTip": "沒有本機網路權限：開著 VPN 時，連不上路由器、NAS 等區域網路裝置。在電視的系統設定 >「應用程式」裡找到 Clash Sing，允許「鄰近裝置」。",

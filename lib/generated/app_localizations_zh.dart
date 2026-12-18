@@ -1411,6 +1411,11 @@ class SZh extends S {
   String get tvImportImportedToast => '订阅已导入';
 
   @override
+  String tvImportFailedBecause(String reason) {
+    return '导入失败：$reason';
+  }
+
+  @override
   String get tvNotificationDeniedTip => '没有通知权限：看不到代理的状态通知。下次连接时会再问一次。';
 
   @override
@@ -2836,6 +2841,11 @@ class SZhHant extends SZh {
 
   @override
   String get tvImportImportedToast => '訂閱已匯入';
+
+  @override
+  String tvImportFailedBecause(String reason) {
+    return '匯入失敗：$reason';
+  }
 
   @override
   String get tvNotificationDeniedTip => '沒有通知權限：看不到代理的狀態通知。下次連線時會再問一次。';

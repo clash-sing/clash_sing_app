@@ -20,7 +20,7 @@ import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
@@ -213,13 +213,14 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
       children: [
         if (hasProfile)
           TvTileColumn(tiles: [
-            (r) => TvListEnd.top(child: _NodeEntry(focusNode: _firstEntry, radius: r)),
+            (r) => TvListEdge(first: true, child: _NodeEntry(focusNode: _firstEntry, radius: r)),
             (r) => _SubEntry(profileId: profileId, radius: r),
           ])
         else
           TvDefaultFocus(
             child: TvTileColumn(tiles: [
-              (r) => TvListEnd.top(
+              (r) => TvListEdge(
+                    first: true,
                     child: _Entry(
                       key: const ValueKey('tv-home-add-sub'),
                       focusNode: _firstEntry,
@@ -235,7 +236,8 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
           ),
         const SizedBox(height: TvStyle.gap),
         TvTileColumn(tiles: [
-          (r) => TvListEnd(
+          (r) => TvListEdge(
+                last: true,
                 child: _Entry(
                   key: const ValueKey('tv-home-settings'),
                   radius: r,

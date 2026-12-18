@@ -369,6 +369,28 @@ void main() {
     });
   }
 
+  testWidgets('最后一项拿着焦点时变高（关掉开关，说明从短的换成长的）：列表仍然滚到底', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SettingsStorage().allowInsecureConnections = true;
+    addTearDown(() => SettingsStorage().allowInsecureConnections = false);
+    await pumpSettings(tester, size: const Size(960, 540));
+    final insecure = find.byKey(const ValueKey('tv-setting-insecure'), skipOffstage: false);
+    final surface = find.descendant(of: insecure, matching: find.byType(TvSurface), skipOffstage: false);
+    for (var i = 0; i < 12 && !Focus.of(tester.element(surface)).hasPrimaryFocus; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    expectListEnd(tester, insecure);
+    final before = tester.getSize(surface).height;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(SettingsStorage().allowInsecureConnections, isFalse);
+    expect(tester.getSize(surface).height, greaterThan(before), reason: '这一行没有变高，测不出');
+    expectListEnd(tester, insecure);
+  });
+
   testWidgets('960x540：从最后一项一路按上键回到第一行，组名也露出来', (tester) async {
     await pumpSettings(tester, size: const Size(960, 540));
     final theme = find.byKey(const ValueKey('tv-setting-theme'), skipOffstage: false);
