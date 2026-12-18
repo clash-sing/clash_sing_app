@@ -164,6 +164,8 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
     final profileId = context.select<ProfileCubit, int>(
       (cubit) => cubit.state.profileId,
     );
+    // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清。节点页也这样传，写法要一样
+    latencyVerdicts.useScope((profileId, proxyState is ProxyStarted));
     final hasProfile = profileId > 0;
     _maybeFocusPower(hasProfile);
     // 和 [_maybeFocusPower] 一样看主屏露没露在外面（读这两下，被盖住、重新露出来时会重建）
@@ -480,7 +482,6 @@ class _NodeEntry extends StatelessWidget {
         onActivate: open,
       );
     }
-    final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
     return _Entry(
       key: const ValueKey('tv-home-node'),
       focusNode: focusNode,
@@ -489,14 +490,21 @@ class _NodeEntry extends StatelessWidget {
       title: item.tag,
       titleWidget: Text(splitNodeName(item.tag).primary),
       subtitle: Text(group.tag),
-      trailing: LatencyText(
-        delay: timedOut ? 0 : item.urlTestDelay,
-        tested: timedOut || item.urlTestTime != 0,
-        size: TvStyle.title,
-        unitSize: 12,
-        timeoutSize: TvStyle.label,
-        // 一屏很多个延迟数字：测速时改颜色变淡，不给每个数字套一层透明度
-        dimWithColor: true,
+      // 测不通、结论到期时只重画延迟这一格，主屏不重建
+      trailing: ListenableBuilder(
+        listenable: latencyVerdicts.tick,
+        builder: (context, _) {
+          final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
+          return LatencyText(
+            delay: timedOut ? 0 : item.urlTestDelay,
+            tested: timedOut || item.urlTestTime != 0,
+            size: TvStyle.title,
+            unitSize: 12,
+            timeoutSize: TvStyle.label,
+            // 一屏很多个延迟数字：测速时改颜色变淡，不给每个数字套一层透明度
+            dimWithColor: true,
+          );
+        },
       ),
       onActivate: open,
     );

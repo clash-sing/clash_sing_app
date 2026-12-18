@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -18,6 +19,8 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -40,6 +43,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 没连接时节点和测速都按不了（内核没在跑），不带底色、拿不到焦点，焦点落在左边的组上。
 ///
+/// 页面露在外面时总有一个看得见、按得动的焦点：拿着焦点的项按不了或不在了（断开、节点被删掉……），
+/// 焦点交给正在显示的那一组；被盖住或在后台时不抢焦点，重新露出来时再补（见 [_ProxiesPageTvState._settleFocus]）。
+///
 /// 左边的组和右边的节点各拼成一组拼块（节点按列拼，和手机的节点网格一样）。
 ///
 /// 样子和手机一样：当前组、选中的节点是深蓝底；延迟的数字按快慢上色（和手机同一组分档）。
@@ -58,12 +64,42 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 第一次有分组数据时取正在用的节点所在的组
   int? _selectedGroup;
 
+  /// 当前选中组的名字：前面的组被删掉、位置变了时按它找回来，不换成别的组
+  String? _selectedTag;
+
   final ProxiesOrder _order = ProxiesOrder();
+
+  /// 上一次构建时用的排序方式
+  ProxiesSortMode? _sortMode;
+
+  /// 这一页在不在前台（分支切走、被顶层页面盖住时动画开关是关的）。
+  /// 只听它变、不登记依赖：登记了以后每次进出节点页都要整页重建
+  late ValueListenable<TickerModeData> _front;
 
   @override
   void initState() {
     super.initState();
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
+    FocusManager.instance.addListener(_onFocusMoved);
+    _front = TickerMode.getValuesNotifier(context)..addListener(_onFrontChanged);
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    // 换了位置，上面的动画开关可能换了一个
+    final front = TickerMode.getValuesNotifier(context);
+    if (identical(front, _front)) return;
+    _front.removeListener(_onFrontChanged);
+    _front = front..addListener(_onFrontChanged);
+  }
+
+  /// 回到前台：在设置页换过排序方式就按新的重排（没换时不重建），焦点交给离开前的那一项
+  void _onFrontChanged() {
+    if (!_front.value.enabled) return;
+    if (_sortMode != null && _sortMode != SettingsStorage().proxiesSortMode) setState(() {});
+    _restore = true;
+    _settleAfterFrame();
   }
 
   /// 左边每一组的焦点：从节点网格往左回来时直接交给正在显示的那一组
@@ -83,6 +119,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     // 只读当时的值、不登记依赖：登记了以后每次进出节点页都要整页重建
     if (first || TickerMode.getValuesNotifier(context).value.enabled) return;
     _selectedGroup = null;
+    _selectedTag = null;
+    _spot = null;
     // 各节点的焦点也换新的：新订阅里同名的节点不是原来那个
     _cardNodesGroup = null;
     _cameFrom = null;
@@ -100,6 +138,156 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         controller.dispose();
       }
     });
+  }
+
+  /// 焦点该在哪一项：最近一次拿着焦点的那一项，离开页面、被对话框盖住时留着。
+  /// null 表示没有（第一次打开、忘掉了上次的位置、分组清空过）：按第一次打开的规则落
+  _Spot? _spot;
+
+  /// 焦点要重新交给 [_spot]：焦点不在这一页里，或者 [_spot] 刚换过
+  bool _restore = true;
+
+  /// 等着把焦点交还给记着的那一项。这期间框架可能先把焦点还给以前拿过它的某个组，
+  /// 那一下不切换显示的组
+  bool get _restoring => _restore && _spot != null;
+
+  /// 拿着焦点的节点在网格里换了位置，要滚到它那里
+  bool _spotMoved = false;
+
+  /// 正在等要拿焦点的那一格建出来
+  bool _awaitingCard = false;
+
+  bool _settleScheduled = false;
+
+  _Spot? _spotOf(FocusNode? node) {
+    if (node == null) return null;
+    if (node == _testNode) return _testSpot;
+    if (_groupNodes.containsValue(node)) return _groupSpot;
+    final tag = _cardNodes.entries.firstWhereOrNull((e) => e.value == node)?.key;
+    return tag == null ? null : (kind: _SpotKind.card, group: _cardNodesGroup, node: tag);
+  }
+
+  /// [spot] 现在还在、还按得了
+  bool _alive(_Spot spot, _GridLayout layout) => switch (spot.kind) {
+    _SpotKind.group => true,
+    _SpotKind.test => layout.connected,
+    _SpotKind.card => layout.pickable && spot.group == layout.groupTag && layout.tags.contains(spot.node),
+  };
+
+  /// 第一次打开的规则：焦点落在这一组正在用的节点上；节点按不了时落在组上
+  _Spot _defaultSpot(_GridLayout layout) {
+    final spot = (kind: _SpotKind.card, group: layout.groupTag, node: layout.selected);
+    return _alive(spot, layout) ? spot : _groupSpot;
+  }
+
+  /// 这一页露在外面：在前台，而且没有被对话框或别的页面盖住（每一层导航里都在最上面）
+  bool get _uncovered {
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return false;
+    BuildContext? at = context;
+    while (at != null) {
+      if (!(ModalRoute.isCurrentOf(at) ?? true)) return false;
+      at = at.findAncestorStateOfType<NavigatorState>()?.context;
+    }
+    return true;
+  }
+
+  /// 焦点没有落在哪一项上：没有焦点、停在包着这一页的焦点范围上，或者还留在后台的页面里
+  bool _isLost(FocusNode? primary) {
+    if (primary == null || primary.parent == null) return true;
+    final around = Focus.maybeOf(context, scopeOk: true, createDependency: false);
+    if (around != null && (primary == around || around.ancestors.contains(primary))) return true;
+    final at = primary.context;
+    return at == null || !at.mounted || !TickerMode.getValuesNotifier(at).value.enabled;
+  }
+
+  /// 焦点换了地方：在这一页里就记下是哪一项；不在这一页里，回来时要交还给记着的那一项
+  void _onFocusMoved() {
+    if (!mounted || _awaitingCard) return;
+    final primary = FocusManager.instance.primaryFocus;
+    final spot = _spotOf(primary);
+    if (spot == null) {
+      _restore = true;
+      if (_isLost(primary)) _settleFocus();
+    } else if (_restoring) {
+      _settleFocus();
+    } else {
+      _spot = spot;
+      _restore = false;
+    }
+  }
+
+  /// 等这一帧画完再看焦点。焦点管理（[TvFocusScope]）切换分支时也在这一帧画完时找焦点，
+  /// 它登记得更早，所以以这里的为准
+  void _settleAfterFrame() {
+    if (_settleScheduled) return;
+    _settleScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _settleScheduled = false;
+      _settleFocus();
+    });
+  }
+
+  /// 让焦点落在看得见、按得动的项上。记着的那一项还按得了就是它，没有动过时什么都不做；
+  /// 按不了或不在了，换成正在显示的那一组。页面没露在外面、焦点在对话框之类的地方时不抢，
+  /// 等焦点回到这一页时再交（见 [_onFocusMoved]、[_onFrontChanged]）。
+  void _settleFocus() {
+    if (!mounted) return;
+    final layout = _layout;
+    if (layout == null) {
+      _spot = null;
+      _restore = true;
+      return;
+    }
+    final spot = _spot;
+    final primary = FocusManager.instance.primaryFocus;
+    final at = _spotOf(primary);
+    if (spot != null && !_alive(spot, layout)) {
+      _spot = _groupSpot;
+      _restore = true;
+    } else if (spot?.kind == _SpotKind.card && (_spotMoved || _cardNode(spot!.node!).parent == null)) {
+      _restore = true;
+    } else if (at == _groupSpot && primary != _groupNode(layout.groupIndex)) {
+      // 前面的组删掉了：正在显示的组挪了位置，焦点跟着它
+      _restore = true;
+    }
+    _spotMoved = false;
+    if (!_restore || (at == null && !_isLost(primary)) || !_uncovered) return;
+    // 没有记着哪一项、这一页又没有放在焦点管理下面：和别的页面一样，不自己拿焦点
+    if (_spot == null && context.findAncestorWidgetOfExactType<TvFocusScope>() == null) return;
+    _restore = false;
+    final target = _spot ??= _defaultSpot(layout);
+    switch (target.kind) {
+      case _SpotKind.group:
+        _groupNode(layout.groupIndex).requestFocus();
+      case _SpotKind.test:
+        _testNode.requestFocus();
+      case _SpotKind.card:
+        _focusCard(layout, layout.tags.indexOf(target.node!), holdOnGroup: true);
+    }
+  }
+
+  /// 左边组列表的滚动
+  final ScrollController _groupScroll = ScrollController();
+
+  /// 第 [index] 组没有完整露出来时，滚动左边的列表让它完整露出来，并留出放大的那一点；
+  /// 已经看得见时不滚
+  void _revealGroup(int index) {
+    final object = _groupNode(index).context?.findRenderObject();
+    final viewport = RenderAbstractViewport.maybeOf(object);
+    if (object == null || viewport == null || !_groupScroll.hasClients) return;
+    final position = _groupScroll.position;
+    // 这一组的上边贴着列表上边、下边贴着列表下边时各滚到哪里
+    final top = viewport.getOffsetToReveal(object, 0).offset;
+    final bottom = viewport.getOffsetToReveal(object, 1).offset;
+    final double target;
+    if (position.pixels > top + 0.01) {
+      target = top - TvStyle.focusGrowRoomY;
+    } else if (position.pixels < bottom - 0.01) {
+      target = bottom + TvStyle.focusGrowRoomY;
+    } else {
+      return;
+    }
+    _groupScroll.jumpTo(target.clamp(position.minScrollExtent, position.maxScrollExtent));
   }
 
   FocusNode _groupNode(int index) => _groupNodes.putIfAbsent(
@@ -217,8 +405,9 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   }
 
   /// 把焦点交给第 [index] 格，并滚到它上下各露出半行（第一行、最后一行贴着网格的两头）。
-  /// 网格按需建：那一格还没建出来时先滚过去，等这一帧建好再交焦点
-  void _focusCard(_GridLayout layout, int index) {
+  /// 网格按需建：那一格还没建出来时先滚过去，等这一帧建好再交焦点；[holdOnGroup] 为真时，
+  /// 等的这一帧焦点先放在正在显示的组上，不让框架把它还给别的组
+  void _focusCard(_GridLayout layout, int index, {bool holdOnGroup = false}) {
     final controller = _gridControllers[layout.groupTag];
     if (controller != null && controller.hasClients) {
       final position = controller.position;
@@ -233,13 +422,28 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     }
     // 挂在焦点树上才算建好了（卡片滚出去被拆掉以后，节点的 context 还留着，但已经摘下来了）
     final node = _cardNode(layout.tags[index]);
+    final spot = _spot = (kind: _SpotKind.card, group: layout.groupTag, node: layout.tags[index]);
     if (node.parent != null) {
       node.requestFocus();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && node.parent != null) node.requestFocus();
-      });
+      return;
     }
+    _awaitingCard = true;
+    if (holdOnGroup) _groupNode(layout.groupIndex).requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _awaitingCard = false;
+      if (!mounted) return;
+      final now = _layout;
+      // 等的这一帧里页面可能被盖住、切到后台，这个节点也可能没有了：重新看一遍再交
+      if (node.parent != null && now != null && _alive(spot, now) && _uncovered) {
+        node.requestFocus();
+        return;
+      }
+      // 网格没有变、滚过去了还是没建出来：不再等它
+      if (node.parent == null && identical(now, layout)) _spot = _groupSpot;
+      _restore = true;
+      _settleFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -254,7 +458,10 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       node.dispose();
     }
     _testNode.dispose();
+    _groupScroll.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
+    FocusManager.instance.removeListener(_onFocusMoved);
+    _front.removeListener(_onFrontChanged);
     super.dispose();
   }
 
@@ -275,8 +482,15 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     });
     final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
     final profileId = context.select<ProfileCubit, int>((cubit) => cubit.state.profileId);
+    // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清。主屏和手机也这样传，写法要一样
+    latencyVerdicts.useScope((profileId, connected));
     _forgetSelectionIfChanged(profileId, liveGroup);
+    _settleAfterFrame();
     if (state.groups.isEmpty) {
+      // 分组回来以后：原来看的组还在就仍显示它，不在了按第一次打开时取
+      _layout = null;
+      _groupCount = 0;
+      _selectedGroup = null;
       final hasProfile = profileId > 0;
       return Scaffold(
         backgroundColor: const Color(0x00000000),
@@ -291,13 +505,17 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       );
     }
     _groupCount = state.groups.length;
+    // 正在看的组按名字找：前面的组删掉以后它换了位置，仍显示它
+    final kept = _selectedTag == null ? -1 : state.groups.indexWhere((g) => g.tag == _selectedTag);
+    if (kept >= 0) _selectedGroup = kept;
     _selectedGroup ??= math.max(
       0,
       state.groups.indexWhere((g) => g.tag == (liveGroup ?? state.singBox?.defaultGroup)),
     );
     // 订阅切换等场景下 _selectedGroup 可能越界，钳制到最后一个组
-    final groupIndex = math.min(_selectedGroup!, state.groups.length - 1);
+    final groupIndex = _selectedGroup = math.min(_selectedGroup!, state.groups.length - 1);
     final group = state.groups[groupIndex];
+    _selectedTag = group.tag;
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       appBar: tvAppBar(context, title: l10n.proxyManagement),
@@ -307,6 +525,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           SizedBox(
             width: 248,
             child: ListView(
+              controller: _groupScroll,
               // 左边和页头标题对齐；上面留出拿到焦点放大的那一点，最上面的组不被切掉；
               // 右边少留网格左边多留的那一条缝，两栏之间的距离不变
               padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.gap - Tiles.gap, TvStyle.pageBottom),
@@ -325,7 +544,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
               ],
             ),
           ),
-          Expanded(child: _buildNodeGrid(context, group, groupIndex, connected: connected)),
+          Expanded(child: _buildNodeGrid(context, state, group, groupIndex, connected: connected)),
         ],
       ),
     );
@@ -334,14 +553,21 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 左侧组列表条目：拿到焦点（或按确认、点击）就把右侧网格切到该组，当前组是深蓝底
   Widget _buildGroupEntry(BuildContext context, ProxiesState state, int index, int current, BorderRadius radius) {
     void show() {
-      if (_selectedGroup != index) setState(() => _selectedGroup = index);
+      if (_selectedGroup == index) return;
+      setState(() {
+        _selectedGroup = index;
+        _selectedTag = state.groups[index].tag;
+      });
     }
 
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (focused) {
-        if (focused) show();
+        // 焦点只是路过这一组、马上要交还给记着的那一项时不切换
+        if (!focused || _restoring) return;
+        show();
+        _revealGroup(index);
       },
       child: TvListItem(
         key: ValueKey('tv-group-item-$index'),
@@ -358,7 +584,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 右侧节点网格：按排序设置排列，按列拼成一组拼块；不可选组（如 urltest）的节点、
   /// 没连接时的节点不可聚焦。选中的节点标成默认焦点；它在下面看不见的地方时，
   /// 第一次显示就先滚到它那一行。
-  Widget _buildNodeGrid(BuildContext context, ClientGroup group, int groupIndex, {required bool connected}) {
+  Widget _buildNodeGrid(
+    BuildContext context,
+    ProxiesState state,
+    ClientGroup group,
+    int groupIndex, {
+    required bool connected,
+  }) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     // 换了组：上一组节点的焦点等这一帧把它们的卡片拆掉以后再释放，也忘掉是从哪个节点上去测速的
@@ -378,10 +610,11 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final pickable = connected && group.selectable;
     // 排序副本：不修改 state 原始列表（同手机版）
     // 逐个测速进行中保持原来的顺序
+    final sortMode = _sortMode = SettingsStorage().proxiesSortMode;
     final sortedItems = _order.sort(
       group.tag,
       group.items,
-      SettingsStorage().proxiesSortMode,
+      sortMode,
       hold: latencyVerdicts.testing,
     );
     // 一格的高度跟着系统字号走：节点名两行（主行加副行）放大以后也不被裁掉
@@ -410,15 +643,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           connected: connected,
         );
         // 按延迟排序时测速结果会让节点换位置：拿着焦点的那一格挪到了别处（可能挪到还没建出来的地方，
-        // 那一格被拆掉，焦点就丢了），焦点跟着它过去，并滚到它那里
-        final focused = _cardNodes.entries.firstWhereOrNull((e) => e.value.hasPrimaryFocus)?.key;
-        if (focused != null && previous != null && previous.groupTag == layout.groupTag) {
-          final to = layout.tags.indexOf(focused);
-          if (to >= 0 && to != previous.tags.indexOf(focused)) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && identical(_layout, layout)) _focusCard(layout, to);
-            });
-          }
+        // 那一格被拆掉，焦点就丢了），焦点跟着它过去，并滚到它那里（见 [_settleFocus]）
+        final focused = _spot?.node;
+        if (focused != null &&
+            previous != null &&
+            previous.groupTag == layout.groupTag &&
+            layout.tags.indexOf(focused) != previous.tags.indexOf(focused)) {
+          _spotMoved = true;
         }
         return GridView.builder(
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
@@ -492,7 +723,14 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
             onActivate: !connected
                 ? null
                 : () {
-                    context.read<ProxiesCubit>().testGroup(groupTag: group.tag);
+                    // 节点数取所有分组里不同名字的总数：嵌套分组的成员也会被测到，宁可估多
+                    final nodeCount = {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length;
+                    // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
+                    latencyVerdicts.clearTested(group.tag);
+                    context.read<ProxiesCubit>().testGroup(
+                      groupTag: group.tag,
+                      onFallback: () => latencyVerdicts.markTested(group.tag, nodeCount: nodeCount),
+                    );
                     // 延迟数字先变淡、测速图标摆一下：看得见按下去了
                     markLatencyTesting();
                   },
@@ -589,6 +827,14 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     return TvDefaultFocus(enabled: selected && pickable, child: card);
   }
 }
+
+/// 这一页里能拿焦点的一项：正在显示的组、测速，或者某一组里的某个节点
+typedef _Spot = ({_SpotKind kind, String? group, String? node});
+
+enum _SpotKind { group, test, card }
+
+const _Spot _groupSpot = (kind: _SpotKind.group, group: null, node: null);
+const _Spot _testSpot = (kind: _SpotKind.test, group: null, node: null);
 
 /// 上一次构建时网格的样子：方向键按它找下一格
 class _GridLayout {
