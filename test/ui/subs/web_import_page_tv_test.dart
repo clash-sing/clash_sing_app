@@ -788,11 +788,11 @@ void main() {
     const exitDuration = Duration(seconds: 10);
 
     /// 在订阅列表上打开导入页，等到等待态、提交、导入挂起，然后按返回；返回控制导入结果的 gate。
-    Future<Completer<WebImportResult>> openSubmitAndPop(WidgetTester tester) async {
+    Future<Completer<WebImportResult>> openSubmitAndPop(WidgetTester tester, {int selectFailures = 0}) async {
       await bootstrapDb(tester);
       final gate = Completer<WebImportResult>();
       final navigator = GlobalKey<NavigatorState>();
-      await pumpPage(tester, navigatorKey: navigator);
+      await pumpPage(tester, navigatorKey: navigator, selectFailures: selectFailures);
       unawaited(navigator.currentState!.push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 300),
         reverseTransitionDuration: exitDuration,
@@ -867,6 +867,32 @@ void main() {
       await settle(tester, rounds: 10);
       expect(snackBarText(l10n.tvImportFailedBecause('Exception: boom')), findsWidgets);
       expect(service.isRunning, isFalse);
+    });
+
+    testWidgets('证书校验没过：提示条写出是哪个站点、到哪里可以放行', (tester) async {
+      final gate = await openSubmitAndPop(tester);
+      await finishExit(tester);
+
+      final error = DioException(
+        requestOptions: RequestOptions(path: 'https://example.com/sub'),
+        type: DioExceptionType.badCertificate,
+      );
+      await tester.runAsync(() async => gate.completeError(error));
+      await settle(tester, rounds: 10);
+      expect(translateSubscriptionError(error), contains('example.com'));
+      expect(snackBarText(translateSubscriptionError(error)), findsWidgets);
+    });
+
+    testWidgets('订阅已经加好、设为当前失败：提示条写「订阅已导入」，不写导入失败', (tester) async {
+      final gate = await openSubmitAndPop(tester, selectFailures: 1);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
+      await finishExit(tester);
+
+      const profile = ProfileEntry(id: 1, userOrder: 1, name: '示例订阅', url: 'https://example.com/sub');
+      await tester.runAsync(() async => gate.complete((profile: profile, skipped: 0)));
+      await settle(tester, rounds: 10);
+      expect((sl<ProfileCubit>() as _FlakySelectCubit).calls, 1, reason: '没有走到设为当前');
+      expect(snackBarText(l10n.tvImportImportedToast), findsWidgets);
     });
 
     testWidgets('能归类的失败：提示条写类别，不写异常原文', (tester) async {

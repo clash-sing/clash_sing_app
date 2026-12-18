@@ -167,6 +167,10 @@ class _SubsPageTvState extends State<SubsPageTv> {
     return card;
   }
 
+  /// 拿着焦点的 [item] 要露出哪一块：焦点在胶囊上时是这颗胶囊，在卡片上时是整张卡片
+  BuildContext _targetOf(BuildContext item) =>
+      item.findAncestorWidgetOfExactType<_ActionChip>() != null ? item : _cardOf(item);
+
   /// [item] 的上边贴着列表上边、下边贴着列表下边时，列表各滚到哪里；上下各算上拿到焦点放大的那一点
   ({double top, double bottom})? _revealRange(BuildContext item) {
     final box = item.findRenderObject();
@@ -179,16 +183,33 @@ class _SubsPageTvState extends State<SubsPageTv> {
     );
   }
 
+  /// 订阅的内容变了（更新失败时卡片多出一行），卡片可能变高，把拿着焦点的那一项挤出屏幕：
+  /// 原来整块看得见的，等这一帧排好后滚到仍然整块看得见。原来就不在屏幕里的（列表被滚开了）不动。
+  void _keepFocusShown() {
+    final item = _focusedItem;
+    if (item == null) return;
+    final position = Scrollable.maybeOf(item)?.position;
+    final range = _revealRange(_targetOf(item));
+    if (position == null || range == null) return;
+    final shown = range.top >= position.pixels - precisionErrorTolerance &&
+        range.bottom <= position.pixels + precisionErrorTolerance;
+    if (!shown) return;
+    // 重建这一页：「添加订阅」拿着焦点时由 [TvListEdge] 滚到底
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final item = mounted ? _focusedItem : null;
+      if (item != null && item != _add.context) _scrollIntoView(item);
+    });
+  }
+
   /// 拿着焦点的那一项没有整块露出来时，滚到它
   void _revealFocus() {
     final item = _focusedItem;
     if (item == null) return;
     // 滚到整张卡片：焦点只在卡片左边的正文上，右边那列胶囊可能比正文高
     final card = _cardOf(item);
-    // 焦点在胶囊上时，胶囊整颗看得见就不用滚；焦点在卡片上时看整张卡片
-    final onChip = item.findAncestorWidgetOfExactType<_ActionChip>() != null;
     final position = Scrollable.maybeOf(card)?.position;
-    final range = _revealRange(onChip ? item : card);
+    final range = _revealRange(_targetOf(item));
     if (position == null || range == null) return;
     // 本来就整块看得见时不滚；要滚就滚到中间，上下都露出相邻的卡片，不贴着屏幕的边
     final belowTop = range.top >= position.pixels - precisionErrorTolerance;
@@ -249,9 +270,13 @@ class _SubsPageTvState extends State<SubsPageTv> {
     );
     final item = node.context;
     // 「添加订阅」是最后一项，由 [TvListEdge] 滚到底
-    if (item == null || node == _add) return;
+    if (item != null && node != _add) _scrollIntoView(item);
+  }
+
+  /// [item]（卡片或胶囊）没有整块露出来时，滚到刚好整块露出来
+  void _scrollIntoView(BuildContext item) {
     final position = Scrollable.maybeOf(item)?.position;
-    final range = _revealRange(_cards.containsValue(node) ? _cardOf(item) : item);
+    final range = _revealRange(_targetOf(item));
     if (position == null || range == null) return;
     // 卡片比一屏还高时（字号很大）露出的是上沿
     final double offset = math.min(math.max(position.pixels, range.bottom), range.top);
@@ -311,29 +336,32 @@ class _SubsPageTvState extends State<SubsPageTv> {
       appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
       // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
-      body: ListView(
-        // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边；上面留出拿到焦点放大的那一点，最上面的卡片不被切掉
-        padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.pageX, TvStyle.pageBottom),
-        children: [
-          if (state.profileIds.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: TvStyle.gap),
-              child: TvTileColumn(tiles: [
-                for (final id in state.profileIds)
-                  (r) => _SubCard(
-                        key: ValueKey('tv-sub-card-$id'),
-                        profileId: id,
-                        isCurrent: id == currentId,
-                        radius: r,
-                        focusNode: _node(_Part.card, id),
-                        updateNode: _node(_Part.update, id),
-                        deleteNode: _node(_Part.delete, id),
-                        beforeDelete: () => _focusNeighbourOf(id),
-                      ),
-              ]),
-            ),
-          TvTileColumn(tiles: [(r) => TvListEdge(last: true, child: _WebImportEntry(radius: r, focusNode: _add))]),
-        ],
+      body: BlocListener<SubscriptionItemCubit, SubscriptionItemsState>(
+        listener: (_, _) => _keepFocusShown(),
+        child: ListView(
+          // 底部多留一些，最后一项拿到焦点时不贴着屏幕底边；上面留出拿到焦点放大的那一点，最上面的卡片不被切掉
+          padding: const EdgeInsets.fromLTRB(TvStyle.pageX, TvStyle.focusGrowRoomY, TvStyle.pageX, TvStyle.pageBottom),
+          children: [
+            if (state.profileIds.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: TvStyle.gap),
+                child: TvTileColumn(tiles: [
+                  for (final id in state.profileIds)
+                    (r) => _SubCard(
+                          key: ValueKey('tv-sub-card-$id'),
+                          profileId: id,
+                          isCurrent: id == currentId,
+                          radius: r,
+                          focusNode: _node(_Part.card, id),
+                          updateNode: _node(_Part.update, id),
+                          deleteNode: _node(_Part.delete, id),
+                          beforeDelete: () => _focusNeighbourOf(id),
+                        ),
+                ]),
+              ),
+            TvTileColumn(tiles: [(r) => TvListEdge(last: true, child: _WebImportEntry(radius: r, focusNode: _add))]),
+          ],
+        ),
       ),
     );
   }

@@ -15,7 +15,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
-import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
@@ -283,7 +282,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   final ScrollController _groupScroll = ScrollController();
 
   /// 第 [index] 组没有完整露出来时，滚动左边的列表让它完整露出来，并留出放大的那一点；
-  /// 已经看得见时不滚
+  /// 已经看得见时不滚。第一组和最后一组滚到头：再往外没有别的组了，按方向键滚不出那里的留白
   void _revealGroup(int index) {
     final object = _groupNode(index).context?.findRenderObject();
     final viewport = RenderAbstractViewport.maybeOf(object);
@@ -293,7 +292,11 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final top = viewport.getOffsetToReveal(object, 0).offset;
     final bottom = viewport.getOffsetToReveal(object, 1).offset;
     final double target;
-    if (position.pixels > top + 0.01) {
+    if (index == 0) {
+      target = position.minScrollExtent;
+    } else if (index == _groupCount - 1) {
+      target = position.maxScrollExtent;
+    } else if (position.pixels > top + 0.01) {
       target = top - TvStyle.focusGrowRoomY;
     } else if (position.pixels < bottom - 0.01) {
       target = bottom + TvStyle.focusGrowRoomY;
@@ -585,11 +588,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                       final nodeMarked = connected &&
                           group.selectable &&
                           (group.items?.any((item) => item.tag == group.selected) ?? false);
-                      return TvListEdge(
-                        first: index == 0,
-                        last: index == state.groups.length - 1,
-                        child: TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry),
-                      );
+                      return TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry);
                     },
                 ]),
               ],

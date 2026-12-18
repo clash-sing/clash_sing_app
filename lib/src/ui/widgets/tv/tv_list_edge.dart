@@ -35,10 +35,15 @@ class _TvListEdgeState extends State<TvListEdge> {
     final position = Scrollable.maybeOf(context)?.position;
     if (position == null || !position.hasContentDimensions) return;
     final edge = widget.first ? position.minScrollExtent : position.maxScrollExtent;
-    // 那一头没有挪动就不再滚：重建时留在现在的位置
-    if (edge == _edge) return;
+    if (position.pixels == edge) {
+      // 已经在那一头：内容变矮时列表自己会收到新的底，也走到这里
+      _edge = edge;
+      return;
+    }
+    // 上一次滚到那一头以后列表又被滚开了：重建时留在现在的位置
+    if (_edge != null && position.pixels != _edge) return;
     _edge = edge;
-    if (position.pixels != edge) position.jumpTo(edge);
+    position.jumpTo(edge);
   }
 
   /// 拿着焦点时这一项可能变高（例如说明换成更长的一句），列表的底跟着往下挪：等这一帧排好再补一次

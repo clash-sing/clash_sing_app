@@ -1,4 +1,7 @@
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,5 +78,66 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowUp);
       expectChipShown(key);
     }
+  });
+
+  group('大字号下更新失败，卡片多出一行、变高', () {
+    const ids = [1, 2, 3, 4, 5];
+
+    SubscriptionItemEntry entry(int id, {SyncFailure? failure}) => SubscriptionItemEntry(
+          // 名字折成两行，正文比右边的胶囊高：多出一行时卡片才会变高
+          profile: ProfileEntry(
+            id: id,
+            userOrder: id,
+            name: '示例订阅 $id，名字很长，一行放不下，要折成两行',
+            url: 'https://example.com/sub',
+            totalBytes: 100 << 30,
+            uploadBytes: 0,
+            downloadBytes: 10 << 30,
+          ),
+          syncStatus: failure == null ? SyncStatus.success : SyncStatus.error,
+          failure: failure,
+        );
+
+    Future<SubsTvHarness> pump(WidgetTester tester) async {
+      final page = await pumpSubsTv(tester, ids: ids, currentId: 1, textScale: 2);
+      for (final id in ids) {
+        page.items.put(entry(id));
+      }
+      await settleFrames(tester);
+      return page;
+    }
+
+    testWidgets('焦点在这张卡片上：变高以后仍然整张露出来', (tester) async {
+      final page = await pump(tester);
+      final card = find.byKey(const ValueKey('tv-sub-card-4'));
+      await press(tester, down, 3);
+      expectNotClipped(tester, card);
+      final before = tester.getSize(card).height;
+
+      page.items.put(entry(4, failure: SyncFailure.timeout));
+      await settleFrames(tester);
+      expect(tester.getSize(card).height, greaterThan(before), reason: '卡片没有变高，测不出');
+      expectNotClipped(tester, card);
+    });
+
+    testWidgets('焦点在「添加订阅」上：列表仍然滚到底', (tester) async {
+      final page = await pump(tester);
+      await press(tester, down, 5);
+      expectAddAtEnd(tester);
+
+      page.items.put(entry(5, failure: SyncFailure.timeout));
+      await settleFrames(tester);
+      expectAddAtEnd(tester);
+    });
+
+    testWidgets('列表已经滚开、焦点在屏幕外：别的订阅变了，列表不跳回去', (tester) async {
+      final page = await pump(tester);
+      final position = Scrollable.of(tester.element(find.byKey(const ValueKey('tv-sub-card-5')))).position;
+      position.jumpTo(position.maxScrollExtent);
+      await settleFrames(tester);
+      page.items.put(entry(2, failure: SyncFailure.timeout));
+      await settleFrames(tester);
+      expect(position.pixels, greaterThan(300));
+    });
   });
 }

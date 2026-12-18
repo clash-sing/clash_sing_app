@@ -369,7 +369,7 @@ void main() {
     });
   }
 
-  testWidgets('最后一项拿着焦点时变高（关掉开关，说明从短的换成长的）：列表仍然滚到底', (tester) async {
+  testWidgets('最后一项拿着焦点时变高、变矮（开关的说明长短不同）：列表仍然滚到底', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     SettingsStorage().allowInsecureConnections = true;
@@ -389,6 +389,14 @@ void main() {
     expect(SettingsStorage().allowInsecureConnections, isFalse);
     expect(tester.getSize(surface).height, greaterThan(before), reason: '这一行没有变高，测不出');
     expectListEnd(tester, insecure);
+
+    // 再打开、再关掉：先变矮再变高，也一样
+    for (final on in [true, false]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(SettingsStorage().allowInsecureConnections, on);
+      expectListEnd(tester, insecure);
+    }
   });
 
   testWidgets('960x540：从最后一项一路按上键回到第一行，组名也露出来', (tester) async {

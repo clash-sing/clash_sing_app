@@ -2663,7 +2663,7 @@ abstract class S {
   /// **'订阅已导入'**
   String get tvImportImportedToast;
 
-  /// No description provided for @tvImportFailedBecause.
+  /// 电视：导入中离开了「用手机添加订阅」页、后来导入失败时的提示条；reason 是失败的类别，或者原文的第一行
   ///
   /// In zh, this message translates to:
   /// **'导入失败：{reason}'**

@@ -314,11 +314,21 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       // 只关本页启动的那一次服务：页面已经退出、新打开的导入页重新启动了服务时不动它
       await _stopOwnService();
       if (_exited) {
-        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
-        // 写法和页面上的一样
+        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户
         final messenger = SnackBarUtil.messengerContext;
         if (messenger == null || !messenger.mounted) return;
         final l10n = S.of(messenger);
+        // 订阅已经加好，失败的是后面的步骤（例如设为当前）：写成「导入失败」，人会再导入一遍
+        if (_landed != null) {
+          SnackBarUtil.showSuccess(l10n.tvImportImportedToast);
+          return;
+        }
+        // 下载出错的提示是完整的一句，带着下一步（例如证书没过时是哪个站点、到哪里放行）；
+        // 离开页面以后没有「重试」可按，这一句不能省成类别
+        if (e is DioException) {
+          SnackBarUtil.showError(translateSubscriptionError(e));
+          return;
+        }
         final reason = _failureText(l10n, e);
         SnackBarUtil.showError(reason == null ? l10n.webImportFailed : l10n.tvImportFailedBecause(reason));
         return;
