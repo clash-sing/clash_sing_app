@@ -171,34 +171,62 @@ void main() {
       );
     });
 
-    // 电视上提示条排队显示，带按钮的默认不自己消失：导入页的权限说明一直留着的话，
-    // 离开导入页以后别处的提示条都排在它后面看不到
+    // 导入页的权限说明一直留着的话，离开导入页以后还挡在别的页面上
     for (final (name, status, request) in [
       ('申请后被拒', PermissionStatus.denied, PermissionStatus.denied),
       ('已被永久拒绝', PermissionStatus.permanentlyDenied, null),
     ]) {
-      testWidgets('电视上 Web 导入$name：权限说明到时间自己收起，后面的提示条显示出来', (tester) async {
+      testWidgets('电视上 Web 导入$name：权限说明到时间自己收起；这时来了新的提示条，新的马上显示', (tester) async {
         addTearDown(resetTvMode);
         await setTvMode(true);
         PermissionHandlerPlatform.instance = _FakePermissionHandler(status: status, requestResult: request);
         final context = await pumpContext(tester);
         final l10n = S.of(context);
-        final tip = status.isPermanentlyDenied
-            ? l10n.webImportPermanentlyDeniedLocalNetworkTip
-            : l10n.webImportDeniedLocalNetworkTip;
+        final tip = l10n.tvWebImportLocalNetworkTip;
 
         expect(await requestLocalNetworkPermission(context, forWebImport: true), isFalse);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text(tip), findsOneWidget);
-        SnackBarUtil.show('示例：之后的提示', context: context);
-
-        await tester.pump(const Duration(seconds: 10));
+        expect(find.byType(TextButton), findsNothing);
+        await tester.pump(const Duration(seconds: 13));
         await tester.pumpAndSettle();
         expect(find.text(tip), findsNothing, reason: '电视上的权限说明一直留着');
+
+        await requestLocalNetworkPermission(context, forWebImport: true);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(tip), findsOneWidget);
+        SnackBarUtil.show('示例：之后的提示', context: context);
+        await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('示例：之后的提示'), findsOneWidget);
+        expect(find.text(tip), findsNothing, reason: '新的提示条排在权限说明后面');
+        await tester.pumpAndSettle(const Duration(seconds: 13));
       });
     }
+
+    // 电视上提示条不带按钮（要抢焦点才按得到），只写去哪里打开
+    group('电视上', () {
+      setUp(() => setTvMode(true));
+      tearDown(resetTvMode);
+
+      for (final (status, requestResult) in const [
+        (PermissionStatus.denied, PermissionStatus.denied),
+        (PermissionStatus.permanentlyDenied, null),
+        (PermissionStatus.denied, PermissionStatus.permanentlyDenied),
+      ]) {
+        testWidgets('被拒（$status → ${requestResult ?? '不再申请'}）：写电视上去哪里打开，不带「去设置」按钮', (tester) async {
+          PermissionHandlerPlatform.instance = _FakePermissionHandler(status: status, requestResult: requestResult);
+          final context = await pumpContext(tester);
+
+          expect(await requestLocalNetworkPermission(context), isFalse);
+          await tester.pumpAndSettle();
+          expect(find.text(S.of(context).tvLocalNetworkTip), findsOneWidget);
+          expect(find.text(S.of(context).goToSettings), findsNothing);
+          expect(find.byType(TextButton), findsNothing);
+          await tester.pumpAndSettle(const Duration(seconds: 13));
+        });
+      }
+    });
   });
 }
 

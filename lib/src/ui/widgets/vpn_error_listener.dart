@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
 import 'package:clash_sing_app/src/ui/widgets/responsive_layout.dart';
 import 'package:flutter/semantics.dart';
@@ -13,7 +14,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// 全局内核错误监听：VPN 异常停止或命令失败时弹 SnackBar。
 ///
 /// 例外：手机形态下没有 VPN 权限、并且电源键上方那一行写得出来时不弹，只给读屏播报一次
-/// （见 `powerHintCanShowFailure`）。
+/// （见 `powerHintCanShowFailure`）。电视上连接失败、主屏露在外面、电源键下面写得出原因时
+/// （没给 VPN 权限、规则集下载失败）也不弹，只播报一次（见 `tvHomeShowsFailure`）。
 ///
 /// 根级 BlocListener；独立成 widget 便于测试。
 class VpnErrorListener extends StatelessWidget {
@@ -46,6 +48,24 @@ class VpnErrorListener extends StatelessWidget {
           SemanticsService.sendAnnouncement(
             View.of(localizationsContext),
             l10n.connectFailThen(l10n.connectFailNoPermission, l10n.retryHintAllowVpn),
+            Directionality.of(localizationsContext),
+          );
+          return;
+        }
+        // 电视：连接失败的原因主屏电源键下面已经写了、一直留着，主屏露在外面时右上角再弹一条是
+        // 同一件事说两遍。主屏写不出原因的（别的连接失败只写「连接失败」）、人不在主屏上的（在订阅页、
+        // 设置页换订阅或改设置引起重载失败）和别的命令出错照弹
+        if (TvDetectService.instance.isTv &&
+            tvHomeShowsFailure.value &&
+            state.errorIsFailure &&
+            kind != VpnErrorKind.other &&
+            localizationsContext != null) {
+          final l10n = S.of(localizationsContext);
+          SemanticsService.sendAnnouncement(
+            View.of(localizationsContext),
+            kind == VpnErrorKind.permissionDenied
+                ? l10n.connectFailThen(l10n.connectFailNoPermission, l10n.tvPressToRetryAllowVpn)
+                : l10n.connectFailThen(l10n.connectFailRuleSet, l10n.tvPressToRetry),
             Directionality.of(localizationsContext),
           );
           return;

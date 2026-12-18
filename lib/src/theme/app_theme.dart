@@ -92,7 +92,7 @@ ColorScheme _scheme(Brightness brightness, AppTone t) => ColorScheme(
   brightness: brightness,
   primary: t.sel,
   onPrimary: t.onSel,
-  // 只有 TV 端用它标选中的节点：要和面板底色（card）分得开，上面的字仍是 ink
+  // 界面自己的控件不用它（选中一律是 primary 的深蓝）；留给用到它的 Material 控件：要和面板底色（card）分得开，上面的字仍是 ink
   primaryContainer: t.bar,
   onPrimaryContainer: t.ink,
   secondary: t.sel,
@@ -392,6 +392,6 @@ ThemeData appTheme(Brightness brightness, {required bool connected, bool traditi
 final ThemeData lightTheme = appTheme(Brightness.light, connected: false);
 final ThemeData darkTheme = appTheme(Brightness.dark, connected: false);
 
-/// 这种形态用哪一套主题（浅色、深色）：TV 用原来那一套，其它用新的。
+/// 这种形态用哪一套主题（浅色、深色）：TV 用同一套色调上改了焦点、导航和字号的那一套（见 `tvTheme`），其它用手机这一套。
 (ThemeData, ThemeData) themesFor({required bool isTv}) =>
     isTv ? (tvLightTheme, tvDarkTheme) : (lightTheme, darkTheme);

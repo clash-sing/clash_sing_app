@@ -1,6 +1,12 @@
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +17,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// - 用户触发且已是最新:SnackBar 提示;
 /// - 用户触发且检查失败:SnackBar 错误提示;
 /// - 静默模式(启动自动检查)失败:仅记日志,不打扰用户。
+///
+/// 电视上发现新版本时换成电视的对话框(见 [_TvUpdateDialog]):写版本号、放下载页的二维码,
+/// 只有一颗「知道了」。
 ///
 /// 供设置页「检查更新」与启动时自动检查两个入口共用。
 Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
@@ -30,6 +39,9 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        if (TvDetectService.instance.isTv) {
+          return _TvUpdateDialog(message: l10n.updateAvailableMessage(tag, checker.currentVersion));
+        }
         return AlertDialog(
           title: Text(l10n.updateAvailableTitle),
           content: Text(l10n.updateAvailableMessage(tag, checker.currentVersion)),
@@ -55,5 +67,68 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
     } else {
       AppLogger.w('自动检查更新失败', error: e);
     }
+  }
+}
+
+/// 电视上的「发现新版本」：下载、安装要在手机或电脑上做（很多电视盒子没有浏览器），所以不放
+/// 「前往下载」，放下载页的二维码；下面一行「知道了」，打开时就拿着焦点（遥控器按确认键就关掉）。
+class _TvUpdateDialog extends StatelessWidget {
+  const _TvUpdateDialog({required this.message});
+
+  /// 新旧版本号那句话。
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    return AlertDialog(
+      title: Text(l10n.updateAvailableTitle),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TvScrollText(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(message, style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink)),
+                          const SizedBox(height: 12),
+                          Text(
+                            l10n.tvUpdateScanTip,
+                            style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  // 纯白底黑模块：跟随主题配色会扫不出（见 QrCodeView 的说明）
+                  QrCodeView(data: releasesPageUrl, size: 160),
+                ],
+              ),
+            ),
+            const SizedBox(height: TvStyle.gap),
+            TvTileColumn(
+              tiles: [
+                (r) => TvListItem(
+                  autofocus: true,
+                  radius: r,
+                  title: Text(l10n.tvUpdateGotIt),
+                  onActivate: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

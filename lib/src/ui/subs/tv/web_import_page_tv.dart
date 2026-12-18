@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -16,15 +17,23 @@ import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 一次 Web 导入的结果：落库后的订阅行，和导入时跳过了几个内核用不了的节点。
+/// 用手机添加一次订阅的结果：落库后的订阅行，和导入时跳过了几个内核用不了的节点。
 typedef WebImportResult = ({ProfileEntry? profile, int skipped});
 
-/// TV 全屏订阅 Web 导入页：临时启动局域网 HTTP 服务，展示二维码与地址，
+/// TV 全屏的「用手机添加订阅」页：临时启动局域网 HTTP 服务，展示二维码与地址，
 /// 等待手机扫码打开页面提交订阅链接后导入。
+///
+/// 等待时左边写三步和地址，右边一个大二维码；状态行写还剩多久失效（每秒改一次字）。
+/// 各状态都不转圈：转圈要一直出帧，电视盒子上换成静止的图标和文字。
 ///
 /// 状态机：idle（服务启动中）→ waiting（展示 URL）→ importing（收到提交、下载解析中）
 /// → success / failed；waiting 期间没有提交则转 timeout。failed / timeout 可以重试，
@@ -80,8 +89,15 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 兜底超时计时（service 内部 stop 无回调，页面到点自行转 timeout）
   Timer? _deadline;
 
-  /// 成功态停留计时（4 秒后返回列表页）
+  /// 成功态停留计时（[_successStay] 后返回列表页）
   Timer? _popTimer;
+
+  /// 成功后在这一页停多久
+  static const Duration _successStay = Duration(seconds: 4);
+
+  /// 等待时状态行上的倒计时：只是显示，到点转超时仍由 [_deadline] 决定
+  Timer? _ticker;
+  int _secondsLeft = 0;
 
   /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个不能用的节点」。
   int _skipped = 0;
@@ -101,8 +117,8 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   /// 一行，重新起服务、再导入一遍会留下两条同样的订阅。
   ({WebImportResult result, bool select})? _landed;
 
-  /// 结果态（failed / timeout）里「重试」按钮的焦点。
-  final FocusNode _retryFocus = FocusNode();
+  /// 结果态里那颗按钮（failed / timeout 的「重试」、success 的「完成」）的焦点。
+  final FocusNode _resultFocus = FocusNode();
 
   /// 实际使用的导入服务：测试注入独立实例，生产为全局单例
   WebImportService get _service => widget.service ?? WebImportService.instance;
@@ -155,12 +171,24 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     _landed = null;
     // start() 前先记录兜底计时（与 service 同 5 分钟）
     _deadline?.cancel();
+    _secondsLeft = _timeout.inSeconds;
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || round != _round || _secondsLeft <= 0) {
+        t.cancel();
+        return;
+      }
+      // 按已经过去的时间算，不逐次减：应用被系统冻结一段时间，漏掉的回调不补，
+      // 但漏掉的次数算在 tick 里
+      setState(() => _secondsLeft = math.max(0, _timeout.inSeconds - t.tick));
+    });
     _deadline = Timer(_timeout, () {
       if (!mounted || round != _round) return;
       if (_phase == _ImportPhase.idle || _phase == _ImportPhase.waiting) {
+        _ticker?.cancel();
         _stopOwnService();
         setState(() => _phase = _ImportPhase.timeout);
-        _focusRetryAfterFrame();
+        _focusResultAfterFrame();
       }
     });
     _start(round);
@@ -200,6 +228,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     if (!mounted || round != _round || _phase != _ImportPhase.idle) return;
     if (url == null) {
       _deadline?.cancel();
+      _ticker?.cancel();
       // 只有服务确认取不到局域网地址时才写这句；绑定端口失败等写错原因，
       // 用户会去查电视的网络
       final noLan = _service.noLanAddress;
@@ -207,7 +236,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _phase = _ImportPhase.failed;
         _failureNote = noLan ? S.of(context).webImportNoLanAddress : null;
       });
-      _focusRetryAfterFrame();
+      _focusResultAfterFrame();
       return;
     }
     setState(() {
@@ -221,6 +250,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     if (_submitHandled || round != _round) return;
     _submitHandled = true;
     _deadline?.cancel();
+    _ticker?.cancel();
     // 回调内不可先 stop()——stop 的 close(force:true) 会截断尚未
     // 刷出的 200 成功页（手机端会看到 connection reset）。先离开等待态，
     // 导入的网络请求天然有延迟，导入流程完成后再关停服务。
@@ -256,20 +286,25 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       if (select) {
         await profileCubit.select(result.profile!.id);
       }
-      if (!mounted) return; // 已退出页面：dispose 已 stop 服务，无需后续 UI 流程
+      if (_exited) {
+        // 页面已经退出：服务由 dispose 关停，这里只剩告诉用户结果。导入中离开的人
+        // 看不到成功页，用提示条告诉他（失败时下面同样用提示条）
+        final messenger = SnackBarUtil.messengerContext;
+        if (messenger != null && messenger.mounted) SnackBarUtil.showSuccess(S.of(messenger).tvImportImportedToast);
+        return;
+      }
       setState(() {
         _skipped = result.skipped;
         _phase = _ImportPhase.success;
       });
+      _focusResultAfterFrame();
       // 先等 300ms 再关停服务：关停是强制断开，导入瞬时完成时手机端的 200 结果页
       // 可能还没发完（和失败路径同一顺序）
       await Future<void>.delayed(const Duration(milliseconds: 300));
       await _stopOwnService();
       if (!mounted) return;
-      // 成功态停留 4 秒后返回列表页
-      _popTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) Navigator.of(context).pop();
-      });
+      // 成功态停留一会儿后返回列表页（按「完成」可以马上回去）
+      _leaveAfterStay();
     } catch (e, st) {
       // 页面上只写归类后的原因，原始错误写进日志，排查时看得到
       AppLogger.w('网页导入失败', tag: 'WebImportPageTv', error: e, stackTrace: st);
@@ -278,12 +313,23 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       // 只关本页启动的那一次服务：页面已经退出、新打开的导入页重新启动了服务时不动它
       await _stopOwnService();
-      // 按了返回、路由还在退出动画里时页面仍然 mounted，但路由已经不再活动：
-      // 原因写在页面上会随页面一起消失，也要算作页面已经退出
-      if (!mounted || ModalRoute.of(context)?.isActive == false) {
-        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户。
-        // DioException 统一翻译为用户可读提示（同 subscription_item_vm）
-        SnackBarUtil.showError(e is DioException ? translateSubscriptionError(e) : e.toString());
+      if (_exited) {
+        // 页面已经退出（在等待期间或关服务期间都算）：原因只能用提示条告诉用户
+        final messenger = SnackBarUtil.messengerContext;
+        if (messenger == null || !messenger.mounted) return;
+        final l10n = S.of(messenger);
+        // 订阅已经加好，失败的是后面的步骤（例如设为当前）：写成「导入失败」，人会再导入一遍
+        if (_landed != null) {
+          SnackBarUtil.showSuccess(l10n.tvImportImportedToast);
+          return;
+        }
+        // 证书没过时写完整的一句：是哪个站点、到哪里可以放行
+        if (classifySyncFailure(e) == SyncFailure.certificate) {
+          SnackBarUtil.showError(translateSubscriptionError(e));
+          return;
+        }
+        final reason = _failureText(l10n, e);
+        SnackBarUtil.showError(reason == null ? l10n.webImportFailed : l10n.tvImportFailedBecause(reason));
         return;
       }
       // 原因写在页面上：电视上的提示条一闪而过，离得远来不及看
@@ -291,24 +337,28 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
         _phase = _ImportPhase.failed;
         _failureNote = _failureText(S.of(context), e);
       });
-      _focusRetryAfterFrame();
+      _focusResultAfterFrame();
     }
   }
 
-  /// 进入 failed / timeout 态后，等这一帧画出「重试」按钮，再把焦点交给它。
+  /// 这一页已经退出。按了返回、路由还在退出动画里时页面仍然 mounted，但路由已经不再活动：
+  /// 结果写在页面上会随页面一起消失，也要算作已经退出。
+  bool get _exited => !mounted || ModalRoute.of(context)?.isActive == false;
+
+  /// 进入结果态后，等这一帧画出「重试」或「完成」按钮，再把焦点交给它。
   ///
-  /// autofocus 只在焦点作用域里还没有已聚焦的节点时生效：等待期间用户按方向键
-  /// 把焦点移到了返回键等控件上时，autofocus 不起作用，按确认键会触发返回键、退出导入页。
+  /// autofocus 只在焦点作用域里还没有已聚焦的节点时生效：焦点已经
+  /// 在别的控件上时，autofocus 不起作用，按确认键触发的是那个控件。
   /// 所以这里主动请求焦点。反过来，作用域里没有已聚焦节点时 autofocus 不看路由是不是
   /// 在最上面，导入页上面盖着对话框时会把焦点从对话框抢到下面的按钮上，所以按钮上
   /// 不用 autofocus；这里在导入页不是最上面的路由时不请求焦点。
-  void _focusRetryAfterFrame() {
+  void _focusResultAfterFrame() {
     final round = _round;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || round != _round) return;
-      if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout) return;
+      if (_phase != _ImportPhase.failed && _phase != _ImportPhase.timeout && _phase != _ImportPhase.success) return;
       if (ModalRoute.of(context)?.isCurrent == false) return;
-      _retryFocus.requestFocus();
+      _resultFocus.requestFocus();
     });
   }
 
@@ -328,11 +378,45 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     return line.isEmpty ? null : line;
   }
 
+  /// 上面没有盖着别的路由（例如对话框）。
+  bool _uncovered = true;
+
+  /// 盖在上面的对话框关掉了，导入页又是最上面的路由。盖着的时候不抢焦点、也不自动返回，
+  /// 所以在结果态时这里补上：焦点交给「完成」「重试」，成功态重新停留一会儿再返回。
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final uncovered = ModalRoute.isCurrentOf(context) ?? true;
+    if (uncovered == _uncovered) return;
+    _uncovered = uncovered;
+    if (!uncovered) {
+      _popTimer?.cancel();
+      return;
+    }
+    _focusResultAfterFrame();
+    if (_phase == _ImportPhase.success) _leaveAfterStay();
+  }
+
+  /// 成功态：停留 [_successStay] 后返回，从现在算起。上面盖着对话框时先不计，关掉以后再从头计。
+  void _leaveAfterStay() {
+    _popTimer?.cancel();
+    if (!_uncovered) return;
+    _popTimer = Timer(_successStay, _leave);
+  }
+
+  /// 成功后回到打开这一页的地方（「完成」和到点自动回去共用）。已经在退出了（按了返回键，
+  /// 退出动画还没放完，这一页还挂着）时什么也不做，否则会把下面那一页也退掉。
+  void _leave() {
+    _popTimer?.cancel();
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) Navigator.of(context).pop();
+  }
+
   @override
   void dispose() {
     _deadline?.cancel();
     _popTimer?.cancel();
-    _retryFocus.dispose();
+    _ticker?.cancel();
+    _resultFocus.dispose();
     // 页面退出兜底关停服务（只关本页启动的那一次：新打开的导入页可能已经重新启动了服务）
     _stopOwnService();
     super.dispose();
@@ -341,23 +425,28 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).webImport)),
+      backgroundColor: const Color(0x00000000),
+      appBar: tvAppBar(context, title: S.of(context).webImport),
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.fromLTRB(TvStyle.pageX, 0, TvStyle.pageX, TvStyle.pageBottom),
           child: switch (_phase) {
-            _ImportPhase.idle => const CircularProgressIndicator(),
+            _ImportPhase.idle => Text(
+              S.of(context).tvImportPreparing,
+              style: TextStyle(fontSize: TvStyle.title, color: AppTone.of(context).mut),
+            ),
             _ImportPhase.waiting => _buildWaiting(context),
             _ImportPhase.importing => _buildImporting(context),
             _ImportPhase.success => _buildResult(
               context,
-              Icons.check_circle,
+              CsIcons.check,
               S.of(context).webImportSuccess,
               note: _skipped > 0 ? S.of(context).skippedNodesRow(_skipped) : null,
+              onDone: _leave,
             ),
             _ImportPhase.failed => _buildResult(
               context,
-              Icons.error_outline,
+              CsIcons.syncProblem,
               S.of(context).webImportFailed,
               note: _failureNote,
               onRetry: _retry,
@@ -374,38 +463,107 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     );
   }
 
-  /// 等待态：提示文案 + 二维码 + 大号地址（可选中复制）+ 等待指示
+  /// 等待态：左边三步、地址和状态行，右边大二维码（横屏左右排，二维码按可用高度放大）。
+  /// 地址是普通文字：电视上没有选中、复制，可选中的文字还会拿到看不见的焦点
   Widget _buildWaiting(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final left = '${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}';
+    Widget step(String n, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 序号：选中色的圆里写数字
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: tone.sel, shape: BoxShape.circle),
+            child: Text(
+              n,
+              style: TextStyle(fontSize: TvStyle.body, fontWeight: FontWeight.w800, color: tone.onSel),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                text,
+                style: TextStyle(fontSize: TvStyle.title, fontWeight: FontWeight.w700, height: 1.35, color: tone.ink),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         // 二维码边长按可用高度取比例再夹逼，不能写死：TV 的逻辑分辨率差别很大
-        // （1080p 在 DPR 1.0 下高 1080、DPR 2.0 下只有 540），按比例才能在
-        // 大屏上够大、又不把小屏的 Column 撑到 RenderFlex 溢出
-        final qrSize = (constraints.maxHeight * 0.40).clamp(140.0, 420.0);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+        final qrSize = (constraints.maxHeight * 0.86).clamp(160.0, 360.0);
+        return Row(
           children: [
-            Text(
-              S.of(context).webImportTip,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Expanded(
+              // 字放大、译文较长时左栏可能比可用高度高：整栏按比例缩小，不切掉文字
+              child: LayoutBuilder(
+                builder: (context, column) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: column.maxWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        step('1', l10n.tvImportStep1),
+                        step('2', l10n.tvImportStep2),
+                        step('3', l10n.tvImportStep3),
+                        const SizedBox(height: 10),
+                        Text(
+                          l10n.tvImportManual,
+                          style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
+                        ),
+                        const SizedBox(height: 4),
+                        // 局域网地址（IP:端口）：扫码失败时在手机浏览器里手敲
+                        Text(
+                          _url.toString(),
+                          key: const ValueKey('tv-import-url'),
+                          style: TextStyle(
+                            fontSize: TvStyle.pageTitle,
+                            fontWeight: FontWeight.w700,
+                            color: tone.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        // 状态行：静止的图标，倒计时每秒改一次字（不转圈）
+                        Row(
+                          children: [
+                            Icon(CsIcons.qrCodeScanner, size: 22, color: tone.mut),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                l10n.tvImportWaitingFor(left),
+                                style: TextStyle(
+                                  fontSize: TvStyle.body,
+                                  color: tone.mut,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(width: 40),
             // 纯白方块在深色主题上是刻意的高对比：二维码必须白底黑模块，
             // 跟随主题配色会直接扫不出（详见 QrCodeView 的说明）
             QrCodeView(data: _url.toString(), size: qrSize),
-            const SizedBox(height: 24),
-            // 局域网地址（IP:端口）较短；SelectableText 作为扫码失败时的手动兜底
-            SelectableText(
-              _url.toString(),
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(S.of(context).webImportWaiting, style: Theme.of(context).textTheme.titleMedium),
           ],
         );
       },
@@ -414,53 +572,111 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
 
   /// 导入中：收到手机的提交，订阅还在下载解析
   Widget _buildImporting(BuildContext context) {
+    final tone = AppTone.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CircularProgressIndicator(),
-        const SizedBox(height: 24),
-        Text(S.of(context).webImportImporting, style: Theme.of(context).textTheme.headlineMedium),
+        // 静止的图标，不转圈
+        Icon(CsIcons.download, size: 72, color: tone.sel),
+        const SizedBox(height: 20),
+        Text(
+          S.of(context).webImportImporting,
+          style: TextStyle(fontSize: TvStyle.pageTitle, fontWeight: FontWeight.w700, color: tone.ink),
+        ),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Text(
+            S.of(context).tvImportImportingNote,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+          ),
+        ),
       ],
     );
   }
 
-  /// 结果态：大图标 + 文案（success 绿色，failed/timeout 用主题色）；
-  /// [onRetry] 不为空时下面给一个「重试」按钮，进入结果态时直接拿到遥控器焦点
+  /// 结果态：图标 + 文案。成功用正文色（绿色在这套配色里只表示延迟快），
+  /// 失败用报警红，超时用次要色；[onRetry] 不为空时下面给一个「重试」按钮，
+  /// [onDone] 不为空时（成功）写几秒后自动回去，下面给一个「完成」按钮；
+  /// 按钮在进入结果态时直接拿到遥控器焦点
   Widget _buildResult(
     BuildContext context,
     IconData icon,
     String label, {
     String? note,
     VoidCallback? onRetry,
+    VoidCallback? onDone,
   }) {
-    final color = _phase == _ImportPhase.success
-        ? Colors.green
-        : Theme.of(context).colorScheme.error;
+    final tone = AppTone.of(context);
+    final color = switch (_phase) {
+      _ImportPhase.success => tone.ink,
+      _ImportPhase.failed => tone.bad,
+      _ => tone.mut,
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 96, color: color),
-        const SizedBox(height: 24),
-        Text(label, style: Theme.of(context).textTheme.headlineMedium),
-        // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）；失败页：失败的原因。
-        // 都在下面补一句次要色的小字
-        if (note != null) ...[
+        Icon(icon, size: 72, color: color),
+        const SizedBox(height: 20),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: TvStyle.pageTitle, fontWeight: FontWeight.w700, color: tone.ink),
+        ),
+        // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）、几秒后自动回去；失败页：失败的原因。
+        // 都在下面补一句次要色的小字。字号放得很大、放不下时这一段自己滚动，下面的按钮一直露着
+        if (note != null || onDone != null) ...[
           const SizedBox(height: 12),
-          Text(
-            note,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: TvScrollText(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (note != null)
+                      Text(
+                        note,
+                        // 原因里带着订阅里的节点名，没有长度限制：太长时截断
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+                      ),
+                    if (note != null && onDone != null) const SizedBox(height: 12),
+                    if (onDone != null)
+                      Text(
+                        S.of(context).tvImportAutoBack(_successStay.inSeconds),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (onDone != null) ...[
+          const SizedBox(height: 32),
+          TvChip(
+            // 不用 autofocus，焦点由 _focusResultAfterFrame 请求（原因见那里的注释）
+            focusNode: _resultFocus,
+            primary: true,
+            onActivate: onDone,
+            icon: const Icon(CsIcons.check),
+            label: S.of(context).tvImportDone,
           ),
         ],
         if (onRetry != null) ...[
           const SizedBox(height: 32),
-          FilledButton.icon(
-            // 不用 autofocus，焦点由 _focusRetryAfterFrame 请求（原因见那里的注释）
-            focusNode: _retryFocus,
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: Text(S.of(context).retry),
+          TvChip(
+            // 不用 autofocus，焦点由 _focusResultAfterFrame 请求（原因见那里的注释）
+            focusNode: _resultFocus,
+            primary: true,
+            onActivate: onRetry,
+            icon: const Icon(CsIcons.refresh),
+            label: S.of(context).retry,
           ),
         ],
       ],

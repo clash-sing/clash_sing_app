@@ -479,13 +479,7 @@ class SZh extends S {
   String get goToDownload => '前往下载';
 
   @override
-  String get webImport => 'Web 导入';
-
-  @override
-  String get webImportTip => '用手机相机扫描下方二维码，或在浏览器打开以下地址，粘贴订阅链接发送到 TV';
-
-  @override
-  String get webImportWaiting => '等待手机提交…';
+  String get webImport => '用手机添加订阅';
 
   @override
   String get webImportSuccess => '导入成功';
@@ -519,7 +513,7 @@ class SZh extends S {
   String get deleteSubscription => '删除订阅';
 
   @override
-  String get clashMode => 'Clash 模式';
+  String get clashMode => '出站模式';
 
   @override
   String get port => '端口';
@@ -1351,6 +1345,96 @@ class SZh extends S {
 
   @override
   String get dataUsedUp => '流量已用完';
+
+  @override
+  String get tvPressToConnect => '按确认键连接';
+
+  @override
+  String get tvPressToDisconnect => '按确认键断开';
+
+  @override
+  String get tvPressToRetry => '按确认键重试';
+
+  @override
+  String get tvPressToRetryAllowVpn => '按确认键，在系统提示里选「确定」';
+
+  @override
+  String get tvAddByPhone => '用手机扫码添加';
+
+  @override
+  String get tvConnectToSwitchNode => '连接后才能换节点';
+
+  @override
+  String get tvSubUpdate => '更新';
+
+  @override
+  String get tvSubUpdating => '更新中';
+
+  @override
+  String get tvLogFilterNote => '勾上的等级以后才收进来，已经显示的不变；按返回键关闭';
+
+  @override
+  String get tvLogLevel => '日志等级';
+
+  @override
+  String get tvImportStep1 => '用手机相机扫右边的二维码';
+
+  @override
+  String get tvImportStep2 => '在手机打开的页面里粘贴订阅链接，点「发送到 TV」';
+
+  @override
+  String get tvImportStep3 => '电视收到后自动导入';
+
+  @override
+  String get tvImportManual => '扫不了码时，在手机浏览器里打开';
+
+  @override
+  String tvImportWaitingFor(String time) {
+    return '等待手机提交 · $time 后失效';
+  }
+
+  @override
+  String get tvImportPreparing => '正在准备…';
+
+  @override
+  String get tvImportImportingNote => '正在下载订阅，一般几秒钟。可以按返回键离开，导入会在后台做完。';
+
+  @override
+  String tvImportAutoBack(int seconds) {
+    return '$seconds 秒后自动回到上一页';
+  }
+
+  @override
+  String get tvImportDone => '完成';
+
+  @override
+  String get tvImportImportedToast => '订阅已导入';
+
+  @override
+  String tvImportFailedBecause(String reason) {
+    return '导入失败：$reason';
+  }
+
+  @override
+  String get tvNotificationDeniedTip => '没有通知权限：看不到代理的状态通知。下次连接时会再问一次。';
+
+  @override
+  String get tvNotificationOffTip =>
+      '通知权限已关闭：在电视的系统设置 >「应用」里找到 Clash Sing，打开通知。';
+
+  @override
+  String get tvLocalNetworkTip =>
+      '没有本地网络权限：开着 VPN 时，连不上路由器、NAS 等局域网设备。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。';
+
+  @override
+  String get tvWebImportLocalNetworkTip =>
+      '没有本地网络权限：手机可能打不开电视上的导入页。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。';
+
+  @override
+  String get tvUpdateScanTip => '用手机扫右边的二维码，打开下载页';
+
+  @override
+  String get tvUpdateGotIt => '知道了';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1827,13 +1911,7 @@ class SZhHant extends SZh {
   String get goToDownload => '前往下載';
 
   @override
-  String get webImport => 'Web 匯入';
-
-  @override
-  String get webImportTip => '用手機相機掃描下方二維碼，或在瀏覽器開啟以下位址，貼上訂閱連結傳送到 TV';
-
-  @override
-  String get webImportWaiting => '等待手機提交…';
+  String get webImport => '用手機新增訂閱';
 
   @override
   String get webImportSuccess => '匯入成功';
@@ -1867,7 +1945,7 @@ class SZhHant extends SZh {
   String get deleteSubscription => '刪除訂閱';
 
   @override
-  String get clashMode => 'Clash 模式';
+  String get clashMode => '出站模式';
 
   @override
   String get port => '連接埠';
@@ -2699,4 +2777,94 @@ class SZhHant extends SZh {
 
   @override
   String get dataUsedUp => '流量已用完';
+
+  @override
+  String get tvPressToConnect => '按確認鍵連線';
+
+  @override
+  String get tvPressToDisconnect => '按確認鍵中斷連線';
+
+  @override
+  String get tvPressToRetry => '按確認鍵重試';
+
+  @override
+  String get tvPressToRetryAllowVpn => '按確認鍵，在系統提示裡選「確定」';
+
+  @override
+  String get tvAddByPhone => '用手機掃碼新增';
+
+  @override
+  String get tvConnectToSwitchNode => '連線後才能換節點';
+
+  @override
+  String get tvSubUpdate => '更新';
+
+  @override
+  String get tvSubUpdating => '更新中';
+
+  @override
+  String get tvLogFilterNote => '勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉';
+
+  @override
+  String get tvLogLevel => '日誌等級';
+
+  @override
+  String get tvImportStep1 => '用手機相機掃右邊的二維碼';
+
+  @override
+  String get tvImportStep2 => '在手機開啟的頁面裡貼上訂閱連結，點「发送到 TV」';
+
+  @override
+  String get tvImportStep3 => '電視收到後自動匯入';
+
+  @override
+  String get tvImportManual => '掃不了碼時，在手機瀏覽器裡開啟';
+
+  @override
+  String tvImportWaitingFor(String time) {
+    return '等待手機提交 · $time 後失效';
+  }
+
+  @override
+  String get tvImportPreparing => '正在準備…';
+
+  @override
+  String get tvImportImportingNote => '正在下載訂閱，一般幾秒鐘。可以按返回鍵離開，匯入會在背景做完。';
+
+  @override
+  String tvImportAutoBack(int seconds) {
+    return '$seconds 秒後自動回到上一頁';
+  }
+
+  @override
+  String get tvImportDone => '完成';
+
+  @override
+  String get tvImportImportedToast => '訂閱已匯入';
+
+  @override
+  String tvImportFailedBecause(String reason) {
+    return '匯入失敗：$reason';
+  }
+
+  @override
+  String get tvNotificationDeniedTip => '沒有通知權限：看不到代理的狀態通知。下次連線時會再問一次。';
+
+  @override
+  String get tvNotificationOffTip =>
+      '通知權限已關閉：在電視的系統設定 >「應用程式」裡找到 Clash Sing，開啟通知。';
+
+  @override
+  String get tvLocalNetworkTip =>
+      '沒有本機網路權限：開著 VPN 時，連不上路由器、NAS 等區域網路裝置。在電視的系統設定 >「應用程式」裡找到 Clash Sing，允許「鄰近裝置」。';
+
+  @override
+  String get tvWebImportLocalNetworkTip =>
+      '沒有本機網路權限：手機可能打不開電視上的匯入頁。在電視的系統設定 >「應用程式」裡找到 Clash Sing，允許「鄰近裝置」。';
+
+  @override
+  String get tvUpdateScanTip => '用手機掃右邊的二維碼，開啟下載頁';
+
+  @override
+  String get tvUpdateGotIt => '知道了';
 }

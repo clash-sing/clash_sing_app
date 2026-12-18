@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,6 +112,12 @@ void _showSettingsTip(
   required bool forWebImport,
 }) {
   final l10n = S.of(context);
+  // 电视上提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开
+  if (TvDetectService.instance.isTv) {
+    final message = forWebImport ? l10n.tvWebImportLocalNetworkTip : l10n.tvLocalNetworkTip;
+    SnackBarUtil.showPermissionNotice(message, context: context, error: permanentlyDenied);
+    return;
+  }
   final message = switch ((forWebImport, permanentlyDenied)) {
     (true, true) => l10n.webImportPermanentlyDeniedLocalNetworkTip,
     (true, false) => l10n.webImportDeniedLocalNetworkTip,
@@ -123,15 +130,9 @@ void _showSettingsTip(
       openAppSettings();
     },
   );
-  // Web 导入的说明到时间自己收起：电视上提示条排队显示，带按钮的默认不自己消失，
-  // 它一直留着的话，离开导入页以后别处的提示条都排在它后面
-  final persist = forWebImport ? false : null;
-  final duration = forWebImport
-      ? SnackBarUtil.readTime(message, error: permanentlyDenied, withAction: true)
-      : null;
   if (permanentlyDenied) {
-    SnackBarUtil.showError(message, context: context, action: action, duration: duration, persist: persist);
+    SnackBarUtil.showError(message, context: context, action: action);
   } else {
-    SnackBarUtil.show(message, context: context, action: action, duration: duration, persist: persist);
+    SnackBarUtil.show(message, context: context, action: action);
   }
 }
