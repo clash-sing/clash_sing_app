@@ -72,6 +72,7 @@ dependency_overrides:
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，多车道并行构建后统一发布（任一构建 job 失败则整体不发布）：
 
+- **verify-tag**（ubuntu）：前置门禁，校验 tag 指向的提交位于 `main` 分支主线（`--first-parent`）且版本号与 `pubspec.yaml`（去掉 `+N`）一致；非 `main` 主线误推 `v*` tag 时在创建草稿 Release 前直接失败。
 - **prepare-release**（ubuntu）：幂等创建 draft release（已存在则复用）。产物传递**不走 actions/upload-artifact**——仓库的 Actions 存储配额曾被其默认 90 天保留累积耗尽（2.16GB，月度用量判定下删光存量仍被拒上传），release 资产不占该配额，故各车道改名后 `gh release upload --clobber` 直传 draft。注意 prepare-release 与 release 两个 job 无 checkout，gh 命令必须显式 `--repo` 指定仓库（否则 gh 调 git 推断远端失败）。
 - **build-android**（ubuntu，`environment: release`）：build_runner → 按单步 env 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ `if: always()` 清理 keystore → 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
 - **build-android-32**（ubuntu，`environment: release`）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`），同上使用单步 env 注入签名并在构建后立即清理。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
