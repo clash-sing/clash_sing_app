@@ -141,6 +141,28 @@ void main() {
     latencyVerdicts.useScope(Object());
   });
 
+  for (final (name, path, key) in const [
+    ('主屏', '/', 'tv-home-node'),
+    ('节点页', '/proxies', 'tv-proxy-card-node-a'),
+  ]) {
+    testWidgets('$name显示着，两次绘制之间断开又连上：不带着上一次的「超时」', (tester) async {
+      await pumpApp(tester);
+      router.go(path);
+      await settle(tester);
+      latencyVerdicts.markNodeFailed('node-a');
+      await settle(tester);
+      expect(timeoutOn(key), isTrue, reason: '前提：测不通的节点写「超时」');
+
+      // 中间不绘制：build 只看得到前后都是已连接
+      vpn.push(const VpnState(proxyState: ProxyStopped()));
+      await tester.idle();
+      vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await settle(tester);
+      expect(timeoutOn(key), isFalse);
+      latencyVerdicts.useScope(Object());
+    });
+  }
+
   testWidgets('主屏和节点页轮流重建：不清掉对方的结论', (tester) async {
     await pumpApp(tester);
     router.go('/proxies');

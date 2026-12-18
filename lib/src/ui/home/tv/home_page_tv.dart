@@ -289,7 +289,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
       ),
     );
     // 开场那一层盖在上面；放完只拿掉这一层，下面的主屏不重建
-    return Stack(
+    final page = Stack(
       key: _stackKey,
       fit: StackFit.passthrough,
       children: [
@@ -306,6 +306,18 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
             ),
           ),
       ],
+    );
+    // 一离开「已连接」就清测速结论。build 里也会声明范围，但 build 是按帧取样的，一帧之内断开又连上时
+    // 看不到中间那一下，所以这里按每一次状态变化来（和手机主页一样）。主屏一直在树里，节点页也靠这一处
+    return BlocListener<VpnBloc, VpnState>(
+      listenWhen: (previous, current) =>
+          previous.proxyState is ProxyStarted && current.proxyState is! ProxyStarted,
+      listener: (context, state) {
+        latencyVerdicts.useScope((context.read<ProfileCubit>().state.profileId, false));
+        // 前后都是已连接，不会因此重建：通知写着「超时」的地方重画
+        latencyVerdicts.tick.value++;
+      },
+      child: page,
     );
   }
 }
