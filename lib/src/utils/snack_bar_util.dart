@@ -51,22 +51,54 @@ class SnackBarUtil {
     _show(context, message, error: false, success: true, duration: duration, action: action);
   }
 
-  static void _show(
+  /// 电视上的权限说明：没有按钮，只能靠读，所以不被下一条说明和进度顶掉（见 [permissionNoticeShowing]）。
+  /// 已经有一条说明显示着时排在它后面，每条按 [tvReadTime] 留；同一条不重复排。
+  /// 别的提示照旧马上替换它，排着的也一起作废。
+  static void showPermissionNotice(String message, {BuildContext? context, bool error = false}) {
+    if (permissionNoticeShowing) {
+      if (_notice!.message != message && !_waitingNotices.any((n) => n.message == message)) {
+        _waitingNotices.add((message: message, context: context, error: error));
+      }
+      return;
+    }
+    final shown = _show(context, message, error: error, notice: true);
+    if (shown == null) return;
+    _notice = (message: message, toast: shown.toast, messenger: shown.messenger);
+    shown.toast.closed.whenComplete(() {
+      // 被别的提示替换掉的不接下一条
+      if (!identical(_notice?.toast, shown.toast)) return;
+      _notice = null;
+      if (_waitingNotices.isEmpty) return;
+      final next = _waitingNotices.removeAt(0);
+      showPermissionNotice(next.message, context: next.context, error: next.error);
+    });
+  }
+
+  static ({String message, Object toast, ScaffoldMessengerState messenger})? _notice;
+  static final List<({String message, BuildContext? context, bool error})> _waitingNotices = [];
+
+  /// 屏幕上现在是不是电视的权限说明。只是进度的提示不要顶掉它。
+  static bool get permissionNoticeShowing => _notice?.messenger.mounted ?? false;
+
+  static ({ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast, ScaffoldMessengerState messenger})? _show(
     BuildContext? context,
     String message, {
     required bool error,
     bool success = false,
     Duration? duration,
     SnackBarAction? action,
+    bool notice = false,
   }) {
     final messenger = context != null && context.mounted
         ? ScaffoldMessenger.of(context)
         : scaffoldMessengerKey.currentState;
-    if (messenger == null) return;
+    if (messenger == null) return null;
     shownCount++;
     // 电视和手机同一种胶囊，字大一号、留得更久（见 [tvReadTime]）
     final tv = TvDetectService.instance.isTv;
     // 不排队：上一条还在的话直接撤掉
+    _notice = null;
+    if (!notice) _waitingNotices.clear();
     messenger.removeCurrentSnackBar();
     final capsule = _CapsuleRect();
     final floating = Theme.of(messenger.context).snackBarTheme.behavior == SnackBarBehavior.floating;
@@ -118,6 +150,7 @@ class SnackBarUtil {
       snackBarAnimationStyle: tv && floating ? AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero) : null,
     );
     if (action != null) _trackAction(shown);
+    return (toast: shown, messenger: messenger);
   }
 
   /// 记下这条带按钮的提示，它关掉时清掉。

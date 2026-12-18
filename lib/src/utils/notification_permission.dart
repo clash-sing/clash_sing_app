@@ -51,7 +51,7 @@ Future<bool> requestNotificationPermission(BuildContext context) async {
         return true;
       } else if (status.isDenied) {
         if (TvDetectService.instance.isTv) {
-          SnackBarUtil.show(S.of(context).tvNotificationDeniedTip);
+          SnackBarUtil.showPermissionNotice(S.of(context).tvNotificationDeniedTip);
           return false;
         }
         SnackBarUtil.show(
@@ -115,4 +115,5 @@ Future<bool> requestNotificationPermission(BuildContext context) async {
 }
 
 /// 电视上通知权限关着：提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开。
-void _showTvOffTip(BuildContext context) => SnackBarUtil.showError(S.of(context).tvNotificationOffTip);
+void _showTvOffTip(BuildContext context) =>
+    SnackBarUtil.showPermissionNotice(S.of(context).tvNotificationOffTip, error: true);

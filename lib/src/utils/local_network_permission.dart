@@ -115,9 +115,7 @@ void _showSettingsTip(
   // 电视上提示条不带按钮（要抢焦点才按得到），只写在电视的系统设置里怎么打开
   if (TvDetectService.instance.isTv) {
     final message = forWebImport ? l10n.tvWebImportLocalNetworkTip : l10n.tvLocalNetworkTip;
-    permanentlyDenied
-        ? SnackBarUtil.showError(message, context: context)
-        : SnackBarUtil.show(message, context: context);
+    SnackBarUtil.showPermissionNotice(message, context: context, error: permanentlyDenied);
     return;
   }
   final message = switch ((forWebImport, permanentlyDenied)) {
