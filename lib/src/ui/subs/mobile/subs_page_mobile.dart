@@ -31,7 +31,16 @@ class SubsPageMobile extends StatelessWidget {
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: Padding(
+        child: LayoutBuilder(
+          builder: (context, box) {
+          final tablet = touchShellOf(context);
+          final twoColumns = tablet && ids.length > 1 && box.maxWidth >= shellTwoPaneMin;
+          // 平板上排一栏时标题行的按钮和卡片一起限宽，不留在屏幕最右边
+          return Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: tablet && !twoColumns ? shellColumnMaxWidth : double.infinity),
+            child: Padding(
           // 标题栏每边比内容宽出 edgeInset（见 PageTitle）；列表自己补回来
           padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
           child: Column(
@@ -73,16 +82,8 @@ class SubsPageMobile extends StatelessWidget {
                   }
                   final currentId = context.select<ProfileCubit, int>((c) => c.state.profileId);
                   // 换当前订阅时深蓝从旧的一块滑到新的一块
-                  return SelectionSlide(
-                    selectedId: currentId,
-                    child: ListView.separated(
-                  padding: EdgeInsets.fromLTRB(PageTitle.edgeInset, 0, PageTitle.edgeInset, barClearanceOf(context)),
-                  itemCount: ids.isEmpty ? 1 : ids.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
-                  itemBuilder: (context, index) {
-                    if (ids.isEmpty) return const NoSubscriptionTile();
-                    final radius = tileRadius(index: index, count: ids.length);
-                    return SelectionReveal(
+                  final padding = EdgeInsets.fromLTRB(PageTitle.edgeInset, 0, PageTitle.edgeInset, barClearanceOf(context));
+                  Widget item(int index, BorderRadius radius) => SelectionReveal(
                       id: ids[index],
                       key: ValueKey(ids[index]),
                       selected: ids[index] == currentId,
@@ -100,16 +101,77 @@ class SubsPageMobile extends StatelessWidget {
                         ),
                       ),
                     );
-                  },
-                    ),
+                  // 一栏和两栏是两个不同的滚动组件：用同一个键存滚动位置，换版式、转屏后恢复
+                  const scrollKey = PageStorageKey('subs-list');
+                  final list = ListView.separated(
+                    key: scrollKey,
+                    padding: padding,
+                    itemCount: ids.isEmpty ? 1 : ids.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+                    itemBuilder: (context, index) => ids.isEmpty
+                        ? const NoSubscriptionTile()
+                        : item(index, tileRadius(index: index, count: ids.length)),
+                  );
+                  return SelectionSlide(
+                    selectedId: currentId,
+                    child: twoColumns
+                        ? SingleChildScrollView(
+                            key: scrollKey,
+                            padding: padding,
+                            child: _TwoColumns(count: ids.length, itemBuilder: item),
+                          )
+                        : list,
                   );
                   },
                 ),
               ),
             ],
           ),
+            ),
+          ),
+          );
+          },
         ),
       ),
+    );
+  }
+}
+
+/// 两栏的一组拼块：第 1、3、5… 块在左栏，第 2、4、6… 块在右栏。
+///
+/// 每一块多高由内容定（没有流量信息的矮一些）。两栏各自往下排，所以矮的一块下面不留空。
+class _TwoColumns extends StatelessWidget {
+  const _TwoColumns({required this.count, required this.itemBuilder});
+
+  final int count;
+  final Widget Function(int index, BorderRadius radius) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    const big = Radius.circular(Tiles.outer), small = Radius.circular(Tiles.inner);
+    Widget column(int col) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = col; i < count; i += 2) ...[
+            if (i > col) const SizedBox(height: Tiles.gap),
+            itemBuilder(
+              i,
+              // 整组只有外圈的四个角是大圆角。两栏的先后跟着文字方向，圆角也一样
+              BorderRadiusDirectional.only(
+                topStart: i == 0 ? big : small,
+                topEnd: i == 1 ? big : small,
+                bottomStart: col == 0 && i + 2 >= count ? big : small,
+                bottomEnd: col == 1 && i + 2 >= count ? big : small,
+              ).resolve(Directionality.of(context)),
+            ),
+          ],
+        ],
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [column(0), const SizedBox(width: Tiles.gap), column(1)],
     );
   }
 }

@@ -7,6 +7,9 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
+import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -49,7 +52,7 @@ void main() {
     );
   }
 
-  Future<void> pumpAddPage(WidgetTester tester) async {
+  Future<void> pumpAddPage(WidgetTester tester, {ThemeData? theme}) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
     final profileCubit = ProfileCubit(vpnBloc: vpnBloc, initialProfileId: 0);
@@ -58,6 +61,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
+        scaffoldMessengerKey: scaffoldMessengerKey,
         home: const SubscriptionPage(profileId: null),
         locale: const Locale('zh'),
         localizationsDelegates: [
@@ -75,6 +80,182 @@ void main() {
     of: find.text('订阅链接'),
     matching: find.byType(TextField),
   );
+
+  testWidgets('平板（触控、宽 720 以上）：「保存」紧跟着表单，不钉在屏幕最底', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1232);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    final save = find.byKey(const ValueKey('save-subscription'));
+    final name = tester.getRect(find.byKey(const ValueKey('subscription-name')));
+    expect(save, findsOneWidget);
+    expect(tester.getRect(save).top - name.bottom, inInclusiveRange(8, 32));
+    expect(tester.getRect(save).width, greaterThan(500));
+  });
+
+  testWidgets('平板：表单比屏幕长时「保存」停在屏幕底部，不用滚到头才看得见', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 240);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+    final form = tester.state<ScrollableState>(
+      find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollable)).last,
+    );
+    expect(form.position.maxScrollExtent, greaterThan(0));
+    expect(save.bottom, lessThanOrEqualTo(240));
+    expect(save.height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('平板：表单比屏幕长时出提示：提示在「保存」上面，不盖住它', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 300);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester, theme: lightTheme);
+    SnackBarUtil.show('提示');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+    expect(tester.getRect(find.text('提示')).bottom, lessThanOrEqualTo(save.top));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('平板：不管窗口多高，一行、两行的提示都不盖住「保存」；窗口变高变低时不来回换', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(960, 300);
+    await pumpAddPage(tester, theme: lightTheme);
+    final save = find.byKey(const ValueKey('save-subscription'));
+    for (var height = 300.0; height <= 760; height += 6) {
+      tester.view.physicalSize = Size(960, height);
+      await tester.pumpAndSettle();
+      for (final text in ['提示', '第一行\n第二行']) {
+        SnackBarUtil.show(text);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        // 提示条的底比文字每边宽出 11 以上
+        final toast = tester.getRect(find.text(text)).inflate(11);
+        expect(toast.overlaps(tester.getRect(save)), isFalse, reason: '高 $height：$text');
+        SnackBarUtil.hideCurrent();
+        await tester.pumpAndSettle();
+      }
+    }
+  });
+
+  testWidgets('平板：窗口由矮变高再变矮，「保存」在底栏和表单后面之间换，填的内容还在', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 300);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'https://example.com/sub');
+    final save = find.byKey(const ValueKey('save-subscription'));
+    for (final (height, pinned) in [(1232.0, false), (300.0, true), (1232.0, false)]) {
+      tester.view.physicalSize = Size(960, height);
+      await tester.pumpAndSettle();
+      expect(save, findsOneWidget);
+      expect(tester.getRect(save).bottom, pinned ? greaterThan(height - 40) : lessThan(height - 200));
+      expect(tester.widget<TextField>(linkField()).controller!.text, 'https://example.com/sub');
+    }
+  });
+
+  /// 「保存」紧跟表单、下面只留它自己的边距时，窗口要多高（[bottom] 是键盘和系统栏占的高度）。
+  Future<double> heightThatJustFits(WidgetTester tester, double bottom) async {
+    tester.view.physicalSize = const Size(960, 1232);
+    await tester.pumpAndSettle();
+    return tester.getRect(find.byKey(const ValueKey('save-subscription'))).bottom + 16 + bottom;
+  }
+
+  for (final (label, keyboard, systemBar, scale) in [
+    ('没有键盘', 0.0, 0.0, 1.0),
+    ('弹出键盘', 300.0, 0.0, 1.0),
+    ('底部有系统栏', 0.0, 24.0, 1.0),
+    ('字号 1.5 倍', 0.0, 0.0, 1.5),
+  ]) {
+    testWidgets('平板、表单刚好放得下时出提示（$label）：提示不盖住「保存」', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(960, 1232);
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      tester.view.padding = FakeViewPadding(bottom: systemBar);
+      tester.view.viewPadding = FakeViewPadding(bottom: systemBar);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpAddPage(tester, theme: lightTheme);
+      final fits = (await heightThatJustFits(tester, keyboard + systemBar)).ceilToDouble();
+      for (var height = fits; height <= fits + 100; height++) {
+        tester.view.physicalSize = Size(960, height);
+        await tester.pumpAndSettle();
+        SnackBarUtil.show('剪贴板里没有内容');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        final toast = tester.getRect(find.byKey(const ValueKey('toast')));
+        final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+        expect(toast.overlaps(save), isFalse, reason: '窗口高 $height：提示 $toast 盖住了「保存」 $save');
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('平板：窗口高度一点一点变：「保存」的排法不来回跳，同一个高度从哪边到达都一样', (tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpAddPage(tester, theme: lightTheme);
+    // 紧跟表单和钉在底栏时「保存」的位置不同，比位置就知道是哪一种排法
+    double saveTop() => tester.getRect(find.byKey(const ValueKey('save-subscription'))).top;
+    for (final (ratio, scale) in [(1.0, 1.0), (2.625, 1.0), (1.0, 1.5)]) {
+      tester.view.devicePixelRatio = ratio;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      tester.view.physicalSize = Size(960 * ratio, 1232 * ratio);
+      await tester.pumpAndSettle();
+      final natural = saveTop();
+      final fits = tester.getRect(find.byKey(const ValueKey('save-subscription'))).bottom + 16;
+      final from = ((fits - 20) * ratio).floor(), to = ((fits + 100) * ratio).ceil();
+      Future<double> at(int height) async {
+        tester.view.physicalSize = Size(960 * ratio, height.toDouble());
+        await tester.pumpAndSettle();
+        return saveTop();
+      }
+
+      final shrinking = <int, double>{for (var h = to; h >= from; h--) h: await at(h)};
+      final growing = <int, double>{for (var h = from; h <= to; h++) h: await at(h)};
+      expect(growing, shrinking, reason: '像素比 $ratio、字号 $scale');
+      expect(shrinking[to], natural, reason: '空白够多时「保存」紧跟表单');
+    }
+  });
+
+  testWidgets('平板：焦点在「保存」上时窗口变矮再变高：「保存」换了地方，焦点还在', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 1232);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    final save = find.byKey(const ValueKey('save-subscription'));
+    bool focused() => Focus.of(tester.element(find.descendant(of: save, matching: find.text('保存')))).hasPrimaryFocus;
+    Focus.of(tester.element(find.descendant(of: save, matching: find.text('保存')))).requestFocus();
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+
+    tester.view.physicalSize = const Size(960, 300);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(save).bottom, 300 - 16);
+    expect(focused(), isTrue, reason: '「保存」换到底栏以后焦点丢了');
+    // 按回车有反应：没填链接，写出来
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('请输入订阅链接'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(960, 1232);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(save).bottom, lessThan(1232 - 200));
+    expect(focused(), isTrue, reason: '「保存」换回表单后面以后焦点丢了');
+  });
+
+  testWidgets('手机：「保存」仍在屏幕最底', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 860);
+    addTearDown(tester.view.reset);
+    await pumpAddPage(tester);
+    expect(tester.getRect(find.byKey(const ValueKey('save-subscription'))).bottom, greaterThan(860 - 30));
+  });
 
   testWidgets('鼠标操作的平台：标签在输入框上面，输入框不高；保存是右下角一颗正常大小的按钮，旁边有取消；没有返回箭头', (tester) async {
     tester.view.devicePixelRatio = 1;

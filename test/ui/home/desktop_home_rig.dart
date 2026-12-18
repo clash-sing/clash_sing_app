@@ -56,10 +56,11 @@ SingBox homeFixture({
   bool selectable = true,
   bool nested = false,
   List<String> nodes = const ['node-a', 'node-b', 'node-c'],
+  String? routeFinal,
 }) => SingBox.fromJson({
   'dns': <String, dynamic>{},
   'inbounds': <dynamic>[],
-  'route': <String, dynamic>{},
+  'route': <String, dynamic>{'final': ?routeFinal},
   'outbounds': [
     {
       'type': selectable ? 'selector' : 'urltest',
@@ -161,7 +162,8 @@ class DesktopHomeRig {
     await vpn.close();
   }
 
-  Widget page() => MultiBlocProvider(
+  /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
+  Widget page({bool stubNodes = true}) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -176,8 +178,8 @@ class DesktopHomeRig {
       locale: const Locale('zh'),
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
-      home: const DesktopShellScope(
-        child: HomePageMobile(nodesPane: SizedBox.expand(key: ValueKey('nodes-stub'))),
+      home: DesktopShellScope(
+        child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
       ),
     ),
   );

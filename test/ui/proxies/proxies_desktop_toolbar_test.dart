@@ -141,6 +141,30 @@ void main() {
     expect(find.byKey(const ValueKey('proxies-not-connected')), findsNothing);
   });
 
+  testWidgets('平板（触控）：搜索框高 48；「排序」弹出的每一项高 48', (tester) async {
+    await pump(tester, width: 1000);
+    expect(tester.getSize(search).height, 48);
+    await tester.tap(find.byKey(const ValueKey('proxies-sort-inline')));
+    await tester.pumpAndSettle();
+    final items = find.byType(PopupMenuItem<int>);
+    expect(items, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      expect(tester.getSize(items.at(i)).height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('平板（触控）横屏、单列：一行最宽 640，工具栏的右边跟着行收', (tester) async {
+    SettingsStorage().proxiesViewMode = 1;
+    await pump(tester, width: 1064);
+    final row = tester.getRect(find.byType(ProxyTile).first);
+    expect(row.width, 640);
+    expect(row.left, lessThan(30));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
+      moreOrLessEquals(row.right, epsilon: 0.5),
+    );
+  });
+
   testWidgets('没连接、列表在：上面有一条说明（连接后才能换节点和测延迟）和一颗「连接」；连上以后没有', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
@@ -349,7 +373,9 @@ void main() {
     expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
   });
 
-  testWidgets('嵌在主页里的那一份只管一个代理组：没有一排标签，写着有多少个节点，有去节点页的入口', (tester) async {
+  testWidgets('电脑上嵌在主页里的那一份只管一个代理组：没有一排标签，写着有多少个节点，有去节点页的入口', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(700, 700);
     addTearDown(tester.view.reset);
@@ -382,6 +408,9 @@ void main() {
     expect(find.textContaining('second'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   Future<void> pumpEmbedded(WidgetTester tester, String? group) async {

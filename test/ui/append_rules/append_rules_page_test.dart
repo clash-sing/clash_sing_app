@@ -17,6 +17,7 @@ import 'package:clash_sing_app/src/ui/append_rules/mobile/user_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -116,6 +117,8 @@ void main() {
     bool switchScope = false,
     bool inShell = false,
     bool mobileShell = false,
+    bool sidebarShell = false,
+    Widget? home,
     SubscriptionItemCubit? subscriptionItemCubit,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
@@ -130,23 +133,32 @@ void main() {
     addTearDown(itemCubit.close);
     // 页面级 BlocProvider 的 Cubit 构造经 get_it 取依赖（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
-    addTearDown(() => sl.unregister<ProfileCubit>());
+    addTearDown(() => sl.isRegistered<ProfileCubit>() ? sl.unregister<ProfileCubit>() : null);
     sl.registerSingleton<SubscriptionItemCubit>(itemCubit);
-    addTearDown(() => sl.unregister<SubscriptionItemCubit>());
+    addTearDown(() => sl.isRegistered<SubscriptionItemCubit>() ? sl.unregister<SubscriptionItemCubit>() : null);
 
     await tester.pumpWidget(
       MaterialApp(
         home: BlocProvider<ProfileCubit>.value(
           value: profileCubit,
-          child: mobileShell
+          child: home ?? (mobileShell
               ? MobileShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
-              : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell),
+              : sidebarShell
+              ? DesktopShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
+              : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell)),
         ),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  /// 撤掉页面和它注册的 Cubit，同一条测试里可以再 pumpPage 一次。
+  Future<void> unpump(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await sl.unregister<ProfileCubit>();
+    await sl.unregister<SubscriptionItemCubit>();
   }
 
   testWidgets('底部给悬浮栏留的位置：手机主框架里才留；桌面侧栏里的这一页（没有悬浮栏）不留', (tester) async {
@@ -156,6 +168,136 @@ void main() {
     // 桌面侧栏：inShell 为真，但外面没有手机主框架
     await pumpPage(tester, inShell: true);
     expect(clearance(), 16);
+  });
+
+  testWidgets('平板、页面区很宽：内容最宽 640，靠着侧栏', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1064, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    await pumpPage(tester, inShell: true, sidebarShell: true);
+    expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 640, 752));
+  });
+
+  group('换主框架', () {
+    // 和真实的主框架一样：分支导航器由 GlobalKey 搬到另一个框架里，这一页的 State 留着
+    late ValueNotifier<bool> sidebar;
+
+    Future<void> pumpShell(WidgetTester tester, {required bool startInSidebar}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(startInSidebar ? 1024 : 600, 900);
+      addTearDown(tester.view.reset);
+      sidebar = ValueNotifier(startInSidebar);
+      addTearDown(sidebar.dispose);
+      final branch = GlobalKey();
+      await pumpPage(
+        tester,
+        home: ValueListenableBuilder<bool>(
+          valueListenable: sidebar,
+          builder: (context, on, _) {
+            final child = AppendRulesPage(key: branch, inShell: true);
+            return on ? DesktopShellScope(child: child) : MobileShellScope(child: child);
+          },
+        ),
+      );
+    }
+
+    Future<void> swap(WidgetTester tester) async {
+      sidebar.value = !sidebar.value;
+      tester.view.physicalSize = Size(sidebar.value ? 1024 : 600, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // 侧栏框架里最宽 640，靠着侧栏；手机框架里铺满。两边都占满高度
+      expect(
+        tester.getRect(find.byType(Scaffold)),
+        Rect.fromLTWH(0, 0, sidebar.value ? 640 : 600, 900),
+      );
+    }
+
+    for (final startInSidebar in [true, false]) {
+      final from = startInSidebar ? '从侧栏框架换到手机框架' : '从手机框架换到侧栏框架';
+
+      testWidgets('$from：添加规则的表单、规则类型和输了一半的内容都还在', (tester) async {
+        await bootstrapDb(tester);
+        await pumpShell(tester, startInSidebar: startInSidebar);
+        await tester.tap(find.byKey(const ValueKey('add-rule')));
+        await tester.pumpAndSettle();
+        final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+        await tester.tap(find.text(l10n.ruleLabelDomainSuffix));
+        await tester.pumpAndSettle();
+        final input = find.byKey(const ValueKey('rule-value'));
+        await tester.enterText(input, 'example.com');
+        await tester.pumpAndSettle();
+
+        // 换过去，再换回来
+        for (final step in ['换过去', '换回来']) {
+          await swap(tester);
+          expect(input, findsOneWidget, reason: '$step以后，展开的表单没了');
+          expect(tester.widget<TextField>(input).controller!.text, 'example.com', reason: '$step以后，输入的内容没了');
+          expect(find.text(l10n.ruleDescDomainSuffix), findsOneWidget, reason: '$step以后，规则类型变回了默认的');
+        }
+      });
+
+      testWidgets('$from：多选状态和选中的规则都还在', (tester) async {
+        final h = await bootstrapDb(tester);
+        await tester.runAsync(() async {
+          for (final v in ['a.example.com', 'b.example.com', 'c.example.com']) {
+            await h.rules.add(target: 'direct', ruleType: 'domain', value: v);
+          }
+        });
+        await pumpShell(tester, startInSidebar: startInSidebar);
+        await tester.tap(find.byKey(const ValueKey('rules-select')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('a.example.com'));
+        await tester.tap(find.text('c.example.com'));
+        await tester.pumpAndSettle();
+        final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+
+        for (final step in ['换过去', '换回来']) {
+          await swap(tester);
+          expect(find.byKey(const ValueKey('rules-delete-selected')), findsOneWidget, reason: '$step以后，退出了多选');
+          expect(find.text(l10n.rulesSelectedCount(2)), findsOneWidget, reason: '$step以后，选中的规则没了');
+        }
+      });
+    }
+  });
+
+  testWidgets('手机主框架、鼠标操作的平台：框架给紧约束还是松约束，页面都铺满', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    const page = AppendRulesPage(inShell: true);
+    const loose = Align(alignment: Alignment.bottomRight, child: page);
+    const full = Rect.fromLTWH(0, 0, 1024, 752);
+
+    for (final child in const [page, loose]) {
+      await pumpPage(tester, home: MobileShellScope(child: child));
+      expect(tester.getRect(find.byType(Scaffold)), full);
+      await unpump(tester);
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final child in const [page, loose]) {
+        await pumpPage(tester, home: DesktopShellScope(child: child));
+        expect(tester.getRect(find.byType(Scaffold)), full);
+        await unpump(tester);
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('从设置页、订阅编辑页进来的那一页不限宽，铺满', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    for (final page in const [AppendRulesPage(switchScope: true), AppendRulesPage(profileId: 1)]) {
+      await pumpPage(tester, home: DesktopShellScope(child: page));
+      expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 1024, 752));
+      await unpump(tester);
+    }
   });
 
   testWidgets('底部给悬浮栏留的位置：手机主框架里留出底部栏的高度', (tester) async {
