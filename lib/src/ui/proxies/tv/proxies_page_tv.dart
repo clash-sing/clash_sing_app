@@ -157,7 +157,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   /// 那一下不切换显示的组
   bool get _restoring => _restore && _spot != null;
 
-  /// 拿着焦点的节点在网格里换了位置，要滚到它那里
+  /// 拿着焦点的节点在网格里换了位置，或者网格上面那句说明变了、网格跟着变高变矮：要滚到它那里
   bool _spotMoved = false;
 
   /// 正在等要拿焦点的那一格建出来
@@ -696,12 +696,16 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           connected: connected,
         );
         // 按延迟排序时测速结果会让节点换位置：拿着焦点的那一格挪到了别处（可能挪到还没建出来的地方，
-        // 那一格被拆掉，焦点就丢了），焦点跟着它过去，并滚到它那里（见 [_settleFocus]）
+        // 那一格被拆掉，焦点就丢了），焦点跟着它过去，并滚到它那里（见 [_settleFocus]）。
+        // 能不能换节点、连没连接变了，上面那句说明出现、消失或换成另一句，网格的高度跟着变：
+        // 焦点那一格位置没变也可能被网格的下边切掉，同样滚到它那里
         final focused = _spot?.node;
         if (focused != null &&
             previous != null &&
             previous.groupTag == layout.groupTag &&
-            layout.tags.indexOf(focused) != previous.tags.indexOf(focused)) {
+            (layout.tags.indexOf(focused) != previous.tags.indexOf(focused) ||
+                layout.pickable != previous.pickable ||
+                layout.connected != previous.connected)) {
           _spotMoved = true;
         }
         return GridView.builder(
