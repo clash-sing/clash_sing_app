@@ -173,14 +173,15 @@ class _CapsuleRect {
 
   /// 尺寸是 [size] 的那一份外层里，胶囊占的矩形（相对外层的左上角）；还没排版时是 null。
   ///
-  /// 形状只拿得到外层的尺寸，按尺寸找是哪一份。一样大的几份胶囊一般也一样宽；不一样宽时（几份
-  /// 所在处的文字比例不同）取最宽的：窄的那份两边多接住一点点击，也不能把宽的那份胶囊裁掉一截。
+  /// 形状只拿得到外层的尺寸，按尺寸找是哪一份。一样大的几份胶囊一般也占同一块；不一样时（几份
+  /// 所在处的文字比例不同，胶囊不一样宽；电视上两页的 [TvToastTop] 不同，胶囊离上边不一样远）
+  /// 取盖住每一份的矩形：有的那份旁边多接住一点点击，也不能把别的那份胶囊裁掉。
   Rect? rectFor(Size size) {
-    Rect? widest;
+    Rect? all;
     for (final MapEntry(key: outer, value: rect) in _byOuter.entries) {
-      if (outer.hasSize && outer.size == size && (widest == null || rect.width > widest.width)) widest = rect;
+      if (outer.hasSize && outer.size == size) all = all?.expandToInclude(rect) ?? rect;
     }
-    return widest;
+    return all;
   }
 }
 
