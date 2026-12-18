@@ -431,10 +431,16 @@ class SubscriptionItem extends StatelessWidget {
 ///
 /// 失败不弹提示条：发起的地方自己留着一行「更新失败：原因」，再弹同一句话是重复。
 /// 成功时画面上没有别的提示，失败时除了条目里那一行也没有别的提示，所以各给读屏播报一句。
+///
+/// 这个订阅正在更新时不再多抓一次，加入在途的那一次（排着编辑保存后的重抓时加入重抓，告诉的是重抓的结果）。
+/// 那一次已经登记过结果（页面发起的；「更新全部」发起的，它结束后说一句汇总）就不再登记；没有登记过
+/// （自动更新、编辑保存后的重抓，它们不播报）就登记一次：一次更新只告诉一次结果。
 void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
   final view = View.of(context);
   final direction = Directionality.of(context);
-  cubit.sync(profileId, toast: false).then((ok) {
+  final done = cubit.sync(profileId, toast: false);
+  if (!cubit.claimResult(profileId, done)) return;
+  done.then((ok) {
     final entry = cubit.state.entryOf(profileId);
     SemanticsService.sendAnnouncement(
       view,
@@ -494,8 +500,7 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
         label: l10n.syncSubscription,
         onSelected: () {
           if (!context.mounted) return;
-          // 这一条正在更新（行尾的键已经换成进度指示）：不再发起，也不再登记一次结束时的播报
-          if (itemCubit.state.entryOf(profileId)?.syncStatus == SyncStatus.loading) return;
+          // 这一条正在更新时登不登记结束时的播报，由 syncFromSubscriptionsPage 按在途的那一次判断
           syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
         },
       ),

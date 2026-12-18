@@ -157,8 +157,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       }
     }
 
-    // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
-    return PhaseAnnouncer(
+    // 横屏的手机和平板也走这个框架：日志不算主页，返回键先回主页
+    return BackToHome(
+      atHome: !_logs && index == MainPageDesktop.homeBranch,
+      goHome: () => _go(MainPageDesktop.homeBranch),
+      // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
+      child: PhaseAnnouncer(
       phase: phase,
       child: DesktopShortcuts(
         onCommand: run,
@@ -228,6 +232,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

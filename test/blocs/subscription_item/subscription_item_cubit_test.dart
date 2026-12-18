@@ -457,6 +457,39 @@ void main() {
       await pumpEventQueue();
     });
 
+    test('claimResult 只登记现在加入会拿到的那一次：拿着已经不是它的 future 登记，返回假', () async {
+      final aId = await repo.addProfile(
+        entry: _entryOf('T', url: 'https://example.com/sub'),
+        configJson: kMinimalConfigJson,
+      );
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          if (!entered.isCompleted) entered.complete();
+          await release.future;
+          return _fetchResultOf(subscribeUrl: profile.url);
+        },
+      );
+      addTearDown(cubit.close);
+
+      final first = cubit.sync(aId);
+      await entered.future;
+      // 编辑保存排上重抓：这时加入拿到的是重抓，不再是 first
+      final rerun = cubit.sync(aId, rerunIfInFlight: true);
+      expect(cubit.claimResult(aId, first), isFalse, reason: 'first 的结果会被重抓取代，登记它没有意义');
+      expect(cubit.claimResult(aId, rerun), isTrue);
+      expect(cubit.claimResult(aId, rerun), isFalse, reason: '同一次只登记一次');
+
+      release.complete();
+      await first;
+      await rerun;
+      await pumpEventQueue();
+    });
+
     test('profile 不存在返回 false', () async {
       final cubit = SubscriptionItemCubit();
       addTearDown(cubit.close);
