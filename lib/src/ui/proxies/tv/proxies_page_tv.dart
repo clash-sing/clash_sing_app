@@ -313,6 +313,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
 
   bool _isMove(KeyEvent event) => event is KeyDownEvent || event is KeyRepeatEvent;
 
+  static final Set<LogicalKeyboardKey> _arrows = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
   /// 左边有几组（上一次构建时）
   int _groupCount = 0;
 
@@ -322,6 +329,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   KeyEventResult _onGroupKey(int index, KeyEvent event) {
     if (!_isMove(event)) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    // 焦点只是在等网格里那一格建出来，下一帧就过去（见 [_focusCard]）：这一下方向键不当成在组上按的
+    if (_awaitingCard && _arrows.contains(key)) return KeyEventResult.handled;
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
       final next = index + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
       if (next >= 0 && next < _groupCount) {

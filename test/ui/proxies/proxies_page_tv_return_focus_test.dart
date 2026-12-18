@@ -169,4 +169,24 @@ void main() {
     await rig.settle();
     rig.expectFocused('tv-proxy-card-n1');
   });
+
+  for (final key in [up, down, left, right]) {
+    testWidgets('重排后等那一格建出来的一帧里按${key.keyLabel}：焦点仍跟着节点，显示的组不换', (tester) async {
+      final rig = await onNode1(tester);
+      rig.proxies.push(groups(moved: {'n0': 9998, 'n1': 5000}));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(rig.focusedKey, 'tv-group-item-1', reason: '这一帧焦点应先放在正在显示的组上');
+      await tester.sendKeyEvent(key);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(rig.shownGroup, 'group-b');
+      }
+      await rig.settle();
+      rig.expectFocused('tv-proxy-card-n1');
+      // 之后方向键照常按新的位置走
+      await rig.press(left);
+      expect(rig.focusedKey, isNot('tv-proxy-card-n1'));
+      expect(rig.shownGroup, 'group-b');
+    });
+  }
 }
