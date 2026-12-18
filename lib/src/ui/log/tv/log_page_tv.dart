@@ -22,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 /// TV 日志页：顶部操作行（清空/播放暂停/过滤）+ 全屏日志列表（有新日志时滚到底）。
 /// 日志列表整块能拿焦点：从页头按下键进去，上下键一次滚几行，翻到最上面再按上键回到页头；
 /// 按左键随时回到页头（日志一多，翻到最上面要按很多次）。
-/// 拿着焦点、又不在最底下时（在往回看），新日志不把它拽回底部。过滤用 AlertDialog
+/// 拿着焦点往回翻了时（在往回看），新日志不把它拽回底部；翻回最底下又跟着新日志滚。过滤用 AlertDialog
 /// （showMenu 在 D-pad 下焦点体验不稳）。
 class LogPageTv extends StatefulWidget {
   const LogPageTv({super.key});
@@ -58,6 +58,8 @@ class _LogPageTvState extends State<LogPageTv> {
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
       // 下面没有别的东西：到底了也留在这里
       _controller.jumpTo(math.min(position.maxScrollExtent, position.pixels + step));
+      // 本来就在最底下时上面那一下不算滚动，没有通知：自己记一次
+      _noteAtEnd();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -67,9 +69,29 @@ class _LogPageTvState extends State<LogPageTv> {
   /// 无关 rebuild 把用户上翻的位置拽回底部
   int _lastLogCount = 0;
 
+  /// 列表停在最底下（上一次滚动之后记下的）。新日志排版之后滚动范围已经变大，那时再比位置，
+  /// 原来停在最底下的也成了「不在最底下」；所以滚动时就记下来，范围变大不改变它。
+  bool _atEnd = true;
+
+  void _noteAtEnd() {
+    final position = _controller.position;
+    _atEnd = position.pixels >= position.maxScrollExtent - 1;
+  }
+
+  /// 滚到最底下。列表按需建、每行不一样高，没建到的那一段高度是估的：滚过去以后范围会变，
+  /// 排版之后再对一次，直到真的在最底下。中途按上键翻走了就停。
+  void _followToEnd() {
+    if (!mounted || !_atEnd || !_controller.hasClients) return;
+    final position = _controller.position;
+    if (position.pixels == position.maxScrollExtent) return;
+    _controller.jumpTo(position.maxScrollExtent);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
+  }
+
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_noteAtEnd);
     // 与 mobile 版一致：页面经 ResponsiveLayout 在 layout 阶段挂载，
     // 同步修改 provider 会触发 Riverpod "building 时修改" 断言，
     // 故延迟到第一帧渲染完成后再启动监听
@@ -103,16 +125,10 @@ class _LogPageTvState extends State<LogPageTv> {
     // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
     // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // 拿着焦点、又不在最底下：在往回看，不拽回去
-      final reading = _listNode.hasFocus &&
-          _controller.hasClients &&
-          _controller.position.pixels < _controller.position.maxScrollExtent - 1;
-      if (logState.logs.length > _lastLogCount &&
-          mounted &&
-          running &&
-          !reading &&
-          _controller.hasClients) {
-        _controller.jumpTo(_controller.position.maxScrollExtent);
+      if (logState.logs.length > _lastLogCount && mounted && running) {
+        // 拿着焦点、又不在最底下：在往回看，不拽回去。没拿着焦点：总是跟着
+        if (!_listNode.hasFocus) _atEnd = true;
+        _followToEnd();
       }
       _lastLogCount = logState.logs.length;
     });
