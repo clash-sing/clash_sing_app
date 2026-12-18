@@ -2,7 +2,7 @@
 
 [English](#privacy)
 
-适用版本：Clash Sing v2.3.1（安卓与 Windows）。
+适用版本：Clash Sing v2.4.0（安卓与 Windows）。
 
 ## 不用账号
 
@@ -52,7 +52,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 - 没有连接时，订阅下载、检查更新、出口 IP 查询直接发出。对方（例如三家出口 IP 查询服务）会看到你的真实 IP。
 - 安卓连接后（默认是规则模式）：
-  - Clash 订阅和分享链接订阅：App 自己的请求也进入 VPN，按当前模式走。规则模式下中国大陆的域名与 IP、局域网 IP 直连，其余经节点；全局模式全部经节点，局域网 IP 也经节点；直连模式全部直连。你加的规则在三种模式下都先于模式生效，会改变走向。切换的模式下次连接沿用。
+  - Clash 订阅和分享链接订阅：App 自己的请求也进入 VPN，按当前模式走。规则模式下中国大陆的域名与 IP、私有网段（局域网）IP 直连，其余经节点；全局模式下私有网段 IP 直连（用 v2.3.1 及更早版本生成的配置未更新前仍经节点），其余全部经节点；直连模式全部直连。你加的规则在三种模式下都先于模式生效，会改变走向。切换的模式下次连接沿用。
   - sing-box 原生订阅：App 自己的请求进不进 VPN，看订阅的 `tun` 设置；订阅没有 `tun` 入口、`auto_route` 关着、只把部分网段交给 VPN，或排除了某些网段时，出口 IP 查询等请求可能直接发出，对方会看到你的真实 IP。进入 VPN 的请求按订阅自己的分流规则走；订阅里没写模式对应的规则时，只有规则模式可选。订阅开了 `cache_file` 时，切换的模式下次连接沿用。你加的规则插在订阅第一条嗅探（`sniff`）规则之后；订阅里没有嗅探规则时，插在最前。
 - Windows 连接后，用 Clash 订阅或分享链接订阅时：代理模式选「系统代理」，App 自己的请求（订阅下载、检查更新、出口 IP 查询）不经过系统代理，直接发出，对方看到你的真实 IP，首页显示的出口 IP 也是你的真实 IP；选「Tun 模式」，这些请求进入隧道，按当前的规则、全局或直连模式走。
 
@@ -78,7 +78,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 
 [中文](#隐私说明)
 
-Applies to: Clash Sing v2.3.1 (Android and Windows).
+Applies to: Clash Sing v2.4.0 (Android and Windows).
 
 ## No account
 
@@ -128,7 +128,7 @@ Links in Settings and in subscriptions (the sing-box website and repository, thi
 
 - When not connected, subscription downloads, the update check, and the exit-IP lookups go out directly. The other side (for example, the three exit-IP services) sees your real IP.
 - On Android, while connected (Rule mode by default):
-  - Clash subscriptions and share-link subscriptions: the app's own requests also enter the VPN and follow the current mode. In Rule mode, mainland China domains and IPs, and local network IPs, go direct and the rest go through the node; in Global mode everything goes through the node, local network IPs included; in Direct mode everything goes direct. Rules you add take effect before the mode in all three modes and change this. The next connection keeps the mode you switched to.
+  - Clash subscriptions and share-link subscriptions: the app's own requests also enter the VPN and follow the current mode. In Rule mode, mainland China domains and IPs, and private (local network) IPs, go direct and the rest go through the node; in Global mode private IPs go direct (configs generated with v2.3.1 or earlier still send them through the node until the subscription is updated) and everything else goes through the node; in Direct mode everything goes direct. Rules you add take effect before the mode in all three modes and change this. The next connection keeps the mode you switched to.
   - Native sing-box subscriptions: whether the app's own requests enter the VPN depends on the subscription's `tun` settings; if the subscription has no `tun` inbound, has `auto_route` off, routes only some address ranges into the VPN, or excludes some address ranges, requests such as the exit-IP lookups may go out directly, and the other side sees your real IP. Requests that enter the VPN follow the subscription's own routing rules; if the subscription has no rules for the modes, only Rule mode is available. If the subscription turns on `cache_file`, the next connection keeps the mode you switched to. Rules you add are inserted after the subscription's first `sniff` rule, or at the top if the subscription has no `sniff` rule.
 - On Windows, while connected with a Clash or share-link subscription: with "System Proxy", the app's own requests (subscription downloads, the update check, and the exit-IP lookups) do not use the system proxy and go out directly, so the other side sees your real IP, and the exit IP on the home screen is your real IP too. With "Tun Mode", these requests enter the tunnel and follow the current Rule, Global, or Direct mode.
 

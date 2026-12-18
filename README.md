@@ -20,7 +20,7 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
 
 ## 能做什么
 
-- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置。单个分享链接（如 `vless://…`）不能直接导入。安卓手机与 Windows 也能导入本地文件（json、yaml、yml、txt）。
+- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置；订阅里个别不能用的节点会自动跳过，并在订阅条目里列出原因。单个分享链接（如 `vless://…`）不能直接导入。安卓手机、平板与 Windows 也能导入本地文件（json、yaml、yml、txt）；安卓 TV 可在「用手机添加订阅」页扫码，从同一局域网的手机发送订阅链接。
 - **一键连接**：按系统提示授权（安卓在第一次连接时，Windows 在第一次启动时）；连接后，流量按所选模式经节点或直连。
 - **切换节点**：在首页直接换节点，流量随即改走新节点。
 - **断开即恢复直连**：断开后虚拟网卡随之移除，手机回到直连上网。
@@ -41,7 +41,7 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
 macOS、Linux、iOS 暂无安装包。
 
 - **系统要求**：安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11。
-- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动用电视界面。
+- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动切换为按遥控器设计的电视界面。
 - **arm64 的 Windows 11**：装 x64 安装包，App 以 x64 模拟运行。
 - **Windows 上下载或运行被拦**：Windows 安装包没有代码签名，Microsoft Defender SmartScreen 可能会拦两次。Edge 提示「很少有人下载」时，点这条下载的「…」→「保留」，再点「删除」右边的箭头 →「仍然保留」。下载完先按[怎么核对安装包](#怎么核对安装包)一节核对 SHA256。一致就运行；弹出「Windows 已保护你的电脑」时，点「更多信息」，再点「仍要运行」。不一致就不要运行，到上面的 Releases 页面重新下载。
 - **升级**：下载新版，覆盖安装。订阅和规则会保留。
