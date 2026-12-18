@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
@@ -285,24 +286,27 @@ class _LogPageTvState extends State<LogPageTv> {
                   // 对话框位于 overlay 路由中，不随页面重建；
                   // 须自订阅 provider 才能在勾选后即时刷新右边的 ✓
                   // （照抄 mobile 版菜单项的 Consumer 模式）
-                  (r) => BlocBuilder<LogCubit, LogState>(
-                    // 对话框位于 overlay 路由中，不随页面重建；
-                    // 直接用页面级 Cubit 实例订阅，不依赖 overlay 祖先 BlocProvider
-                    bloc: logCubit,
-                    buildWhen: (prev, curr) =>
-                        prev.levelFilters[level] != curr.levelFilters[level],
-                    builder: (context, state) {
-                      final checked = state.levelFilters[level] ?? false;
-                      // 电视的行：确认键切换；勾上的右边一个 ✓（缺 key 视为没勾，同 VM 语义）
-                      return TvListItem(
-                        radius: r,
-                        // 打开时焦点落在第一个等级上
-                        autofocus: level == LogLevel.trace,
-                        title: Text(level.name),
-                        trailing: checked ? const Icon(CsIcons.check, size: 26) : null,
-                        onActivate: () => logCubit.onFilterChanged(level, !checked),
-                      );
-                    },
+                  (r) => TvListEnd(
+                    enabled: level == LogLevel.values.last,
+                    child: BlocBuilder<LogCubit, LogState>(
+                      // 对话框位于 overlay 路由中，不随页面重建；
+                      // 直接用页面级 Cubit 实例订阅，不依赖 overlay 祖先 BlocProvider
+                      bloc: logCubit,
+                      buildWhen: (prev, curr) =>
+                          prev.levelFilters[level] != curr.levelFilters[level],
+                      builder: (context, state) {
+                        final checked = state.levelFilters[level] ?? false;
+                        // 电视的行：确认键切换；勾上的右边一个 ✓（缺 key 视为没勾，同 VM 语义）
+                        return TvListItem(
+                          radius: r,
+                          // 打开时焦点落在第一个等级上
+                          autofocus: level == LogLevel.trace,
+                          title: Text(level.name),
+                          trailing: checked ? const Icon(CsIcons.check, size: 26) : null,
+                          onActivate: () => logCubit.onFilterChanged(level, !checked),
+                        );
+                      },
+                    ),
                   ),
               ],
             ),

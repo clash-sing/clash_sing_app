@@ -14,6 +14,7 @@ import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShow
 import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
@@ -30,6 +31,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/tv_grow_helper.dart';
+import '../../helpers/tv_min_font.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// HomePage 的 TV 分支测试：主屏是电源键加右边几行入口（节点、订阅、设置）。
@@ -344,6 +346,30 @@ void main() {
     expect(find.descendant(of: row, matching: find.textContaining('88', findRichText: true)), findsOneWidget);
   });
 
+  testWidgets('画出来的字都不小于电视上最小的字号（节点的延迟、订阅的流量和到期都有）', (tester) async {
+    await pumpHome(
+      tester,
+      proxyState: const ProxyStarted(),
+      withSubscriptionData: true,
+      size: const Size(960, 540),
+      groups: GroupState(
+        defaultGroup: 'proxy',
+        groups: [
+          ClientGroup(
+            tag: 'proxy',
+            type: 'selector',
+            selectable: true,
+            selected: 'node-a',
+            isExpand: true,
+            items: [ClientGroupItem(tag: 'node-a', type: 'vmess', urlTestTime: 1, urlTestDelay: 88)],
+          ),
+        ],
+      ),
+    );
+    expect(find.byType(SubscriptionReadout), findsOneWidget);
+    expectTvFontSizes(tester);
+  });
+
   testWidgets('从电源键按右键：落在右边第一行（节点；没有订阅时是添加订阅），按左键回电源键', (tester) async {
     for (final (profileId, first) in [(1, 'tv-home-node'), (0, 'tv-home-add-sub')]) {
       // 订阅读数在的时候订阅行更高，右边一列的中心落在订阅行上：按几何找最近的会落错行
@@ -413,8 +439,8 @@ void main() {
     expect(surface('tv-home-sub').radius,
         const BorderRadius.only(topLeft: small, topRight: small, bottomLeft: big, bottomRight: big));
     expect(surface('tv-home-settings').radius, const BorderRadius.all(big));
-    expect(rect('tv-home-sub').top - rect('tv-home-node').bottom, Tiles.gap);
-    expect(rect('tv-home-settings').top - rect('tv-home-sub').bottom, TvStyle.gap);
+    expect(rect('tv-home-sub').top - rect('tv-home-node').bottom, moreOrLessEquals(Tiles.gap));
+    expect(rect('tv-home-settings').top - rect('tv-home-sub').bottom, moreOrLessEquals(TvStyle.gap));
   });
 
   testWidgets('右边各行按确认键打开对应的子页', (tester) async {

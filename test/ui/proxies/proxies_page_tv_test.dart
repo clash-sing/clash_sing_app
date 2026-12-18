@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
+import '../../helpers/tv_min_font.dart';
 
 /// ProxiesPage 的 TV 分支测试：壳接入 tvUI 后，TV 形态渲染
 /// 左组列表（`tv-group-item-N`）与分组的节点网格（`tv-proxy-card-<tag>`）。
@@ -126,6 +127,35 @@ void main() {
     expect(find.byKey(const ValueKey('tv-group-item-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-proxy-card-节点A')), findsOneWidget);
   });
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('$scale 倍字号，节点名带「|」、一格有两行字：都不小于电视上最小的字号，不超出这一格', (tester) async {
+      const names = ['示例节点 01 | 示例线路', '示例节点 02 | 0.5x'];
+      await pumpProxies(
+        tester,
+        textScale: scale,
+        state: ProxiesState(
+          groups: [
+            ClientGroup(
+              tag: '-selector',
+              type: 'selector',
+              selectable: true,
+              selected: names.first,
+              isExpand: true,
+              items: [for (final n in names) ClientGroupItem(tag: n, type: 'vmess', urlTestTime: 1, urlTestDelay: 88)],
+            ),
+          ],
+        ),
+      );
+      expectTvFontSizes(tester);
+      expect(tester.takeException(), isNull);
+      for (final name in names) {
+        final cell = tester.getRect(find.byKey(ValueKey('tv-proxy-card-$name')));
+        final label = tester.getRect(find.descendant(of: find.byKey(ValueKey('tv-proxy-card-$name')), matching: find.byType(NodeLabel)));
+        expect(label.top >= cell.top && label.bottom <= cell.bottom, isTrue, reason: '$label 超出 $cell');
+      }
+    });
+  }
 
   testWidgets('打开时焦点落在正在用的节点上，不落在页头按钮或第一个节点上', (tester) async {
     await pumpProxies(tester);

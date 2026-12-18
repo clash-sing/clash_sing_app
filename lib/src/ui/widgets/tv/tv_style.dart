@@ -73,6 +73,10 @@ abstract final class TvStyle {
   /// 说明、读数的标签。
   static const double caption = 13;
 
+  /// 订阅的两格读数（`SubscriptionReadout`）在电视上整体放大的倍数：
+  /// 它最小的字（说明）在手机上是 11，放大到 [caption]。
+  static const double readoutScale = caption / 11;
+
   /// 组名、次要的一行。
   static const double label = 14;
 

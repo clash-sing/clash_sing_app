@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
+import '../../helpers/tv_min_font.dart';
 
 /// LogPage 的 TV 分支测试：
 /// 1. 运行中渲染日志列表与清空/过滤按钮，postFrame 自动启动监听；
@@ -92,6 +93,20 @@ void main() {
     expect(find.textContaining('日志内容'), findsWidgets);
     // 与 mobile 版同款时机：首帧渲染完成后自动启动日志监听
     expect(vm.beginCalled, isTrue);
+  });
+
+  testWidgets('日志页、筛选对话框和提示条的字都不小于电视上最小的字号', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(_twoLogsState()));
+    expectTvFontSizes(tester);
+    final filter = find.byKey(const ValueKey('tv-log-filter'));
+    SnackBarUtil.showError('内核命令出错', context: tester.element(filter));
+    await tester.pumpAndSettle();
+    expectTvFontSizes(tester);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.text(LogLevel.trace.name), findsOneWidget);
+    expectTvFontSizes(tester);
+    await tester.pumpAndSettle(const Duration(seconds: 13));
   });
 
   testWidgets('提示条放在页头下面，不盖住页头右边的按钮', (tester) async {
@@ -277,6 +292,14 @@ void main() {
     expect(scroll.position.maxScrollExtent, greaterThan(0));
     expect(paintedRectOf(tester, first).width, greaterThan(tester.getSize(first).width));
     expectNotClipped(tester, first);
+
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final last = find.descendant(of: find.widgetWithText(TvListItem, LogLevel.panic.name), matching: find.byType(TvSurface));
+    expect(Focus.of(tester.element(last)).hasPrimaryFocus, isTrue);
+    expectNotClipped(tester, last);
   });
 
 }

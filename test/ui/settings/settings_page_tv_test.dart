@@ -19,6 +19,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
 import '../../helpers/tv_mode_helper.dart';
+import '../../helpers/tv_grow_helper.dart';
+import '../../helpers/tv_min_font.dart';
 
 /// SettingsPage 的 TV 分支测试：
 /// 1. 一页放下全部设置（没有「进阶配置」这一层），不含分应用代理、全局设置；
@@ -135,6 +137,11 @@ void main() {
     expect(find.text(S.of(context).globalSettings), findsNothing);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-version-singbox')), 200);
     expect(find.text('1.14.1'), findsOneWidget);
+  });
+
+  testWidgets('画出来的字都不小于电视上最小的字号', (tester) async {
+    await pumpSettings(tester);
+    expectTvFontSizes(tester);
   });
 
   testWidgets('值少的选项在行内：现在用的那个是深蓝底，打开时焦点在主题这一行现在用的那个上', (tester) async {
@@ -345,6 +352,22 @@ void main() {
     expect(find.byKey(const ValueKey('tv-setting-clash-mode'), skipOffstage: false), findsNothing);
     expect(find.text(l10n.serviceNotRunning, skipOffstage: false), findsNothing);
   });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('960x540、$scale 倍字号：一路按下键到最后一项，列表滚到底，下面留出安全区', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpSettings(tester, size: const Size(960, 540));
+      final insecure = find.byKey(const ValueKey('tv-setting-insecure'), skipOffstage: false);
+      final surface = find.descendant(of: insecure, matching: find.byType(TvSurface), skipOffstage: false);
+      for (var i = 0; i < 12 && !Focus.of(tester.element(surface)).hasPrimaryFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(Focus.of(tester.element(surface)).hasPrimaryFocus, isTrue);
+      expectListEnd(tester, insecure);
+    });
+  }
 
   testWidgets('960x540、1.3 倍字号、内核没运行：一路按下键能走到最后的「允许不安全连接」', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;

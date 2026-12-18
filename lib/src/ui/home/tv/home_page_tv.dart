@@ -570,6 +570,7 @@ class _SubEntry extends StatelessWidget {
         padding: const EdgeInsets.only(top: 2),
         child: SubscriptionReadout(
           small: true,
+          scale: TvStyle.readoutScale,
           summary: summarizeSubscription(
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,

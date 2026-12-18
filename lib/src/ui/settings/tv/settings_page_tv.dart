@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_option_row.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -237,16 +238,18 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
             ]),
             // 组名同手机：证书校验失败的提示里写的是「设置 → 进阶配置」
             _group(context, l10n.advancedConfiguration, [
-              (r) => TvSettingTile(
-                    key: const ValueKey('tv-setting-insecure'),
-                    radius: r,
-                    title: l10n.allowInsecureTitle,
-                    // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
-                    subtitle: insecure ? l10n.allowInsecureOnNote : l10n.allowInsecureSubtitle,
-                    alarm: insecure,
-                    // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
-                    trailing: CsSwitch(value: insecure),
-                    onActivate: _toggleInsecure,
+              (r) => TvListEnd(
+                    child: TvSettingTile(
+                      key: const ValueKey('tv-setting-insecure'),
+                      radius: r,
+                      title: l10n.allowInsecureTitle,
+                      // 开着的时候写现在的后果（报警红），和手机一样：这个开关不会自己关
+                      subtitle: insecure ? l10n.allowInsecureOnNote : l10n.allowInsecureSubtitle,
+                      alarm: insecure,
+                      // 开关仅作状态展示，激活统一走卡片（遥控器 OK 与点击同路径）
+                      trailing: CsSwitch(value: insecure),
+                      onActivate: _toggleInsecure,
+                    ),
                   ),
             ]),
           ],

@@ -91,6 +91,14 @@ void main() {
     }
   });
 
+  testWidgets('按 ↓ 走到最后一组：左列滚到底，下面留出安全区', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-25');
+    await rig.press(left);
+    await rig.press(down, 4);
+    rig.expectFocused('tv-group-item-29');
+    expectListEnd(tester, find.byKey(const ValueKey('tv-group-item-29')));
+  });
+
   testWidgets('打开时焦点在节点上、正在显示的组在左列首屏以外：左列滚到它，焦点不动', (tester) async {
     final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-27');
     rig.expectFocused('tv-proxy-card-n27-0');

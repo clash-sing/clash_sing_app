@@ -175,6 +175,9 @@ class FakeSubsCubit extends SubsCubit {
 }
 
 class FakeItemCubit extends SubscriptionItemCubit {
+  void put(SubscriptionItemEntry entry) =>
+      emit(SubscriptionItemsState(items: {...state.items, entry.profile!.id: entry}));
+
   void putName(int id, String name) {
     final profile = ProfileEntry(id: id, userOrder: id, name: name, url: 'https://example.com/sub');
     emit(SubscriptionItemsState(items: {

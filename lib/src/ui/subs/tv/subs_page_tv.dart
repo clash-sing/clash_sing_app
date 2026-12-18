@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -299,7 +300,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
                       ),
               ]),
             ),
-          TvTileColumn(tiles: [(r) => _WebImportEntry(radius: r, focusNode: _add)]),
+          TvTileColumn(tiles: [(r) => TvListEnd(child: _WebImportEntry(radius: r, focusNode: _add))]),
         ],
       ),
     );
@@ -552,7 +553,7 @@ class _SubCard extends StatelessWidget {
           child: SubscriptionReadout(
             summary: summary,
             small: true,
-            scale: 1.15,
+            scale: TvStyle.readoutScale,
             color: ink,
             mutedColor: mut,
             alarmColor: isCurrent ? tone.slowOnSel : tone.bad,

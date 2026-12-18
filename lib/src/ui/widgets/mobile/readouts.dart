@@ -309,6 +309,7 @@ class NodeLabel extends StatelessWidget {
     this.color,
     this.mutedColor,
     this.fontSize = 14,
+    this.secondaryFontSize = 11,
     this.weight = FontWeight.w700,
   });
 
@@ -320,6 +321,9 @@ class NodeLabel extends StatelessWidget {
   final Color? mutedColor;
 
   final double fontSize;
+
+  /// 副行的字号。电视上隔得远，传电视的字号。
+  final double secondaryFontSize;
   final FontWeight weight;
 
   @override
@@ -342,7 +346,7 @@ class NodeLabel extends StatelessWidget {
             second,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: mutedColor ?? tone.mut, height: 1.35),
+            style: TextStyle(fontSize: secondaryFontSize, color: mutedColor ?? tone.mut, height: 1.35),
           ),
       ],
     );
@@ -370,7 +374,7 @@ class SubscriptionReadout extends StatelessWidget {
   final Color? mutedColor;
   final Color? alarmColor;
 
-  /// 所有字号和间距一起乘的倍数（隔着几米看的大屏上用大一号的）。
+  /// 所有字号和间距一起乘的倍数（隔着几米看的大屏上用大一号的，见 `TvStyle.readoutScale`）。
   final double scale;
 
   @override

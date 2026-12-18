@@ -37,9 +37,9 @@ class WebImportTvHarness {
     await tester.pump();
   }
 
-  /// 导入成功，走到成功态出现的那一帧
-  Future<void> succeed(WidgetTester tester) async {
-    _import.complete((profile: null, skipped: 0));
+  /// 导入成功（跳过了 [skipped] 个节点），走到成功态出现的那一帧
+  Future<void> succeed(WidgetTester tester, {int skipped = 0}) async {
+    _import.complete((profile: null, skipped: skipped));
     await tester.pump();
     await tester.pump();
     expect(find.text(l10n(tester).webImportSuccess), findsOneWidget);

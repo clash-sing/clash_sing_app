@@ -15,6 +15,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_end.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
@@ -584,7 +585,10 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                       final nodeMarked = connected &&
                           group.selectable &&
                           (group.items?.any((item) => item.tag == group.selected) ?? false);
-                      return TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry);
+                      return TvListEnd(
+                        enabled: index == state.groups.length - 1,
+                        child: TvDefaultFocus(enabled: index == groupIndex && !nodeMarked, child: entry),
+                      );
                     },
                 ]),
               ],
@@ -861,6 +865,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
             child: NodeLabel(
               name: item.tag,
               fontSize: TvStyle.body,
+              secondaryFontSize: TvStyle.caption,
               color: selected ? tone.onSel : tone.ink,
               mutedColor: selected ? tone.onSel.withValues(alpha: 0.78) : tone.mut,
             ),

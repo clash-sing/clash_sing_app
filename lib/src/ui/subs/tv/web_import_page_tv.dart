@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -610,28 +611,40 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: TvStyle.pageTitle, fontWeight: FontWeight.w700, color: tone.ink),
         ),
-        // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）；失败页：失败的原因。
-        // 都在下面补一句次要色的小字
-        if (note != null) ...[
+        // 成功页：跳过了节点（其余节点照常能用，所以仍是成功）、几秒后自动回去；失败页：失败的原因。
+        // 都在下面补一句次要色的小字。字号放得很大、放不下时这一段自己滚动，下面的按钮一直露着
+        if (note != null || onDone != null) ...[
           const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Text(
-              note,
-              // 原因里带着订阅里的节点名，没有长度限制：太长时截断，不把下面的按钮挤出屏幕
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: TvScrollText(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (note != null)
+                      Text(
+                        note,
+                        // 原因里带着订阅里的节点名，没有长度限制：太长时截断
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
+                      ),
+                    if (note != null && onDone != null) const SizedBox(height: 12),
+                    if (onDone != null)
+                      Text(
+                        S.of(context).tvImportAutoBack(_successStay.inSeconds),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
         if (onDone != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            S.of(context).tvImportAutoBack(_successStay.inSeconds),
-            style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
-          ),
           const SizedBox(height: 32),
           TvChip(
             // 不用 autofocus，焦点由 _focusResultAfterFrame 请求（原因见那里的注释）
