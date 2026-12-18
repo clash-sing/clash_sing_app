@@ -121,7 +121,7 @@ lib/
 
 **UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
-**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `StableDensity.init()` → `EmojiFontLoader.load()` → `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` → `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
 
 ### Android TV 形态
 
@@ -129,10 +129,10 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 - **形态探测**：`src/tv/tv_detect.dart` 的 `TvDetectService` 启动时经原生 channel（`isTv`）查询一次，结果全程不变；原生侧双重判定 `uiMode == TELEVISION || hasSystemFeature(leanback)`（部分盒子 uiMode 返回 NORMAL，只判一项会漏），非 Android 平台 channel 抛 `MissingPluginException` 兜底 false。Dart 侧消费方直接读取 `TvDetectService.instance.isTv`（启动时一次性探测，无状态）。
 - **形态分发**：`ui/widgets/responsive_layout.dart` 的 `ResponsiveLayout` 接收 `mobileUI` / `desktopUI` / `tvUI` 三份实现，**先判 TV 再判宽度断点**——TV 屏宽必然命中 desktop 断点，顺序反了就永远进不去 TV 分支。未传 `tvUI` 的 feature 自动回退原分支，因此 TV 改造可按 feature 渐进交付（当前已有 `tv/` 实现的 feature：home / log / main / proxies / settings / subs）。
-- **焦点**：`ui/widgets/tv/` 下 `TvCard` / `TvStyle` / `TvFocusScope`（首焦管理 + 焦点意外丢失后按方向键恢复到首个可聚焦项）。TV 无触摸屏，一切交互走 D-pad，改 TV 页面不能只验触控。
-- **Web 导入**：TV 上敲订阅链接不现实，`src/tv/web_import_service.dart` 在导入流程期间起一个局域网 HTTP 服务（随机端口、一次性提交、默认 5 分钟超时自动关停，仅导入期间存活），手机浏览器打开 `http://<TV的IP>:<端口>` 粘贴链接推送给 TV。页面在 `ui/subs/tv/web_import_page_tv.dart`。
+- **焦点**：`ui/widgets/tv/` 下 `TvCard` / `TvStyle` / `TvFocusScope`（首焦管理 + 焦点意外丢失后按方向键恢复到首个可聚焦项）；根部的 `TvRoot` 换 TV 色调、按 960 宽的画布整体放大，并丢掉确认键按住时的连发。TV 无触摸屏，一切交互走 D-pad，改 TV 页面不能只验触控。
+- **Web 导入**（界面上叫「用手机添加订阅」）：TV 上敲订阅链接不现实，`src/tv/web_import_service.dart` 在导入流程期间起一个局域网 HTTP 服务（随机端口、一次性提交、默认 5 分钟超时自动关停，仅导入期间存活），手机浏览器打开 `http://<TV的IP>:<端口>` 粘贴链接推送给 TV。页面在 `ui/subs/tv/web_import_page_tv.dart`。
 - **Android 侧声明**（`android/app/src/main/AndroidManifest.xml`）：activity 同时挂 `LAUNCHER` 与 `LEANBACK_LAUNCHER` category，`android.software.leanback` 与 `android.hardware.touchscreen` 均为 `required="false"`——不强制 leanback 才不影响手机侧载安装，不声明 touchscreen 可选会被部分 TV 环境拒装。
-- **验证与测试**：`docs/superpowers/tv-verify-checklist.md` 是 TV 改动的手动验证清单（模拟器 D-pad 全流程、返回键逐层、盒子真机复验项），改 TV 代码后照它走一遍；测试放 `test/tv/`（探测与服务）与 `test/ui/**/*_tv_test.dart`（各页 TV 形态）。
+- **验证与测试**：`docs/superpowers/tv-verify-checklist.md` 是 TV 改动的手动验证清单（模拟器 D-pad 全流程、返回键逐层、盒子真机复验项），改 TV 代码后照它走一遍；测试放 `test/tv/`（探测与服务）与 `test/ui/**/*_tv*_test.dart`（各页 TV 形态）。
 
 ## Key Patterns
 

@@ -580,7 +580,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                   for (var index = 0; index < state.groups.length; index++)
                     (r) {
                       final entry = _buildGroupEntry(context, state, index, groupIndex, r);
-                      // 右边没有能拿焦点的选中节点（没连接、或这一组自动选节点）：默认焦点落在左边这一组上
+                      // 不能换节点时（没连接、或这一组自动选节点）：默认焦点落在左边这一组上
                       final nodeMarked = connected &&
                           group.selectable &&
                           (group.items?.any((item) => item.tag == group.selected) ?? false);
@@ -827,7 +827,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       _gridControllers.putIfAbsent(tag, () => ScrollController(initialScrollOffset: initialOffset));
 
   /// 一张节点卡片：名字加延迟；正在用的节点是深蓝底，并标成默认焦点。
-  /// 不能换时（没连接，或这一组自动选节点）不带底色，[note] 是为什么；能换时 [note] 为 null。
+  /// 不能换时（没连接，或这一组自动选节点）没选中的不带底色，[note] 是为什么；能换时 [note] 为 null。
   Widget _buildNodeCard(
     BuildContext context,
     ClientGroup group,
