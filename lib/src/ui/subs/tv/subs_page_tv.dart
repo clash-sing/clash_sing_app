@@ -154,17 +154,23 @@ class _SubsPageTvState extends State<SubsPageTv> {
     return item != null && item.mounted ? item : null;
   }
 
-  /// 拿着焦点的那一项没有整块露出来时，滚到它
-  void _revealFocus() {
-    final item = _focusedItem;
-    if (item == null) return;
-    // 滚到整张卡片：焦点只在卡片左边的正文上，右边那列胶囊可能比正文高
+  /// [item] 所在的整张卡片；不在卡片里（「添加订阅」）时是它自己
+  BuildContext _cardOf(BuildContext item) {
     BuildContext card = item;
     item.visitAncestorElements((element) {
       if (element.widget is! _SubCard) return true;
       card = element;
       return false;
     });
+    return card;
+  }
+
+  /// 拿着焦点的那一项没有整块露出来时，滚到它
+  void _revealFocus() {
+    final item = _focusedItem;
+    if (item == null) return;
+    // 滚到整张卡片：焦点只在卡片左边的正文上，右边那列胶囊可能比正文高
+    final card = _cardOf(item);
     // 焦点在胶囊上时，胶囊整颗看得见就不用滚；焦点在卡片上时看整张卡片
     final onChip = item.findAncestorWidgetOfExactType<_ActionChip>() != null;
     final box = (onChip ? item : card).findRenderObject();
@@ -220,12 +226,29 @@ class _SubsPageTvState extends State<SubsPageTv> {
     return KeyEventResult.handled;
   }
 
-  /// 交出焦点并把它滚进屏幕（和框架的方向遍历一样：往上走时露出上沿，往下走时露出下沿）
+  /// 交出焦点并把它滚进屏幕（和框架的方向遍历一样：往上走时露出上沿，往下走时露出下沿）。
+  /// 走到卡片上时露出整张卡片，连同放大多出来的一点：焦点只在卡片左边的正文上，
+  /// 只露出正文的话，卡片的下边和描边还在屏幕外面。
   void _moveTo(FocusNode node, {required bool up}) {
     FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
       node,
       alignmentPolicy: up ? ScrollPositionAlignmentPolicy.keepVisibleAtStart : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
+    final item = node.context;
+    if (item == null || !_cards.containsValue(node)) return;
+    final card = _cardOf(item);
+    final box = card.findRenderObject();
+    final position = Scrollable.maybeOf(card)?.position;
+    if (box is! RenderBox || position == null) return;
+    final viewport = RenderAbstractViewport.of(box);
+    final rect = (Offset.zero & box.size).inflate(TvStyle.focusGrowRoomY);
+    final top = viewport.getOffsetToReveal(box, 0, rect: rect).offset;
+    final bottom = viewport.getOffsetToReveal(box, 1, rect: rect).offset;
+    // 卡片比一屏还高时（字号很大）露出的是上沿
+    final offset = position.pixels.clamp(bottom < top ? bottom : top, top);
+    if (offset != position.pixels) {
+      position.jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
   }
 
   /// 删掉 [id] 之前把焦点交给它后面的那个订阅，没有后面的交给前面的，一个都不剩时交给「添加订阅」。

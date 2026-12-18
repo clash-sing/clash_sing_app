@@ -369,6 +369,25 @@ void main() {
     });
   }
 
+  testWidgets('960x540：从最后一项一路按上键回到第一行，组名也露出来', (tester) async {
+    await pumpSettings(tester, size: const Size(960, 540));
+    final theme = find.byKey(const ValueKey('tv-setting-theme'), skipOffstage: false);
+    final position = Scrollable.of(tester.element(theme)).position;
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    expect(position.pixels, greaterThan(0), reason: '列表一屏就放得下，测不出滚动');
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+    }
+    final onFirstRow = FocusManager.instance.primaryFocus!.context!
+        .findAncestorWidgetOfExactType<TvOptionRow<ThemeMode>>();
+    expect(onFirstRow?.key, const ValueKey('tv-setting-theme'), reason: '焦点应该在第一行');
+    expect(position.pixels, 0, reason: '第一行上面的组名没有露出来');
+  });
+
   testWidgets('960x540、1.3 倍字号、内核没运行：一路按下键能走到最后的「允许不安全连接」', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

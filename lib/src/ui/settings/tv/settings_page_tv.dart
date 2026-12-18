@@ -137,16 +137,18 @@ class _SettingsPageTvState extends State<SettingsPageTv> {
           children: [
             // 和手机设置页一样：主题和语言合成「外观与语言」一组
             _group(context, l10n.appearanceAndLanguage, [
-              (r) => TvOptionRow<ThemeMode>(
-                    key: const ValueKey('tv-setting-theme'),
-                    radius: r,
-                    autofocus: true,
-                    title: l10n.appTheme,
-                    options: [
-                      for (final e in ThemeMode.values) (_getThemeString(context, e), e),
-                    ],
-                    value: settings.themeMode,
-                    onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
+              (r) => TvListEnd.top(
+                    child: TvOptionRow<ThemeMode>(
+                      key: const ValueKey('tv-setting-theme'),
+                      radius: r,
+                      autofocus: true,
+                      title: l10n.appTheme,
+                      options: [
+                        for (final e in ThemeMode.values) (_getThemeString(context, e), e),
+                      ],
+                      value: settings.themeMode,
+                      onPick: (mode) => context.read<SettingsCubit>().updateThemeMode(mode),
+                    ),
                   ),
               // null 表示跟随系统（cubit 内部清空存储键）
               (r) => TvOptionRow<Locale?>(
