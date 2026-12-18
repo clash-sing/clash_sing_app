@@ -531,7 +531,8 @@ class _SubCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: TvStyle.caption, color: mut),
               ),
-              if (data.syncStatus != SyncStatus.success) ...[
+              // 更新中只由「更新中」那颗胶囊表示：这里多一行转圈，文字会上下跳
+              if (data.syncStatus == SyncStatus.error) ...[
                 const SizedBox(height: 8),
                 SyncNote(
                   status: data.syncStatus,
