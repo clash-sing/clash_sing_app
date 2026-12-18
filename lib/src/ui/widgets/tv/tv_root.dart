@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +10,44 @@ import 'tv_style.dart';
 
 /// TV 形态的根部：和手机同一套色调，连上或断开时整套界面一起换（400ms 渐变），
 /// 再按设计画布的宽度整体放大（见 [TvScale]）。
-class TvRoot extends StatelessWidget {
+///
+/// 确认键按住时系统的连发也在这里丢掉：一次按下只做一次动作。按住期间连上了、换了页、打开了对话框，
+/// 连发会落到新的状态或新的焦点上（刚连上又断开，对话框里的第一项被直接按下）。
+class TvRoot extends StatefulWidget {
   const TvRoot({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  State<TvRoot> createState() => _TvRootState();
+}
+
+class _TvRootState extends State<TvRoot> {
+  /// 会触发确认的键（和 App 默认的确认键快捷键一致）
+  static final Set<LogicalKeyboardKey> _activateKeys = {
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  /// 只丢确认键的连发；按下、松开和别的键（方向键要连发）照常派发。
+  /// 要在焦点派发之前拦：对话框不在某一页的子树里，有的确认键只有 App 默认的快捷键接。
+  static KeyEventResult _dropConfirmRepeats(KeyEvent event) =>
+      event is KeyRepeatEvent && _activateKeys.contains(event.logicalKey) ? KeyEventResult.handled : KeyEventResult.ignored;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_dropConfirmRepeats);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_dropConfirmRepeats);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +57,7 @@ class TvRoot extends StatelessWidget {
         data: tvTheme(Theme.of(context).brightness, connected: connected),
         duration: Motion.tone,
         child: Builder(
-          builder: (context) => ColoredBox(color: AppTone.of(context).page, child: child),
+          builder: (context) => ColoredBox(color: AppTone.of(context).page, child: widget.child),
         ),
       ),
     );
