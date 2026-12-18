@@ -10,10 +10,16 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 订阅表里的到期时间（epoch 秒；兼容毫秒）转成日期。
+///
+/// 数值是订阅给的，可能是任何整数：超出 [DateTime] 能表示的范围时（例如按纳秒写的）当成没有到期时间。
 DateTime? expiryDate(int? value) {
   if (value == null || value <= 0) return null;
-  return DateTime.fromMillisecondsSinceEpoch(value > 100000000000 ? value : value * 1000);
+  final ms = value > 100000000000 ? value : value * 1000;
+  return ms > _maxDateMs ? null : DateTime.fromMillisecondsSinceEpoch(ms);
 }
+
+/// [DateTime] 能表示的最大毫秒数，再大就抛错。
+const int _maxDateMs = 8640000000000000;
 
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
