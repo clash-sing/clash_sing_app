@@ -259,6 +259,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     switch (target.kind) {
       case _SpotKind.group:
         _groupNode(layout.groupIndex).requestFocus();
+        // 框架可能已经把焦点还给了这一组：再要一次焦点不会有变化，列表要在这里滚
+        _revealGroup(layout.groupIndex);
       case _SpotKind.test:
         _testNode.requestFocus();
       case _SpotKind.card:
