@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -18,6 +19,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/proxies_sort.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -35,15 +37,18 @@ import 'package:material_ui/material_ui.dart';
 /// 网格上方一行写组名和项数，后面是对这一组的测速；排序方式不常改，放在设置页里。
 ///
 /// 方向键按行列号走，不按几何猜（左右两栏、网格和测速离得近的不一定是要去的）：
-/// - 组：→ 进网格，落在这一组正在用的节点上（节点按不了时到测速）；
+/// - 组：→ 进网格，落在这一组正在用的节点上（这一组没有节点时到测速）；
 /// - 节点：←→ 在一行里走（最左一列按 ← 回到正在显示的组，最右停住），↑↓ 按列走
 ///   （下一行短了落在最后一个；最上一行按 ↑ 到测速）；
 /// - 测速：↓ 回到来的那个节点，← 回组。
 /// 网格滚动时让焦点那一格上下至少露出半行，不贴着边。
 ///
-/// 没连接时节点和测速都按不了（内核没在跑），不带底色、拿不到焦点，焦点落在左边的组上。
+/// 没连接（内核没在跑）、或这一组自动选节点时不能换节点：节点不带底色，打开时焦点落在左边的组上；
+/// 仍能用方向键逐格看（不然首屏以外的节点遥控器看不到），按确认键不换节点，网格上面那句说明晃一下。
+/// 没连接时测速拿不到焦点。
 ///
-/// 页面露在外面时总有一个看得见、按得动的焦点：拿着焦点的项按不了或不在了（断开、节点被删掉……），
+/// 页面露在外面时总有一个看得见、按得动的焦点：拿着焦点的项拿不了焦点或不在了（断开时的测速、
+/// 节点被删掉……），
 /// 焦点交给正在显示的那一组；被盖住或在后台时不抢焦点，重新露出来时再补（见 [_ProxiesPageTvState._settleFocus]）。
 ///
 /// 左边的组和右边的节点各拼成一组拼块（节点按列拼，和手机的节点网格一样）。
@@ -168,17 +173,17 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     return tag == null ? null : (kind: _SpotKind.card, group: _cardNodesGroup, node: tag);
   }
 
-  /// [spot] 现在还在、还按得了
+  /// [spot] 现在还在、还拿得了焦点。节点断开以后仍拿得了（只是不能换），焦点留在原来的节点上
   bool _alive(_Spot spot, _GridLayout layout) => switch (spot.kind) {
     _SpotKind.group => true,
     _SpotKind.test => layout.connected,
-    _SpotKind.card => layout.pickable && spot.group == layout.groupTag && layout.tags.contains(spot.node),
+    _SpotKind.card => spot.group == layout.groupTag && layout.tags.contains(spot.node),
   };
 
-  /// 第一次打开的规则：焦点落在这一组正在用的节点上；节点按不了时落在组上
+  /// 第一次打开的规则：焦点落在这一组正在用的节点上；不能换节点时落在组上
   _Spot _defaultSpot(_GridLayout layout) {
     final spot = (kind: _SpotKind.card, group: layout.groupTag, node: layout.selected);
-    return _alive(spot, layout) ? spot : _groupSpot;
+    return layout.pickable && _alive(spot, layout) ? spot : _groupSpot;
   }
 
   /// 这一页露在外面：在前台，而且没有被对话框或别的页面盖住（每一层导航里都在最上面）
@@ -228,8 +233,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     });
   }
 
-  /// 让焦点落在看得见、按得动的项上。记着的那一项还按得了就是它，没有动过时什么都不做；
-  /// 按不了或不在了，换成正在显示的那一组。页面没露在外面、焦点在对话框之类的地方时不抢，
+  /// 让焦点落在看得见、按得动的项上。记着的那一项还拿得了焦点就是它，没有动过时什么都不做；
+  /// 拿不了或不在了，换成正在显示的那一组。页面没露在外面、焦点在对话框之类的地方时不抢，
   /// 等焦点回到这一页时再交（见 [_onFocusMoved]、[_onFrontChanged]）。
   void _settleFocus() {
     if (!mounted) return;
@@ -302,6 +307,19 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         () => FocusNode(debugLabel: 'tv-group-$index', onKeyEvent: (_, event) => _onGroupKey(index, event)),
       );
 
+  /// 在不能换的节点上按了确认键：网格上面那句说明晃一下
+  final Nudge _noteNudge = Nudge();
+
+  /// 不能换节点时按了确认键。系统关了动画时晃不了，把 [note] 用提示条写出来；否则给读屏播报一句
+  void _pointAtNote(String note) {
+    _noteNudge.fire();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      SnackBarUtil.show(note);
+    } else {
+      SemanticsService.sendAnnouncement(View.of(context), note, Directionality.of(context));
+    }
+  }
+
   /// 测速按钮的焦点
   late final FocusNode _testNode = FocusNode(debugLabel: 'tv-proxies-test', onKeyEvent: (_, event) => _onTestKey(event));
 
@@ -332,7 +350,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
 
   /// 组上按键：
   /// - ↑↓ 在组之间走，最上、最下停住（左边下面空着时按几何找会跳进网格里随便一格）；
-  /// - → 进网格，落在这一组正在用的节点上（没有就第一个）；节点按不了时到测速，测速也按不了时停住。
+  /// - → 进网格，落在这一组正在用的节点上（没有就第一个）；这一组没有节点时到测速，测速也按不了时停住。
   KeyEventResult _onGroupKey(int index, KeyEvent event) {
     if (!_isMove(event)) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -353,7 +371,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     if (key != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
     final layout = _layout;
     if (layout == null || layout.groupIndex != index) return KeyEventResult.handled;
-    if (layout.pickable && layout.tags.isNotEmpty) {
+    if (layout.tags.isNotEmpty) {
       _focusCard(layout, math.max(0, layout.tags.indexOf(layout.selected ?? '')));
     } else if (layout.connected) {
       _testNode.requestFocus();
@@ -370,7 +388,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     if (key == LogicalKeyboardKey.arrowLeft) {
       _groupNode(layout.groupIndex).requestFocus();
     } else if (key == LogicalKeyboardKey.arrowDown) {
-      if (layout.pickable && layout.tags.isNotEmpty) {
+      if (layout.tags.isNotEmpty) {
         var index = layout.tags.indexOf(_cameFrom ?? '');
         if (index < 0) index = math.max(0, layout.tags.indexOf(layout.selected ?? ''));
         _focusCard(layout, index);
@@ -406,8 +424,11 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         if (col < columns - 1 && index + 1 < count) _focusCard(layout, index + 1);
       case LogicalKeyboardKey.arrowUp:
         if (row == 0) {
-          _cameFrom = tag;
-          _testNode.requestFocus();
+          // 没连接时测速按不了：停住
+          if (layout.connected) {
+            _cameFrom = tag;
+            _testNode.requestFocus();
+          }
         } else {
           _focusCard(layout, index - columns);
         }
@@ -474,6 +495,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       node.dispose();
     }
     _testNode.dispose();
+    _noteNudge.dispose();
     _groupScroll.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     FocusManager.instance.removeListener(_onFocusMoved);
@@ -606,7 +628,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
   }
 
   /// 右侧节点网格：按排序设置排列，按列拼成一组拼块；不可选组（如 urltest）的节点、
-  /// 没连接时的节点不可聚焦。选中的节点标成默认焦点；它在下面看不见的地方时，
+  /// 没连接时的节点只能看、不能换。能换节点时选中的节点标成默认焦点；它在下面看不见的地方时，
   /// 第一次显示就先滚到它那一行。
   Widget _buildNodeGrid(
     BuildContext context,
@@ -649,6 +671,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     final maxCrossAxisExtent = 300.0 * textScale.clamp(1.0, 2.0);
     final mainAxisExtent = 28 + 40 * textScale;
     final selectedIndex = sortedItems.indexWhere((item) => item.tag == group.selected);
+    // 现在为什么不能换节点；能换时没有这一句
+    final note = !connected
+        ? l10n.nodesNotConnectedNote
+        : group.selectable
+        ? null
+        // 自动选节点的组：节点只能看、不能选，上面写一句为什么
+        : l10n.autoGroupHint;
     final grid = LayoutBuilder(
       builder: (context, constraints) {
         // 一行放几格：每格不宽于 maxCrossAxisExtent（和 SliverGridDelegateWithMaxCrossAxisExtent 同一个算法）。
@@ -693,17 +722,11 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
             group,
             sortedItems[index],
             radius: tileRadius(index: index, count: sortedItems.length, columns: columns),
-            connected: connected,
+            note: note,
           ),
         );
       },
     );
-    final note = !connected
-        ? l10n.nodesNotConnectedNote
-        : group.selectable
-        ? null
-        // 自动选节点的组：节点只能看、不能选，上面写一句为什么按不动
-        : l10n.autoGroupHint;
     final count = group.items?.length ?? 0;
     // 网格上方一行：组名和项数，后面是对这一组的测速（测的就是下面这些节点）。
     // 名字很长时截断的是名字，「· N 项」留在后面；读屏仍读成一句
@@ -769,9 +792,12 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         if (note != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
-            child: Text(
-              note,
-              style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
+            child: Shake(
+              signal: _noteNudge,
+              child: Text(
+                note,
+                style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
+              ),
             ),
           ),
         Expanded(
@@ -797,17 +823,17 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       _gridControllers.putIfAbsent(tag, () => ScrollController(initialScrollOffset: initialOffset));
 
   /// 一张节点卡片：名字加延迟；正在用的节点是深蓝底，并标成默认焦点。
-  /// 按不了的（没连接，或这一组自动选节点）不带底色、拿不到焦点，只能看。
+  /// 不能换时（没连接，或这一组自动选节点）不带底色，[note] 是为什么；能换时 [note] 为 null。
   Widget _buildNodeCard(
     BuildContext context,
     ClientGroup group,
     ClientGroupItem item, {
     required BorderRadius radius,
-    required bool connected,
+    required String? note,
   }) {
     final tone = AppTone.of(context);
     final selected = group.selected == item.tag;
-    final pickable = connected && group.selectable;
+    final pickable = note == null;
     // 测过但没有结果（逐个测速时测不通，或整组测速过了超时还没有结果）写「超时」
     final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
     final card = TvCard(
@@ -819,11 +845,12 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       radius: radius,
       color: pickable ? null : const Color(0x00000000),
       padding: const EdgeInsets.fromLTRB(18, 10, 16, 10),
+      // 不能换时也拿得到焦点（网格跟着焦点滚，才看得完），按了指给人看上面那句说明
       onActivate: pickable
           ? () => context
                 .read<ProxiesCubit>()
                 .selectProxy(groupTag: group.tag, outboundTag: item.tag)
-          : null,
+          : () => _pointAtNote(note),
       child: Row(
         children: [
           Expanded(
@@ -887,7 +914,7 @@ class _GridLayout {
   /// 一格的高度（不含缝）
   final double cellHeight;
 
-  /// 节点按得了（连着、这一组能手动选）
+  /// 能换节点（连着、这一组能手动选）
   final bool pickable;
 
   /// 连着（测速按得了）

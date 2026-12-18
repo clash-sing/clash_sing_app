@@ -45,8 +45,10 @@ void main() {
       expectRevealed(tester, rig, 'tv-group-item-$index');
     });
 
-    testWidgets('第 $index 组：焦点在节点上时断开，焦点交给这一组并滚进屏幕', (tester) async {
+    testWidgets('第 $index 组：焦点在测速上时断开，焦点交给这一组并滚进屏幕', (tester) async {
       final rig = await TvProxiesRig.pump(tester, groups: groups(), live: 'group-$index');
+      await rig.press(up);
+      expect(rig.focusedKey, 'tv-proxies-test');
       await rig.disconnect();
       expectRevealed(tester, rig, 'tv-group-item-$index');
     });

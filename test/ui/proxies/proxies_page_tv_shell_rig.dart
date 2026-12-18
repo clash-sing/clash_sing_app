@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show scaffoldMessengerKey;
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
@@ -84,6 +85,7 @@ class TvProxiesRig {
         BlocProvider<GroupCubit>.value(value: group),
       ],
       child: MaterialApp.router(
+        scaffoldMessengerKey: scaffoldMessengerKey,
         routerConfig: router,
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
@@ -319,6 +321,12 @@ class PushProxiesCubit extends ProxiesCubit {
   int _pushes = 0;
 
   final List<({String? groupTag, void Function()? onFallback})> tested = [];
+
+  /// 换节点的请求：(组, 节点)
+  final List<(String, String)> picked = [];
+
+  @override
+  void selectProxy({required String groupTag, required String outboundTag}) => picked.add((groupTag, outboundTag));
 
   @override
   ProxiesState get state => _current;

@@ -157,12 +157,11 @@ void main() {
     expect(row.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('tv-proxy-card-节点A'))).top));
   });
 
-  testWidgets('没连接时写明连接后才能换节点；节点和测速都按不动、拿不到焦点，焦点在左边的组上', (tester) async {
+  testWidgets('没连接时写明连接后才能换节点；测速拿不到焦点，打开时焦点在左边的组上', (tester) async {
     await pumpProxies(tester, proxyState: const ProxyStopped());
 
     final context = tester.element(find.byType(ProxiesPage));
     expect(find.text(S.of(context).nodesNotConnectedNote), findsOneWidget);
-    expect(nodeOf(tester, 'tv-proxy-card-节点A').canRequestFocus, isFalse);
     expect(nodeOf(tester, 'tv-proxies-test').canRequestFocus, isFalse);
     expect(cardHasFocus(tester, 'tv-group-item-0'), isTrue);
   });
@@ -387,21 +386,26 @@ void main() {
     expect(grid.contains(card.topLeft) && grid.contains(card.bottomRight), isTrue);
   });
 
-  testWidgets('这一组的节点按不了（自动选节点）：从组按 → 到测速', (tester) async {
+  testWidgets('这一组自动选节点：从组按 → 到节点上，再按 ↑ 到测速', (tester) async {
     await pumpProxies(tester, chain: ['-auto']);
     expect(focusIn(tester, 'tv-group-item-2'), isTrue);
 
     await press(tester, right);
+    expect(focusIn(tester, 'tv-proxy-card-节点D'), isTrue);
+    await press(tester, up);
     expect(focusIn(tester, 'tv-proxies-test'), isTrue);
     await press(tester, left);
     expect(focusIn(tester, 'tv-group-item-2'), isTrue);
   });
 
-  testWidgets('没连接（节点和测速都按不了）：从组按 → 停在组上', (tester) async {
+  testWidgets('没连接：从组按 → 到节点上，按 ← 回到组', (tester) async {
     await pumpProxies(tester, proxyState: const ProxyStopped());
     expect(focusIn(tester, 'tv-group-item-0'), isTrue);
 
     await press(tester, right);
+    expect(focusIn(tester, 'tv-proxy-card-节点B'), isTrue);
+    await press(tester, left);
+    await press(tester, left);
     expect(focusIn(tester, 'tv-group-item-0'), isTrue);
   });
 

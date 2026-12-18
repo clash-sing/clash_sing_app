@@ -11,8 +11,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'proxies_page_tv_shell_rig.dart';
 
-/// 电视节点页在前台时总有一个看得见、按得动的焦点：拿着焦点的项按不了或不在了，
-/// 焦点交给正在显示的那一组；原来的焦点仍按得了时不动它；页面没露在外面时不抢焦点。
+/// 电视节点页在前台时总有一个看得见、按得动的焦点：拿着焦点的项拿不了焦点或不在了，
+/// 焦点交给正在显示的那一组；原来的焦点还在时不动它（断开以后节点不能换，但仍能看）；
+/// 页面没露在外面时不抢焦点。
 void main() {
   setUp(SettingsStorage.mockInit);
 
@@ -34,20 +35,18 @@ void main() {
     return rig;
   }
 
-  testWidgets('焦点在节点上时断开：交给正在显示的组，不换成别的组，方向键能继续走；连回来焦点留在原处', (tester) async {
+  testWidgets('焦点在节点上时断开：留在原来的节点上，不换成别的组，方向键能继续走；连回来焦点留在原处', (tester) async {
     final rig = await onSecond(tester);
     await rig.disconnect();
-    rig.expectFocused('tv-group-item-1', reason: '断开以后焦点应在正在显示的组上');
+    rig.expectFocused('tv-proxy-card-b1', reason: '断开以后焦点应留在原来的节点上');
     expect(rig.shownGroup, 'group-b');
-    expect(rig.paintedFocused, ['tv-group-item-1']);
+    expect(rig.paintedFocused, ['tv-proxy-card-b1']);
 
-    await rig.press(down);
-    rig.expectFocused('tv-group-item-2');
-    await rig.press(up);
-    rig.expectFocused('tv-group-item-1');
+    await rig.press(right);
+    rig.expectFocused('tv-proxy-card-b2');
 
     await rig.connect();
-    rig.expectFocused('tv-group-item-1');
+    rig.expectFocused('tv-proxy-card-b2');
     expect(rig.shownGroup, 'group-b');
   });
 
@@ -59,7 +58,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       expect(rig.shownGroup, 'group-b', reason: '第 $i 帧');
     }
-    rig.expectFocused('tv-group-item-1');
+    rig.expectFocused('tv-proxy-card-b1');
   });
 
   testWidgets('焦点在测速上时断开：交给正在显示的组，测速和节点都不再画成有焦点的样子', (tester) async {
@@ -84,14 +83,13 @@ void main() {
     expect(rig.shownGroup, 'group-b');
   });
 
-  testWidgets('这一组变成自动选节点的：焦点在节点上时交给这一组，在测速上时不动', (tester) async {
+  testWidgets('这一组变成自动选节点的：焦点在节点上、在测速上时都不动', (tester) async {
     final rig = await onSecond(tester);
     await rig.pushGroups([first, second(selectable: false), third]);
-    rig.expectFocused('tv-group-item-1', reason: '节点按不了以后焦点应在正在显示的组上');
+    rig.expectFocused('tv-proxy-card-b1', reason: '不能换以后焦点应留在原来的节点上');
     expect(rig.shownGroup, 'group-b');
 
     await rig.pushGroups([first, second(), third]);
-    await rig.press(right);
     await rig.press(up);
     expect(rig.focusedKey, 'tv-proxies-test');
     await rig.pushGroups([first, second(selectable: false), third]);
@@ -168,14 +166,24 @@ void main() {
     expect(rig.shownGroup, 'group-b');
   });
 
-  testWidgets('对话框盖着时断开：对话框里的焦点不动；关掉以后焦点在正在显示的组上', (tester) async {
+  testWidgets('对话框盖着时断开：对话框里的焦点不动；关掉以后焦点回到原来的节点；原来在测速上时到正在显示的组上', (tester) async {
     final rig = await onSecond(tester);
     await rig.openDialog();
     expect(rig.focusedKey, 'dialog');
     await rig.disconnect();
     expect(rig.focusedKey, 'dialog');
     await rig.closeDialog();
-    rig.expectFocused('tv-group-item-1', reason: '对话框关掉以后焦点应在正在显示的组上');
+    rig.expectFocused('tv-proxy-card-b1', reason: '对话框关掉以后焦点应回到原来的节点上');
+    expect(rig.shownGroup, 'group-b');
+
+    await rig.connect();
+    await rig.press(up);
+    expect(rig.focusedKey, 'tv-proxies-test');
+    await rig.openDialog();
+    await rig.disconnect();
+    expect(rig.focusedKey, 'dialog');
+    await rig.closeDialog();
+    rig.expectFocused('tv-group-item-1', reason: '测速按不了，焦点应在正在显示的组上');
     expect(rig.shownGroup, 'group-b');
   });
 
@@ -229,7 +237,7 @@ void main() {
     rig.expectFocused('tv-group-item-1');
   });
 
-  testWidgets('对话框弹在这一页自己的导航里：断开时不抢焦点，关掉以后焦点在正在显示的组上', (tester) async {
+  testWidgets('对话框弹在这一页自己的导航里：断开时不抢焦点，关掉以后焦点回到原来的节点', (tester) async {
     final rig = await onSecond(tester);
     rig.showTvDialog(root: false);
     await rig.settle();
@@ -237,7 +245,7 @@ void main() {
     await rig.disconnect();
     expect(rig.focusedKey, 'dialog');
     await rig.closeDialog(root: false);
-    rig.expectFocused('tv-group-item-1');
+    rig.expectFocused('tv-proxy-card-b1');
   });
 
   testWidgets('被顶层页面盖住时断开：那一页的焦点不动；退回来以后焦点在正在显示的组上', (tester) async {
