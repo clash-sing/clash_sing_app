@@ -13,6 +13,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -113,31 +114,65 @@ class _SubsPageTvState extends State<SubsPageTv> {
   void initState() {
     super.initState();
     FocusManager.instance.addEarlyKeyEventHandler(_dropHeldRepeats);
-    FocusManager.instance.addListener(_revealFirstFocus);
+    FocusManager.instance.addListener(_onFocusChange);
   }
 
-  /// 打开这一页时焦点落在当前订阅上，它可能在一屏以外：焦点框不会自己把列表带过去，
-  /// 要滚到它，屏幕上才看得到焦点。只管第一次落进这一页的焦点，之后由方向键各自滚动。
-  void _revealFirstFocus() {
+  /// 焦点现在是不是在这一页的某一项上；还没有落进来过时是 null
+  bool? _focusInPage;
+
+  /// 焦点从这一页外面落到某一项上（打开这一页，或者从扫码页、删除确认框、别的分支回来）时，
+  /// 这一项可能在一屏以外：焦点框不会自己把列表带过去，要滚到它，屏幕上才看得到焦点。
+  /// 在这一页里面走的时候由方向键各自滚动，这里不管。
+  void _onFocusChange() {
+    final inPage = _focusedItem != null;
+    if (inPage == _focusInPage) return;
+    final first = _focusInPage == null;
+    if (!inPage) {
+      if (!first) _focusInPage = false;
+      return;
+    }
+    _focusInPage = true;
+    if (first) {
+      _revealFocus();
+      return;
+    }
+    // 离开期间订阅可能多了、少了：等列表按现在的订阅排好，才知道这一项在哪里
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// 拿着焦点的那一项（卡片、胶囊或「添加订阅」）；焦点不在这一页里时是 null
+  BuildContext? get _focusedItem {
     final focused = FocusManager.instance.primaryFocus;
     final inPage = focused != null &&
         (focused == _add || _Part.values.any((part) => _mapOf(part).containsValue(focused)));
-    if (!inPage) return;
-    FocusManager.instance.removeListener(_revealFirstFocus);
-    final target = focused.context;
-    if (target == null || !target.mounted) return;
+    final item = inPage ? focused.context : null;
+    return item != null && item.mounted ? item : null;
+  }
+
+  /// 拿着焦点的那一项没有整块露出来时，滚到它
+  void _revealFocus() {
+    final item = _focusedItem;
+    if (item == null) return;
     // 滚到整张卡片：焦点只在卡片左边的正文上，右边那列胶囊可能比正文高
-    BuildContext card = target;
-    target.visitAncestorElements((element) {
+    BuildContext card = item;
+    item.visitAncestorElements((element) {
       if (element.widget is! _SubCard) return true;
       card = element;
       return false;
     });
-    final box = card.findRenderObject();
+    // 焦点在胶囊上时，胶囊整颗看得见就不用滚；焦点在卡片上时看整张卡片
+    final onChip = item.findAncestorWidgetOfExactType<_ActionChip>() != null;
+    final box = (onChip ? item : card).findRenderObject();
     final position = Scrollable.maybeOf(card)?.position;
     if (box == null || position == null) return;
-    // 本来就整张看得见时不滚；要滚就滚到中间，上下都露出相邻的卡片，不贴着屏幕的边
-    if (RenderAbstractViewport.of(box).getOffsetToReveal(box, 1).offset <= position.pixels) return;
+    // 本来就整块看得见时不滚；要滚就滚到中间，上下都露出相邻的卡片，不贴着屏幕的边
+    final viewport = RenderAbstractViewport.of(box);
+    final belowTop = viewport.getOffsetToReveal(box, 0).offset >= position.pixels - precisionErrorTolerance;
+    final aboveBottom = viewport.getOffsetToReveal(box, 1).offset <= position.pixels + precisionErrorTolerance;
+    if (belowTop && aboveBottom) return;
     Scrollable.ensureVisible(card, alignment: 0.5);
   }
 
@@ -208,7 +243,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_dropHeldRepeats);
-    FocusManager.instance.removeListener(_revealFirstFocus);
+    FocusManager.instance.removeListener(_onFocusChange);
     for (final part in _Part.values) {
       for (final node in _mapOf(part).values) {
         node.dispose();
@@ -524,6 +559,20 @@ class _SubCard extends StatelessWidget {
     );
   }
 
+  /// 确认框里写的订阅名：名字是外部给的，没有长度限制，太长时截断，不把两颗按钮挤出屏幕。
+  /// 只截名字，后面的半句话要留着。长度限制和 `firstLineOf` 一样是 80 个码元；在字和字之间截，
+  /// 由几个码元拼成的一个字（例如国旗）不从中间断开，断开的半个字画不出来。
+  static String _shortName(String name) {
+    final line = name.replaceAll(RegExp(r'[\n\r\v\f\u0085\u2028\u2029]+'), ' ');
+    if (line.length <= 80) return line;
+    final kept = StringBuffer();
+    for (final char in line.characters) {
+      if (kept.length + char.length > 80) break;
+      kept.write(char);
+    }
+    return '$kept…';
+  }
+
   /// 删除前再确认一次（文案和手机的确认框相同）。焦点先落在「取消」上：
   /// 连按两下确认键不会把订阅删掉。
   Future<void> _confirmDelete(BuildContext context, String? name) async {
@@ -540,7 +589,7 @@ class _SubCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l10n.confirmDeleteMsg(name ?? '--'),
+                  l10n.confirmDeleteMsg(name == null ? '--' : _shortName(name)),
                   style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
                 ),
                 const SizedBox(height: TvStyle.gap),
