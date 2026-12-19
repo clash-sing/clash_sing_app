@@ -1337,22 +1337,115 @@ void main() {
     });
   });
 
-  // TV 仍是系统原来的提示条：排法、关闭按钮、点击的接法都交给主题，不由这里指定
-  group('TV 的提示条不指定排法、关闭按钮和点击的接法', () {
+  // TV 和手机同一种胶囊：不排队、悬浮；位置在右上角，和页头同一行
+  group('TV 的提示条：和手机同一种胶囊，放在右上角', () {
     setUp(() => setTvMode(true));
     tearDown(resetTvMode);
 
-    testWidgets('三项都留给主题', (tester) async {
+    Future<void> pumpTv(WidgetTester tester, {Size size = const Size(960, 540), double? top, VoidCallback? onTapBelow}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Widget page = Scaffold(
+        body: GestureDetector(
+          key: const ValueKey('below'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTapBelow,
+          child: const SizedBox.expand(),
+        ),
+      );
+      if (top != null) page = TvToastTop(top: top, child: page);
+      await tester.pumpWidget(MaterialApp(theme: lightTheme, scaffoldMessengerKey: scaffoldMessengerKey, home: page));
+    }
+
+    testWidgets('新的一条顶掉旧的', (tester) async {
+      await pumpTv(tester);
+      SnackBarUtil.show('提示一');
+      await tester.pump();
+      SnackBarUtil.show('提示二');
+      await tester.pumpAndSettle();
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).behavior, SnackBarBehavior.floating);
+      expect(find.text('提示一'), findsNothing);
+      expect(find.text('提示二'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 13));
+    });
+
+    for (final size in const [Size(960, 540), Size(1280, 720)]) {
+      testWidgets('和页头同一行：胶囊离上 27、离右 48（${size.width.toInt()} 宽）', (tester) async {
+        await pumpTv(tester, size: size);
+        SnackBarUtil.show('提示');
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(toast);
+        expect(rect.top, moreOrLessEquals(27, epsilon: 0.01));
+        expect(rect.right, moreOrLessEquals(size.width - 48, epsilon: 0.01));
+        await tester.pumpAndSettle(const Duration(seconds: 13));
+      });
+    }
+
+    testWidgets('页面指定了更低的位置（页头右边有按钮）：胶囊放在页头下面', (tester) async {
+      await pumpTv(tester, top: 92);
+      SnackBarUtil.showError('内核命令出错');
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(toast);
+      expect(rect.top, moreOrLessEquals(92, epsilon: 0.01));
+      expect(rect.right, moreOrLessEquals(960 - 48, epsilon: 0.01));
+      await tester.pumpAndSettle(const Duration(seconds: 13));
+    });
+
+    testWidgets('从上面落下来（位移 10 加淡入），整颗胶囊一直在裁剪范围之内；系统关了动画就直接在位', (tester) async {
+      await pumpTv(tester);
+      SnackBarUtil.show('提示');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final mid = tester.getRect(toast);
+      expect(mid.top, lessThan(27), reason: '中途在最终位置的上面');
+      expect(mid.top, greaterThanOrEqualTo(17));
+      final opacity = tester.widget<Opacity>(find.ancestor(of: toast, matching: find.byType(Opacity)).first).opacity;
+      expect(opacity, lessThan(1));
+      for (final corner in [mid.topLeft + const Offset(14, 2), mid.bottomRight - const Offset(14, 2)]) {
+        expect(insideEveryClip(tester, corner), isTrue, reason: '入场中途胶囊 $corner 被裁掉');
+      }
+      await tester.pumpAndSettle();
+      final end = tester.getRect(toast);
+      expect(end.top, moreOrLessEquals(27, epsilon: 0.01));
+      for (final corner in [end.topLeft + const Offset(14, 2), end.bottomRight - const Offset(14, 2)]) {
+        expect(insideEveryClip(tester, corner), isTrue);
+      }
+      await tester.pumpAndSettle(const Duration(seconds: 13));
+
+      // 关了动画：第一帧就在位
       await tester.pumpWidget(
-        MaterialApp(theme: lightTheme, scaffoldMessengerKey: scaffoldMessengerKey, home: const Scaffold(body: SizedBox())),
+        MediaQuery(
+          data: const MediaQueryData(size: Size(960, 540), disableAnimations: true),
+          child: MaterialApp(theme: lightTheme, scaffoldMessengerKey: scaffoldMessengerKey, home: const Scaffold(body: SizedBox.expand())),
+        ),
       );
       SnackBarUtil.show('提示');
       await tester.pump();
-      final bar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(bar.behavior, isNull);
-      expect(bar.showCloseIcon, isNull);
-      expect(bar.hitTestBehavior, isNull);
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+      expect(tester.getRect(toast).top, moreOrLessEquals(27, epsilon: 0.01));
+      await tester.pumpAndSettle(const Duration(seconds: 13));
+    });
+
+    testWidgets('胶囊以外的地方点到下面（遥控器带鼠标时）；点胶囊收起', (tester) async {
+      var below = 0;
+      await pumpTv(tester, onTapBelow: () => below++);
+      SnackBarUtil.show('提示');
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(toast);
+      for (final p in [
+        const Offset(480, 300),
+        Offset(rect.left - 2, rect.center.dy),
+        Offset(rect.center.dx, rect.bottom + 2),
+      ]) {
+        await tester.tapAt(p);
+        await tester.pump();
+      }
+      expect(below, 3);
+      expect(toast, findsOneWidget);
+      await tester.tapAt(rect.center);
+      await tester.pumpAndSettle();
+      expect(toast, findsNothing);
     });
   });
 }

@@ -7,6 +7,8 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/utils/rule_source.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
@@ -44,6 +46,15 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
     _subs.add(_profileCubit.stream.listen((_) => refresh()));
     _subs.add(_subscriptionItemCubit.stream.listen((_) => refresh()));
     refresh();
+    if (profileId != null && _defaultRules == null) unawaited(_loadDefaultRules());
+  }
+
+  /// App 默认规则，用来判断配置里的规则是谁的。读到之前是 null。
+  List<Rule>? _defaultRules = loadedDefaultRules;
+
+  Future<void> _loadDefaultRules() async {
+    _defaultRules = await appDefaultRules();
+    if (!isClosed) refresh();
   }
 
   /// 本域规则行（仓库同步读，position 升序）。
@@ -52,25 +63,33 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
       : _repository.rulesOf(profileId!);
 
   void refresh() {
-    // 对照区订阅原始规则：仅订阅规则页展示本订阅原始规则；
+    // 对照区：仅订阅规则页展示本订阅配置自带的规则；
     // 全局规则页只展示全局附加规则，不得回退到「当前选中订阅」的默认规则。
     final currentProfileId = profileId;
     final originalRules = <Rule>[];
+    var appDefault = false;
+    RuleGroups? groups;
+    final defaultRules = _defaultRules;
     if (currentProfileId != null) {
       _subscriptionItemCubit.ensureLoaded(currentProfileId);
       final singBox =
           _subscriptionItemCubit.state.entryOf(currentProfileId)?.singBox;
-      if (singBox != null) {
+      if (singBox != null) groups = RuleGroups.of(singBox);
+      // 还不知道规则是谁的就先不列，免得标题先写错再改
+      if (singBox != null && defaultRules != null) {
         // 生成的 route.rules 为可空列表，缺省视为无规则
         originalRules.addAll(
           singBox.route.rules?.where((rule) => rule.outbound != null) ?? [],
         );
+        appDefault = areAppDefaultRules(singBox.route.rules ?? const [], defaultRules);
       }
     }
     emit(
       state.copyWith(
         entries: _domainEntries(),
         originalRules: originalRules,
+        appDefault: appDefault,
+        groups: () => groups,
       ),
     );
   }

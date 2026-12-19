@@ -11,12 +11,50 @@ on:
 permissions: {}
 
 jobs:
+  # 前置门禁：正式 v* tag 必须打在 main 分支主线（first-parent）提交上，
+  # 且 tag 版本号与 pubspec.yaml（去除 +N 构建号）一致，防止在 develop 等分支误推 tag 触发生产构建与草稿 Release 创建。
+  verify-tag:
+    name: Verify Tag on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Verify tag commit is on main first-parent
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! git show-ref --verify --quiet refs/remotes/origin/main; then
+            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          fi
+          if ! git rev-list --first-parent refs/remotes/origin/main | awk -v sha="$SHA" '$0 == sha { found = 1 } END { exit(found ? 0 : 1) }'; then
+            echo "::error::tag $TAG ($SHA) 不在 main 分支主线提交上；请先将改动合入 main，切到最新 main 后再打 v* tag。"
+            exit 1
+          fi
+          RAW_VER="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '\r')"
+          PUBSPEC_VER="${RAW_VER%%+*}"
+          EXPECTED_VER="${TAG#v}"
+          if [ "$PUBSPEC_VER" != "$EXPECTED_VER" ]; then
+            echo "::error::tag 版本 ($TAG → $EXPECTED_VER) 与 pubspec.yaml 版本 ($RAW_VER → $PUBSPEC_VER) 不一致。"
+            exit 1
+          fi
+          echo "✓ $TAG 位于 main 主线 ($SHA)，且与 pubspec.yaml 版本 ($RAW_VER) 一致。"
+
   # tag 发布车道的前置：幂等创建 draft release，供三个构建车道直传产物，
   # 彻底绕开 actions/upload-artifact——仓库的 Actions 存储配额曾被其
   # 耗尽（默认 90 天保留累积 2.16GB，且月度用量判定下删光存量仍被拒上传），
   # 而 release 资产不占 Actions 存储配额。
   prepare-release:
     name: Prepare Draft Release
+    needs: verify-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

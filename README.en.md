@@ -20,9 +20,10 @@ Website: [clashsing.com](https://clashsing.com)
 
 ## What it does
 
-- **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import. A single share link (such as `vless://…`) cannot be imported directly. On Android phones and Windows you can also import a local file (json, yaml, yml, or txt).
-- **One-tap connect**: accept the system permission prompts on first connect; after that, traffic goes through the node or direct, according to the selected mode.
-- **Switch nodes**: change the node on the home screen; traffic moves to the new node right away.
+- **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import (routing uses the app's default rules rather than the rules in a Clash subscription); individual nodes that cannot be used are skipped automatically, with the reasons listed on the subscription entry. A single share link (such as `vless://…`) cannot be imported directly. On Android phones, tablets, and Windows you can also import a local file (json, yaml, yml, or txt); on Android TV you can scan a QR code on the "Add from phone" page to send a subscription link from a phone on the same local network.
+- **One-tap connect**: accept the system permission prompts (on first connect on Android, on first launch on Windows); once connected, traffic goes through the node or direct, according to the selected mode.
+- **Switch nodes**: change the node on the home screen (tablets and Windows list nodes directly on the home screen); traffic moves to the new node right away.
+- **Custom rules**: on Android phones, tablets, and Windows, add global or per-subscription routing rules (matching domain, domain suffix, keyword, or regex, IP CIDR, port, or Android package name) to send traffic direct, block it, or route it through a proxy; per-subscription rules can also target a specific proxy group in that subscription.
 - **Disconnect cleanly**: on disconnect the virtual network interface is removed and the phone goes back to a direct connection.
 - **Recovers after network changes**: after switching between Wi-Fi and mobile data, or turning airplane mode on and off, the connection comes back and traffic goes through the node again.
 
@@ -32,7 +33,7 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 
 | File | For |
 | :-- | :-- |
-| `ClashSing-Android-<version>-arm64-v8a.apk` | Recommended. Most 64-bit Android phones |
+| `ClashSing-Android-<version>-arm64-v8a.apk` | Recommended. Most 64-bit Android phones and tablets |
 | `ClashSing-Android-<version>-armeabi-v7a.apk` | 32-bit Android devices |
 | `ClashSing-Android-<version>-x86_64.apk` | x86_64 Android devices, such as Android emulators on a PC |
 | `ClashSing-Android-<version>-universal.apk` | Contains arm64-v8a and x86_64; largest file. 32-bit devices need the armeabi-v7a build |
@@ -41,8 +42,10 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 No installers for macOS, Linux, or iOS yet.
 
 - **Requirements**: Android 8.0 or later; Windows 10 or 11 on x64, or Windows 11 on arm64.
-- **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it uses the TV interface automatically.
+- **Android tablets**: use an Android APK from the table above (the same installer as for phones). Large screens use sidebar navigation, list nodes directly on the home screen, and show Home, Subscriptions, and Settings in two columns in landscape.
+- **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it switches automatically to the TV interface built for a remote control.
 - **Windows 11 on arm64**: install the x64 installer; the app runs under x64 emulation.
+- **Windows blocks the download or the installer**: the Windows installer is not code-signed, so Microsoft Defender SmartScreen may stop you twice. If Edge says the file "isn't commonly downloaded", open the **…** menu on that download and choose **Keep**, then click the arrow next to **Delete** and choose **Keep anyway**. Once it is downloaded, check its SHA256 as described in [Verify your download](#verify-your-download). If it matches, run it; when "Windows protected your PC" appears, click **More info**, then **Run anyway**. If it does not match, do not run it; download it again from the Releases page above.
 - **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
 
 ## Verify your download
@@ -82,10 +85,10 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
 - The code of the app and of flutter_sing_box has no analytics, telemetry, or crash reporting. The Android build uses Google ML Kit to scan QR codes. From v2.3.0, its usage statistics are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`; each time ML Kit loads the scanner, it still logs one API call event through Google Play services (the result code and the time taken, none of the scanned content), which Google Play services uploads to Google; the app cannot turn this one off. v2.2.0 and earlier still send usage statistics to these two addresses; see [PRIVACY.md](PRIVACY.md#analytics-and-reporting).
 - The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
   - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates and updating a subscription that is past its interval when you connect.
-  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones and Windows you can turn this off in Settings (Android TV has no such setting and by default checks on every launch).
-  - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds.
+  - The release page on `github.com`: to check for updates. It checks on launch; on Android phones, tablets, and Windows you can turn this off in Settings (Android TV has no such setting and by default checks on every launch).
+  - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones, tablets, and Windows, tried in turn until one responds.
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
-  - `www.gstatic.com/generate_204`: to test node latency (on Android phones and Windows you can set a different URL in global settings or for a single subscription).
+  - `www.gstatic.com/generate_204`: to test node latency (on Android phones, tablets, and Windows you can set a different URL in global settings or for a single subscription).
   - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS; in Global mode, only queries other than address records (such as TXT or MX) for those domains are sent this way. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings (except one the app cannot read and rebuilds from its template; see [PRIVACY.md](PRIVACY.md)).
 
 Full details: [PRIVACY.md](PRIVACY.md).

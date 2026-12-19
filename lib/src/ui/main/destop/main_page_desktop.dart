@@ -37,10 +37,10 @@ class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
 
-  /// 单列的页面（主页、订阅、附加规则、设置）最宽这么多，靠着侧栏排。
-  /// 拼块拉满整窗的话，左边的字和右边的箭头、开关隔着一千多像素，对不上是哪一行的。
-  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制。
-  static const double contentMaxWidth = 640;
+  /// 单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
+  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制；触控的平台上页面区够宽时主页、订阅、
+  /// 设置也排两栏（见 [shellTwoPaneMin]）。
+  static const double contentMaxWidth = shellColumnMaxWidth;
 
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
   static const int proxiesBranch = 1;
@@ -112,7 +112,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);
     final fromStart = center.dx + (rtl ? pad.right : pad.left);
-    final origin = Offset(rtl ? fromStart : width - fromStart, center.dy + pad.bottom);
+    // 底部和侧栏一样用 viewPadding：弹出键盘时电源键不动，起点也不动
+    final origin = Offset(rtl ? fromStart : width - fromStart, center.dy + MediaQuery.viewPaddingOf(context).bottom);
 
     void power() {
       if (!hasSubscription) {
@@ -157,14 +158,17 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       }
     }
 
-    // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
-    return PhaseAnnouncer(
+    // 横屏的手机和平板也走这个框架：日志不算主页，返回键先回主页
+    return BackToHome(
+      atHome: !_logs && index == MainPageDesktop.homeBranch,
+      goHome: () => _go(MainPageDesktop.homeBranch),
+      // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
+      child: PhaseAnnouncer(
       phase: phase,
       child: DesktopShortcuts(
         onCommand: run,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: WashBackground(
+        child: _ShellScaffold(
+          child: WashBackground(
             phase: phase,
             origin: origin,
             child: Row(
@@ -194,15 +198,19 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                 Expanded(
                   child: DesktopShellScope(
                     child: _Sheet(
-                      child: Align(
+                      child: LayoutBuilder(
+                      builder: (context, area) => Align(
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度
+                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度；
+                          // 触控的平台上页面区放得下两栏时每一页都拿到整个页面区，排单列的页自己限：
+                          // 按页换宽度的话，盖住的那几页也跟着重排，主页会丢掉两栏的版式
                           maxWidth: _logs ||
                                   index == MainPageDesktop.proxiesBranch ||
-                                  (isDesktopPlatform &&
-                                      (index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch))
+                                  (isDesktopPlatform
+                                      ? index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch
+                                      : area.maxWidth >= shellTwoPaneMin)
                               ? double.infinity
                               : MainPageDesktop.contentMaxWidth,
                         ),
@@ -220,6 +228,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                           ],
                         ),
                       ),
+                      ),
                     ),
                     ),
                   ),
@@ -228,6 +237,35 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
             ),
           ),
         ),
+      ),
+      ),
+    );
+  }
+}
+
+/// 主框架的 Scaffold。键盘弹出时提示条要让到键盘上面，所以它照常让开键盘；里面的 [child] 仍按
+/// 整个窗口的高度排，并且照样拿得到键盘的高度：侧栏不变矮（不然导航项被挤到只剩几项），
+/// 每一页由自己的 Scaffold 让。
+class _ShellScaffold extends StatelessWidget {
+  const _ShellScaffold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final height = box.maxHeight + media.viewInsets.bottom;
+          return OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: height,
+            maxHeight: height,
+            child: MediaQuery(data: media, child: child),
+          );
+        },
       ),
     );
   }

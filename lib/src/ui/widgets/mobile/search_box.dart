@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/services.dart';
@@ -36,9 +37,11 @@ class SearchBox extends StatefulWidget {
   /// 按向下键（从搜索框走到结果里）。
   final VoidCallback? onArrowDown;
 
+  /// 平时多高。
   static const double height = 44;
-  static const _radius = BorderRadius.all(Radius.circular(height / 2));
-  static const _shape = OutlineInputBorder(borderSide: BorderSide.none, borderRadius: _radius);
+
+  /// 带侧栏的触控框架（平板）里多高。
+  static const double shellHeight = 48;
 
   @override
   State<SearchBox> createState() => _SearchBoxState();
@@ -87,10 +90,15 @@ class _SearchBoxState extends State<SearchBox> {
     _focus.onKeyEvent = _onKey;
     // 系统字号调大时跟着长高，不裁字
     final dense = widget.dense;
-    final height = scaledExtent(context, dense ? PointerDensity.control : SearchBox.height);
+    final base = dense
+        ? PointerDensity.control
+        : touchShellOf(context)
+        ? SearchBox.shellHeight
+        : SearchBox.height;
+    final height = scaledExtent(context, base);
     // 鼠标操作的平台：输入框是小圆角（胶囊留给能按的东西）
-    final radius = dense ? PointerDensity.rowRadius : SearchBox._radius;
-    final shape = dense ? OutlineInputBorder(borderSide: BorderSide.none, borderRadius: radius) : SearchBox._shape;
+    final radius = dense ? PointerDensity.rowRadius : BorderRadius.circular(base / 2);
+    final shape = OutlineInputBorder(borderSide: BorderSide.none, borderRadius: radius);
     return FieldFrame(
       radius: radius,
       child: ValueListenableBuilder<TextEditingValue>(

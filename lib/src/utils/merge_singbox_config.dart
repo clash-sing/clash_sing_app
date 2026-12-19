@@ -10,6 +10,8 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/tun_stack.dart';
 import 'package:collection/collection.dart';
@@ -35,10 +37,10 @@ class MergeSingboxConfig {
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final bool restrict = _kernelRunsAsService;
-        final Object? json = jsonDecode(content);
-        final singBox = SingBox.fromJson(
-          (restrict ? _withoutDialOverrides(json) : json) as Map<String, dynamic>,
-        );
+        final json = jsonDecode(content) as Map<String, dynamic>;
+        _dropStrayActionKeys(json);
+        if (restrict) _withoutDialOverrides(json);
+        final singBox = SingBox.fromJson(json);
         if (restrict) {
           // 只有 tun 的取值要用模板；没有 tun 的订阅不读模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
@@ -53,6 +55,48 @@ class MergeSingboxConfig {
 
         // 写入到配置文件
         await _writeUsingConfig(singBox, entry);
+      }
+    }
+  }
+
+  /// `reject`、`route-options` 这两种规则动作各自认得的参数：路由规则的，DNS 规则的。
+  static const Map<String, Map<String, Set<String>>> _strictActions = {
+    'route': {
+      'reject': {'method', 'no_drop'},
+      'route-options': {
+        'override_address', 'override_port', 'network_strategy', 'fallback_delay', //
+        'udp_disable_domain_unmapping', 'udp_connect', 'udp_timeout', 'tls_fragment',
+        'tls_fragment_fallback_delay', 'tls_record_fragment', 'tls_spoof', 'tls_spoof_method',
+      },
+    },
+    'dns': {
+      'reject': {'method', 'no_drop'},
+      'route-options': {
+        'timeout', 'strategy', 'disable_cache', 'disable_optimistic_cache', 'rewrite_ttl', //
+        'client_subnet', 'remove_client_subnet',
+      },
+    },
+  };
+
+  /// 全部规则动作的参数：上面这些，加上只有别的动作才有的。不在里面的键是匹配条件。
+  static final Set<String> _actionKeys = {
+    for (final actions in _strictActions.values) ...actions.values.expand((keys) => keys),
+    'outbound', 'server', 'speculative', 'sniffer', 'tag', 'rcode', 'answer', 'ns', 'extra', //
+  };
+
+  /// 原地去掉 `reject`、`route-options` 规则里属于别的动作的参数。
+  ///
+  /// sing-box 1.14.9 及以前忽略它们，1.14.10 起拒收整份配置。已经存下的订阅里也有，
+  /// 所以每次合并都做。
+  static void _dropStrayActionKeys(Map<String, dynamic> json) {
+    for (final MapEntry(key: section, value: actions) in _strictActions.entries) {
+      final Object? part = json[section];
+      final Object? rules = part is Map ? part['rules'] : null;
+      if (rules is! List) continue;
+      for (final rule in rules.whereType<Map<String, dynamic>>()) {
+        final Set<String>? known = actions[rule['action']];
+        if (known == null) continue;
+        rule.removeWhere((key, _) => _actionKeys.contains(key) && !known.contains(key));
       }
     }
   }
@@ -74,7 +118,7 @@ class MergeSingboxConfig {
       key.toLowerCase().replaceAll('\u017F', 's');
 
   /// 原地去掉 [json] 里任何位置的 [_droppedDialKeys]。
-  static Object? _withoutDialOverrides(Object? json) {
+  static void _withoutDialOverrides(Object? json) {
     if (json is Map<String, dynamic>) {
       json.removeWhere(
         (key, _) => _droppedDialKeys.contains(_asciiFold(key)),
@@ -83,7 +127,6 @@ class MergeSingboxConfig {
     } else if (json is List) {
       json.forEach(_withoutDialOverrides);
     }
-    return json;
   }
 
   /// 订阅只决定节点、DNS 和路由，其余部分由 App 决定。只在
@@ -254,6 +297,7 @@ class MergeSingboxConfig {
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
       final Object value = _typedRuleValue(entry);
+      final String? group = ruleTargetGroup(entry.target);
       Map<String, dynamic>? ruleMap;
       if (entry.target == 'direct') {
         ruleMap = {
@@ -265,11 +309,15 @@ class MergeSingboxConfig {
           'action': RuleAction.reject,
           entry.ruleType: [value],
         };
-      } else if (entry.target == 'match') {
+      } else if (entry.target == 'match' || group != null) {
         ruleMap = {
           'action': RuleAction.route,
           entry.ruleType: [value],
-          'outbound': singBox.route.final_ ?? _firstGroupTag(singBox),
+          // 指定的组不在订阅里了就走默认代理组；组回来后下次合并又走它
+          'outbound': singBox.usableGroupTags.contains(group)
+              ? group
+              : singBox.ruleDefaultGroup ??
+                    (throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）')),
         };
       }
       if (ruleMap != null) {
@@ -296,23 +344,6 @@ class MergeSingboxConfig {
       return int.tryParse(entry.value) ?? entry.value;
     }
     return entry.value;
-  }
-
-  /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。
-  /// `outbounds` 字段只存在于两个判别子类上，经 switch 收窄取值。
-  static String _firstGroupTag(SingBox singBox) {
-    for (final outbound in singBox.outbounds) {
-      final bool hasMembers = switch (outbound) {
-        SelectorOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
-        UrltestOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
-        _ => false,
-      };
-      if (hasMembers) {
-        return outbound.tag;
-      }
-    }
-    // 与旧实现 .first 的空集合行为一致：无分组即抛错
-    throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）');
   }
 
   static Future<void> _mergeGlobalSettings(SingBox singBox, ProfileEntry entry) async {

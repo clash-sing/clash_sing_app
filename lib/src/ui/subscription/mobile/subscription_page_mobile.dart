@@ -413,13 +413,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看
-          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg);
+          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg, nodes: saveResult.nodes);
         }
       }
     } catch (e) {
       // 保存异常兜底（仓库/配置文件写失败等）：同样写在页面上，停留本页
       AppLogger.w('保存订阅失败', tag: 'SubscriptionPage', error: e);
-      if (mounted && !stale()) _showSaveFailure(classifySyncFailure(e), detail: e.toString());
+      if (mounted && !stale()) _showSaveFailure(classifySyncFailure(e), detail: e.toString(), nodes: rejectedNodesOf(e));
     } finally {
       mounted ? setState(() => _saving = false) : _saving = false;
     }
@@ -490,10 +490,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   String? _saveFailureDetail;
   String _failedLink = '';
 
-  void _showSaveFailure(SyncFailure? failure, {String? detail}) {
+  /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
+  List<String> _saveFailureNodes = const [];
+
+  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
+      _saveFailureNodes = nodes;
       if (_profile == null && failure == SyncFailure.certificate) _certOffered = true;
       _saveFailureDetail = detail;
       _failedLink = _controllerSubscriptionLink.text;
@@ -611,7 +615,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
     final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
     if (_saveFailed) {
-      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail);
+      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail, nodes: _saveFailureNodes);
       _linkNoteKey = const ValueKey('save-failure');
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
@@ -625,6 +629,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     const bottom = BorderRadius.vertical(top: inner, bottom: outer);
     final gap = _fieldGap;
     final save = PressScale(
+      key: _saveKey,
       child: FilledButton(
         key: const ValueKey('save-subscription'),
         style: FilledButton.styleFrom(
@@ -642,9 +647,17 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         ),
       ),
     );
+    // 平板：屏幕很高、表单很短，按钮钉在最底下会离表单很远。紧跟在表单后面，提示条出现在它下面的
+    // 空白里；空白放不下一条提示条、或者表单比屏幕长时回到底栏，提示条会让到底栏上面
+    final tablet = !isDesktopPlatform && MediaQuery.sizeOf(context).width >= kDesignMobileBelow;
+    final saveInForm = tablet && !_formOverflows;
+    // 给提示条留的高度：两行的提示条（13 号字、行高 1.35，上下各 11，见 SnackBarUtil）加 8 的缝。
+    // 「保存」在表单后面时加在它下面，在底栏时加在表单末尾：两种排法下「放不放得下」是同一个条件，
+    // 不会来回换。取整，免得小数误差让两种排法算出不同的结果
+    final toastRoom = tablet ? (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2 + 22 + 8).ceilToDouble() : 0.0;
     return Scaffold(
       // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
-      bottomNavigationBar: MobileContent(shrinkHeight: true, child: SafeArea(
+      bottomNavigationBar: saveInForm ? null : MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
           // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
           padding: EdgeInsets.fromLTRB(
@@ -692,10 +705,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       ),
               ),
             ),
-            Expanded(
+            Flexible(
+              fit: tablet ? FlexFit.loose : FlexFit.tight,
               // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
-              child: _fadeEnd(SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              child: _fadeEnd(NotificationListener<ScrollMetricsNotification>(
+                onNotification: _onFormMetrics,
+                child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -893,12 +909,28 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                     ],
                   ),
                 ),
+                ),
               )),
             ),
+            if (saveInForm) SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(14, 6, 14, 16 + toastRoom), child: save)),
           ],
         ),
       )),
     );
+  }
+
+  /// 平板上「保存」在表单后面和底栏之间换地方时仍是同一颗：焦点和按着的状态不丢。
+  final _saveKey = GlobalKey();
+
+  /// 表单（平板上连同给提示条留的高度）比留给它的地方长，要滚。
+  bool _formOverflows = false;
+
+  bool _onFormMetrics(ScrollMetricsNotification n) {
+    // 输入框自己也会滚（长链接）：只看表单这一层
+    if (n.depth != 0) return false;
+    final overflows = n.metrics.maxScrollExtent > 0;
+    if (overflows != _formOverflows) setState(() => _formOverflows = overflows);
+    return false;
   }
 
   static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform ? BottomFade(child: scrollable) : scrollable;

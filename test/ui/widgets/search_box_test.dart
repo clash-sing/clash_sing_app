@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,5 +83,18 @@ void main() {
     await tester.pump();
     expect(tester.getSize(find.byType(TextField)).height, greaterThan(normal));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('高度：手机 44，带侧栏的触控框架里 48', (tester) async {
+    await pump(tester);
+    expect(tester.getSize(find.byType(SearchBox)).height, 44);
+    final box = SearchBox(controller: controller, hint: 'search', onChanged: (_) {});
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: DesktopShellScope(child: Scaffold(body: Center(child: SizedBox(width: 300, child: box)))),
+      ),
+    );
+    expect(tester.getSize(find.byType(SearchBox)).height, 48);
   });
 }

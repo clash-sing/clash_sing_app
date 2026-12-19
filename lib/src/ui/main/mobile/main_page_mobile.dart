@@ -112,8 +112,11 @@ class MainPageMobile extends StatelessWidget {
       }
     }
 
-    // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
-    return PhaseAnnouncer(
+    return BackToHome(
+      atHome: navigationShell.currentIndex == 0,
+      goHome: () => navigationShell.goBranch(0),
+      // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
+      child: PhaseAnnouncer(
       phase: phase,
       child: _maybeShortcuts(
         run,
@@ -206,12 +209,41 @@ class MainPageMobile extends StatelessWidget {
       ),
       ),
       ),
+      ),
     );
   }
 
   /// 桌面平台上听键盘命令；手机上原样返回。
   Widget _maybeShortcuts(ValueChanged<DesktopCommand> run, Widget child) =>
       isDesktopPlatform ? DesktopShortcuts(onCommand: run, child: child) : child;
+}
+
+/// 系统返回键：不在主页时先回主页；已经在主页时不拦，交给系统（退出到桌面）。
+///
+/// 触控平台的两个主框架（底部栏、侧栏）共用。桌面平台没有系统返回键，原样返回 [child]。
+/// 用 canPop 而不是在回调里判断：Android 的预测性返回按它决定返回键交不交给 App。
+class BackToHome extends StatelessWidget {
+  const BackToHome({super.key, required this.atHome, required this.goHome, required this.child});
+
+  /// 现在看的是不是主页。
+  final bool atHome;
+
+  /// 回到主页。
+  final VoidCallback goHome;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isDesktopPlatform) return child;
+    return PopScope(
+      canPop: atHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) goHome();
+      },
+      child: child,
+    );
+  }
 }
 
 /// 切到另一个页面时，新页面 160ms 淡入。

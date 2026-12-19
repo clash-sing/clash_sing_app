@@ -20,9 +20,10 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
 
 ## 能做什么
 
-- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置。单个分享链接（如 `vless://…`）不能直接导入。安卓手机与 Windows 也能导入本地文件（json、yaml、yml、txt）。
-- **一键连接**：第一次连接时按系统提示授权，之后流量按所选模式经节点或直连。
-- **切换节点**：在首页直接换节点，流量随即改走新节点。
+- **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置（分流使用 App 默认规则，不使用 Clash 订阅自带的规则）；订阅里个别不能用的节点会自动跳过，并在订阅条目里列出原因。单个分享链接（如 `vless://…`）不能直接导入。安卓手机、平板与 Windows 也能导入本地文件（json、yaml、yml、txt）；安卓 TV 可在「用手机添加订阅」页扫码，从同一局域网的手机发送订阅链接。
+- **一键连接**：按系统提示授权（安卓在第一次连接时，Windows 在第一次启动时）；连接后，流量按所选模式经节点或直连。
+- **切换节点**：在首页直接换节点（平板与桌面端首页直接列出节点），流量随即改走新节点。
+- **自定义规则**：在安卓手机、平板与 Windows 上可添加全局或单个订阅的分流规则（按域名、域名后缀/关键字/正则、IP 网段、端口、安卓应用包名匹配），指定直连、阻断或走代理；单个订阅的规则还可指定走该订阅里的哪个代理组。
 - **断开即恢复直连**：断开后虚拟网卡随之移除，手机回到直连上网。
 - **网络切换后自动恢复**：Wi-Fi 与移动数据互相切换、开关飞行模式之后，连接自动恢复，流量继续走节点。
 
@@ -32,7 +33,7 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
 
 | 文件 | 适用设备 |
 | :-- | :-- |
-| `ClashSing-Android-<版本>-arm64-v8a.apk` | 推荐。大多数 64 位安卓手机 |
+| `ClashSing-Android-<版本>-arm64-v8a.apk` | 推荐。大多数 64 位安卓手机与平板 |
 | `ClashSing-Android-<版本>-armeabi-v7a.apk` | 32 位安卓设备 |
 | `ClashSing-Android-<版本>-x86_64.apk` | x86_64 安卓设备，例如电脑上的安卓模拟器 |
 | `ClashSing-Android-<版本>-universal.apk` | 含 arm64-v8a 与 x86_64，体积最大；32 位设备用 armeabi-v7a 包 |
@@ -41,8 +42,10 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
 macOS、Linux、iOS 暂无安装包。
 
 - **系统要求**：安卓 8.0 及以上；x64 的 Windows 10 或 11，或 arm64 的 Windows 11。
-- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动用电视界面。
+- **安卓平板**：用上表的安卓 APK（和手机是同一个安装包）。大屏上改用侧栏导航，首页直接列出节点，横屏时首页、订阅与设置分两栏显示。
+- **安卓 TV 与电视盒子**：用上表的安卓 APK（和手机是同一个安装包）。App 识别出电视设备时，自动切换为按遥控器设计的电视界面。
 - **arm64 的 Windows 11**：装 x64 安装包，App 以 x64 模拟运行。
+- **Windows 上下载或运行被拦**：Windows 安装包没有代码签名，Microsoft Defender SmartScreen 可能会拦两次。Edge 提示「很少有人下载」时，点这条下载的「…」→「保留」，再点「删除」右边的箭头 →「仍然保留」。下载完先按[怎么核对安装包](#怎么核对安装包)一节核对 SHA256。一致就运行；弹出「Windows 已保护你的电脑」时，点「更多信息」，再点「仍要运行」。不一致就不要运行，到上面的 Releases 页面重新下载。
 - **升级**：下载新版，覆盖安装。订阅和规则会保留。
 
 ## 怎么核对安装包
@@ -82,10 +85,10 @@ Clash Sing 用到这些开源项目：
 - App 和 flutter_sing_box 自己的代码里没有统计、遥测或崩溃上报。安卓版扫二维码用的是 Google ML Kit：v2.3.0 起，它的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；ML Kit 每次加载扫码器时，仍会经 Google Play 服务记一条接口调用事件（结果码和耗时，不含扫到的内容），由 Google Play 服务上传给 Google，这一条 App 这边关不掉。v2.2.0 及更早的版本仍会向这两个地址上报使用统计，见 [PRIVACY.md](PRIVACY.md#统计与上报)。
 - App 自己会访问这些外部地址（ML Kit 的上报见上一条）：
   - 你填的订阅地址：添加、更新订阅时（含按更新周期自动更新，以及连接时先更新已过周期的订阅）。
-  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机与 Windows 可以在设置里关（安卓 TV 没有这个开关，默认每次启动都检查）。
-  - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
+  - `github.com` 上的发版页：检查更新。启动时自动检查，安卓手机、平板与 Windows 可以在设置里关（安卓 TV 没有这个开关，默认每次启动都检查）。
+  - `api.ip.sb`、`ipinfo.io`、`ipapi.co`：安卓手机、平板与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。
   - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
-  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机与 Windows 可以在全局设置或单个订阅里换成别的地址）。
+  - `www.gstatic.com/generate_204`：测节点延迟（安卓手机、平板与 Windows 可以在全局设置或单个订阅里换成别的地址）。
   - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；全局模式下，中国大陆的域名等只有地址记录以外的查询（如 TXT、MX）这样发；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置（App 读不了、改用模板重建的除外，见 [PRIVACY.md](PRIVACY.md)）。
 
 完整说明见 [PRIVACY.md](PRIVACY.md)。

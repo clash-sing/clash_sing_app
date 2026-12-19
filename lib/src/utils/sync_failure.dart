@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:dio/dio.dart';
 
 /// 订阅更新为什么失败，归成几类。
@@ -30,6 +31,13 @@ enum SyncFailure {
 
   /// 文件读不了（本地文件订阅：文件不在了、没有权限）。
   fileUnreadable,
+
+  /// 订阅里的节点内核都用不了：导入时全被跳过，没有剩下能用的节点。
+  noUsableNodes,
+
+  /// 订阅里有内核用不了的节点，而配置别处（分流规则、默认出站、转发等）离不开它们，
+  /// 不能只跳过这些节点。节点名见 [rejectedNodesOf]。
+  nodesRejected,
 
   /// 别的原因。
   other,
@@ -79,6 +87,9 @@ SyncFailure classifySyncFailure(Object error) {
   if (error is FileSystemException) return SyncFailure.fileUnreadable;
   if (error is Exception && error.toString().contains('File not exists')) return SyncFailure.fileUnreadable;
   if (error is TimeoutException) return SyncFailure.timeout;
+  // 坏节点：要在「内容不是订阅」之前认，插件把这两种也包成普通的 Exception
+  if (_isNoUsableNodes(error)) return SyncFailure.noUsableNodes;
+  if (_isNodesRejected(error)) return SyncFailure.nodesRejected;
   // 内容拿到了但读不懂：JSON / YAML 解析失败
   if (error is FormatException) return SyncFailure.notSubscription;
   if (_isParseFailureFromPlugin(error)) return SyncFailure.notSubscription;
@@ -110,6 +121,40 @@ bool _isParseFailureFromPlugin(Object error) {
       text.contains('Invalid content');
 }
 
+/// 插件跳过内核用不了的节点以后，不能导入时的报错开头（flutter_sing_box 4.2.0 起）：
+/// `Invalid nodes cannot be skipped: <原因> (skipped: <节点> (<类型>): <原因>; …)`。
+/// **这依赖插件的文案**：插件改了这一句，这里要跟着改（有测试走真实的解析器守着）。
+const _nodesRejectedPrefix = 'Invalid nodes cannot be skipped: ';
+
+/// 节点全被跳过：只认插件明确报出的「no usable proxy outbound left」，而且要紧跟在前缀后面：
+/// 后面的原因里带着订阅里的值（例如 uuid），可能恰好含这几个词。
+bool _isNoUsableNodes(Object error) =>
+    error is Exception && error.toString().contains('${_nodesRejectedPrefix}no usable proxy outbound left (skipped: ');
+
+bool _isNodesRejected(Object error) => error is Exception && error.toString().contains(_nodesRejectedPrefix);
+
+/// 不能导入时，插件报错末尾列出的、内核用不了的节点名（按插件给的顺序）。认不出时是空列表。
+///
+/// 每一项是 `<节点名> (<类型>): <原因>`，项之间用 `; ` 隔开。有一项认不出时整个返回空列表：
+/// 只写认出的几个，个数会写少。节点名本身带 ` (` 或 `; ` 时可能拆错，拆出的项认不出时返回空列表，
+/// 认得出时只影响提示里写的名字。
+List<String> rejectedNodesOf(Object error) {
+  if (!_isNodesRejected(error)) return const [];
+  final text = error.toString();
+  final start = text.lastIndexOf('(skipped: ');
+  if (start < 0 || !text.endsWith(')')) return const [];
+  final list = text.substring(start + '(skipped: '.length, text.length - 1);
+  final names = <String>[];
+  for (final item in list.split('; ')) {
+    // 节点名是订阅里的任意字符串，可能带换行
+    // 类型是插件照抄的出站 type，可以带大写字母和点号
+    final match = RegExp(r'^(.+?) \([^()]+\): ', dotAll: true).firstMatch(item);
+    if (match == null) return const [];
+    names.add(match.group(1)!);
+  }
+  return names;
+}
+
 /// 更新失败以后，条目里那一行右边给的下一步。
 enum SyncFailureAction {
   /// 再更新一次。
@@ -125,6 +170,8 @@ enum SyncFailureAction {
 /// 这一类失败的下一步是什么。重试有用的才给「重试」：
 /// - 连不上、超时、服务器出错、文件读不了、原因不明：多半是一时的，再试一次
 ///   （本地文件订阅不能改链接，文件放回去以后再试就行）。
+/// - 节点用不了（没有能用的节点、配置离不开用不了的节点）：链接没错，改链接没用；
+///   要等订阅那边改好，再试一次。
 /// - 链接失效、内容不是订阅：链接本身不对，重试多少次都一样，去改链接。
 /// - 证书校验没过：去这个订阅自己的「跳过证书校验」。不指向设置里的全局开关：全局开关会
 ///   影响所有订阅，而且订阅自己设成「关」时全局开关不起作用。
@@ -145,8 +192,9 @@ String syncFailureActionLabel(S l10n, SyncFailureAction action) => switch (actio
   SyncFailureAction.certificate => l10n.syncActionCertificate,
 };
 
-/// 类别的叫法。
-String syncFailureLabel(S l10n, SyncFailure failure) => switch (failure) {
+/// 类别的叫法。[nodes]：用不了的节点名（见 [rejectedNodesOf]），只用于
+/// [SyncFailure.nodesRejected]；按界面上节点名的样子写（[displayNodeName]），认不出名字时写不带名字的一句。
+String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const []}) => switch (failure) {
   SyncFailure.unreachable => l10n.syncFailureUnreachable,
   SyncFailure.timeout => l10n.syncFailureTimeout,
   SyncFailure.linkInvalid => l10n.syncFailureLinkInvalid,
@@ -154,13 +202,26 @@ String syncFailureLabel(S l10n, SyncFailure failure) => switch (failure) {
   SyncFailure.certificate => l10n.syncFailureCertificate,
   SyncFailure.notSubscription => l10n.syncFailureNotSubscription,
   SyncFailure.fileUnreadable => l10n.syncFailureFileUnreadable,
+  SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
+  SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
   SyncFailure.other => l10n.syncFailureOther,
 };
 
+// 有显示出来是空的名字时写不带名字的一句：去掉空名字再按剩下的写，个数会写少
+String _nodesRejectedLabel(S l10n, List<String> names) => switch (names.length) {
+  _ when names.any((name) => name.trim().isEmpty) => l10n.syncFailureNodesRejectedUnnamed,
+  0 => l10n.syncFailureNodesRejectedUnnamed,
+  1 => l10n.syncFailureNodeRejected(names.single),
+  2 => l10n.syncFailureNodesRejected(names.join(l10n.nodeNameSeparator)),
+  // 多了写前两个和总数
+  _ => l10n.syncFailureNodesRejectedMore(names.take(2).join(l10n.nodeNameSeparator), names.length),
+};
+
 /// 「更新失败：超时」。类别不明时只写「更新失败」。
-String syncFailedText(S l10n, SyncFailure? failure) => failure == null || failure == SyncFailure.other
+String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const []}) =>
+    failure == null || failure == SyncFailure.other
     ? l10n.syncFailed
-    : l10n.syncFailedBecause(syncFailureLabel(l10n, failure));
+    : l10n.syncFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
 
 /// 保存订阅失败时写在链接输入框下面的那一句：「保存失败：超时」。
 ///
@@ -168,10 +229,10 @@ String syncFailedText(S l10n, SyncFailure? failure) => failure == null || failur
 ///   ——这一页上没有别的地方说。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
-String saveFailedText(S l10n, SyncFailure? failure, {String? detail}) {
+String saveFailedText(S l10n, SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
   if (failure == SyncFailure.certificate) return l10n.saveFailedCertificate;
   if (failure != null && failure != SyncFailure.other) {
-    return l10n.saveFailedBecause(syncFailureLabel(l10n, failure));
+    return l10n.saveFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
   }
   final line = firstLineOf(detail);
   return line.isEmpty ? l10n.saveFailed : l10n.saveFailedBecause(line);

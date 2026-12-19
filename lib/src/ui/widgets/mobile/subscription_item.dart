@@ -19,7 +19,9 @@ import 'package:clash_sing_app/src/utils/date_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart' show SkippedOutbound;
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -99,10 +101,12 @@ class SubscriptionItem extends StatelessWidget {
                   // 读屏：原因已经在这一块的一句话名称里
                   child: ExcludeSemantics(
                     child: Text(
-                      syncFailedText(l10n, entry.failure),
-                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
+                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因。
+                      // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
+                      //（名字最多写两个，见 syncFailureLabel）
+                      maxLines: entry.failure == SyncFailure.nodesRejected ? null : 2,
+                      overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -135,6 +139,14 @@ class SubscriptionItem extends StatelessWidget {
                 ),
               ],
             );
+    // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行同样的高度和节奏
+    final skippedLine = _SkippedLine(
+      skipped: entry.skipped,
+      ink: ink,
+      mut: mut,
+      capsuleColor: ink.withValues(alpha: onDark ? 0.2 : 0.08),
+      profileName: profile.name,
+    );
     // 鼠标操作的平台：一个订阅是一行。名字和一行小字在左，用量在中间，行尾三颗小键
     //（更新、编辑、更多）。不是一张上下几层的卡片
     if (isDesktopPlatform) {
@@ -172,6 +184,7 @@ class SubscriptionItem extends StatelessWidget {
                       current: current,
                       sync: entry.syncStatus,
                       failure: entry.failure,
+                      failureNodes: entry.failureNodes,
                       summary: summary,
                       tail: tail.replaceAll(' · ', l10n.a11ySeparator),
                     ),
@@ -268,6 +281,7 @@ class SubscriptionItem extends StatelessWidget {
               ],
             ),
             Unfold(open: failed, child: failureRow),
+            skippedLine,
           ],
         ),
         ),
@@ -295,6 +309,7 @@ class SubscriptionItem extends StatelessWidget {
                     current: current,
                     sync: entry.syncStatus,
                     failure: entry.failure,
+                    failureNodes: entry.failureNodes,
                     summary: summary,
                     tail: tail.replaceAll(' · ', l10n.a11ySeparator),
                   ),
@@ -385,9 +400,10 @@ class SubscriptionItem extends StatelessWidget {
             open: failed,
             child: failureRow,
           ),
-          // 没有失败行时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。失败行出现时
-          // 它收起来：失败行自己上下各带 8，胶囊到块底仍是 14，条目不会多出一截松松的留白
-          Unfold(open: !failed, child: const SizedBox(height: 8)),
+          skippedLine,
+          // 没有失败行（和跳过节点的那一行）时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。
+          // 这两行出现时它收起来：它们自己上下各带 8，胶囊到块底仍是 14，条目不会多出一截松松的留白
+          Unfold(open: !failed && entry.skipped.isEmpty, child: const SizedBox(height: 8)),
         ],
       ),
     );
@@ -415,12 +431,22 @@ class SubscriptionItem extends StatelessWidget {
 ///
 /// 失败不弹提示条：发起的地方自己留着一行「更新失败：原因」，再弹同一句话是重复。
 /// 成功时画面上没有别的提示，失败时除了条目里那一行也没有别的提示，所以各给读屏播报一句。
+///
+/// 这个订阅正在更新时不再多抓一次，加入在途的那一次（排着编辑保存后的重抓时加入重抓，告诉的是重抓的结果）。
+/// 那一次已经登记过结果（页面发起的；「更新全部」发起的，它结束后说一句汇总）就不再登记；没有登记过
+/// （自动更新、编辑保存后的重抓，它们不播报）就登记一次：一次更新只告诉一次结果。
 void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
   final view = View.of(context);
   final direction = Directionality.of(context);
-  cubit.sync(profileId, toast: false).then((ok) {
-    final failure = cubit.state.entryOf(profileId)?.failure;
-    SemanticsService.sendAnnouncement(view, ok ? l10n.a11ySyncDone : syncFailedText(l10n, failure), direction);
+  final done = cubit.sync(profileId, toast: false);
+  if (!cubit.claimResult(profileId, done)) return;
+  done.then((ok) {
+    final entry = cubit.state.entryOf(profileId);
+    SemanticsService.sendAnnouncement(
+      view,
+      ok ? l10n.a11ySyncDone : syncFailedText(l10n, entry?.failure, nodes: entry?.failureNodes ?? const []),
+      direction,
+    );
   });
 }
 
@@ -474,8 +500,7 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
         label: l10n.syncSubscription,
         onSelected: () {
           if (!context.mounted) return;
-          // 这一条正在更新（行尾的键已经换成进度指示）：不再发起，也不再登记一次结束时的播报
-          if (itemCubit.state.entryOf(profileId)?.syncStatus == SyncStatus.loading) return;
+          // 这一条正在更新时登不登记结束时的播报，由 syncFromSubscriptionsPage 按在途的那一次判断
           syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
         },
       ),
@@ -519,6 +544,9 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
 
 Future<void> _showSubscriptionSheet(BuildContext context, int profileId, ProfileEntry profile) {
   final itemCubit = context.read<SubscriptionItemCubit>();
+  // 面板里的动作用这一页所在的导航器的 context，不用列表项自己的：面板开着时转屏、改分屏大小，
+  // 订阅页会换一种滚动组件，列表项卸载重建，它的 context 就不能用了；导航器随主框架搬移，一直在
+  final host = Navigator.of(context).context;
   return showModalBottomSheet<void>(
     context: context,
     // 从整屏弹出，不被悬浮底部栏盖住
@@ -576,11 +604,12 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
                 children: [
                   (r) => row(r, CsIcons.sync, l10n.syncSubscription, () {
                     Navigator.pop(sheetContext);
-                    if (context.mounted) syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
+                    if (host.mounted) syncFromSubscriptionsPage(host, itemCubit, profileId, l10n);
                   }),
                   (r) => row(r, CsIcons.edit, l10n.editSubscription, () {
                     Navigator.pop(sheetContext);
-                    context.push(
+                    if (!host.mounted) return;
+                    host.push(
                       AppRouter.editSub.replaceFirst(':id', profileId.toString()),
                       extra: AppRouter.fromSubscriptionsPage,
                     );
@@ -602,19 +631,162 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
                     ),
                   (r) => row(r, CsIcons.delete, l10n.deleteSubscription, () {
                     Navigator.pop(sheetContext);
+                    if (!host.mounted) return;
                     showConfirmSheet(
-                      context,
+                      host,
                       title: l10n.confirmDelete,
                       message: l10n.confirmDeleteMsg(profile.name),
                       confirmLabel: l10n.delete,
                       destructive: true,
                     ).then((ok) {
-                      if (ok && context.mounted) context.read<SubsCubit>().delete(profileId);
+                      if (ok && host.mounted) host.read<SubsCubit>().delete(profileId);
                     });
                   }, color: tone.bad),
                 ],
               ),
             ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// 导入时跳过的节点那一行：「跳过 N 个不能用的节点」和「查看」。
+///
+/// 不是失败（其余节点照常能用），所以是次要色，没有红字。跳过的节点清空以后这一行收起；
+/// 收起的那一小段时间里仍写上一次的个数，不变成「跳过 0 个」。
+class _SkippedLine extends StatefulWidget {
+  const _SkippedLine({
+    required this.skipped,
+    required this.ink,
+    required this.mut,
+    required this.capsuleColor,
+    required this.profileName,
+  });
+
+  final List<SkippedOutbound> skipped;
+  final Color ink;
+  final Color mut;
+  final Color capsuleColor;
+  final String profileName;
+
+  @override
+  State<_SkippedLine> createState() => _SkippedLineState();
+}
+
+class _SkippedLineState extends State<_SkippedLine> {
+  late List<SkippedOutbound> _shown = widget.skipped;
+
+  @override
+  void didUpdateWidget(_SkippedLine old) {
+    super.didUpdateWidget(old);
+    if (widget.skipped.isNotEmpty) _shown = widget.skipped;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return Unfold(
+      open: widget.skipped.isNotEmpty,
+      child: Row(
+        key: const ValueKey('subscription_skipped'),
+        children: [
+          ExcludeSemantics(child: Icon(CsIcons.filterList, size: 14, color: widget.mut)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              l10n.skippedNodesRow(_shown.length),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: widget.mut),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // 和失败行的动作同一种胶囊：看得见的高 32，可点 48
+          Capsule(
+            key: const ValueKey('subscription_skipped_action'),
+            bodyKey: const ValueKey('subscription_skipped_capsule'),
+            size: CapsuleSize.action,
+            grow: false,
+            color: widget.capsuleColor,
+            semanticLabel: '${l10n.skippedNodesView}${l10n.a11ySeparator}${l10n.skippedNodesTitle}${l10n.a11ySeparator}${widget.profileName}',
+            onTap: () => showSkippedNodes(context, _shown),
+            child: CapsuleLabel(l10n.skippedNodesView, size: CapsuleSize.action, maxScale: 1.3, color: widget.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 列出导入时跳过的节点：节点名，和导入检查给的原文（类型和原因，不翻译）。
+///
+/// 只是看的清单，不能点，所以每一项没有底色。触控的平台从底部升起，鼠标操作的平台是窗口中间的
+/// 小面板（见 [showPanelSheet]）。
+Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skipped) {
+  final l10n = S.of(context);
+  return showPanelSheet<void>(
+    context,
+    label: l10n.skippedNodesTitle,
+    builder: (sheetContext) {
+      final tone = AppTone.of(sheetContext);
+      // 加在这里的内容外面的高度：底部面板上面的拖动把手占 kMinInteractiveDimension 高；
+      // 鼠标操作的平台上 showPanelSheet 在内容上面补 16 的边距
+      final outside = isDesktopPlatform
+          ? 16.0
+          : (Theme.of(sheetContext).bottomSheetTheme.showDragHandle ?? false)
+          ? kMinInteractiveDimension
+          : 0.0;
+      return ConstrainedBox(
+        // 节点很多时面板不盖满整屏，在里面滚动：上限按整块面板算，把手（或上边距）和底部安全区都在 0.75 以内。
+        // 标题和说明跟清单一起滚：只滚清单时，矮的屏上字号调大，固定的那一截能把清单挤得没有高度
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.sizeOf(sheetContext).height * 0.75 - outside).clamp(0.0, double.infinity),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.skippedNodesTitle,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(l10n.skippedNodesNote, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                  const SizedBox(height: 12),
+                  for (final node in skipped)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 显示出来是空的名字（只有不画的旗、只有空白）：不留一行空白的标题
+                          if (displayNodeName(node.tag).trim().isNotEmpty) ...[
+                            Text(
+                              displayNodeName(node.tag),
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                            ),
+                            const SizedBox(height: 2),
+                          ],
+                          Text(
+                            // 原因里可能带着别的节点名（例如被跳过的前置节点），同样按界面上节点名的样子写
+                            '${node.type} · ${displayNodeName(node.reason)}',
+                            style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       );

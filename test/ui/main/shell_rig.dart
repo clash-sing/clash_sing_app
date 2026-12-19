@@ -11,6 +11,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/recording_vpn_bloc.dart';
 
+/// 分支页面的内容区：量它就知道页面让开键盘以后还剩多高。
+const pageBodyKey = ValueKey('page-body');
+
 /// 主框架（按窗口宽度走底部栏或侧栏），五个分支都是空页面。
 class ShellRig {
   ShellRig({int profileId = 1}) {
@@ -37,7 +40,15 @@ class ShellRig {
           branches: [
             for (final path in ['/', '/proxies', '/subs', '/append_rules', '/settings'])
               StatefulShellBranch(
-                routes: [GoRoute(path: path, builder: (c, s) => const Scaffold(backgroundColor: Colors.transparent))],
+                routes: [
+                  GoRoute(
+                    path: path,
+                    builder: (c, s) => const Scaffold(
+                      backgroundColor: Colors.transparent,
+                      body: SizedBox.expand(key: pageBodyKey),
+                    ),
+                  ),
+                ],
               ),
           ],
         ),

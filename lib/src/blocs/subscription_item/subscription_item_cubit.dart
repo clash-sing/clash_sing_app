@@ -50,6 +50,26 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   final Set<int> _loading = {};
 
+  /// 添加订阅时跳过的节点，条目还没加载时先放在这里，加载完记到条目上。
+  final Map<int, List<SkippedOutbound>> _pendingSkipped = {};
+
+  /// 记下添加订阅时跳过的节点（更新时跳过的由 [sync] 自己记）。
+  ///
+  /// 添加页保存后就关了，跳过的节点只能留在订阅条目上告诉用户。新订阅的条目这时多半还没
+  /// 加载：先记着，等 [ensureLoaded] 加载完再记到条目上。
+  void noteSkipped(int profileId, List<SkippedOutbound> skipped) {
+    final entry = state.entryOf(profileId);
+    if (entry != null && !entry.isLoading) {
+      _put(profileId, entry.copyWith(skipped: skipped));
+      return;
+    }
+    if (skipped.isEmpty) {
+      _pendingSkipped.remove(profileId);
+    } else {
+      _pendingSkipped[profileId] = skipped;
+    }
+  }
+
   /// 首次需要时加载；已加载或加载中的 profileId 直接跳过。
   Future<void> ensureLoaded(int profileId) async {
     if (state.entryOf(profileId) != null || _loading.contains(profileId)) {
@@ -82,6 +102,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: entry,
           singBox: singBox,
           syncStatus: SyncStatus.success,
+          skipped: _pendingSkipped[profileId] ?? const [],
         ),
       );
     } catch (e) {
@@ -94,6 +115,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       );
     } finally {
       _loading.remove(profileId);
+      _pendingSkipped.remove(profileId);
     }
   }
 
@@ -112,6 +134,32 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 同一 profile 的在途同步 future：并发调用复用，避免重复抓取与重复落库。
   final Map<int, Future<bool>> _syncing = {};
 
+  /// 排在在途同步后面的重抓（[sync] 的 rerunIfInFlight）：在途那一次结束后才开始。
+  ///
+  /// 重抓开始时读库里的最新行；链接改过时，在途那一次成功的结果会被丢弃。排着的时候加入的调用拿到的是重抓的结果。
+  final Map<int, Future<bool>> _rerun = {};
+
+  /// 排着的重抓失败时弹不弹提示条：加入它的调用里有一方不要提示条（[sync] 的 toast 为假），就不弹。
+  final Map<int, bool> _rerunToast = {};
+
+  /// 在途的更新有不要提示条的一方加入过（[sync] 的 toast 为假）：这一次失败不弹提示条。
+  final Set<int> _quietRun = {};
+
+  /// 结果已经有人登记过、由登记的那一方告诉用户的更新（[_syncing] 或 [_rerun] 里的 future）。
+  /// 那一次更新结束时清掉；排着的重抓开始时，登记跟着转到它开始的那一次。
+  final Set<Future<bool>> _resultClaimed = {};
+
+  /// 为 [run]（调用方刚从 [sync] 拿到的 future）登记「结束时由登记的一方告诉结果」。[run] 必须是
+  /// 这个订阅现在加入会拿到的那一次（排着的重抓，没有时是在途的那一次）：不是时（例如两步之间排上了
+  /// 重抓）返回假、不登记。还没登记过时记下并返回真；已经登记过返回假。
+  ///
+  /// 登记的有：页面发起的更新、「更新全部」（它在全部结束后说一句汇总）。自动更新、编辑保存后的
+  /// 重抓不登记、也不播报，页面加入它们时由页面登记一次。一次更新只告诉一次结果。
+  bool claimResult(int profileId, Future<bool> run) {
+    final target = _rerun[profileId] ?? _syncing[profileId];
+    return identical(target, run) && _resultClaimed.add(run);
+  }
+
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
   /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
   ///
@@ -122,33 +170,57 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// [rerunIfInFlight] 为真且在途同步存在时，本调用先等在途同步结束，
   /// 再发起一次全新同步（返回新的 future）。编辑保存路径必须用它：在途
   /// 抓取用的是旧 URL，其结果会在 `_sync` 内因 URL 变更被丢弃，不重跑
-  /// 就永远抓不到新 URL。为假时保持原行为——并发调用复用同一在途 future。
+  /// 就永远抓不到新 URL。为假时并发调用复用同一在途 future。
+  ///
+  /// 已经排着重抓时，不管 [rerunIfInFlight] 真假，调用拿到的都是那一次重抓：它开始时读的是库里
+  /// 的最新行（链接改过时，在途那一次成功的结果会被丢弃）。加入的调用 [toast] 为假时，那一次重抓失败也不弹提示条。
   ///
   /// [toast] 为假时失败不弹提示条，但不是静默：在订阅页上发起的更新用它——那一页上
   /// 条目自己会留一行「更新失败：原因」，再弹同一句话是重复。由调用方说明自己在哪里，
   /// 这里不去猜当前是哪个页面。
   ///
   /// 复用在途的更新时（上面两种情况之外的并发调用），弹不弹提示条以先发起的那一次为准：
-  /// 后来的调用拿到的是同一个 future，它自己的 [silent]、[toast] 不起作用。
+  /// 后来的调用拿到的是同一个 future，它自己的 [silent] 不起作用；只有 [toast] 为假会让
+  /// 那一次失败不弹提示条（订阅页加入别处发起的更新时，那一页不弹提示条）。
   Future<bool> sync(
     int profileId, {
     bool silent = false,
     bool rerunIfInFlight = false,
     bool toast = true,
   }) {
+    // 已经排着重抓：它开始时读库里的最新行，再要求重抓或加入都拿它
+    final queued = _rerun[profileId];
+    if (queued != null) {
+      if (!toast) _rerunToast[profileId] = false;
+      return queued;
+    }
     final existing = _syncing[profileId];
     if (existing != null) {
-      if (!rerunIfInFlight) return existing;
+      if (!rerunIfInFlight) {
+        if (!toast) _quietRun.add(profileId);
+        return existing;
+      }
+      late final Future<bool> rerun;
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
-      return existing
-          .catchError((Object _) => false)
-          .then((_) => sync(profileId, silent: silent, toast: toast));
+      rerun = existing.catchError((Object _) => false).then((_) {
+        _rerun.remove(profileId);
+        final next = sync(profileId, silent: silent, toast: _rerunToast.remove(profileId) ?? toast);
+        // 排着的时候有人登记过结果：登记跟着转到这一次
+        if (_resultClaimed.remove(rerun)) _resultClaimed.add(next);
+        return next;
+      });
+      _rerun[profileId] = rerun;
+      _rerunToast[profileId] = toast;
+      return rerun;
     }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例
-    final future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
+    late final Future<bool> future;
+    future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
+      _quietRun.remove(profileId);
+      _resultClaimed.remove(future);
     });
     _syncing[profileId] = future;
     return future;
@@ -192,6 +264,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
             profile: latest,
             singBox: entry?.singBox,
             syncStatus: SyncStatus.success,
+            skipped: entry?.skipped ?? const [],
           ),
         );
         AppLogger.w(
@@ -230,6 +303,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: updatedProfile,
           singBox: result.singBox,
           syncStatus: SyncStatus.success,
+          skipped: result.skippedOutbounds,
         ),
       );
       final profileCubit = sl<ProfileCubit>();
@@ -266,7 +340,12 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       _put(
         profileId,
         (entry ?? const SubscriptionItemEntry())
-            .copyWith(profile: latest, syncStatus: SyncStatus.error, failure: failure),
+            .copyWith(
+              profile: latest,
+              syncStatus: SyncStatus.error,
+              failure: failure,
+              failureNodes: rejectedNodesOf(e),
+            ),
       );
       // 原文进日志（静默的自动更新也记）
       AppLogger.w(
@@ -274,7 +353,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         tag: 'SubscriptionItemCubit',
         error: e,
       );
-      if (!silent && toast) {
+      if (!silent && toast && !_quietRun.contains(profileId)) {
         // 提示条用下载错误自己的那句话（连接超时、接收超时、HTTP 状态码各不相同），
         // TV、桌面、手机都一样。条目里留的那一行才用类别
         SnackBarUtil.showError(
@@ -287,6 +366,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   /// 删除订阅后清理缓存（避免已删除 profile 的条目残留）。
   void invalidate(int profileId) {
+    _pendingSkipped.remove(profileId);
     final items = Map<int, SubscriptionItemEntry>.from(state.items)..remove(profileId);
     emit(SubscriptionItemsState(items: items));
   }

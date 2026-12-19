@@ -12,6 +12,19 @@ extension SingBoxExt on SingBox {
         .toList();
   }
 
+  /// 带成员的代理分组（selector / urltest）的 tag，按配置里的顺序
+  List<String> get usableGroupTags => [
+    for (final outbound in outbounds)
+      if (outbound.groupOutbounds?.isNotEmpty == true) outbound.tag,
+  ];
+
+  /// 去向是「代理」的附加规则默认走哪个组：`route.final` 指向的组；它不是代理分组
+  /// （例如 direct）时用第一个带成员的组。一个组都没有时是 `route.final` 本身
+  String? get ruleDefaultGroup {
+    final tags = usableGroupTags;
+    return tags.isEmpty || tags.contains(route.final_) ? route.final_ : tags.first;
+  }
+
   /// 获取默认的代理分组，优先使用 route.final 指定的分组，否则使用第一个分组
   String get defaultGroup {
     if (route.final_?.isNotEmpty == true) {

@@ -180,3 +180,7 @@ class LatencyVerdicts {
 
 /// 全应用共用的一份。
 final LatencyVerdicts latencyVerdicts = LatencyVerdicts();
+
+/// 主页上那颗测速键在 [latencyVerdicts] 里用的名字（它测的是当前选的代理组，结论写在「当前节点」上）。
+/// 主页测速的记录键：带上被测的代理组。换到别的代理组以后，不把这一组的「超时」算到那一组头上。
+String homeLatencyKey(String? group) => '@home/${group ?? ''}';

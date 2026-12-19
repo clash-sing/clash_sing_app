@@ -189,8 +189,8 @@ class ProxiesCubit extends Cubit<ProxiesState> {
     }
   }
 
-  /// 没连接时点了节点或测速。手机节点页在调用前已经把人引到电源键上，走不到这里；
-  /// TV 和桌面会走到。这里没有 BuildContext，借提示条所在的那一层取翻译，取不到就不弹。
+  /// 没连接时点了节点或测速。手机节点页在调用前已经把人引到电源键上、TV 节点页在没连接时
+  /// 自己说明，都走不到这里；桌面会走到。这里没有 BuildContext，借提示条所在的那一层取翻译，取不到就不弹。
   void _hintStartFirst() {
     final context = SnackBarUtil.messengerContext;
     if (context == null) return;

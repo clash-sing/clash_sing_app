@@ -104,6 +104,88 @@ void main() {
     expect(find.text(l10n.allowInsecureSubtitle), findsOneWidget);
   });
 
+  group('平板（触控、带侧栏的框架）上的设置页', () {
+    Future<void> open(WidgetTester tester, double width) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 752);
+      addTearDown(tester.view.reset);
+      final bloc = VpnBloc(singBox: NoopFlutterSingBox());
+      addTearDown(bloc.close);
+      sl.registerSingleton<VpnBloc>(bloc);
+      addTearDown(() => sl.unregister<VpnBloc>());
+      final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: 0);
+      addTearDown(profileCubit.close);
+      sl.registerSingleton<ProfileCubit>(profileCubit);
+      addTearDown(() => sl.unregister<ProfileCubit>());
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: bloc),
+            BlocProvider<ProfileCubit>.value(value: profileCubit),
+            BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('zh'),
+            home: const DesktopShellScope(child: SettingsPageMobile()),
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('横屏：两栏，左边从「外观与语言」开始，右边从「sing-box」开始，上边对齐；全局设置仍是点进去', (tester) async {
+      await open(tester, 1064);
+      final left = tester.getRect(find.text('外观与语言')), right = tester.getRect(find.text('sing-box'));
+      expect(right.top, left.top);
+      expect(right.left, greaterThan(1064 / 2));
+      expect(find.byKey(const ValueKey('settings-global')), findsOneWidget);
+      final theme = find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile));
+      expect(tester.getRect(theme).right, lessThan(1064 / 2));
+    });
+
+    testWidgets('竖屏：一栏', (tester) async {
+      await open(tester, 584);
+      expect(tester.getRect(find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile))).width, greaterThan(500));
+    });
+
+    testWidgets('侧边的安全区扣掉以后放不下两栏：一栏最宽 640，靠侧栏那一边，高度占满', (tester) async {
+      tester.view.padding = const FakeViewPadding(right: 40);
+      tester.view.viewPadding = const FakeViewPadding(right: 40);
+      await open(tester, 720);
+      final list = tester.getRect(find.byKey(const ValueKey('settings-list')));
+      expect(list.width, 640, reason: '单栏的设置页不超过 640');
+      expect(list.left, 0);
+      expect(list.height, 752);
+      // 比 640 窄时不受限，占满
+      tester.view.physicalSize = const Size(584, 752);
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewPadding = FakeViewPadding.zero;
+      await tester.pump();
+      expect(tester.getRect(find.byKey(const ValueKey('settings-list'))).width, 584);
+    });
+
+    testWidgets('两栏和一栏之间来回换：还是同一份列表，滚到哪里不丢', (tester) async {
+      await open(tester, 690);
+      final list = find.byKey(const ValueKey('settings-list'));
+      ScrollPosition position() =>
+          tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position;
+      tester.view.physicalSize = const Size(690, 400);
+      await tester.pump();
+      position().jumpTo(60);
+      await tester.pump();
+      final before = tester.element(list);
+      for (final width in [1064.0, 690.0]) {
+        tester.view.physicalSize = Size(width, 400);
+        await tester.pump();
+        expect(identical(tester.element(list), before), isTrue, reason: '$width');
+        expect(position().pixels, 60, reason: '$width');
+      }
+    });
+  });
+
   group('鼠标操作的平台上的设置页', () {
     Future<SettingsCubit> open(WidgetTester tester, {double width = 600, bool shell = false}) async {
       tester.view.devicePixelRatio = 1;

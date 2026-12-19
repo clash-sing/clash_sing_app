@@ -20,6 +20,8 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 
 根级 `android/build.gradle.kts`（非 `app/` 下那份）把 rootProject 的 buildDirectory 指到 `../../build`，子项目再各自落到 `build/<子项目名>`。因此 Gradle 产物（含 APK）全部在**仓库根**的 `build/` 下（如 `build/app/outputs/apk/...`），不存在 `android/app/build/`——排查产物或手动清缓存时别找错目录；`flutter clean` 清的正是仓库根 `build/`。
 
+由于外部插件子项目在版本升级或切换 `dependency_overrides` 路径后仍复用同一个 `build/<子项目名>` 目录，Gradle 对 Kotlin 源码按相对源目录判定增量时容易复用 KGP 按旧路径索引的 `caches-jvm`，导致同模块未改动文件中的符号报 `Unresolved reference`。为此 `android/build.gradle.kts` 在 `subprojects` 中将每个子项目的 `projectDir` 路径（`subprojectDirPath`）注册为 Kotlin 编译任务的输入属性，路径不变时保持增量、路径变化时自动触发该子项目非增量全量重编并重建 `caches-jvm`。
+
 ## 原生代码
 
 `app/src/main/kotlin/com/cs/clash_sing_app/` 只有两个类，但都承担跨层职责：

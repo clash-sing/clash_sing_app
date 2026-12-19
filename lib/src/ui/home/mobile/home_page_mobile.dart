@@ -62,6 +62,26 @@ import 'package:material_ui/material_ui.dart';
 /// 只有冷启动 App 才重置。属验证性临时代码。
 bool _windowsServicePromptShown = false;
 
+/// 平板（触控、带侧栏的框架）上主页的几种版式。
+enum HomeShellLayout {
+  /// 一整页滚动，代理组点开才展开：横过来的手机、很矮的分屏。
+  page,
+
+  /// 一列：状态在上，节点铺开在下面，用满剩下的高度。
+  stacked,
+
+  /// 两栏：左边状态，右边节点，各滚各的。
+  split,
+}
+
+/// 页面区（侧栏以外）有 [size] 这么大时用哪种版式。看的是大小，不看是什么设备。
+HomeShellLayout homeShellLayoutOf(Size size, {double textScale = 1}) {
+  if (size.width >= shellTwoPaneMin && size.width > size.height && size.height >= 480) return HomeShellLayout.split;
+  // 状态那一段在默认字号下约 400 高，字号放大时跟着长：下面至少还要放得下几行节点
+  if (size.height >= 700 * math.max(1.0, textScale)) return HomeShellLayout.stacked;
+  return HomeShellLayout.page;
+}
+
 /// 主页：一屏就是整个控制台。
 ///
 /// 从上到下是一条配置链：订阅 → 节点 → 代理组 → 出站模式。开关是每一页都有的电源键
@@ -69,7 +89,7 @@ bool _windowsServicePromptShown = false;
 class HomePageMobile extends StatefulWidget {
   const HomePageMobile({super.key, this.nodesPane});
 
-  /// 鼠标操作的平台上主页下半页的节点列表。不给就是嵌入的那一份；测试里换成占位。
+  /// 主页上铺开的节点列表（鼠标操作的平台和平板）。不给就是嵌入的那一份；测试里换成占位。
   final Widget? nodesPane;
 
   @override
@@ -105,12 +125,19 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 主页的滚动位置。
   final _pageScroll = ScrollController();
 
+  /// 代理组展开的列表不存滚动位置（每次展开从选中的那一项看起）。它在主页的滚动区里面，
+  /// 不隔开的话会和主页用同一个键，把主页的滚动位置盖掉。
+  final _groupBucket = PageStorageBucket();
+
   final _contentKey = GlobalKey();
   final _headerKey = GlobalKey();
   final _stripKey = GlobalKey();
   final _subscriptionKey = GlobalKey();
   final _nodeKey = GlobalKey();
   final _groupRowKey = GlobalKey();
+
+  /// 平板上铺开的节点列表：转屏换版式时还是同一份（滚到哪里不丢）。
+  final _nodesKey = GlobalKey();
 
   /// 代理组开合的进度。时长和曲线跟展开区自己的动画一样，两边同一帧起步。
   late final AnimationController _groupC = AnimationController(
@@ -473,13 +500,22 @@ class _HomePageMobileState extends State<HomePageMobile>
             )
           : Scaffold(
         backgroundColor: Colors.transparent,
+        // 主页没有输入框，键盘是别的页弹出的：平板的版式看窗口大小，不跟着键盘变矮
+        resizeToAvoidBottomInset: touchShellOf(context) ? false : null,
         body: SafeArea(
           bottom: false,
+          child: _inTouchShell(
+            phase: phase,
+            profileId: profileId,
+            connected: connected,
+            hasSub: hasSub,
           // 滚动区始终撑满可用的高度（Scaffold 的 body 给的高度总是有界的）。不撑满的话，内容比
           // 屏幕矮时它自己只有内容那么高：代理组展开的前一段是滚动区在长高（出站模式先被推到底），
           // 之后页面才开始滚，成了两段动作。撑满以后才量得出「底下空着多高」（见 ExpandFollow）
-          child: SizedBox.expand(
+          page: SizedBox.expand(
               child: SingleChildScrollView(
+            // 转屏时外面的主框架换了，这一份会重建：滚动位置按这个键恢复
+            key: isDesktopPlatform ? null : const PageStorageKey('home-page'),
             controller: _pageScroll,
             physics: _pagePhysics,
             padding: EdgeInsets.fromLTRB(14, 12, 14, barClearanceOf(context)),
@@ -558,8 +594,185 @@ class _HomePageMobileState extends State<HomePageMobile>
             ),
           ),
           ),
+          ),
         ),
       ),
+    );
+  }
+
+  /// 平板上的主页，节点那一栏列哪个代理组。用配置里的默认出站：没连接时内核还没有报代理组。默认出站
+  /// 不是代理组（直连、单个节点）时用第一个代理组；配置没读出来、里面没有代理组时为 null。
+  String? _paneGroup(int profileId) =>
+      context.select<SubscriptionItemCubit, String?>((c) => _paneGroupIn(c.state, profileId));
+
+  static String? _paneGroupIn(SubscriptionItemsState state, int profileId) {
+    final config = state.items[profileId]?.singBox;
+    final groups = config?.groups ?? const <Outbound>[];
+    if (config == null || groups.isEmpty) return null;
+    final preferred = config.defaultGroup;
+    return groups.any((g) => g.tag == preferred) ? preferred : groups.first.tag;
+  }
+
+  /// 平板上的主页：屏幕放得下，节点不用点开，直接铺在旁边（横屏）或下面（竖屏）。没连接时也列出
+  /// 订阅里的节点，连上前后是同一个版式。放不下时（横过来的手机）、以及不在这个框架里时，用 [page]。
+  Widget _inTouchShell({
+    required ConnectionPhase phase,
+    required int profileId,
+    required bool connected,
+    required bool hasSub,
+    required Widget page,
+  }) {
+    if (!touchShellOf(context)) return page;
+    final l10n = S.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    // 页面区够宽时框架不限宽：单列的那一页自己限
+    final column = Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: shellColumnMaxWidth), child: page),
+    );
+    // 连着的时候订阅没了：状态照实写，没有节点可列
+    if (profileId <= 0 && hasSub) return column;
+
+    final title = Padding(
+      padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
+      child: PageTitle(title: l10n.navHome),
+    );
+    if (profileId <= 0) {
+      return LayoutBuilder(
+        builder: (context, box) => homeShellLayoutOf(box.biggest, textScale: textScale) == HomeShellLayout.page
+            ? column
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  title,
+                  Expanded(
+                    child: EmptyAction(
+                      title: l10n.noSubscriptionsYet,
+                      tip: l10n.firstRunHint,
+                      actionKey: const ValueKey('home-add-subscription'),
+                      actionLabel: l10n.addSubscription,
+                      onAction: () => context.push(AppRouter.editSub),
+                    ),
+                  ),
+                ],
+              ),
+      );
+    }
+
+    // 这几块要订阅状态：在这里建好，不放进下面按大小排版的回调里
+    final subscription = _buildSubscription(profileId);
+    final node = _buildNode(connected, profileId);
+    final direct = connected && _isDirect(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
+    final loaded = context.select<SubscriptionItemCubit, bool>((c) => c.state.items[profileId]?.singBox != null);
+    // 配置文件不存在或解析不了，也没有上一次的配置：要和「还在读」分开
+    final unreadable = !loaded &&
+        context.select<SubscriptionItemCubit, bool>((c) => c.state.items[profileId]?.syncStatus == SyncStatus.error);
+    final group = _paneGroup(profileId);
+    final status = Column(
+      key: const ValueKey('home-pane-status'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) => BlocBuilder<HomeConnectCubit, HomeConnectState>(
+            builder: (context, ipState) => _buildStrip(phase, ipState, width: box.maxWidth),
+          ),
+        ),
+        subscription,
+        node,
+        _buildUnfold(withGroups: false),
+      ],
+    );
+    // 节点那一栏没有节点可列时写一句为什么；配置还在读时先空着
+    final note = direct
+        ? l10n.directNoProxy
+        : unreadable
+        ? l10n.syncFailureFileUnreadable
+        : loaded && group == null
+        ? l10n.noProxies
+        : null;
+    final nodes = !direct && !loaded && !unreadable
+        ? const SizedBox.expand()
+        : note != null
+        ? Center(
+            key: ValueKey(
+              direct
+                  ? 'home-direct-note'
+                  : unreadable
+                  ? 'home-nodes-unreadable'
+                  : 'home-no-nodes',
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                note,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTone.of(context).mut),
+              ),
+            ),
+          )
+        : KeyedSubtree(
+            key: _nodesKey,
+            // 各订阅的代理组常常同名：滚动位置按订阅分开存，换订阅时是新的一份
+            child: KeyedSubtree(
+              key: PageStorageKey('home-nodes-$profileId'),
+              // 节点列表自己也是一个 Scaffold：同样不让开键盘
+              child: Builder(
+                builder: (context) => MediaQuery.removeViewInsets(
+                  context: context,
+                  removeBottom: true,
+                  child: widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: group),
+                ),
+              ),
+            ),
+          );
+    return LayoutBuilder(
+      builder: (context, box) {
+        Widget scrolled({required double right, required double bottom}) => SingleChildScrollView(
+          // 换版式时这一份会重建：滚动位置按这个键恢复，和一整页的那一份分开
+          key: const PageStorageKey('home-status'),
+          // 主滚动控制器只归节点列表：两段都挂上去时，焦点不在滚动区里按翻页键，找不到唯一能滚的那一份会抛异常
+          primary: false,
+          padding: EdgeInsetsDirectional.fromSTEB(14, 0, right, bottom),
+          child: status,
+        );
+        return switch (homeShellLayoutOf(box.biggest, textScale: textScale)) {
+          HomeShellLayout.page => column,
+          HomeShellLayout.split => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // 状态占 5/12，但不比手机的一列窄（出口 IP 和网速要并排放得下），最多一半。
+                    // 节点列表自己左边有 14 的边距：两栏之间一共隔 20
+                    SizedBox(
+                      width: math.max(box.maxWidth * 5 / 12, math.min(372.0, box.maxWidth / 2)),
+                      // 按 Tab 先走完这一栏再到节点：不按左右两栏的高低来回跳
+                      child: FocusTraversalGroup(child: scrolled(right: 6, bottom: barClearanceOf(context))),
+                    ),
+                    Expanded(child: FocusTraversalGroup(child: nodes)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          HomeShellLayout.stacked => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              // 状态那一段最多占到留给节点 280 为止，再高就自己滚
+              // 宽度不限到 640：下面的节点铺满页面区，两段的右边要对齐
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: math.max(0.0, box.maxHeight - 60 - 280)),
+                child: scrolled(right: 14, bottom: 12),
+              ),
+              Expanded(child: nodes),
+            ],
+          ),
+        };
+      },
     );
   }
 
@@ -1761,12 +1974,13 @@ class _HomePageMobileState extends State<HomePageMobile>
 
     // 当前节点测过但失败了，写「超时」：逐个测速时它测不通，或者在主页点过整组测速、
     // 内核的超时过了还没有结果。测不通时内核可能还留着上一次的延迟，不用它
+    // 平板上整组测速是在旁边节点那一栏点的，记在那个代理组自己的名下
+    final paneGroup = touchShellOf(context) ? _paneGroup(profileId) : null;
     final nodeTimedOut = node != null &&
-        latencyVerdicts.timedOut(
-          _homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
-          urlTestTime: node.urlTestTime,
-          node: node.tag,
-        );
+        [
+          homeLatencyKey(context.read<HomeProxiesCubit>().getSelectedGroup()),
+          ?paneGroup,
+        ].any((key) => latencyVerdicts.timedOut(key, urlTestTime: node.urlTestTime, node: node.tag));
     // 逐个测速时它没有测通，点这一块去换节点：打开当前节点经过的、离它最近的一个能换到别的节点的组。
     // 一个都没有、或者「超时」只是整组测速按时间估的，就不说换节点，右边照样写「超时」
     final pickGroup = node != null && latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)
@@ -1929,7 +2143,8 @@ class _HomePageMobileState extends State<HomePageMobile>
   }
 
   /// 连上以后，代理组和出站模式两行从节点那一块的下沿滑出来；断开时沿原路收回。
-  Widget _buildUnfold() {
+  /// [withGroups] 为假时只有出站模式（节点已经铺开在旁边，不用再点开代理组）。
+  Widget _buildUnfold({bool withGroups = true}) {
     return AnimatedBuilder(
       animation: _unfoldT,
       builder: (context, child) {
@@ -1968,9 +2183,12 @@ class _HomePageMobileState extends State<HomePageMobile>
       },
       child: Padding(
         padding: const EdgeInsets.only(top: Tiles.gap),
+        child: !withGroups
+            ? const ClashModeSwitch()
+            :
         // 代理组的状态（延迟刷新时也会变）只有这两行用：它变了只重建这里，不带着整页。
         // 选项和选中值每次只算一遍，两行共用
-        child: BlocBuilder<HomeProxiesCubit, HomeProxiesState>(
+        BlocBuilder<HomeProxiesCubit, HomeProxiesState>(
           builder: (context, state) {
             final view = _groupView(state);
             return Column(
@@ -2128,11 +2346,21 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: groupTag?.isNotEmpty != true
                 ? null
                 : () {
-                    final key = _homeLatencyKey(groupTag);
+                    final key = homeLatencyKey(groupTag);
                     // 嵌套分组的成员也会被测到：按配置里全部出站数估，宁可估多
                     final nodeCount = context.read<HomeProxiesCubit>().state.allOutbounds.length;
                     // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
                     latencyVerdicts.clearTested(key);
+                    // 带侧栏的框架里，「当前节点」也看节点列表记的那一份：一起撤下
+                    if (touchShellOf(context)) {
+                      final pane = _paneGroupIn(
+                        context.read<SubscriptionItemCubit>().state,
+                        context.read<ProfileCubit>().state.profileId,
+                      );
+                      for (final group in {groupTag!, ?pane}) {
+                        latencyVerdicts.clearTested(group);
+                      }
+                    }
                     context.read<GroupCubit>().testGroup(
                       groupTag: groupTag,
                       onFallback: () => latencyVerdicts.markTested(key, nodeCount: nodeCount),
@@ -2174,7 +2402,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   Widget _buildGroupPicker((List<GroupOption>, String?) view) {
     final cubit = context.read<HomeProxiesCubit>();
     final (options, value) = view;
-    return HomeGroupPicker(
+    final picker = HomeGroupPicker(
       open: _groupOpen,
       trim: _trimNow(options.length),
       options: options,
@@ -2188,6 +2416,7 @@ class _HomePageMobileState extends State<HomePageMobile>
         });
       },
     );
+    return PageStorage(bucket: _groupBucket, child: picker);
   }
 }
 
@@ -2376,10 +2605,6 @@ class _MiniButton extends StatelessWidget {
     );
   }
 }
-
-/// 主页上那颗测速键在 [latencyVerdicts] 里用的名字（它测的是当前选的代理组，结论写在「当前节点」上）。
-/// 主页测速的记录键：带上被测的代理组。换到别的代理组以后，不把这一组的「超时」算到那一组头上。
-String _homeLatencyKey(String? group) => '@home/${group ?? ''}';
 
 /// 网速读数：上传一行、下载一行，靠右。排成一行时，出口 IP 显示着的话只剩 85 个逻辑像素，
 /// 两个数要缩到一半大小才放得下（真机上看不清）；分两行就能用原字号。

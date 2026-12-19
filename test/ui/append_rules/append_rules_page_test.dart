@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -13,14 +15,18 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/append_rules_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/user_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,6 +61,7 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
+    loadedDefaultRules = null; // 每个用例都从没读过 App 默认规则开始
     // 自动生效只合并配置：不真的合并，数一下次数
     merges = 0;
     RuleApplier.debugMergeOnly = () async => merges++;
@@ -103,7 +110,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
     }
-    if (!condition()) fail('等待超时: 删除落库未完成');
+    if (!condition()) fail('等待超时');
   }
 
   /// 最近一次 pumpPage 用的 ProfileCubit：记录「让规则生效」被调了几次。
@@ -116,6 +123,8 @@ void main() {
     bool switchScope = false,
     bool inShell = false,
     bool mobileShell = false,
+    bool sidebarShell = false,
+    Widget? home,
     SubscriptionItemCubit? subscriptionItemCubit,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
@@ -130,23 +139,32 @@ void main() {
     addTearDown(itemCubit.close);
     // 页面级 BlocProvider 的 Cubit 构造经 get_it 取依赖（与生产接线一致）
     sl.registerSingleton<ProfileCubit>(profileCubit);
-    addTearDown(() => sl.unregister<ProfileCubit>());
+    addTearDown(() => sl.isRegistered<ProfileCubit>() ? sl.unregister<ProfileCubit>() : null);
     sl.registerSingleton<SubscriptionItemCubit>(itemCubit);
-    addTearDown(() => sl.unregister<SubscriptionItemCubit>());
+    addTearDown(() => sl.isRegistered<SubscriptionItemCubit>() ? sl.unregister<SubscriptionItemCubit>() : null);
 
     await tester.pumpWidget(
       MaterialApp(
         home: BlocProvider<ProfileCubit>.value(
           value: profileCubit,
-          child: mobileShell
+          child: home ?? (mobileShell
               ? MobileShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
-              : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell),
+              : sidebarShell
+              ? DesktopShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
+              : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell)),
         ),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  /// 撤掉页面和它注册的 Cubit，同一条测试里可以再 pumpPage 一次。
+  Future<void> unpump(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await sl.unregister<ProfileCubit>();
+    await sl.unregister<SubscriptionItemCubit>();
   }
 
   testWidgets('底部给悬浮栏留的位置：手机主框架里才留；桌面侧栏里的这一页（没有悬浮栏）不留', (tester) async {
@@ -156,6 +174,136 @@ void main() {
     // 桌面侧栏：inShell 为真，但外面没有手机主框架
     await pumpPage(tester, inShell: true);
     expect(clearance(), 16);
+  });
+
+  testWidgets('平板、页面区很宽：内容最宽 640，靠着侧栏', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1064, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    await pumpPage(tester, inShell: true, sidebarShell: true);
+    expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 640, 752));
+  });
+
+  group('换主框架', () {
+    // 和真实的主框架一样：分支导航器由 GlobalKey 搬到另一个框架里，这一页的 State 留着
+    late ValueNotifier<bool> sidebar;
+
+    Future<void> pumpShell(WidgetTester tester, {required bool startInSidebar}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(startInSidebar ? 1024 : 600, 900);
+      addTearDown(tester.view.reset);
+      sidebar = ValueNotifier(startInSidebar);
+      addTearDown(sidebar.dispose);
+      final branch = GlobalKey();
+      await pumpPage(
+        tester,
+        home: ValueListenableBuilder<bool>(
+          valueListenable: sidebar,
+          builder: (context, on, _) {
+            final child = AppendRulesPage(key: branch, inShell: true);
+            return on ? DesktopShellScope(child: child) : MobileShellScope(child: child);
+          },
+        ),
+      );
+    }
+
+    Future<void> swap(WidgetTester tester) async {
+      sidebar.value = !sidebar.value;
+      tester.view.physicalSize = Size(sidebar.value ? 1024 : 600, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // 侧栏框架里最宽 640，靠着侧栏；手机框架里铺满。两边都占满高度
+      expect(
+        tester.getRect(find.byType(Scaffold)),
+        Rect.fromLTWH(0, 0, sidebar.value ? 640 : 600, 900),
+      );
+    }
+
+    for (final startInSidebar in [true, false]) {
+      final from = startInSidebar ? '从侧栏框架换到手机框架' : '从手机框架换到侧栏框架';
+
+      testWidgets('$from：添加规则的表单、规则类型和输了一半的内容都还在', (tester) async {
+        await bootstrapDb(tester);
+        await pumpShell(tester, startInSidebar: startInSidebar);
+        await tester.tap(find.byKey(const ValueKey('add-rule')));
+        await tester.pumpAndSettle();
+        final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+        await tester.tap(find.text(l10n.ruleLabelDomainSuffix));
+        await tester.pumpAndSettle();
+        final input = find.byKey(const ValueKey('rule-value'));
+        await tester.enterText(input, 'example.com');
+        await tester.pumpAndSettle();
+
+        // 换过去，再换回来
+        for (final step in ['换过去', '换回来']) {
+          await swap(tester);
+          expect(input, findsOneWidget, reason: '$step以后，展开的表单没了');
+          expect(tester.widget<TextField>(input).controller!.text, 'example.com', reason: '$step以后，输入的内容没了');
+          expect(find.text(l10n.ruleDescDomainSuffix), findsOneWidget, reason: '$step以后，规则类型变回了默认的');
+        }
+      });
+
+      testWidgets('$from：多选状态和选中的规则都还在', (tester) async {
+        final h = await bootstrapDb(tester);
+        await tester.runAsync(() async {
+          for (final v in ['a.example.com', 'b.example.com', 'c.example.com']) {
+            await h.rules.add(target: 'direct', ruleType: 'domain', value: v);
+          }
+        });
+        await pumpShell(tester, startInSidebar: startInSidebar);
+        await tester.tap(find.byKey(const ValueKey('rules-select')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('a.example.com'));
+        await tester.tap(find.text('c.example.com'));
+        await tester.pumpAndSettle();
+        final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+
+        for (final step in ['换过去', '换回来']) {
+          await swap(tester);
+          expect(find.byKey(const ValueKey('rules-delete-selected')), findsOneWidget, reason: '$step以后，退出了多选');
+          expect(find.text(l10n.rulesSelectedCount(2)), findsOneWidget, reason: '$step以后，选中的规则没了');
+        }
+      });
+    }
+  });
+
+  testWidgets('手机主框架、鼠标操作的平台：框架给紧约束还是松约束，页面都铺满', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    const page = AppendRulesPage(inShell: true);
+    const loose = Align(alignment: Alignment.bottomRight, child: page);
+    const full = Rect.fromLTWH(0, 0, 1024, 752);
+
+    for (final child in const [page, loose]) {
+      await pumpPage(tester, home: MobileShellScope(child: child));
+      expect(tester.getRect(find.byType(Scaffold)), full);
+      await unpump(tester);
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final child in const [page, loose]) {
+        await pumpPage(tester, home: DesktopShellScope(child: child));
+        expect(tester.getRect(find.byType(Scaffold)), full);
+        await unpump(tester);
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('从设置页、订阅编辑页进来的那一页不限宽，铺满', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 752);
+    addTearDown(tester.view.reset);
+    await bootstrapDb(tester);
+    for (final page in const [AppendRulesPage(switchScope: true), AppendRulesPage(profileId: 1)]) {
+      await pumpPage(tester, home: DesktopShellScope(child: page));
+      expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 1024, 752));
+      await unpump(tester);
+    }
   });
 
   testWidgets('底部给悬浮栏留的位置：手机主框架里留出底部栏的高度', (tester) async {
@@ -616,8 +764,9 @@ void main() {
         ruleType: 'domain',
         value: 'global.example.com',
       );
-      // 预加载 singBox：若全局页仍回退到选中订阅，原始规则会立即可渲染
+      // 预加载 singBox 和 App 默认规则：若全局页仍回退到选中订阅，原始规则会立即可渲染
       await itemCubit.ensureLoaded(profileId);
+      await appDefaultRules();
     });
     expect(itemCubit.state.entryOf(profileId)?.singBox, isNotNull);
 
@@ -656,7 +805,271 @@ void main() {
       subscriptionItemCubit: itemCubit,
     );
 
-    expect(find.text('original.example.com'), findsOneWidget);
+    await waitFor(tester, () => find.text('original.example.com').evaluate().isNotEmpty);
+    final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    expect(find.text(l10n.builtInRulesCount(1)), findsOneWidget);
+    expect(find.text(l10n.appDefaultRules), findsNothing);
+    expect(find.text(l10n.appDefaultRulesNote), findsNothing);
+  });
+
+  testWidgets('订阅的规则没有用上：写明下面是 App 默认规则，不说成订阅自带的', (tester) async {
+    final h = await bootstrapDb(tester);
+    final itemCubit = SubscriptionItemCubit();
+    late int profileId;
+    await tester.runAsync(() async {
+      // Clash 订阅导入后的配置：规则就是插件模板里的那些
+      final template = jsonDecode(await rootBundle.loadString(FlutterSingBoxConstants.templateConfig, cache: false));
+      profileId = await h.profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: jsonEncode(template),
+      );
+      await itemCubit.ensureLoaded(profileId);
+    });
+
+    await pumpPage(tester, profileId: profileId, subscriptionItemCubit: itemCubit);
+    await waitFor(tester, () => find.byType(OriginalRuleTile).evaluate().isNotEmpty);
+
+    final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    expect(find.text(l10n.appDefaultRules), findsOneWidget);
+    expect(find.text(l10n.appDefaultRulesNote), findsOneWidget);
+    expect(find.text(l10n.ruleLabelIpIsPrivate), findsOneWidget, reason: '规则仍然列出来');
+    expect(find.textContaining(l10n.builtInRulesCount(0).split('·').first.trim()), findsNothing);
+
+    // 再进这一页（或切换范围回来）：第一帧就列出规则，不先空着
+    final again = AppendRulesCubit(profileId: profileId);
+    addTearDown(again.close);
+    expect(again.state.originalRules, isNotEmpty);
+    expect(again.state.appDefault, isTrue);
+  });
+
+  group('规则选代理组', () {
+    String config(List<String> groups) => jsonEncode({
+      'dns': <String, dynamic>{},
+      'inbounds': <dynamic>[],
+      'outbounds': [
+        for (final g in groups)
+          {
+            'type': 'selector',
+            'tag': g,
+            'outbounds': ['direct'],
+          },
+        {'type': 'direct', 'tag': 'direct'},
+      ],
+      'route': {'final': groups.first, 'rules': <dynamic>[]},
+    });
+
+    /// 一个订阅（第一个组是默认代理组）加上几条规则，打开它的规则页。
+    Future<(_Harness, int)> open(
+      WidgetTester tester,
+      List<String> groups, {
+      List<String> targets = const [],
+      bool global = false,
+    }) async {
+      final h = await bootstrapDb(tester);
+      final itemCubit = SubscriptionItemCubit();
+      late int id;
+      await tester.runAsync(() async {
+        id = await h.profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+          configJson: config(groups),
+        );
+        await itemCubit.ensureLoaded(id);
+        for (final (i, target) in targets.indexed) {
+          await h.rules.add(
+            profileId: global ? null : id,
+            target: target,
+            ruleType: 'domain',
+            value: 'rule$i.example.com',
+          );
+        }
+      });
+      await pumpPage(
+        tester,
+        profileId: global ? null : id,
+        initialProfileId: id,
+        subscriptionItemCubit: itemCubit,
+      );
+      return (h, id);
+    }
+
+    S l10nOf(WidgetTester tester) => S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    final row = find.byKey(const ValueKey('rule-group'));
+    Finder cell(String grid, String text) =>
+        find.descendant(of: find.byKey(ValueKey(grid)), matching: find.text(text));
+
+    testWidgets('添加规则：选「代理」才出「代理组」一行，默认是默认代理组；选了别的组就存那个组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b', 'group-c']);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text(l10n.ruleGroupDefault('main'))), findsOneWidget);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      // 面板里：默认一项、别的组；默认代理组不再单独列一次
+      expect(find.text(l10n.ruleGroupDefault('main')), findsNWidgets(2));
+      expect(find.text('main'), findsNothing);
+      expect(find.text('group-c'), findsOneWidget);
+      await tester.tap(find.text('group-b'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text('group-b')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('rule-value')), 'new.example.com');
+      await tester.ensureVisible(find.byKey(const ValueKey('rule-confirm')));
+      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+      await waitFor(tester, () => h.rules.rulesOf(id).isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(h.rules.rulesOf(id).single.target, 'match:group-b');
+      // 列表里写的是组名，不是「代理」，也不是存储值
+      expect(find.descendant(of: find.byType(UserRuleTile), matching: find.text('group-b')), findsOneWidget);
+    });
+
+    testWidgets('添加规则：选过组又改成「直连」，存的是直连', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b']);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('group-b'));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.direct));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('rule-value')), 'new.example.com');
+      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+      await waitFor(tester, () => h.rules.rulesOf(id).isNotEmpty);
+      expect(h.rules.rulesOf(id).single.target, 'direct');
+    });
+
+    testWidgets('改一条规则：换组、换回默认，都立即落库并生效；再点一次「代理」不丢选好的组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b', 'group-c'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(saved(), 'match:group-b');
+      expect(merges, 0);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('group-c'));
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => saved() == 'match:group-c');
+      await waitFor(tester, () => merges == 1);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.ruleGroupDefault('main')).last);
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => saved() == 'match');
+      await waitFor(tester, () => merges == 2);
+    });
+
+    testWidgets('改一条规则：误点「直连」再点回「代理」，还是原来选的组；收起时那一行的字不变', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      // 「代理组」一行正在收起：写的还是原来的组，不先变成默认
+      expect(row, findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('group-b')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match:group-b');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('改一条规则：指定的组现在是默认代理组，点「直连」再点回「代理」，仍指定这个组', (tester) async {
+      final (h, id) = await open(tester, ['group-b', 'main'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match:group-b', reason: '指定的组还在订阅里，不能变成不指定组');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('改一条规则：指定的组订阅里没有了，点「直连」再点回「代理」，存默认代理组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:gone']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match', reason: '不存在的组不再写回去');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('订阅里没有这个组了：写明原因和现在走哪里；组还在的规则不写', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:gone', 'match:group-b']);
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.ruleGroupMissing('gone')), findsOneWidget);
+      expect(find.text(l10n.ruleGroupMissing('group-b')), findsNothing);
+      expect(find.text(l10n.ruleTargetProxy), findsOneWidget);
+
+      // 展开：「代理组」一行写的是现在实际走的默认代理组
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text(l10n.ruleGroupDefault('main'))), findsOneWidget);
+
+      // 选「默认」：就用默认代理组，不再写说明
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.ruleGroupDefault('main')).last);
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => h.rules.rulesOf(id).first.target == 'match');
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.ruleGroupMissing('gone')), findsNothing);
+    });
+
+    testWidgets('全局规则不能选代理组', (tester) async {
+      await open(tester, ['main', 'group-b'], targets: ['match'], global: true);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+    });
+
+    testWidgets('订阅只有一个代理组：没有可选的，不出「代理组」一行', (tester) async {
+      await open(tester, ['main'], targets: ['match']);
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+    });
   });
 }
 

@@ -100,7 +100,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
         if (_picked.contains(e.id)) e.id,
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
-    // 订阅自带的规则可能有几千个值：按列表对象缓存，别的原因重建时不重算
+    // 配置自带的规则可能有几千个值：按列表对象缓存，别的原因重建时不重算
     final originalRows = _rowsCache[rulesState.originalRules] ??= [
       for (final rule in rulesState.originalRules) ...originalRuleRows(rule),
     ];
@@ -274,6 +274,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                         builder: (context, pending, _) => AddRuleInline(
                           key: ValueKey('add-rule-$profileId'),
                           profileId: profileId,
+                          groups: rulesState.groups,
                           joinBottom: entries.isNotEmpty,
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
@@ -298,6 +299,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                         return UserRuleTile(
                           key: ValueKey('user-rule-${entry.id}'),
                           entry: entry,
+                          groups: rulesState.groups,
                           // 表单收着：和上面那一块连成一组（它是第 0 块）。表单展开：这里另起一组。
                           // 圆角的变化由 Tile 自己渐变，和表单的展开、收起一起走
                           radius: _formOpen
@@ -313,7 +315,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                       },
                     ),
                   ),
-                  // 订阅自带的规则：每条一块，值多的点一下原地展开看全部
+                  // 配置自带的规则：每条一块，值多的点一下原地展开看全部。不是订阅写的就写明是 App 的
                   if (originalRows.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -321,13 +323,25 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            l10n.builtInRulesCount(originalRows.length),
+                            rulesState.appDefault
+                                ? l10n.appDefaultRules
+                                : l10n.builtInRulesCount(originalRows.length),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: tone.mut,
                             ),
                           ),
+                        ),
+                      ),
+                    ),
+                  if (originalRows.isNotEmpty && rulesState.appDefault)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                        child: Text(
+                          l10n.appDefaultRulesNote,
+                          style: TextStyle(fontSize: 12, height: 1.45, color: tone.mut),
                         ),
                       ),
                     ),
@@ -395,5 +409,5 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   }
 }
 
-/// 订阅自带规则拆出来的行：按规则列表对象缓存。
+/// 配置自带规则拆出来的行：按规则列表对象缓存。
 final _rowsCache = Expando<List<OriginalRuleRow>>();

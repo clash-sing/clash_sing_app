@@ -71,7 +71,7 @@ class DesktopSidebar extends StatelessWidget {
   static const double _barPad = 6;
 
   /// 导航项的行高。
-  static const double _itemHeight = 46;
+  static const double _itemHeight = 48;
 
   /// 电源键中心离侧栏左边、窗口下边的距离：连上时底色从这里铺开。
   static const Offset powerCenter = Offset(
@@ -112,6 +112,8 @@ class DesktopSidebar extends StatelessWidget {
       // 靠页面的那一边不让：那一边的安全区归页面
       left: !rtl,
       right: rtl,
+      // 弹出键盘时系统栏那一段留白不收掉：底部的电源键留在原位
+      maintainBottomViewPadding: true,
       child: SizedBox(
         width: width,
         child: Padding(
