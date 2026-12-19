@@ -79,10 +79,12 @@ class DesktopSidebar extends StatelessWidget {
     margin + _barPad + PowerButton.size / 2,
   );
 
-  /// 连接开关的中心离侧栏左边、窗口下边的距离。鼠标操作的平台上底色不再从这里铺开（直接渐变），
-  /// 这个位置现在只用来算开关在哪。
+  /// 连接开关的中心离侧栏左边、窗口下边的距离：鼠标操作的平台上，连上时底色从这里铺开。
   /// 开关那一行：右边留 3，开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
   static const Offset switchCenter = Offset(width - margin - 3 - 28, margin + 18);
+
+  /// 连接中开关四周那一圈的半径：比开关大一圈，到内容面的边为止，不被它切掉。
+  static const double switchHalo = 40;
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -317,13 +318,15 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面）
-                        child: ColoredBox(
-                          color: AppTone.of(context).page,
-                          child: WindowCaptionBar(
-                            child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
-                          ),
-                        ),
+                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
+                        // 底色又在它外面
+                        child: isDesktopPlatform
+                            ? WindowWash(
+                                child: WindowCaptionBar(
+                                  child: EscToBack(navigatorKey: navigatorKey, child: child!),
+                                ),
+                              )
+                            : ColoredBox(color: AppTone.of(context).page, child: child!),
                       ),
                     ),
                   );
