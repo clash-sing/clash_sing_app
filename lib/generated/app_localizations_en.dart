@@ -454,10 +454,6 @@ class SEn extends S {
   String get minimizeToTrayTitle => 'Minimize to tray on close';
 
   @override
-  String get minimizeToTraySubtitle =>
-      'Hide to system tray on close; keep running in background';
-
-  @override
   String get allowInsecureTitle =>
       'Allow insecure connections (global default)';
 
@@ -467,22 +463,21 @@ class SEn extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.';
+    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings.';
   }
 
   @override
   String get launchAtLoginTitle => 'Launch at Startup';
 
   @override
-  String get launchAtLoginSubtitle =>
-      'Launch this app automatically when you sign in to Windows';
+  String get launchAtLoginSubtitle => 'Start when you sign in to Windows';
 
   @override
-  String get keepProxyOnExitTitle => 'Keep Proxy On When Exiting';
+  String get keepProxyOnExitTitle => 'Keep proxy on when exiting';
 
   @override
   String get keepProxyOnExitSubtitle =>
-      'When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy';
+      'The proxy keeps running in the background after you exit';
 
   @override
   String get trayShowWindow => 'Show main window';
@@ -506,13 +501,9 @@ class SEn extends S {
   String get systemProxyPort => 'System Proxy Port';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred (actual $actual)';
+  String systemProxyPortActual(String actual) {
+    return 'Currently using $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
 
   @override
   String get sortBy => 'Sort';
@@ -1579,4 +1570,31 @@ class SEn extends S {
 
   @override
   String get tvUpdateGotIt => 'Got it';
+
+  @override
+  String get settingsConnection => 'Connection';
+
+  @override
+  String get settingsSubscriptionDefaults =>
+      'Subscription defaults (each subscription can override)';
+
+  @override
+  String get proxyModeTunNote => 'Handles all traffic on this computer';
+
+  @override
+  String get proxyModeSystemProxyNote =>
+      'Only apps that use the system proxy settings';
+
+  @override
+  String get systemProxyPortInvalid => 'Enter a number from 1024 to 65535';
+
+  @override
+  String get allowInsecure => 'Allow insecure connections';
+
+  @override
+  String get allowInsecureNote =>
+      'Skip HTTPS certificate checks when downloading subscriptions. Turn on only while a site has certificate problems';
+
+  @override
+  String get officialSite => 'Official website';
 }

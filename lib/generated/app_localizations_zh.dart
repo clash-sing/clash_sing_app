@@ -448,9 +448,6 @@ class SZh extends S {
   String get minimizeToTrayTitle => '关闭时最小化到托盘';
 
   @override
-  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘，后台继续运行';
-
-  @override
   String get allowInsecureTitle => '允许不安全连接（全局默认）';
 
   @override
@@ -459,20 +456,20 @@ class SZh extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」';
+    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」';
   }
 
   @override
   String get launchAtLoginTitle => '开机自启';
 
   @override
-  String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
+  String get launchAtLoginSubtitle => '登录 Windows 时自动启动';
 
   @override
-  String get keepProxyOnExitTitle => '退出程序时保持代理开启';
+  String get keepProxyOnExitTitle => '退出时保持代理开启';
 
   @override
-  String get keepProxyOnExitSubtitle => '开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理';
+  String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
   String get trayShowWindow => '显示主窗口';
@@ -496,13 +493,9 @@ class SZh extends S {
   String get systemProxyPort => '系统代理端口';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（实际 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '现在实际用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -1520,6 +1513,30 @@ class SZh extends S {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '连接';
+
+  @override
+  String get settingsSubscriptionDefaults => '订阅的默认值（单个订阅可以另设）';
+
+  @override
+  String get proxyModeTunNote => '接管整台电脑的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管浏览器等遵守系统设置的程序';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之间的数';
+
+  @override
+  String get allowInsecure => '允许不安全连接';
+
+  @override
+  String get allowInsecureNote => '下载订阅时不校验 HTTPS 证书。只在站点证书异常时临时打开';
+
+  @override
+  String get officialSite => '官网';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1965,9 +1982,6 @@ class SZhHant extends SZh {
   String get minimizeToTrayTitle => '關閉時最小化到系統匣';
 
   @override
-  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣，背景繼續執行';
-
-  @override
   String get allowInsecureTitle => '允許不安全連線（全域預設）';
 
   @override
@@ -1976,20 +1990,20 @@ class SZhHant extends SZh {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 → 進階配置 中開啟「允許不安全連線」';
+    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 中開啟「允許不安全連線」';
   }
 
   @override
   String get launchAtLoginTitle => '開機自啟';
 
   @override
-  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
+  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動';
 
   @override
-  String get keepProxyOnExitTitle => '結束程式時保持代理開啟';
+  String get keepProxyOnExitTitle => '結束時保持代理開啟';
 
   @override
-  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式時代理繼續在背景執行；預設關閉，結束時會一併停止代理';
+  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
 
   @override
   String get trayShowWindow => '顯示主視窗';
@@ -2013,13 +2027,9 @@ class SZhHant extends SZh {
   String get systemProxyPort => '系統代理連接埠';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（實際 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '現在實際用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -3037,4 +3047,28 @@ class SZhHant extends SZh {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '連線';
+
+  @override
+  String get settingsSubscriptionDefaults => '訂閱的預設值（單一訂閱可以另設）';
+
+  @override
+  String get proxyModeTunNote => '接管整台電腦的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管瀏覽器等遵守系統設定的程式';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之間的數';
+
+  @override
+  String get allowInsecure => '允許不安全連線';
+
+  @override
+  String get allowInsecureNote => '下載訂閱時不校驗 HTTPS 憑證。只在站點憑證異常時臨時開啟';
+
+  @override
+  String get officialSite => '官網';
 }

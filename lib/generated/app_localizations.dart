@@ -953,12 +953,6 @@ abstract class S {
   /// **'关闭时最小化到托盘'**
   String get minimizeToTrayTitle;
 
-  /// No description provided for @minimizeToTraySubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭窗口时隐藏到系统托盘，后台继续运行'**
-  String get minimizeToTraySubtitle;
-
   /// No description provided for @allowInsecureTitle.
   ///
   /// In zh, this message translates to:
@@ -974,7 +968,7 @@ abstract class S {
   /// No description provided for @errCertVerifyFailed.
   ///
   /// In zh, this message translates to:
-  /// **'{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」'**
+  /// **'{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」'**
   String errCertVerifyFailed(String host);
 
   /// No description provided for @launchAtLoginTitle.
@@ -986,19 +980,19 @@ abstract class S {
   /// No description provided for @launchAtLoginSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'登录 Windows 时自动启动本应用'**
+  /// **'登录 Windows 时自动启动'**
   String get launchAtLoginSubtitle;
 
   /// No description provided for @keepProxyOnExitTitle.
   ///
   /// In zh, this message translates to:
-  /// **'退出程序时保持代理开启'**
+  /// **'退出时保持代理开启'**
   String get keepProxyOnExitTitle;
 
   /// No description provided for @keepProxyOnExitSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理'**
+  /// **'打开后，退出应用代理仍在后台运行'**
   String get keepProxyOnExitSubtitle;
 
   /// No description provided for @trayShowWindow.
@@ -1046,14 +1040,8 @@ abstract class S {
   /// No description provided for @systemProxyPortActual.
   ///
   /// In zh, this message translates to:
-  /// **'{preferred}（实际 {actual}）'**
-  String systemProxyPortActual(String preferred, String actual);
-
-  /// No description provided for @systemProxyModeTip.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。'**
-  String get systemProxyModeTip;
+  /// **'现在实际用的是 {actual}'**
+  String systemProxyPortActual(String actual);
 
   /// No description provided for @sortBy.
   ///
@@ -2854,6 +2842,54 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'知道了'**
   String get tvUpdateGotIt;
+
+  /// 桌面设置页的组名：代理模式和系统代理端口
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get settingsConnection;
+
+  /// 桌面设置页的组名：User-Agent、测试 URL、允许不安全连接
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅的默认值（单个订阅可以另设）'**
+  String get settingsSubscriptionDefaults;
+
+  /// Tun 模式管哪些程序
+  ///
+  /// In zh, this message translates to:
+  /// **'接管整台电脑的流量'**
+  String get proxyModeTunNote;
+
+  /// 系统代理模式管哪些程序
+  ///
+  /// In zh, this message translates to:
+  /// **'只管浏览器等遵守系统设置的程序'**
+  String get proxyModeSystemProxyNote;
+
+  /// 系统代理端口填得不对
+  ///
+  /// In zh, this message translates to:
+  /// **'填 1024 到 65535 之间的数'**
+  String get systemProxyPortInvalid;
+
+  /// 桌面设置页：组名已经写明是默认值，这里不再写
+  ///
+  /// In zh, this message translates to:
+  /// **'允许不安全连接'**
+  String get allowInsecure;
+
+  /// 桌面设置页：「允许不安全连接」关着时的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时不校验 HTTPS 证书。只在站点证书异常时临时打开'**
+  String get allowInsecureNote;
+
+  /// 桌面设置页：打开官网
+  ///
+  /// In zh, this message translates to:
+  /// **'官网'**
+  String get officialSite;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

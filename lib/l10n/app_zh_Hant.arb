@@ -152,14 +152,13 @@
   "serviceNotInstalledMessage": "代理功能依賴的 clash_sing_service 尚未安裝。",
   "desktopSection": "桌面",
   "minimizeToTrayTitle": "關閉時最小化到系統匣",
-  "minimizeToTraySubtitle": "關閉視窗時隱藏到系統匣，背景繼續執行",
   "allowInsecureTitle": "允許不安全連線（全域預設）",
   "allowInsecureSubtitle": "下載訂閱時跳過 HTTPS 憑證校驗。僅當訂閱站點憑證異常時臨時開啟，存在被竊聽風險",
-  "errCertVerifyFailed": "{host} 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 → 進階配置 中開啟「允許不安全連線」",
+  "errCertVerifyFailed": "{host} 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 中開啟「允許不安全連線」",
   "launchAtLoginTitle": "開機自啟",
-  "launchAtLoginSubtitle": "登入 Windows 時自動啟動本應用",
-  "keepProxyOnExitTitle": "結束程式時保持代理開啟",
-  "keepProxyOnExitSubtitle": "開啟後，結束應用程式時代理繼續在背景執行；預設關閉，結束時會一併停止代理",
+  "launchAtLoginSubtitle": "登入 Windows 時自動啟動",
+  "keepProxyOnExitTitle": "結束時保持代理開啟",
+  "keepProxyOnExitSubtitle": "開啟後，結束應用程式代理仍在背景執行",
   "trayShowWindow": "顯示主視窗",
   "trayExit": "結束",
   "optionalInput": "（選填）",
@@ -171,15 +170,12 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "系統代理連接埠",
   "@systemProxyPort": {},
-  "systemProxyPortActual": "{preferred}（實際 {actual}）",
+  "systemProxyPortActual": "現在實際用的是 {actual}",
   "@systemProxyPortActual": {
     "placeholders": {
-      "preferred": {"type": "String"},
       "actual": {"type": "String"}
     }
   },
-  "systemProxyModeTip": "系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。",
-  "@systemProxyModeTip": {},
   "sortBy": "排序",
   "@sortBy": {},
   "sortDefault": "預設",
@@ -606,5 +602,13 @@
   "tvLocalNetworkTip": "沒有本機網路權限：開著 VPN 時，連不上路由器、NAS 等區域網路裝置。在電視的系統設定 >「應用程式」裡找到 Clash Sing，允許「鄰近裝置」。",
   "tvWebImportLocalNetworkTip": "沒有本機網路權限：手機可能打不開電視上的匯入頁。在電視的系統設定 >「應用程式」裡找到 Clash Sing，允許「鄰近裝置」。",
   "tvUpdateScanTip": "用手機掃右邊的二維碼，開啟下載頁",
-  "tvUpdateGotIt": "知道了"
+  "tvUpdateGotIt": "知道了",
+  "settingsConnection": "連線",
+  "settingsSubscriptionDefaults": "訂閱的預設值（單一訂閱可以另設）",
+  "proxyModeTunNote": "接管整台電腦的流量",
+  "proxyModeSystemProxyNote": "只管瀏覽器等遵守系統設定的程式",
+  "systemProxyPortInvalid": "填 1024 到 65535 之間的數",
+  "allowInsecure": "允許不安全連線",
+  "allowInsecureNote": "下載訂閱時不校驗 HTTPS 憑證。只在站點憑證異常時臨時開啟",
+  "officialSite": "官網"
 }

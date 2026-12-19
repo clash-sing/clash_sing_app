@@ -157,7 +157,12 @@ void main() {
     });
 
     /// 英文界面，窗口宽 [width]、字号 [scale] 倍，打开「匹配方式」的菜单；返回每种类型的名字和说明。
-    Future<List<(String, String)>> open(WidgetTester tester, {required double width, double scale = 1}) async {
+    Future<List<(String, String)>> open(
+      WidgetTester tester, {
+      required double width,
+      double scale = 1,
+      List<(String, String)>? items,
+    }) async {
       tester.view
         ..devicePixelRatio = 1
         ..physicalSize = Size(width, 900);
@@ -184,7 +189,8 @@ void main() {
           ),
         ),
       );
-      final rows = [for (final rule in RuleRegistry.selectable) (rule.getLabel(anchor), rule.getDesc(anchor))];
+      final rows =
+          items ?? [for (final rule in RuleRegistry.selectable) (rule.getLabel(anchor), rule.getDesc(anchor))];
       showMenuBelow(anchor, alignEnd: true, [
         for (final (label, note) in rows)
           ContextMenuItem(label: label, note: note, checked: false, onSelected: () {}),
@@ -208,6 +214,13 @@ void main() {
         expectFull(tester, note);
       }
       expect(tester.getRect(find.byType(PopupMenuItem<int>).first).right, 856 - 14);
+    }, variant: windows);
+
+    testWidgets('名字短、说明长：说明用得上名字没占的地方，不会旁边空着却被截断', (tester) async {
+      const item = ('System Proxy', 'Only apps that use the system proxy settings');
+      await open(tester, width: 856, items: [item]);
+      expectFull(tester, item.$1);
+      expectFull(tester, item.$2);
     }, variant: windows);
 
     testWidgets('说明是常规字重：和旁边的名字分得开', (tester) async {

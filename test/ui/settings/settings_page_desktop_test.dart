@@ -1,0 +1,391 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 鼠标操作的平台上的设置页：全部设置排成一页，一栏；端口、User-Agent、测试 URL 在行里直接改。
+void main() {
+  final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+  final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+  final both = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+
+  late _Global global;
+  late _Vpn vpn;
+  late SettingsCubit settings;
+
+  setUp(() {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CsSettingsStorage().mixedPort = 7890;
+  });
+  tearDown(sl.reset);
+
+  Future<void> open(
+    WidgetTester tester, {
+    Size size = const Size(664, 668),
+    Locale locale = const Locale('zh'),
+    double textScale = 1,
+    bool connected = false,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    vpn = _Vpn(connected: connected);
+    addTearDown(vpn.close);
+    final profile = ProfileCubit(vpnBloc: vpn, initialProfileId: 0);
+    addTearDown(profile.close);
+    global = _Global(vpn);
+    addTearDown(global.close);
+    settings = SettingsCubit();
+    addTearDown(settings.close);
+    sl.registerSingleton<VpnBloc>(vpn);
+    sl.registerSingleton<ProfileCubit>(profile);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<GlobalSettingsCubit>.value(value: global),
+          BlocProvider<SettingsCubit>.value(value: settings),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: locale,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: const DesktopShellScope(child: SettingsPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder key(String k) => find.byKey(ValueKey(k));
+  final port = key('settings-port'), ua = key('settings-user-agent'), url = key('settings-test-url');
+  Finder frameOf(Finder field) => find.ancestor(of: field, matching: find.byType(FieldFrame));
+  String textOf(WidgetTester tester, Finder field) => tester.widget<TextField>(field).controller!.text;
+  final tone = AppTone.resolve(Brightness.light, connected: false);
+  Color? colorOf(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style?.color;
+
+  group('一页放下全部设置', () {
+    testWidgets('没有「全局设置」这一层：端口、User-Agent、测试 URL 都在这一页里，多宽都一样', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      for (final width in [460.0, 664.0, 1480.0]) {
+        tester.view.physicalSize = Size(width, 1400);
+        await tester.pumpAndSettle();
+        expect(find.text('全局设置'), findsNothing, reason: '$width');
+        for (final field in [port, ua, url]) {
+          expect(field, findsOneWidget, reason: '$width');
+        }
+      }
+    }, variant: windows);
+
+    testWidgets('Windows：最上面是「连接」，代理模式是第一行；组的顺序固定', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      final order = ['连接', '代理模式', '系统代理端口', '订阅的默认值（单个订阅可以另设）', '外观与语言', '桌面', '日志', '关于'];
+      final tops = [for (final t in order) tester.getTopLeft(find.text(t)).dy];
+      expect(tops, orderedEquals([...tops]..sort()));
+      expect(find.text('开机自启'), findsOneWidget);
+      expect(find.text('退出时保持代理开启'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('macOS：没有代理模式、端口、开机自启、保持代理这几行，从订阅的默认值开始', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      for (final t in ['连接', '代理模式', '系统代理端口', '开机自启', '退出时保持代理开启']) {
+        expect(find.text(t), findsNothing, reason: t);
+      }
+      expect(port, findsNothing);
+      expect(ua, findsOneWidget);
+      expect(find.text('关闭时最小化到托盘'), findsOneWidget);
+    }, variant: macOS);
+
+    testWidgets('窗口再宽也是一栏，最宽 640，靠侧栏；滚动条在窗口边上', (tester) async {
+      await open(tester, size: const Size(1480, 780));
+      final row = tester.getRect(find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile)));
+      expect(row.width, 640);
+      expect(row.left, lessThan(40));
+      // 标题、组名、行里的字在同一条竖线上
+      final x = tester.getTopLeft(find.text('设置')).dx;
+      for (final t in ['外观与语言', '应用主题', 'User-Agent']) {
+        expect(tester.getTopLeft(find.text(t)).dx, x, reason: t);
+      }
+      expect(tester.getRect(key('settings-list')).width, 1480);
+    }, variant: both);
+
+    testWidgets('侧栏里已经有的（附加规则、日志）这里不再放一个入口；sing-box 只有一行', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      expect(find.text('附加规则'), findsNothing);
+      expect(find.text('代理日志'), findsNothing);
+      expect(find.text('代码仓库'), findsNothing);
+      expect(find.textContaining('sing-box'), findsOneWidget);
+      expect(find.text('项目主页'), findsOneWidget);
+      expect(find.text('检查更新'), findsOneWidget);
+    }, variant: both);
+
+    for (final locale in const [Locale('zh'), Locale('en')]) {
+      testWidgets('最小的窗口、1.5 倍字号（$locale）：不溢出', (tester) async {
+        await open(tester, size: const Size(460, 560), textScale: 1.5, locale: locale);
+        final scrollable = find.descendant(of: key('settings-list'), matching: find.byType(Scrollable)).first;
+        for (var i = 0; i < 12; i++) {
+          await tester.drag(scrollable, const Offset(0, -240));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      }, variant: both);
+    }
+  });
+
+  group('代理模式', () {
+    testWidgets('点一行就出菜单，每一项后面写它管哪些程序；选了马上换，下面的说明跟着换', (tester) async {
+      await open(tester);
+      expect(find.text('接管整台电脑的流量'), findsOneWidget);
+      await tester.tap(find.text('代理模式'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is PopupMenuItem), findsNWidgets(2));
+      expect(find.text('只管浏览器等遵守系统设置的程序'), findsOneWidget);
+      await tester.tap(find.text('系统代理'));
+      await tester.pumpAndSettle();
+      expect(global.modes, [ProxyMode.systemProxy]);
+      expect(find.text('接管整台电脑的流量'), findsNothing);
+      expect(find.text('只管浏览器等遵守系统设置的程序'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('选的还是现在这个：什么都不做（不会让已连接的内核重载）', (tester) async {
+      await open(tester, connected: true);
+      await tester.tap(find.text('代理模式'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byWidgetPredicate((w) => w is PopupMenuItem).first);
+      await tester.pumpAndSettle();
+      expect(global.modes, isEmpty);
+    }, variant: windows);
+
+    testWidgets('很宽的窗口里，菜单的右边和这一栏的右边对齐', (tester) async {
+      await open(tester, size: const Size(1480, 780));
+      final row = tester.getRect(find.ancestor(of: find.text('代理模式'), matching: find.byType(ListTile)));
+      await tester.tap(find.text('代理模式'));
+      await tester.pumpAndSettle();
+      final item = tester.getRect(find.byWidgetPredicate((w) => w is PopupMenuItem).first);
+      expect(item.right, closeTo(row.right, 2));
+    }, variant: windows);
+  });
+
+  group('系统代理端口', () {
+    testWidgets('在行里改，按回车保存，出现一下「已保存」，焦点留在框里', (tester) async {
+      await open(tester);
+      expect(textOf(tester, port), '7890');
+      await tester.enterText(port, '8080');
+      expect(global.ports, isEmpty, reason: '还没改完，不保存');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(global.ports, [8080]);
+      expect(find.text('已保存'), findsOneWidget);
+      expect(tester.widget<TextField>(port).focusNode!.hasFocus, isTrue);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('已保存'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('点到别处也保存', (tester) async {
+      await open(tester);
+      await tester.enterText(port, '8080');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('设置'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(global.ports, [8080]);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: windows);
+
+    for (final bad in ['80', '70000', '']) {
+      testWidgets('填的不能用（「$bad」）：红框加原因，不保存，填的字还在；接着改就收起来', (tester) async {
+        await open(tester);
+        await tester.enterText(port, bad);
+        expect(tester.widget<FieldFrame>(frameOf(port)).error, isFalse, reason: '还在输，不报错');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        const reason = '填 1024 到 65535 之间的数';
+        expect(colorOf(tester, reason), tone.bad);
+        expect(tester.widget<FieldFrame>(frameOf(port)).error, isTrue);
+        expect(textOf(tester, port), bad);
+        expect(global.ports, isEmpty);
+        await tester.enterText(port, '1080');
+        await tester.pumpAndSettle();
+        expect(find.text(reason), findsNothing);
+        expect(tester.widget<FieldFrame>(frameOf(port)).error, isFalse);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+        expect(global.ports, [1080]);
+      }, variant: windows);
+    }
+
+    testWidgets('只收数字，最多 5 位', (tester) async {
+      await open(tester);
+      await tester.enterText(port, '1234567');
+      expect(textOf(tester, port), '12345');
+      await tester.enterText(port, '80a8');
+      expect(textOf(tester, port), '808');
+    }, variant: windows);
+
+    testWidgets('按 Esc 回到原来的值，报错也收起来', (tester) async {
+      await open(tester);
+      await tester.enterText(port, '80');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(textOf(tester, port), '7890');
+      expect(tester.widget<FieldFrame>(frameOf(port)).error, isFalse);
+      expect(global.ports, isEmpty);
+    }, variant: windows);
+
+    testWidgets('已连接、内核实际用的是另一个端口：写出来；没连接时不写上一次的', (tester) async {
+      CsSettingsStorage().effectiveMixedPort = 8899;
+      await open(tester, connected: true);
+      expect(find.text('现在实际用的是 8899'), findsOneWidget);
+      vpn.set(const ProxyStopped());
+      await tester.pumpAndSettle();
+      expect(find.text('现在实际用的是 8899'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('已连接、用的就是填的那个：没有这一句', (tester) async {
+      CsSettingsStorage().effectiveMixedPort = 7890;
+      await open(tester, connected: true);
+      expect(find.textContaining('现在实际用的是'), findsNothing);
+    }, variant: windows);
+  });
+
+  group('订阅的默认值', () {
+    testWidgets('空着时灰字写出默认值；改了点到别处就保存；清空就回到默认', (tester) async {
+      await open(tester);
+      expect(tester.widget<TextField>(ua).decoration!.hintText, 'default-UA');
+      await tester.enterText(ua, ' my-agent ');
+      await tester.enterText(url, 'https://example.com/204');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(global.agents, ['my-agent'], reason: '焦点走了就保存，去掉两头的空格');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(global.urls, ['https://example.com/204']);
+      await tester.enterText(ua, '');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(global.agents, ['my-agent', '']);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: both);
+
+    testWidgets('窗口拖宽拖窄：输了一半的字还在', (tester) async {
+      await open(tester);
+      await tester.enterText(ua, 'half');
+      for (final width in [1480.0, 460.0, 664.0]) {
+        tester.view.physicalSize = Size(width, 668);
+        await tester.pumpAndSettle();
+        expect(textOf(tester, ua), 'half', reason: '$width');
+      }
+      expect(global.agents, isEmpty);
+    }, variant: both);
+
+    testWidgets('「允许不安全连接」开着时说明换成报警红的一句', (tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.text('允许不安全连接'));
+      await tester.tap(find.text('允许不安全连接'));
+      await tester.pumpAndSettle();
+      expect(SettingsStorage().allowInsecureConnections, isTrue);
+      expect(colorOf(tester, '已开启：所有订阅下载时不校验证书'), tone.bad);
+    }, variant: both);
+  });
+
+  testWidgets('一行里左边的名字和右边的值：同一个字体、同样的字距', (tester) async {
+    await open(tester, locale: const Locale('en'));
+    TextStyle drawn(String text) => tester.renderObject<RenderParagraph>(find.text(text).first).text.style!;
+    final name = drawn('App theme'), value = drawn('System default');
+    expect(value.fontFamily, name.fontFamily);
+    expect(value.letterSpacing ?? 0, name.letterSpacing ?? 0);
+  }, variant: both);
+
+  testWidgets('应用主题：值写在右边，点了在原地出菜单', (tester) async {
+    await open(tester);
+    await tester.ensureVisible(find.text('应用主题'));
+    await tester.tap(find.text('应用主题'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(find.text('深色').last);
+    await tester.pumpAndSettle();
+    expect(settings.state.themeMode, ThemeMode.dark);
+  }, variant: both);
+
+  testWidgets('只用键盘：Tab 依次走代理模式、端口、User-Agent；在代理模式上按回车出菜单', (tester) async {
+    await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is PopupMenuItem), findsNWidgets(2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    for (final field in [port, ua]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue, reason: '$field');
+    }
+  }, variant: windows);
+}
+
+class _Vpn extends VpnBloc {
+  _Vpn({required bool connected}) : super(singBox: NoopFlutterSingBox()) {
+    if (connected) set(const ProxyStarted());
+  }
+
+  // ignore: invalid_use_of_visible_for_testing_member
+  void set(ProxyState proxy) => emit(state.copyWith(proxyState: proxy));
+}
+
+/// 只记下改了什么，不写盘、不合并配置。
+class _Global extends GlobalSettingsCubit {
+  _Global(VpnBloc vpn) : super(vpnBloc: vpn, defaultUserAgentLoader: () async => 'default-UA');
+
+  final modes = <ProxyMode>[];
+  final ports = <int>[];
+  final agents = <String>[];
+  final urls = <String>[];
+
+  @override
+  Future<void> updateProxyMode(ProxyMode mode) async {
+    modes.add(mode);
+    emit(state.copyWith(proxyMode: mode));
+  }
+
+  @override
+  Future<void> updateMixedPort(int port) async {
+    ports.add(port);
+    emit(state.copyWith(mixedPort: port));
+  }
+
+  @override
+  void updateUserAgent(String userAgent) {
+    agents.add(userAgent);
+    emit(state.copyWith(userAgent: userAgent));
+  }
+
+  @override
+  void updateTestUrl(String testUrl) {
+    urls.add(testUrl);
+    emit(state.copyWith(testUrl: testUrl));
+  }
+}

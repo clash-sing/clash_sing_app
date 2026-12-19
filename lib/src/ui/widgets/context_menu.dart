@@ -81,8 +81,11 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                   width: 26,
                   child: item.checked == true ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
-              // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略
+              // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略。
+              // 后面有说明时名字都是固定的短词：占多少算多少，剩下的全给说明（两段都可伸缩的话
+              // 框架会对半分，名字没用完的那一半空着，说明却被截断）
               Flexible(
+                flex: item.note == null ? 1 : 0,
                 child: Text(
                   item.label,
                   maxLines: 1,

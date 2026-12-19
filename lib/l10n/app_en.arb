@@ -152,14 +152,13 @@
   "serviceNotInstalledMessage": "The clash_sing_service that the proxy feature depends on is not installed.",
   "desktopSection": "Desktop",
   "minimizeToTrayTitle": "Minimize to tray on close",
-  "minimizeToTraySubtitle": "Hide to system tray on close; keep running in background",
   "allowInsecureTitle": "Allow insecure connections (global default)",
   "allowInsecureSubtitle": "Skip HTTPS certificate validation when downloading subscriptions. Enable only temporarily for sites with certificate issues; traffic could be intercepted",
-  "errCertVerifyFailed": "Certificate verification failed for {host}: the site's certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.",
+  "errCertVerifyFailed": "Certificate verification failed for {host}: the site's certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings.",
   "launchAtLoginTitle": "Launch at Startup",
-  "launchAtLoginSubtitle": "Launch this app automatically when you sign in to Windows",
-  "keepProxyOnExitTitle": "Keep Proxy On When Exiting",
-  "keepProxyOnExitSubtitle": "When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy",
+  "launchAtLoginSubtitle": "Start when you sign in to Windows",
+  "keepProxyOnExitTitle": "Keep proxy on when exiting",
+  "keepProxyOnExitSubtitle": "The proxy keeps running in the background after you exit",
   "trayShowWindow": "Show main window",
   "trayExit": "Exit",
   "optionalInput": "(Optional)",
@@ -171,15 +170,12 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "System Proxy Port",
   "@systemProxyPort": {},
-  "systemProxyPortActual": "{preferred} (actual {actual})",
+  "systemProxyPortActual": "Currently using {actual}",
   "@systemProxyPortActual": {
     "placeholders": {
-      "preferred": {"type": "String"},
       "actual": {"type": "String"}
     }
   },
-  "systemProxyModeTip": "System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.",
-  "@systemProxyModeTip": {},
   "sortBy": "Sort",
   "@sortBy": {},
   "sortDefault": "Default",
@@ -606,5 +602,13 @@
   "tvLocalNetworkTip": "No local network permission: while the VPN is on, routers, NAS and other local devices can't be reached. In the TV's system settings, open Apps, find Clash Sing and allow \"Nearby devices\".",
   "tvWebImportLocalNetworkTip": "No local network permission: your phone may not be able to open the TV's import page. In the TV's system settings, open Apps, find Clash Sing and allow \"Nearby devices\".",
   "tvUpdateScanTip": "Scan the QR code on the right with your phone to open the download page",
-  "tvUpdateGotIt": "Got it"
+  "tvUpdateGotIt": "Got it",
+  "settingsConnection": "Connection",
+  "settingsSubscriptionDefaults": "Subscription defaults (each subscription can override)",
+  "proxyModeTunNote": "Handles all traffic on this computer",
+  "proxyModeSystemProxyNote": "Only apps that use the system proxy settings",
+  "systemProxyPortInvalid": "Enter a number from 1024 to 65535",
+  "allowInsecure": "Allow insecure connections",
+  "allowInsecureNote": "Skip HTTPS certificate checks when downloading subscriptions. Turn on only while a site has certificate problems",
+  "officialSite": "Official website"
 }
