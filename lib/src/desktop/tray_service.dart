@@ -25,6 +25,10 @@ class TrayService {
   static const String _iconAsset = 'assets/desktop/logo.ico';
 
   bool _initialized = false;
+  bool _quitting = false;
+
+  /// 是否已进入退出流程（避免 ⌘Q / Dock Quit 与托盘退出重复触发停代理）。
+  bool get isQuitting => _quitting;
 
   /// 托盘是否已成功初始化。未就绪时,关闭窗口应直接退出而非隐藏
   /// (否则窗口隐藏后无托盘图标可恢复,用户被锁在运行中的应用之外)。
@@ -143,6 +147,8 @@ class TrayService {
   /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
   /// 再销毁托盘(避免图标残留),最后销毁窗口。
   Future<void> quit() async {
+    if (_quitting) return;
+    _quitting = true;
     await ExitProxyService.instance.stopIfConfigured();
     if (_initialized) {
       try {

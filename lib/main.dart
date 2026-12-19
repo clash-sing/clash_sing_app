@@ -22,6 +22,7 @@ import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
+import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
@@ -92,7 +93,7 @@ void main() async {
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   await PubspecReader().init();
-  // 仅 Android/Windows 有可用的内核实现；iOS 原生侧仍是 stub、macOS 未实现，
+  // 仅 Android / Windows / macOS 有可用的内核实现；iOS 原生侧仍是 stub，
   // 调用 init 会抛 MissingPluginException 并中断启动链（runApp 不会执行）。
   if (shouldInitKernel()) {
     await sl<FlutterSingBox>().init();
@@ -215,10 +216,11 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WindowListener {
+class _MyAppState extends State<MyApp> with WindowListener, WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // 仅桌面平台启用窗口关闭拦截;移动端无窗口关闭事件。
     if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
       windowManager.addListener(this);
@@ -240,10 +242,20 @@ class _MyAppState extends State<MyApp> with WindowListener {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
       windowManager.removeListener(this);
     }
     super.dispose();
+  }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if ((io.Platform.isMacOS || io.Platform.isWindows || io.Platform.isLinux) &&
+        !TrayService.instance.isQuitting) {
+      await ExitProxyService.instance.stopIfConfigured();
+    }
+    return AppExitResponse.exit;
   }
 
   @override

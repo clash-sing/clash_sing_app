@@ -34,6 +34,66 @@ enum AppBundleConfig {
     FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
   }
 
+  /// 解析主 App 与 PacketTunnel 扩展共享根目录；若未签名或容器不可写则降级到用户 Documents 目录。
+  static func resolveSharedDirectoryURL() -> URL {
+    let fm = FileManager.default
+    if let containerURL = sharedContainerURL, ensureWritableDirectory(containerURL) {
+      return containerURL
+    }
+    let fallback = fm.urls(for: .documentDirectory, in: .userDomainMask).first
+      ?? fm.temporaryDirectory
+    _ = ensureWritableDirectory(fallback)
+    return fallback
+  }
+
+  /// sing-box 内核工作目录（缓存 / cache.db 等）
+  static func workingDirectoryURL(base: URL) -> URL {
+    base.appendingPathComponent("working", isDirectory: true)
+  }
+
+  /// sing-box 内核临时目录
+  static func tempDirectoryURL(base: URL) -> URL {
+    base.appendingPathComponent("temp", isDirectory: true)
+  }
+
+  /// 滚动日志目录（`<AppGroup>/Logs/`）
+  static func logsDirectoryURL(base: URL) -> URL {
+    base.appendingPathComponent("Logs", isDirectory: true)
+  }
+
+  /// 当前 sing-box / 扩展日志文件路径（`<AppGroup>/Logs/box.log`）
+  static func boxLogFileURL(base: URL) -> URL {
+    logsDirectoryURL(base: base).appendingPathComponent("box.log", isDirectory: false)
+  }
+
+  /// 轮转保留的上一份日志路径（`<AppGroup>/Logs/box.prev.log`）
+  static func prevBoxLogFileURL(base: URL) -> URL {
+    logsDirectoryURL(base: base).appendingPathComponent("box.prev.log", isDirectory: false)
+  }
+
+  /// Dart 端生成的当前生效配置路径（`<AppGroup>/config.json`）
+  static func activeConfigFileURL(base: URL) -> URL {
+    base.appendingPathComponent("config.json", isDirectory: false)
+  }
+
+  /// 扩展侧写入的结构化启动/运行错误文件路径（`<AppGroup>/last_tunnel_error.json`）
+  static func lastTunnelErrorFileURL(base: URL) -> URL {
+    base.appendingPathComponent("last_tunnel_error.json", isDirectory: false)
+  }
+
+  @discardableResult
+  static func ensureWritableDirectory(_ url: URL) -> Bool {
+    let fm = FileManager.default
+    do {
+      if !fm.fileExists(atPath: url.path) {
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+      }
+      return fm.isWritableFile(atPath: url.path)
+    } catch {
+      return false
+    }
+  }
+
   private static func requiredInfoString(forKey key: String) -> String {
     guard
       let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,

@@ -1,6 +1,15 @@
 {
   "pins" : [
     {
+      "identity" : "libbox-apple",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/singbox-libbox/libbox-apple.git",
+      "state" : {
+        "revision" : "1793a5ad65a5ea309b4967de031f6fb3804a1858",
+        "version" : "1.14.10"
+      }
+    },
+    {
       "identity" : "mmkv",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tencent/MMKV.git",

@@ -206,7 +206,7 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                         if (mounted) setState(() {});
                       },
                     ),
-                  if (io.Platform.isWindows)
+                  if (io.Platform.isWindows || io.Platform.isMacOS)
                     ListTile(
                       title: Text(S.of(context).keepProxyOnExitTitle),
                       subtitle: Text(S.of(context).keepProxyOnExitSubtitle),

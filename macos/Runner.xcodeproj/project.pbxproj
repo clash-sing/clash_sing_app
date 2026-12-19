@@ -34,6 +34,15 @@
 		A1B2C3D42F00000200000004 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000008 /* NetworkExtension.framework */; };
 		A1B2C3D42F00000200000005 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000008 /* NetworkExtension.framework */; };
 		A1B2C3D42F00000200000006 /* PacketTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000004 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1B2C3D42F00000200000007 /* TunnelFileLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000009 /* TunnelFileLogger.swift */; };
+		A1B2C3D42F00000200000008 /* PacketTunnelPlatformInterface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000A /* PacketTunnelPlatformInterface.swift */; };
+		A1B2C3D42F00000200000009 /* Libbox in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D42F00000A00000001 /* Libbox */; };
+		A1B2C3D42F0000020000000A /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000B /* libresolv.tbd */; };
+		A1B2C3D42F0000020000000B /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000C /* SystemConfiguration.framework */; };
+		A1B2C3D42F0000020000000C /* CoreWLAN.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000D /* CoreWLAN.framework */; };
+		A1B2C3D42F0000020000000D /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000E /* UserNotifications.framework */; };
+		A1B2C3D42F0000020000000E /* IOUSBHost.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000F /* IOUSBHost.framework */; };
+		A1B2C3D42F0000020000000F /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000010 /* AppKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +121,14 @@
 		A1B2C3D42F00000100000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D42F00000100000007 /* PacketTunnel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PacketTunnel.entitlements; sourceTree = "<group>"; };
 		A1B2C3D42F00000100000008 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F00000100000009 /* TunnelFileLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelFileLogger.swift; sourceTree = "<group>"; };
+		A1B2C3D42F0000010000000A /* PacketTunnelPlatformInterface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelPlatformInterface.swift; sourceTree = "<group>"; };
+		A1B2C3D42F0000010000000B /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
+		A1B2C3D42F0000010000000C /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F0000010000000D /* CoreWLAN.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreWLAN.framework; path = System/Library/Frameworks/CoreWLAN.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F0000010000000E /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F0000010000000F /* IOUSBHost.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOUSBHost.framework; path = System/Library/Frameworks/IOUSBHost.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F00000100000010 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -135,7 +152,14 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D42F00000200000009 /* Libbox in Frameworks */,
 				A1B2C3D42F00000200000004 /* NetworkExtension.framework in Frameworks */,
+				A1B2C3D42F0000020000000A /* libresolv.tbd in Frameworks */,
+				A1B2C3D42F0000020000000B /* SystemConfiguration.framework in Frameworks */,
+				A1B2C3D42F0000020000000C /* CoreWLAN.framework in Frameworks */,
+				A1B2C3D42F0000020000000D /* UserNotifications.framework in Frameworks */,
+				A1B2C3D42F0000020000000E /* IOUSBHost.framework in Frameworks */,
+				A1B2C3D42F0000020000000F /* AppKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -234,6 +258,8 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D42F00000100000005 /* PacketTunnelProvider.swift */,
+				A1B2C3D42F00000100000009 /* TunnelFileLogger.swift */,
+				A1B2C3D42F0000010000000A /* PacketTunnelPlatformInterface.swift */,
 				A1B2C3D42F00000100000006 /* Info.plist */,
 				A1B2C3D42F00000100000007 /* PacketTunnel.entitlements */,
 			);
@@ -244,6 +270,12 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D42F00000100000008 /* NetworkExtension.framework */,
+				A1B2C3D42F0000010000000B /* libresolv.tbd */,
+				A1B2C3D42F0000010000000C /* SystemConfiguration.framework */,
+				A1B2C3D42F0000010000000D /* CoreWLAN.framework */,
+				A1B2C3D42F0000010000000E /* UserNotifications.framework */,
+				A1B2C3D42F0000010000000F /* IOUSBHost.framework */,
+				A1B2C3D42F00000100000010 /* AppKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -307,6 +339,9 @@
 			dependencies = (
 			);
 			name = PacketTunnel;
+			packageProductDependencies = (
+				A1B2C3D42F00000A00000001 /* Libbox */,
+			);
 			productName = PacketTunnel;
 			productReference = A1B2C3D42F00000100000004 /* PacketTunnel.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -357,6 +392,7 @@
 			mainGroup = 33CC10E42044A3C60003C045;
 			packageReferences = (
 				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */,
+				A1B2C3D42F00000900000001 /* XCRemoteSwiftPackageReference "libbox-apple" */,
 			);
 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
 			projectDirPath = "";
@@ -463,6 +499,8 @@
 			files = (
 				A1B2C3D42F00000200000002 /* AppBundleConfig.swift in Sources */,
 				A1B2C3D42F00000200000003 /* PacketTunnelProvider.swift in Sources */,
+				A1B2C3D42F00000200000007 /* TunnelFileLogger.swift in Sources */,
+				A1B2C3D42F00000200000008 /* PacketTunnelPlatformInterface.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -581,7 +619,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -662,7 +700,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -711,7 +749,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -786,6 +824,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
@@ -805,6 +844,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
@@ -824,6 +864,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
@@ -893,10 +934,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A1B2C3D42F00000900000001 /* XCRemoteSwiftPackageReference "libbox-apple" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/singbox-libbox/libbox-apple.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.14.10;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FlutterGeneratedPluginSwiftPackage;
+		};
+		A1B2C3D42F00000A00000001 /* Libbox */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D42F00000900000001 /* XCRemoteSwiftPackageReference "libbox-apple" */;
+			productName = Libbox;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
