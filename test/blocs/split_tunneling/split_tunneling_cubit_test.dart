@@ -81,6 +81,8 @@ void main() {
 
   test('updateMode 切换模式并载入该模式的已选列表', () async {
     CsSettingsStorage().setAppList(['com.example.b'], SplitTunnelingMode.whitelist.value);
+    // setAppList 会把方式一起写掉，所以最后才写打开时的方式
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.off.value);
     final cubit = await createLoaded();
 
     cubit.updateMode(SplitTunnelingMode.whitelist);
@@ -110,6 +112,57 @@ void main() {
     expect(cubit.state.isLoading, isFalse);
     cubit.updateMode(SplitTunnelingMode.blacklist);
     expect(cubit.state.mode, SplitTunnelingMode.blacklist);
+  });
+
+  group('已选的应用排在最前面', () {
+    void mockApps(List<String> names) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'getLauncherApps'
+            ? [
+                for (final n in names)
+                  {'appName': n, 'packageName': n, 'firstInstallTime': 1, 'isSystemApp': false},
+              ]
+            : null,
+      );
+    }
+
+    List<String> order(SplitTunnelingCubit cubit) => [for (final a in cubit.state.appList) a.packageName];
+
+    test('打开时：已保存的排前面，两部分各自保持原来的顺序', () async {
+      mockApps(['a', 'b', 'c', 'd', 'e']);
+      CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+      CsSettingsStorage().setAppList(['d', 'b'], SplitTunnelingMode.whitelist.value);
+      expect(order(await createLoaded()), ['b', 'd', 'a', 'c', 'e']);
+    });
+
+    test('换方式：按那一种方式的名单重新排，不受前一种影响', () async {
+      mockApps(['a', 'b', 'c', 'd', 'e']);
+      CsSettingsStorage().setAppList(['d', 'e'], SplitTunnelingMode.whitelist.value);
+      CsSettingsStorage().setAppList(['c'], SplitTunnelingMode.blacklist.value);
+      // setAppList 会把方式一起写掉，所以最后才写打开时的方式
+      CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+      final cubit = await createLoaded();
+      expect(order(cubit), ['d', 'e', 'a', 'b', 'c']);
+      cubit.updateMode(SplitTunnelingMode.blacklist);
+      expect(order(cubit), ['c', 'a', 'b', 'd', 'e']);
+    });
+
+    test('勾选、取消、全选、清空：都不换位置（正在点的那一行不会从手指下跳走）', () async {
+      mockApps(['a', 'b', 'c']);
+      CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+      CsSettingsStorage().setAppList(['b'], SplitTunnelingMode.whitelist.value);
+      final cubit = await createLoaded();
+      const opened = ['b', 'a', 'c'];
+      cubit.toggleApp('c');
+      expect(order(cubit), opened);
+      cubit.toggleApp('b');
+      expect(order(cubit), opened);
+      cubit.selectAll(['a', 'b', 'c']);
+      expect(order(cubit), opened);
+      cubit.clearSelection();
+      expect(order(cubit), opened);
+    });
   });
 
   test('save 把当前选中项写入对应模式', () async {
