@@ -942,6 +942,13 @@ class SEn extends S {
   }
 
   @override
+  String get appDefaultRules => 'App default rules';
+
+  @override
+  String get appDefaultRulesNote =>
+      'Rules that came with the subscription are not used. Add the ones you need above.';
+
+  @override
   String get pauseLogs => 'Pause';
 
   @override

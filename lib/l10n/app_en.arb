@@ -362,6 +362,8 @@
   "add": "Add",
   "andMore": "{first} and {count} more",
   "builtInRulesCount": "Rules from the subscription · {count}",
+  "appDefaultRules": "App default rules",
+  "appDefaultRulesNote": "Rules that came with the subscription are not used. Add the ones you need above.",
   "pauseLogs": "Pause",
   "noLogsYet": "No logs yet",
   "rulesPendingReconnect": "Changes take effect after reconnecting",

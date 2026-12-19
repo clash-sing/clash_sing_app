@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -13,8 +15,10 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/append_rules_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/user_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +26,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,6 +61,7 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
+    loadedDefaultRules = null; // 每个用例都从没读过 App 默认规则开始
     // 自动生效只合并配置：不真的合并，数一下次数
     merges = 0;
     RuleApplier.debugMergeOnly = () async => merges++;
@@ -104,7 +110,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
     }
-    if (!condition()) fail('等待超时: 删除落库未完成');
+    if (!condition()) fail('等待超时');
   }
 
   /// 最近一次 pumpPage 用的 ProfileCubit：记录「让规则生效」被调了几次。
@@ -758,8 +764,9 @@ void main() {
         ruleType: 'domain',
         value: 'global.example.com',
       );
-      // 预加载 singBox：若全局页仍回退到选中订阅，原始规则会立即可渲染
+      // 预加载 singBox 和 App 默认规则：若全局页仍回退到选中订阅，原始规则会立即可渲染
       await itemCubit.ensureLoaded(profileId);
+      await appDefaultRules();
     });
     expect(itemCubit.state.entryOf(profileId)?.singBox, isNotNull);
 
@@ -798,7 +805,41 @@ void main() {
       subscriptionItemCubit: itemCubit,
     );
 
-    expect(find.text('original.example.com'), findsOneWidget);
+    await waitFor(tester, () => find.text('original.example.com').evaluate().isNotEmpty);
+    final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    expect(find.text(l10n.builtInRulesCount(1)), findsOneWidget);
+    expect(find.text(l10n.appDefaultRules), findsNothing);
+    expect(find.text(l10n.appDefaultRulesNote), findsNothing);
+  });
+
+  testWidgets('订阅的规则没有用上：写明下面是 App 默认规则，不说成订阅自带的', (tester) async {
+    final h = await bootstrapDb(tester);
+    final itemCubit = SubscriptionItemCubit();
+    late int profileId;
+    await tester.runAsync(() async {
+      // Clash 订阅导入后的配置：规则就是插件模板里的那些
+      final template = jsonDecode(await rootBundle.loadString(FlutterSingBoxConstants.templateConfig, cache: false));
+      profileId = await h.profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: jsonEncode(template),
+      );
+      await itemCubit.ensureLoaded(profileId);
+    });
+
+    await pumpPage(tester, profileId: profileId, subscriptionItemCubit: itemCubit);
+    await waitFor(tester, () => find.byType(OriginalRuleTile).evaluate().isNotEmpty);
+
+    final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    expect(find.text(l10n.appDefaultRules), findsOneWidget);
+    expect(find.text(l10n.appDefaultRulesNote), findsOneWidget);
+    expect(find.text(l10n.ruleLabelIpIsPrivate), findsOneWidget, reason: '规则仍然列出来');
+    expect(find.textContaining(l10n.builtInRulesCount(0).split('·').first.trim()), findsNothing);
+
+    // 再进这一页（或切换范围回来）：第一帧就列出规则，不先空着
+    final again = AppendRulesCubit(profileId: profileId);
+    addTearDown(again.close);
+    expect(again.state.originalRules, isNotEmpty);
+    expect(again.state.appDefault, isTrue);
   });
 }
 
