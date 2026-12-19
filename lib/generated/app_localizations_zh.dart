@@ -908,6 +908,12 @@ class SZh extends S {
   }
 
   @override
+  String get appDefaultRules => 'App 默认规则';
+
+  @override
+  String get appDefaultRulesNote => '没有使用订阅自带的规则，需要的在上面添加。';
+
+  @override
   String get pauseLogs => '暂停';
 
   @override
@@ -2338,6 +2344,12 @@ class SZhHant extends SZh {
   String builtInRulesCount(int count) {
     return '訂閱自帶的規則 · $count 條';
   }
+
+  @override
+  String get appDefaultRules => 'App 預設規則';
+
+  @override
+  String get appDefaultRulesNote => '沒有使用訂閱自帶的規則，需要的在上面新增。';
 
   @override
   String get pauseLogs => '暫停';

@@ -362,6 +362,8 @@
   "add": "新增",
   "andMore": "{first} 等 {count} 個",
   "builtInRulesCount": "訂閱自帶的規則 · {count} 條",
+  "appDefaultRules": "App 預設規則",
+  "appDefaultRulesNote": "沒有使用訂閱自帶的規則，需要的在上面新增。",
   "pauseLogs": "暫停",
   "noLogsYet": "還沒有日誌",
   "rulesPendingReconnect": "有變更，重新連線後生效",

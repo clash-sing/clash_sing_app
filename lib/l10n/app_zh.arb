@@ -417,6 +417,8 @@
   "add": "添加",
   "andMore": "{first} 等 {count} 个",
   "builtInRulesCount": "订阅自带的规则 · {count} 条",
+  "appDefaultRules": "App 默认规则",
+  "appDefaultRulesNote": "没有使用订阅自带的规则，需要的在上面添加。",
   "@andMore": {
     "placeholders": {
       "first": {

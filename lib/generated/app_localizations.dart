@@ -1787,6 +1787,18 @@ abstract class S {
   /// **'订阅自带的规则 · {count} 条'**
   String builtInRulesCount(int count);
 
+  /// No description provided for @appDefaultRules.
+  ///
+  /// In zh, this message translates to:
+  /// **'App 默认规则'**
+  String get appDefaultRules;
+
+  /// No description provided for @appDefaultRulesNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有使用订阅自带的规则，需要的在上面添加。'**
+  String get appDefaultRulesNote;
+
   /// No description provided for @pauseLogs.
   ///
   /// In zh, this message translates to:
