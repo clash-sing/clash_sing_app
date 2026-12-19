@@ -473,6 +473,60 @@ abstract class S {
   /// **'添加规则'**
   String get addRule;
 
+  /// No description provided for @ruleInputHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名、IP、端口或{app}'**
+  String ruleInputHint(String app);
+
+  /// No description provided for @ruleMatchBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配方式'**
+  String get ruleMatchBy;
+
+  /// No description provided for @ruleMatchAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别'**
+  String get ruleMatchAuto;
+
+  /// No description provided for @ruleMatchPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择'**
+  String get ruleMatchPick;
+
+  /// No description provided for @ruleMatchUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择匹配方式'**
+  String get ruleMatchUnknown;
+
+  /// No description provided for @ruleGroupSites.
+  ///
+  /// In zh, this message translates to:
+  /// **'网站'**
+  String get ruleGroupSites;
+
+  /// No description provided for @ruleGroupApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用'**
+  String get ruleGroupApps;
+
+  /// No description provided for @ruleGroupAddresses.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址'**
+  String get ruleGroupAddresses;
+
+  /// No description provided for @ruleGroupSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get ruleGroupSources;
+
   /// No description provided for @pleaseInputRule.
   ///
   /// In zh, this message translates to:
@@ -500,13 +554,13 @@ abstract class S {
   /// No description provided for @ruleLabelDomain.
   ///
   /// In zh, this message translates to:
-  /// **'域名'**
+  /// **'完整域名'**
   String get ruleLabelDomain;
 
   /// No description provided for @ruleDescDomain.
   ///
   /// In zh, this message translates to:
-  /// **'匹配完整域名。'**
+  /// **'只有这一个域名'**
   String get ruleDescDomain;
 
   /// No description provided for @ruleLabelDomainSuffix.
@@ -518,7 +572,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainSuffix.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名后缀。'**
+  /// **'含全部子域名'**
   String get ruleDescDomainSuffix;
 
   /// No description provided for @ruleLabelDomainKeyword.
@@ -530,7 +584,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainKeyword.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名关键字。'**
+  /// **'域名里有这几个字'**
   String get ruleDescDomainKeyword;
 
   /// No description provided for @ruleLabelDomainRegex.
@@ -542,7 +596,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainRegex.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名正则表达式。'**
+  /// **'按正则匹配域名'**
   String get ruleDescDomainRegex;
 
   /// No description provided for @ruleLabelPackageName.
@@ -554,8 +608,38 @@ abstract class S {
   /// No description provided for @ruleDescPackageName.
   ///
   /// In zh, this message translates to:
-  /// **'匹配 Android 应用包名。'**
+  /// **'一个 Android 应用'**
   String get ruleDescPackageName;
+
+  /// No description provided for @ruleDescProcessName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名，不分大小写'**
+  String get ruleDescProcessName;
+
+  /// No description provided for @ruleLabelProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'进程路径'**
+  String get ruleLabelProcessPath;
+
+  /// No description provided for @ruleDescProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整路径，不分大小写'**
+  String get ruleDescProcessPath;
+
+  /// No description provided for @chooseProgram.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择程序'**
+  String get chooseProgram;
+
+  /// No description provided for @processRuleProxyNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'只对使用系统代理的程序有效。'**
+  String get processRuleProxyNote;
 
   /// No description provided for @ruleLabelIpCidr.
   ///
@@ -566,7 +650,7 @@ abstract class S {
   /// No description provided for @ruleDescIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'匹配目标 IP 地址或 CIDR 网段。'**
+  /// **'目标地址'**
   String get ruleDescIpCidr;
 
   /// No description provided for @ruleLabelSourceIpCidr.
@@ -578,7 +662,7 @@ abstract class S {
   /// No description provided for @ruleDescSourceIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源 IP 地址或 CIDR 网段。'**
+  /// **'发起连接的设备'**
   String get ruleDescSourceIpCidr;
 
   /// No description provided for @ruleLabelPort.
@@ -590,7 +674,7 @@ abstract class S {
   /// No description provided for @ruleDescPort.
   ///
   /// In zh, this message translates to:
-  /// **'匹配端口号。'**
+  /// **'目标端口'**
   String get ruleDescPort;
 
   /// No description provided for @ruleLabelPortRange.
@@ -602,7 +686,7 @@ abstract class S {
   /// No description provided for @ruleDescPortRange.
   ///
   /// In zh, this message translates to:
-  /// **'匹配端口范围。'**
+  /// **'例如 1000:2000'**
   String get ruleDescPortRange;
 
   /// No description provided for @ruleLabelSourcePort.
@@ -614,7 +698,7 @@ abstract class S {
   /// No description provided for @ruleDescSourcePort.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源端口号。'**
+  /// **'发起连接的端口'**
   String get ruleDescSourcePort;
 
   /// No description provided for @ruleLabelSourcePortRange.
@@ -626,7 +710,7 @@ abstract class S {
   /// No description provided for @ruleDescSourcePortRange.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源端口范围。'**
+  /// **'例如 1000:2000'**
   String get ruleDescSourcePortRange;
 
   /// No description provided for @splitTunneling.
@@ -1790,8 +1874,8 @@ abstract class S {
   /// No description provided for @appDefaultRules.
   ///
   /// In zh, this message translates to:
-  /// **'App 默认规则'**
-  String get appDefaultRules;
+  /// **'App 默认规则 · {count} 条'**
+  String appDefaultRules(int count);
 
   /// No description provided for @appDefaultRulesNote.
   ///

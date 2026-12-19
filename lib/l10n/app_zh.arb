@@ -71,32 +71,46 @@
   "outbounds": "节点",
   "appendRules": "附加规则",
   "addRule": "添加规则",
+  "ruleInputHint": "域名、IP、端口或{app}",
+  "ruleMatchBy": "匹配方式",
+  "ruleMatchAuto": "自动识别",
+  "ruleMatchPick": "请选择",
+  "ruleMatchUnknown": "请选择匹配方式",
+  "ruleGroupSites": "网站",
+  "ruleGroupApps": "应用",
+  "ruleGroupAddresses": "地址",
+  "ruleGroupSources": "来源",
   "pleaseInputRule": "请输入规则",
   "ruleFormatError": "规则格式错误",
   "applyAppendRulesToast": "附加规则已生效。",
   "confirmDeleteRule": "确认删除这条规则吗？",
-  "ruleLabelDomain": "域名",
-  "ruleDescDomain": "匹配完整域名。",
+  "ruleLabelDomain": "完整域名",
+  "ruleDescDomain": "只有这一个域名",
   "ruleLabelDomainSuffix": "域名后缀",
-  "ruleDescDomainSuffix": "匹配域名后缀。",
+  "ruleDescDomainSuffix": "含全部子域名",
   "ruleLabelDomainKeyword": "域名关键字",
-  "ruleDescDomainKeyword": "匹配域名关键字。",
+  "ruleDescDomainKeyword": "域名里有这几个字",
   "ruleLabelDomainRegex": "域名正则表达式",
-  "ruleDescDomainRegex": "匹配域名正则表达式。",
+  "ruleDescDomainRegex": "按正则匹配域名",
   "ruleLabelPackageName": "包名",
-  "ruleDescPackageName": "匹配 Android 应用包名。",
+  "ruleDescPackageName": "一个 Android 应用",
+  "ruleDescProcessName": "文件名，不分大小写",
+  "ruleLabelProcessPath": "进程路径",
+  "ruleDescProcessPath": "完整路径，不分大小写",
+  "chooseProgram": "选择程序",
+  "processRuleProxyNote": "只对使用系统代理的程序有效。",
   "ruleLabelIpCidr": "IP 地址 / CIDR 网段",
-  "ruleDescIpCidr": "匹配目标 IP 地址或 CIDR 网段。",
+  "ruleDescIpCidr": "目标地址",
   "ruleLabelSourceIpCidr": "源 IP 地址 / CIDR 网段",
-  "ruleDescSourceIpCidr": "匹配源 IP 地址或 CIDR 网段。",
+  "ruleDescSourceIpCidr": "发起连接的设备",
   "ruleLabelPort": "端口",
-  "ruleDescPort": "匹配端口号。",
+  "ruleDescPort": "目标端口",
   "ruleLabelPortRange": "端口范围",
-  "ruleDescPortRange": "匹配端口范围。",
+  "ruleDescPortRange": "例如 1000:2000",
   "ruleLabelSourcePort": "源端口",
-  "ruleDescSourcePort": "匹配源端口号。",
+  "ruleDescSourcePort": "发起连接的端口",
   "ruleLabelSourcePortRange": "源端口范围",
-  "ruleDescSourcePortRange": "匹配源端口范围。",
+  "ruleDescSourcePortRange": "例如 1000:2000",
   "splitTunneling": "分应用代理",
   "off": "关闭",
   "whitelist": "白名单",
@@ -417,7 +431,7 @@
   "add": "添加",
   "andMore": "{first} 等 {count} 个",
   "builtInRulesCount": "订阅自带的规则 · {count} 条",
-  "appDefaultRules": "App 默认规则",
+  "appDefaultRules": "App 默认规则 · {count} 条",
   "appDefaultRulesNote": "没有使用订阅自带的规则，需要的在上面添加。",
   "ruleGroupDefault": "默认（{group}）",
   "@ruleGroupDefault": {"placeholders": {"group": {"type": "String"}}},
@@ -437,6 +451,20 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "@appDefaultRules": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@ruleInputHint": {
+    "placeholders": {
+      "app": {
+        "type": "String"
       }
     }
   },

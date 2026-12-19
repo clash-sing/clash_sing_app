@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 横着滚的一排（节点页的代理组标签、规则页的规则类型）：还能往哪一头滚，哪一头就渐隐。
+/// 横着滚的一排（节点页的代理组标签）：还能往哪一头滚，哪一头就渐隐。
 ///
 /// 不渐隐的话，最边上的一项被一刀切掉一半，看不出后面还有。和主页展开的代理组上下渐隐
 /// 是同一种做法。只在「能不能滚」变了的时候重建，滚动途中不动。

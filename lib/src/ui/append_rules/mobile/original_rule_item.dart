@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,10 +43,94 @@ List<OriginalRuleRow> originalRuleRows(Rule rule) {
   // TODO: 添加规则："source_ip_is_private": false,
   add(RuleRegistry.ipCidr, _strList(rule.ipCidr));
   if (rule.ipIsPrivate != null) add('ip_is_private', [rule.ipIsPrivate.toString()]);
-  add('process_name', _strList(rule.processName));
+  add(RuleRegistry.processName, _strList(rule.processName));
+  add(RuleRegistry.processPath, _strList(rule.processPath));
   add(RuleRegistry.packageName, _strList(rule.packageName));
   add('rule_set', _strList(rule.ruleSet));
   return rows;
+}
+
+/// 配置自带的规则：平时是一行，写明来源和条数；点一下原地展开，列出每一条（只能看）。
+class OriginalRules extends StatefulWidget {
+  const OriginalRules({super.key, required this.rows, required this.appDefault});
+
+  final List<OriginalRuleRow> rows;
+
+  /// 是 App 的默认规则，不是订阅写的。
+  final bool appDefault;
+
+  @override
+  State<OriginalRules> createState() => _OriginalRulesState();
+}
+
+class _OriginalRulesState extends State<OriginalRules> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final count = widget.rows.length;
+    final title = widget.appDefault ? l10n.appDefaultRules(count) : l10n.builtInRulesCount(count);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Tile(
+          key: const ValueKey('original-rules'),
+          expanded: _open,
+          radius: tileRadius(index: 0, count: _open ? count + 1 : 1),
+          padding: const EdgeInsets.fromLTRB(18, 10, 12, 11),
+          semanticLabel: [title, if (widget.appDefault) l10n.appDefaultRulesNote].join(l10n.a11ySeparator),
+          onTap: () {
+            setState(() => _open = !_open);
+            if (_open) revealAfterExpand(context);
+          },
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone.mut)),
+                    if (widget.appDefault)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          l10n.appDefaultRulesNote,
+                          style: TextStyle(fontSize: 11, height: 1.45, color: tone.mut),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : (_open ? Motion.open : Motion.close),
+                curve: Motion.slide,
+                child: Icon(CsIcons.expandMore, size: 20, color: tone.mut),
+              ),
+            ],
+          ),
+        ),
+        Unfold(
+          open: _open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, row) in widget.rows.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(top: Tiles.gap),
+                  child: OriginalRuleTile(row: row, radius: tileRadius(index: i + 1, count: count + 1)),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// 订阅自带规则的一块。
@@ -96,10 +181,9 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
     final config = RuleRegistry.rules[widget.row.type];
     if (config != null) return config.getLabel(context);
     final l10n = S.of(context);
-    // 这三种不在「可添加的规则类型」里，但订阅里会有
+    // 这两种不在「可添加的规则类型」里，但订阅里会有
     return switch (widget.row.type) {
       'ip_is_private' => l10n.ruleLabelIpIsPrivate,
-      'process_name' => l10n.ruleLabelProcessName,
       'rule_set' => l10n.ruleLabelRuleSet,
       _ => widget.row.type.toUpperCase(),
     };

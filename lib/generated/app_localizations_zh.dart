@@ -204,6 +204,35 @@ class SZh extends S {
   String get addRule => '添加规则';
 
   @override
+  String ruleInputHint(String app) {
+    return '域名、IP、端口或$app';
+  }
+
+  @override
+  String get ruleMatchBy => '匹配方式';
+
+  @override
+  String get ruleMatchAuto => '自动识别';
+
+  @override
+  String get ruleMatchPick => '请选择';
+
+  @override
+  String get ruleMatchUnknown => '请选择匹配方式';
+
+  @override
+  String get ruleGroupSites => '网站';
+
+  @override
+  String get ruleGroupApps => '应用';
+
+  @override
+  String get ruleGroupAddresses => '地址';
+
+  @override
+  String get ruleGroupSources => '来源';
+
+  @override
   String get pleaseInputRule => '请输入规则';
 
   @override
@@ -216,70 +245,85 @@ class SZh extends S {
   String get confirmDeleteRule => '确认删除这条规则吗？';
 
   @override
-  String get ruleLabelDomain => '域名';
+  String get ruleLabelDomain => '完整域名';
 
   @override
-  String get ruleDescDomain => '匹配完整域名。';
+  String get ruleDescDomain => '只有这一个域名';
 
   @override
   String get ruleLabelDomainSuffix => '域名后缀';
 
   @override
-  String get ruleDescDomainSuffix => '匹配域名后缀。';
+  String get ruleDescDomainSuffix => '含全部子域名';
 
   @override
   String get ruleLabelDomainKeyword => '域名关键字';
 
   @override
-  String get ruleDescDomainKeyword => '匹配域名关键字。';
+  String get ruleDescDomainKeyword => '域名里有这几个字';
 
   @override
   String get ruleLabelDomainRegex => '域名正则表达式';
 
   @override
-  String get ruleDescDomainRegex => '匹配域名正则表达式。';
+  String get ruleDescDomainRegex => '按正则匹配域名';
 
   @override
   String get ruleLabelPackageName => '包名';
 
   @override
-  String get ruleDescPackageName => '匹配 Android 应用包名。';
+  String get ruleDescPackageName => '一个 Android 应用';
+
+  @override
+  String get ruleDescProcessName => '文件名，不分大小写';
+
+  @override
+  String get ruleLabelProcessPath => '进程路径';
+
+  @override
+  String get ruleDescProcessPath => '完整路径，不分大小写';
+
+  @override
+  String get chooseProgram => '选择程序';
+
+  @override
+  String get processRuleProxyNote => '只对使用系统代理的程序有效。';
 
   @override
   String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
 
   @override
-  String get ruleDescIpCidr => '匹配目标 IP 地址或 CIDR 网段。';
+  String get ruleDescIpCidr => '目标地址';
 
   @override
   String get ruleLabelSourceIpCidr => '源 IP 地址 / CIDR 网段';
 
   @override
-  String get ruleDescSourceIpCidr => '匹配源 IP 地址或 CIDR 网段。';
+  String get ruleDescSourceIpCidr => '发起连接的设备';
 
   @override
   String get ruleLabelPort => '端口';
 
   @override
-  String get ruleDescPort => '匹配端口号。';
+  String get ruleDescPort => '目标端口';
 
   @override
   String get ruleLabelPortRange => '端口范围';
 
   @override
-  String get ruleDescPortRange => '匹配端口范围。';
+  String get ruleDescPortRange => '例如 1000:2000';
 
   @override
   String get ruleLabelSourcePort => '源端口';
 
   @override
-  String get ruleDescSourcePort => '匹配源端口号。';
+  String get ruleDescSourcePort => '发起连接的端口';
 
   @override
   String get ruleLabelSourcePortRange => '源端口范围';
 
   @override
-  String get ruleDescSourcePortRange => '匹配源端口范围。';
+  String get ruleDescSourcePortRange => '例如 1000:2000';
 
   @override
   String get splitTunneling => '分应用代理';
@@ -908,7 +952,9 @@ class SZh extends S {
   }
 
   @override
-  String get appDefaultRules => 'App 默认规则';
+  String appDefaultRules(int count) {
+    return 'App 默认规则 · $count 条';
+  }
 
   @override
   String get appDefaultRulesNote => '没有使用订阅自带的规则，需要的在上面添加。';
@@ -1652,6 +1698,35 @@ class SZhHant extends SZh {
   String get addRule => '新增規則';
 
   @override
+  String ruleInputHint(String app) {
+    return '域名、IP、連接埠或$app';
+  }
+
+  @override
+  String get ruleMatchBy => '匹配方式';
+
+  @override
+  String get ruleMatchAuto => '自動識別';
+
+  @override
+  String get ruleMatchPick => '請選擇';
+
+  @override
+  String get ruleMatchUnknown => '請選擇匹配方式';
+
+  @override
+  String get ruleGroupSites => '網站';
+
+  @override
+  String get ruleGroupApps => '應用程式';
+
+  @override
+  String get ruleGroupAddresses => '位址';
+
+  @override
+  String get ruleGroupSources => '來源';
+
+  @override
   String get pleaseInputRule => '請輸入規則';
 
   @override
@@ -1664,70 +1739,85 @@ class SZhHant extends SZh {
   String get confirmDeleteRule => '確認刪除這條規則嗎？';
 
   @override
-  String get ruleLabelDomain => '域名';
+  String get ruleLabelDomain => '完整域名';
 
   @override
-  String get ruleDescDomain => '匹配完整域名。';
+  String get ruleDescDomain => '只有這一個域名';
 
   @override
   String get ruleLabelDomainSuffix => '域名後綴';
 
   @override
-  String get ruleDescDomainSuffix => '匹配域名後綴。';
+  String get ruleDescDomainSuffix => '含全部子域名';
 
   @override
   String get ruleLabelDomainKeyword => '域名關鍵字';
 
   @override
-  String get ruleDescDomainKeyword => '匹配域名關鍵字。';
+  String get ruleDescDomainKeyword => '域名裡有這幾個字';
 
   @override
   String get ruleLabelDomainRegex => '域名正規表達式';
 
   @override
-  String get ruleDescDomainRegex => '匹配域名正規表達式。';
+  String get ruleDescDomainRegex => '按正規表達式匹配域名';
 
   @override
-  String get ruleLabelPackageName => '報名';
+  String get ruleLabelPackageName => '套件名稱';
 
   @override
-  String get ruleDescPackageName => '匹配 Android 應用程式報名。';
+  String get ruleDescPackageName => '一個 Android 應用程式';
+
+  @override
+  String get ruleDescProcessName => '檔案名稱，不分大小寫';
+
+  @override
+  String get ruleLabelProcessPath => '程序路徑';
+
+  @override
+  String get ruleDescProcessPath => '完整路徑，不分大小寫';
+
+  @override
+  String get chooseProgram => '選擇程式';
+
+  @override
+  String get processRuleProxyNote => '只對使用系統代理的程式有效。';
 
   @override
   String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
 
   @override
-  String get ruleDescIpCidr => '匹配目標 IP 位址或 CIDR 網段。';
+  String get ruleDescIpCidr => '目標位址';
 
   @override
   String get ruleLabelSourceIpCidr => '來源 IP 位址 / CIDR 網段';
 
   @override
-  String get ruleDescSourceIpCidr => '匹配來源 IP 位址或 CIDR 網段。';
+  String get ruleDescSourceIpCidr => '發起連線的裝置';
 
   @override
   String get ruleLabelPort => '連接埠';
 
   @override
-  String get ruleDescPort => '匹配連接埠。';
+  String get ruleDescPort => '目標連接埠';
 
   @override
   String get ruleLabelPortRange => '連接埠範圍';
 
   @override
-  String get ruleDescPortRange => '匹配連接埠範圍。';
+  String get ruleDescPortRange => '例如 1000:2000';
 
   @override
   String get ruleLabelSourcePort => '來源連接埠';
 
   @override
-  String get ruleDescSourcePort => '匹配來源連接埠號。';
+  String get ruleDescSourcePort => '發起連線的連接埠';
 
   @override
   String get ruleLabelSourcePortRange => '來源連接埠範圍';
 
   @override
-  String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
+  String get ruleDescSourcePortRange => '例如 1000:2000';
 
   @override
   String get splitTunneling => '應用程式分流';
@@ -2356,7 +2446,9 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get appDefaultRules => 'App 預設規則';
+  String appDefaultRules(int count) {
+    return 'App 預設規則 · $count 條';
+  }
 
   @override
   String get appDefaultRulesNote => '沒有使用訂閱自帶的規則，需要的在上面新增。';
