@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   mmkv_win32
+  flutter_sing_box
   permission_handler_windows
   screen_retriever_windows
   url_launcher_windows

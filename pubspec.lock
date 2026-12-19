@@ -412,7 +412,7 @@ packages:
     source: sdk
     version: "0.0.0"
   flutter_sing_box:
-    dependency: "direct overridden"
+    dependency: "direct main"
     description:
       path: "../flutter_sing_box"
       relative: true
