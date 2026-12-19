@@ -51,7 +51,7 @@
 
 ### 📦 内核与依赖
 
-- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v4.2.1**（内置 sing-box **v1.14.9**）
+- 内核封装 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 升级至 **v4.2.2**（内置 sing-box **v1.14.10**）
 
 ## [2.3.1] - 2026-12-17
 
