@@ -40,6 +40,10 @@ abstract final class DesktopLook {
     tone.page,
   );
 
+  /// 内容面靠侧栏和顶条的一圈细线：两边底色很接近时（深色、已连接）也看得出面从哪里开始。
+  static BorderSide sheetLine(AppTone tone) =>
+      BorderSide(color: tone.ink.withValues(alpha: _dark(tone) ? 0.12 : 0.08));
+
   /// 鼠标停着的行、平按钮的底：[fill] 淡一档。
   static Color hover(AppTone tone) => fill(tone).withValues(alpha: _dark(tone) ? 0.6 : 0.5);
 

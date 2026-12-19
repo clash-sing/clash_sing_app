@@ -14,7 +14,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 桌面（宽窗口）的侧栏：品牌、导航项、底部的状态词和电源键（鼠标操作的平台上是连接开关）。
+/// 侧栏：品牌、导航项、底部的状态词和电源键（鼠标操作的平台上是连接开关）。
 ///
 /// 和手机的悬浮底部栏是同一件东西换了个形状：导航项是一列拼块，选中的是深蓝，换页时
 /// 深蓝滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
@@ -31,7 +31,11 @@ class DesktopSidebar extends StatelessWidget {
     this.status,
     this.dense,
     this.titleBarInset,
+    this.rail = false,
   });
+
+  /// 只剩图标的窄侧栏（鼠标操作的平台上窗口窄的时候）：名称放进悬停提示，底部只留连接开关。
+  final bool rail;
 
   /// 窗口没有独立的标题栏、内容顶到最上面（现在只有 macOS）：侧栏最上面一条给窗口的三个
   /// 按钮让位，不写应用名（系统菜单栏里有），整条能拖动窗口。默认跟着平台。
@@ -86,6 +90,14 @@ class DesktopSidebar extends StatelessWidget {
   /// 连接中开关四周那一圈的半径：比开关大一圈，到内容面的边为止，不被它切掉。
   static const double switchHalo = 40;
 
+  /// 只剩图标时的宽度：正好放下连接开关，两边各留 8。
+  static const double railWidth = 72;
+  static const double _railMargin = 8;
+
+  /// 只剩图标时连接开关的中心（同 [switchCenter]）和连接中那一圈的半径（同 [switchHalo]）。
+  static const Offset railSwitchCenter = Offset(railWidth / 2, margin + 18);
+  static const double railSwitchHalo = railWidth / 2;
+
   @override
   Widget build(BuildContext context) {
     final dense = this.dense ?? isDesktopPlatform;
@@ -117,9 +129,9 @@ class DesktopSidebar extends StatelessWidget {
       // 弹出键盘时系统栏那一段留白不收掉：底部的电源键留在原位
       maintainBottomViewPadding: true,
       child: SizedBox(
-        width: width,
+        width: rail ? railWidth : width,
         child: Padding(
-          padding: const EdgeInsets.all(margin),
+          padding: EdgeInsets.symmetric(horizontal: rail ? _railMargin : margin, vertical: margin),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -133,8 +145,9 @@ class DesktopSidebar extends StatelessWidget {
                 child: SizedBox(
                 height: 44,
                 child: Row(
+                  mainAxisAlignment: rail ? MainAxisAlignment.center : MainAxisAlignment.start,
                   children: [
-                    const SizedBox(width: 8),
+                    if (!rail) const SizedBox(width: 8),
                     SvgPicture.asset(
                       'assets/images/logo.svg',
                       width: 22,
@@ -143,8 +156,8 @@ class DesktopSidebar extends StatelessWidget {
                       // 装饰：读屏不停在一张没有名字的图上
                       excludeFromSemantics: true,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
+                    if (!rail) const SizedBox(width: 8),
+                    if (!rail) Expanded(
                       child: Text(
                         l10n.appTitle,
                         maxLines: 1,
@@ -173,7 +186,12 @@ class DesktopSidebar extends StatelessWidget {
                     flat: dense,
                     labelOf: (i) => items[i].$3,
                     onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
-                    itemBuilder: (context, i, selected) => Padding(
+                    itemBuilder: (context, i, selected) => rail
+                        ? _RailHint(
+                            items[i].$3,
+                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: 20)),
+                          )
+                        : Padding(
                       padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 16),
                       child: Row(
                         children: [
@@ -198,7 +216,7 @@ class DesktopSidebar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (status != null)
+              if (status != null && !rail)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, margin, 8, 0),
                   child: status,
@@ -210,6 +228,13 @@ class DesktopSidebar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
                 ),
+                if (rail)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    // 状态词没有地方写：放进提示。连没连上看开关和底色
+                    child: _RailHint(word, child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower)),
+                  )
+                else
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 3, 0),
                   child: Row(
@@ -219,7 +244,7 @@ class DesktopSidebar extends StatelessWidget {
                           alignment: AlignmentDirectional.centerStart,
                           child: LayoutBuilder(
                             builder: (context, box) =>
-                                StatusWord(word: word, failed: phase == ConnectionPhase.failed, maxWidth: box.maxWidth),
+                                StatusWord(word: word, failed: phase == ConnectionPhase.failed, maxWidth: box.maxWidth, atStart: true),
                           ),
                         ),
                       ),
@@ -263,6 +288,32 @@ class DesktopSidebar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 窄侧栏里一项的悬停提示：出现在侧栏外面、和这一项齐平，不盖住下一个图标。
+class _RailHint extends StatelessWidget {
+  const _RailHint(this.message, {required this.child});
+
+  final String message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Tooltip(
+      message: message,
+      // 读屏名称已经在按钮上
+      excludeFromSemantics: true,
+      positionDelegate: (at) {
+        final gap = at.targetSize.width / 2 + 12;
+        return Offset(
+          rtl ? at.target.dx - gap - at.tooltipSize.width : at.target.dx + gap,
+          at.target.dy - at.tooltipSize.height / 2,
+        );
+      },
+      child: child,
     );
   }
 }

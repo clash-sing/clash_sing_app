@@ -159,6 +159,103 @@ class SubscriptionItem extends StatelessWidget {
         iconColor: ink,
         onTap: onTap,
       );
+      final title = Semantics(
+        label: subscriptionSpoken(
+          l10n,
+          name: profile.name,
+          current: current,
+          sync: entry.syncStatus,
+          failure: entry.failure,
+          failureNodes: entry.failureNodes,
+          summary: summary,
+          tail: tail.replaceAll(' · ', l10n.a11ySeparator),
+        ),
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                        color: current ? tone.sel : tone.ink,
+                      ),
+                    ),
+                  ),
+                  if (current) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      decoration: ShapeDecoration(shape: const StadiumBorder(), color: tone.sel),
+                      child: Text(
+                        l10n.activeTag,
+                        style: TextStyle(fontSize: AppType.s10, fontWeight: FontWeight.w700, color: tone.onSel),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(tail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: tone.mut)),
+            ],
+          ),
+        ),
+      );
+      final usage = ExcludeSemantics(
+        child: SubscriptionReadout(
+          small: true,
+          color: tone.ink,
+          mutedColor: tone.mut,
+          alarmColor: tone.bad,
+          summary: summary,
+        ),
+      );
+      final keys = [
+        if (busy)
+          ExcludeSemantics(
+            // 和三颗键占的地方一样宽：更新开始、结束时前面的读数不跳
+            child: SizedBox(
+              width: 3 * pointerExtent(48),
+              height: 28,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: tone.ink),
+                ),
+              ),
+            ),
+          )
+        else ...[
+          key(
+            'subscription_sync',
+            CsIcons.sync,
+            '${l10n.syncSubscription}${l10n.a11ySeparator}${profile.name}',
+            () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n),
+          ),
+          key(
+            'subscription_edit',
+            CsIcons.edit,
+            '${l10n.editSubscription}${l10n.a11ySeparator}${profile.name}',
+            () => context.push(
+              AppRouter.editSub.replaceFirst(':id', profileId.toString()),
+              extra: AppRouter.fromSubscriptionsPage,
+            ),
+          ),
+          key(
+            'subscription_more',
+            CsIcons.moreHoriz,
+            l10n.a11yMoreActionsFor(profile.name),
+            () => showSubscriptionMenu(context, profileId),
+          ),
+        ],
+      ];
       // 右键：和行尾「…」同一份菜单
       return ContextMenuRegion(
         items: subscriptionMenuItems(context, profileId),
@@ -173,112 +270,25 @@ class SubscriptionItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: Semantics(
-                    label: subscriptionSpoken(
-                      l10n,
-                      name: profile.name,
-                      current: current,
-                      sync: entry.syncStatus,
-                      failure: entry.failure,
-                      failureNodes: entry.failureNodes,
-                      summary: summary,
-                      tail: tail.replaceAll(' · ', l10n.a11ySeparator),
+            // 名字、用量、三颗键排在一行；窄到用量和日期写不全时，用量换到下面一行
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= scaledExtent(context, 560)
+                  ? Row(
+                      children: [
+                        Expanded(flex: 5, child: title),
+                        const SizedBox(width: 12),
+                        Expanded(flex: 4, child: usage),
+                        const SizedBox(width: 8),
+                        ...keys,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(children: [Expanded(child: title), const SizedBox(width: 8), ...keys]),
+                        Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: usage),
+                      ],
                     ),
-                    child: ExcludeSemantics(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  profile.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                                    color: current ? tone.sel : tone.ink,
-                                  ),
-                                ),
-                              ),
-                              if (current) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                                  decoration: ShapeDecoration(shape: const StadiumBorder(), color: tone.sel),
-                                  child: Text(
-                                    l10n.activeTag,
-                                    style: TextStyle(fontSize: AppType.s10, fontWeight: FontWeight.w700, color: tone.onSel),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(tail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: tone.mut)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 4,
-                  child: ExcludeSemantics(
-                    child: SubscriptionReadout(
-                      small: true,
-                      color: tone.ink,
-                      mutedColor: tone.mut,
-                      alarmColor: tone.bad,
-                      summary: summary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (busy)
-                  ExcludeSemantics(
-                    // 和三颗键占的地方一样宽：更新开始、结束时前面的读数不跳
-                    child: SizedBox(
-                      width: 3 * pointerExtent(48),
-                      height: 28,
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.ink),
-                        ),
-                      ),
-                    ),
-                  )
-                else ...[
-                  key(
-                    'subscription_sync',
-                    CsIcons.sync,
-                    '${l10n.syncSubscription}${l10n.a11ySeparator}${profile.name}',
-                    () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n),
-                  ),
-                  key(
-                    'subscription_edit',
-                    CsIcons.edit,
-                    '${l10n.editSubscription}${l10n.a11ySeparator}${profile.name}',
-                    () => context.push(
-                      AppRouter.editSub.replaceFirst(':id', profileId.toString()),
-                      extra: AppRouter.fromSubscriptionsPage,
-                    ),
-                  ),
-                  key(
-                    'subscription_more',
-                    CsIcons.moreHoriz,
-                    l10n.a11yMoreActionsFor(profile.name),
-                    () => showSubscriptionMenu(context, profileId),
-                  ),
-                ],
-              ],
             ),
             Unfold(open: failed, child: failureRow),
             skippedLine,

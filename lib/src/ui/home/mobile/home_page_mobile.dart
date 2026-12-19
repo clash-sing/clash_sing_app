@@ -820,7 +820,10 @@ class _HomePageMobileState extends State<HomePageMobile>
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
-          builder: (context, box) => Column(
+          builder: (context, box) {
+          // 内容区不够宽：出站模式的那一句说明写在那一排的下面
+          final hintBelow = box.maxWidth < 660;
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 第一层：左边是连接状态（这一页最大的字）、走的哪个节点、订阅还剩多少；右边是断开和此刻的网速
@@ -902,9 +905,13 @@ class _HomePageMobileState extends State<HomePageMobile>
                       height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0),
                       child: Row(
                         children: [
-                          if (connected) ...[
-                            // 窄的时候开关跟着收窄，不把出口挤出去
-                            Flexible(
+                          // 窄的时候开关跟着收窄，不把出口挤出去
+                          Flexible(
+                            // 说明写在下面一行时，这一排空着的地方都给开关
+                            fit: hintBelow ? FlexFit.tight : FlexFit.loose,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: hintBelow ? null : 1,
                               child: KeyedSubtree(
                                 key: const ValueKey('home-mode'),
                                 child: ConstrainedBox(
@@ -913,20 +920,22 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 14),
-                          ],
-                          Expanded(
-                            // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
-                            child: !connected || modeHint == null || box.maxWidth < 660
-                                ? const SizedBox.shrink()
-                                : Text(
-                                    modeHint,
-                                    key: const ValueKey('home-mode-hint'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: tone.mut),
-                                  ),
                           ),
+                          if (!hintBelow) ...[
+                            const SizedBox(width: 14),
+                            // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
+                            Expanded(
+                              child: modeHint == null
+                                  ? const SizedBox.shrink()
+                                  : Text(
+                                      modeHint,
+                                      key: const ValueKey('home-mode-hint'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 12, color: tone.mut),
+                                    ),
+                            ),
+                          ],
                           const SizedBox(width: 12),
                           ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
                           KeyedSubtree(
@@ -950,7 +959,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   ),
                 ),
                 // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
-                if (connected && modeHint != null && box.maxWidth < 660)
+                if (modeHint != null && hintBelow)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 19, 8),
                     child: Text(
@@ -972,7 +981,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                 ),
               ),
             ],
-          ),
+          );
+          },
         ),
       ),
     );
@@ -1151,32 +1161,21 @@ class _HomePageMobileState extends State<HomePageMobile>
                           // 连接后会用哪个：一行小字，不是这一页的标题
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 420),
-                            // 读屏仍然读成一句
-                            child: MergeSemantics(
-                              child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // 极窄、字又放大时这一段也能截断，不把这一行撑破
-                                Flexible(
-                                  child: Text(
-                                    '${l10n.willUse}  ',
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.fade,
-                                    style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
+                            // 一段字，放不下时从末尾截断；读屏读成一句
+                            child: Text.rich(
+                              TextSpan(
+                                text: '${l10n.willUse}  ',
+                                children: [
+                                  TextSpan(
+                                    text: displayNodeName(willName),
+                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
                                   ),
-                                ),
-                                Flexible(
-                                  flex: 4,
-                                  child: Text(
-                                      displayNodeName(willName),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone.ink, height: 1.4),
-                                    ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                              key: const ValueKey('home-idle-node'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
                             ),
                           ),
                         ],
@@ -1494,63 +1493,69 @@ class _HomePageMobileState extends State<HomePageMobile>
                     // 订阅是另一组：和上面的节点隔开一段
                     padding: const EdgeInsets.only(top: 16),
                     // 流量和到期按自己的宽度排，订阅名用剩下的（放不下就截断：它在订阅页也看得到）。
-                    // 这一行比流量和到期还窄时，那两项各占一半、各自截断
+                    // 这一栏窄到三样排不下一行时，订阅名自己占一行
                     child: LayoutBuilder(
-                      builder: (context, box) => Row(
-                        key: const ValueKey('home-sub-line'),
-                        children: [
-                          // 写明这一行说的是订阅（光写名字看不出是什么）。这一带重的只有状态词和节点名：
-                          // 订阅名不用粗体深蓝，比旁边的小字深一档
-                          Flexible(
-                            child: Text.rich(
+                      key: const ValueKey('home-sub-line'),
+                      builder: (context, box) {
+                        // 写明这一行说的是订阅（光写名字看不出是什么）。这一带重的只有状态词和节点名：
+                        // 订阅名不用粗体深蓝，比旁边的小字深一档
+                        final name = Text.rich(
+                          TextSpan(
+                            text: '${l10n.subscriptionLabel}  ',
+                            children: [
                               TextSpan(
-                                text: '${l10n.subscriptionLabel}  ',
-                                children: [
-                                  TextSpan(
-                                    text: profile.name,
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
-                                  ),
-                                ],
+                                text: profile.name,
+                                style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
                               ),
-                              key: const ValueKey('home-sub-name'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: quiet,
-                            ),
+                            ],
                           ),
-                          if (left != null || due != null)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: box.maxWidth),
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(start: 10),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (left != null)
-                                      Flexible(
-                                        child: Text(
-                                          left,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: quiet.copyWith(color: sub!.trafficAlarm ? tone.bad : null),
-                                        ),
-                                      ),
-                                    if (left != null && due != null) const SizedBox(width: 10),
-                                    if (due != null)
-                                      Flexible(
-                                        child: Text(
-                                          due,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: quiet.copyWith(color: sub!.expiryAlarm ? tone.bad : null),
-                                        ),
-                                      ),
-                                  ],
+                          key: const ValueKey('home-sub-name'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: quiet,
+                        );
+                        if (left == null && due == null) return name;
+                        final usage = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (left != null)
+                              Flexible(
+                                child: Text(
+                                  left,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: quiet.copyWith(color: sub!.trafficAlarm ? tone.bad : null),
                                 ),
                               ),
+                            if (left != null && due != null) const SizedBox(width: 10),
+                            if (due != null)
+                              Flexible(
+                                child: Text(
+                                  due,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: quiet.copyWith(color: sub!.expiryAlarm ? tone.bad : null),
+                                ),
+                              ),
+                          ],
+                        );
+                        if (box.maxWidth < scaledExtent(context, 220)) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [name, usage],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Flexible(child: name),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: box.maxWidth),
+                              child: Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: usage),
                             ),
-                        ],
-                      ),
+                          ],
+                        );
+                      },
                     ),
                   ),
               ],

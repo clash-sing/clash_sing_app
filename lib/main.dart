@@ -173,7 +173,6 @@ Future<void> _initDesktopWindow() async {
     return;
   }
   await windowManager.ensureInitialized();
-  const minimumSize = Size(400, 600);
   // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
   Size? available;
   Offset? origin;
@@ -182,7 +181,7 @@ Future<void> _initDesktopWindow() async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
-  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumWindowSize, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
   // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
   final position = available == null || available.isEmpty || origin == null
@@ -190,7 +189,7 @@ Future<void> _initDesktopWindow() async {
       : initialWindowPosition(size: size, origin: origin, available: available);
   final options = WindowOptions(
     size: size,
-    minimumSize: minimumSize,
+    minimumSize: minimumWindowSize,
     title: 'Clash Sing',
     // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
     // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏

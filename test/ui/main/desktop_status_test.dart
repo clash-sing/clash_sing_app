@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,9 +25,13 @@ void main() {
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
   });
 
-  testWidgets('网速还没有：只写出站模式', (tester) async {
+  testWidgets('网速还没有：那一行先占着位置，第一个数到了不把上面的顶开', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
     expect(find.text('全局'), findsOneWidget);
+    expect(find.text('↓ --   ↑ --'), findsOneWidget);
+    final before = tester.getSize(find.byType(DesktopStatus)).height;
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+    expect(tester.getSize(find.byType(DesktopStatus)).height, before);
   });
 
   testWidgets('什么都没有（没连）：不占地方', (tester) async {
@@ -54,6 +59,14 @@ void main() {
     expect(find.text('node-a'), findsNothing);
     await tester.tap(find.text('看日志'));
     expect(opened, 1);
+  });
+
+  testWidgets('「看日志」的字体和别处一样：用主题的字体和回退表', (tester) async {
+    await pump(tester, DesktopStatus(failure: VpnErrorKind.other, onLogs: () {}));
+    final style = tester.renderObject<RenderParagraph>(find.text('看日志')).text.style!;
+    expect(style.fontFamily, lightTheme.textTheme.labelLarge!.fontFamily);
+    expect(style.fontFamilyFallback, lightTheme.textTheme.labelLarge!.fontFamilyFallback);
+    expect(style.fontSize, AppType.s12);
   });
 
   testWidgets('很长的节点名：截断，不撑破侧栏', (tester) async {
@@ -89,7 +102,7 @@ void main() {
         child: Scaffold(
           body: Align(
             alignment: Alignment.bottomLeft,
-            child: SizedBox(width: 200, child: StatusReveal(kind: kind, child: child)),
+            child: SizedBox(width: 200, child: StatusReveal(kind: kind, empty: kind == 'none', child: child)),
           ),
         ),
       ),
@@ -106,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(StatusReveal)).height, 60);
       await tester.pumpWidget(host('none', const SizedBox.shrink()));
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(tester.getSize(find.byType(StatusReveal)).height, inExclusiveRange(0, 60));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(StatusReveal)).height, 0);

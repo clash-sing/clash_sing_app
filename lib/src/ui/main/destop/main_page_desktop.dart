@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -28,7 +29,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 桌面（宽窗口）的主框架：左边是侧栏（见 [DesktopSidebar]），右边是页面。
+/// 带侧栏的主框架：左边是侧栏（见 [DesktopSidebar]），右边是页面。横屏的平板和鼠标操作的平台用它；
+/// 鼠标操作的平台上窗口再窄也是它，窄于 [desktopBreakpoint] 时侧栏只剩图标。
 ///
 /// 页面用的是和手机同一批；差别在框架：导航从底部栏换成侧栏，电源键跟着进了侧栏，
 /// 所以每一页都在。页面底色由这里统一画（连上时品牌色从电源键铺开，盖满整窗，
@@ -108,7 +110,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final width = MediaQuery.sizeOf(context).width;
     // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
     // 鼠标操作的平台上那里是连接开关，位置不同
-    final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
+    final rail = isDesktopPlatform && width < desktopBreakpoint;
+    final center = rail
+        ? DesktopSidebar.railSwitchCenter
+        : isDesktopPlatform
+        ? DesktopSidebar.switchCenter
+        : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);
     final fromStart = center.dx + (rtl ? pad.right : pad.left);
     // 底部和侧栏一样用 viewPadding：弹出键盘时电源键不动，起点也不动
@@ -170,12 +177,17 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
           child: WashBackground(
             phase: phase,
             origin: origin,
-            halo: isDesktopPlatform ? DesktopSidebar.switchHalo : WashBackground.powerHalo,
+            halo: rail
+                ? DesktopSidebar.railSwitchHalo
+                : isDesktopPlatform
+                ? DesktopSidebar.switchHalo
+                : WashBackground.powerHalo,
             child: Row(
               children: [
                 // 侧栏自己一层：换页、电源键转圈时只重画它
                 RepaintBoundary(
                   child: DesktopSidebar(
+                    rail: rail,
                     index: index,
                     onDestination: _go,
                     phase: phase,
@@ -293,7 +305,7 @@ class _SidebarStatus extends StatelessWidget {
         : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
         ? 'on'
         : 'none';
-    return StatusReveal(kind: kind, child: _content(context));
+    return StatusReveal(kind: kind, empty: kind == 'none', child: _content(context));
   }
 
   Widget _content(BuildContext context) {
@@ -354,7 +366,15 @@ class _Sheet extends StatelessWidget {
       padding: EdgeInsets.only(top: defaultTargetPlatform == TargetPlatform.windows ? 0 : 10),
       child: ClipRRect(
         borderRadius: radius,
-        child: ColoredBox(color: DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light), child: child),
+        child: DecoratedBox(
+          // 细线画在内容的上面，不占地方；贴着窗口的右边和下边没有
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: BorderDirectional(top: DesktopLook.sheetLine(tone), start: DesktopLook.sheetLine(tone)),
+          ),
+          child: ColoredBox(color: DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light), child: child),
+        ),
       ),
     );
   }

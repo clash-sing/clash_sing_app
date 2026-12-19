@@ -1,5 +1,3 @@
-import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
-import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
@@ -35,12 +33,7 @@ class MainPageMobile extends StatelessWidget {
   static const double _barMaxWidth = 560;
 
   @override
-  Widget build(BuildContext context) => isDesktopPlatform
-      // 桌面上连接请求被接受、前置检查还在走的那一段也算连接中（见 withPreparing）：它变了跟着重画
-      ? ValueListenableBuilder<bool>(valueListenable: connectPreparing, builder: (context, _, _) => _build(context))
-      : _build(context);
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
     // 失败留到下一次开始连接或连上为止（见 VpnState.failure）
     final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
@@ -52,7 +45,7 @@ class MainPageMobile extends StatelessWidget {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
+        ? connectionPhaseOf(proxyState, hasError: hasError)
         : ConnectionPhase.idle;
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -78,49 +71,13 @@ class MainPageMobile extends StatelessWidget {
       }
     }
 
-    // 桌面上把窗口拖窄以后走的是这个框架：键盘命令照样要有（人还坐在键盘前面）
-    void run(DesktopCommand command) {
-      switch (command) {
-        case DesktopCommand.home:
-          navigationShell.goBranch(0);
-        case DesktopCommand.proxies:
-          navigationShell.goBranch(1);
-        case DesktopCommand.subscriptions:
-          navigationShell.goBranch(2);
-        case DesktopCommand.rules:
-          // 这个框架里规则不占底部栏，是从设置进的那一页
-          context.push(AppRouter.settingsAppendRules);
-        case DesktopCommand.settings:
-          navigationShell.goBranch(4);
-        case DesktopCommand.addSubscription:
-          context.push(AppRouter.editSub);
-        case DesktopCommand.openLogs:
-          context.push(AppRouter.log);
-        case DesktopCommand.togglePower:
-          if (isDesktopPlatform && phase == ConnectionPhase.connecting) {
-            // 连接中再按一次：取消这一次连接（和宽窗口的侧栏一样）
-            requestCancelConnect(context);
-          } else if (phase != ConnectionPhase.connecting && phase != ConnectionPhase.disconnecting) {
-            power();
-          }
-        case DesktopCommand.search:
-          navigationShell.goBranch(1);
-          WidgetsBinding.instance.addPostFrameCallback((_) => proxiesSearchRequest.value++);
-          WidgetsBinding.instance.ensureVisualUpdate();
-        case DesktopCommand.testLatency:
-          if (navigationShell.currentIndex == 1) proxiesTestRequest.value++;
-      }
-    }
-
     return BackToHome(
       atHome: navigationShell.currentIndex == 0,
       goHome: () => navigationShell.goBranch(0),
       // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
       child: PhaseAnnouncer(
       phase: phase,
-      child: _maybeShortcuts(
-        run,
-        AnnotatedRegion<SystemUiOverlayStyle>(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         // 三键导航时系统栏有自己的底色：跟页面底色一致，不留一条浅灰
@@ -209,13 +166,8 @@ class MainPageMobile extends StatelessWidget {
       ),
       ),
       ),
-      ),
     );
   }
-
-  /// 桌面平台上听键盘命令；手机上原样返回。
-  Widget _maybeShortcuts(ValueChanged<DesktopCommand> run, Widget child) =>
-      isDesktopPlatform ? DesktopShortcuts(onCommand: run, child: child) : child;
 }
 
 /// 系统返回键：不在主页时先回主页；已经在主页时不拦，交给系统（退出到桌面）。

@@ -191,12 +191,14 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     if (!_wave) return;
     final smooth = smoothSpeeds([for (var i = 0; i < _samples.length; i++) _samples.downAt(i)]);
     _scaleTo = niceCeiling(smooth.fold<double>(0, math.max)).toDouble();
-    final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length < 2;
+    final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0;
     _ticker?.stop();
     if (still) {
       _scale = _scaleFrom = _scaleTo;
       _slide.value = 1;
     } else {
+      // 第一个数：从基线升上去，量程直接用它的
+      if (_samples.length == 1) _scale = _scaleTo;
       _scaleFrom = _scale;
       _slide.value = 0;
       _ticker?.start();
@@ -421,14 +423,6 @@ class _WavePainter extends CustomPainter {
       top0
         ..moveTo(0, base)
         ..lineTo(size.width, base);
-    } else if (n == 1) {
-      // 只有一秒：右端点按这一秒的数定高，线从左下角连过去
-      final scale = math.max(state._scale, 1.0);
-      now = Offset(head, base - math.min(1.0, samples.downAt(0) / scale) * (base - top));
-      top0
-        ..moveTo(0, base)
-        ..lineTo(now.dx, now.dy)
-        ..lineTo(size.width, now.dy);
     } else {
       final smooth = smoothSpeeds([for (var i = 0; i < n; i++) samples.downAt(i)]);
       final scale = math.max(state._scale, 1.0);
@@ -436,9 +430,13 @@ class _WavePainter extends CustomPainter {
       final t = state._slide.value;
       final e = Curves.easeInOut.transform(t);
       // 新来的一秒从右边滑进来：旧的点整体往左走，最右边那个点从上一秒的值走到这一秒的值
+      final before = n == 1 ? 0.0 : smooth[n - 2];
+      final started = head - n * step + (1 - t) * step;
       final pts = <Offset>[
+        // 还不到一分钟：连上以前没有流量，线贴着基线，从第一个数的前一秒才开始往上
+        if (started > 0) Offset(started, base),
         for (var i = 0; i < n - 1; i++) Offset(head - (n - 1 - i) * step + (1 - t) * step, y(smooth[i])),
-        Offset(head, y(smooth[n - 2] + (smooth[n - 1] - smooth[n - 2]) * e)),
+        Offset(head, y(before + (smooth[n - 1] - before) * e)),
       ];
       for (var i = 0; i < n; i++) {
         ys.add(y(smooth[i]));
@@ -470,7 +468,7 @@ class _WavePainter extends CustomPainter {
     if (now != null) {
       // 此刻：每来一个新数，外面一圈光晕散开一次
       final t = state._slide.value;
-      if (t < 0.7 && n >= 2) {
+      if (t < 0.7) {
         final a = t / 0.7;
         canvas.drawCircle(now, 5 + a * 11, Paint()..color = line.withValues(alpha: line.a * 0.22 * (1 - a)));
       }

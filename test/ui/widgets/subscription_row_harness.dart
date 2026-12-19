@@ -36,6 +36,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
   String? webPageUrl,
   ProfileFetcher? fetcher,
   Locale locale = const Locale('zh'),
+  ProfileEntry? entry,
 }) async {
   SettingsStorage.mockInit();
   CsSettingsStorage.mockInit();
@@ -50,7 +51,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
     await profiles.ready;
     sl.registerSingleton<ProfileRepository>(profiles);
     await profiles.addProfile(
-      entry: ProfileEntry(id: 0, userOrder: 0, name: kRowName, url: 'https://example.com/sub', webPageUrl: webPageUrl),
+      entry: entry ?? ProfileEntry(id: 0, userOrder: 0, name: kRowName, url: 'https://example.com/sub', webPageUrl: webPageUrl),
       configJson: kRowConfigJson,
     );
   });

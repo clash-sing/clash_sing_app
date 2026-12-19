@@ -2,12 +2,14 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 主页页头靠右的状态：一个圆点加一个词（未连接、连接中、已连接……）。
+/// 连接状态：一个圆点加一个词（未连接、连接中、已连接……）。
 ///
 /// 各个词宽度不一样。换词时新旧两个词都靠右叠着淡入淡出，整块的宽度平着变过去，
 /// 圆点跟着平移——不会先错开半个字、等旧词撤掉再跳回来。
+///
+/// [atStart] 给靠起始边排的地方用（桌面侧栏）：圆点和词的起点都不动，旧词淡完新词才出现。
 class StatusWord extends StatelessWidget {
-  const StatusWord({super.key, required this.word, required this.failed, this.maxWidth});
+  const StatusWord({super.key, required this.word, required this.failed, this.maxWidth, this.atStart = false});
 
   final String word;
 
@@ -18,11 +20,16 @@ class StatusWord extends StatelessWidget {
   /// 连接失败：圆点是红的。
   final bool failed;
 
+  /// 靠起始边排（见类的说明）；默认靠右。
+  final bool atStart;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final max = maxWidth;
+    final align = atStart ? AlignmentDirectional.centerStart : Alignment.centerRight;
+    final Curve fade = atStart ? const Interval(0.5, 1) : Curves.linear;
     // 16 号粗体：主页第一眼要回答的是连没连上，这个词不能比流量读数下面的小字还小。
     // 汉字在行框里偏下，上提一点，和左边的圆点对齐
     final label = CjkLift(
@@ -56,11 +63,13 @@ class StatusWord extends StatelessWidget {
           AnimatedSize(
             duration: Motion.fade,
             curve: Motion.slide,
-            alignment: Alignment.centerRight,
+            alignment: align,
             child: AnimatedSwitcher(
               duration: Motion.fade,
-              layoutBuilder: (current, previous) =>
-                  Stack(alignment: Alignment.centerRight, children: [...previous, ?current]),
+              // 退场的那一份是倒着走的：两边都用后半段，正好一个走完另一个才开始
+              switchInCurve: fade,
+              switchOutCurve: fade,
+              layoutBuilder: (current, previous) => Stack(alignment: align, children: [...previous, ?current]),
               child: label,
             ),
           ),
@@ -69,7 +78,7 @@ class StatusWord extends StatelessWidget {
     if (max == null) return row;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: max),
-      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: row),
+      child: FittedBox(fit: BoxFit.scaleDown, alignment: align, child: row),
     );
   }
 }

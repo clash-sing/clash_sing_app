@@ -20,6 +20,33 @@ void main() {
   );
   final dot = find.byKey(const ValueKey('status-dot'));
 
+  testWidgets('靠起始边排的那一种（桌面侧栏）：圆点和词的起点不动，旧词淡完新词才出现', (tester) async {
+    Widget side(String word) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: StatusWord(word: word, failed: false, atStart: true),
+        ),
+      ),
+    );
+    double shown(String word) => tester
+        .widget<FadeTransition>(find.ancestor(of: find.text(word), matching: find.byType(FadeTransition)).first)
+        .opacity
+        .value;
+    await tester.pumpWidget(side('已连接'));
+    final dotX = tester.getTopLeft(dot).dx;
+    final wordX = tester.getTopLeft(find.text('已连接')).dx;
+    await tester.pumpWidget(side('正在断开'));
+    await tester.pump();
+    while (find.text('已连接').evaluate().isNotEmpty) {
+      expect(tester.getTopLeft(dot).dx, dotX);
+      expect([for (final w in ['已连接', '正在断开']) tester.getTopLeft(find.text(w)).dx], everyElement(wordX));
+      expect([shown('已连接'), shown('正在断开')], contains(0));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(shown('正在断开'), 1);
+  });
+
   testWidgets('状态词是 16 号粗体（主页第一眼要回答连没连上），圆点跟着大一点并和字的中心对齐', (tester) async {
     await tester.pumpWidget(app('已连接'));
     await tester.pumpAndSettle();

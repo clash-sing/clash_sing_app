@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const preferred = Size(856, 700);
-  const minimum = Size(400, 600);
+  const minimum = minimumWindowSize;
 
   test('可用区域放得下时用默认尺寸', () {
     expect(

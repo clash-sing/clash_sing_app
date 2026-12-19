@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -528,6 +530,40 @@ void main() {
       }
     });
 
+    testWidgets('最窄的窗口：订阅名自己一行，流量和到期在下面一行，都写得全', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(
+          tester,
+          minimumWindowSize.width - DesktopSidebar.railWidth,
+          entry: SubscriptionItemEntry(
+            profile: ProfileEntry(
+              id: 1,
+              userOrder: 0,
+              name: 'sub-a',
+              url: 'https://example.com/sub',
+              expireAt: DateTime.now().add(const Duration(days: 23, hours: 2)).millisecondsSinceEpoch ~/ 1000,
+              uploadBytes: 0,
+              downloadBytes: 20 * 1024 * 1024 * 1024,
+              totalBytes: 100 * 1024 * 1024 * 1024,
+            ),
+            singBox: _fixture(),
+            syncStatus: SyncStatus.success,
+          ),
+        );
+        final name = find.byKey(const ValueKey('home-sub-name'));
+        expect(
+          tester.renderObject<RenderParagraph>(find.descendant(of: name, matching: find.byType(RichText))).didExceedMaxLines,
+          isFalse,
+        );
+        final left = tester.getRect(find.text('剩余 80 GB'));
+        expect(left.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+        expect(left.left, tester.getRect(name).left);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('状态带里写订阅：没有流量和到期信息时只写名字', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -921,7 +957,41 @@ void main() {
       }
     });
 
-    for (final width in [494.0, 520.0, 560.0]) {
+    testWidgets('最窄的窗口（内容区是窗口减去图标侧栏）：已连接写得全，出站模式每一格写得下一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, minimumWindowSize.width - DesktopSidebar.railWidth);
+        expect(tester.takeException(), isNull);
+        expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('home-state'))).didExceedMaxLines, isFalse);
+        // 说明写在下面一行时，这一排空着的地方都给开关，不留给说明
+        expect(rectOf(tester, 'home-mode').width, greaterThan(110));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('窄窗口没连接：「连接后使用」和节点名放得下时都写全，不先截断前半句', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, 400);
+        // 换一次模式，让页面记下当前节点
+        rig.vpn.push(
+          rig.vpn.state.copyWith(
+            clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: ClashMode.global),
+          ),
+        );
+        await tester.pumpAndSettle();
+        rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+        await tester.pumpAndSettle();
+        final line = find.byKey(const ValueKey('home-idle-node'));
+        expect(tester.widget<Text>(line).textSpan!.toPlainText(), contains('连接后使用'));
+        expect(tester.renderObject<RenderParagraph>(find.descendant(of: line, matching: find.byType(RichText))).didExceedMaxLines, isFalse);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    for (final width in [448.0, 494.0, 520.0, 560.0]) {
       testWidgets('桌面框架最窄的一段（内容区 $width 宽）：第二排不溢出，出口在出站模式右边', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         try {

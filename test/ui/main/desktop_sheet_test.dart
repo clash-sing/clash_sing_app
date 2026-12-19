@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,5 +26,21 @@ void main() {
     final radius = sheetOf(tester).borderRadius.resolve(TextDirection.ltr);
     expect(radius.topLeft.x, greaterThan(0));
     expect([radius.topRight, radius.bottomLeft, radius.bottomRight], everyElement(Radius.zero));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('内容面靠侧栏的一边和上边有一条细线；贴着窗口的右边和下边没有', (tester) async {
+    const key = ValueKey('window');
+    await rig.pump(tester, width: 1000, builder: (_, child) => RepaintBoundary(key: key, child: child));
+    final sheet = tester.getRect(find.byWidget(sheetOf(tester)));
+    final data = await tester.runAsync(() async {
+      final image = await tester.renderObject<RenderRepaintBoundary>(find.byKey(key)).toImage();
+      return image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    });
+    int at(double x, double y) => data!.getUint32((y.toInt() * 1000 + x.toInt()) * 4);
+    final plain = at(sheet.center.dx, sheet.center.dy);
+    expect(at(sheet.left, sheet.center.dy), isNot(plain));
+    expect(at(sheet.center.dx, sheet.top), isNot(plain));
+    expect(at(sheet.left + 1, sheet.center.dy), plain, reason: '只有一个像素宽');
+    expect([at(999, sheet.center.dy), at(sheet.center.dx, 699)], everyElement(plain));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 }

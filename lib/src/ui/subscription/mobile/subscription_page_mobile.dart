@@ -636,7 +636,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           // 鼠标操作的平台：正常大小的一颗按钮，在右下角
           minimumSize: isDesktopPlatform ? const Size(96, 36) : const Size.fromHeight(52),
           padding: isDesktopPlatform ? const EdgeInsets.symmetric(horizontal: 22) : null,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          // 按钮的字样不和主题合并：从主题的这一档改，字体和汉字的回退表才和别处一样
+          textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         onPressed: state.isLoading ? null : () => _save(cubit),
         // 鼠标操作的平台：添加时写「添加」，编辑时写「保存」

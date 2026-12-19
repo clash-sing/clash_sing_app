@@ -88,7 +88,8 @@ class DesktopStatus extends StatelessWidget {
                 // 可点的高度按 48 算（平板也走这个框架）
                 tapTargetSize: MaterialTapTargetSize.padded,
                 foregroundColor: tone.ink,
-                textStyle: const TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w700),
+                // 按钮的字样不和主题合并：从主题的这一档改字号，字体和汉字的回退表才和别处一样
+                textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: AppType.s12, fontWeight: FontWeight.w700),
               ),
               child: Text(l10n.viewLogs),
             ),
@@ -113,13 +114,14 @@ class DesktopStatus extends StatelessWidget {
           ),
         if (mode != null)
           Text(mode!, key: const ValueKey('desktop-status-mode'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
-        if (up != null && down != null)
-          // 下行在前：放不下时被省略的是上行。读屏不读箭头
+        if (mode != null)
+          // 下行在前：放不下时被省略的是上行。读屏不读箭头。
+          // 第一个数还没到时这一行也占着：数到了才长出来的话，会把上面的节点名顶一下
           Semantics(
-            label: l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
+            label: up == null || down == null ? null : l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
             child: ExcludeSemantics(
               child: Text(
-                '↓ $down   ↑ $up',
+                '↓ ${down ?? '--'}   ↑ ${up ?? '--'}',
                 key: const ValueKey('desktop-status-speed'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -134,14 +136,18 @@ class DesktopStatus extends StatelessWidget {
 
 /// 侧栏底部那一块（[DesktopStatus]）出现、撤掉、换成另一种时的过渡。
 ///
-/// 连上以后节点名和出站模式出现在状态词的上面：高度平滑地长出来，内容淡入，不是一下子把
-/// 上面的导航顶开。断开、连接失败时沿原路收回或换成另一种。[kind] 是这一块现在是哪一种
-/// （没有、读数、失败原因）：种类没变、只是内容在变（节点换了、网速在跳）时不做过渡。
+/// 连上以后节点名和出站模式出现在状态词的上面：高度先平滑地长出来（不是一下子把上面的导航
+/// 顶开），位置够了内容再淡入。断开时反过来：内容先淡出，再收回高度。哪一边都不会露出被切了
+/// 一半的字。[kind] 是这一块现在是哪一种（没有、读数、失败原因）：种类没变、只是内容在变
+/// （节点换了、网速在跳）时不做过渡。
 /// 系统关了动画时直接换。
 class StatusReveal extends StatelessWidget {
-  const StatusReveal({super.key, required this.kind, required this.child});
+  const StatusReveal({super.key, required this.kind, this.empty = false, required this.child});
 
   final Object kind;
+
+  /// [child] 是不是什么都没有（这一块正在收起来）。
+  final bool empty;
   final Widget child;
 
   @override
@@ -152,12 +158,16 @@ class StatusReveal extends StatelessWidget {
     return ClipRect(
       child: AnimatedSize(
         duration: Motion.select,
-        curve: Motion.slide,
+        // 长出来用前六成，收回去用后六成
+        curve: empty ? const Interval(0.4, 1, curve: Motion.slide) : const Interval(0, 0.6, curve: Motion.slide),
         // 这一块贴着下面的状态词：从下沿往上长
         alignment: AlignmentDirectional.bottomStart,
         clipBehavior: Clip.hardEdge,
         child: AnimatedSwitcher(
-          duration: Motion.fade,
+          duration: Motion.select,
+          // 淡入在后四成；退场的倒着走，在前四成淡完
+          switchInCurve: const Interval(0.6, 1),
+          switchOutCurve: const Interval(0.6, 1),
           // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
           layoutBuilder: (current, previous) => Stack(
             alignment: AlignmentDirectional.bottomStart,
