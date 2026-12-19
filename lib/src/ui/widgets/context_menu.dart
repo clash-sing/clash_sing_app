@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -38,7 +39,8 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
       for (final (i, item) in items.indexed)
         PopupMenuItem<int>(
           value: i,
-          height: 40,
+          // 手指点的一项不小于 48
+          height: isDesktopPlatform ? 40 : 48,
           // 一组里选一个：把「是不是当前这一项」读给读屏（对勾只是画出来的）
           child: Semantics(
             selected: item.checked,

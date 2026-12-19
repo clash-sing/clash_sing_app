@@ -68,7 +68,8 @@ class MobileShellScope extends InheritedWidget {
 
 /// 标记「这里是桌面主框架里面」：左边有侧栏，品牌、状态词、电源键都在侧栏里。
 ///
-/// 主页据此不再画自己的页头和电源键；页面内容的宽度由框架来限，页面自己不居中。
+/// 主页据此不再画自己的页头和电源键；页面自己不居中，靠着侧栏排。页面内容的宽度由框架来限；触控的
+/// 平台上页面区到了 [shellTwoPaneMin]，框架不限，排单列的页自己限到 [shellColumnMaxWidth]。
 class DesktopShellScope extends InheritedWidget {
   const DesktopShellScope({super.key, required super.child});
 
@@ -78,6 +79,17 @@ class DesktopShellScope extends InheritedWidget {
   @override
   bool updateShouldNotify(DesktopShellScope oldWidget) => false;
 }
+
+/// 带侧栏的框架里，页面区窄于 [shellTwoPaneMin] 时单列内容最宽这么多，靠着侧栏排。
+/// 拼块拉满整窗的话，左边的字和右边的箭头、开关隔着一千多像素，对不上是哪一行的。
+const double shellColumnMaxWidth = 640;
+
+/// 触控的平台上，侧栏以外的页面区到这个宽度就排两栏（10 寸、7 寸平板横屏；横过来的手机多数不到，
+/// 主页另外还要看高度，见 [homeShellLayoutOf]）。
+const double shellTwoPaneMin = 700;
+
+/// 触控的平台（平板、横过来的大手机）走带侧栏的框架。鼠标操作的平台有自己的尺寸和版式，不算。
+bool touchShellOf(BuildContext context) => !isDesktopPlatform && DesktopShellScope.has(context);
 
 /// 可滚动内容底部要留多少空白：在手机主框架里让开悬浮栏和手势条，否则只留一点边距。
 double barClearanceOf(BuildContext context) =>

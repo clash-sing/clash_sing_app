@@ -202,6 +202,21 @@ void main() {
     await expectLater(repo.updateTarget(r0.id, 'proxy'), throwsArgumentError);
   });
 
+  test('去向可以是某个代理组(match:组名):添加、改去向都原样落库;没写组名的抛错', () async {
+    final aId = await seedProfile('A');
+    final added = await repo.add(profileId: aId, target: 'match:组:一', ruleType: 'domain', value: 'a.example.com');
+    expect(added.target, 'match:组:一');
+
+    await repo.updateTarget(added.id, 'match:group-b');
+    expect(repo.rulesOf(aId).single.target, 'match:group-b');
+
+    await expectLater(repo.updateTarget(added.id, 'match:'), throwsArgumentError);
+    await expectLater(
+      repo.add(profileId: aId, target: 'match:', ruleType: 'domain', value: 'b.example.com'),
+      throwsArgumentError,
+    );
+  });
+
   test('空库:ready 后各同步读返回空列表', () async {
     expect(repo.globalRules(), isEmpty);
     expect(repo.rulesOf(1), isEmpty);

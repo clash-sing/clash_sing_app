@@ -148,9 +148,9 @@ class ProxiesViewOptions extends StatelessWidget {
 class ProxiesPageMobile extends StatefulWidget {
   const ProxiesPageMobile({super.key, this.embedded = false, this.group});
 
-  /// 嵌在别的页里（电脑上主页的下半页）：没有页面标题和工具栏；只管 [group] 这一个代理组，
-  /// 上面一行写组名和项数，右边是「测速」和去节点页的入口；下面是单列的节点。
-  /// 别的代理组、搜索、排序、多列都在节点页。
+  /// 嵌在别的页里（电脑和平板上的主页）：没有页面标题和工具栏；只管 [group] 这一个代理组，
+  /// 上面一行写有多少个节点，右边是「测速」。电脑上还有去节点页的入口，下面是单列的节点；
+  /// 平板上写组名，节点和节点页一样按宽度排几列。别的代理组、搜索、排序都在节点页。
   final bool embedded;
 
   /// 嵌入时显示哪个代理组（主页正在用的那一个）。不给或找不到时什么组都不显示。
@@ -177,8 +177,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 按鼠标的尺寸排（见 [PointerDensity]）：只跟平台走。平板走桌面主框架时仍按手指的尺寸。
   bool get _dense => isDesktopPlatform;
 
-  /// 鼠标操作的平台上单列的那张表最宽这么多（含左右各 14 的边）。
-  static const double _tableMaxWidth = 880;
+  /// 单列最宽这么多（含左右各 14 的边）：鼠标操作的平台上是一张表；平板上一行 640，
+  /// 名字和延迟不隔着整个屏幕。
+  double get _tableMaxWidth => _dense ? 880 : shellColumnMaxWidth + 28;
 
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
@@ -209,6 +210,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final nodeCount = {for (final g in state.groups) ...?g.items?.map((i) => i.tag)}.length;
     // 上一次的整组估算撤下；这一次只有真的退回整组测速时才登记，从那一刻起算
     latencyVerdicts.clearTested(tag);
+    // 带侧栏的框架里，主页的「当前节点」同时看主页测速键记的那一份：一起撤下。那一份记在这一组
+    // 一路选下去的最里面那个组名下
+    if (touchShellOf(context)) {
+      for (final group in {tag, ..._resolveSelectedItem(state, tag, {}).$1}) {
+        latencyVerdicts.clearTested(homeLatencyKey(group));
+      }
+    }
     context.read<ProxiesCubit>().testGroup(
       groupTag: tag,
       onFallback: () => latencyVerdicts.markTested(tag, nodeCount: nodeCount),
@@ -232,7 +240,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       builder: (context, full) {
         // 单列的表有宽度上限时，工具栏的右边跟着表的右边收，排序和视图不留在窗口最右
         final tableLike =
-            _dense &&
             !(SettingsStorage().proxiesViewMode == 0 &&
                 proxiesUseGrid(
                   textScale: MediaQuery.textScalerOf(context).scale(1),
@@ -515,6 +522,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   @override
   Widget build(BuildContext context) {
+    // 平板的主页嵌着一份，节点页是另一份，两份都留在树里。排序和视图的偏好改了不发通知，这一份不会
+    // 跟着变：依赖 TickerMode（导航的分支藏起来、重新显示时会变），回到主页时重建一次，重新读偏好
+    if (widget.embedded && touchShellOf(context)) TickerMode.valuesOf(context);
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((
       context.select<ProfileCubit, int>((c) => c.state.profileId),
@@ -647,6 +657,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final l10n = S.of(context);
     final tone = AppTone.of(context);
     final shown = state.groups[controller.index.clamp(0, state.groups.length - 1)];
+    if (!_dense) return _buildTouchEmbeddedHeader(state, controller, shown);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
       child: Row(
@@ -726,6 +737,48 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// 平板的主页上，节点列表上面的一行：这一组在订阅里的名字、有多少个节点，右边是「测速」。
+  /// 去节点页的入口在旁边的侧栏里，不重复放。
+  Widget _buildTouchEmbeddedHeader(ProxiesState state, TabController controller, ClientGroup shown) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    final items = shown.items ?? const [];
+    final nodeCount = items.where((i) => !_isGroupType(i.type)).length;
+    return Padding(
+      // 左边和下面拼块里的字对齐。高度就是「测速」可点的 48，和主页左栏的出口 IP 那一行一样高
+      padding: const EdgeInsetsDirectional.fromSTEB(28, 0, 14, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: MergeSemantics(
+              key: const ValueKey('proxies-embedded-group'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    shown.tag,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w700, color: tone.ink),
+                  ),
+                  Text(
+                    // 只数节点：嵌套的代理组不算（订阅页写的也是节点数）。里面全是代理组时写一共几项
+                    nodeCount == 0 && items.isNotEmpty ? l10n.proxyGroupCount(items.length) : l10n.nodesCount(nodeCount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, height: 1.2, color: tone.mut),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _testCapsule(state, controller),
         ],
       ),
     );
@@ -904,7 +957,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 2),
+        // 平板上嵌在主页里时不留：第一块要和旁边那一栏的第一块对齐
+        if (_dense || !widget.embedded) const SizedBox(height: 2),
         // 自动选节点的分组：先说清楚，不等人点了才知道
         if (!group.selectable)
           Padding(
@@ -1042,7 +1096,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
     // 鼠标操作的平台的单列是一张表：上面一行列头（列头下面不画线）。多列退回单列时也一样
     Widget table() {
-      if (!_dense) return list();
+      if (!_dense) {
+        return LayoutBuilder(
+          builder: (context, box) {
+            extraEnd = math.max(0.0, box.maxWidth - _tableMaxWidth);
+            return list();
+          },
+        );
+      }
       return LayoutBuilder(
         builder: (context, tableBox) {
       // 窗口很宽（最大化）时行不跟着拉满：名字在最左、延迟在最右，隔得太远对不上。
@@ -1068,8 +1129,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       );
     }
 
-    // 嵌入时一律单列
-    if (SettingsStorage().proxiesViewMode == 0 && !widget.embedded) {
+    // 鼠标操作的平台上嵌入时一律单列
+    if (SettingsStorage().proxiesViewMode == 0 && !(widget.embedded && _dense)) {
       return LayoutBuilder(
         builder: (context, constraints) {
           // 手机上两列；宽窗口（桌面）按宽度多排几列
@@ -1207,8 +1268,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         delay: timedOut ? 0 : shown.delay,
         tested: timedOut || shown.time != 0,
         selected: selected,
-        // 嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
-        via: chosen && chain.length >= 2 && !widget.embedded ? chain.last : null,
+        // 电脑上嵌在主页里的不写「→ 落点」：上面的状态带已经写了是哪个节点、经哪个组选出来的
+        via: chosen && chain.length >= 2 && !(widget.embedded && _dense) ? chain.last : null,
         // 嵌在主页里的：选中的是一个组时，给它落到的那个节点一个标记（列表里高亮的是组，
         // 状态带写的是节点，两者靠这个标记对上）
         inUse: widget.embedded && _dense && group.selected != item.tag && _landing(state, group) == item.tag,

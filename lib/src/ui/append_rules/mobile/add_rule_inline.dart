@@ -9,17 +9,19 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/rule_group_row.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 添加规则：就在规则页里完成，不弹窗。
 ///
 /// 收起时是一块「添加规则」。点它在原地展开：规则类型（一排可以横向滑的胶囊）、
-/// 规则内容（输入框）、去向（三选一），最下面是「取消」和「添加」。
+/// 规则内容（输入框）、去向（三选一；本订阅规则选「代理」时下面多一行「代理组」），最下面是「取消」和「添加」。
 /// 加号在展开时转成叉。
 class AddRuleInline extends StatefulWidget {
   const AddRuleInline({
@@ -27,6 +29,7 @@ class AddRuleInline extends StatefulWidget {
     required this.profileId,
     required this.joinBottom,
     required this.onAdded,
+    this.groups,
     this.onOpenChanged,
     this.quiet = false,
   });
@@ -37,6 +40,9 @@ class AddRuleInline extends StatefulWidget {
 
   /// 数据域：null = 保存到全局层，否则保存到对应订阅层。
   final int? profileId;
+
+  /// 去向是「代理」时可以选的代理组；null 是不能选（全局规则、配置还没读到）。
+  final RuleGroups? groups;
 
   /// 下面还接着规则列表（这一组的下角是小圆角）。
   final bool joinBottom;
@@ -206,6 +212,9 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     final bottom = widget.joinBottom ? inner : outer;
     final config = _types[_type];
     const targets = AppendRuleTarget.values;
+    final groups = widget.groups;
+    final pickGroup =
+        groups != null && groups.others.isNotEmpty && _cubit.state.target == AppendRuleTarget.match;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -328,8 +337,9 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                         columns: targets.length,
                         itemHeight: pointerExtent(48),
                         joinTop: true,
-                        // 这一组拼块到这里为止（下面是胶囊形的动作）：下边是收尾的大圆角
-                        joinBottom: false,
+                        // 这一组拼块到这里为止（下面是胶囊形的动作）：下边是收尾的大圆角。
+                        // 下面还有「代理组」一行时，由那一行收尾
+                        joinBottom: pickGroup,
                         selected: targets.indexOf(_cubit.state.target).clamp(0, targets.length - 1),
                         labelOf: (i) => l10n.a11yRuleTarget(_targetLabel(l10n, targets[i])),
                         onSelect: (i) => setState(() => _cubit.updateTarget(targets[i])),
@@ -337,6 +347,20 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                           _targetLabel(l10n, targets[i]),
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
+                      ),
+                      Unfold(
+                        open: pickGroup,
+                        child: groups == null
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: Tiles.gap),
+                                child: RuleGroupRow(
+                                  groups: groups,
+                                  group: _cubit.state.group,
+                                  radius: const BorderRadius.vertical(top: inner, bottom: outer),
+                                  onSelect: (group) => setState(() => _cubit.updateGroup(group)),
+                                ),
+                              ),
                       ),
                       // 动作是胶囊，上面的选中项是拼块：形状不同，一眼分得出哪个是按钮。
                       // 和拼块之间留 8（拼块之间是 4）

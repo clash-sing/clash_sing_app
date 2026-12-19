@@ -48,7 +48,7 @@ dependencies:
   logger: ^2.8.0
   qr: ^4.0.0
   # fl_chart: ^1.2.0
-  # flutter_sing_box: ^4.2.0
+  flutter_sing_box: ^4.2.2
   # SQLite 持久化(drift):原生 sqlite3 库由传递依赖 sqlite3 3.x 经 native assets
   # 编译打包(旧方案 sqlite3_flutter_libs 已发布 EOL 空包,无需再依赖)
   drift: ^2.35.3

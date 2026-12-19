@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:drift/drift.dart';
 
 import 'db.dart';
@@ -33,8 +34,15 @@ class AppendRuleRepository {
   /// 启动链 await 它即可确定性保证后续同步读已就绪。
   Future<void> get ready => _initialLoad;
 
-  /// 附加规则合法 target 取值(与 AppendRuleTarget 枚举一一对应)。
+  /// 附加规则合法 target 取值(与 AppendRuleTarget 枚举一一对应);
+  /// 另外还可以是 `match:<组名>`,见 [ruleTargetGroup]。
   static const Set<String> validTargets = {'direct', 'reject', 'match'};
+
+  static void _checkTarget(String target) {
+    if (!validTargets.contains(target) && ruleTargetGroup(target) == null) {
+      throw ArgumentError.value(target, 'target', '只允许 direct/reject/match/match:<组名>');
+    }
+  }
 
   /// 内存缓存:全部规则行,按「订阅层在前(profileId 升序)、全局层在后,
   /// 层内 position 升序」排序——三个同步读的顺序均由它直接导出。
@@ -63,7 +71,7 @@ class AppendRuleRepository {
   ///
   /// - [profileId] 为 null 表示全局层;position = 该层现有最大 +1(空层为 0),
   ///   NULL 域与各订阅域互相独立;
-  /// - [target] 只允许 'direct' / 'reject' / 'match',越界即抛 ArgumentError;
+  /// - [target] 只允许 'direct' / 'reject' / 'match' / 'match:<组名>',越界即抛 ArgumentError;
   /// - [value] 落 text 列:String 原样,其余类型 toString。
   Future<AppendRuleEntry> add({
     int? profileId,
@@ -71,9 +79,7 @@ class AppendRuleRepository {
     required String ruleType,
     required dynamic value,
   }) async {
-    if (!validTargets.contains(target)) {
-      throw ArgumentError.value(target, 'target', '只允许 direct/reject/match');
-    }
+    _checkTarget(target);
     await _initialLoad;
     final layer = _rulesCache.where((e) => e.profileId == profileId);
     final nextPosition =
@@ -128,9 +134,7 @@ class AppendRuleRepository {
 
   /// 只改一条规则的去向;位置和别的列不动。[target] 的合法取值同 [add]。
   Future<void> updateTarget(int id, String target) async {
-    if (!validTargets.contains(target)) {
-      throw ArgumentError.value(target, 'target', '只允许 direct/reject/match');
-    }
+    _checkTarget(target);
     await _initialLoad;
     await (_db.update(_db.appendRules)..where((t) => t.id.equals(id)))
         .write(AppendRulesCompanion(target: Value(target)));
