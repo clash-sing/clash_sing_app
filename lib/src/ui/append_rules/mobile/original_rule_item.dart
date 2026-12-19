@@ -42,7 +42,8 @@ List<OriginalRuleRow> originalRuleRows(Rule rule) {
   // TODO: 添加规则："source_ip_is_private": false,
   add(RuleRegistry.ipCidr, _strList(rule.ipCidr));
   if (rule.ipIsPrivate != null) add('ip_is_private', [rule.ipIsPrivate.toString()]);
-  add('process_name', _strList(rule.processName));
+  add(RuleRegistry.processName, _strList(rule.processName));
+  add(RuleRegistry.processPath, _strList(rule.processPath));
   add(RuleRegistry.packageName, _strList(rule.packageName));
   add('rule_set', _strList(rule.ruleSet));
   return rows;
@@ -96,10 +97,9 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
     final config = RuleRegistry.rules[widget.row.type];
     if (config != null) return config.getLabel(context);
     final l10n = S.of(context);
-    // 这三种不在「可添加的规则类型」里，但订阅里会有
+    // 这两种不在「可添加的规则类型」里，但订阅里会有
     return switch (widget.row.type) {
       'ip_is_private' => l10n.ruleLabelIpIsPrivate,
-      'process_name' => l10n.ruleLabelProcessName,
       'rule_set' => l10n.ruleLabelRuleSet,
       _ => widget.row.type.toUpperCase(),
     };

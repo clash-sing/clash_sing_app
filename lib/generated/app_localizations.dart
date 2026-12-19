@@ -557,6 +557,36 @@ abstract class S {
   /// **'匹配 Android 应用包名。'**
   String get ruleDescPackageName;
 
+  /// No description provided for @ruleDescProcessName.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配程序的文件名，不区分大小写。'**
+  String get ruleDescProcessName;
+
+  /// No description provided for @ruleLabelProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'进程路径'**
+  String get ruleLabelProcessPath;
+
+  /// No description provided for @ruleDescProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配程序的完整路径，不区分大小写。'**
+  String get ruleDescProcessPath;
+
+  /// No description provided for @chooseProgram.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择程序'**
+  String get chooseProgram;
+
+  /// No description provided for @processRuleProxyNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'只对使用系统代理的程序有效。'**
+  String get processRuleProxyNote;
+
   /// No description provided for @ruleLabelIpCidr.
   ///
   /// In zh, this message translates to:

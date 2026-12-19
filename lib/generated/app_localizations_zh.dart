@@ -246,6 +246,21 @@ class SZh extends S {
   String get ruleDescPackageName => '匹配 Android 应用包名。';
 
   @override
+  String get ruleDescProcessName => '匹配程序的文件名，不区分大小写。';
+
+  @override
+  String get ruleLabelProcessPath => '进程路径';
+
+  @override
+  String get ruleDescProcessPath => '匹配程序的完整路径，不区分大小写。';
+
+  @override
+  String get chooseProgram => '选择程序';
+
+  @override
+  String get processRuleProxyNote => '只对使用系统代理的程序有效。';
+
+  @override
   String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
 
   @override
@@ -1692,6 +1707,21 @@ class SZhHant extends SZh {
 
   @override
   String get ruleDescPackageName => '匹配 Android 應用程式報名。';
+
+  @override
+  String get ruleDescProcessName => '匹配程式的檔案名稱，不區分大小寫。';
+
+  @override
+  String get ruleLabelProcessPath => '程序路徑';
+
+  @override
+  String get ruleDescProcessPath => '匹配程式的完整路徑，不區分大小寫。';
+
+  @override
+  String get chooseProgram => '選擇程式';
+
+  @override
+  String get processRuleProxyNote => '只對使用系統代理的程式有效。';
 
   @override
   String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
