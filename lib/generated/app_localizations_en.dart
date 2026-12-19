@@ -248,6 +248,24 @@ class SEn extends S {
   String get ruleDescPackageName => 'Match Android app package name.';
 
   @override
+  String get ruleDescProcessName =>
+      'Match the program\'s file name. Case-insensitive.';
+
+  @override
+  String get ruleLabelProcessPath => 'Process path';
+
+  @override
+  String get ruleDescProcessPath =>
+      'Match the program\'s full path. Case-insensitive.';
+
+  @override
+  String get chooseProgram => 'Choose program';
+
+  @override
+  String get processRuleProxyNote =>
+      'Only affects programs that use the system proxy.';
+
+  @override
   String get ruleLabelIpCidr => 'IP Address / CIDR';
 
   @override

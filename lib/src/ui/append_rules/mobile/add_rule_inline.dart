@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -10,12 +11,18 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/rule_group_row.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/utils/process_rule.dart';
 import 'package:clash_sing_app/src/utils/rule_target.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 添加规则：就在规则页里完成，不弹窗。
@@ -60,7 +67,7 @@ class _AddRuleInlineState extends State<AddRuleInline> {
   final _value = TextEditingController();
   final _focus = FocusNode();
   final _invalid = ValueNotifier<int>(0);
-  final _types = RuleRegistry.rules.values.toList();
+  final _types = RuleRegistry.selectable;
 
   /// 规则类型每一项的字：选中靠边的一项时，用它把那一项滚到这一排的中间。
   late final _typeKeys = List.generate(_types.length, (_) => GlobalKey());
@@ -102,7 +109,8 @@ class _AddRuleInlineState extends State<AddRuleInline> {
   Future<void> _submit() async {
     final l10n = S.of(context);
     final config = _types[_type];
-    final text = _value.text.trim();
+    final raw = _value.text.trim();
+    final text = isProcessRule(config.name) ? tidyProcessRule(config.name, raw) : raw;
     final regex = config.regex;
     final error = text.isEmpty
         ? l10n.pleaseInputRule
@@ -145,8 +153,40 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     old.close();
   }
 
+  /// 替用户填好内容，光标放在末尾。
+  void _fill(String text) => _value.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
+  bool _picking = false;
+
+  /// 打开系统的文件选择框选一个程序，按类型填文件名或完整路径。
+  Future<void> _pickProgram() async {
+    // 选择框要过一会儿才出现并锁住窗口，这之前双击会再开一个
+    if (_picking) return;
+    _picking = true;
+    final file = await FilePicker.pickFile(
+      dialogTitle: S.of(context).chooseProgram,
+      type: FileType.custom,
+      allowedExtensions: const ['exe'],
+      // 选择框开着时不能回到窗口里切换类型
+      windowsOptions: const WindowsOptions(lockParentWindow: true),
+    ).whenComplete(() => _picking = false);
+    final path = file?.path;
+    if (file == null || path == null || !mounted) return;
+    setState(() {
+      _fill(_types[_type].name == RuleRegistry.processName ? file.name : path);
+      _error = null;
+    });
+  }
+
   void _selectType(int i) {
     setState(() {
+      // 从进程路径换成进程名：只留文件名，不用重选
+      if (_types[_type].name == RuleRegistry.processPath && _types[i].name == RuleRegistry.processName) {
+        _fill(tidyProcessRule(RuleRegistry.processPath, _value.text.trim()).split(RegExp(r'[\\/]')).last);
+      }
       _type = i;
       _error = null;
     });
@@ -212,6 +252,9 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     final bottom = widget.joinBottom ? inner : outer;
     final config = _types[_type];
     const targets = AppendRuleTarget.values;
+    final process = isProcessRule(config.name);
+    // macOS 的一个应用常由几个程序组成，只填选中的那一个不够，所以只有 Windows 能选
+    final canPick = process && defaultTargetPlatform == TargetPlatform.windows;
     final groups = widget.groups;
     final pickGroup =
         groups != null && groups.others.isNotEmpty && _cubit.state.target == AppendRuleTarget.match;
@@ -321,6 +364,27 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                             hintText: config.example,
                             hintStyle: TextStyle(fontSize: 14, color: tone.mut),
                             contentPadding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+                            suffixIconConstraints: const BoxConstraints(),
+                            suffixIcon: !canPick
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Capsule(
+                                      key: const ValueKey('pick-program'),
+                                      size: CapsuleSize.action,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      color: tone.page,
+                                      onTap: _pickProgram,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(CsIcons.folderOpen, size: 16, color: tone.ink),
+                                          const SizedBox(width: 6),
+                                          CapsuleLabel(l10n.chooseProgram, size: CapsuleSize.action, color: tone.ink),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                             // 这个边框只用来给底色定圆角，不画线
                             border: _noLine,
                             enabledBorder: _noLine,
@@ -329,6 +393,17 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                         ),
                         ),
                       ),
+                      // 系统代理模式下，不走系统代理的程序内核看不到，按程序的规则也就不起作用
+                      if (process &&
+                          context.select((GlobalSettingsCubit c) => c.state.proxyMode == ProxyMode.systemProxy))
+                        Padding(
+                          key: const ValueKey('process-rule-note'),
+                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+                          child: Text(
+                            l10n.processRuleProxyNote,
+                            style: TextStyle(fontSize: 12, height: 1.45, color: tone.mut),
+                          ),
+                        ),
                       const SizedBox(height: Tiles.gap),
                       // 去向：三选一
                       SlideGrid(
