@@ -1,0 +1,871 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/utils/rule_source.dart';
+import 'package:drift/native.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/fake_path_provider.dart';
+import '../../helpers/noop_flutter_sing_box.dart';
+
+/// 鼠标操作的平台上的规则页：上面一行常驻的工具行（内容、匹配方式、去向、添加），下面是表格。
+void main() {
+  final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+  final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+  final both = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+
+  var merges = 0;
+  final opened = <AppDatabase>[];
+  late AppendRuleRepository rules;
+  late ProfileCubit profile;
+  late _Settings settings;
+
+  setUp(() {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    loadedDefaultRules = null;
+    merges = 0;
+    RuleApplier.debugMergeOnly = () async => merges++;
+  });
+  tearDown(() async {
+    RuleApplier.debugMergeOnly = null;
+    sl.reset();
+    for (final db in opened) {
+      await db.close();
+    }
+    opened.clear();
+  });
+
+  /// 打开规则页。[seed] 是先加好的规则：（类型，值，去向）；[groups] 是订阅里的代理组。
+  Future<void> pump(
+    WidgetTester tester, {
+    List<(String, String, String)> seed = const [],
+    List<String>? groups,
+    List<Map<String, Object>> builtIn = const [],
+    Size size = const Size(640, 668),
+    bool inShell = true,
+    double textScale = 1,
+    Locale locale = const Locale('zh'),
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    final items = SubscriptionItemCubit();
+    addTearDown(items.close);
+    int? id;
+    await tester.runAsync(() async {
+      final tmp = await Directory.systemTemp.createTemp('append_rules_desktop_test');
+      mockPathProviderChannel(tmp.path);
+      final db = AppDatabase(NativeDatabase.memory());
+      opened.add(db);
+      final profiles = ProfileRepository(db: db, pathOf: testProfilePathOf(tmp.path));
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+      rules = AppendRuleRepository(db: db);
+      await rules.ready;
+      sl.registerSingleton<AppendRuleRepository>(rules);
+      if (groups != null) {
+        id = await profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+          configJson: jsonEncode({
+            'dns': <String, dynamic>{},
+            'inbounds': <dynamic>[],
+            'outbounds': [
+              for (final g in groups)
+                {
+                  'type': 'selector',
+                  'tag': g,
+                  'outbounds': ['direct'],
+                },
+              {'type': 'direct', 'tag': 'direct'},
+            ],
+            'route': {'final': groups.first, 'rules': builtIn},
+          }),
+        );
+        await items.ensureLoaded(id!);
+        await appDefaultRules();
+      }
+      for (final (type, value, target) in seed) {
+        await rules.add(profileId: id, target: target, ruleType: type, value: value);
+      }
+    });
+    final vpn = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpn.close);
+    profile = _Profile(vpnBloc: vpn, initialProfileId: id ?? 1);
+    addTearDown(profile.close);
+    settings = _Settings();
+    addTearDown(settings.close);
+    sl.registerSingleton<ProfileCubit>(profile);
+    sl.registerSingleton<SubscriptionItemCubit>(items);
+    final page = AppendRulesPage(profileId: id, inShell: inShell);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<GlobalSettingsCubit>.value(value: settings),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: locale,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: inShell ? DesktopShellScope(child: Material(child: page)) : page,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// 等写库做完。
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Finder key(String k) => find.byKey(ValueKey(k));
+  final input = key('rule-value');
+  TextEditingController text(WidgetTester tester) => tester.widget<TextField>(input).controller!;
+  List<String> stored({int? profileId}) => [
+    for (final r in profileId == null ? rules.globalRules() : rules.rulesOf(profileId))
+      '${r.ruleType}=${r.value}>${r.target}',
+  ];
+  Finder inside(String k, String t) => find.descendant(of: key(k), matching: find.text(t));
+  Finder row(String value) => find.ancestor(
+    of: find.text(value),
+    matching: find.byWidgetPredicate((w) {
+      final k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('user-rule-');
+    }),
+  );
+
+  Future<void> pick(WidgetTester tester, String button, String item) async {
+    await tester.tap(key(button));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(item).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(item).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openTarget(WidgetTester tester, String value) async {
+    await tester.tap(find.descendant(of: row(value), matching: key('rule-row-target')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<TestGesture> hover(WidgetTester tester, Finder at) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(at));
+    await tester.pumpAndSettle();
+    return mouse;
+  }
+
+  Future<void> clickWith(WidgetTester tester, LogicalKeyboardKey held, Finder at) async {
+    await tester.sendKeyDownEvent(held);
+    await tester.tap(at);
+    await tester.sendKeyUpEvent(held);
+    await tester.pumpAndSettle();
+  }
+
+  const three = [
+    ('domain_suffix', 'a.example.com', 'direct'),
+    ('domain_suffix', 'b.example.com', 'direct'),
+    ('domain_suffix', 'c.example.com', 'reject'),
+  ];
+
+  group('工具行', () {
+    testWidgets('一直在：输入、按回车就加好；内容清空，光标留着，可以接着加下一条', (tester) async {
+      await pump(tester);
+      expect(key('add-rule'), findsNothing);
+      await tester.tap(input);
+      await tester.enterText(input, 'https://www.example.com/a');
+      await tester.pumpAndSettle();
+      // 认出来的匹配方式和实际匹配的内容，加之前就写出来
+      expect(inside('rule-type', '域名后缀'), findsOneWidget);
+      expect(find.textContaining('按 www.example.com 匹配 · 含全部子域名'), findsOneWidget);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      expect(stored(), ['domain_suffix=www.example.com>direct']);
+      expect(merges, 1);
+      expect(text(tester).text, isEmpty);
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      expect(row('www.example.com'), findsOneWidget);
+
+      await tester.enterText(input, '8080');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      expect(stored(), ['domain_suffix=www.example.com>direct', 'port=8080>direct']);
+    }, variant: both);
+
+    testWidgets('选过的去向留给下一条；匹配方式回到自动识别', (tester) async {
+      await pump(tester);
+      await pick(tester, 'rule-target', '阻断');
+      await pick(tester, 'rule-type', '域名关键字');
+      await tester.enterText(input, 'adservice');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(stored(), ['domain_keyword=adservice>reject']);
+      expect(inside('rule-target', '阻断'), findsOneWidget);
+      expect(inside('rule-type', '自动识别'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('选过匹配方式以后还能换回「自动识别」', (tester) async {
+      await pump(tester);
+      await tester.enterText(input, 'example.com');
+      await pick(tester, 'rule-type', '完整域名');
+      expect(inside('rule-type', '完整域名'), findsOneWidget);
+      await pick(tester, 'rule-type', '自动识别');
+      expect(inside('rule-type', '域名后缀'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('没填、认不出、格式不对：红框，下面写原因，不存；改了内容红框就撤掉', (tester) async {
+      await pump(tester);
+      FieldFrame frame() => tester.widget(find.ancestor(of: input, matching: find.byType(FieldFrame)));
+      await tester.tap(key('rule-confirm'));
+      await tester.pumpAndSettle();
+      expect(frame().error, isTrue);
+      expect(inside('rule-hint', '请输入规则'), findsOneWidget);
+
+      await tester.enterText(input, '999999');
+      await tester.pumpAndSettle();
+      expect(frame().error, isFalse);
+      await tester.tap(key('rule-confirm'));
+      await tester.pumpAndSettle();
+      expect(frame().error, isTrue);
+      expect(inside('rule-hint', '请选择匹配方式'), findsOneWidget);
+
+      await pick(tester, 'rule-type', '端口');
+      await tester.tap(key('rule-confirm'));
+      await tester.pumpAndSettle();
+      expect(inside('rule-hint', '规则格式错误'), findsOneWidget);
+      expect(stored(), isEmpty);
+    }, variant: windows);
+
+    testWidgets('下面那一行说明一直占着位置：内容怎么变，表格都不动', (tester) async {
+      await pump(tester, seed: three);
+      double top() => tester.getTopLeft(row('a.example.com')).dy;
+      final before = top();
+      await tester.enterText(input, 'example.com');
+      await tester.pumpAndSettle();
+      expect(top(), before);
+      await tester.enterText(input, '');
+      await tester.tap(key('rule-confirm'));
+      await tester.pumpAndSettle();
+      expect(top(), before);
+    }, variant: windows);
+
+    testWidgets('Esc：有内容先清空，没内容了再把焦点放掉', (tester) async {
+      await pump(tester);
+      await tester.tap(input);
+      await tester.enterText(input, 'example.com');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(text(tester).text, isEmpty);
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
+    }, variant: windows);
+
+    testWidgets('窗口够宽是一行，窄了折成两行', (tester) async {
+      await pump(tester, seed: three);
+      double y(String k) => tester.getCenter(key(k)).dy;
+      expect(y('rule-type'), y('rule-confirm'));
+      expect(y('rule-target'), y('rule-confirm'));
+      for (final size in const [Size(448, 568), Size(640, 668), Size(1320, 784)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+      tester.view.physicalSize = const Size(448, 568);
+      await tester.pumpAndSettle();
+      expect(y('rule-type'), greaterThan(y('rule-confirm')));
+      expect(y('rule-target'), y('rule-type'));
+    }, variant: windows);
+
+    testWidgets('1.5 倍字号、最窄的窗口不溢出', (tester) async {
+      await pump(tester, seed: three, size: const Size(448, 568), textScale: 1.5);
+      expect(tester.takeException(), isNull);
+    }, variant: windows);
+
+    testWidgets('说明里认出的内容和匹配方式的解释用「 · 」隔开：英文里逗号后面不会跟着大写', (tester) async {
+      await pump(tester, locale: const Locale('en'));
+      await tester.enterText(input, 'www.example.com');
+      await tester.pumpAndSettle();
+      final hint = tester.widget<Text>(find.descendant(of: key('rule-hint'), matching: find.byType(Text)));
+      expect(hint.textSpan!.toPlainText(), 'Matches www.example.com · Includes all subdomains');
+    }, variant: windows);
+
+    testWidgets('英文：没填时匹配方式那一格是一个短词', (tester) async {
+      await pump(tester, locale: const Locale('en'));
+      expect(inside('rule-type', 'Auto-detect'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('没内容时「添加」不是深蓝；有内容才是；有改动等着重新连接时让给「重新连接」', (tester) async {
+      await pump(tester);
+      final tone = AppTone.of(tester.element(input));
+      Color fill() => tester
+          .widgetList<DecoratedBox>(find.descendant(of: key('rule-confirm'), matching: find.byType(DecoratedBox)))
+          .map((b) => b.decoration)
+          .whereType<ShapeDecoration>()
+          .single
+          .color!;
+      expect(fill(), isNot(tone.sel));
+      await tester.enterText(input, 'example.com');
+      await tester.pumpAndSettle();
+      expect(fill(), tone.sel);
+      RuleApplier.of(profile, null).pending.value = true;
+      await tester.pumpAndSettle();
+      expect(fill(), isNot(tone.sel));
+    }, variant: windows);
+  });
+
+  group('按程序的规则', () {
+    late _FakePicker picker;
+    setUp(() {
+      final old = FilePickerPlatform.instance;
+      picker = _FakePicker();
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = old);
+    });
+    final button = key('pick-program');
+
+    testWidgets('「选择程序」按类型填文件名或完整路径，取消时不改', (tester) async {
+      await pump(tester);
+      await pick(tester, 'rule-type', '进程名');
+      picker.path = r'C:\Program Files\Example\example.exe';
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(picker.extensions, ['exe']);
+      // 不给标题时系统的选择框写英文
+      expect(picker.title, '选择程序');
+      // 选择框开着时不能回到窗口里切换类型
+      expect(picker.locksWindow, isTrue);
+      expect(text(tester).text, 'example.exe');
+      // 接着打字是接在后面
+      expect(text(tester).selection.baseOffset, 11);
+
+      await pick(tester, 'rule-type', '进程路径');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(text(tester).text, r'C:\Program Files\Example\example.exe');
+      picker.path = null;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(text(tester).text, r'C:\Program Files\Example\example.exe');
+
+      // 换成「进程名」：只留文件名，不用重选（粘贴来的路径可能带着引号）
+      await tester.enterText(input, r'"C:\Program Files\Example\example.exe"');
+      await pick(tester, 'rule-type', '进程名');
+      expect(text(tester).text, 'example.exe');
+      await pick(tester, 'rule-type', '完整域名');
+      expect(button, findsNothing);
+    }, variant: windows);
+
+    testWidgets('双击「选择程序」只开一个选择框，关掉后还能再开', (tester) async {
+      picker.showing = Completer<void>();
+      await pump(tester);
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(picker.opened, 1);
+      picker.showing!.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(picker.opened, 2);
+    }, variant: windows);
+
+    testWidgets('没选类型时也能「选择程序」，认成进程名；填了别的内容就不出这个按钮', (tester) async {
+      picker.path = r'C:\Program Files\Example\example.exe';
+      await pump(tester);
+      await tester.enterText(input, 'example.com');
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      await tester.enterText(input, '');
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(inside('rule-type', '进程名'), findsOneWidget);
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(stored(), ['process_name=example.exe>direct']);
+    }, variant: windows);
+
+    testWidgets('macOS：没有「选择程序」；进程路径带着终端的反斜杠转义，换成「进程名」时是程序真正的名字', (tester) async {
+      await pump(tester);
+      expect(button, findsNothing);
+      await pick(tester, 'rule-type', '进程路径');
+      expect(button, findsNothing);
+      await tester.enterText(input, r'/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome');
+      await pick(tester, 'rule-type', '进程名');
+      expect(text(tester).text, 'Google Chrome');
+    }, variant: macOS);
+
+    testWidgets('保存：去引号、补 .exe；只有一对引号按没填处理；进程路径只写了文件名报格式错误', (tester) async {
+      await pump(tester);
+      await pick(tester, 'rule-type', '进程名');
+      await tester.enterText(input, '""');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(inside('rule-hint', '请输入规则'), findsOneWidget);
+      await pick(tester, 'rule-type', '进程路径');
+      await tester.enterText(input, 'example.exe');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(inside('rule-hint', '规则格式错误'), findsOneWidget);
+      expect(stored(), isEmpty);
+      await pick(tester, 'rule-type', '进程名');
+      await tester.enterText(input, ' "example" ');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(stored(), ['process_name=example.exe>direct']);
+    }, variant: windows);
+
+    testWidgets('系统代理模式：写明只对使用系统代理的程序有效；TUN 模式和别的类型不写', (tester) async {
+      await pump(tester);
+      final note = find.textContaining('只对使用系统代理的程序有效');
+      settings.use(ProxyMode.tun);
+      await tester.enterText(input, 'example.exe');
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+      settings.use(ProxyMode.systemProxy);
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      await tester.enterText(input, 'example.com');
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+    }, variant: windows);
+  });
+
+  group('表格', () {
+    testWidgets('一条一行：内容、匹配方式、去向各在自己的一列', (tester) async {
+      await pump(tester, seed: three);
+      double x(Finder f) => tester.getTopLeft(f).dx;
+      final header = key('rules-header');
+      for (final value in ['a.example.com', 'b.example.com']) {
+        expect(x(find.text(value)), x(find.descendant(of: header, matching: find.text('内容'))));
+        expect(
+          x(find.descendant(of: row(value), matching: find.text('域名后缀'))),
+          x(find.descendant(of: header, matching: find.text('匹配方式'))),
+        );
+        expect(
+          x(find.descendant(of: row(value), matching: find.text('直连'))),
+          x(find.descendant(of: header, matching: find.text('去向'))),
+        );
+      }
+      expect(tester.getSize(row('a.example.com')).height, 38);
+    }, variant: windows);
+
+    testWidgets('点去向直接换，不用先展开；立即落库并生效一次', (tester) async {
+      await pump(tester, seed: three);
+      await openTarget(tester, 'b.example.com');
+      await tester.tap(find.text('代理').last);
+      await settle(tester);
+      expect(stored(), [
+        'domain_suffix=a.example.com>direct',
+        'domain_suffix=b.example.com>match',
+        'domain_suffix=c.example.com>reject',
+      ]);
+      expect(merges, 1);
+      // 点去向不算点这一行：没有选中
+      expect(key('rules-selection'), findsNothing);
+    }, variant: both);
+
+    testWidgets('选现在的那一项：不写库', (tester) async {
+      await pump(tester, seed: three);
+      await openTarget(tester, 'b.example.com');
+      await tester.tap(find.text('直连').last);
+      await settle(tester);
+      expect(merges, 0);
+    }, variant: windows);
+
+    testWidgets('代理组在同一个菜单里；指定的组订阅里没有了，写明原因', (tester) async {
+      await pump(
+        tester,
+        groups: ['节点选择', '流媒体'],
+        seed: [('domain', 'a.example.com', 'match'), ('domain', 'b.example.com', 'match:不在了')],
+      );
+      expect(
+        find.descendant(of: row('b.example.com'), matching: find.textContaining('订阅里没有「不在了」这个组了')),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: row('a.example.com'), matching: find.textContaining('订阅里没有')), findsNothing);
+      await openTarget(tester, 'a.example.com');
+      expect(find.text('默认（节点选择）'), findsOneWidget);
+      await tester.tap(find.text('流媒体').last);
+      await settle(tester);
+      final id = profile.state.profileId;
+      expect(stored(profileId: id), ['domain=a.example.com>match:流媒体', 'domain=b.example.com>match:不在了']);
+      expect(find.descendant(of: row('a.example.com'), matching: find.text('流媒体')), findsOneWidget);
+
+      // 添加时用的是同一个菜单
+      await pick(tester, 'rule-target', '流媒体');
+      await tester.enterText(input, 'c.example.com');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(stored(profileId: id).last, 'domain_suffix=c.example.com>match:流媒体');
+    }, variant: windows);
+
+    testWidgets('删除键平时不画，鼠标停在哪一行才出现在哪一行；确认后删掉', (tester) async {
+      await pump(tester, seed: three);
+      final trash = find.byIcon(CsIcons.delete);
+      expect(trash, findsNothing);
+      await hover(tester, find.text('b.example.com'));
+      expect(trash, findsOneWidget);
+      expect(find.descendant(of: row('b.example.com'), matching: trash), findsOneWidget);
+      await tester.tap(trash);
+      await tester.pumpAndSettle();
+      expect(find.text('确认删除这条规则吗？'), findsOneWidget);
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(stored(), ['domain_suffix=a.example.com>direct', 'domain_suffix=c.example.com>reject']);
+      expect(merges, 1);
+    }, variant: windows);
+
+    testWidgets('右键菜单：换去向、复制内容、删除', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(find.text('b.example.com'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('复制内容'), findsOneWidget);
+      // 点右键先选中这一行：表头和菜单里各有一个「删除」
+      expect(find.text('已选 1 条'), findsOneWidget);
+      expect(find.text('删除'), findsNWidgets(2));
+      await tester.tap(find.text('阻断').last);
+      await settle(tester);
+      expect(stored()[1], 'domain_suffix=b.example.com>reject');
+    }, variant: windows);
+
+    testWidgets('右键菜单分三段：去向、复制内容、删除；字从同一条线开始，每项是鼠标的高度', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(find.text('b.example.com'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = find.byType(PopupMenuItem<int>);
+      double x(String label) => tester.getTopLeft(find.descendant(of: menu, matching: find.text(label))).dx;
+      expect(x('复制内容'), x('直连'));
+      expect(x('删除'), x('直连'));
+      expect(find.byType(PopupMenuDivider), findsNWidgets(2));
+      expect(tester.getSize(menu.last).height, 34);
+    }, variant: windows);
+
+    testWidgets('对话框里的宽度放得下匹配方式的全名', (tester) async {
+      await pump(tester, seed: [('ip_cidr', '10.0.0.0/8', 'direct')], size: const Size(520, 640));
+      // 测试字体一个字一样宽，看不出截没截断：实际的字体里全名宽 105
+      expect(tester.getSize(find.text('IP 地址 / CIDR 网段')).width, greaterThanOrEqualTo(110));
+    }, variant: windows);
+
+    testWidgets('表格窄得放不下三列（窗口最小，或字号放大）：匹配方式写在内容下面，内容多出一截', (tester) async {
+      for (final (size, scale) in const [(Size(448, 568), 1.0), (Size(640, 668), 1.5)]) {
+        await pump(tester, seed: three, size: size, textScale: scale);
+        final value = tester.getRect(find.text('a.example.com'));
+        final type = tester.getRect(find.descendant(of: row('a.example.com'), matching: find.text('域名后缀')));
+        expect(type.left, value.left, reason: '$size × $scale');
+        expect(type.top, greaterThanOrEqualTo(value.bottom), reason: '$size × $scale');
+        expect(find.descendant(of: key('rules-header'), matching: find.text('匹配方式')), findsNothing);
+        expect(tester.takeException(), isNull, reason: '$size × $scale');
+        await tester.pumpWidget(const SizedBox());
+        await sl.reset();
+      }
+    }, variant: windows);
+
+    testWidgets('窄表格里订阅自带的规则也是同样的排法', (tester) async {
+      await pump(
+        tester,
+        size: const Size(448, 568),
+        groups: ['节点选择'],
+        builtIn: [
+          {
+            'domain_suffix': ['x.example.com'],
+            'outbound': 'direct',
+          },
+        ],
+      );
+      await tester.tap(key('original-rules'));
+      await tester.pumpAndSettle();
+      final value = tester.getRect(find.text('x.example.com'));
+      final type = tester.getRect(find.text('域名后缀'));
+      expect(type.left, value.left);
+      expect(type.top, greaterThanOrEqualTo(value.bottom));
+    }, variant: windows);
+
+    testWidgets('还没有规则：写一句话；加了一条就不写了', (tester) async {
+      await pump(tester);
+      expect(key('rules-empty'), findsOneWidget);
+      await tester.enterText(input, 'example.com');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      expect(key('rules-empty'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('读屏：一行读内容、匹配方式和去向，报选没选中', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, seed: three);
+      expect(find.bySemanticsLabel(RegExp('a.example.com.*域名后缀.*去向 直连')), findsOneWidget);
+      handle.dispose();
+    }, variant: windows);
+  });
+
+  group('选中', () {
+    testWidgets('点一行选中它，再点别的换过去；按 Ctrl 加减，按 Shift 连选；表头写选了几条', (tester) async {
+      await pump(tester, seed: three);
+      expect(key('rules-select'), findsNothing);
+      final top = tester.getTopLeft(row('a.example.com')).dy;
+      await tester.tap(find.text('a.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 1 条'), findsOneWidget);
+      // 表头换成选中的条数，表格不动
+      expect(tester.getTopLeft(row('a.example.com')).dy, top);
+      await tester.tap(find.text('b.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 1 条'), findsOneWidget);
+      await clickWith(tester, LogicalKeyboardKey.controlLeft, find.text('c.example.com'));
+      expect(find.text('已选 2 条'), findsOneWidget);
+      await clickWith(tester, LogicalKeyboardKey.controlLeft, find.text('c.example.com'));
+      expect(find.text('已选 1 条'), findsOneWidget);
+      await tester.tap(find.text('a.example.com'));
+      await clickWith(tester, LogicalKeyboardKey.shiftLeft, find.text('c.example.com'));
+      expect(find.text('已选 3 条'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('macOS 上是 Command', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(find.text('a.example.com'));
+      await clickWith(tester, LogicalKeyboardKey.metaLeft, find.text('c.example.com'));
+      expect(find.text('已选 2 条'), findsOneWidget);
+    }, variant: macOS);
+
+    testWidgets('按 Delete 一次删掉选中的：确认一次，生效一次，没选的留着', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(find.text('a.example.com'));
+      await clickWith(tester, LogicalKeyboardKey.controlLeft, find.text('c.example.com'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(find.text('确认删除这 2 条规则吗？'), findsOneWidget);
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(stored(), ['domain_suffix=b.example.com>direct']);
+      expect(merges, 1);
+      expect(key('rules-selection'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('在选中的几条上点右键：菜单是对这几条的删除，不给只对一条的去向', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(find.text('a.example.com'));
+      await clickWith(tester, LogicalKeyboardKey.shiftLeft, find.text('b.example.com'));
+      await tester.tap(find.text('b.example.com'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('复制内容'), findsNothing);
+      await tester.tap(find.text('删除').last);
+      await tester.pumpAndSettle();
+      expect(find.text('确认删除这 2 条规则吗？'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('Esc、点空白处、点「取消选择」都取消选中；Ctrl+A 全选', (tester) async {
+      await pump(tester, seed: three);
+      Future<void> select() async {
+        await tester.tap(find.text('a.example.com'));
+        await tester.pumpAndSettle();
+        expect(key('rules-selection'), findsOneWidget);
+      }
+
+      await select();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(key('rules-selection'), findsNothing);
+      await select();
+      await tester.tapAt(const Offset(300, 600));
+      await tester.pumpAndSettle();
+      expect(key('rules-selection'), findsNothing);
+      await select();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 3 条'), findsOneWidget);
+      await tester.tap(key('rules-deselect'));
+      await tester.pumpAndSettle();
+      expect(key('rules-selection'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('只用键盘：Tab 到一行，Delete 删的是这一行；一行只停一次', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      bool onRow(String value) {
+        final focus = FocusManager.instance.primaryFocus!.context!;
+        return find.descendant(of: row(value), matching: find.byWidget(focus.widget)).evaluate().contains(focus);
+      }
+
+      for (var i = 0; i < 12 && !onRow('a.example.com'); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(onRow('a.example.com'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(onRow('b.example.com'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(stored(), ['domain_suffix=a.example.com>direct', 'domain_suffix=c.example.com>reject']);
+    }, variant: windows);
+  });
+
+  testWidgets('有改动等着重新连接：提示和按钮在标题那一行，出现时下面的内容不动', (tester) async {
+    await pump(tester, seed: three);
+    final top = tester.getTopLeft(input).dy;
+    final title = tester.getCenter(find.text('附加规则')).dy;
+    RuleApplier.of(profile, null).pending.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(input).dy, top);
+    expect(tester.getCenter(key('rules-reconnect')).dy, closeTo(title, 2));
+    expect(find.text('有改动，重新连接后生效'), findsOneWidget);
+    await tester.tap(key('rules-reconnect'));
+    await settle(tester);
+    expect(merges, 1);
+  }, variant: windows);
+
+  testWidgets('内容最宽 880，靠着侧栏；滚动条仍在窗口边上', (tester) async {
+    await pump(tester, seed: three, size: const Size(1320, 784));
+    expect(
+      tester.getRect(row('a.example.com')),
+      isA<Rect>().having((r) => r.left, 'left', 14).having((r) => r.width, 'width', 880),
+    );
+    expect(tester.getRect(key('rule-confirm')).right, 894);
+    expect(tester.getSize(find.byType(CustomScrollView)).width, 1320);
+  }, variant: windows);
+
+  testWidgets('订阅自带的规则：平时一行，点开是同样的三列，只能看', (tester) async {
+    await pump(
+      tester,
+      groups: ['节点选择'],
+      builtIn: [
+        {
+          'domain_suffix': ['x.example.com', 'y.example.com', 'z.example.com'],
+          'outbound': '节点选择',
+        },
+        {'ip_is_private': true, 'outbound': 'direct'},
+      ],
+    );
+    expect(find.text('订阅自带的规则 · 2 条'), findsOneWidget);
+    expect(find.textContaining('x.example.com'), findsNothing);
+    await tester.tap(key('original-rules'));
+    await tester.pumpAndSettle();
+    expect(find.text('x.example.com, y.example.com 等 3 个'), findsOneWidget);
+    expect(find.text('局域网地址'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('节点选择')).dx,
+      tester.getTopLeft(find.descendant(of: key('rules-header'), matching: find.text('去向'))).dx,
+    );
+    // 点一行看全部的值
+    await tester.tap(find.text('x.example.com, y.example.com 等 3 个'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('z.example.com'), findsOneWidget);
+    expect(key('rules-selection'), findsNothing);
+  }, variant: windows);
+
+  testWidgets('触控的平台不变：仍是原来的添加入口', (tester) async {
+    await pump(tester);
+    expect(key('add-rule'), findsOneWidget);
+    expect(key('rules-header'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+}
+
+class _Profile extends ProfileCubit {
+  _Profile({required super.vpnBloc, required super.initialProfileId});
+
+  @override
+  Future<void> select(int profileId) async {}
+}
+
+class _Settings extends GlobalSettingsCubit {
+  _Settings()
+    : super(
+        vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+        defaultUserAgentLoader: () async => '',
+      );
+
+  void use(ProxyMode mode) => emit(state.copyWith(proxyMode: mode));
+}
+
+final class _PickedFile extends PlatformFile {
+  _PickedFile(this.path);
+
+  @override
+  final String path;
+
+  @override
+  String get name => path.split(r'\').last;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// 系统的文件选择框：选中 [path]，为 null 是取消。
+class _FakePicker extends FilePickerPlatform {
+  String? path;
+  List<String>? extensions;
+  bool? locksWindow;
+  String? title;
+  int opened = 0;
+
+  /// 给了就等它完成才返回：选择框还开着。
+  Completer<void>? showing;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    extensions = allowedExtensions;
+    title = dialogTitle;
+    locksWindow = windowsOptions.lockParentWindow;
+    opened++;
+    await showing?.future;
+    final picked = path;
+    return picked == null ? null : _PickedFile(picked);
+  }
+}

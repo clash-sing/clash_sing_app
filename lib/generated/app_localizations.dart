@@ -539,6 +539,48 @@ abstract class S {
   /// **'规则格式错误'**
   String get ruleFormatError;
 
+  /// No description provided for @ruleToolHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 Enter 添加。可以直接粘贴网址。'**
+  String get ruleToolHint;
+
+  /// No description provided for @ruleMatchAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 {value} 匹配'**
+  String ruleMatchAs(String value);
+
+  /// No description provided for @ruleContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容'**
+  String get ruleContent;
+
+  /// No description provided for @ruleTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'去向'**
+  String get ruleTarget;
+
+  /// No description provided for @rulesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有规则。这里的规则排在订阅自带的规则前面。'**
+  String get rulesEmpty;
+
+  /// No description provided for @copyRuleValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制内容'**
+  String get copyRuleValue;
+
+  /// No description provided for @rulesClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消选择'**
+  String get rulesClearSelection;
+
   /// No description provided for @applyAppendRulesToast.
   ///
   /// In zh, this message translates to:

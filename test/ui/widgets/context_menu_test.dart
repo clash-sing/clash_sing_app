@@ -210,6 +210,19 @@ void main() {
       expect(tester.getRect(find.byType(PopupMenuItem<int>).first).right, 856 - 14);
     }, variant: windows);
 
+    testWidgets('说明是常规字重：和旁边的名字分得开', (tester) async {
+      final (label, note) = (await open(tester, width: 856)).first;
+      FontWeight? weight(String text) => tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(text)).first,
+          )
+          .text
+          .style!
+          .fontWeight;
+      expect(weight(note), FontWeight.w400);
+      expect(weight(label)!.value, greaterThan(400));
+    }, variant: windows);
+
     testWidgets('字号 1.5 倍：菜单跟着变宽，名字看得全', (tester) async {
       for (final (label, _) in await open(tester, width: 856, scale: 1.5)) {
         expectFull(tester, label);

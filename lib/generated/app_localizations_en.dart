@@ -214,7 +214,7 @@ class SEn extends S {
   String get ruleMatchBy => 'Match by';
 
   @override
-  String get ruleMatchAuto => 'Detected automatically';
+  String get ruleMatchAuto => 'Auto-detect';
 
   @override
   String get ruleMatchPick => 'Choose';
@@ -239,6 +239,30 @@ class SEn extends S {
 
   @override
   String get ruleFormatError => 'Rule format error';
+
+  @override
+  String get ruleToolHint => 'Press Enter to add. You can paste a web address.';
+
+  @override
+  String ruleMatchAs(String value) {
+    return 'Matches $value';
+  }
+
+  @override
+  String get ruleContent => 'Value';
+
+  @override
+  String get ruleTarget => 'Target';
+
+  @override
+  String get rulesEmpty =>
+      'No rules yet. Rules here come before the ones in the subscription.';
+
+  @override
+  String get copyRuleValue => 'Copy value';
+
+  @override
+  String get rulesClearSelection => 'Clear selection';
 
   @override
   String get applyAppendRulesToast => 'Append rules applied.';

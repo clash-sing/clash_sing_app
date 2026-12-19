@@ -63,6 +63,7 @@ class Pressable extends StatefulWidget {
     this.focusRadius = const BorderRadius.all(Radius.circular(Tiles.inner)),
     this.focusColor,
     this.autofocus = false,
+    this.focusNode,
     this.link = false,
     this.hoverDim = true,
   });
@@ -77,6 +78,9 @@ class Pressable extends StatefulWidget {
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
+
+  /// 外面要知道焦点在不在这一块、或者要把焦点放过来时给（可以用方向键走的列表）。
+  final FocusNode? focusNode;
 
   /// 键盘聚焦时描边的颜色。不给时：选中的用选中底上的文字色（选中是实心深蓝），其余用深蓝。
   /// 选中但底不是深蓝的块（鼠标操作的平台上的行）要自己给。
@@ -136,6 +140,7 @@ class _PressableState extends State<Pressable> {
       child: FocusableActionDetector(
         enabled: enabled,
         autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
         mouseCursor: !enabled
             ? MouseCursor.defer
             : isDesktopPlatform && !widget.link

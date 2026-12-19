@@ -239,6 +239,29 @@ class SZh extends S {
   String get ruleFormatError => '规则格式错误';
 
   @override
+  String get ruleToolHint => '按 Enter 添加。可以直接粘贴网址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 匹配';
+  }
+
+  @override
+  String get ruleContent => '内容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '还没有规则。这里的规则排在订阅自带的规则前面。';
+
+  @override
+  String get copyRuleValue => '复制内容';
+
+  @override
+  String get rulesClearSelection => '取消选择';
+
+  @override
   String get applyAppendRulesToast => '附加规则已生效。';
 
   @override
@@ -1731,6 +1754,29 @@ class SZhHant extends SZh {
 
   @override
   String get ruleFormatError => '規則格式錯誤';
+
+  @override
+  String get ruleToolHint => '按 Enter 新增。可以直接貼上網址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 比對';
+  }
+
+  @override
+  String get ruleContent => '內容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '還沒有規則。這裡的規則排在訂閱自帶的規則前面。';
+
+  @override
+  String get copyRuleValue => '複製內容';
+
+  @override
+  String get rulesClearSelection => '取消選擇';
 
   @override
   String get applyAppendRulesToast => '附加規則已生效。';

@@ -100,10 +100,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
         if (_picked.contains(e.id)) e.id,
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
-    // 配置自带的规则可能有几千个值：按列表对象缓存，别的原因重建时不重算
-    final originalRows = _rowsCache[rulesState.originalRules] ??= [
-      for (final rule in rulesState.originalRules) ...originalRuleRows(rule),
-    ];
+    final originalRows = originalRowsOf(rulesState.originalRules);
     return Scaffold(
       backgroundColor: inShell ? Colors.transparent : tone.page,
       body: MobileContent(child: SafeArea(
@@ -152,11 +149,6 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
             if (canSwitch)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                // 鼠标操作的平台：两项的切换不用拉满整行，靠左、够宽就行
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isDesktopPlatform ? 280 : double.infinity),
                 child: SlideGrid(
                   key: const ValueKey('rule-scope'),
                   count: 2,
@@ -171,8 +163,6 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   itemBuilder: (context, i, selected) => FitLabel(
                     i == 0 ? l10n.appendRulesGlobalTitle : l10n.appendRulesProfileTitle,
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                ),
                   ),
                 ),
               ),
@@ -371,6 +361,3 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     await cubit.deleteOne(id);
   }
 }
-
-/// 配置自带规则拆出来的行：按规则列表对象缓存。
-final _rowsCache = Expando<List<OriginalRuleRow>>();

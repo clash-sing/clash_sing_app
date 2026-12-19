@@ -1,0 +1,480 @@
+import 'dart:math' as math;
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
+import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_tool_row.dart';
+import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 鼠标操作的平台上的规则页：一行常驻的工具行加规则，下面是表格，去向在行里直接改。
+///
+/// 选中用这些平台自己的习惯：点一行选中它，Ctrl（macOS 上是 Command）加减，Shift 连选，
+/// Delete 删除，Esc 取消；右键是菜单。没有单独的「多选」状态。
+class AppendRulesPageDesktop extends StatefulWidget {
+  const AppendRulesPageDesktop({super.key, this.profileId, this.inShell = false, this.onScopeChanged});
+
+  /// 数据域：null = 全局规则页，否则为对应订阅的规则页。
+  final int? profileId;
+
+  /// 是不是主框架里的那一页（底色由主框架画）；否则是对话框里的一页，有返回键。
+  final bool inShell;
+
+  /// 在「全局规则 / 本订阅规则」之间切换。从订阅编辑页进来的那一页只看那一个订阅，不能切。
+  final ValueChanged<int?>? onScopeChanged;
+
+  /// 内容最宽这么多，和节点页的表格一样：再宽，内容和去向隔得太远，对不上是哪一行。
+  static const double maxWidth = 880;
+
+  @override
+  State<AppendRulesPageDesktop> createState() => _AppendRulesPageDesktopState();
+}
+
+class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
+  static const double _edge = 14;
+
+  final Set<int> _picked = {};
+
+  /// Shift 连选从哪一条开始。
+  int? _anchor;
+
+  /// 每一行的焦点，按规则的 id。
+  final Map<int, FocusNode> _nodes = {};
+
+  /// 焦点是用鼠标点过来的：不画键盘的焦点框。
+  bool _byMouse = false;
+  bool _originalOpen = false;
+
+  @override
+  void didUpdateWidget(AppendRulesPageDesktop old) {
+    super.didUpdateWidget(old);
+    if (old.profileId != widget.profileId) {
+      _picked.clear();
+      _anchor = null;
+      _originalOpen = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  FocusNode _nodeOf(int id) => _nodes.putIfAbsent(id, FocusNode.new);
+
+  List<int> get _ids => [for (final e in context.read<AppendRulesCubit>().state.entries) e.id];
+
+  /// 从 [_anchor] 到 [id] 的这一段。
+  Iterable<int> _rangeTo(int id) {
+    final ids = _ids;
+    final from = _anchor == null ? -1 : ids.indexOf(_anchor!);
+    final to = ids.indexOf(id);
+    if (from < 0) return [id];
+    return ids.sublist(math.min(from, to), math.max(from, to) + 1);
+  }
+
+  static bool get _toggleKey {
+    final keys = HardwareKeyboard.instance;
+    return defaultTargetPlatform == TargetPlatform.macOS ? keys.isMetaPressed : keys.isControlPressed;
+  }
+
+  void _pick(int id, {bool extend = false, bool toggle = false}) => setState(() {
+    if (extend) {
+      final range = _rangeTo(id).toList();
+      _picked
+        ..clear()
+        ..addAll(range);
+      _anchor ??= id;
+      return;
+    }
+    if (toggle) {
+      if (!_picked.remove(id)) _picked.add(id);
+    } else {
+      _picked
+        ..clear()
+        ..add(id);
+    }
+    _anchor = id;
+  });
+
+  void _clearPicked() => setState(() {
+    _picked.clear();
+    _anchor = null;
+  });
+
+  void _onRowTap(int id) {
+    final node = _nodeOf(id);
+    // 用键盘（回车、空格）触发时焦点本来就在这一行，焦点框留着
+    if (!node.hasFocus) _byMouse = true;
+    node.requestFocus();
+    _pick(id, extend: HardwareKeyboard.instance.isShiftPressed, toggle: _toggleKey);
+  }
+
+  /// 键盘焦点在哪一行。
+  int? get _focused {
+    for (final id in _ids) {
+      if (_nodes[id]?.hasFocus ?? false) return id;
+    }
+    return null;
+  }
+
+  void _focusRow(int id) {
+    final node = _nodeOf(id);
+    node.requestFocus();
+    if (node.context case final row?) {
+      Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    }
+  }
+
+  void _enterTable() {
+    final first = _ids.firstOrNull;
+    if (first == null) return;
+    _focusRow(first);
+    _pick(first);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (_byMouse &&
+        (key == LogicalKeyboardKey.tab || key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown)) {
+      setState(() => _byMouse = false);
+    }
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
+      final focused = _focused;
+      if (focused == null) return KeyEventResult.ignored;
+      final ids = _ids;
+      final next = ids.indexOf(focused) + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+      if (next < 0 || next >= ids.length) return KeyEventResult.ignored;
+      _focusRow(ids[next]);
+      _pick(ids[next], extend: HardwareKeyboard.instance.isShiftPressed);
+      return KeyEventResult.handled;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Mac 键盘上的「删除」键是退格
+    if (key == LogicalKeyboardKey.delete ||
+        (key == LogicalKeyboardKey.backspace && defaultTargetPlatform == TargetPlatform.macOS)) {
+      final ids = _shownPicked;
+      if (ids.isNotEmpty) {
+        _confirmDelete(ids);
+      } else if (_focused case final id?) {
+        _confirmDelete({id});
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape && _picked.isNotEmpty) {
+      _clearPicked();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyA && _toggleKey) {
+      setState(() => _picked.addAll(_ids));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// 选中的、还在列表里的（别处删掉的不算）。
+  Set<int> get _shownPicked => {
+    for (final id in _ids)
+      if (_picked.contains(id)) id,
+  };
+
+  Future<void> _confirmDelete(Set<int> ids) async {
+    // await 之前取好 Cubit，避免跨异步间隙用 context
+    final cubit = context.read<AppendRulesCubit>();
+    final l10n = S.of(context);
+    final ok = await showConfirmSheet(
+      context,
+      title: l10n.confirmDelete,
+      message: ids.length == 1 ? l10n.confirmDeleteRule : l10n.confirmDeleteRules(ids.length),
+      confirmLabel: l10n.delete,
+      destructive: true,
+    );
+    if (!ok) return;
+    await cubit.deleteMany(ids);
+    if (mounted) setState(() => _picked.removeAll(ids));
+  }
+
+  /// 标题。有改动等着重新连接时，提示和按钮在它右边，下面的内容不动。
+  Widget _buildTitle(AppTone tone, S l10n, {required bool pending}) {
+    final canSwitch = widget.onScopeChanged != null;
+    return LayoutBuilder(
+      builder: (context, box) => ConstrainedBox(
+        // 「重新连接」出现前后一样高
+        constraints: BoxConstraints(minHeight: math.max(40, scaledExtent(context, PointerDensity.control))),
+        child: PageTitle(
+          title: widget.inShell || canSwitch
+              ? l10n.appendRules
+              : (widget.profileId == null ? l10n.appendRulesGlobalTitle : l10n.appendRulesProfileTitle),
+          leading: widget.inShell
+              ? null
+              : RoundIconButton(
+                  icon: CsIcons.arrowBack,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
+          actions: [
+            if (pending)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.66),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    key: const ValueKey('rules-pending'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.rulesPendingReconnect,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w600, color: tone.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // 这一页唯一要人去点的动作：深蓝底
+                      Capsule(
+                        key: const ValueKey('rules-reconnect'),
+                        size: CapsuleSize.action,
+                        color: tone.sel,
+                        onTap: context.read<AppendRulesCubit>().reconnect,
+                        child: CapsuleLabel(l10n.reconnect, size: CapsuleSize.action, color: tone.onSel),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScope(S l10n, int currentProfileId) {
+    final names = [l10n.appendRulesGlobalTitle, l10n.appendRulesProfileTitle];
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SlideStrip(
+        key: const ValueKey('rule-scope'),
+        count: names.length,
+        selected: widget.profileId == null ? 0 : 1,
+        gap: 2,
+        minTouchHeight: PointerDensity.control,
+        onSelect: (i) => widget.onScopeChanged!(i == 0 ? null : currentProfileId),
+        labelOf: (i) => names[i],
+        itemBuilder: (context, i, selected) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: CjkLift(
+            text: names[i],
+            fontSize: AppType.s13,
+            child: Text(
+              names[i],
+              maxLines: 1,
+              style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppendRulesCubit>().state;
+    final cubit = context.read<AppendRulesCubit>();
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    final currentProfileId = widget.onScopeChanged == null
+        ? 0
+        : context.select<ProfileCubit, int>((c) => c.state.profileId);
+    final entries = state.entries;
+    final picked = {
+      for (final e in entries)
+        if (_picked.contains(e.id)) e.id,
+    };
+    final originalRows = originalRowsOf(state.originalRules);
+    return Scaffold(
+      backgroundColor: widget.inShell ? Colors.transparent : tone.page,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // 窗口很宽时内容不跟着拉满，多出来的留在右边；列表本身占满，滚动条在窗口边上
+            final extraEnd = math.max(0.0, box.maxWidth - AppendRulesPageDesktop.maxWidth - _edge * 2);
+            final inset = EdgeInsetsDirectional.only(start: _edge, end: _edge + extraEnd);
+            final columns = RuleColumns.of(context, box.maxWidth - _edge * 2 - extraEnd);
+            return ValueListenableBuilder<bool>(
+              valueListenable: cubit.pendingReconnect,
+              builder: (context, pending, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      _edge - PageTitle.edgeInset,
+                      12,
+                      _edge - PageTitle.edgeInset + extraEnd,
+                      4,
+                    ),
+                    child: _buildTitle(tone, l10n, pending: pending),
+                  ),
+                  // 范围：全局规则对所有订阅生效，本订阅规则只对当前订阅生效
+                  if (currentProfileId > 0)
+                    Padding(
+                      padding: inset.add(const EdgeInsets.only(bottom: 10)),
+                      child: _buildScope(l10n, currentProfileId),
+                    ),
+                  Padding(
+                    padding: inset,
+                    child: RuleToolRow(
+                      // 换范围时换一个新的
+                      key: ValueKey('rule-tools-${widget.profileId}'),
+                      profileId: widget.profileId,
+                      groups: state.groups,
+                      quiet: pending,
+                      onAdded: (entry) {
+                        cubit.afterAdd(entry);
+                        // 未连接时自动生效；已连接时等用户点「重新连接」
+                        cubit.applyAppendRules();
+                      },
+                      onArrowDown: _enterTable,
+                    ),
+                  ),
+                  Expanded(child: _buildTable(state, picked, originalRows, inset, columns)),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTable(
+    AppendRulesState state,
+    Set<int> picked,
+    List<OriginalRuleRow> originalRows,
+    EdgeInsetsGeometry inset,
+    RuleColumns columns,
+  ) {
+    final cubit = context.read<AppendRulesCubit>();
+    final entries = state.entries;
+    bool isPicked(int i) => i >= 0 && i < entries.length && picked.contains(entries[i].id);
+    Widget row(AppendRuleEntry entry, int i) => RuleTableRow(
+      key: ValueKey('user-rule-${entry.id}'),
+      entry: entry,
+      groups: state.groups,
+      columns: columns,
+      focusNode: _nodeOf(entry.id),
+      showFocus: !_byMouse,
+      picked: isPicked(i),
+      joinTop: isPicked(i - 1),
+      joinBottom: isPicked(i + 1),
+      // 在选中的几条上点右键：菜单是对这几条的
+      pickedCount: isPicked(i) ? picked.length : 1,
+      onTap: () => _onRowTap(entry.id),
+      onSecondaryDown: () {
+        if (!picked.contains(entry.id)) _pick(entry.id);
+      },
+      onTarget: (target) => cubit.setTarget(entry.id, target),
+      onDelete: () => _confirmDelete({entry.id}),
+      onDeletePicked: () => _confirmDelete(picked),
+    );
+    return Focus(
+      // 只收键：自己不接焦点，也不在 Tab 的顺序里
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      onFocusChange: (focused) {
+        // 下次再用键盘走进来时要画焦点框
+        if (!focused && _byMouse) setState(() => _byMouse = false);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: inset,
+            child: RuleTableHeader(
+              columns: columns,
+              pickedCount: picked.length,
+              onClear: _clearPicked,
+              onDelete: () => _confirmDelete(picked),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              // 点空白处取消选中
+              onTap: picked.isEmpty ? null : _clearPicked,
+              // 换范围时，列表淡入。加减规则不重建列表，滚动位置不动
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+                reverseDuration: Duration.zero,
+                child: CustomScrollView(
+                  key: ValueKey('rules-${widget.profileId}'),
+                  slivers: [
+                    if (entries.isEmpty)
+                      SliverPadding(
+                        padding: inset,
+                        sliver: const SliverToBoxAdapter(child: RulesEmpty()),
+                      ),
+                    SliverPadding(
+                      padding: inset,
+                      sliver: SliverList.builder(
+                        itemCount: entries.length,
+                        itemBuilder: (context, i) => row(entries[i], i),
+                      ),
+                    ),
+                    // 配置自带的规则：平时只有一行，点开才列出来。不是订阅写的就写明是 App 的
+                    if (originalRows.isNotEmpty) ...[
+                      SliverPadding(
+                        padding: inset,
+                        sliver: SliverToBoxAdapter(
+                          child: OriginalRulesHeader(
+                            count: originalRows.length,
+                            appDefault: state.appDefault,
+                            open: _originalOpen,
+                            onTap: () => setState(() => _originalOpen = !_originalOpen),
+                          ),
+                        ),
+                      ),
+                      if (_originalOpen)
+                        SliverPadding(
+                          padding: inset,
+                          sliver: SliverList.builder(
+                            itemCount: originalRows.length,
+                            itemBuilder: (context, i) => OriginalRuleTableRow(row: originalRows[i], columns: columns),
+                          ),
+                        ),
+                    ],
+                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

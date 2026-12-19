@@ -17,8 +17,8 @@ class RuleTypeRow extends StatelessWidget {
   final String value;
   final ValueChanged<String> onSelect;
 
-  /// 面板里的分组和顺序；当前平台不能选的不列（见 [RuleRegistry.selectable]）。
-  static List<(String, List<RuleConfig>)> _groups(S l10n) {
+  /// 面板（和电脑上的下拉菜单）里的分组和顺序；当前平台不能选的不列（见 [RuleRegistry.selectable]）。
+  static List<(String, List<RuleConfig>)> ruleTypeGroups(S l10n) {
     final selectable = {for (final config in RuleRegistry.selectable) config.name: config};
     return [
       for (final (title, names) in [
@@ -48,7 +48,7 @@ class RuleTypeRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
       semanticLabel: '${l10n.ruleMatchBy}, $value',
       onTap: () async {
-        final groups = _groups(l10n);
+        final groups = ruleTypeGroups(l10n);
         final picked = await showChoiceSheet<String?>(
           context,
           title: l10n.ruleMatchBy,

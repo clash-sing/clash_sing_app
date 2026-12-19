@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 右键菜单里的一项。
 class ContextMenuItem {
-  const ContextMenuItem({required this.label, required this.onSelected, this.checked, this.note, this.header});
+  const ContextMenuItem({required this.label, required this.onSelected, this.checked, this.note, this.header, this.divider = false});
 
   final String label;
 
@@ -17,6 +17,9 @@ class ContextMenuItem {
 
   /// 这一项是一组的第一个：上面写组名。
   final String? header;
+
+  /// 这一项是另一类动作的第一个：上面隔一条线。
+  final bool divider;
 
   /// 这一项是不是当前选中的那个：给了就在前面留出打勾的位置（一组里选一个时用）。
   final bool? checked;
@@ -35,6 +38,8 @@ RenderBox _rootOverlay(BuildContext context) =>
 
 Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenuItem> items) async {
   final tone = AppTone.of(context);
+  // 有打勾的项时，别的项也空出那个位置：整个菜单的字从同一条线开始
+  final marks = items.any((item) => item.checked != null);
   final picked = await showMenu<int>(
     context: context,
     // 开在最外层的导航器上：菜单开着的时候，下面的页面不再是最上面的一页，
@@ -48,6 +53,7 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
         : null,
     items: [
       for (final (i, item) in items.indexed) ...[
+        if (item.divider) const PopupMenuDivider(height: 9),
         if (item.header case final header?)
           PopupMenuItem<int>(
             enabled: false,
@@ -63,17 +69,17 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
         PopupMenuItem<int>(
           value: i,
           // 手指点的一项不小于 48
-          height: isDesktopPlatform ? 40 : 48,
+          height: isDesktopPlatform ? 34 : 48,
           // 一组里选一个：把「是不是当前这一项」读给读屏（对勾只是画出来的）
           child: Semantics(
             selected: item.checked,
             child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (item.checked != null)
+              if (marks)
                 SizedBox(
                   width: 26,
-                  child: item.checked! ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
+                  child: item.checked == true ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
               // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略
               Flexible(
@@ -91,7 +97,7 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                     note,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: tone.mut),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut),
                   ),
                 ),
               ],
