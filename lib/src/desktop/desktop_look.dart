@@ -31,6 +31,9 @@ abstract final class DesktopLook {
     return const {'TW', 'HK', 'MO'}.contains(locale.countryCode);
   }
 
+  /// 内容面靠侧栏的上角的圆角。
+  static const double sheetRadius = 14;
+
   /// 内容面：白里留一点窗口的底色。窗口的底色（跟着连接状态换的那一层）留在边上和侧栏里。
   static Color sheet(AppTone tone, Brightness brightness) => Color.alphaBlend(
     const Color(0xFFFFFFFF).withValues(alpha: brightness == Brightness.dark ? 0.05 : 0.78),
