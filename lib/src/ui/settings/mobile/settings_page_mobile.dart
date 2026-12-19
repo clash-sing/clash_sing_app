@@ -110,14 +110,14 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
           builder: (context, box) {
           // 鼠标操作的平台、在桌面主框架里、放得下两栏：全局设置直接排在右边，不用点进去
           final two = isDesktopPlatform && DesktopShellScope.has(context) && box.maxWidth >= 720;
-          final list = ListView(
-          key: const ValueKey('settings-list'),
-          padding: EdgeInsets.only(top: 12, bottom: barClearanceOf(context)),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14 - PageTitle.edgeInset),
-              child: PageTitle(title: S.of(context).settings),
-            ),
+          // 平板横屏：同样这些组排两栏，不拉成一长列
+          final columns = touchShellOf(context) && box.maxWidth >= shellTwoPaneMin;
+          final title = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14 - PageTitle.edgeInset),
+            child: PageTitle(title: S.of(context).settings),
+          );
+          // 和使用有关的几组；平板横屏时是左栏
+          final first = <Widget>[
             // 主题和语言各只有一条：合成一组，不让组名和条目重复（「主题」下面只有「应用主题」）
             _buildGroup(
               context,
@@ -313,6 +313,9 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               ],
             ),
 
+          ];
+          // 内核和应用自己的信息；平板横屏时是右栏
+          final second = <Widget>[
             _buildGroup(
               context,
               header: "sing-box",
@@ -387,8 +390,30 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
               context,
               'Clash Sing ${S.of(context).version} ${PubspecReader().version}',
             ),
-          ],
-        );
+          ];
+          final list = ListView(
+            key: const ValueKey('settings-list'),
+            padding: EdgeInsets.only(top: 12, bottom: barClearanceOf(context)),
+            children: [
+              title,
+              if (columns)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final groups in [first, second])
+                      Expanded(
+                        child: FocusTraversalGroup(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: groups),
+                        ),
+                      ),
+                  ],
+                )
+              else ...[
+                ...first,
+                ...second,
+              ],
+            ],
+          );
           // 窗口拖过两栏的界线时，列表（滚动位置）和右栏（正在输的字）还是原来那一份
           final keptDetail = KeyedSubtree(
             key: _detailKey,
@@ -402,7 +427,18 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                 if (isDesktopPlatform && DesktopShellScope.has(context))
                   // 看不见的时候也不接键盘焦点
                   ExcludeFocus(child: Offstage(child: keptDetail)),
-                keptList,
+                // 平板的框架按整个页面区判断放不放得下两栏，这里扣掉侧边的安全区后可能放不下：
+                // 排一栏时自己限宽
+                if (touchShellOf(context) && !columns)
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: shellColumnMaxWidth),
+                      child: keptList,
+                    ),
+                  )
+                else
+                  keptList,
               ],
             );
           }

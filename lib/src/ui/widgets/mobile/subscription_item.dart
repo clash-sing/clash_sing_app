@@ -544,6 +544,9 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
 
 Future<void> _showSubscriptionSheet(BuildContext context, int profileId, ProfileEntry profile) {
   final itemCubit = context.read<SubscriptionItemCubit>();
+  // 面板里的动作用这一页所在的导航器的 context，不用列表项自己的：面板开着时转屏、改分屏大小，
+  // 订阅页会换一种滚动组件，列表项卸载重建，它的 context 就不能用了；导航器随主框架搬移，一直在
+  final host = Navigator.of(context).context;
   return showModalBottomSheet<void>(
     context: context,
     // 从整屏弹出，不被悬浮底部栏盖住
@@ -601,11 +604,12 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
                 children: [
                   (r) => row(r, CsIcons.sync, l10n.syncSubscription, () {
                     Navigator.pop(sheetContext);
-                    if (context.mounted) syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
+                    if (host.mounted) syncFromSubscriptionsPage(host, itemCubit, profileId, l10n);
                   }),
                   (r) => row(r, CsIcons.edit, l10n.editSubscription, () {
                     Navigator.pop(sheetContext);
-                    context.push(
+                    if (!host.mounted) return;
+                    host.push(
                       AppRouter.editSub.replaceFirst(':id', profileId.toString()),
                       extra: AppRouter.fromSubscriptionsPage,
                     );
@@ -627,14 +631,15 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
                     ),
                   (r) => row(r, CsIcons.delete, l10n.deleteSubscription, () {
                     Navigator.pop(sheetContext);
+                    if (!host.mounted) return;
                     showConfirmSheet(
-                      context,
+                      host,
                       title: l10n.confirmDelete,
                       message: l10n.confirmDeleteMsg(profile.name),
                       confirmLabel: l10n.delete,
                       destructive: true,
                     ).then((ok) {
-                      if (ok && context.mounted) context.read<SubsCubit>().delete(profileId);
+                      if (ok && host.mounted) host.read<SubsCubit>().delete(profileId);
                     });
                   }, color: tone.bad),
                 ],

@@ -309,7 +309,7 @@ void main() {
 
   testWidgets('在桌面主框架里：主页不画自己的页头和电源键（都在侧栏），换成和别的页一样的标题', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(640, 700);
+    tester.view.physicalSize = const Size(640, 500);
     addTearDown(tester.view.reset);
     final rig = _Rig()..desktop = true;
     addTearDown(rig.dispose);
@@ -1015,10 +1015,10 @@ void main() {
       }
     });
 
-    testWidgets('平板（触控）走同一个框架：还是原来的一列，没有下半页的节点列表', (tester) async {
+    testWidgets('平板（触控）走同一个框架：不用这个版式（平板自己的版式见 home_page_tablet_test）', (tester) async {
       await open(tester, 800);
+      expect(find.byKey(status), findsNothing);
       expect(find.byKey(nodes), findsNothing);
-      expect(find.byKey(const ValueKey('nodes-stub')), findsNothing);
     });
   });
 
@@ -1706,7 +1706,7 @@ void main() {
   });
 
   group('测速按钮和整组估算', () {
-    // 主页的测速结论按这个键记（见 home_page_mobile.dart 的 _homeLatencyKey）
+    // 主页的测速结论按这个键记（见 home_page_mobile.dart 的 homeLatencyKey）
     const key = '@home/proxy';
 
     testWidgets('点了测速、还没退回整组测速：不登记整组估算；退回整组测速时才登记', (tester) async {

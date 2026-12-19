@@ -114,7 +114,7 @@ class MobileContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 桌面主框架里的页面由框架限宽、靠着侧栏排；整窗的二级页面（添加订阅、全局设置等）
+    // 桌面主框架里的页面靠着侧栏排，宽度由框架或页面自己限（见 [DesktopShellScope]）；整窗的二级页面（添加订阅、全局设置等）
     // 在宽窗口下也限宽居中：表单和按钮拉满一千多像素宽没法用
     final limited = !DesktopShellScope.has(context) &&
         !(wide && MediaQuery.sizeOf(context).width >= kDesignMobileBelow);
