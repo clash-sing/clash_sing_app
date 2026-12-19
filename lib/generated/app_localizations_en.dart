@@ -949,6 +949,16 @@ class SEn extends S {
       'Rules that came with the subscription are not used. Add the ones you need above.';
 
   @override
+  String ruleGroupDefault(String group) {
+    return 'Default ($group)';
+  }
+
+  @override
+  String ruleGroupMissing(String group) {
+    return 'The subscription no longer has the group “$group”. Using the default proxy for now.';
+  }
+
+  @override
   String get pauseLogs => 'Pause';
 
   @override

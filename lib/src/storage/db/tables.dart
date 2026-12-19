@@ -34,7 +34,7 @@ class AppendRules extends Table {
       .nullable()
       .references(Profiles, #id, onDelete: KeyAction.cascade)(); // null = 全局规则
   IntColumn get position => integer()();
-  TextColumn get target => text()(); // direct / reject / match
+  TextColumn get target => text()(); // direct / reject / match / match:<组名>
   TextColumn get ruleType => text()(); // domain / ip_cidr / ...
   TextColumn get value => text()();
 }

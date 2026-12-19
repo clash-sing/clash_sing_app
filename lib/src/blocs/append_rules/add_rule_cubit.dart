@@ -3,7 +3,9 @@ import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 part 'add_rule_state.dart';
@@ -31,6 +33,11 @@ class AddRuleCubit extends Cubit<AddRuleState> {
     emit(state.copyWith(target: target));
   }
 
+  /// 去向是代理时走哪个代理组；null 是默认代理组。
+  void updateGroup(String? group) {
+    emit(state.copyWith(group: () => group));
+  }
+
   void updateRuleConfig(RuleConfig inputConfig) {
     emit(state.copyWith(inputConfig: inputConfig));
   }
@@ -56,7 +63,7 @@ class AddRuleCubit extends Cubit<AddRuleState> {
       target: switch (state.target) {
         AppendRuleTarget.direct => 'direct',
         AppendRuleTarget.reject => 'reject',
-        AppendRuleTarget.match => 'match',
+        AppendRuleTarget.match => proxyRuleTarget(state.group),
       },
       ruleType: state.inputConfig.name,
       value: value,

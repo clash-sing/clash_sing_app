@@ -13,16 +13,30 @@ final class AppendRulesState extends Equatable {
   /// [originalRules] 是不是 App 默认规则：订阅的规则没有用上，或者订阅没有规则。
   final bool appDefault;
 
-  const AppendRulesState({required this.entries, required this.originalRules, this.appDefault = false});
+  /// 本订阅里规则可以选的代理组。全局规则页、配置还没读到、配置里没有带成员的代理组时是 null。
+  final RuleGroups? groups;
+
+  const AppendRulesState({
+    required this.entries,
+    required this.originalRules,
+    this.appDefault = false,
+    this.groups,
+  });
 
   @override
-  List<Object?> get props => [entries, originalRules, appDefault];
+  List<Object?> get props => [entries, originalRules, appDefault, groups];
 
-  AppendRulesState copyWith({List<AppendRuleEntry>? entries, List<Rule>? originalRules, bool? appDefault}) {
+  AppendRulesState copyWith({
+    List<AppendRuleEntry>? entries,
+    List<Rule>? originalRules,
+    bool? appDefault,
+    ValueGetter<RuleGroups?>? groups,
+  }) {
     return AppendRulesState(
       entries: entries ?? this.entries,
       originalRules: originalRules ?? this.originalRules,
       appDefault: appDefault ?? this.appDefault,
+      groups: groups != null ? groups() : this.groups,
     );
   }
 }

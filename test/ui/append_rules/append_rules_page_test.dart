@@ -841,6 +841,236 @@ void main() {
     expect(again.state.originalRules, isNotEmpty);
     expect(again.state.appDefault, isTrue);
   });
+
+  group('规则选代理组', () {
+    String config(List<String> groups) => jsonEncode({
+      'dns': <String, dynamic>{},
+      'inbounds': <dynamic>[],
+      'outbounds': [
+        for (final g in groups)
+          {
+            'type': 'selector',
+            'tag': g,
+            'outbounds': ['direct'],
+          },
+        {'type': 'direct', 'tag': 'direct'},
+      ],
+      'route': {'final': groups.first, 'rules': <dynamic>[]},
+    });
+
+    /// 一个订阅（第一个组是默认代理组）加上几条规则，打开它的规则页。
+    Future<(_Harness, int)> open(
+      WidgetTester tester,
+      List<String> groups, {
+      List<String> targets = const [],
+      bool global = false,
+    }) async {
+      final h = await bootstrapDb(tester);
+      final itemCubit = SubscriptionItemCubit();
+      late int id;
+      await tester.runAsync(() async {
+        id = await h.profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+          configJson: config(groups),
+        );
+        await itemCubit.ensureLoaded(id);
+        for (final (i, target) in targets.indexed) {
+          await h.rules.add(
+            profileId: global ? null : id,
+            target: target,
+            ruleType: 'domain',
+            value: 'rule$i.example.com',
+          );
+        }
+      });
+      await pumpPage(
+        tester,
+        profileId: global ? null : id,
+        initialProfileId: id,
+        subscriptionItemCubit: itemCubit,
+      );
+      return (h, id);
+    }
+
+    S l10nOf(WidgetTester tester) => S.of(tester.element(find.byType(AppendRulesPageMobile)));
+    final row = find.byKey(const ValueKey('rule-group'));
+    Finder cell(String grid, String text) =>
+        find.descendant(of: find.byKey(ValueKey(grid)), matching: find.text(text));
+
+    testWidgets('添加规则：选「代理」才出「代理组」一行，默认是默认代理组；选了别的组就存那个组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b', 'group-c']);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text(l10n.ruleGroupDefault('main'))), findsOneWidget);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      // 面板里：默认一项、别的组；默认代理组不再单独列一次
+      expect(find.text(l10n.ruleGroupDefault('main')), findsNWidgets(2));
+      expect(find.text('main'), findsNothing);
+      expect(find.text('group-c'), findsOneWidget);
+      await tester.tap(find.text('group-b'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text('group-b')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('rule-value')), 'new.example.com');
+      await tester.ensureVisible(find.byKey(const ValueKey('rule-confirm')));
+      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+      await waitFor(tester, () => h.rules.rulesOf(id).isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(h.rules.rulesOf(id).single.target, 'match:group-b');
+      // 列表里写的是组名，不是「代理」，也不是存储值
+      expect(find.descendant(of: find.byType(UserRuleTile), matching: find.text('group-b')), findsOneWidget);
+    });
+
+    testWidgets('添加规则：选过组又改成「直连」，存的是直连', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b']);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('group-b'));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.direct));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('rule-value')), 'new.example.com');
+      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+      await waitFor(tester, () => h.rules.rulesOf(id).isNotEmpty);
+      expect(h.rules.rulesOf(id).single.target, 'direct');
+    });
+
+    testWidgets('改一条规则：换组、换回默认，都立即落库并生效；再点一次「代理」不丢选好的组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b', 'group-c'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(saved(), 'match:group-b');
+      expect(merges, 0);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('group-c'));
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => saved() == 'match:group-c');
+      await waitFor(tester, () => merges == 1);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.ruleGroupDefault('main')).last);
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => saved() == 'match');
+      await waitFor(tester, () => merges == 2);
+    });
+
+    testWidgets('改一条规则：误点「直连」再点回「代理」，还是原来选的组；收起时那一行的字不变', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      // 「代理组」一行正在收起：写的还是原来的组，不先变成默认
+      expect(row, findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('group-b')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match:group-b');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('改一条规则：指定的组现在是默认代理组，点「直连」再点回「代理」，仍指定这个组', (tester) async {
+      final (h, id) = await open(tester, ['group-b', 'main'], targets: ['match:group-b']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match:group-b', reason: '指定的组还在订阅里，不能变成不指定组');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('改一条规则：指定的组订阅里没有了，点「直连」再点回「代理」，存默认代理组', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:gone']);
+      final l10n = l10nOf(tester);
+      String saved() => h.rules.rulesOf(id).single.target;
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.direct));
+      await waitFor(tester, () => saved() == 'direct' && find.text(l10n.direct).evaluate().length >= 2);
+      await tester.pumpAndSettle();
+
+      await tester.tap(cell('rule-edit-target', l10n.ruleTargetProxy));
+      await waitFor(tester, () => saved() != 'direct');
+      expect(saved(), 'match', reason: '不存在的组不再写回去');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('订阅里没有这个组了：写明原因和现在走哪里；组还在的规则不写', (tester) async {
+      final (h, id) = await open(tester, ['main', 'group-b'], targets: ['match:gone', 'match:group-b']);
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.ruleGroupMissing('gone')), findsOneWidget);
+      expect(find.text(l10n.ruleGroupMissing('group-b')), findsNothing);
+      expect(find.text(l10n.ruleTargetProxy), findsOneWidget);
+
+      // 展开：「代理组」一行写的是现在实际走的默认代理组
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: row, matching: find.text(l10n.ruleGroupDefault('main'))), findsOneWidget);
+
+      // 选「默认」：就用默认代理组，不再写说明
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.ruleGroupDefault('main')).last);
+      await tester.pumpAndSettle();
+      await waitFor(tester, () => h.rules.rulesOf(id).first.target == 'match');
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.ruleGroupMissing('gone')), findsNothing);
+    });
+
+    testWidgets('全局规则不能选代理组', (tester) async {
+      await open(tester, ['main', 'group-b'], targets: ['match'], global: true);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      await tester.tap(cell('rule-target', l10n.ruleTargetProxy));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+    });
+
+    testWidgets('订阅只有一个代理组：没有可选的，不出「代理组」一行', (tester) async {
+      await open(tester, ['main'], targets: ['match']);
+      await tester.tap(find.text('rule0.example.com'));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+    });
+  });
 }
 
 /// 不真的合并配置、重载内核：只数「让规则生效」被调了几次。

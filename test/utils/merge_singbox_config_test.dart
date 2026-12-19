@@ -218,6 +218,50 @@ void main() {
       return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     }
 
+    test('指定了代理组的规则:走那个组;组不在了、没有成员、同名的不是组时走默认代理', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+            '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
+            '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
+            '{"type":"selector","tag":"empty","outbounds":[]},'
+            '{"type":"direct","tag":"direct"}],'
+            '"route":{"final":"proxy","rules":[]}}',
+      );
+      for (final group in ['auto', 'gone', 'empty', 'direct']) {
+        await ruleRepo.add(profileId: id, target: 'match:$group', ruleType: 'domain', value: '$group.example');
+      }
+
+      final merged = await mergeAndRead();
+      final rules = (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+
+      expect({for (final r in rules.cast<Map<String, dynamic>>()) (r['domain'] as List).single: r['outbound']}, {
+        'auto.example': 'auto',
+        'gone.example': 'proxy',
+        'empty.example': 'proxy',
+        'direct.example': 'proxy',
+      });
+      expect(rules.cast<Map<String, dynamic>>().map((r) => r['action']), everyElement(RuleAction.route));
+    });
+
+    test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+            '{"type":"direct","tag":"direct"},'
+            '{"type":"selector","tag":"proxy","outbounds":["direct"]}],'
+            '"route":{"final":"direct","rules":[]}}',
+      );
+      for (final target in ['match', 'match:gone']) {
+        await ruleRepo.add(profileId: id, target: target, ruleType: 'domain', value: 'a.example');
+      }
+
+      final merged = await mergeAndRead();
+      final route = merged['route'] as Map<String, dynamic>;
+      expect((route['rules'] as List).map((r) => (r as Map)['outbound']), ['proxy', 'proxy']);
+      expect(route['final'], 'direct');
+    });
+
     test('两层附加规则:订阅在前、全局在后、原规则殿后,构造字段正确', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('订阅A'),

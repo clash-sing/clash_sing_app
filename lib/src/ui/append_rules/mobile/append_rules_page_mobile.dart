@@ -274,6 +274,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                         builder: (context, pending, _) => AddRuleInline(
                           key: ValueKey('add-rule-$profileId'),
                           profileId: profileId,
+                          groups: rulesState.groups,
                           joinBottom: entries.isNotEmpty,
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
@@ -298,6 +299,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                         return UserRuleTile(
                           key: ValueKey('user-rule-${entry.id}'),
                           entry: entry,
+                          groups: rulesState.groups,
                           // 表单收着：和上面那一块连成一组（它是第 0 块）。表单展开：这里另起一组。
                           // 圆角的变化由 Tile 自己渐变，和表单的展开、收起一起走
                           radius: _formOpen
