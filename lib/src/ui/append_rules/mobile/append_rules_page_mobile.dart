@@ -48,7 +48,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   ValueChanged<int?>? get onScopeChanged => widget.onScopeChanged;
 
   /// 「添加规则」的表单是不是展开着。展开时它自己收了尾（去向三格下边是大圆角，后面隔着
-  /// 「取消」「添加」），下面自己加的规则是另一组：第一条按一组的开头取圆角。
+  /// 「添加」），下面自己加的规则是另一组：第一条按一组的开头取圆角。
   bool _formOpen = false;
 
   /// 多选删除：是不是在多选，选中了哪几条。
@@ -315,51 +315,14 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                       },
                     ),
                   ),
-                  // 配置自带的规则：每条一块，值多的点一下原地展开看全部。不是订阅写的就写明是 App 的
+                  // 配置自带的规则：平时只有一行，点开才列出来。不是订阅写的就写明是 App 的
                   if (originalRows.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            rulesState.appDefault
-                                ? l10n.appDefaultRules
-                                : l10n.builtInRulesCount(originalRows.length),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: tone.mut,
-                            ),
-                          ),
-                        ),
+                        padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                        child: OriginalRules(rows: originalRows, appDefault: rulesState.appDefault),
                       ),
                     ),
-                  if (originalRows.isNotEmpty && rulesState.appDefault)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                        child: Text(
-                          l10n.appDefaultRulesNote,
-                          style: TextStyle(fontSize: 12, height: 1.45, color: tone.mut),
-                        ),
-                      ),
-                    ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    sliver: SliverList.separated(
-                      itemCount: originalRows.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: Tiles.gap),
-                      itemBuilder: (context, index) => OriginalRuleTile(
-                        row: originalRows[index],
-                        radius: tileRadius(
-                          index: index,
-                          count: originalRows.length,
-                        ),
-                      ),
-                    ),
-                  ),
                   // 给悬浮的底部栏留出位置
                   SliverToBoxAdapter(
                     child: SizedBox(

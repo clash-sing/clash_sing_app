@@ -206,6 +206,35 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String ruleInputHint(String app) {
+    return 'Domain, IP, port or $app';
+  }
+
+  @override
+  String get ruleMatchBy => 'Match by';
+
+  @override
+  String get ruleMatchAuto => 'Detected automatically';
+
+  @override
+  String get ruleMatchPick => 'Choose';
+
+  @override
+  String get ruleMatchUnknown => 'Choose how to match';
+
+  @override
+  String get ruleGroupSites => 'Websites';
+
+  @override
+  String get ruleGroupApps => 'Apps';
+
+  @override
+  String get ruleGroupAddresses => 'Addresses';
+
+  @override
+  String get ruleGroupSources => 'Source';
+
+  @override
   String get pleaseInputRule => 'Please input rule';
 
   @override
@@ -218,45 +247,43 @@ class SEn extends S {
   String get confirmDeleteRule => 'Delete this rule?';
 
   @override
-  String get ruleLabelDomain => 'Domain';
+  String get ruleLabelDomain => 'Full domain';
 
   @override
-  String get ruleDescDomain => 'Match full domain.';
+  String get ruleDescDomain => 'Only this domain';
 
   @override
   String get ruleLabelDomainSuffix => 'Domain suffix';
 
   @override
-  String get ruleDescDomainSuffix => 'Match domain suffix.';
+  String get ruleDescDomainSuffix => 'Includes all subdomains';
 
   @override
   String get ruleLabelDomainKeyword => 'Domain keyword';
 
   @override
-  String get ruleDescDomainKeyword => 'Match domain using keyword.';
+  String get ruleDescDomainKeyword => 'Domain contains this text';
 
   @override
   String get ruleLabelDomainRegex => 'Domain regular expression';
 
   @override
-  String get ruleDescDomainRegex => 'Match domain using regular expression.';
+  String get ruleDescDomainRegex => 'Domain matches the pattern';
 
   @override
   String get ruleLabelPackageName => 'Package name';
 
   @override
-  String get ruleDescPackageName => 'Match Android app package name.';
+  String get ruleDescPackageName => 'One Android app';
 
   @override
-  String get ruleDescProcessName =>
-      'Match the program\'s file name. Case-insensitive.';
+  String get ruleDescProcessName => 'File name, case-insensitive';
 
   @override
   String get ruleLabelProcessPath => 'Process path';
 
   @override
-  String get ruleDescProcessPath =>
-      'Match the program\'s full path. Case-insensitive.';
+  String get ruleDescProcessPath => 'Full path, case-insensitive';
 
   @override
   String get chooseProgram => 'Choose program';
@@ -269,37 +296,37 @@ class SEn extends S {
   String get ruleLabelIpCidr => 'IP Address / CIDR';
 
   @override
-  String get ruleDescIpCidr => 'Match target IP address or CIDR.';
+  String get ruleDescIpCidr => 'Destination address';
 
   @override
   String get ruleLabelSourceIpCidr => 'Source IP Address / CIDR';
 
   @override
-  String get ruleDescSourceIpCidr => 'Match source IP address or CIDR.';
+  String get ruleDescSourceIpCidr => 'The device that connects';
 
   @override
   String get ruleLabelPort => 'Port';
 
   @override
-  String get ruleDescPort => 'Match port.';
+  String get ruleDescPort => 'Destination port';
 
   @override
   String get ruleLabelPortRange => 'Port range';
 
   @override
-  String get ruleDescPortRange => 'Match port range.';
+  String get ruleDescPortRange => 'e.g. 1000:2000';
 
   @override
   String get ruleLabelSourcePort => 'Source port';
 
   @override
-  String get ruleDescSourcePort => 'Match source port.';
+  String get ruleDescSourcePort => 'The port that connects';
 
   @override
   String get ruleLabelSourcePortRange => 'Source port range';
 
   @override
-  String get ruleDescSourcePortRange => 'Match source port range.';
+  String get ruleDescSourcePortRange => 'e.g. 1000:2000';
 
   @override
   String get splitTunneling => 'Split tunneling';
@@ -960,7 +987,9 @@ class SEn extends S {
   }
 
   @override
-  String get appDefaultRules => 'App default rules';
+  String appDefaultRules(int count) {
+    return 'App default rules · $count';
+  }
 
   @override
   String get appDefaultRulesNote =>

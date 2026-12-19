@@ -277,11 +277,14 @@ class EmptyAction extends StatelessWidget {
 ///
 /// 选了返回一条记录（值本身可以是 null，例如「跟随系统」）；没选就关掉返回 null。
 /// 给了 [anchor]（点的是哪一行）时，鼠标操作的平台上改成在那一行右边原地出下拉菜单。
+/// [headers]：从这一项起是新的一组，上面写组名；[notes]：跟在名字后面的一句说明。
 Future<(T,)?> showChoiceSheet<T>(
   BuildContext context, {
   required String title,
   required List<(T, String)> options,
   required T selected,
+  Map<T, String> headers = const {},
+  Map<T, String> notes = const {},
   BuildContext? anchor,
 }) async {
   // 鼠标操作的平台、知道是哪一行点的：在那一行右边原地出下拉菜单，不从底部弹面板
@@ -289,11 +292,23 @@ Future<(T,)?> showChoiceSheet<T>(
     (T,)? picked;
     await showMenuBelow(anchor, [
       for (final (value, label) in options)
-        ContextMenuItem(label: label, checked: value == selected, onSelected: () => picked = (value,)),
+        ContextMenuItem(
+          label: label,
+          note: notes[value],
+          header: headers[value],
+          checked: value == selected,
+          onSelected: () => picked = (value,),
+        ),
     ], alignEnd: true);
     return picked;
   }
   if (!context.mounted) return null;
+  // 有组名的一项开始新的一组
+  final groups = <List<(T, String)>>[];
+  for (final option in options) {
+    if (groups.isEmpty || headers.containsKey(option.$1)) groups.add([]);
+    groups.last.add(option);
+  }
   return showModalBottomSheet<(T,)>(
     context: context,
     // 从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被底部栏盖住
@@ -326,38 +341,67 @@ Future<(T,)?> showChoiceSheet<T>(
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  child: TileColumn(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (value, label) in options)
-                        (radius) {
-                          final on = value == selected;
-                          return Tile(
-                            radius: radius,
-                            color: on ? tone.sel : tone.card,
-                            selected: on,
-                            onTap: () => Navigator.pop(sheetContext, (value,)),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    label,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: on ? tone.onSel : tone.ink,
-                                    ),
-                                  ),
-                                ),
-                                if (on)
-                                  Icon(
-                                    CsIcons.check,
-                                    size: 20,
-                                    color: tone.onSel,
-                                  ),
-                              ],
+                      for (final (i, group) in groups.indexed) ...[
+                        if (headers[group.first.$1] case final header?)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(6, i == 0 ? 0 : 14, 6, 6),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                header,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+                              ),
                             ),
-                          );
-                        },
+                          ),
+                        TileColumn(
+                          children: [
+                            for (final (value, label) in group)
+                              (radius) {
+                                final on = value == selected;
+                                return Tile(
+                                  radius: radius,
+                                  color: on ? tone.sel : tone.card,
+                                  selected: on,
+                                  onTap: () => Navigator.pop(sheetContext, (value,)),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        // 名字在左、说明在右；一行放不下时说明换到下一行
+                                        child: Wrap(
+                                          alignment: WrapAlignment.spaceBetween,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          spacing: 12,
+                                          children: [
+                                            Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                                color: on ? tone.onSel : tone.ink,
+                                              ),
+                                            ),
+                                            if (notes[value] case final note?)
+                                              Text(note, style: TextStyle(fontSize: 12, color: on ? tone.onSel : tone.mut)),
+                                          ],
+                                        ),
+                                      ),
+                                      if (on) const SizedBox(width: 6),
+                                      if (on)
+                                        Icon(
+                                          CsIcons.check,
+                                          size: 20,
+                                          color: tone.onSel,
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              },
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

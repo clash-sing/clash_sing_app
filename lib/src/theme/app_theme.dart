@@ -44,7 +44,7 @@ abstract final class AppType {
   /// 次要的一行：副标题、状态说明。
   static const double s12 = 12;
 
-  /// 标签与动作：代理组标签、动作类胶囊、规则类型。
+  /// 标签与动作：代理组标签、动作类胶囊。
   static const double s13 = 13;
 
   /// 正文：节点名、设置项、输入框。
