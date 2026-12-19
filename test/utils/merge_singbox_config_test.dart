@@ -309,6 +309,80 @@ void main() {
       );
     });
 
+    for (final asService in [true, false]) {
+      test('规则里内核不认的动作参数不写进生效配置，条件、认得的参数和别的规则不变（系统服务启动内核：$asService）', () async {
+        MergeSingboxConfig.debugKernelRunsAsService = asService;
+        // 每一项：订阅里的规则，写进生效配置的规则
+        final routeRules = [
+          (
+            {'action': 'reject', 'domain': ['ads.example.com'], 'method': 'drop', 'outbound': 'direct'},
+            {'action': 'reject', 'domain': ['ads.example.com'], 'method': 'drop'},
+          ),
+          (
+            {'action': 'route-options', 'port': [443], 'udp_timeout': '1m', 'outbound': 'direct'},
+            {'action': 'route-options', 'port': [443], 'udp_timeout': '1m'},
+          ),
+          (
+            {
+              'type': 'logical',
+              'mode': 'or',
+              'rules': [
+                {'domain': ['b.example.com']},
+                {'port': [853]},
+              ],
+              'action': 'reject',
+              'outbound': '',
+            },
+            {
+              'type': 'logical',
+              'mode': 'or',
+              'rules': [
+                {'domain': ['b.example.com']},
+                {'port': [853]},
+              ],
+              'action': 'reject',
+            },
+          ),
+          (
+            {'domain': ['c.example.com'], 'outbound': 'direct', 'udp_timeout': '1m'},
+            {'domain': ['c.example.com'], 'outbound': 'direct', 'udp_timeout': '1m'},
+          ),
+        ];
+        final dnsRules = [
+          (
+            {'action': 'reject', 'domain': ['ads.example.com'], 'no_drop': true, 'server': 'dns-a', 'disable_cache': true},
+            {'action': 'reject', 'domain': ['ads.example.com'], 'no_drop': true},
+          ),
+          (
+            {'action': 'route-options', 'domain': ['d.example.com'], 'server': 'dns-a', 'disable_cache': true},
+            {'action': 'route-options', 'domain': ['d.example.com'], 'disable_cache': true},
+          ),
+          (
+            {'domain': ['e.example.com'], 'server': 'dns-a', 'disable_cache': true},
+            {'domain': ['e.example.com'], 'server': 'dns-a', 'disable_cache': true},
+          ),
+        ];
+        await profileRepo.addProfile(
+          entry: _entryOf('订阅'),
+          configJson: jsonEncode({
+            'dns': {
+              'servers': [{'type': 'local', 'tag': 'dns-a'}],
+              'rules': [for (final (from, _) in dnsRules) from],
+            },
+            'inbounds': <Object>[],
+            'outbounds': [{'type': 'direct', 'tag': 'direct'}],
+            'route': {
+              'rules': [for (final (from, _) in routeRules) from],
+            },
+          }),
+        );
+
+        final merged = await mergeAndRead();
+        expect((merged['route'] as Map)['rules'], [for (final (_, to) in routeRules) to]);
+        expect((merged['dns'] as Map)['rules'], [for (final (_, to) in dnsRules) to]);
+      });
+    }
+
     test('带 sniff 的配置:自定义规则插到嗅探动作之后', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('订阅C'),
