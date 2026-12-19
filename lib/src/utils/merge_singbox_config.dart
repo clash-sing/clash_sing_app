@@ -10,6 +10,8 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/tun_stack.dart';
 import 'package:collection/collection.dart';
@@ -254,6 +256,7 @@ class MergeSingboxConfig {
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
       final Object value = _typedRuleValue(entry);
+      final String? group = ruleTargetGroup(entry.target);
       Map<String, dynamic>? ruleMap;
       if (entry.target == 'direct') {
         ruleMap = {
@@ -265,11 +268,15 @@ class MergeSingboxConfig {
           'action': RuleAction.reject,
           entry.ruleType: [value],
         };
-      } else if (entry.target == 'match') {
+      } else if (entry.target == 'match' || group != null) {
         ruleMap = {
           'action': RuleAction.route,
           entry.ruleType: [value],
-          'outbound': singBox.route.final_ ?? _firstGroupTag(singBox),
+          // 指定的组不在订阅里了就走默认代理组；组回来后下次合并又走它
+          'outbound': singBox.usableGroupTags.contains(group)
+              ? group
+              : singBox.ruleDefaultGroup ??
+                    (throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）')),
         };
       }
       if (ruleMap != null) {
@@ -296,23 +303,6 @@ class MergeSingboxConfig {
       return int.tryParse(entry.value) ?? entry.value;
     }
     return entry.value;
-  }
-
-  /// 第一个带成员的组出站（selector/urltest）tag；`route.final` 缺省时的兜底。
-  /// `outbounds` 字段只存在于两个判别子类上，经 switch 收窄取值。
-  static String _firstGroupTag(SingBox singBox) {
-    for (final outbound in singBox.outbounds) {
-      final bool hasMembers = switch (outbound) {
-        SelectorOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
-        UrltestOutbound(:final outbounds) => outbounds?.isNotEmpty == true,
-        _ => false,
-      };
-      if (hasMembers) {
-        return outbound.tag;
-      }
-    }
-    // 与旧实现 .first 的空集合行为一致：无分组即抛错
-    throw StateError('配置中不存在任何带成员的代理分组（selector/urltest）');
   }
 
   static Future<void> _mergeGlobalSettings(SingBox singBox, ProfileEntry entry) async {

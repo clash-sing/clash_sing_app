@@ -419,6 +419,10 @@
   "builtInRulesCount": "订阅自带的规则 · {count} 条",
   "appDefaultRules": "App 默认规则",
   "appDefaultRulesNote": "没有使用订阅自带的规则，需要的在上面添加。",
+  "ruleGroupDefault": "默认（{group}）",
+  "@ruleGroupDefault": {"placeholders": {"group": {"type": "String"}}},
+  "ruleGroupMissing": "订阅里没有「{group}」这个组了，先走默认代理",
+  "@ruleGroupMissing": {"placeholders": {"group": {"type": "String"}}},
   "@andMore": {
     "placeholders": {
       "first": {

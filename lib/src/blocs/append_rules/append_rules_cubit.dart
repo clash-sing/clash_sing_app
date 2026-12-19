@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/utils/rule_source.dart';
+import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
@@ -67,11 +68,13 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
     final currentProfileId = profileId;
     final originalRules = <Rule>[];
     var appDefault = false;
+    RuleGroups? groups;
     final defaultRules = _defaultRules;
     if (currentProfileId != null) {
       _subscriptionItemCubit.ensureLoaded(currentProfileId);
       final singBox =
           _subscriptionItemCubit.state.entryOf(currentProfileId)?.singBox;
+      if (singBox != null) groups = RuleGroups.of(singBox);
       // 还不知道规则是谁的就先不列，免得标题先写错再改
       if (singBox != null && defaultRules != null) {
         // 生成的 route.rules 为可空列表，缺省视为无规则
@@ -86,6 +89,7 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
         entries: _domainEntries(),
         originalRules: originalRules,
         appDefault: appDefault,
+        groups: () => groups,
       ),
     );
   }
