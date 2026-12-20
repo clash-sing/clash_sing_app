@@ -101,8 +101,8 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   /// 过渡用的曲线：它在父动画上挂着监听，所以只建一次（父动画换了才重建），路由销毁时释放。
   CurvedAnimation? _curved;
 
-  /// 压暗后面界面的那一层颜色。顶条用同一个。
-  static const Color scrim = Color(0x520A0E1E);
+  /// 压暗后面界面的那一层颜色：按当前主题取（深色下浅色那一层几乎看不出）。顶条用同一个。
+  static Color scrimOf(BuildContext context) => AppTone.of(context).scrim;
 
   DesktopDialogPage<T> get _page => settings as DesktopDialogPage<T>;
 
@@ -112,8 +112,12 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => null;
 
+  // 导航器在根部的主题下面：取它那里的主题
   @override
-  Color? get barrierColor => scrim;
+  Color? get barrierColor {
+    final context = navigator?.context;
+    return context == null ? null : scrimOf(context);
+  }
 
   @override
   Duration get transitionDuration => Motion.fade;

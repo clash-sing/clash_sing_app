@@ -96,16 +96,17 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
         // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
         ValueListenableBuilder<int>(
           valueListenable: DesktopDialogRoute.open,
-          builder: (context, open, child) => AnimatedContainer(
-            duration: Motion.fade,
-            foregroundDecoration: BoxDecoration(
-              // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
-              color: DesktopDialogRoute.scrim.withValues(
-                alpha: 1 - math.pow(1 - DesktopDialogRoute.scrim.a, open.clamp(0, 4)).toDouble(),
+          builder: (context, open, child) {
+            final scrim = DesktopDialogRoute.scrimOf(context);
+            return AnimatedContainer(
+              duration: Motion.fade,
+              foregroundDecoration: BoxDecoration(
+                // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
+                color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
               ),
-            ),
-            child: child,
-          ),
+              child: child,
+            );
+          },
           child: SizedBox(
           key: const ValueKey('window-caption'),
           height: WindowCaptionBar.height,

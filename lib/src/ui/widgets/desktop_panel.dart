@@ -20,7 +20,7 @@ Future<T?> showDesktopDialog<T>(
       context: context,
       useRootNavigator: true,
       barrierDismissible: barrierDismissible,
-      barrierColor: DesktopDialogRoute.scrim,
+      barrierColor: DesktopDialogRoute.scrimOf(context),
       builder: builder,
     );
   } finally {
