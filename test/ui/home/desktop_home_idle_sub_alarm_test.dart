@@ -72,7 +72,9 @@ void main() {
       await open(tester, entry(used: 95 * gb));
       expect(alarmText(tester).data, '剩余 5 GB');
       expect(alarmText(tester).style?.color, AppTone.of(tester.element(find.byKey(alarm))).bad);
-      final name = tester.getRect(find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('示例订阅')));
+      final name = tester.getRect(
+        find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('示例订阅')),
+      );
       expect(tester.getRect(find.byKey(alarm)).left, greaterThan(name.right));
     });
   });

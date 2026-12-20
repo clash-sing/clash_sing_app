@@ -11,7 +11,10 @@ void main() {
   test('节点只叫 proxy / proxies，不叫 node / nodes（占位符的名字不算）', () {
     final mixed = {
       for (final MapEntry(:key, :value) in arb.entries)
-        if (RegExp(r'\bnodes?\b', caseSensitive: false).hasMatch((value as String).replaceAll(RegExp(r'\{[^}]*\}'), '')))
+        if (RegExp(
+          r'\bnodes?\b',
+          caseSensitive: false,
+        ).hasMatch((value as String).replaceAll(RegExp(r'\{[^}]*\}'), '')))
           key: value,
     };
     expect(mixed, isEmpty);

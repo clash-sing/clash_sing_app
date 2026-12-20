@@ -30,7 +30,10 @@ void main() {
   }
 
   testWidgets('更新失败：那一行离自己这一行近，离下一行（这一行的下边）远', (tester) async {
-    final (:cubit, :id) = await pumpSubscriptionRow(tester, fetcher: (profile) async => throw Exception('network down'));
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) async => throw Exception('network down'),
+    );
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
     final line = find.byKey(const ValueKey('subscription_failure'));
