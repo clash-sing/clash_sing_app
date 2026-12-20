@@ -227,7 +227,8 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       final ids = _shownPicked;
       if (ids.isNotEmpty) {
         _confirmDelete(ids);
-      } else if (_focused case final id?) {
+      } else if (_focused case final id? when !_byMouse) {
+        // 没有选中的：删焦点框所在的那一行。鼠标点过来的焦点不画框，看不见是哪一行，不删
         _confirmDelete({id});
       } else {
         return KeyEventResult.ignored;

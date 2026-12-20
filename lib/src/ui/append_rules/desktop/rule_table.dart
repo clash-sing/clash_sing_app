@@ -268,11 +268,14 @@ class _RuleTableRowState extends State<RuleTableRow> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                  child: FullTextTip(
+                    message: label,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -562,11 +565,14 @@ class _OriginalRuleTableRowState extends State<OriginalRuleTableRow> {
             ),
             target: Padding(
               padding: const EdgeInsets.only(left: RuleColumns.targetInset),
-              child: Text(
-                displayNodeName(target),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppType.s13, color: tone.mut),
+              child: FullTextTip(
+                message: displayNodeName(target),
+                child: Text(
+                  displayNodeName(target),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: AppType.s13, color: tone.mut),
+                ),
               ),
             ),
           ),
