@@ -70,6 +70,10 @@ class DesktopStatus extends StatelessWidget {
     if (failure != null) {
       // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
       final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
+      final style = small.copyWith(color: tone.bad, fontWeight: FontWeight.w600);
+      // 前面有一句「怎么办」时（见 [reasonText]）分开排：那一句最多 3 行，下面的原文至少露出 1 行
+      // （那一句可能让人把原文发出去），加起来仍是 4 行
+      final cut = reason.indexOf('\n');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -78,13 +82,23 @@ class DesktopStatus extends StatelessWidget {
           if (showReason)
           Semantics(
             liveRegion: true,
-            child: Text(
-              reason,
-              key: const ValueKey('desktop-status-failure'),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: small.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
-            ),
+            child: cut < 0
+                ? Text(
+                    reason,
+                    key: const ValueKey('desktop-status-failure'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  )
+                : Column(
+                    key: const ValueKey('desktop-status-failure'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(reason.substring(0, cut), maxLines: 3, overflow: TextOverflow.ellipsis, style: style),
+                      Text(reason.substring(cut + 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                    ],
+                  ),
           ),
           if (onLogs != null)
             TextButton(

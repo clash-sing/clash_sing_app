@@ -1127,6 +1127,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ? null
                                 : DesktopStatus.reasonText(l10n, kind ?? VpnErrorKind.other, detail);
                             if (reason == null) return const SizedBox.shrink();
+                            // 前面有一句「怎么办」时分开排：那一句最多 2 行，下面的原文至少露出 1 行
+                            // （那一句可能让人把原文发出去），加起来仍是 3 行
+                            final cut = reason.indexOf('\n');
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: ConstrainedBox(
@@ -1134,14 +1137,35 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 // 出现时读给读屏：这一页上原因只写在这里
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text(
-                                    reason,
-                                    key: const ValueKey('home-idle-reason'),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: quiet,
-                                  ),
+                                  child: cut < 0
+                                      ? Text(
+                                          reason,
+                                          key: const ValueKey('home-idle-reason'),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: quiet,
+                                        )
+                                      : Column(
+                                          key: const ValueKey('home-idle-reason'),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              reason.substring(0, cut),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: quiet,
+                                            ),
+                                            Text(
+                                              reason.substring(cut + 1),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: quiet,
+                                            ),
+                                          ],
+                                        ),
                                 ),
                               ),
                             );
