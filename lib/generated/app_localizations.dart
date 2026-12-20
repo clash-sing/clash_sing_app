@@ -1178,7 +1178,7 @@ abstract class S {
   /// No description provided for @serviceInstallFailed.
   ///
   /// In zh, this message translates to:
-  /// **'下次连接时会再问一次。'**
+  /// **'没有系统服务就连不上。可能是在管理员权限确认上点了「否」。'**
   String get serviceInstallFailed;
 
   /// No description provided for @close.

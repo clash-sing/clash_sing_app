@@ -246,7 +246,7 @@
   "serviceInstallLater": "以後再說",
   "serviceInstalling": "正在安裝服務，請稍候…",
   "serviceInstallFailedTitle": "系統服務沒有裝上",
-  "serviceInstallFailed": "下次連線時會再問一次。",
+  "serviceInstallFailed": "沒有系統服務就連不上。可能是在管理員權限確認上點了「否」。",
   "close": "關閉",
   "on": "開啟",
   "@on": {},

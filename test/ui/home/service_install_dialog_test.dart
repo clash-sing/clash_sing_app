@@ -70,21 +70,55 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('没装上（例如在权限确认上点了否）：说一句，点「关闭」关掉', (tester) async {
+  testWidgets('没装上（例如在权限确认上点了否）：说清没有它就连不上；两个键：重试、关闭；点「关闭」关掉', (tester) async {
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     result.complete(false);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    // 标题说结果，正文只说接下来怎样，不重复「没有装上」
+    // 标题说结果，正文说后果和可能的原因，不重复「没有装上」
     expect(find.text('系统服务没有装上'), findsOneWidget);
     expect(find.text('没有检测到系统服务'), findsNothing);
     expect(find.textContaining('没有装上'), findsOneWidget);
-    // 连接前没检测到服务时还会再问，不用等到重新打开
-    expect(find.text('下次连接时会再问一次。'), findsOneWidget);
+    expect(find.text('没有系统服务就连不上。可能是在管理员权限确认上点了「否」。'), findsOneWidget);
+    // 主动作是「重试」（实心的一颗），「关闭」是次要的
+    expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '关闭'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
+    expect(calls, 1);
   });
+
+  testWidgets('没装上以后点「重试」：当场再装一次，等的时候写着在装；装好了自己关掉', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    result.complete(false);
+    await tester.pumpAndSettle();
+    result = Completer<bool>();
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.textContaining('正在安装服务'), findsOneWidget);
+    expect(find.text('重试'), findsNothing);
+    expect(find.text('关闭'), findsNothing);
+    result.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  for (final (locale, text) in [
+    (
+      const Locale('en'),
+      'Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.',
+    ),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '沒有系統服務就連不上。可能是在管理員權限確認上點了「否」。'),
+  ]) {
+    test('没装上那一句的 $locale 文案', () {
+      expect(lookupS(locale).serviceInstallFailed, text);
+      expect(lookupS(locale).retry, isNotEmpty);
+    });
+  }
 }

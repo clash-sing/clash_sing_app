@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 /// Windows 上没有检测到系统服务时问装不装（启动时和连接前各问一次），点「安装服务」才装。
 ///
 /// 安装要等管理员权限的确认（UAC），等的时候对话框保持打开、写着在装；装好了自己关掉，
-/// 没装上（在权限确认上点了否、安装失败）时说一句，点「关闭」关掉。[install] 返回装没装上。
+/// 没装上（在权限确认上点了否、安装失败）时说清没有它就连不上，可以当场「重试」（再装一次），
+/// 或者点「关闭」关掉。[install] 返回装没装上。
 Future<void> showServiceInstallDialog(BuildContext context, {required Future<bool> Function() install}) =>
     showDialog<void>(
       context: context,
@@ -67,7 +68,10 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
           TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.serviceInstallLater)),
           FilledButton(onPressed: _install, child: Text(s.serviceInstallNow)),
         ],
-        if (_step == _Step.failed) TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+        if (_step == _Step.failed) ...[
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+          FilledButton(onPressed: _install, child: Text(s.retry)),
+        ],
       ]),
     );
   }

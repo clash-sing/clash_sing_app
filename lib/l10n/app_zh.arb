@@ -259,7 +259,7 @@
   "@serviceInstalling": {},
   "serviceInstallFailedTitle": "系统服务没有装上",
   "@serviceInstallFailedTitle": {},
-  "serviceInstallFailed": "下次连接时会再问一次。",
+  "serviceInstallFailed": "没有系统服务就连不上。可能是在管理员权限确认上点了「否」。",
   "@serviceInstallFailed": {},
   "close": "关闭",
   "@close": {},

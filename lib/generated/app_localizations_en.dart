@@ -580,7 +580,7 @@ class SEn extends S {
 
   @override
   String get serviceInstallFailed =>
-      'Clash Sing will ask again the next time you connect.';
+      'Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.';
 
   @override
   String get close => 'Close';

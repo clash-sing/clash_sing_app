@@ -566,7 +566,7 @@ class SZh extends S {
   String get serviceInstallFailedTitle => '系统服务没有装上';
 
   @override
-  String get serviceInstallFailed => '下次连接时会再问一次。';
+  String get serviceInstallFailed => '没有系统服务就连不上。可能是在管理员权限确认上点了「否」。';
 
   @override
   String get close => '关闭';
@@ -2047,7 +2047,7 @@ class SZhHant extends SZh {
   String get serviceInstallFailedTitle => '系統服務沒有裝上';
 
   @override
-  String get serviceInstallFailed => '下次連線時會再問一次。';
+  String get serviceInstallFailed => '沒有系統服務就連不上。可能是在管理員權限確認上點了「否」。';
 
   @override
   String get close => '關閉';
