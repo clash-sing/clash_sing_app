@@ -372,7 +372,7 @@ class SZh extends S {
   String get serviceNotInstalledTitle => '没有检测到系统服务';
 
   @override
-  String get serviceNotInstalledMessage => '连接要用到 Clash Sing 的系统服务，现在没有检测到它。';
+  String get serviceNotInstalledMessage => 'Clash Sing 连接时要用到它。安装时会请求管理员权限。';
 
   @override
   String get desktopSection => '桌面';
@@ -549,9 +549,6 @@ class SZh extends S {
 
   @override
   String get serviceRestoreStarting => '正在启动服务，请稍候…';
-
-  @override
-  String get serviceInstallHint => '安装时会请求管理员权限。';
 
   @override
   String get serviceInstallNow => '安装服务';
@@ -1859,7 +1856,7 @@ class SZhHant extends SZh {
   String get serviceNotInstalledTitle => '沒有偵測到系統服務';
 
   @override
-  String get serviceNotInstalledMessage => '連線要用到 Clash Sing 的系統服務，現在沒有偵測到它。';
+  String get serviceNotInstalledMessage => 'Clash Sing 連線時要用到它。安裝時會請求系統管理員權限。';
 
   @override
   String get desktopSection => '桌面';
@@ -2036,9 +2033,6 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreStarting => '正在啟動服務，請稍候…';
-
-  @override
-  String get serviceInstallHint => '安裝時會請求管理員權限。';
 
   @override
   String get serviceInstallNow => '安裝服務';

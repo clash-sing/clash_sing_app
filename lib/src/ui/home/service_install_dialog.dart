@@ -81,7 +81,7 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
         _Step.failed => s.serviceInstallFailedTitle,
       }),
       content: switch (_step) {
-        _Step.ask => Text('${s.serviceNotInstalledMessage}\n${s.serviceInstallHint}'),
+        _Step.ask => Text(s.serviceNotInstalledMessage),
         // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
         _Step.installing => Semantics(
           liveRegion: true,

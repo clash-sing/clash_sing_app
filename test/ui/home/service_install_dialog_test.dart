@@ -49,6 +49,20 @@ void main() {
     expect(find.textContaining('管理员权限'), findsOneWidget);
   });
 
+  testWidgets('问装不装时的正文：不重复标题，说这个服务做什么用、安装要管理员权限', (tester) async {
+    await open(tester);
+    expect(find.text('Clash Sing 连接时要用到它。安装时会请求管理员权限。'), findsOneWidget);
+  });
+
+  for (final (locale, text) in [
+    (const Locale('en'), 'Clash Sing needs it to connect. Installing it asks for administrator permission.'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), 'Clash Sing 連線時要用到它。安裝時會請求系統管理員權限。'),
+  ]) {
+    test('问装不装时正文的 $locale 文案', () {
+      expect(lookupS(locale).serviceNotInstalledMessage, text);
+    });
+  }
+
   testWidgets('点「以后再说」：关掉，不装', (tester) async {
     await open(tester);
     await tester.tap(find.text('以后再说'));

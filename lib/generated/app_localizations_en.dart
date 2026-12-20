@@ -376,7 +376,7 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'Connecting needs the Clash Sing system service, and it was not detected.';
+      'Clash Sing needs it to connect. Installing it asks for administrator permission.';
 
   @override
   String get desktopSection => 'Desktop';
@@ -561,10 +561,6 @@ class SEn extends S {
 
   @override
   String get serviceRestoreStarting => 'Starting service, please wait…';
-
-  @override
-  String get serviceInstallHint =>
-      'Installing asks for administrator permission.';
 
   @override
   String get serviceInstallNow => 'Install service';

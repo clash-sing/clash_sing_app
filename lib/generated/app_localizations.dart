@@ -812,7 +812,7 @@ abstract class S {
   /// No description provided for @serviceNotInstalledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'连接要用到 Clash Sing 的系统服务，现在没有检测到它。'**
+  /// **'Clash Sing 连接时要用到它。安装时会请求管理员权限。'**
   String get serviceNotInstalledMessage;
 
   /// No description provided for @desktopSection.
@@ -1144,12 +1144,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'正在启动服务，请稍候…'**
   String get serviceRestoreStarting;
-
-  /// No description provided for @serviceInstallHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装时会请求管理员权限。'**
-  String get serviceInstallHint;
 
   /// No description provided for @serviceInstallNow.
   ///
