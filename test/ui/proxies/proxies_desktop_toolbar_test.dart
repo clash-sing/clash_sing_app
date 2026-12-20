@@ -243,6 +243,17 @@ void main() {
     expect(find.byKey(const ValueKey('proxies-more')), findsNothing);
   });
 
+  testWidgets('视图那一颗和排序一样写成「前缀 + 现在的值」：看得出是能切换的视图选项', (tester) async {
+    SettingsStorage().proxiesViewMode = 1;
+    await pump(tester);
+    final view = find.byKey(const ValueKey('proxies-view-inline'));
+    expect(find.descendant(of: view, matching: find.text('视图 单列')), findsOneWidget);
+    await tester.tap(view);
+    await tester.pumpAndSettle();
+    expect(SettingsStorage().proxiesViewMode, 0);
+    expect(find.descendant(of: view, matching: find.textContaining(RegExp(r'^视图 (双列|多列)$'))), findsOneWidget);
+  });
+
   testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {

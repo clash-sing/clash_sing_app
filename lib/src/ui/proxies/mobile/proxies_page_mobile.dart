@@ -345,7 +345,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   // 写的是现在的样子；点一下换成另一种
                   semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
                   onTap: () => setState(() => SettingsStorage().proxiesViewMode = grid ? 1 : 0),
-                  child: CapsuleLabel(grid ? gridLabel : l10n.viewList, size: barSize, color: tone.ink),
+                  // 和旁边的「排序 默认」一样写成「前缀 + 现在的值」：看得出是一个视图选项
+                  child: CapsuleLabel(
+                    '${l10n.viewMode} ${grid ? gridLabel : l10n.viewList}',
+                    size: barSize,
+                    color: tone.ink,
+                  ),
                 ),
               ],
               if (overflow) ...[
