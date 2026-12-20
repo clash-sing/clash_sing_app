@@ -244,6 +244,7 @@ class EmptyAction extends StatelessWidget {
     required this.actionLabel,
     required this.onAction,
     this.bottomInset = 40,
+    this.shortcut,
   });
 
   final String title;
@@ -254,6 +255,9 @@ class EmptyAction extends StatelessWidget {
 
   /// 下面留多少：内容看起来在页面中间偏上一点。
   final double bottomInset;
+
+  /// 按钮下面一行小字写的快捷键（「快捷键 Ctrl+N」）。不给就不写。
+  final String? shortcut;
 
   @override
   Widget build(BuildContext context) {
@@ -277,14 +281,22 @@ class EmptyAction extends StatelessWidget {
               Text(tip, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: tone.mut)),
             ],
             const SizedBox(height: 16),
-            Capsule(
-              key: actionKey,
-              size: CapsuleSize.header,
-              grow: false,
-              color: tone.sel,
-              onTap: onAction,
-              child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
-            ),
+            // 鼠标操作的平台：和主页那颗「添加订阅」同一颗按钮，下面一行写快捷键
+            if (isDesktopPlatform) ...[
+              IdleActionButton(key: actionKey, label: actionLabel, onTap: onAction),
+              if (shortcut != null) ...[
+                const SizedBox(height: 12),
+                Text(shortcut!, style: TextStyle(fontSize: 11, color: tone.mut)),
+              ],
+            ] else
+              Capsule(
+                key: actionKey,
+                size: CapsuleSize.header,
+                grow: false,
+                color: tone.sel,
+                onTap: onAction,
+                child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
+              ),
           ],
         ),
       ),
@@ -855,4 +867,80 @@ Future<bool> showConfirmSheet(
     },
   );
   return ok ?? false;
+}
+
+/// 鼠标操作的平台上一页中间的大按钮：深蓝的胶囊。没连接的主页写「连接」或「重试」（失败时旁边
+/// 「看日志」是安静的一颗），连接中换成安静的「取消」，正在断开时里面转一圈、不接点击；
+/// 没有订阅时的主页、订阅页和节点页写「添加订阅」。
+class IdleActionButton extends StatelessWidget {
+  const IdleActionButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.busy = false,
+    this.spokenLabel,
+    this.quiet = false,
+    this.minWidth = 148,
+  });
+
+  final String label;
+
+  /// 读屏名称和看得见的字不同时给（「取消」读作「取消连接」）。
+  final String? spokenLabel;
+
+  /// 正在断开：转一圈，不能点。
+  final bool busy;
+
+  /// 连接中的「取消」、失败时的「看日志」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
+  final bool quiet;
+  final double minWidth;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final ink = quiet ? tone.ink : tone.onSel;
+    final text = Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink));
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: spokenLabel ?? label,
+      // 读屏的点按：里面那一层整个被排除了，动作挂在这里
+      onTap: busy ? null : onTap,
+      child: ExcludeSemantics(
+        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
+        child: FocusOutline(
+          radius: const BorderRadius.all(Radius.circular(999)),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Material(
+          color: quiet ? DesktopLook.fill(tone) : tone.sel,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: busy ? null : onTap,
+            // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
+            child: Container(
+              constraints: BoxConstraints(minWidth: minWidth),
+              height: PointerDensity.row + 4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: Center(
+                  widthFactor: 1,
+                  child: busy
+                      ? SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
+                        )
+                      : text,
+                ),
+              ),
+            ),
+          ),
+        ),
+          ),
+        ),
+      ),
+    );
+  }
 }

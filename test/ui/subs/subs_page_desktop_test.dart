@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -18,6 +19,7 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -429,6 +431,19 @@ void main() {
     expect(find.text(s.updateAll), findsNothing);
     expect(keyed('subs-add-subscription'), findsOneWidget);
     expect(find.text(s.addSubscription), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('一个订阅都没有：「添加订阅」和主页那颗一样大，下面一行写快捷键', (tester) async {
+    await open(tester, entries: const []);
+    final add = keyed('subs-add-subscription');
+    // 主页那颗：一行高再大 4，外面一圈 4 留给焦点框；最窄 148
+    expect(tester.getSize(add).height, PointerDensity.row + 4 + 8);
+    expect(tester.getSize(add).width, greaterThanOrEqualTo(148 + 8));
+    expect(tester.widget<Text>(find.descendant(of: add, matching: find.byType(Text))).style?.fontSize, 14);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final hint = find.textContaining(mac ? '⌘' : 'Ctrl');
+    expect(hint, findsOneWidget);
+    expect(tester.getRect(hint).top, greaterThan(tester.getRect(add).bottom));
   }, variant: desktop);
 
   testWidgets('最大化：表格最宽 880，标题栏的按钮和它的右边对齐', (tester) async {

@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -71,6 +73,12 @@ class SubsPageDesktop extends StatelessWidget {
                       actionKey: const ValueKey('subs-add-subscription'),
                       actionLabel: l10n.addSubscription,
                       onAction: () => context.push(AppRouter.editSub),
+                      shortcut: l10n.shortcutHint(
+                        desktopShortcutLabel(
+                          DesktopCommand.addSubscription,
+                          macOS: defaultTargetPlatform == TargetPlatform.macOS,
+                        ),
+                      ),
                     ),
                   )
                 else ...[

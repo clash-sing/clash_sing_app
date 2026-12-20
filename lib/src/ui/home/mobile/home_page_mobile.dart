@@ -1034,7 +1034,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
                   const SizedBox(height: 28),
-                  _IdleConnectButton(
+                  IdleActionButton(
                     key: const ValueKey('home-empty-add'),
                     label: l10n.addSubscription,
                     busy: false,
@@ -1228,7 +1228,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                           alignment: WrapAlignment.center,
                           spacing: 4,
                           children: [
-                            _IdleConnectButton(
+                            IdleActionButton(
                               key: const ValueKey('home-idle-connect'),
                               // 连接中：这颗键变成「取消」，点了停下这一次连接
                               label: connecting
@@ -1242,7 +1242,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                               onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
                             ),
                             if (failed && openLogs != null)
-                              _IdleConnectButton(
+                              IdleActionButton(
                                 key: const ValueKey('home-idle-logs'),
                                 label: l10n.viewLogs,
                                 quiet: true,
@@ -2535,81 +2535,6 @@ class _SubSyncFailed extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 没连接的主页中间那颗按钮：深蓝的胶囊写「连接」或「重试」；连接中换成安静的「取消」；
-/// 正在断开时里面转一圈、不接点击。
-class _IdleConnectButton extends StatelessWidget {
-  const _IdleConnectButton({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.busy = false,
-    this.spokenLabel,
-    this.quiet = false,
-    this.minWidth = 148,
-  });
-
-  final String label;
-
-  /// 读屏名称和看得见的字不同时给（「取消」读作「取消连接」）。
-  final String? spokenLabel;
-
-  /// 正在断开：转一圈，不能点。
-  final bool busy;
-
-  /// 连接中的「取消」、失败时的「看日志」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
-  final bool quiet;
-  final double minWidth;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    final ink = quiet ? tone.ink : tone.onSel;
-    final text = Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink));
-    return Semantics(
-      button: true,
-      enabled: !busy,
-      label: spokenLabel ?? label,
-      // 读屏的点按：里面那一层整个被排除了，动作挂在这里
-      onTap: busy ? null : onTap,
-      child: ExcludeSemantics(
-        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
-        child: FocusOutline(
-          radius: const BorderRadius.all(Radius.circular(999)),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Material(
-          color: quiet ? DesktopLook.fill(tone) : tone.sel,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
-            child: Container(
-              constraints: BoxConstraints(minWidth: minWidth),
-              height: PointerDensity.row + 4,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Center(
-                  widthFactor: 1,
-                  child: busy
-                      ? SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
-                        )
-                      : text,
-                ),
-              ),
-            ),
-          ),
-        ),
-          ),
-        ),
-      ),
     );
   }
 }

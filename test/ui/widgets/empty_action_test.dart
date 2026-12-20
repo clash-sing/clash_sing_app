@@ -1,6 +1,5 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,8 +35,13 @@ void main() {
       expect(button.center.dx, closeTo(400, 1));
       expect(title.bottom, lessThanOrEqualTo(tip.top));
       expect(tip.bottom, lessThan(button.top));
-      final capsule = tester.widget<Capsule>(find.byKey(const ValueKey('act')));
-      expect(capsule.color, tone.sel);
+      // 和主页那颗「添加订阅」同一颗按钮
+      expect(find.byKey(const ValueKey('act')), findsOneWidget);
+      expect(tester.widget(find.byKey(const ValueKey('act'))), isA<IdleActionButton>());
+      final fill = tester.widget<Material>(
+        find.descendant(of: find.byKey(const ValueKey('act')), matching: find.byType(Material)).first,
+      );
+      expect(fill.color, tone.sel);
       final label = tester.widget<Text>(find.text('添加订阅')).style!;
       expect(label.fontWeight, FontWeight.w700);
       expect(label.color, tone.onSel);
