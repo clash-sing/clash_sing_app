@@ -126,24 +126,28 @@ class SettingsStorage {
     storage.setString(_Keys.proxiesSortMode, sortMode.mode);
   }
 
-  /// 关闭窗口时是否最小化到系统托盘(默认开启)。仅桌面端生效。
-  /// 桌面窗口上次（没最大化时）的位置和尺寸，逻辑像素。下次打开照着开（见 restoredWindowBounds）。
-  Rect? get windowBounds {
+  /// 桌面窗口上次（没最大化时）的位置和尺寸 [bounds]，逻辑像素，和当时窗口的缩放 [scale]
+  /// （逻辑像素按它换算成物理像素）。两者存在同一个值里，一次写入。下次打开照着开（见 restoredWindowBounds）。
+  ({Rect bounds, double scale})? get windowBounds {
     final parts = storage.getString(_Keys.windowBounds)?.split(',');
-    if (parts == null || parts.length != 4) return null;
+    if (parts == null || parts.length != 5) return null;
     final v = parts.map(double.tryParse).toList();
-    if (v.any((x) => x == null)) return null;
-    return Rect.fromLTWH(v[0]!, v[1]!, v[2]!, v[3]!);
+    if (v.any((x) => x == null) || v[4]! <= 0) return null;
+    return (bounds: Rect.fromLTWH(v[0]!, v[1]!, v[2]!, v[3]!), scale: v[4]!);
   }
 
-  set windowBounds(Rect? r) => r == null
+  set windowBounds(({Rect bounds, double scale})? w) => w == null
       ? storage.removeValue(_Keys.windowBounds)
-      : storage.setString(_Keys.windowBounds, '${r.left},${r.top},${r.width},${r.height}');
+      : storage.setString(
+          _Keys.windowBounds,
+          '${w.bounds.left},${w.bounds.top},${w.bounds.width},${w.bounds.height},${w.scale}',
+        );
 
   /// 桌面窗口上次关掉时是不是最大化的。
   bool get windowMaximized => storage.getBool(_Keys.windowMaximized);
   set windowMaximized(bool value) => storage.setBool(_Keys.windowMaximized, value);
 
+  /// 关闭窗口时是否最小化到系统托盘(默认开启)。仅桌面端生效。
   bool get minimizeToTray => storage.getBool(_Keys.minimizeToTray, defaultValue: true);
   set minimizeToTray(bool value) => storage.setBool(_Keys.minimizeToTray, value);
 

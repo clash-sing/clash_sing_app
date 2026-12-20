@@ -5,11 +5,11 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart';
 
-/// 注册表读写的抽象接口，便于注入单测（同插件 SystemProxyApplier 思路）。
 /// 开机自启时的启动参数：带着它启动时窗口不弹出来，只在托盘里（见 main.dart 和
 /// windows/runner/flutter_window.cpp）。
 const autoStartArg = '--autostart';
 
+/// 注册表读写的抽象接口，便于注入单测（同插件 SystemProxyApplier 思路）。
 abstract class AutoStartApplier {
   /// 自启项是否存在于注册表 Run 键。
   bool valueExists();

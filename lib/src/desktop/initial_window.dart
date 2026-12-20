@@ -34,8 +34,19 @@ Offset initialWindowPosition({required Size size, required Offset origin, requir
 /// 所以标题栏那一条（窗口最上面 40 像素）要有至少 100 像素宽露在某一块屏幕里，拖得回来，
 /// 才照着用；否则返回 null，按第一次打开的规则开。没存过、存的比最小尺寸 [minimum] 还小的
 /// 也返回 null。
-Rect? restoredWindowBounds({required Rect? saved, required List<Rect> displays, required Size minimum}) {
+///
+/// [savedScale] 是存的时候窗口的缩放，[scale] 是启动窗口现在的缩放。逻辑像素按窗口当时的缩放
+/// 换算成物理像素：两块屏缩放不同时，存在副屏上的逻辑坐标按主屏的缩放换回去，物理位置和上次的
+/// 不一样，可能落在所有屏幕外面。所以两者不同（或没存过缩放）时也返回 null。
+Rect? restoredWindowBounds({
+  required Rect? saved,
+  required double? savedScale,
+  required double scale,
+  required List<Rect> displays,
+  required Size minimum,
+}) {
   if (saved == null || saved.width < minimum.width || saved.height < minimum.height) return null;
+  if (savedScale != scale) return null;
   final titleBar = Rect.fromLTWH(saved.left, saved.top, saved.width, 40);
   for (final d in displays) {
     final shown = titleBar.intersect(d);

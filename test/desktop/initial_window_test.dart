@@ -93,29 +93,53 @@ void restoredBoundsTests() {
   const screen = Rect.fromLTWH(0, 0, 1920, 1040);
   const right = Rect.fromLTWH(1920, 0, 1920, 1040);
 
+  Rect? restore(Rect? saved, List<Rect> displays, {double savedScale = 1.0, double scale = 1.0}) =>
+      restoredWindowBounds(saved: saved, savedScale: savedScale, scale: scale, displays: displays, minimum: minimum);
+
   test('上次的位置在屏幕里：照着开', () {
     const saved = Rect.fromLTWH(300, 120, 900, 700);
-    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), saved);
+    expect(restore(saved, [screen]), saved);
   });
 
   test('上次在第二块屏幕上，现在只剩一块：不用，回到默认', () {
     const saved = Rect.fromLTWH(2200, 100, 900, 700);
-    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), isNull);
-    expect(restoredWindowBounds(saved: saved, displays: [screen, right], minimum: minimum), saved);
+    expect(restore(saved, [screen]), isNull);
+    expect(restore(saved, [screen, right]), saved);
   });
 
   test('标题栏落在屏幕上边外面（拖不回来）：不用', () {
     const saved = Rect.fromLTWH(300, -200, 900, 700);
-    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), isNull);
+    expect(restore(saved, [screen]), isNull);
   });
 
   test('比最小尺寸还小（存坏了）：不用；没存过：不用', () {
-    expect(restoredWindowBounds(saved: const Rect.fromLTWH(0, 0, 100, 100), displays: [screen], minimum: minimum), isNull);
-    expect(restoredWindowBounds(saved: null, displays: [screen], minimum: minimum), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 100, 100), [screen]), isNull);
+    expect(restore(null, [screen]), isNull);
   });
 
   test('窗口一大半在屏幕外、标题栏还露着一截能拖：照着开', () {
     const saved = Rect.fromLTWH(1700, 300, 900, 700);
-    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), saved);
+    expect(restore(saved, [screen]), saved);
+  });
+
+  // 逻辑像素按存的时候窗口所在屏幕的缩放换算；启动窗口的缩放不同时，同样的逻辑像素换回物理像素
+  // 落在别的地方，可能在所有屏幕外面
+  test('存的时候的缩放和现在的不同：不用，回到默认', () {
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restore(saved, [screen, right], savedScale: 1.0, scale: 1.5), isNull);
+    expect(restore(saved, [screen, right], savedScale: 1.5, scale: 1.0), isNull);
+  });
+
+  test('存的时候的缩放和现在的相同：照着开', () {
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(restore(saved, [screen], savedScale: 1.5, scale: 1.5), saved);
+  });
+
+  test('没存过缩放：不用', () {
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(
+      restoredWindowBounds(saved: saved, savedScale: null, scale: 1.0, displays: [screen], minimum: minimum),
+      isNull,
+    );
   });
 }
