@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -136,6 +137,47 @@ void main() {
 
   final search = find.byKey(const ValueKey('proxies-search'));
 
+  testWidgets('电脑上窗口宽：左边一列代理组（组名、怎么选、选中的节点），右边是这一组的节点；上面没有标签', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(tester, width: 1300);
+      final rail = find.byKey(const ValueKey('proxies-group-rail'));
+      expect(rail, findsOneWidget);
+      expect(find.byKey(const ValueKey('proxies-group-tabs')), findsNothing);
+      // 每一组一行：组名，下面写怎么选和选中的节点
+      expect(find.descendant(of: rail, matching: find.text('proxy')), findsOneWidget);
+      expect(find.descendant(of: rail, matching: find.text('second')), findsOneWidget);
+      expect(find.descendant(of: rail, matching: find.text('手动选择 · node-0')), findsOneWidget);
+      expect(find.descendant(of: rail, matching: find.text('手动选择 · other-0')), findsOneWidget);
+      // 节点在右边：搜索框、列头都在组列表的右边
+      final railRect = tester.getRect(rail);
+      expect(tester.getRect(search).left, greaterThan(railRect.right));
+      expect(tester.getRect(find.text('名称')).left, greaterThan(railRect.right));
+      expect(find.text('node-1'), findsOneWidget);
+      // 点另一组：右边换成那一组的节点
+      await tester.tap(find.descendant(of: rail, matching: find.text('second')));
+      await tester.pumpAndSettle();
+      expect(find.text('other-1'), findsOneWidget);
+      expect(find.text('node-1'), findsNothing);
+      // 选中的那一组读屏读得到
+      final secondRow = find.ancestor(of: find.descendant(of: rail, matching: find.text('second')), matching: find.byType(Tile)).first;
+      expect(tester.getSemantics(secondRow), isSemantics(isButton: true, isSelected: true));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('电脑上窗口不宽：仍是上面一排代理组标签，没有左边那一列', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(tester, width: 900);
+      expect(find.byKey(const ValueKey('proxies-group-rail')), findsNothing);
+      expect(find.byKey(const ValueKey('proxies-group-tabs')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('平板（触控，走同一个框架）：没连接时没有那一条说明', (tester) async {
     await pump(tester);
     vpn.push(const VpnState());
@@ -174,8 +216,11 @@ void main() {
     vpn.push(const VpnState());
     await tester.pumpAndSettle();
     expect(tester.getRect(note).right, moreOrLessEquals(tester.getRect(test).right, epsilon: 0.5));
-    // 「连接」键贴着说明，不在窗口另一头
-    expect(tester.getRect(find.byKey(const ValueKey('proxies-connect'))).right, lessThan(1000));
+    // 「连接」键在表的右边线以内，不在窗口另一头
+    expect(
+      tester.getRect(find.byKey(const ValueKey('proxies-connect'))).right,
+      lessThanOrEqualTo(tester.getRect(find.byType(ProxyTile).first).right + 0.5),
+    );
     SettingsStorage().proxiesViewMode = 0;
     await tester.pumpWidget(const SizedBox());
     await pump(tester, width: 1600);
@@ -306,8 +351,11 @@ void main() {
       SettingsStorage().proxiesViewMode = 1;
       await pump(tester, width: 1600);
       final wide = tester.getRect(find.byType(ProxyTile).first);
-      expect(wide.width, lessThanOrEqualTo(900));
-      expect(wide.left, lessThan(30));
+      // 这么宽时左边是代理组那一列：表在它右边，最宽 1100（含两边的边）
+      final rail = tester.getRect(find.byKey(const ValueKey('proxies-group-rail')));
+      expect(wide.width, lessThanOrEqualTo(1100 - 28));
+      expect(wide.left, greaterThan(rail.right));
+      expect(wide.left, lessThan(rail.right + 30));
       await pump(tester, width: 700);
       final normal = tester.getRect(find.byType(ProxyTile).first);
       expect(normal.right, greaterThan(700 - 30));
@@ -378,7 +426,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       SettingsStorage().proxiesViewMode = 1;
-      await pump(tester, width: 1920, textScale: 1.85);
+      await pump(tester, width: 2560, textScale: 1.85);
       expect(find.byType(ProxyTile), findsWidgets);
       expect(find.byType(GridView), findsNothing);
       expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);

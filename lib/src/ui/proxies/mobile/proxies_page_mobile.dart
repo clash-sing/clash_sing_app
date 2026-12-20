@@ -182,20 +182,37 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   bool get _embeddedDesk => widget.embedded && _dense;
 
   /// 单列最宽这么多（含左右各 14 的边）：鼠标操作的平台上是一张表；平板上一行 640，
-  /// 名字和延迟不隔着整个屏幕。
-  double get _tableMaxWidth => _dense ? DesktopLook.tableMaxWidth : shellColumnMaxWidth + 28;
+  /// 名字和延迟不隔着整个屏幕。左边有代理组那一列时右边那一栏比较宽，表也放宽（[_railListMaxWidth]）。
+  double get _tableMaxWidth => _rail ? _railListMaxWidth : (_dense ? DesktopLook.tableMaxWidth : shellColumnMaxWidth + 28);
+
+  /// 现在是不是左边一列代理组的排法。由页面的宽度定（[_railFor]），排版时写进来。
+  bool _rail = false;
+
+  /// 鼠标操作的平台上的节点页（不是嵌在主页里的那一份）够宽时：代理组排成左边一列，每一组写
+  /// 怎么选和选中的节点；右边是这一组的节点。组多的时候上面一排标签放不下，也看不出各组选了谁。
+  /// 门槛按系统字号折算。
+  bool _railFor(double width) =>
+      _dense && !widget.embedded && width / MediaQuery.textScalerOf(context).scale(1) >= 1000;
+
+  /// 左边那一列多宽（跟着系统字号变宽）。
+  double get _railWidth => scaledExtent(context, 232);
+
+  /// 有左边那一列、节点是一张表时，表最宽多少（含左右各 14 的边）：再宽，名字和延迟隔得太远。
+  /// 排成多列时不限，格子铺满。
+  static const double _railListMaxWidth = 1100;
 
   /// 单列的表有宽度上限时，表上面那几行右边多留多少：它们的右边跟着表的右边收。[width] 是整个列表区的宽度。
-  double _tableEnd(BuildContext context, double width) {
-    final grid =
-        (_embeddedDesk || SettingsStorage().proxiesViewMode == 0) &&
-        proxiesUseGrid(
-          textScale: MediaQuery.textScalerOf(context).scale(1),
-          columnWidth: proxiesColumnsFor(width, dense: _dense).$2,
-          desktop: _dense,
-        );
-    return grid ? 0 : math.max(0.0, width - _tableMaxWidth);
-  }
+  double _tableEnd(BuildContext context, double width) =>
+      _gridAt(context, width) ? 0 : math.max(0.0, width - _tableMaxWidth);
+
+  /// 这么宽的列表区里节点排成多列（格子），不是一张表。
+  bool _gridAt(BuildContext context, double width) =>
+      (_embeddedDesk || SettingsStorage().proxiesViewMode == 0) &&
+      proxiesUseGrid(
+        textScale: MediaQuery.textScalerOf(context).scale(1),
+        columnWidth: proxiesColumnsFor(width, dense: _dense).$2,
+        desktop: _dense,
+      );
 
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
@@ -582,7 +599,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               padding: EdgeInsets.fromLTRB(
                 14 - PageTitle.edgeInset,
                 12,
-                14 - PageTitle.edgeInset + (_dense ? _tableEnd(context, full.maxWidth) : 0),
+                14 - PageTitle.edgeInset + (!_dense ? 0 : _titleEnd(full.maxWidth)),
                 0,
               ),
               child: PageTitle(
@@ -635,7 +652,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       )
                     : KeyedSubtree(
                         key: const ValueKey('proxies-online'),
-                        child: Column(
+                        child: LayoutBuilder(builder: (context, page) {
+                          final rail = _rail = _railFor(page.maxWidth);
+                          final column = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
               // 鼠标操作的平台、没连接：列表看得到，但换节点和测延迟要连接后才行。说一句，给一颗「连接」
@@ -649,7 +668,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               if (_desktop && !widget.embedded) _buildToolbar(context),
               if (widget.embedded)
                 _buildEmbeddedHeader(state, controller)
-              else
+              else if (!rail)
                 _buildGroupTabs(state, controller),
               Expanded(
                 // 换代理组时这一组的列表 200ms 淡入（和设计稿一致，不做左右滑动翻页）
@@ -671,13 +690,95 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 ),
               ),
                           ],
-                        ),
+                        );
+                          if (!rail) return column;
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(width: _railWidth, child: _buildGroupRail(state, controller)),
+                              SizedBox(width: 1, child: ColoredBox(color: AppTone.of(context).track)),
+                              Expanded(child: column),
+                            ],
+                          );
+                        }),
                       ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// 标题那一行右边多留多少：「测速」的右边和下面节点那一栏的右边对齐。
+  double _titleEnd(double width) {
+    // 标题比下面的列表先排：这里先按宽度定下是不是左右分栏，表的上限跟着它
+    _rail = _railFor(width);
+    return _tableEnd(context, _rail ? width - _railWidth - 1 : width);
+  }
+
+  /// 左边那一列：一组一行，组名下面一行小字写怎么选（手动 / 自动）和现在选中的节点。
+  /// 现在看的那一组用选中行的底色，名字是深蓝的粗体。
+  Widget _buildGroupRail(ProxiesState state, TabController controller) {
+    final l10n = S.of(context);
+    final tone = AppTone.of(context);
+    final shown = controller.index.clamp(0, state.groups.length - 1);
+    String way(ClientGroup g) => switch (g.type) {
+      OutboundType.selector => l10n.groupManual,
+      OutboundType.urltest => l10n.groupAuto,
+      _ => g.type,
+    };
+    return ListView.builder(
+      key: const ValueKey('proxies-group-rail'),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
+      itemCount: state.groups.length,
+      itemBuilder: (context, i) {
+        final group = state.groups[i];
+        final selected = i == shown;
+        final chosen = group.selected;
+        final note = chosen.isEmpty ? way(group) : '${way(group)} · ${displayNodeName(chosen)}';
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: HoverBuilder(
+            builder: (context, hovered) => Tile(
+              radius: PointerDensity.rowRadius,
+              selected: selected,
+              adapt: false,
+              color: selected
+                  ? DesktopLook.selectedFill(tone)
+                  : hovered
+                  ? DesktopLook.hover(tone)
+                  : tone.card.withValues(alpha: 0),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              minHeight: scaledExtent(context, 50),
+              onTap: () => controller.animateTo(i),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    group.tag,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppType.s14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                      color: selected ? tone.sel : tone.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: AppType.s12, color: tone.mut),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -927,6 +1028,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 顶上一排代理组：选中的是深蓝胶囊，换组时胶囊滑过去。
   Widget _buildGroupTabs(ProxiesState state, TabController controller) {
     return SizedBox(
+      key: const ValueKey('proxies-group-tabs'),
       // 系统字号调大时跟着长高，不裁字
       height: scaledExtent(context, _dense ? PointerDensity.row : 48),
       child: EdgeFade(
