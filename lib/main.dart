@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -60,7 +61,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // 捕获 Dart 层未处理的异步异常
   PlatformDispatcher.instance.onError = (error, stack) {
@@ -89,8 +90,13 @@ void main() async {
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
   // 窗口在 MMKV 之后：要读上次关掉时窗口的位置和尺寸
-  await _initDesktopWindow();
+  // 开机自启：窗口不弹出来，只在托盘里。托盘没起来时仍然显示窗口，不然找不到它
+  final startHidden = io.Platform.isWindows && args.contains(autoStartArg);
+  await _initDesktopWindow(show: !startHidden);
   await TrayService.instance.init();
+  if (startHidden && !TrayService.instance.isReady) await windowManager.show();
+  // 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
+  if (AutoStartService.instance.isEnabled) await AutoStartService.instance.enable();
   await PubspecReader().init();
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
@@ -168,7 +174,7 @@ Widget appProviders({required Widget child}) => MultiBlocProvider(
 );
 
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
-Future<void> _initDesktopWindow() async {
+Future<void> _initDesktopWindow({bool show = true}) async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) {
     return;
   }
@@ -216,6 +222,7 @@ Future<void> _initDesktopWindow() async {
   await windowManager.waitUntilReadyToShow(options, () async {
     if (position != null) await windowManager.setPosition(position);
     if (restored != null && SettingsStorage().windowMaximized) await windowManager.maximize();
+    if (!show) return;
     await windowManager.show();
     await windowManager.focus();
   });

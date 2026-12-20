@@ -2,6 +2,7 @@
 
 #include <flutter/standard_method_codec.h>
 
+#include <cwchar>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -70,8 +71,11 @@ bool FlutterWindow::OnCreate() {
   ::ChangeWindowMessageFilterEx(GetHandle(), WM_COPYDATA, MSGFLT_ALLOW,
                                 nullptr);
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+  // 开机自启（带 --autostart 启动）时窗口不弹出来，只在托盘里；托盘没起来时由 Dart 侧显示
+  // （见 auto_start_service.dart 和 main.dart）
+  const bool start_hidden = ::wcsstr(::GetCommandLineW(), L"--autostart") != nullptr;
+  flutter_controller_->engine()->SetNextFrameCallback([this, start_hidden]() {
+    if (!start_hidden) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is

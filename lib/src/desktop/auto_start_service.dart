@@ -6,6 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart';
 
 /// 注册表读写的抽象接口，便于注入单测（同插件 SystemProxyApplier 思路）。
+/// 开机自启时的启动参数：带着它启动时窗口不弹出来，只在托盘里（见 main.dart 和
+/// windows/runner/flutter_window.cpp）。
+const autoStartArg = '--autostart';
+
 abstract class AutoStartApplier {
   /// 自启项是否存在于注册表 Run 键。
   bool valueExists();
@@ -56,8 +60,9 @@ class AutoStartService {
   Future<void> enable() async {
     if (!_isWindows()) return;
     try {
-      // 外层加双引号，防止 exe 路径含空格时被 Run 键错误解析。
-      await _applier.write('"${io.Platform.resolvedExecutable}"');
+      // 路径外面加双引号，防止 exe 路径含空格时被 Run 键错误解析。
+      // 带上 [autoStartArg]：开机时只在托盘里，不弹出窗口
+      await _applier.write('"${io.Platform.resolvedExecutable}" $autoStartArg');
     } catch (e) {
       debugPrint('启用开机自启失败: $e');
     }
