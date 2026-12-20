@@ -673,6 +673,14 @@ class SEn extends S {
   String get connectFailRuleSet => 'Rules not loaded';
 
   @override
+  String get connectFailPortInUse =>
+      'A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.';
+
+  @override
+  String get connectFailBadConfig =>
+      'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
+
+  @override
   String get daysUnit => 'days';
 
   @override

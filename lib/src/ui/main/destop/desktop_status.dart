@@ -31,7 +31,15 @@ class DesktopStatus extends StatelessWidget {
   static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
     VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
     VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-    VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
+    // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
+    VpnErrorKind.other =>
+      detail == null || detail.isEmpty
+          ? null
+          : switch (VpnErrorText.hintOf(detail)) {
+              VpnErrorHint.portInUse => '${l10n.connectFailPortInUse}\n$detail',
+              VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
+              null => detail,
+            },
   };
 
   /// 当前节点的名字。

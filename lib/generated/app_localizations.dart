@@ -1355,6 +1355,18 @@ abstract class S {
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
 
+  /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。'**
+  String get connectFailPortInUse;
+
+  /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅里有内核读不了的配置：更新一次订阅试试；还不行，把下面这行发给订阅的提供方。'**
+  String get connectFailBadConfig;
+
   /// No description provided for @daysUnit.
   ///
   /// In zh, this message translates to:

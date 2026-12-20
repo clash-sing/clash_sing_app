@@ -658,6 +658,12 @@ class SZh extends S {
   String get connectFailRuleSet => '规则集下载失败';
 
   @override
+  String get connectFailPortInUse => '本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。';
+
+  @override
+  String get connectFailBadConfig => '订阅里有内核读不了的配置：更新一次订阅试试；还不行，把下面这行发给订阅的提供方。';
+
+  @override
   String get daysUnit => '天';
 
   @override
@@ -2122,6 +2128,13 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailRuleSet => '規則集下載失敗';
+
+  @override
+  String get connectFailPortInUse =>
+      '本機的連接埠被別的程式佔用了：在設定裡換一個「系統代理連接埠」，或關掉佔用它的程式。';
+
+  @override
+  String get connectFailBadConfig => '訂閱裡有核心讀不了的設定：更新一次訂閱試試；還不行，把下面這行發給訂閱的提供方。';
 
   @override
   String get daysUnit => '天';

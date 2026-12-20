@@ -65,9 +65,9 @@ void main() {
   testWidgets('没连上、不是有固定说法的那两类：写具体原因，不重复「连接失败」', (tester) async {
     await pump(
       tester,
-      const DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use'),
+      const DesktopStatus(failure: VpnErrorKind.other, reason: 'dial tcp 203.0.113.7:443: i/o timeout'),
     );
-    expect(find.text('bind: address already in use'), findsOneWidget);
+    expect(find.text('dial tcp 203.0.113.7:443: i/o timeout'), findsOneWidget);
     expect(find.text('连接失败'), findsNothing);
   });
 

@@ -286,6 +286,8 @@
   "connectFailThen": "{reason}. {retry}",
   "connectFailNoPermission": "VPN not allowed",
   "connectFailRuleSet": "Rules not loaded",
+  "connectFailPortInUse": "A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.",
+  "connectFailBadConfig": "The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.",
   "daysUnit": "days",
   "neverExpires": "Never",
   "noExpiryDate": "No expiry date",
