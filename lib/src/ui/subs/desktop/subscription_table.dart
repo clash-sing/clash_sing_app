@@ -217,6 +217,8 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     final busy = entry.syncStatus == SyncStatus.loading;
     // 失败以后正在重试的这段时间里，失败的那一行不收起
     final failed = entry.syncStatus == SyncStatus.error || (busy && entry.failure != null);
+    // 这一行下面有一小行（失败的原因、跳过的节点）
+    final noted = failed || entry.skipped.isNotEmpty;
     final count = '${profile.outboundsCount ?? '--'}';
     final updated = updatedShort(l10n, profile.lastUpdated);
     final small = TextStyle(fontSize: AppType.s11, color: tone.mut);
@@ -295,8 +297,10 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                constraints: BoxConstraints(minHeight: scaledExtent(context, 54)),
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                // 下面跟着失败、跳过节点那一小行时：这一行的下边距挪到那一小行的下面，
+                // 它贴着自己这一行、和下一行隔开，看得出是哪个订阅的。行里的内容不动
+                constraints: BoxConstraints(minHeight: scaledExtent(context, 54) - (noted ? 8 : 0)),
+                padding: EdgeInsets.only(top: 8, bottom: noted ? 0 : 8),
                 alignment: AlignmentDirectional.centerStart,
                 child: columns.layout(
                   name: name,
@@ -336,6 +340,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
                 capsuleColor: tone.ink.withValues(alpha: 0.08),
                 profileName: profile.name,
               ),
+              if (noted) const SizedBox(height: 8),
             ],
           ),
         ),
