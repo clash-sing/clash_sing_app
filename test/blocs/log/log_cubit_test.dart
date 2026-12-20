@@ -153,6 +153,23 @@ void main() {
     expect(cubit.state.logs.single.log, contains('after'));
   });
 
+  test('关掉一个级别：已经在列表里的这一级的行也拿掉（不是只管以后来的）', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    fake.logController.add([
+      const ClientLog(level: 4, message: 'INFO a'),
+      const ClientLog(level: 2, message: 'ERROR b'),
+      const ClientLog(level: 4, message: 'INFO c'),
+    ]);
+    await pumpEventQueue();
+    cubit.onFilterChanged(LogLevel.info, false);
+    expect(cubit.state.logs.map((l) => l.level), [LogLevel.error]);
+  });
+
   test('在设置里改了日志级别：重算以后新级别的行收得到，原来关掉的级别仍然关着', () async {
     SettingsStorage().logLevel = LogLevel.warn;
     final fake = _FakeSingBox();

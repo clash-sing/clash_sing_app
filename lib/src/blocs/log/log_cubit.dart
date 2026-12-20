@@ -110,7 +110,14 @@ class LogCubit extends Cubit<LogState> {
   void onFilterChanged(LogLevel logLevel, bool isChecked) {
     final newLevelFilters = Map<LogLevel, bool>.from(state.levelFilters);
     newLevelFilters[logLevel] = isChecked;
-    emit(state.copyWith(levelFilters: newLevelFilters));
+    // 筛选管的是列表里有什么：关掉一个级别，已经收下的这一级的行也拿掉，不只是以后不收。
+    // 重新打开只管以后来的行（关掉期间的行没有收）
+    emit(
+      state.copyWith(
+        levelFilters: newLevelFilters,
+        logs: isChecked ? null : [for (final log in state.logs) if (log.level != logLevel) log],
+      ),
+    );
   }
 
   /// 常驻的那一份最多留这么多行；超过以后丢最旧的。
