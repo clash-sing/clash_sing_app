@@ -443,6 +443,47 @@ void main() {
     expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
   });
 
+  testWidgets('电脑上嵌在主页里：比一张表宽时排成多列，铺满整个宽度；不够宽时仍是一张表（节点页选的视图不管这里）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SettingsStorage().proxiesViewMode = 1;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      vpn.push(const VpnState(proxyState: ProxyStarted()));
+      Future<void> at(double width) async {
+        tester.view.physicalSize = Size(width, 700);
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<VpnBloc>.value(value: vpn),
+              BlocProvider<ProfileCubit>.value(value: profile),
+              BlocProvider<ProxiesCubit>.value(value: proxies),
+            ],
+            child: MaterialApp(
+              theme: lightTheme,
+              locale: const Locale('zh'),
+              localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+              supportedLocales: S.supportedLocales,
+              home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: 'proxy')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await at(1300);
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, greaterThanOrEqualTo(3));
+      expect(tester.getRect(find.byType(ProxyTile).first).left, 14);
+
+      await at(860);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byType(ListView), findsWidgets);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('电脑上嵌在主页里的那一份只管一个代理组：没有一排标签，写着有多少个节点，有去节点页的入口', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {

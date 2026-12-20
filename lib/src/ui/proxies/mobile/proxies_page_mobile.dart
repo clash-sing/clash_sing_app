@@ -177,6 +177,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 按鼠标的尺寸排（见 [PointerDensity]）：只跟平台走。平板走桌面主框架时仍按手指的尺寸。
   bool get _dense => isDesktopPlatform;
 
+  /// 鼠标操作的平台上嵌在主页里：比一张表宽时排成多列，不够宽时是一张表；不看节点页选的视图。
+  /// 主页上面的曲线铺满内容区，节点也铺满，不在右边空出一大块。
+  bool get _embeddedDesk => widget.embedded && _dense;
+
   /// 单列最宽这么多（含左右各 14 的边）：鼠标操作的平台上是一张表；平板上一行 640，
   /// 名字和延迟不隔着整个屏幕。
   double get _tableMaxWidth => _dense ? DesktopLook.tableMaxWidth : shellColumnMaxWidth + 28;
@@ -184,7 +188,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 单列的表有宽度上限时，表上面那几行右边多留多少：它们的右边跟着表的右边收。[width] 是整个列表区的宽度。
   double _tableEnd(BuildContext context, double width) {
     final grid =
-        SettingsStorage().proxiesViewMode == 0 &&
+        (_embeddedDesk || SettingsStorage().proxiesViewMode == 0) &&
         proxiesUseGrid(
           textScale: MediaQuery.textScalerOf(context).scale(1),
           columnWidth: proxiesColumnsFor(width, dense: _dense).$2,
@@ -685,8 +689,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final tone = AppTone.of(context);
     final shown = state.groups[controller.index.clamp(0, state.groups.length - 1)];
     if (!_dense) return _buildTouchEmbeddedHeader(state, controller, shown);
-    return LayoutBuilder(builder: (context, full) => Padding(
-      padding: EdgeInsets.fromLTRB(24, 2, 14 + math.max(0.0, full.maxWidth - _tableMaxWidth), 2),
+    // 宽的时候下面是铺满的多列（见 [_embeddedDesk]），这一行也铺满
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
       child: Row(
         children: [
           // 有多少个可选的。组名和「手动选择」不写（节点页里有）；自动选择才写
@@ -766,7 +771,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           ),
         ],
       ),
-    ));
+    );
   }
 
   /// 平板的主页上，节点列表上面的一行：这一组在订阅里的名字、有多少个节点，右边是「测速」。
@@ -1157,10 +1162,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       );
     }
 
-    // 鼠标操作的平台上嵌入时一律单列
-    if (SettingsStorage().proxiesViewMode == 0 && !(widget.embedded && _dense)) {
+    if (_embeddedDesk || SettingsStorage().proxiesViewMode == 0) {
       return LayoutBuilder(
         builder: (context, constraints) {
+          if (_embeddedDesk && constraints.maxWidth <= _tableMaxWidth) return table();
           // 手机上两列；宽窗口（桌面）按宽度多排几列
           final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）

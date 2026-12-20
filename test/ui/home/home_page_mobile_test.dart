@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
@@ -352,15 +351,15 @@ void main() {
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
     for (final width in [700.0, 1400.0]) {
-      testWidgets('内容宽 $width：网速曲线左右都画到内容区的边上；上面的内容和节点表停在表宽处', (tester) async {
+      testWidgets('内容宽 $width：网速曲线左右都画到内容区的边上；「断开」和出站模式那一排也靠到右边（节点宽了排成多列）', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         try {
           await open(tester, width);
           final wave = rectOf(tester, 'home-wave');
           expect(wave.left, 0);
           expect(wave.width, width);
-          // 「断开」仍停在节点表的右边线里面
-          expect(rectOf(tester, 'home-disconnect').right, lessThanOrEqualTo(math.min(width, DesktopLook.tableMaxWidth)));
+          expect(rectOf(tester, 'home-disconnect').right, width - 20);
+          expect(tester.getRect(find.byKey(status)).right, width - 19);
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }

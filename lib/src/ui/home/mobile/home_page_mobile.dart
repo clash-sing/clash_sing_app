@@ -828,9 +828,8 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-          // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、模式那一排、分隔线）。
-          // 曲线不停：它是这一段的底边，左右都画到内容区的边上，停在中间像是没画完
-          final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
+          // 窗口很宽时每一层都铺满内容区：曲线是这一段的底边，停在中间像是没画完；
+          // 下面的节点比一张表宽时排成多列（见 ProxiesPageMobile），右边和曲线一起到内容区的边上
           // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
           // 窄的时候让到 150，长地址截断
           final chipMax = box.maxWidth < 580 ? 150.0 : 220.0;
@@ -848,10 +847,10 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 出站模式的三个词都写成一行至少要多宽；出口那一段最多多宽（胶囊按最宽的算）
           final modeNeed = fitLabelsMinWidth(context, modeLabels);
           final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + 4 + pointerExtent(48);
-          final exitBelow = modeNeed > box.maxWidth - 24 - 19 - extraEnd - 12 - exitMax;
+          final exitBelow = modeNeed > box.maxWidth - 24 - 19 - 12 - exitMax;
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
           // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
-          final modeRow = box.maxWidth - 24 - 19 - extraEnd - (exitBelow ? 0 : 12 + exitMax);
+          final modeRow = box.maxWidth - 24 - 19 - (exitBelow ? 0 : 12 + exitMax);
           final hintBelow = box.maxWidth < 660 || (modeRow - 14) / 2 < modeNeed;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -863,7 +862,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(24, 18, 20 + extraEnd, 0),
+                    padding: const EdgeInsets.fromLTRB(24, 18, 20, 0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -885,7 +884,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(24, 18, 24 + extraEnd, 0),
+                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
                     child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
                   ),
                   SizedBox(
@@ -903,7 +902,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               // 第二层：一排——出站模式和它的一句说明在左，出口在右。没有订阅时整层不画
               if (hasSub) ...[
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, 0, 19 + extraEnd, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 19, 0),
                   child: KeyedSubtree(
                     key: const ValueKey('home-status'),
                     child: SizedBox(
@@ -958,7 +957,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 // 三个词和出口放不进一排：出口自己占一行，靠左，三个词不折成两截
                 if (exitBelow)
                   Padding(
-                    padding: EdgeInsets.fromLTRB(24, 0, 19 + extraEnd, 4),
+                    padding: const EdgeInsets.fromLTRB(24, 0, 19, 4),
                     child: Row(children: exit),
                   ),
                 // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
@@ -974,7 +973,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
               ],
-              Padding(padding: EdgeInsets.fromLTRB(14, 0, 14 + extraEnd, 0), child: line()),
+              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 0), child: line()),
               const SizedBox(height: 6),
               // 第三层：换节点
               Expanded(

@@ -173,10 +173,11 @@ void main() {
     expect(shown(tester), isA<(List<String>, int)>().having((s) => s.$2, '列数', 1).having((s) => s.$1, '顺序', byName));
   });
 
-  testWidgets('鼠标操作的平台、窗口很宽：主页的出口 IP、「测速」「全部代理组」都和节点表右边对齐', (tester) async {
+  testWidgets('鼠标操作的平台、窗口很宽：节点排成多列铺满；主页的出口 IP、「测速」「全部代理组」都和节点的右边对齐', (tester) async {
     await pump(tester, const Size(1318, 780), connected: true);
-    final right = tester.getRect(find.byType(ProxyTile).first).right;
-    expect(right, lessThan(900));
+    // 多列的右边（列表左右各留 14）
+    final right = tester.getRect(find.byType(GridView)).right - 14;
+    expect(right, greaterThan(1200));
     expect(tester.getRect(find.byKey(const ValueKey('proxies-all-groups'))).right, closeTo(right, 14));
     expect(tester.getRect(find.byKey(const ValueKey('home-strip'))).right, closeTo(right, 14));
   }, variant: TargetPlatformVariant.desktop());
