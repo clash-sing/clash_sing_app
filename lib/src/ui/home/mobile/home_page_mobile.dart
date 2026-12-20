@@ -2726,6 +2726,8 @@ class _RawReason extends StatelessWidget {
         Flexible(
           child: Tooltip(
             message: text,
+            // 读屏读的是原文本身（不受截断影响）：提示再挂一个同样的全文，会读两遍
+            excludeFromSemantics: true,
             child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
           ),
         ),

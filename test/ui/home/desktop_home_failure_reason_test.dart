@@ -72,6 +72,19 @@ void main() {
     }
   });
 
+  testWidgets('读屏只读一遍原文：悬停提示（同一段全文）不再单独挂一个提示', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final handle = tester.ensureSemantics();
+    try {
+      await open(tester);
+      expect(find.semantics.byPredicate((n) => n.label.contains(raw)), findsAtLeast(1), reason: '原文本身照旧读得到');
+      expect(find.semantics.byPredicate((n) => n.tooltip.contains(raw)), findsNothing);
+    } finally {
+      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('「Copy」和旁边的原文用同一种字体（不退回到系统默认字体）', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
