@@ -122,17 +122,21 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
     return AlertDialog(
       title: Text(s.serviceRestoreDialogTitle),
       content: _starting
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Flexible(child: Text(s.serviceRestoreStarting)),
-              ],
+          // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
+          ? Semantics(
+              liveRegion: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 16),
+                  Flexible(child: Text(s.serviceRestoreStarting)),
+                ],
+              ),
             )
           : Text(s.serviceRestoreDialogMessage),
       actions: dialogActions([

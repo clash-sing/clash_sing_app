@@ -262,6 +262,25 @@ void main() {
     expect(spyCubit.refreshCalls, 1);
   });
 
+  testWidgets('点「启动服务」以后按钮收起、换成「正在启动」：这一行读屏会播报（状态变了）', (tester) async {
+    fakeSingBox.status = WindowsServiceStatus.stopped;
+    fakeSingBox.startGate = Completer<void>();
+    final handle = tester.ensureSemantics();
+    await pumpHost(tester);
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    final starting = S.of(tester.element(find.byType(AlertDialog))).serviceRestoreStarting;
+    expect(
+      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains(starting)),
+      findsOneWidget,
+    );
+    fakeSingBox.startGate!.complete();
+    await tester.pumpAndSettle();
+    handle.dispose();
+  });
+
   testWidgets('启动等待期间点击对话框外部不会误关', (tester) async {
     fakeSingBox.status = WindowsServiceStatus.stopped;
     fakeSingBox.startGate = Completer<void>();

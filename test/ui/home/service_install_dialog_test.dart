@@ -70,6 +70,20 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('点「安装服务」以后按钮收起、换成「正在安装」：这一行读屏会播报（状态变了）', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    expect(
+      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('正在安装服务')),
+      findsOneWidget,
+    );
+    result.complete(true);
+    await tester.pumpAndSettle();
+    handle.dispose();
+  });
+
   testWidgets('没装上（例如在权限确认上点了否）：说清没有它就连不上；两个键：重试、关闭；点「关闭」关掉', (tester) async {
     await open(tester);
     await tester.tap(find.text('安装服务'));

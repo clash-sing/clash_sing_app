@@ -53,13 +53,17 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       title: Text(_step == _Step.failed ? s.serviceInstallFailedTitle : s.serviceNotInstalledTitle),
       content: switch (_step) {
         _Step.ask => Text('${s.serviceNotInstalledMessage}\n${s.serviceInstallHint}'),
-        _Step.installing => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-            const SizedBox(width: 16),
-            Flexible(child: Text(s.serviceInstalling)),
-          ],
+        // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
+        _Step.installing => Semantics(
+          liveRegion: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 16),
+              Flexible(child: Text(s.serviceInstalling)),
+            ],
+          ),
         ),
         _Step.failed => Text(s.serviceInstallFailed),
       },
