@@ -1704,4 +1704,12 @@ class SEn extends S {
 
   @override
   String get logsPausedNote => 'Paused';
+
+  @override
+  String get followDefault => 'Follow default';
+
+  @override
+  String followDefaultWith(String value) {
+    return 'Follow default ($value)';
+  }
 }

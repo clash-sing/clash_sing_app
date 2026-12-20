@@ -638,5 +638,8 @@
   "labeledValue": "{label} {value}",
   "shortcutContextMenu": "打開選單",
   "logsPausedEmpty": "已暫停接收日誌，點右上角的「繼續」接著收",
-  "logsPausedNote": "已暫停接收"
+  "logsPausedNote": "已暫停接收",
+  "followDefault": "跟隨預設值",
+  "followDefaultWith": "跟隨預設值（{value}）",
+  "@followDefaultWith": {"placeholders": {"value": {"type": "String"}}}
 }

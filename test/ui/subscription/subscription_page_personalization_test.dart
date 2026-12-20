@@ -620,20 +620,38 @@ void main() {
     }
     return [
       for (final field in tester.widgetList<TextField>(find.byType(TextField)))
-        if (field.decoration?.hintText?.startsWith('跟随全局') ?? false) field.decoration?.hintText,
+        if (field.decoration?.hintText?.startsWith('跟随') ?? false) field.decoration?.hintText,
     ];
   }
 
-  testWidgets('桌面、全局没设 User-Agent：占位字写「跟随全局（默认 User-Agent）」', (tester) async {
+  // 桌面的设置页没有「全局设置」这一层，那一组叫「订阅的默认值」：桌面上写「跟随默认值」
+  testWidgets('桌面、全局没设 User-Agent：占位字写「跟随默认值（默认 User-Agent）」；证书那一项也写「跟随默认值」', (tester) async {
     expect(await followHintsWithDefault(tester), [
-      '跟随全局（sing-box/1.0 example）',
-      '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）',
+      '跟随默认值（sing-box/1.0 example）',
+      '跟随默认值（${FlutterSingBoxConstants.defaultTestUrl}）',
     ]);
+    final choice = find.byKey(const ValueKey('allow-insecure'));
+    expect(find.descendant(of: choice, matching: find.text('跟随默认值')), findsWidgets);
+    expect(find.descendant(of: choice, matching: find.text('跟随全局')), findsNothing);
+    expect(tester.widget<SlideGrid>(choice).labelOf!(0), '跟随默认值');
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
-  testWidgets('手机、全局没设 User-Agent：占位字仍只写「跟随全局」', (tester) async {
+  testWidgets('手机、全局没设 User-Agent：占位字仍只写「跟随全局」；证书那一项也照旧', (tester) async {
     expect(await followHintsWithDefault(tester), ['跟随全局', '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）']);
+    expect(tester.widget<SlideGrid>(find.byKey(const ValueKey('allow-insecure'))).labelOf!(0), '跟随全局');
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  test('「跟随默认值」三种语言都有', () {
+    for (final (locale, plain, withValue) in const [
+      (Locale('zh'), '跟随默认值', '跟随默认值（v）'),
+      (Locale('en'), 'Follow default', 'Follow default (v)'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '跟隨預設值', '跟隨預設值（v）'),
+    ]) {
+      final l10n = lookupS(locale);
+      expect(l10n.followDefault, plain, reason: '$locale');
+      expect(l10n.followDefaultWith('v'), withValue, reason: '$locale');
+    }
+  });
 
   test('编辑订阅里这一节和证书那一项，用的是设置页的名字（三种语言）', () {
     for (final locale in const [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {

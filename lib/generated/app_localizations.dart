@@ -3034,6 +3034,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'已暂停接收'**
   String get logsPausedNote;
+
+  /// 桌面编辑订阅：用设置页里「订阅的默认值」那一组的值（桌面的设置页没有「全局设置」这一层）
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随默认值'**
+  String get followDefault;
+
+  /// 桌面编辑订阅：输入框空着时的占位字，括号里是现在的默认值
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随默认值（{value}）'**
+  String followDefaultWith(String value);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

@@ -1031,15 +1031,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         joinTop: true,
         joinBottom: true,
         selected: state.allowInsecure == null ? 0 : (state.allowInsecure! ? 1 : 2),
-        labelOf: (i) => [l10n.followGlobalDefault, l10n.on, l10n.off][i],
+        labelOf: (i) => [_followDefault(l10n), l10n.on, l10n.off][i],
         onSelect: (i) => cubit.updateAllowInsecure(i == 0 ? null : i == 1),
         itemBuilder: (context, i, selected) => FitLabel(
-          [l10n.followGlobalDefault, l10n.on, l10n.off][i],
+          [_followDefault(l10n), l10n.on, l10n.off][i],
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
       ),
     ];
   }
+
+  /// 空着、用设置页的值时怎么写。桌面的设置页没有「全局设置」这一层，那一组叫「订阅的默认值」：
+  /// 桌面上写「跟随默认值」；手机的设置页里有「全局设置」，写「跟随全局」。
+  String _followDefault(S l10n) => isDesktopPlatform ? l10n.followDefault : l10n.followGlobalDefault;
+  String _followDefaultWith(S l10n, String value) =>
+      isDesktopPlatform ? l10n.followDefaultWith(value) : l10n.followGlobalWith(value);
 
   /// 「覆盖订阅的默认值」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
   Widget _buildPersonalizationSection(
@@ -1118,11 +1124,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           decoration: _deco(
             const BorderRadius.vertical(top: outer, bottom: inner),
             label: l10n.userAgent,
-            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」。全局未设时：桌面上括号里是默认 User-Agent
+            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」（桌面写「跟随默认值」，见 _followDefault）。全局未设时：桌面上括号里是默认 User-Agent
             // （设置页的框里显示的同一个值，和测试 URL 一个写法），手机上只写「跟随全局」
             hint: switch (SettingsStorage().userAgent ?? (isDesktopPlatform ? _defaultUserAgent(context) : null)) {
-              final ua? => l10n.followGlobalWith(ua),
-              null => l10n.followGlobalDefault,
+              final ua? => _followDefaultWith(l10n, ua),
+              null => _followDefault(l10n),
             },
           ),
           onSaved: (value) => cubit.updateUserAgent(value),
@@ -1146,7 +1152,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
             mid,
             label: l10n.testUrl,
             // 空输入 = 跟随全局：和 User-Agent 一个写法，括号里是当前全局回退值（全局未设则插件默认）
-            hint: l10n.followGlobalWith(SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl),
+            hint: _followDefaultWith(l10n, SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl),
           ),
           onSaved: (value) => cubit.updateTestUrl(value),
         ),

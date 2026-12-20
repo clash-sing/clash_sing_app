@@ -638,5 +638,8 @@
   "labeledValue": "{label}: {value}",
   "shortcutContextMenu": "Open menu",
   "logsPausedEmpty": "Paused. Click Resume at the top right to continue",
-  "logsPausedNote": "Paused"
+  "logsPausedNote": "Paused",
+  "followDefault": "Follow default",
+  "followDefaultWith": "Follow default ({value})",
+  "@followDefaultWith": {"placeholders": {"value": {"type": "String"}}}
 }

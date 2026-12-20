@@ -784,5 +784,9 @@
   "logsPausedEmpty": "已暂停接收日志，点右上角的「继续」接着收",
   "@logsPausedEmpty": {"description": "桌面日志页：暂停接收、列表还是空的时那一句"},
   "logsPausedNote": "已暂停接收",
-  "@logsPausedNote": {"description": "桌面日志页：暂停接收、列表有行时写在搜索框旁边的小字"}
+  "@logsPausedNote": {"description": "桌面日志页：暂停接收、列表有行时写在搜索框旁边的小字"},
+  "followDefault": "跟随默认值",
+  "@followDefault": {"description": "桌面编辑订阅：用设置页里「订阅的默认值」那一组的值（桌面的设置页没有「全局设置」这一层）"},
+  "followDefaultWith": "跟随默认值（{value}）",
+  "@followDefaultWith": {"description": "桌面编辑订阅：输入框空着时的占位字，括号里是现在的默认值", "placeholders": {"value": {"type": "String"}}}
 }

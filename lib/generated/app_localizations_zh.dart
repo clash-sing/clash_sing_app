@@ -1625,6 +1625,14 @@ class SZh extends S {
 
   @override
   String get logsPausedNote => '已暂停接收';
+
+  @override
+  String get followDefault => '跟随默认值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟随默认值（$value）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3247,4 +3255,12 @@ class SZhHant extends SZh {
 
   @override
   String get logsPausedNote => '已暫停接收';
+
+  @override
+  String get followDefault => '跟隨預設值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟隨預設值（$value）';
+  }
 }
