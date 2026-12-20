@@ -272,7 +272,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
                     onSubmitted: (_) => _submit(),
                     // 匹配方式和下面的说明跟着内容变
                     onChanged: (_) => setState(() => ruleError = null),
-                    style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
@@ -474,7 +474,7 @@ class _DropField extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.ink),
               ),
             ),
             Icon(CsIcons.expandMore, size: 18, color: tone.mut),

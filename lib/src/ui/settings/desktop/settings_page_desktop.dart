@@ -320,6 +320,8 @@ class _Group extends StatelessWidget {
           minVerticalPadding: 8,
           // 右边的字和左边的名字同一套字样；不给的话框架用小标签的字样，字距偏大
           leadingAndTrailingTextStyle: theme.listTileTheme.titleTextStyle,
+          titleTextStyle: theme.listTileTheme.titleTextStyle?.copyWith(fontWeight: FontWeight.w400),
+          subtitleTextStyle: theme.listTileTheme.subtitleTextStyle?.copyWith(fontSize: AppType.s12),
           contentPadding: const EdgeInsets.symmetric(horizontal: inset),
         ),
       ),
@@ -334,7 +336,7 @@ class _Group extends StatelessWidget {
               header: true,
               child: Text(
                 title,
-                style: TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w700, color: tone.mut),
+                style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
               ),
             ),
           ),
@@ -447,7 +449,7 @@ class _Trailing extends StatelessWidget {
         if (text case final text?) ...[
           Text(
             text,
-            style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+            style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.ink),
           ),
           const SizedBox(width: 4),
         ],

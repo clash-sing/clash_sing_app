@@ -405,6 +405,25 @@ void main() {
     expect(icons.map((i) => i.size), everyElement(20));
   }, variant: windows);
 
+  TextStyle? styleOf(WidgetTester tester, Finder text) => tester.renderObject<RenderParagraph>(text).text.style;
+
+  testWidgets('字重：行名和右边的值是常规字重，说明 12 号；组名 13 号粗体、正文色（Windows 的中文字体只有常规和粗体两档）', (tester) async {
+    await open(tester, size: const Size(900, 1400));
+    for (final name in ['代理模式', '应用主题', '开机自启']) {
+      expect(styleOf(tester, find.text(name))?.fontWeight, FontWeight.w400, reason: name);
+    }
+    expect(styleOf(tester, find.text('接管整台电脑的流量'))?.fontSize, 12);
+    final group = styleOf(tester, find.text('外观与语言'));
+    expect(group?.fontWeight, FontWeight.w700);
+    expect(group?.fontSize, 13);
+    expect(group?.color, tone.ink);
+    final value = find.descendant(
+      of: find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile)),
+      matching: find.text('系统默认'),
+    );
+    expect(styleOf(tester, value)?.fontWeight, FontWeight.w400);
+  }, variant: windows);
+
   testWidgets('一行里左边的名字和右边的值：同一个字体、同样的字距', (tester) async {
     await open(tester, locale: const Locale('en'));
     TextStyle drawn(String text) => tester.renderObject<RenderParagraph>(find.text(text).first).text.style!;

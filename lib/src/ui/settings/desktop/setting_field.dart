@@ -201,7 +201,7 @@ class _SettingFieldState extends State<SettingField> {
               onChanged: (_) {
                 if (_invalid) setState(() => _invalid = false);
               },
-              style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400),
               decoration: InputDecoration(
                 isDense: true,
                 filled: false,

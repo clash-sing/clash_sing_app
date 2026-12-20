@@ -92,7 +92,7 @@ class RuleTableHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final style = TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w600, color: tone.mut);
+    final style = TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w400, color: tone.mut);
     Widget action(String key, String label, Color ink, VoidCallback onTap) => HoverBuilder(
       builder: (context, hovered) => Pressable(
         key: ValueKey(key),
@@ -274,7 +274,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                      style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.ink),
                     ),
                   ),
                 ),
@@ -354,7 +354,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: AppType.s13,
-                          fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w600,
+                          fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w400,
                           color: widget.picked ? tone.sel : tone.ink,
                         ),
                       ),
@@ -485,7 +485,7 @@ class OriginalRulesHeader extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w700, color: tone.mut),
+                        style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
                       ),
                       if (appDefault)
                         Text(

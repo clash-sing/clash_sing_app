@@ -262,8 +262,8 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
       height: 1.15,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final small = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
-    final hint = TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w600, color: tone.mut, height: 1.3);
+    final small = TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: tone.mut);
+    final hint = TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w400, color: tone.mut, height: 1.3);
     // 主页上的一个大数：上面一行小字写是什么，单位比数小一截。窗口窄、系统文字放大时整个缩小，不截断
     Widget big(String title, String? value, String unit) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,

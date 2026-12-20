@@ -447,6 +447,13 @@ void main() {
     expect(tester.getRect(hint).top, greaterThan(tester.getRect(add).bottom));
   }, variant: desktop);
 
+  testWidgets('订阅名：当前的粗体，别的常规字重', (tester) async {
+    await open(tester);
+    TextStyle? styleOf(String text) => tester.renderObject<RenderParagraph>(find.text(text).first).text.style;
+    expect(styleOf('示例订阅')?.fontWeight, FontWeight.w800);
+    expect(styleOf('备用订阅')?.fontWeight, FontWeight.w400);
+  }, variant: desktop);
+
   testWidgets('最大化：表格最宽 880，标题栏的按钮和它的右边对齐', (tester) async {
     await open(tester, size: const Size(1320, 780));
     expect(tester.getSize(row(1)).width, 880);

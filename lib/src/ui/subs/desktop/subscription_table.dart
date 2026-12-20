@@ -138,7 +138,7 @@ class SubscriptionTableHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     if (columns.stacked) return const SizedBox(height: 4);
     final l10n = S.of(context);
-    final style = TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w600, color: AppTone.of(context).mut);
+    final style = TextStyle(fontSize: AppType.s11, fontWeight: FontWeight.w400, color: AppTone.of(context).mut);
     Widget text(String label) => Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return ExcludeSemantics(
       child: Container(
@@ -259,7 +259,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: AppType.s13,
-                        fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: current ? FontWeight.w800 : FontWeight.w400,
                         color: current ? tone.sel : tone.ink,
                       ),
                     ),

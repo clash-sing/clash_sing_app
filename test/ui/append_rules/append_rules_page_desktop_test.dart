@@ -229,6 +229,15 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: both);
 
+  testWidgets('字重：规则内容、目标和输入框里的字是常规字重', (tester) async {
+    await pump(tester, seed: three);
+    TextStyle? styleOf(Finder f) => tester.renderObject<RenderParagraph>(f).text.style;
+    expect(styleOf(find.text('a.example.com'))?.fontWeight, FontWeight.w400);
+    expect(styleOf(find.descendant(of: row('a.example.com'), matching: find.text('直连')))?.fontWeight, FontWeight.w400);
+    expect(tester.widget<TextField>(input).style?.fontWeight, FontWeight.w400);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: both);
+
   testWidgets('两层规则的切换旁边写着先后', (tester) async {
     const note = '排在订阅自带规则前面，先匹配的先生效';
     await pump(tester, groups: ['节点选择']);

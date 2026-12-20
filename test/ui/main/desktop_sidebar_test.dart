@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,6 +69,18 @@ void main() {
     expect(find.text('Rules'), findsOneWidget);
     expect(find.text('Append rules'), findsNothing);
   });
+
+  TextStyle? styleOf(WidgetTester tester, Finder text) => tester.renderObject<RenderParagraph>(text).text.style;
+
+  testWidgets('鼠标操作的平台：导航项 14 号，没选中的常规字重，选中的粗体', (tester) async {
+    await pump(tester, index: 0);
+    expect(styleOf(tester, find.text('主页'))?.fontWeight, FontWeight.w700);
+    for (final name in ['节点', '订阅', '规则', '设置']) {
+      final style = styleOf(tester, find.text(name));
+      expect(style?.fontWeight, FontWeight.w400, reason: name);
+      expect(style?.fontSize, 14, reason: name);
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
     final picked = <int>[];

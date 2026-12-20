@@ -216,8 +216,8 @@ class DesktopSidebar extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: dense ? AppType.s13 : AppType.s14,
-                                fontWeight: dense ? FontWeight.w600 : FontWeight.w700,
+                                fontSize: AppType.s14,
+                                fontWeight: dense ? (selected ? FontWeight.w700 : FontWeight.w400) : FontWeight.w700,
                               ),
                             ),
                           ),
