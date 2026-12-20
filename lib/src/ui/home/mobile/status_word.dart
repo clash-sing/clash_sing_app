@@ -9,14 +9,14 @@ import 'package:material_ui/material_ui.dart';
 /// 圆点跟着平移——不会先错开半个字、等旧词撤掉再跳回来。
 ///
 /// [atStart] 给靠起始边排的地方用（桌面侧栏）：圆点和词的起点都不动，旧词淡完新词才出现；
-/// 放不下时不缩小，写不全的用省略号，鼠标停上去看全文（和侧栏的导航项一个排法）。
+/// 放不下时不缩小，按词折成两行，两行还写不全的用省略号，鼠标停上去看全文。圆点对着第一行。
 class StatusWord extends StatelessWidget {
   const StatusWord({super.key, required this.word, required this.failed, this.maxWidth, this.atStart = false});
 
   final String word;
 
   /// 最宽这么多：超出就整体缩小（屏很窄、字号调得很大、英文的长词同时出现时），
-  /// 不把页头那一行撑破；[atStart] 时不缩小，截断。不给就不限。
+  /// 不把页头那一行撑破；[atStart] 时不缩小，折行。不给就不限。
   final double? maxWidth;
 
   /// 连接失败：圆点是红的。
@@ -40,9 +40,9 @@ class StatusWord extends StatelessWidget {
       fontSize: 16,
       child: Text(
         word,
-        maxLines: atStart ? 1 : null,
+        maxLines: atStart ? 2 : null,
         overflow: atStart ? TextOverflow.ellipsis : null,
-        style: TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: tone.ink),
+        style: _style.copyWith(color: tone.ink),
       ),
     );
     final moving = AnimatedSize(
@@ -58,21 +58,30 @@ class StatusWord extends StatelessWidget {
         child: label,
       ),
     );
+    // 渐变的只是「红的程度」；圆点本来的颜色每一帧取当时的主题，
+    // 连接 / 断开时和整套配色一起到位
+    final dot = TweenAnimationBuilder<double>(
+      tween: Tween(end: failed ? 1 : 0),
+      duration: still ? Duration.zero : Motion.tone,
+      builder: (context, t, _) => DecoratedBox(
+        key: const ValueKey('status-dot'),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(tone.dot, tone.bad, t)),
+        child: const SizedBox(width: _dotSize, height: _dotSize),
+      ),
+    );
     final row = Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: atStart ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        // 渐变的只是「红的程度」；圆点本来的颜色每一帧取当时的主题，
-        // 连接 / 断开时和整套配色一起到位
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: failed ? 1 : 0),
-          duration: still ? Duration.zero : Motion.tone,
-          builder: (context, t, _) => DecoratedBox(
-            key: const ValueKey('status-dot'),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(tone.dot, tone.bad, t)),
-            child: const SizedBox(width: 9, height: 9),
-          ),
-        ),
-        const SizedBox(width: 7),
+        // 折成两行时圆点对着第一行：放进一个一行高的格子里居中
+        if (atStart)
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(_style.fontSize!) * _style.height!,
+            child: Center(widthFactor: 1, child: dot),
+          )
+        else
+          dot,
+        const SizedBox(width: _gap),
         // 关了动画就不套：时长是 0 的 AnimatedSize 在排版途中改自己的大小，会报错
         if (atStart) Flexible(child: still ? label : moving) else if (still) label else moving,
       ],
@@ -88,5 +97,23 @@ class StatusWord extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: max),
       child: FittedBox(fit: BoxFit.scaleDown, alignment: align, child: row),
     );
+  }
+
+  static const TextStyle _style = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700);
+  static const double _dotSize = 9;
+  static const double _gap = 7;
+
+  /// [word] 排成一行要多宽（连同圆点）：桌面侧栏拿它判断状态词放不放得下开关旁边。
+  static double singleLineWidth(BuildContext context, String word) {
+    final painter = TextPainter(
+      text: TextSpan(text: word, style: DefaultTextStyle.of(context).style.merge(_style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return _dotSize + _gap + width;
   }
 }

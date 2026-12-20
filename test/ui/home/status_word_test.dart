@@ -48,7 +48,7 @@ void main() {
     expect(shown('正在断开'), 1);
   });
 
-  testWidgets('靠起始边排的那一种（桌面侧栏）：放不下时不缩小，写不全的用省略号，鼠标停上去看全文', (tester) async {
+  testWidgets('靠起始边排的那一种（桌面侧栏）：放不下时不缩小，最多折成两行，再写不全的用省略号，鼠标停上去看全文', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
@@ -67,7 +67,7 @@ void main() {
     final box = tester.renderObject<RenderBox>(text);
     final painted = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
     expect(painted.height / box.size.height, closeTo(1, 0.001), reason: '字号调大时侧栏的状态词不应被缩小');
-    expect(tester.widget<Text>(text).maxLines, 1);
+    expect(tester.widget<Text>(text).maxLines, 2);
     expect(tester.widget<Text>(text).overflow, TextOverflow.ellipsis);
     expect(tester.getSize(find.byType(StatusWord)).width, lessThanOrEqualTo(150.5));
     expect(tester.widget<FullTextTip>(find.ancestor(of: text, matching: find.byType(FullTextTip))).message,

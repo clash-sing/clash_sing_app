@@ -21,6 +21,9 @@ class ConnectSwitch extends StatefulWidget {
   /// 没有订阅时为 false：变淡，仍然能点（去添加订阅）。
   final bool enabled;
 
+  /// 连同可点的一圈占多宽：轨道 46，四周各 5。
+  static const double extent = _ConnectSwitchState._width + 10;
+
   @override
   State<ConnectSwitch> createState() => _ConnectSwitchState();
 }

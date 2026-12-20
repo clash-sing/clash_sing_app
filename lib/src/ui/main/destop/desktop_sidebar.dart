@@ -120,13 +120,15 @@ class DesktopSidebar extends StatelessWidget {
       // 没有实心的一份：选中时靠深蓝底区分
       if (onLogs != null) (Icons.description_outlined, Icons.description_outlined, l10n.logs),
     ];
-    final word = switch (phase) {
+    String wordOf(ConnectionPhase phase) => switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
       ConnectionPhase.connected => l10n.connected,
       ConnectionPhase.disconnecting => dense ? l10n.a11yDisconnecting : l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
+    final word = wordOf(phase);
+    final words = ConnectionPhase.values.map(wordOf);
     // 安全区在外面：横放的手机、平板侧边有挖孔或系统栏时，侧栏整个让开，自己的宽度不被吃掉
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return SafeArea(
@@ -246,21 +248,40 @@ class DesktopSidebar extends StatelessWidget {
                   )
                 else
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 3, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: LayoutBuilder(
-                            builder: (context, box) =>
-                                StatusWord(word: word, failed: phase == ConnectionPhase.failed, maxWidth: box.maxWidth, atStart: true),
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 0, 0),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final failed = phase == ConnectionPhase.failed;
+                      final toggle = Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 3),
+                        child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
+                      );
+                      // 五种状态词有一个在开关旁边排不成一行（英文、字号调大时），就都写在开关上面那一行，
+                      // 占满侧栏的宽，放不下再折成两行。按最长的那个定，换状态时版式不跳；开关始终在最下面
+                      final beside = box.maxWidth - 8 - ConnectSwitch.extent - 3;
+                      final fits = words.every((w) => StatusWord.singleLineWidth(context, w) <= beside);
+                      if (!fits) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            StatusWord(word: word, failed: failed, maxWidth: box.maxWidth, atStart: true),
+                            Align(alignment: AlignmentDirectional.centerEnd, child: toggle),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: StatusWord(word: word, failed: failed, maxWidth: beside, atStart: true),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
-                    ],
+                          const SizedBox(width: 8),
+                          toggle,
+                        ],
+                      );
+                    },
                   ),
                 ),
               ] else
