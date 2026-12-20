@@ -69,7 +69,8 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
             ],
           ),
         ),
-        _Step.failed => Text(s.serviceInstallFailed),
+        // 标题和说明原地换掉，读屏不会自己读：播报说明，不然只听得到按钮，不知道没装上的后果
+        _Step.failed => Semantics(liveRegion: true, child: Text(s.serviceInstallFailed)),
       },
       actions: dialogActions([
         if (_step == _Step.ask) ...[

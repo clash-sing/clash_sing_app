@@ -124,6 +124,20 @@ void main() {
     expect(calls, 1);
   });
 
+  testWidgets('从「正在安装」换成「没装上」：说明那一句读屏会播报（原地换掉的文字读屏不会自己读）', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    result.complete(false);
+    await tester.pumpAndSettle();
+    expect(
+      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('没有系统服务就连不上')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
   testWidgets('没装上以后点「重试」：当场再装一次，等的时候写着在装；装好了自己关掉', (tester) async {
     await open(tester);
     await tester.tap(find.text('安装服务'));
