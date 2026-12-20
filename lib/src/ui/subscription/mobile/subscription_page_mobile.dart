@@ -376,8 +376,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     if (_profile == null) cubit.updateInterval(defaultUpdateIntervalFor(_controllerSubscriptionLink.text));
     // 保存之前一个订阅都没有：这是第一个
     final first = _profile == null && sl<ProfileRepository>().getProfiles().isEmpty;
-    // 「右下角的电源键」只在手机的主框架里成立
-    final onPhone = ResponsiveLayout.isMobile(context) && !TvDetectService.instance.isTv;
+    // 「右下角的电源键」只在手机的主框架里成立（鼠标操作的平台上窗口再窄也是带侧栏的桌面框架）
+    final onPhone = ResponsiveLayout.isMobile(context) && !TvDetectService.instance.isTv && !isDesktopPlatform;
     final l10n = S.of(context);
     // 这一次保存的是哪个链接。添加时失败是这个链接的失败：结果回来时输入框里已经是别的
     // 链接，就不写（改了链接本来也会撤掉这一行）

@@ -77,5 +77,15 @@ void main() {
       final margin = await marginAt(tester, const Size(400, 800));
       expect(margin, isNull);
     });
+
+    testWidgets('Windows 窄窗口（仍是带侧栏的桌面框架，没有悬浮栏）：离底边 16，不留 92', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final margin = await marginAt(tester, const Size(600, 700));
+        expect(margin, const EdgeInsets.fromLTRB(14, 0, 14, 16));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   });
 }
