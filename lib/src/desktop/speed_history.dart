@@ -192,7 +192,9 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     if (!_wave) return;
     final smooth = smoothSpeeds([for (var i = 0; i < _samples.length; i++) _samples.downAt(i)]);
     _scaleTo = niceCeiling(smooth.fold<double>(0, math.max)).toDouble();
-    final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0;
+    // 这一分钟一直没有流量：线贴着基线，滑了也看不出，不为它出帧
+    final flat = smooth.every((v) => v == 0) && _scale == _scaleTo;
+    final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0 || flat;
     _ticker?.stop();
     if (still) {
       _scale = _scaleFrom = _scaleTo;

@@ -188,4 +188,18 @@ void main() {
     }
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('一直没有流量：线贴着基线不动，不为它出帧；有了流量才动', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < 3; i++) {
+      await tickSecond(0);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: '第 ${i + 1} 秒');
+    }
+    await tickSecond(_mb);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
