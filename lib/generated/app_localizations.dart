@@ -557,6 +557,12 @@ abstract class S {
   /// **'按 Enter 添加。可以直接粘贴网址。'**
   String get ruleToolHint;
 
+  /// No description provided for @ruleToolHintMac.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 Return 添加。可以直接粘贴网址。'**
+  String get ruleToolHintMac;
+
   /// No description provided for @ruleMatchAs.
   ///
   /// In zh, this message translates to:

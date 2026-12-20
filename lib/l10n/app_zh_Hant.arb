@@ -87,6 +87,7 @@
   "pleaseInputRule": "請輸入規則",
   "ruleFormatError": "規則格式錯誤",
   "ruleToolHint": "按 Enter 新增。可以直接貼上網址。",
+  "ruleToolHintMac": "按 Return 新增。可以直接貼上網址。",
   "ruleMatchAs": "按 {value} 比對",
   "@ruleMatchAs": {"placeholders": {"value": {"type": "String"}}},
   "ruleContent": "內容",

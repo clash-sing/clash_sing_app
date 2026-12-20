@@ -171,13 +171,15 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
   Widget _buildHint(AppTone tone, S l10n) {
     final style = TextStyle(fontSize: AppType.s12, height: 1.35, color: tone.mut);
     Widget plain(String text) => Text(text, style: style);
+    // Mac 键盘上回车那颗键叫 Return
+    final hint = defaultTargetPlatform == TargetPlatform.macOS ? l10n.ruleToolHintMac : l10n.ruleToolHint;
     if (ruleError case final error?) {
       return Text(
         error,
         style: style.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
       );
     }
-    if (ruleText.text.trim().isEmpty) return plain(l10n.ruleToolHint);
+    if (ruleText.text.trim().isEmpty) return plain(hint);
     final match = ruleMatch;
     if (match == null) return plain(l10n.ruleMatchUnknown);
     // 系统代理模式下，不走系统代理的程序内核看不到，按程序的规则也就不起作用
@@ -185,7 +187,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
         context.select((GlobalSettingsCubit c) => c.state.proxyMode == ProxyMode.systemProxy)) {
       return plain(l10n.processRuleProxyNote);
     }
-    if (match.value.isEmpty) return plain(l10n.ruleToolHint);
+    if (match.value.isEmpty) return plain(hint);
     final text = l10n.ruleMatchAs(match.value);
     final at = text.indexOf(match.value);
     // 端口范围的说明是一个例子，容易看成认出来的范围

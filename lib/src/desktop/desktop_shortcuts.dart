@@ -60,7 +60,8 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.addSubscription => withPrimary('N'),
     DesktopCommand.search => withPrimary('F'),
     DesktopCommand.openLogs => withPrimary('6'),
-    DesktopCommand.togglePower => withPrimary('Enter'),
+    // Mac 键盘上回车那颗键叫 Return
+    DesktopCommand.togglePower => withPrimary(mac ? 'Return' : 'Enter'),
     DesktopCommand.testLatency => 'F5',
   };
 }

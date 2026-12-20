@@ -87,6 +87,7 @@
   "pleaseInputRule": "请输入规则",
   "ruleFormatError": "规则格式错误",
   "ruleToolHint": "按 Enter 添加。可以直接粘贴网址。",
+  "ruleToolHintMac": "按 Return 添加。可以直接粘贴网址。",
   "ruleMatchAs": "按 {value} 匹配",
   "@ruleMatchAs": {"placeholders": {"value": {"type": "String"}}},
   "ruleContent": "内容",

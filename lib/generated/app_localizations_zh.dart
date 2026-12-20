@@ -252,6 +252,9 @@ class SZh extends S {
   String get ruleToolHint => '按 Enter 添加。可以直接粘贴网址。';
 
   @override
+  String get ruleToolHintMac => '按 Return 添加。可以直接粘贴网址。';
+
+  @override
   String ruleMatchAs(String value) {
     return '按 $value 匹配';
   }
@@ -1839,6 +1842,9 @@ class SZhHant extends SZh {
 
   @override
   String get ruleToolHint => '按 Enter 新增。可以直接貼上網址。';
+
+  @override
+  String get ruleToolHintMac => '按 Return 新增。可以直接貼上網址。';
 
   @override
   String ruleMatchAs(String value) {

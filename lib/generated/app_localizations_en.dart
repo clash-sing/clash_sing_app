@@ -266,6 +266,10 @@ class SEn extends S {
   String get ruleToolHint => 'Press Enter to add. You can paste a web address.';
 
   @override
+  String get ruleToolHintMac =>
+      'Press Return to add. You can paste a web address.';
+
+  @override
   String ruleMatchAs(String value) {
     return 'Matches $value';
   }

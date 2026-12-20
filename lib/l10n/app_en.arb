@@ -87,6 +87,7 @@
   "pleaseInputRule": "Please input rule",
   "ruleFormatError": "Rule format error",
   "ruleToolHint": "Press Enter to add. You can paste a web address.",
+  "ruleToolHintMac": "Press Return to add. You can paste a web address.",
   "ruleMatchAs": "Matches {value}",
   "@ruleMatchAs": {"placeholders": {"value": {"type": "String"}}},
   "ruleContent": "Value",

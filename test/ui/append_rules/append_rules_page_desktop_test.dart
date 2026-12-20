@@ -304,6 +304,16 @@ void main() {
       expect(stored(), isEmpty);
     }, variant: windows);
 
+    testWidgets('没填时说明里写按哪个键添加：Windows 写 Enter', (tester) async {
+      await pump(tester);
+      expect(inside('rule-hint', '按 Enter 添加。可以直接粘贴网址。'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('没填时说明里写按哪个键添加：macOS 写 Return', (tester) async {
+      await pump(tester);
+      expect(inside('rule-hint', '按 Return 添加。可以直接粘贴网址。'), findsOneWidget);
+    }, variant: macOS);
+
     testWidgets('下面那一行说明一直占着位置：内容怎么变，表格都不动', (tester) async {
       await pump(tester, seed: three);
       double top() => tester.getTopLeft(row('a.example.com')).dy;
