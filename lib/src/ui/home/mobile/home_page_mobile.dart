@@ -380,7 +380,8 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((profileId, proxyState is ProxyStarted));
 
-    // 服务未安装时问一次装不装（见 showServiceInstallDialog）。本次运行只弹一次。
+    // 服务未安装时问一次装不装（见 showServiceInstallDialog）。启动时只弹一次；
+    // 这里点了「以后再说」的，连接前还会再问（见 ensureServiceRunning）。
     // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
     final windowsServiceState = context
         .select<WindowsServiceCubit, WindowsServiceState>(

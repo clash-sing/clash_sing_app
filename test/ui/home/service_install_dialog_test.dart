@@ -77,6 +77,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.textContaining('没有装上'), findsOneWidget);
+    // 连接前没检测到服务时还会再问，不用等到重新打开
+    expect(find.textContaining('下次连接时会再问一次'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);

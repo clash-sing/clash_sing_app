@@ -245,7 +245,7 @@
   "serviceInstallNow": "安裝服務",
   "serviceInstallLater": "以後再說",
   "serviceInstalling": "正在安裝服務，請稍候…",
-  "serviceInstallFailed": "服務沒有裝上。下次開啟 Clash Sing 時會再問一次。",
+  "serviceInstallFailed": "服務沒有裝上。下次連線時會再問一次。",
   "close": "關閉",
   "on": "開啟",
   "@on": {},

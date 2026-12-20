@@ -1172,7 +1172,7 @@ abstract class S {
   /// No description provided for @serviceInstallFailed.
   ///
   /// In zh, this message translates to:
-  /// **'服务没有装上。下次打开 Clash Sing 时会再问一次。'**
+  /// **'服务没有装上。下次连接时会再问一次。'**
   String get serviceInstallFailed;
 
   /// No description provided for @close.

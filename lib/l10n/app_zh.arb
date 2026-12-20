@@ -257,7 +257,7 @@
   "@serviceInstallLater": {},
   "serviceInstalling": "正在安装服务，请稍候…",
   "@serviceInstalling": {},
-  "serviceInstallFailed": "服务没有装上。下次打开 Clash Sing 时会再问一次。",
+  "serviceInstallFailed": "服务没有装上。下次连接时会再问一次。",
   "@serviceInstallFailed": {},
   "close": "关闭",
   "@close": {},
