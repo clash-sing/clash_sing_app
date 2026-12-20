@@ -5,6 +5,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
 import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_tool_row.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -314,50 +316,83 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     );
   }
 
-  Widget _buildScope(S l10n, int currentProfileId) {
-    final names = [l10n.appendRulesGlobalTitle, l10n.appendRulesProfileTitle];
-    final strip = SlideStrip(
-      key: const ValueKey('rule-scope'),
-      count: names.length,
-      selected: widget.profileId == null ? 0 : 1,
-      gap: 2,
-      minTouchHeight: PointerDensity.control,
-      onSelect: (i) => widget.onScopeChanged!(i == 0 ? null : currentProfileId),
-      labelOf: (i) => names[i],
-      itemBuilder: (context, i, selected) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: CjkLift(
-          text: names[i],
-          fontSize: AppType.s13,
-          child: Text(
-            names[i],
-            maxLines: 1,
-            style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ),
-    );
-    Widget note(TextAlign align) => Text(
+  static const _scopeLabel = TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700);
+
+  /// 一段标签的字排出来多宽。
+  double _labelWidth(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: Theme.of(context).textTheme.labelLarge!.merge(_scopeLabel)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// [profileName] 是当前订阅的名字，写在「本订阅规则」后面：有几个订阅时看得出是哪一个。
+  Widget _buildScope(S l10n, int currentProfileId, String? profileName) {
+    final names = [
+      l10n.appendRulesGlobalTitle,
+      profileName == null ? l10n.appendRulesProfileTitle : '${l10n.appendRulesProfileTitle} · $profileName',
+    ];
+    final note = Text(
       l10n.appendRulesOrderNote,
-      textAlign: align,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
     );
     return LayoutBuilder(
       builder: (context, box) {
+        // 名字长时「本订阅规则」这一格截断，鼠标停着看全名：最宽到放下「全局规则」以后剩下的，再宽也不超过 320
+        const pad = 14.0;
+        final room = math.min(
+          box.maxWidth - _labelWidth(names[0]) - pad * 4 - 2,
+          320 * MediaQuery.textScalerOf(context).scale(1),
+        );
+        final strip = SlideStrip(
+          key: const ValueKey('rule-scope'),
+          count: names.length,
+          selected: widget.profileId == null ? 0 : 1,
+          gap: 2,
+          minTouchHeight: PointerDensity.control,
+          onSelect: (i) => widget.onScopeChanged!(i == 0 ? null : currentProfileId),
+          labelOf: (i) => names[i],
+          itemBuilder: (context, i, selected) {
+            final label = CjkLift(
+              text: names[i],
+              fontSize: AppType.s13,
+              child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: _scopeLabel),
+            );
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 6),
+              child: i == 0
+                  ? label
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: math.max(0, room)),
+                      child: FullTextTip(message: names[i], child: label),
+                    ),
+            );
+          },
+        );
         // 窗口窄、字号大：旁边放不下这一句，写到下一行
         if (box.maxWidth < 400 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [strip, const SizedBox(height: 4), note(TextAlign.start)],
+            children: [strip, const SizedBox(height: 4), note],
           );
         }
-        return Row(
+        // 订阅名长、英文的说明长：一行放不下时说明也写到下一行
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          // 切换只占自己的宽度
           children: [
-            strip,
-            const SizedBox(width: 12),
-            Expanded(child: note(TextAlign.end)),
+            Row(mainAxisSize: MainAxisSize.min, children: [strip]),
+            note,
           ],
         );
       },
@@ -373,6 +408,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     final currentProfileId = widget.onScopeChanged == null
         ? 0
         : context.select<ProfileCubit, int>((c) => c.state.profileId);
+    final profileName = widget.onScopeChanged == null
+        ? null
+        : context.select<SubscriptionItemCubit, String?>((c) => c.state.entryOf(currentProfileId)?.profile?.name);
     final entries = state.entries;
     final picked = {
       for (final e in entries)
@@ -407,7 +445,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                   if (currentProfileId > 0)
                     Padding(
                       padding: inset.add(const EdgeInsets.only(bottom: 10)),
-                      child: _buildScope(l10n, currentProfileId),
+                      child: _buildScope(l10n, currentProfileId, profileName),
                     ),
                   Padding(
                     padding: inset,

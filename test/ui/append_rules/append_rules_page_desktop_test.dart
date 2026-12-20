@@ -83,6 +83,7 @@ void main() {
     bool inShell = true,
     double textScale = 1,
     Locale locale = const Locale('zh'),
+    String name = '示例订阅',
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -103,7 +104,7 @@ void main() {
       sl.registerSingleton<AppendRuleRepository>(rules);
       if (groups != null) {
         id = await profiles.addProfile(
-          entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+          entry: ProfileEntry(id: 0, userOrder: 0, name: name, url: 'https://example.com/sub'),
           configJson: jsonEncode({
             'dns': <String, dynamic>{},
             'inbounds': <dynamic>[],
@@ -140,6 +141,7 @@ void main() {
         providers: [
           BlocProvider<ProfileCubit>.value(value: profile),
           BlocProvider<GlobalSettingsCubit>.value(value: settings),
+          BlocProvider<SubscriptionItemCubit>.value(value: items),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -217,6 +219,7 @@ void main() {
     ('domain_suffix', 'c.example.com', 'reject'),
   ];
 
+
   group('工具行', () {
   testWidgets('两层规则的切换旁边写着先后', (tester) async {
     const note = '排在订阅自带规则前面，先匹配的先生效';
@@ -227,6 +230,44 @@ void main() {
     expect(text.center.dy, closeTo(scope.center.dy, 4));
     await tester.pumpWidget(const SizedBox());
   }, variant: both);
+
+  // 有几个订阅时要知道「本订阅」是哪一个
+  testWidgets('「本订阅规则」带着当前订阅的名字', (tester) async {
+    await pump(tester, groups: ['节点选择']);
+    expect(inside('rule-scope', '本订阅规则 · 示例订阅'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: windows);
+
+  for (final (locale, size, scale) in const [
+    (Locale('zh'), Size(640, 668), 1.0),
+    (Locale('zh'), Size(446, 568), 1.5),
+    (Locale('en'), Size(446, 568), 1.0),
+    (Locale('en'), Size(446, 568), 1.5),
+  ]) {
+    testWidgets('订阅名太长：截断，不溢出；鼠标停上去看得到全名（$locale，${size.width} 宽，$scale 倍字号）', (tester) async {
+      final long = '示例订阅' * 16;
+      await pump(tester, groups: ['节点选择'], name: long, size: size, textScale: scale, locale: locale);
+      expect(tester.takeException(), isNull);
+      final label = find.descendant(of: key('rule-scope'), matching: find.textContaining(long));
+      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isTrue);
+      expect(tester.getRect(key('rule-scope')).right, lessThanOrEqualTo(size.width));
+      // 先后说明仍是完整的
+      final note = find.textContaining(locale.languageCode == 'en' ? 'first match wins' : '先匹配的先生效');
+      expect(tester.renderObject<RenderParagraph>(note).didExceedMaxLines, isFalse);
+      await hover(tester, label);
+      await tester.pump(const Duration(seconds: 1));
+      final prefix = locale.languageCode == 'en' ? 'Subscription Rules' : '本订阅规则';
+      expect(find.byWidgetPredicate((w) => w is Tooltip && w.message == '$prefix · $long'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }, variant: windows);
+  }
+
+  testWidgets('最窄的窗口：英文的先后说明写得全', (tester) async {
+    await pump(tester, groups: ['节点选择'], size: const Size(446, 568), locale: const Locale('en'));
+    final note = find.textContaining('first match wins');
+    expect(tester.renderObject<RenderParagraph>(note).didExceedMaxLines, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: windows);
 
   // 英文的标签叫「Subscription Rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
   testWidgets('英文：先后说明写的是订阅自带的规则', (tester) async {
