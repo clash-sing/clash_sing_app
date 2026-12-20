@@ -34,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/menu_semantics.dart';
 
 /// 鼠标操作的平台上的规则页：上面一行常驻的工具行（内容、匹配方式、去向、添加），下面是表格。
 void main() {
@@ -735,6 +736,15 @@ void main() {
       await tester.tap(find.text('阻断').last);
       await settle(tester);
       expect(stored()[1], 'domain_suffix=b.example.com>reject');
+    }, variant: windows);
+
+    testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, seed: three);
+      for (final value in ['a.example.com', 'b.example.com']) {
+        expectMenuActionOnRow(tester, row(value), '复制内容');
+      }
+      handle.dispose();
     }, variant: windows);
 
     testWidgets('右键菜单分三段：去向、复制内容、删除；字从同一条线开始，每项是鼠标的高度', (tester) async {

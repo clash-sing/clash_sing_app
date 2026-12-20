@@ -1295,13 +1295,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         );
         final isGroup = _isGroupType(item.type);
         // 右键菜单：复制名称（左键是选节点）。只在桌面上有
+        final menu = [
+          if (_desktop) ContextMenuItem(label: S.of(context).copyName, onSelected: () => copyText(context, item.tag)),
+        ];
         return ContextMenuRegion(
-          items: [
-            if (_desktop)
-              ContextMenuItem(label: S.of(context).copyName, onSelected: () => copyText(context, item.tag)),
-          ],
+          items: menu,
           child: ProxyTile(
         name: item.tag,
+        customSemanticsActions: contextMenuSemanticsActions(menu),
         delay: timedOut ? 0 : shown.delay,
         tested: timedOut || shown.time != 0,
         selected: selected,

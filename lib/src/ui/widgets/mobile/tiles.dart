@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 拼块：一组面板合成一个大圆角矩形。
@@ -66,7 +67,11 @@ class Pressable extends StatefulWidget {
     this.focusNode,
     this.link = false,
     this.hoverDim = true,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作（右键菜单的那几项，见 contextMenuSemanticsActions）：挂在这一块自己的节点上。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这是一处文字链接式的动作（一行字里的「重试」这类）：鼠标操作的平台上用手形光标。
   /// 别的（按钮、列表行、开关）在那里用箭头：手形是给链接的，整屏都是手形是网页的习惯。
@@ -134,6 +139,7 @@ class _PressableState extends State<Pressable> {
       label: widget.semanticLabel,
       onTap: widget.onTap,
       onTapHint: enabled ? widget.tapHint : null,
+      customSemanticsActions: widget.customSemanticsActions,
       // 给了读屏名称时，里面的文字不再重复读一遍
       excludeSemantics: widget.semanticLabel != null,
       // 键盘和鼠标也要能用：Tab 能聚焦（有描边），回车或空格触发，鼠标悬停略微变淡
@@ -297,7 +303,11 @@ class Tile extends StatelessWidget {
     this.adapt = true,
     this.solid = false,
     this.button = false,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作，交给 [Pressable]。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这一块是一颗按钮（不是列表里的一行）：鼠标操作的平台上画成胶囊，不用行的小圆角。
   final bool button;
@@ -389,6 +399,7 @@ class Tile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: semanticLabel,
+      customSemanticsActions: customSemanticsActions,
       selected: selected,
       expanded: expanded,
       focusRadius: radius,

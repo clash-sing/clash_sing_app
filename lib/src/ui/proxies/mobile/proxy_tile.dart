@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 节点列表里的一块。
@@ -35,7 +36,11 @@ class ProxyTile extends StatelessWidget {
     this.inUse = false,
     this.willUse = false,
     this.onTap,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作（右键菜单的那几项）：挂在这一行自己的节点上。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 现在的流量实际走的是这个节点，但选中的不是它（选中的是一个组，组落到了它）。
   final bool inUse;
@@ -119,6 +124,7 @@ class ProxyTile extends StatelessWidget {
         builder: (context, hovered) => Tile(
           radius: radius,
           semanticLabel: label,
+          customSemanticsActions: customSemanticsActions,
           // 选中：品牌的面板色（实心深蓝留给侧栏和分段选择）；鼠标停着：淡一档
           color: selected
               ? DesktopLook.selectedFill(tone)
@@ -207,6 +213,7 @@ class ProxyTile extends StatelessWidget {
     return Tile(
       radius: radius,
       semanticLabel: label,
+      customSemanticsActions: customSemanticsActions,
       color: dark ? tone.sel : tone.card,
       // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
       padding: EdgeInsets.fromLTRB(

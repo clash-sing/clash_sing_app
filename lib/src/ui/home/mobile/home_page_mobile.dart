@@ -1777,6 +1777,11 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 网速分两行，用 10 号
     final speedSmall = small.copyWith(fontSize: 10);
     final speedStrong = strong.copyWith(fontSize: 10);
+    // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
+    final menu = [
+      if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
+        ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
+    ];
     return SizedBox(
       // 这一行的高度就是刷新键可点的高度
       height: pointerExtent(48),
@@ -1792,12 +1797,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 出口 IP 是一块小胶囊：点它遮蔽，再点显示。被遮蔽的是地址，所以直接点地址，
           // 不另外放一颗键。有底色表示能点；里面的小眼睛说明点了会怎样。
           // 最多占半行（IPv6 很长），右边的网速或提示靠右
-          // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
           ContextMenuRegion(
-            items: [
-              if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
-                ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
-            ],
+            items: menu,
             child: Capsule(
             key: const ValueKey('exit-ip-chip'),
             // 读数类：看得见的胶囊高 26（系统字号调大时跟着长高），可点的高度 48
@@ -1815,6 +1816,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               ip: ipState.ipInfo?.ip,
             ),
             tapHint: hideIp ? l10n.showExitIp : l10n.hideExitIp,
+            customSemanticsActions: contextMenuSemanticsActions(menu),
             onTap: () {
               setState(() => SettingsStorage().hideExitIp = !hideIp);
               // 画面上是文字和小眼睛换了；读屏对已聚焦节点的名称变化不一定重读，播报一句

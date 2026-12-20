@@ -150,10 +150,19 @@ Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bo
   return _show(anchor, RelativeRect.fromRect(rect, Offset.zero & overlay.size), items);
 }
 
+/// 同一份菜单给读屏的自定义操作（每一项一个）。没有菜单项时是 null。
+///
+/// 要挂在拿读屏焦点的那一块自己的语义节点上（例如 [Pressable] 的 customSemanticsActions）：
+/// 包在外面的、不成节点的语义注解会并到再外面的节点（整张列表）上，读屏停在一行上时找不到，
+/// 几行同名的操作还会互相顶掉。
+Map<CustomSemanticsAction, VoidCallback>? contextMenuSemanticsActions(List<ContextMenuItem> items) =>
+    items.isEmpty ? null : {for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected};
+
 /// 给 [child] 加右键菜单。
 ///
 /// 三种打开方式是同一份菜单：鼠标右键点；键盘焦点在里面时按菜单键或 Shift+F10；
-/// 读屏的自定义操作（每一项一个）。左键、回车仍归 [child] 自己。
+/// 读屏的自定义操作（每一项一个，由 [child] 里拿焦点的那一块挂上，见 [contextMenuSemanticsActions]）。
+/// 左键、回车仍归 [child] 自己。
 /// [items] 为空时什么都不做（但包的层数不变）。
 class ContextMenuRegion extends StatelessWidget {
   const ContextMenuRegion({super.key, required this.items, required this.child, this.onOpenChanged});
@@ -175,38 +184,33 @@ class ContextMenuRegion extends StatelessWidget {
     // 没有菜单项时也包同样的几层（只是什么都不做）：菜单项时有时无的地方（出口地址遮蔽以后
     // 没有「复制地址」），里面的控件不会因为外面多一层少一层而被重建、丢掉键盘焦点
     final none = items.isEmpty;
-    return Semantics(
-      customSemanticsActions: {
-        for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected,
-      },
-      child: Shortcuts(
-        // 没有菜单项时不接这两个键：让它们传给外面
-        shortcuts: none
-            ? const <ShortcutActivator, Intent>{}
-            : const {
-                SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
-                SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
-              },
-        child: Actions(
-          actions: {
-            _OpenContextMenuIntent: CallbackAction<_OpenContextMenuIntent>(
-              onInvoke: (_) {
-                // 键盘打开：菜单出在这一块的中间
-                final box = context.findRenderObject();
-                if (!none && box is RenderBox && box.attached) {
-                  _open(context, box.localToGlobal(box.size.center(Offset.zero)));
-                }
-                return null;
-              },
-            ),
-          },
-          child: GestureDetector(
-            behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
-            // 右键不是读屏的操作（读屏走上面的自定义操作）：不在语义树里留一个没有名字的可点节点
-            excludeFromSemantics: true,
-            onSecondaryTapUp: none ? null : (details) => _open(context, details.globalPosition),
-            child: child,
+    return Shortcuts(
+      // 没有菜单项时不接这两个键：让它们传给外面
+      shortcuts: none
+          ? const <ShortcutActivator, Intent>{}
+          : const {
+              SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
+              SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
+            },
+      child: Actions(
+        actions: {
+          _OpenContextMenuIntent: CallbackAction<_OpenContextMenuIntent>(
+            onInvoke: (_) {
+              // 键盘打开：菜单出在这一块的中间
+              final box = context.findRenderObject();
+              if (!none && box is RenderBox && box.attached) {
+                _open(context, box.localToGlobal(box.size.center(Offset.zero)));
+              }
+              return null;
+            },
           ),
+        },
+        child: GestureDetector(
+          behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
+          // 右键不是读屏的操作（读屏走 child 里那一块的自定义操作）：不在语义树里留一个没有名字的可点节点
+          excludeFromSemantics: true,
+          onSecondaryTapUp: none ? null : (details) => _open(context, details.globalPosition),
+          child: child,
         ),
       ),
     );

@@ -302,13 +302,14 @@ class _RuleTableRowState extends State<RuleTableRow> {
       top: widget.picked && widget.joinTop ? square : round,
       bottom: widget.picked && widget.joinBottom ? square : round,
     );
+    final menu = _menu(l10n);
     return Listener(
       onPointerDown: (event) {
         // 点右键先选中这一行：菜单开着时看得出是对哪一条的
         if (event.buttons == kSecondaryMouseButton) widget.onSecondaryDown();
       },
       child: ContextMenuRegion(
-        items: _menu(l10n),
+        items: menu,
         child: HoverBuilder(
           builder: (context, hovered) {
             final active = hovered || _menuOpen;
@@ -320,6 +321,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
               focusColor: widget.showFocus ? tone.sel : tone.sel.withValues(alpha: 0),
               selected: widget.picked,
               semanticLabel: [entry.value, type, l10n.a11yRuleTarget(target), ?note].join(l10n.a11ySeparator),
+              customSemanticsActions: contextMenuSemanticsActions(menu),
               onTap: widget.onTap,
               child: AnimatedContainer(
                 key: const ValueKey('rule-row-flash'),

@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 胶囊只有三档。高度、字号、字重跟着档走，不在各页自己定。
@@ -52,7 +53,11 @@ class Capsule extends StatelessWidget {
     this.tapHint,
     this.autofocus = false,
     this.ghost = true,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作，交给 [Pressable]。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
@@ -100,6 +105,7 @@ class Capsule extends StatelessWidget {
       semanticLabel: semanticLabel,
       tapHint: tapHint,
       autofocus: autofocus,
+      customSemanticsActions: customSemanticsActions,
       // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
       focusColor: !isDesktopPlatform
           ? null

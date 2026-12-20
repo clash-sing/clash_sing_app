@@ -44,6 +44,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/menu_semantics.dart';
 
 /// 主页整页的测试：代理组开合时页面怎么跟着走、出口 IP 胶囊、刷新键。
 ///
@@ -1480,6 +1481,19 @@ void main() {
 
     // 地址的任何一段、国旗，都不该出现
     final leaks = RegExp('203|113|🇹🇭');
+
+    testWidgets('电脑上：读屏的「复制地址」挂在胶囊自己身上', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final handle = tester.ensureSemantics();
+        await open(tester, connected: false);
+        await tester.pumpAndSettle();
+        expectMenuActionOnRow(tester, chip, '复制地址');
+        handle.dispose();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
 
     testWidgets('点一下遮蔽：屏幕上和读屏里都没有地址和国旗，选择记下来，播报一次；再点恢复', (tester) async {
       final handle = tester.ensureSemantics();

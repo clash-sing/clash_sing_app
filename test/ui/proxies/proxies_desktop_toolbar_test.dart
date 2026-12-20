@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/menu_semantics.dart';
 
 class _FakeVpnBloc extends VpnBloc {
   _FakeVpnBloc() : super(singBox: NoopFlutterSingBox());
@@ -288,6 +289,15 @@ void main() {
     await pump(tester);
     expect(find.descendant(of: find.byKey(const ValueKey('proxies-sort-inline')), matching: find.text('排序 默认')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('proxies-view-inline')), matching: find.text('视图 单列')), findsOneWidget);
+  });
+
+  testWidgets('读屏：右键菜单的「复制名称」挂在每一行自己身上', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    for (final name in ['node-0', 'node-1']) {
+      expectMenuActionOnRow(tester, find.widgetWithText(ProxyTile, name), '复制名称');
+    }
+    handle.dispose();
   });
 
   testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {

@@ -190,21 +190,28 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       });
       return const SizedBox.shrink();
     }
+    final menu = subscriptionMenuItems(context, id);
     return ContextMenuRegion(
-      items: subscriptionMenuItems(context, id),
+      items: menu,
       onOpenChanged: _setMenuOpen,
       // 鼠标在不在上面记在外面：换当前订阅时新旧两种样子各画一份，两份要一样
       child: HoverBuilder(
         builder: (context, hovered) => SelectionReveal(
           id: id,
           selected: current,
-          builder: (context, selected) => _body(context, entry, current: selected, active: hovered || _menuOpen),
+          builder: (context, selected) => _body(context, entry, current: selected, active: hovered || _menuOpen, menu: menu),
         ),
       ),
     );
   }
 
-  Widget _body(BuildContext context, SubscriptionItemEntry entry, {required bool current, required bool active}) {
+  Widget _body(
+    BuildContext context,
+    SubscriptionItemEntry entry, {
+    required bool current,
+    required bool active,
+    required List<ContextMenuItem> menu,
+  }) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final profile = entry.profile!;
@@ -280,6 +287,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       focusRadius: PointerDensity.rowRadius,
       focusColor: tone.sel,
       selected: current,
+      customSemanticsActions: contextMenuSemanticsActions(menu),
       onTap: () => widget.onTap(profile.name),
       child: DecoratedBox(
         decoration: BoxDecoration(

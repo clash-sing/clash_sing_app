@@ -31,6 +31,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/recording_vpn_bloc.dart';
 import 'subs_page_tv_harness.dart' show FakeItemCubit, FakeSubsCubit;
+import '../../helpers/menu_semantics.dart';
 
 const _gb = 1024 * 1024 * 1024;
 
@@ -479,6 +480,15 @@ void main() {
     await open(tester);
     expect(find.bySemanticsLabel(RegExp('^备用订阅.*8 GB.*100 GB')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^163 GB')), findsNothing);
+    handle.dispose();
+  }, variant: desktop);
+
+  testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    for (final id in [1, 2]) {
+      expectMenuActionOnRow(tester, row(id), l10n(tester).editSubscription);
+    }
     handle.dispose();
   }, variant: desktop);
 

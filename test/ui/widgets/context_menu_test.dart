@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -90,14 +91,61 @@ void main() {
     }
   });
 
-  testWidgets('读屏：每一项是一个自定义操作', (tester) async {
+  testWidgets('读屏：自定义操作挂在拿焦点的那一行上，不落到外面的列表；几行各是各的', (tester) async {
     final handle = tester.ensureSemantics();
-    await tester.pumpWidget(app());
+    final picked = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('zh'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: Column(
+            children: [
+              for (final name in ['node-a', 'node-b'])
+                Builder(
+                  builder: (context) {
+                    final items = [ContextMenuItem(label: '复制名称', onSelected: () => picked.add(name))];
+                    return ContextMenuRegion(
+                      items: items,
+                      child: Pressable(
+                        semanticLabel: name,
+                        customSemanticsActions: contextMenuSemanticsActions(items),
+                        onTap: () {},
+                        child: Text(name),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
     await tester.pump();
-    final node = tester.getSemantics(find.byType(ContextMenuRegion));
-    final data = node.getSemanticsData();
-    expect(data.customSemanticsActionIds, isNotEmpty);
+    for (final name in ['node-a', 'node-b']) {
+      final row = tester.getSemantics(find.widgetWithText(Pressable, name));
+      final data = row.getSemanticsData();
+      expect(data.label, name);
+      expect(data.hasAction(SemanticsAction.tap), isTrue, reason: '应当是那一行本身的节点');
+      expect(data.hasAction(SemanticsAction.customAction), isTrue);
+      expect(data.customSemanticsActionIds, contains(CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: '复制名称'))));
+      row.owner!.performAction(
+        row.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: '复制名称')),
+      );
+    }
+    expect(picked, ['node-a', 'node-b']);
+    // 外面的列表上没有：不会两行同名的操作互相顶掉
+    final list = tester.getSemantics(find.byType(Column)).getSemanticsData();
+    expect(list.hasAction(SemanticsAction.customAction), isFalse);
     handle.dispose();
+  });
+
+  test('没有菜单项时没有读屏操作', () {
+    expect(contextMenuSemanticsActions(const []), isNull);
   });
 
   testWidgets('没有菜单项（内容被遮蔽、还没取到）：右键什么都不出', (tester) async {
