@@ -549,7 +549,8 @@ class CsSwitch extends StatelessWidget {
                   key: const ValueKey('cs-switch-thumb'),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color.lerp(isDesktopPlatform ? tone.page : tone.mut, tone.onSel, t),
+                    // 鼠标操作的平台：关着时是亮的圆钮，深色下也是，和侧栏的连接开关一个样子
+                    color: Color.lerp(isDesktopPlatform ? const Color(0xFFFFFFFF) : tone.mut, tone.onSel, t),
                   ),
                 ),
               ),
