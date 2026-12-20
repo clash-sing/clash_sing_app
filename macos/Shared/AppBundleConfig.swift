@@ -71,9 +71,9 @@ enum AppBundleConfig {
     logsDirectoryURL(base: base).appendingPathComponent("box.prev.log", isDirectory: false)
   }
 
-  /// Dart 端生成的当前生效配置路径（`<AppGroup>/config.json`）
+  /// Dart 端生成的当前生效配置路径（`<AppGroup>/using_config.json`，与 `CoreStorage` 保持一致）
   static func activeConfigFileURL(base: URL) -> URL {
-    base.appendingPathComponent("config.json", isDirectory: false)
+    base.appendingPathComponent("using_config.json", isDirectory: false)
   }
 
   /// 扩展侧写入的结构化启动/运行错误文件路径（`<AppGroup>/last_tunnel_error.json`）
@@ -88,7 +88,12 @@ enum AppBundleConfig {
       if !fm.fileExists(atPath: url.path) {
         try fm.createDirectory(at: url, withIntermediateDirectories: true)
       }
-      return fm.isWritableFile(atPath: url.path)
+      // 不使用 FileManager.isWritableFile(atPath:)：该方法忽略 macOS App Sandbox 动态扩展，
+      // 对 App Group 容器根目录会误判为不可写；改为真实写入并立即删除唯一探针文件。
+      let probeURL = url.appendingPathComponent(".probe_\(UUID().uuidString)", isDirectory: false)
+      try Data().write(to: probeURL, options: .atomic)
+      try? fm.removeItem(at: probeURL)
+      return true
     } catch {
       return false
     }

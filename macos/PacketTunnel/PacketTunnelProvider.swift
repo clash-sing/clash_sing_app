@@ -100,7 +100,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     withLock { commandServer }?.wake()
   }
 
-  /// 读取最新的 `<AppGroup>/config.json` 并原地热重载 sing-box 服务。
+  /// 读取最新的 `<AppGroup>/using_config.json` 并原地热重载 sing-box 服务。
   func reloadService() async throws {
     let sharedDir = sharedDirectoryURL ?? AppBundleConfig.resolveSharedDirectoryURL()
     TunnelFileLogger.rotateIfNeeded(baseDir: sharedDir)
