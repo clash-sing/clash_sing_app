@@ -351,15 +351,15 @@ void main() {
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
     for (final width in [700.0, 1400.0]) {
-      testWidgets('内容宽 $width：网速曲线和上面的内容、节点表停在同一条右边线上，窗口最大化时不铺满', (tester) async {
+      testWidgets('内容宽 $width：网速曲线左右都画到内容区的边上；上面的内容和节点表停在表宽处', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         try {
           await open(tester, width);
           final wave = rectOf(tester, 'home-wave');
           expect(wave.left, 0);
-          expect(wave.right, math.min(width, DesktopLook.tableMaxWidth));
-          // 「断开」也停在这条线的里面
-          expect(rectOf(tester, 'home-disconnect').right, lessThanOrEqualTo(wave.right));
+          expect(wave.width, width);
+          // 「断开」仍停在节点表的右边线里面
+          expect(rectOf(tester, 'home-disconnect').right, lessThanOrEqualTo(math.min(width, DesktopLook.tableMaxWidth)));
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -389,10 +389,10 @@ void main() {
           ),
           findsNothing,
         );
-        // 曲线在两个读数的下面，从左边铺到节点表的右边线（窗口更宽时不再往右铺，见下一条）
+        // 曲线在两个读数的下面，左右铺满内容区
         final wave = rectOf(tester, 'home-wave');
         expect(wave.left, band.left);
-        expect(wave.width, math.min(band.width, DesktopLook.tableMaxWidth));
+        expect(wave.width, band.width);
         expect(wave.bottom, band.bottom);
         expect(wave.top, greaterThanOrEqualTo(speed.bottom));
         expect(speed.top, greaterThanOrEqualTo(node.bottom));
