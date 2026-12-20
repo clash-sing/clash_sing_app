@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
@@ -719,6 +720,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           label: l10n.subscriptionLink,
                           invalid: _linkInvalid,
                           TextFormField(
+                            contextMenuBuilder: buildFieldMenu,
                             // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                             // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                             onFieldSubmitted: isDesktopPlatform
@@ -853,6 +855,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         editing ? mid : bottom,
                         label: l10n.subscriptionName,
                         TextFormField(
+                          contextMenuBuilder: buildFieldMenu,
                           // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                           // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                           onFieldSubmitted: isDesktopPlatform
@@ -877,6 +880,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         label: l10n.updateInterval,
                         invalid: _intervalInvalid,
                         TextFormField(
+                        contextMenuBuilder: buildFieldMenu,
                         // update interval
                         key: const ValueKey('subscription-interval'),
                         controller: _controllerInterval,
@@ -1062,6 +1066,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           const BorderRadius.vertical(top: outer, bottom: inner),
           label: l10n.userAgent,
           TextFormField(
+          contextMenuBuilder: buildFieldMenu,
           // per-subscription user agent
           controller: _controllerUserAgent,
           style: _text,
@@ -1079,6 +1084,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           mid,
           label: l10n.testUrl,
           TextFormField(
+          contextMenuBuilder: buildFieldMenu,
           // per-subscription test url
           controller: _controllerTestUrl,
           style: _text,

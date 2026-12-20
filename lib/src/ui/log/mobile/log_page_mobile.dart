@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -335,6 +336,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
       );
     }
     return SelectionArea(
+      contextMenuBuilder: (context, region) =>
+          buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
       child: ListView.separated(
         // 最后一行不落在系统导航键下面
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),

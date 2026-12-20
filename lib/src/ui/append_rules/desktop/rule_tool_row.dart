@@ -230,6 +230,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
                 child: Semantics(
                   label: l10n.addRule,
                   child: TextField(
+                    contextMenuBuilder: buildFieldMenu,
                     key: const ValueKey('rule-value'),
                     controller: ruleText,
                     focusNode: ruleFocus,

@@ -216,3 +216,61 @@ class ContextMenuRegion extends StatelessWidget {
 class _OpenContextMenuIntent extends Intent {
   const _OpenContextMenuIntent();
 }
+
+/// 选中文字以后右键出来的菜单（复制、全选），给 [SelectionArea] 和输入框的 contextMenuBuilder 用。
+///
+/// 鼠标操作的平台：和 [showContextMenuAt] 是一个样子。触控的平台用系统的那一种。
+Widget buildTextMenu(BuildContext context, TextSelectionToolbarAnchors anchors, List<ContextMenuButtonItem> items) {
+  if (!isDesktopPlatform) return AdaptiveTextSelectionToolbar.buttonItems(anchors: anchors, buttonItems: items);
+  if (items.isEmpty) return const SizedBox.shrink();
+  final tone = AppTone.of(context);
+  final theme = Theme.of(context);
+  final menu = theme.popupMenuTheme;
+  return SafeArea(
+    minimum: const EdgeInsets.all(8),
+    child: CustomSingleChildLayout(
+      delegate: DesktopTextSelectionToolbarLayoutDelegate(anchor: anchors.primaryAnchor - const Offset(8, 8)),
+      child: Material(
+        key: const ValueKey('text-menu'),
+        color: menu.color,
+        elevation: menu.elevation ?? 2,
+        shape: menu.shape,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final item in items)
+                  InkWell(
+                    onTap: item.onPressed,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 112, minHeight: 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
+                        maxLines: 1,
+                        style: theme.textTheme.labelLarge!.copyWith(
+                          fontSize: AppType.s13,
+                          fontWeight: FontWeight.w600,
+                          color: tone.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 输入框的右键菜单，见 [buildTextMenu]。
+Widget buildFieldMenu(BuildContext context, EditableTextState field) => isDesktopPlatform
+    ? buildTextMenu(context, field.contextMenuAnchors, field.contextMenuButtonItems)
+    : AdaptiveTextSelectionToolbar.editableText(editableTextState: field);

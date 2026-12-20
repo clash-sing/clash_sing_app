@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
@@ -1155,8 +1156,19 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 // 出现时读给读屏：这一页上原因只写在这里
                                 child: Semantics(
                                   liveRegion: true,
-                                  // 能选中、右键能复制：原因常要贴给别人看
+                                  // 能选中、能复制：原因常要贴给别人看
                                   child: SelectionArea(
+                                    // 右键的「复制」复制整条，不用先选中（macOS 上右键会把选区换成一个词）
+                                    contextMenuBuilder: (context, region) =>
+                                        buildTextMenu(context, region.contextMenuAnchors, [
+                                          ContextMenuButtonItem(
+                                            type: ContextMenuButtonType.copy,
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(text: reason));
+                                              region.hideToolbar();
+                                            },
+                                          ),
+                                        ]),
                                     child: Text(
                                       reason,
                                       key: const ValueKey('home-idle-reason'),

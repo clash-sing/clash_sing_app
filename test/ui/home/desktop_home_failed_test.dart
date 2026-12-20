@@ -78,6 +78,26 @@ void main() {
     expect(copied, 'start service: node-a: invalid uuid');
   }, variant: TargetPlatformVariant.desktop());
 
+  testWidgets('右键：菜单和应用里别的右键菜单是一个样子，「复制」复制整条原因，不用先选中', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await open(tester);
+    final box = tester.getRect(find.byKey(reason));
+    await tester.tapAt(box.center, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    final menu = find.byKey(const ValueKey('text-menu'));
+    expect(menu, findsOneWidget);
+    expect(tester.widget<Material>(menu).shape, Theme.of(tester.element(menu)).popupMenuTheme.shape);
+    await tester.tap(find.descendant(of: menu, matching: find.text('复制')));
+    await tester.pumpAndSettle();
+    expect(copied, 'start service: node-a: invalid uuid');
+    expect(menu, findsNothing);
+  }, variant: TargetPlatformVariant.desktop());
+
   testWidgets('主页上侧栏不再放「看日志」；别的页照常有', (tester) async {
     final rig = ShellRig();
     addTearDown(rig.dispose);

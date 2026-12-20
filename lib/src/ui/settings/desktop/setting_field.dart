@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -177,6 +178,7 @@ class _SettingFieldState extends State<SettingField> {
           child: Semantics(
             label: widget.title,
             child: TextField(
+              contextMenuBuilder: buildFieldMenu,
               key: widget.fieldKey,
               controller: _controller,
               focusNode: _focus,

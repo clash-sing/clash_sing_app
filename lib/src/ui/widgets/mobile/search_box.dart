@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -104,6 +105,7 @@ class _SearchBoxState extends State<SearchBox> {
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) => TextField(
+          contextMenuBuilder: buildFieldMenu,
           controller: controller,
           focusNode: _focus,
           onChanged: onChanged,
