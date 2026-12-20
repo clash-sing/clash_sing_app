@@ -132,6 +132,14 @@ void restoredBoundsTests() {
     expect(restore(const Rect.fromLTWH(0, 0, 1366, 728), [small]), const Rect.fromLTWH(0, 0, 1366, 728));
   });
 
+  // Windows 上窗口的范围包含四周看不见的那一圈边框（约 7 像素）：贴边成整屏高的窗口，存下来的
+  // 尺寸比可用区域大一点，仍是放得下的窗口
+  test('只比可用区域大出一圈边框（贴边后的窗口）：照着开', () {
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    const snapped = Rect.fromLTWH(-7, 0, 697, 735);
+    expect(restore(snapped, [small]), snapped);
+  });
+
   void onPlatform(TargetPlatform platform) {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
