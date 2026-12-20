@@ -235,6 +235,8 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                     i,
                     Pressable(
                       focusRadius: radiusOf(i),
+                      // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
+                      focusColor: i == selected ? widget.slabInk : null,
                       onTap: () => widget.onSelect(i),
                       selected: i == selected,
                       semanticLabel: widget.labelOf?.call(i),
