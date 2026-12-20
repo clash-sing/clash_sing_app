@@ -93,7 +93,7 @@
   "@ruleMatchAs": {"placeholders": {"value": {"type": "String"}}},
   "ruleContent": "Value",
   "ruleTarget": "Target",
-  "rulesEmpty": "No rules yet. Rules here come before the ones in the subscription.",
+  "rulesEmpty": "No rules yet. A rule can send a website or app direct, through the proxy, or block it.",
   "copyRuleValue": "Copy value",
   "rulesClearSelection": "Clear selection",
   "applyAppendRulesToast": "Append rules applied.",

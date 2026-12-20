@@ -850,6 +850,18 @@ void main() {
       expect(key('rules-empty'), findsNothing);
     }, variant: windows);
 
+    // 先后说明页头已经写着：空状态说规则能做什么，不再写一遍先后
+    for (final (locale, text) in const [
+      (Locale('zh'), '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'),
+      (Locale('en'), 'No rules yet. A rule can send a website or app direct, through the proxy, or block it.'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。'),
+    ]) {
+      testWidgets('还没有规则的那句话不重复页头的先后说明（$locale）', (tester) async {
+        await pump(tester, locale: locale);
+        expect(find.descendant(of: key('rules-empty'), matching: find.text(text)), findsOneWidget);
+      }, variant: windows);
+    }
+
     testWidgets('读屏：一行读内容、匹配方式和去向，报选没选中', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, seed: three);

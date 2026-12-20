@@ -590,7 +590,7 @@ abstract class S {
   /// No description provided for @rulesEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'还没有规则。这里的规则排在订阅自带的规则前面。'**
+  /// **'还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'**
   String get rulesEmpty;
 
   /// No description provided for @copyRuleValue.

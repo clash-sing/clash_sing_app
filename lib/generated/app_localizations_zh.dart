@@ -269,7 +269,7 @@ class SZh extends S {
   String get ruleTarget => '去向';
 
   @override
-  String get rulesEmpty => '还没有规则。这里的规则排在订阅自带的规则前面。';
+  String get rulesEmpty => '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。';
 
   @override
   String get copyRuleValue => '复制内容';
@@ -1872,7 +1872,7 @@ class SZhHant extends SZh {
   String get ruleTarget => '去向';
 
   @override
-  String get rulesEmpty => '還沒有規則。這裡的規則排在訂閱自帶的規則前面。';
+  String get rulesEmpty => '還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。';
 
   @override
   String get copyRuleValue => '複製內容';
