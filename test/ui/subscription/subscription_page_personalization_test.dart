@@ -441,6 +441,40 @@ void main() {
     });
   });
 
+  testWidgets('更新周期能整除成天或小时：后缀里写出换算；除不尽时只写分钟', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final interval = find.byKey(const ValueKey('subscription-interval'));
+    for (final (minutes, shown) in [
+      ('1440', '分钟 = 1 天'),
+      ('2880', '分钟 = 2 天'),
+      ('360', '分钟 = 6 小时'),
+      ('90', '分钟'),
+    ]) {
+      await tester.enterText(interval, minutes);
+      await tester.pump();
+      expect(find.descendant(of: interval, matching: find.text(shown)), findsOneWidget, reason: '$minutes 分钟');
+    }
+  });
+
+  testWidgets('更新周期的换算：英文按单复数写', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId, locale: const Locale('en'));
+    final interval = find.byKey(const ValueKey('subscription-interval'));
+    for (final (minutes, shown) in [
+      ('1440', 'minutes = 1 day'),
+      ('4320', 'minutes = 3 days'),
+      ('60', 'minutes = 1 hour'),
+      ('720', 'minutes = 12 hours'),
+    ]) {
+      await tester.enterText(interval, minutes);
+      await tester.pump();
+      expect(find.descendant(of: interval, matching: find.text(shown)), findsOneWidget, reason: '$minutes minutes');
+    }
+  });
+
   testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
     final profiles = await bootstrapDb(tester);
     late int profileId;

@@ -49,6 +49,28 @@ class SEn extends S {
   String get minutes => 'minutes';
 
   @override
+  String intervalInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '= $days days',
+      one: '= 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '= $hours hours',
+      one: '= 1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get updateIntervalError => 'At least 15 minutes';
 
   @override

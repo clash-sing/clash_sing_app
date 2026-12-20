@@ -49,6 +49,16 @@ class SZh extends S {
   String get minutes => '分钟';
 
   @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小时';
+  }
+
+  @override
   String get updateIntervalError => '至少 15 分钟';
 
   @override
@@ -1626,6 +1636,16 @@ class SZhHant extends SZh {
 
   @override
   String get minutes => '分鐘';
+
+  @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小時';
+  }
 
   @override
   String get updateIntervalError => '至少 15 分鐘';

@@ -173,6 +173,18 @@ abstract class S {
   /// **'分钟'**
   String get minutes;
 
+  /// No description provided for @intervalInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'= {days} 天'**
+  String intervalInDays(int days);
+
+  /// No description provided for @intervalInHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'= {hours} 小时'**
+  String intervalInHours(int hours);
+
   /// No description provided for @updateIntervalError.
   ///
   /// In zh, this message translates to:

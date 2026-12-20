@@ -542,6 +542,16 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     );
   }
 
+  /// 更新周期的分钟数能整除成天或小时时的换算（「= 1 天」「= 6 小时」），不用自己心算；
+  /// 除不尽时为 null。
+  static String? _intervalInLargerUnit(S l10n, String text) {
+    final minutes = int.tryParse(text);
+    if (minutes == null || minutes <= 0) return null;
+    if (minutes % 1440 == 0) return l10n.intervalInDays(minutes ~/ 1440);
+    if (minutes % 60 == 0) return l10n.intervalInHours(minutes ~/ 60);
+    return null;
+  }
+
   /// 输入框之间隔多少。鼠标操作的平台上每个框是单独的一条，隔开一些。
   static SizedBox get _fieldGap => SizedBox(height: isDesktopPlatform ? 14 : Tiles.gap);
 
@@ -898,7 +908,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           bottom,
                           label: l10n.updateInterval,
                           hint: l10n.disabled,
-                          suffix: _controllerInterval.text.isNotEmpty ? l10n.minutes : null,
+                          suffix: _controllerInterval.text.isNotEmpty
+                              ? [l10n.minutes, ?_intervalInLargerUnit(l10n, _controllerInterval.text)].join(' ')
+                              : null,
                         ),
                         onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
                         validator: (value) {
