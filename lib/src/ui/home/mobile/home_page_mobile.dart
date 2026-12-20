@@ -2686,7 +2686,8 @@ class _RawReason extends StatelessWidget {
             minimumSize: const Size(0, 28),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: tone.ink,
-            textStyle: TextStyle(fontSize: style.fontSize, fontWeight: FontWeight.w700),
+            // 按钮的字样式不接外面的默认样式：从外面接过来，字体才和旁边的原文一样，只加粗
+            textStyle: DefaultTextStyle.of(context).style.merge(style).copyWith(fontWeight: FontWeight.w700),
           ),
           child: Text(S.of(context).copy),
         ),

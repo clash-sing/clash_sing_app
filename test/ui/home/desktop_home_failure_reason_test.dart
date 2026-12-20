@@ -72,6 +72,19 @@ void main() {
     }
   });
 
+  testWidgets('「Copy」和旁边的原文用同一种字体（不退回到系统默认字体）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await open(tester);
+      final copyFont = paragraphOf(tester, 'Copy').text.style?.fontFamily;
+      final rawFont = paragraphOf(tester, raw).text.style?.fontFamily;
+      expect(rawFont, isNotNull);
+      expect(copyFont, rawFont);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('点原文旁边的「Copy」：完整的原文进剪贴板，提示「Copied」', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     String? copied;
