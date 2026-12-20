@@ -369,10 +369,10 @@ class SZh extends S {
   String get importSubscriptionTip => '点击导入订阅以开始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未检测到系统服务';
+  String get serviceNotInstalledTitle => '没有检测到系统服务';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
+  String get serviceNotInstalledMessage => '连接要用到 Clash Sing 的系统服务，现在没有检测到它。';
 
   @override
   String get desktopSection => '桌面';
@@ -519,11 +519,11 @@ class SZh extends S {
   String get port => '端口';
 
   @override
-  String get helperUpdateDialogTitle => '发现服务组件新版本';
+  String get helperUpdateDialogTitle => '系统服务有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -539,7 +539,7 @@ class SZh extends S {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。';
 
   @override
   String get serviceRestoreStartNow => '启动服务';
@@ -1847,10 +1847,10 @@ class SZhHant extends SZh {
   String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未偵測到系統服務';
+  String get serviceNotInstalledTitle => '沒有偵測到系統服務';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
+  String get serviceNotInstalledMessage => '連線要用到 Clash Sing 的系統服務，現在沒有偵測到它。';
 
   @override
   String get desktopSection => '桌面';
@@ -1997,11 +1997,11 @@ class SZhHant extends SZh {
   String get port => '連接埠';
 
   @override
-  String get helperUpdateDialogTitle => '發現服務元件新版本';
+  String get helperUpdateDialogTitle => '系統服務有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服務需要更新並重啟後才能套用新版本，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務要更新並重啟，新版本才會生效。更新時會請求管理員權限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -2017,7 +2017,7 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系統服務已被停止，需要先啟動才能連線，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務已經停止，要先啟動它才能連線。啟動時會請求管理員權限。';
 
   @override
   String get serviceRestoreStartNow => '啟動服務';

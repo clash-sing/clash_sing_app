@@ -806,13 +806,13 @@ abstract class S {
   /// No description provided for @serviceNotInstalledTitle.
   ///
   /// In zh, this message translates to:
-  /// **'未检测到系统服务'**
+  /// **'没有检测到系统服务'**
   String get serviceNotInstalledTitle;
 
   /// No description provided for @serviceNotInstalledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
+  /// **'连接要用到 Clash Sing 的系统服务，现在没有检测到它。'**
   String get serviceNotInstalledMessage;
 
   /// No description provided for @desktopSection.
@@ -1088,13 +1088,13 @@ abstract class S {
   /// No description provided for @helperUpdateDialogTitle.
   ///
   /// In zh, this message translates to:
-  /// **'发现服务组件新版本'**
+  /// **'系统服务有新版本'**
   String get helperUpdateDialogTitle;
 
   /// No description provided for @helperUpdateDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。'**
   String get helperUpdateDialogMessage;
 
   /// No description provided for @helperUpdateRestartNow.
@@ -1124,7 +1124,7 @@ abstract class S {
   /// No description provided for @serviceRestoreDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。'**
   String get serviceRestoreDialogMessage;
 
   /// No description provided for @serviceRestoreStartNow.

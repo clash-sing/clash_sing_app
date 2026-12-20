@@ -376,7 +376,7 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'The clash_sing_service that the proxy feature depends on is not installed.';
+      'Connecting needs the Clash Sing system service, and it was not detected.';
 
   @override
   String get desktopSection => 'Desktop';
@@ -531,11 +531,11 @@ class SEn extends S {
   String get port => 'Port';
 
   @override
-  String get helperUpdateDialogTitle => 'Service Update Available';
+  String get helperUpdateDialogTitle => 'System service update available';
 
   @override
   String get helperUpdateDialogMessage =>
-      'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
+      'The Clash Sing system service needs to update and restart before the new version takes effect. Updating asks for administrator permission.';
 
   @override
   String get helperUpdateRestartNow => 'Update Now';
@@ -547,11 +547,11 @@ class SEn extends S {
   String get helperUpdateRestarting => 'Updating service, please wait…';
 
   @override
-  String get serviceRestoreDialogTitle => 'Service Not Running';
+  String get serviceRestoreDialogTitle => 'System service not running';
 
   @override
   String get serviceRestoreDialogMessage =>
-      'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
+      'The Clash Sing system service has stopped and must be started before connecting. Starting it asks for administrator permission.';
 
   @override
   String get serviceRestoreStartNow => 'Start Service';

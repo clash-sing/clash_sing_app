@@ -41,7 +41,8 @@ void main() {
 
   testWidgets('两个键：以后再说、安装服务；不写检测状态那一行调试信息', (tester) async {
     await open(tester);
-    expect(find.text('未检测到系统服务'), findsOneWidget);
+    expect(find.text('没有检测到系统服务'), findsOneWidget);
+    expect(find.textContaining('clash_sing_service'), findsNothing);
     expect(find.text('以后再说'), findsOneWidget);
     expect(find.text('安装服务'), findsOneWidget);
     expect(find.textContaining('检测状态'), findsNothing);
