@@ -119,6 +119,12 @@ abstract final class LiveTraffic {
   return (write(down), write(up), units[i]);
 }
 
+/// [pairSpeeds] 带上单位写成两段：（「3.2 MB/s」，「0.2 MB/s」）。侧栏那一行用。
+(String, String) pairSpeedLabels({required int down, required int up}) {
+  final (d, u, unit) = pairSpeeds(down: down, up: up);
+  return ('$d $unit/s', '$u $unit/s');
+}
+
 /// 此刻的网速和最近一分钟的走势。
 ///
 /// 主页那一排格子里的一格。上面是下行、上行两个数；下面一排细柱，一秒一根，深色是下行，

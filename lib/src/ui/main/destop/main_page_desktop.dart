@@ -22,7 +22,6 @@ import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/phase_announcer.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
-import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -331,12 +330,13 @@ class _SidebarStatus extends StatelessWidget {
     // 新连接等它自己的第一条流量状态（见 LiveTraffic）
     // 只在鼠标操作的平台看这个标记：平板走这个框架时没有报它的那个绑定，照原样显示
     final traffic = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
-    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
+    // 两个数用同一个单位：「3.2 MB/s」旁边写「0.2 MB/s」，一眼比得出大小
+    final speeds = traffic ? pairSpeedLabels(down: status.downlink, up: status.uplink) : null;
     return DesktopStatus(
       node: node,
       mode: mode == null ? null : clashModeLabel(l10n, mode),
-      uplink: traffic ? speed(status.uplink) : null,
-      downlink: traffic ? speed(status.downlink) : null,
+      uplink: speeds?.$2,
+      downlink: speeds?.$1,
     );
   }
 }
