@@ -33,11 +33,15 @@ class ProxyTile extends StatelessWidget {
     this.reserveOpen = false,
     this.inert = false,
     this.inUse = false,
+    this.willUse = false,
     this.onTap,
   });
 
   /// 现在的流量实际走的是这个节点，但选中的不是它（选中的是一个组，组落到了它）。
   final bool inUse;
+
+  /// 没连接：连上以后会用这个节点（上次用的那一个，主页写的「连接后使用」）。
+  final bool willUse;
 
   /// 按鼠标的尺寸排：一行（单列高 36，多列高 34），没选中时平时没有底色、鼠标移上去才有。
   final bool dense;
@@ -106,6 +110,7 @@ class ProxyTile extends StatelessWidget {
       spokenNodeName(name, l10n.a11ySeparator),
       if (via != null) l10n.a11yVia(via!),
       if (inUse) l10n.nodeInUse,
+      if (willUse) l10n.willUse,
       spokenLatency(l10n, delay: delay, tested: tested),
     ].join(l10n.a11ySeparator);
     if (dense) {
@@ -267,6 +272,12 @@ class ProxyTile extends StatelessWidget {
                   if (inUse)
                     TextSpan(
                       text: '  ${S.of(context).nodeInUse}',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                    ),
+                  // 没连接时上次用的那一行：和主页的「连接后使用」对上
+                  if (willUse)
+                    TextSpan(
+                      text: '  ${S.of(context).willUse}',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
                     ),
                 ],

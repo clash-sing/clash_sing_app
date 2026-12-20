@@ -1229,6 +1229,15 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }();
   }
 
+  /// 鼠标操作的平台、没连接：这一行是不是连上以后会用的那个节点（主页写的「连接后使用」，
+  /// 上次用的代理组里上次用的节点）。上次是直连模式时不标：连上以后不经过节点。
+  bool _willUse(ClientGroup group, ClientGroupItem item) {
+    if (!_dense || widget.embedded || _connected) return false;
+    final last = SettingsStorage.instance.lastUsedFor(context.read<ProfileCubit>().state.profileId);
+    if (last == null || last.mode?.toLowerCase() == ClashMode.direct.toLowerCase()) return false;
+    return last.group == group.tag && last.node == item.tag;
+  }
+
   /// 这个组选中的是另一个组时，最后落到的节点名；选中的本来就是节点时没有。
   String? _landing(ProxiesState state, ClientGroup group) {
     final (chain, item) = _resolveSelectedItem(state, group.selected, {});
@@ -1285,6 +1294,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         // 嵌在主页里的：选中的是一个组时，给它落到的那个节点一个标记（列表里高亮的是组，
         // 状态带写的是节点，两者靠这个标记对上）
         inUse: widget.embedded && _dense && group.selected != item.tag && _landing(state, group) == item.tag,
+        willUse: _willUse(group, item),
         compact: compact,
         dense: _dense,
         // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
