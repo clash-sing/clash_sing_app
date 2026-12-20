@@ -480,6 +480,9 @@ class SEn extends S {
   String get minimizeToTrayTitle => 'Minimize to tray on close';
 
   @override
+  String get minimizeToMenuBarTitle => 'Minimize to menu bar on close';
+
+  @override
   String get allowInsecureTitle =>
       'Allow insecure connections (global default)';
 

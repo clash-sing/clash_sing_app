@@ -116,8 +116,15 @@ void main() {
       }
       expect(port, findsNothing);
       expect(ua, findsOneWidget);
-      expect(find.text('关闭时最小化到托盘'), findsOneWidget);
+      // macOS 上常驻的图标在菜单栏，不叫托盘
+      expect(find.text('关闭时最小化到菜单栏'), findsOneWidget);
+      expect(find.text('关闭时最小化到托盘'), findsNothing);
     }, variant: macOS);
+
+    testWidgets('Windows：写「关闭时最小化到托盘」', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      expect(find.text('关闭时最小化到托盘'), findsOneWidget);
+    }, variant: windows);
 
     testWidgets('窗口再宽也是一栏，最宽 640，靠侧栏；滚动条在窗口边上', (tester) async {
       await open(tester, size: const Size(1480, 780));

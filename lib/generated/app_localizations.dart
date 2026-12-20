@@ -971,6 +971,12 @@ abstract class S {
   /// **'关闭时最小化到托盘'**
   String get minimizeToTrayTitle;
 
+  /// No description provided for @minimizeToMenuBarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭时最小化到菜单栏'**
+  String get minimizeToMenuBarTitle;
+
   /// No description provided for @allowInsecureTitle.
   ///
   /// In zh, this message translates to:

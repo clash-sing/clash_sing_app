@@ -461,6 +461,9 @@ class SZh extends S {
   String get minimizeToTrayTitle => '关闭时最小化到托盘';
 
   @override
+  String get minimizeToMenuBarTitle => '关闭时最小化到菜单栏';
+
+  @override
   String get allowInsecureTitle => '允许不安全连接（全局默认）';
 
   @override
@@ -2051,6 +2054,9 @@ class SZhHant extends SZh {
 
   @override
   String get minimizeToTrayTitle => '關閉時最小化到系統匣';
+
+  @override
+  String get minimizeToMenuBarTitle => '關閉時最小化到選單列';
 
   @override
   String get allowInsecureTitle => '允許不安全連線（全域預設）';

@@ -157,6 +157,7 @@
   "serviceNotInstalledMessage": "代理功能依赖的 clash_sing_service 尚未安装。",
   "desktopSection": "桌面",
   "minimizeToTrayTitle": "关闭时最小化到托盘",
+  "minimizeToMenuBarTitle": "关闭时最小化到菜单栏",
   "allowInsecureTitle": "允许不安全连接（全局默认）",
   "allowInsecureSubtitle": "下载订阅时跳过 HTTPS 证书校验。仅当订阅站点证书异常时临时开启，存在被窃听风险",
   "errCertVerifyFailed": "{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」",

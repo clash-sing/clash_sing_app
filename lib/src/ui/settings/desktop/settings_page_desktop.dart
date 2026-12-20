@@ -230,7 +230,8 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
           },
         ),
       _SwitchRow(
-        title: l10n.minimizeToTrayTitle,
+        // macOS 上常驻的图标在菜单栏
+        title: defaultTargetPlatform == TargetPlatform.macOS ? l10n.minimizeToMenuBarTitle : l10n.minimizeToTrayTitle,
         value: storage.minimizeToTray,
         onTap: () => setState(() => storage.minimizeToTray = !storage.minimizeToTray),
       ),

@@ -157,6 +157,7 @@
   "serviceNotInstalledMessage": "The clash_sing_service that the proxy feature depends on is not installed.",
   "desktopSection": "Desktop",
   "minimizeToTrayTitle": "Minimize to tray on close",
+  "minimizeToMenuBarTitle": "Minimize to menu bar on close",
   "allowInsecureTitle": "Allow insecure connections (global default)",
   "allowInsecureSubtitle": "Skip HTTPS certificate validation when downloading subscriptions. Enable only temporarily for sites with certificate issues; traffic could be intercepted",
   "errCertVerifyFailed": "Certificate verification failed for {host}: the site's certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings.",
