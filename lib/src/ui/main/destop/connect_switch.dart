@@ -92,6 +92,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
           : phase == ConnectionPhase.connecting
           ? l10n.actionCancelConnect
           : l10n.actionConnect,
+      // 连接失败：滑块上的「!」读屏看不到，窄侧栏里也没有状态词。只给值，不主动播报
+      value: widget.enabled && failed ? l10n.connectFailed : null,
       onTap: onTap,
       excludeSemantics: true,
       child: FocusableActionDetector(
