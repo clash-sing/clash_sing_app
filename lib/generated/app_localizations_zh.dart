@@ -661,6 +661,9 @@ class SZh extends S {
   String get connectFailRuleSet => '规则集下载失败';
 
   @override
+  String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
+
+  @override
   String get connectFailPortInUse => '本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。';
 
   @override
@@ -2140,6 +2143,9 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailRuleSet => '規則集下載失敗';
+
+  @override
+  String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
 
   @override
   String get connectFailPortInUse =>

@@ -287,6 +287,7 @@
   "connectFailThen": "{reason}，{retry}",
   "connectFailNoPermission": "沒有 VPN 權限",
   "connectFailRuleSet": "規則集下載失敗",
+  "connectFailRuleSetHint": "首次連線要下載分流規則，沒有下載下來：檢查網路後重試。",
   "connectFailPortInUse": "本機的連接埠被別的程式佔用了：在設定裡換一個「系統代理連接埠」，或關掉佔用它的程式。",
   "connectFailPortInUseCloseApp": "本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。",
   "connectFailBadConfig": "訂閱裡有核心讀不了的設定：更新一次訂閱試試；還不行，把下面這行發給訂閱的提供方。",

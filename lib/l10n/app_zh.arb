@@ -305,6 +305,8 @@
   "@connectFailNoPermission": {"description": "电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句"},
   "connectFailRuleSet": "规则集下载失败",
   "@connectFailRuleSet": {"description": "电源键上方：上一次连接失败的原因（短），后面接「怎么办」的一句"},
+  "connectFailRuleSetHint": "首次连接要下载分流规则，没有下载下来：检查网络后重试。",
+  "@connectFailRuleSetHint": {"description": "桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文"},
   "connectFailPortInUse": "本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。",
   "@connectFailPortInUse": {"description": "桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文"},
   "connectFailPortInUseCloseApp": "本机的端口被别的程序占用了：关掉占用它的程序再连接。",

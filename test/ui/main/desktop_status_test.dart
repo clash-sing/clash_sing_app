@@ -51,7 +51,7 @@ void main() {
       tester,
       DesktopStatus(failure: VpnErrorKind.ruleSetDownload, node: 'node-a', mode: '规则', onLogs: () => opened++),
     );
-    expect(find.text('规则集下载失败'), findsOneWidget);
+    expect(find.text('首次连接要下载分流规则，没有下载下来：检查网络后重试。'), findsOneWidget);
     expect(find.text('node-a'), findsNothing);
     await tester.tap(find.text('看日志'));
     expect(opened, 1);

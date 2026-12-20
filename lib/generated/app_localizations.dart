@@ -1361,6 +1361,12 @@ abstract class S {
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
 
+  /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'首次连接要下载分流规则，没有下载下来：检查网络后重试。'**
+  String get connectFailRuleSetHint;
+
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:

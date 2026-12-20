@@ -676,6 +676,10 @@ class SEn extends S {
   String get connectFailRuleSet => 'Rules not loaded';
 
   @override
+  String get connectFailRuleSetHint =>
+      'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
+
+  @override
   String get connectFailPortInUse =>
       'A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.';
 

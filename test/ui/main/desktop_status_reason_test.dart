@@ -54,6 +54,22 @@ void main() {
     }
   });
 
+  test('规则集下载失败：说明句写下一步（检查网络后重试），下面接原文；拿不到原文时只写说明句', () {
+    const raw = 'initial rule-set: geosite-cn: Get "https://example.com/geosite-cn.srs": dial tcp: i/o timeout';
+    final hant = lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+    final en = lookupS(const Locale('en'));
+    for (final l10n in [zh, en, hant]) {
+      final r = DesktopStatus.reasonText(l10n, VpnErrorKind.ruleSetDownload, raw)!;
+      expect(r.split('\n').first, l10n.connectFailRuleSetHint);
+      expect(r.split('\n').last, raw);
+      expect(DesktopStatus.reasonText(l10n, VpnErrorKind.ruleSetDownload, null), l10n.connectFailRuleSetHint);
+      expect(DesktopStatus.reasonText(l10n, VpnErrorKind.ruleSetDownload, ''), l10n.connectFailRuleSetHint);
+    }
+    expect(zh.connectFailRuleSetHint, '首次连接要下载分流规则，没有下载下来：检查网络后重试。');
+    expect(en.connectFailRuleSetHint, 'The first connection downloads routing rules, and the download failed. Check your network, then retry.');
+    expect(hant.connectFailRuleSetHint, '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。');
+  });
+
   test('认不出的：照旧只写原文', () {
     expect(reason('dial tcp: i/o timeout'), 'dial tcp: i/o timeout');
     expect(reason(''), isNull);
