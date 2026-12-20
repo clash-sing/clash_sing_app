@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是品牌蓝（深色主题是白）。正在连接或断开时滑块已经在
 /// 要去的那一边，上面转着一圈，表示还没到位。正在连接时点它是取消这一次连接；正在断开时
 /// 点了没有反应。连接失败时轨道带一点
-/// 报警红。没有订阅时变淡，点了去添加订阅。
+/// 报警红，滑块上一个红的「!」。没有订阅时变淡，点了去添加订阅。
 class ConnectSwitch extends StatefulWidget {
   const ConnectSwitch({super.key, required this.phase, required this.onTap, this.enabled = true});
 
@@ -75,8 +75,9 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     final blocked = phase == ConnectionPhase.disconnecting;
     final onTap = blocked ? null : widget.onTap;
     final off = WindowFrame.switchOff(Theme.of(context).brightness);
-    // 滑块关着时是白的；上面的圈和加号用品牌蓝
+    // 滑块关着时是白的；上面的圈和加号用品牌蓝，失败的「!」用浅色主题的报警红（深色主题的那个是浅红，白底上看不清）
     const knob = Color(0xFFFFFFFF), mark = Color(0xFF2449BE);
+    final alarm = AppTone.resolve(Brightness.light, connected: false).bad;
     return Semantics(
       container: true,
       button: true,
@@ -149,7 +150,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                             ],
                           ),
                           // 还没到位：滑块上转一圈。没有订阅：画一个加号（点了去添加订阅）。
-                          // 不用整体变淡来表示：变淡以后轨道和底色分不开
+                          // 不用整体变淡来表示：变淡以后轨道和底色分不开。
+                          // 连接失败：画一个报警红的「!」。窄侧栏里没有状态词，只差轨道颜色分不出和没连接
                           child: !widget.enabled
                               ? const Icon(CsIcons.add, size: 14, color: mark)
                               : busy
@@ -164,6 +166,15 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                                           ),
                                         )
                                       : CircularProgressIndicator(strokeWidth: 2, color: on ? tone.power : mark),
+                                )
+                              : failed
+                              ? Center(
+                                  key: const ValueKey('connect-switch-failed'),
+                                  child: Text(
+                                    '!',
+                                    textScaler: TextScaler.noScaling,
+                                    style: TextStyle(fontSize: 14, height: 1, fontWeight: FontWeight.w800, color: alarm),
+                                  ),
                                 )
                               : null,
                         ),

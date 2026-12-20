@@ -799,6 +799,30 @@ void main() {
       expect(taps, 1);
     });
 
+    testWidgets('连接失败：滑块上画一个报警红的「!」，不只靠轨道颜色和没连接分开；没连接时没有', (tester) async {
+      final mark = find.descendant(of: find.byType(ConnectSwitch), matching: find.byKey(const ValueKey('connect-switch-failed')));
+      // 滑块关着时两种主题都是白的：「!」在白底上要看得清（深色主题的报警红是浅色，不能直接用）
+      double contrastOnWhite(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+      for (final theme in [lightTheme, darkTheme]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            locale: const Locale('zh'),
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            home: Center(child: ConnectSwitch(phase: ConnectionPhase.failed, onTap: () {})),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(mark, findsOneWidget);
+        final text = tester.widget<Text>(find.descendant(of: mark, matching: find.byType(Text)));
+        expect(text.data, '!');
+        expect(contrastOnWhite(text.style!.color!), greaterThanOrEqualTo(4.5), reason: '${theme.brightness}');
+      }
+      await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () {})));
+      expect(mark, findsNothing);
+    });
+
     testWidgets('键盘聚焦时有看得见的焦点框；回车触发', (tester) async {
       var taps = 0;
       await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () => taps++)));
