@@ -34,9 +34,12 @@ void showShortcutsSheet(BuildContext context) {
             second: _Group(l10n.shortcutActions, [
               row(l10n.shortcutToggle, DesktopCommand.togglePower),
               row(l10n.shortcutSearch, DesktopCommand.search),
-              row(l10n.testLatency, DesktopCommand.testLatency),
+              // 和节点页那颗按钮同一个词
+              row(l10n.speedTestShort, DesktopCommand.testLatency),
               row(l10n.addSubscription, DesktopCommand.addSubscription),
               (l10n.shortcutBack, 'Esc'),
+              // 订阅行的更新、编辑、删除，规则行换去向，都在右键菜单里：键盘也要打得开
+              (l10n.shortcutContextMenu, contextMenuShortcutLabel()),
             ]),
           ),
         ),

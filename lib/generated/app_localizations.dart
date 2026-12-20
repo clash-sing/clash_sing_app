@@ -3016,6 +3016,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'{label} {value}'**
   String labeledValue(String label, String value);
+
+  /// 快捷键清单：用键盘打开右键菜单（Shift+F10）
+  ///
+  /// In zh, this message translates to:
+  /// **'打开菜单'**
+  String get shortcutContextMenu;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

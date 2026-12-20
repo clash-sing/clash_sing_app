@@ -66,6 +66,9 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
   };
 }
 
+/// 用键盘打开右键菜单的写法（右键菜单那一层自己听这个键，见 ContextMenuRegion；不是 [DesktopCommand]）。
+String contextMenuShortcutLabel({bool? macOS}) => (macOS ?? io.Platform.isMacOS) ? '⇧F10' : 'Shift+F10';
+
 /// 在桌面主框架上听键盘命令。
 ///
 /// 只在主框架是最上面的一页时响应：开着二级页面、对话框、底部面板时不抢键

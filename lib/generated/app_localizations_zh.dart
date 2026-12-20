@@ -1616,6 +1616,9 @@ class SZh extends S {
   String labeledValue(String label, String value) {
     return '$label $value';
   }
+
+  @override
+  String get shortcutContextMenu => '打开菜单';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3229,4 +3232,7 @@ class SZhHant extends SZh {
   String labeledValue(String label, String value) {
     return '$label $value';
   }
+
+  @override
+  String get shortcutContextMenu => '打開選單';
 }

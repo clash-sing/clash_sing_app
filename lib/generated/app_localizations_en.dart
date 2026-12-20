@@ -1694,4 +1694,7 @@ class SEn extends S {
   String labeledValue(String label, String value) {
     return '$label: $value';
   }
+
+  @override
+  String get shortcutContextMenu => 'Open menu';
 }

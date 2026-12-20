@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
@@ -74,6 +75,26 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    for (final (locale, menu, speed, latency) in const [
+      (Locale('zh'), '打开菜单', '测速', '测试延迟'),
+      (Locale('en'), 'Open menu', 'Test', 'Test latency'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '打開選單', '測速', '測試延遲'),
+    ]) {
+      testWidgets('操作一栏（$locale）：最后一行写怎么用键盘打开菜单；测延迟那一行和节点页的按钮同一个词', (tester) async {
+        final context = await host(tester, locale: locale);
+        showShortcutsSheet(context);
+        await tester.pumpAndSettle();
+        expect(find.text(menu), findsOneWidget);
+        expect(find.text(contextMenuShortcutLabel()), findsOneWidget);
+        // 「打开菜单」在「返回上一页」那一行（Esc）的后面
+        expect(tester.getRect(find.text(menu)).top, greaterThan(tester.getRect(find.text('Esc')).top));
+        expect(find.text(speed), findsOneWidget);
+        expect(find.text(latency), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }
 
     for (final locale in const [Locale('zh'), Locale('en')]) {
       testWidgets('最小的窗口、1.5 倍字号（$locale）：不溢出，「关闭」在窗口里', (tester) async {

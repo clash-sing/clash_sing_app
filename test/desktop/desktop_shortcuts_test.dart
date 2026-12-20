@@ -49,6 +49,11 @@ void main() {
     });
   });
 
+  test('打开右键菜单（右键菜单那一层响应 Shift+F10）：Windows 写 Shift+F10，macOS 写 ⇧F10', () {
+    expect(contextMenuShortcutLabel(macOS: false), 'Shift+F10');
+    expect(contextMenuShortcutLabel(macOS: true), '⇧F10');
+  });
+
   test('日志是侧栏的第六项：写法接着前五个（Ctrl+6），不写成另一个字母', () {
     expect(desktopShortcutLabel(DesktopCommand.openLogs, macOS: false), 'Ctrl+6');
     expect(desktopShortcutLabel(DesktopCommand.openLogs, macOS: true), '⌘6');

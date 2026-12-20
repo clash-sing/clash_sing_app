@@ -635,5 +635,6 @@
   "userAgentNote": "Tells the subscription server which client is downloading",
   "testUrlNote": "The address visited when testing latency",
   "appendRulesOrderNote": "Apply before the subscription's built-in rules; first match wins",
-  "labeledValue": "{label}: {value}"
+  "labeledValue": "{label}: {value}",
+  "shortcutContextMenu": "Open menu"
 }
