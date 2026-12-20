@@ -75,7 +75,10 @@ bool FlutterWindow::OnCreate() {
   // （见 auto_start_service.dart 和 main.dart）
   const bool start_hidden = ::wcsstr(::GetCommandLineW(), L"--autostart") != nullptr;
   flutter_controller_->engine()->SetNextFrameCallback([this, start_hidden]() {
-    if (!start_hidden) this->Show();
+    // Dart 侧已经把窗口显示出来（可能已按上次的状态最大化）时不再 Show()：
+    // Show() 用的是 SW_SHOWNORMAL，会把最大化的窗口还原成普通尺寸。
+    // 窗口还没显示时照旧显示，兜底 Dart 侧显示之前出错的情况
+    if (!start_hidden && !::IsWindowVisible(GetHandle())) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
