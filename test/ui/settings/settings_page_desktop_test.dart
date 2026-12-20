@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -9,6 +11,7 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show CsSwitch;
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -128,14 +131,15 @@ void main() {
       expect(find.text('关闭时最小化到托盘'), findsOneWidget);
     }, variant: windows);
 
-    testWidgets('窗口再宽也是一栏，最宽 640，靠侧栏；滚动条在窗口边上', (tester) async {
+    testWidgets('窗口再宽也是一栏，最宽 760，靠侧栏；滚动条在窗口边上', (tester) async {
       await open(tester, size: const Size(1480, 780));
       final row = tester.getRect(find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile)));
-      expect(row.width, 640);
+      expect(row.width, 760);
       expect(row.left, lessThan(40));
-      // 标题、组名、行里的字在同一条竖线上
-      final x = tester.getTopLeft(find.text('设置')).dx;
-      for (final t in ['外观与语言', '应用主题', 'User-Agent']) {
+      // 组名、行里的字在同一条竖线上（在卡片里面，比页面标题往里）
+      final x = tester.getTopLeft(find.text('外观与语言')).dx;
+      expect(x, greaterThan(tester.getTopLeft(find.text('设置')).dx));
+      for (final t in ['应用主题', 'User-Agent']) {
         expect(tester.getTopLeft(find.text(t)).dx, x, reason: t);
       }
       expect(tester.getRect(key('settings-list')).width, 1480);
@@ -394,6 +398,99 @@ void main() {
       expect(SettingsStorage().allowInsecureConnections, isTrue);
       expect(colorOf(tester, '已开启：所有订阅下载时不校验证书'), tone.bad);
     }, variant: both);
+  });
+
+  group('一组一张卡片', () {
+    final cards = key('settings-card');
+    Finder rowsIn(Finder card) => find.descendant(of: card, matching: find.byType(ListTile));
+
+    /// 一行最右边那个控件（输入框、开关、图标）的右边缘。
+    double controlRight(WidgetTester tester, Finder row) {
+      final controls = [
+        ...find.descendant(of: row, matching: find.byType(FieldFrame)).evaluate(),
+        ...find.descendant(of: row, matching: find.byType(CsSwitch)).evaluate(),
+        ...find.descendant(of: row, matching: find.byType(Icon)).evaluate(),
+      ];
+      expect(controls, isNotEmpty);
+      return controls.map((e) => tester.getRect(find.byElementPredicate((x) => x == e)).right).reduce(math.max);
+    }
+
+    testWidgets('每组一块卡片，最宽 760，靠侧栏；组名在卡片上方，和卡片里的字对齐', (tester) async {
+      await open(tester, size: const Size(1480, 2000));
+      expect(cards, findsNWidgets(6));
+      for (final card in cards.evaluate()) {
+        final rect = tester.getRect(find.byElementPredicate((e) => e == card));
+        expect(rect.width, 760);
+        expect(rect.left, 14);
+      }
+      final first = tester.getRect(cards.first);
+      final title = tester.getRect(find.text('连接'));
+      expect(title.bottom, lessThanOrEqualTo(first.top - 4));
+      expect(title.left, tester.getTopLeft(find.text('代理模式')).dx);
+      expect(tester.getTopLeft(find.text('代理模式')).dx, first.left + 16);
+    }, variant: windows);
+
+    testWidgets('同一组的各行：右边的控件（下拉、输入框、开关、图标）右边缘对齐在卡片的内边距处', (tester) async {
+      await open(tester, size: const Size(1480, 2000));
+      expect(cards, findsNWidgets(6));
+      for (final card in cards.evaluate()) {
+        final cardFinder = find.byElementPredicate((e) => e == card);
+        final right = tester.getRect(cardFinder).right - 16;
+        for (final row in rowsIn(cardFinder).evaluate()) {
+          final rowFinder = find.byElementPredicate((e) => e == row);
+          final name = tester.widget<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)).first).data;
+          expect(controlRight(tester, rowFinder), closeTo(right, 0.5), reason: '$name');
+        }
+      }
+      // User-Agent 和测试 URL 的框一样宽，端口可以窄
+      expect(tester.getSize(frameOf(ua)).width, tester.getSize(frameOf(url)).width);
+    }, variant: windows);
+
+    testWidgets('行高统一：只有名字的行和带一行说明的行一样高，名字和说明在行里垂直居中', (tester) async {
+      await open(tester, size: const Size(1480, 2000));
+      final rows = find.byType(ListTile);
+      final heights = {for (final row in rows.evaluate()) tester.getSize(find.byElementPredicate((e) => e == row)).height};
+      expect(heights, hasLength(1), reason: '$heights');
+      Rect rowOf(String name) => tester.getRect(find.ancestor(of: find.text(name), matching: find.byType(ListTile)));
+      // 只有名字：名字在正中
+      final plain = rowOf('应用主题');
+      expect(tester.getCenter(find.text('应用主题')).dy, closeTo(plain.center.dy, 1));
+      // 名字加说明：两行一起在正中
+      final noted = rowOf('User-Agent');
+      final top = tester.getTopLeft(find.text('User-Agent')).dy - noted.top;
+      final bottom = noted.bottom - tester.getBottomLeft(find.text('下载订阅时用它说明自己是哪种客户端')).dy;
+      expect(top, closeTo(bottom, 1.5));
+    }, variant: windows);
+
+    testWidgets('行与行之间一条缩进到字的细线；第一行上面、最后一行下面没有线', (tester) async {
+      await open(tester, size: const Size(1480, 2000));
+      expect(cards, findsNWidgets(6));
+      for (final card in cards.evaluate()) {
+        final cardFinder = find.byElementPredicate((e) => e == card);
+        final box = tester.getRect(cardFinder);
+        final rows = rowsIn(cardFinder);
+        final lines = find.descendant(of: cardFinder, matching: key('settings-line'));
+        expect(lines, findsNWidgets(rows.evaluate().length - 1));
+        for (final line in lines.evaluate()) {
+          final rect = tester.getRect(find.byElementPredicate((e) => e == line));
+          expect(rect.left, box.left + 16);
+          expect(rect.right, box.right - 16);
+          expect(rect.height, 1);
+        }
+        expect(tester.getRect(rows.first).top, box.top);
+        expect(tester.getRect(rows.last).bottom, box.bottom);
+      }
+    }, variant: windows);
+
+    testWidgets('卡片裁成圆角：鼠标停在第一行、最后一行时的底色不出卡片的角', (tester) async {
+      await open(tester, size: const Size(1480, 2000));
+      expect(cards, findsNWidgets(6));
+      for (final card in tester.widgetList<Material>(cards)) {
+        expect(card.clipBehavior, isNot(Clip.none));
+        expect(card.borderRadius, isNotNull);
+        expect(card.elevation, 0);
+      }
+    }, variant: windows);
   });
 
   testWidgets('行距：只有名字的一行至少 44 高；右边的图标 20', (tester) async {

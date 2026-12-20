@@ -7,7 +7,6 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -32,17 +31,19 @@ import 'package:url_launcher/url_launcher.dart';
 class SettingsPageDesktop extends StatefulWidget {
   const SettingsPageDesktop({super.key});
 
-  /// 一行最宽这么多：再宽，左边的名字和右边的值隔得太远，对不上是哪一行。
-  static const double maxWidth = 640;
+  /// 一组卡片最宽这么多：再宽，左边的名字和右边的值隔得太远，对不上是哪一行。
+  static const double maxWidth = 760;
 
   @override
   State<SettingsPageDesktop> createState() => _SettingsPageDesktopState();
 }
 
 class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
-  /// 行的左右两边到内容面的边。行里的字再往里 [_Group.inset]，和标题、别的页的标题在同一条线上；
-  /// 鼠标停着时的底色从行的边开始，比字宽出一点。
-  static const double _edge = 8;
+  /// 卡片到内容面的边：和订阅、规则两页表格的行底色同一条线。
+  static const double _edge = 14;
+
+  /// 放标题的地方到内容面的边：标题的字自己再往里 [PageTitle.edgeInset] + 2，落在 16。
+  static const double _titleStart = 16 - PageTitle.edgeInset - 2;
 
   String? _singBoxVersion;
 
@@ -83,36 +84,45 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
         child: LayoutBuilder(
           builder: (context, box) {
             final width = math.min(box.maxWidth - _edge * 2, SettingsPageDesktop.maxWidth);
-            // 窄的时候输入框跟着收，名字放得下
-            final fieldWidth = math.min(300.0, width * 0.45);
+            // 长值的输入框一样宽；窄的时候跟着收，名字放得下
+            final fieldWidth = math.min(300.0, (width - _Group.inset * 2) * 0.45);
             // 滚动区占满整个宽度，滚动条在窗口边上；内容靠侧栏
             return SingleChildScrollView(
               key: const ValueKey('settings-list'),
-              padding: const EdgeInsets.fromLTRB(_edge, 12, _edge, 24),
+              // 标题的字和别的页一样，离内容面的边 16；卡片再往外一点，到 [_edge]
+              padding: const EdgeInsetsDirectional.fromSTEB(_titleStart, 12, _edge, 24),
               child: Align(
                 alignment: AlignmentDirectional.topStart,
                 child: SizedBox(
-                  width: width,
+                  width: width + _edge - _titleStart,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      PageTitle(title: l10n.settings),
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(start: _Group.inset - PageTitle.edgeInset - 2),
-                        child: PageTitle(title: l10n.settings),
-                      ),
-                      if (isWindows)
-                        _Group(
-                          title: l10n.settingsConnection,
-                          rows: _connection(l10n, global, connected: connected),
+                        padding: const EdgeInsetsDirectional.only(start: _edge - _titleStart),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (isWindows)
+                              _Group(
+                                title: l10n.settingsConnection,
+                                rows: _connection(l10n, global, connected: connected),
+                              ),
+                            _Group(
+                              title: l10n.settingsSubscriptionDefaults,
+                              rows: _subscriptions(l10n, global, fieldWidth),
+                            ),
+                            _Group(title: l10n.appearanceAndLanguage, rows: _appearance(l10n, settings)),
+                            _Group(
+                              title: l10n.desktopSection,
+                              rows: _desktop(l10n, isWindows: isWindows),
+                            ),
+                            _Group(title: l10n.logs, rows: _logs(l10n)),
+                            _Group(title: l10n.about, rows: _about(l10n)),
+                          ],
                         ),
-                      _Group(title: l10n.settingsSubscriptionDefaults, rows: _subscriptions(l10n, global, fieldWidth)),
-                      _Group(title: l10n.appearanceAndLanguage, rows: _appearance(l10n, settings)),
-                      _Group(
-                        title: l10n.desktopSection,
-                        rows: _desktop(l10n, isWindows: isWindows),
                       ),
-                      _Group(title: l10n.logs, rows: _logs(l10n)),
-                      _Group(title: l10n.about, rows: _about(l10n)),
                     ],
                   ),
                 ),
@@ -292,31 +302,42 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
   }
 }
 
-/// 一组设置：小标题下面一行一项，行没有底色，行与行之间一条细线。
+/// 一组设置：组名在上面，下面一块圆角卡片，卡片里一行一项，行与行之间一条缩进到字的细线。
+///
+/// 卡片没有阴影，只靠一点底色（[DesktopLook.group]）和内容面分开。鼠标停着的底色铺满一行，
+/// 被卡片的圆角裁住；第一行、最后一行的焦点框也跟着卡片的角。
 class _Group extends StatelessWidget {
   const _Group({required this.title, required this.rows});
 
   final String title;
   final List<Widget> rows;
 
-  /// 字到行的左右两边。
-  static const double inset = 8;
+  /// 卡片里的字到卡片的左右两边；右边的控件也对齐在这里。组名和行里的字在同一条竖线上。
+  static const double inset = 16;
+
+  /// 卡片的圆角。
+  static const double radius = 10;
+
+  /// 一行最矮这么高：只有名字的行和带一行说明的行一样高。
+  static const double rowHeight = 52;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final theme = Theme.of(context);
+    const corner = Radius.circular(radius);
     return Theme(
       data: theme.copyWith(
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
-        hoverColor: DesktopLook.hover(tone),
+        // 卡片本身已经比内容面深一点：停着的底色比别处的（[DesktopLook.hover]）浓一些才看得出
+        hoverColor: DesktopLook.fill(tone).withValues(alpha: 0.7),
         // 焦点只用外面一圈框表示
         focusColor: Colors.transparent,
         listTileTheme: theme.listTileTheme.copyWith(
           dense: true,
-          // 比列表行高：行里有输入框，上下要留出空；行与行之间也松一些，不挤
-          minTileHeight: scaledExtent(context, PointerDensity.row + 8),
+          // 有没有说明都一样高；名字和说明作为一块在行里垂直居中
+          minTileHeight: scaledExtent(context, rowHeight),
           minVerticalPadding: 8,
           // 右边的字和左边的名字同一套字样；不给的话框架用小标签的字样，字距偏大
           leadingAndTrailingTextStyle: theme.listTileTheme.titleTextStyle,
@@ -329,7 +350,7 @@ class _Group extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(inset, 20, inset, 6),
+            padding: const EdgeInsets.fromLTRB(inset, 24, inset, 8),
             // 小标题和下面每一行各是各的：读屏时不连成一个按钮
             child: Semantics(
               container: true,
@@ -340,27 +361,51 @@ class _Group extends StatelessWidget {
               ),
             ),
           ),
-          for (final (i, row) in rows.indexed) ...[
-            if (i > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: inset),
-                child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
-              ),
-            Semantics(
-              container: true,
-              child: Material(
-                type: MaterialType.transparency,
-                borderRadius: PointerDensity.rowRadius,
-                clipBehavior: Clip.antiAlias,
-                // 输入框有自己的焦点框，整行不再画一圈
-                child: row is SettingField ? row : FocusOutline(radius: PointerDensity.rowRadius, child: row),
-              ),
+          Material(
+            key: const ValueKey('settings-card'),
+            color: DesktopLook.group(tone),
+            borderRadius: const BorderRadius.all(corner),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: inset),
+                      child: SizedBox(
+                        key: const ValueKey('settings-line'),
+                        height: 1,
+                        child: ColoredBox(color: tone.track),
+                      ),
+                    ),
+                  _cell(
+                    row,
+                    BorderRadius.vertical(
+                      top: i == 0 ? corner : Radius.zero,
+                      bottom: i == rows.length - 1 ? corner : Radius.zero,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
   }
+
+  /// 一行：停着的底色和焦点框的形状跟着它在卡片里的位置，第一行、最后一行带着卡片的圆角。
+  Widget _cell(Widget row, BorderRadius shape) => Semantics(
+    container: true,
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: shape,
+      clipBehavior: Clip.antiAlias,
+      // 输入框有自己的焦点框，整行不再画一圈
+      child: row is SettingField ? row : FocusOutline(radius: shape, child: row),
+    ),
+  );
 }
 
 /// 几个里选一个：现在的值在右边，点了在原地出菜单。
@@ -374,8 +419,7 @@ class _ChoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    title: Text(title),
-    subtitle: note == null ? null : Text(note!),
+    title: settingLabel(context, title, note == null ? null : Text(note!)),
     trailing: _Trailing(text: value, icon: CsIcons.expandMore),
     onTap: () => onPick(context),
   );
@@ -395,13 +439,16 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    title: Text(title),
-    subtitle: note == null
-        ? null
-        : Text(
-            note!,
-            style: alarm ? TextStyle(color: AppTone.of(context).bad, fontWeight: FontWeight.w600) : null,
-          ),
+    title: settingLabel(
+      context,
+      title,
+      note == null
+          ? null
+          : Text(
+              note!,
+              style: alarm ? TextStyle(color: AppTone.of(context).bad, fontWeight: FontWeight.w600) : null,
+            ),
+    ),
     trailing: CsSwitch(value: value),
     onTap: onTap,
   );
@@ -453,8 +500,9 @@ class _Trailing extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
+        // 图标占的宽和图标一样：右边缘和输入框、开关对齐在同一条线上
         SizedBox(
-          width: 22,
+          width: 20,
           child: SpinWhile(
             active: spinning,
             child: Icon(icon, size: 20, color: tone.mut),

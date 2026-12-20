@@ -11,6 +11,23 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 设置行左边的名字和（可选的）一行说明，作为一块放进 [ListTile.title]。
+///
+/// [ListTile] 自己排两行（subtitle）时按基线定位，放不下最小高度就把行压矮，带说明的行和只有名字的行
+/// 高度对不齐；放成一块以后两种行都按同一个最小高度，名字连同说明在行里垂直居中。
+Widget settingLabel(BuildContext context, String title, Widget? note) {
+  if (note == null) return Text(title);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title),
+      const SizedBox(height: 1),
+      DefaultTextStyle.merge(style: ListTileTheme.of(context).subtitleTextStyle, child: note),
+    ],
+  );
+}
+
 /// 设置页里直接在行里改的一项：名字在左边，输入框在右边。
 ///
 /// 按回车或点到别处就保存，旁边出现一下「已保存」；Esc 回到原来的值。填的不能用时不保存，
@@ -121,16 +138,19 @@ class _SettingFieldState extends State<SettingField> {
     final tone = AppTone.of(context);
     final note = widget.note;
     return ListTile(
-      title: Text(widget.title),
-      subtitle: _invalid
-          ? Semantics(
-              liveRegion: true,
-              child: Text(
-                widget.invalidText ?? '',
-                style: TextStyle(color: tone.bad, fontWeight: FontWeight.w600),
-              ),
-            )
-          : (note == null ? null : Text(note)),
+      title: settingLabel(
+        context,
+        widget.title,
+        _invalid
+            ? Semantics(
+                liveRegion: true,
+                child: Text(
+                  widget.invalidText ?? '',
+                  style: TextStyle(color: tone.bad, fontWeight: FontWeight.w600),
+                ),
+              )
+            : (note == null ? null : Text(note)),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

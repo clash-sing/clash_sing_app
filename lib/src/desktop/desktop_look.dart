@@ -62,6 +62,16 @@ abstract final class DesktopLook {
   /// 深色改用再亮一档的栏色。
   static Color fill(AppTone tone) => _dark(tone) ? tone.bar : tone.card;
 
+  /// 设置页一组的卡片底色：比内容面深一点（深色是亮一点），又比卡片里的输入框（[fill]）淡，
+  /// 三样一层一层分得开。没有阴影，靠这一点底色分出一组。
+  static Color group(AppTone tone) {
+    final dark = _dark(tone);
+    final sheet = DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light);
+    return dark
+        ? Color.alphaBlend(const Color(0xFFFFFFFF).withValues(alpha: 0.035), sheet)
+        : Color.alphaBlend(tone.card.withValues(alpha: 0.4), sheet);
+  }
+
   /// 状态带上的小字：正文色淡一档。带的底比内容面深，灰字压在上面对比度不够稳。
   static Color onBand(AppTone tone) => tone.ink.withValues(alpha: 0.74);
 
