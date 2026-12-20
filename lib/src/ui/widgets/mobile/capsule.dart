@@ -114,6 +114,10 @@ class Capsule extends StatelessWidget {
           : fill == AppTone.of(context).bad
           ? AppTone.of(context).page
           : null,
+      // 实心的底和对话框、页面的底色差得远（浅色主题下白框连着白底）：外面再加一圈深蓝
+      focusHalo: isDesktopPlatform && (fill == AppTone.of(context).sel || fill == AppTone.of(context).bad)
+          ? AppTone.of(context).sel
+          : null,
       onTap: onTap,
       child: Container(
         key: bodyKey,

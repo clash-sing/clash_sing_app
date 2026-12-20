@@ -339,7 +339,8 @@ void main() {
             .widgetList<DecoratedBox>(find.descendant(of: find.byType(Capsule), matching: find.byType(DecoratedBox)))
             .map((b) => b.decoration)
             .whereType<BoxDecoration>()
-            .firstWhere((d) => d.border != null);
+            // 里面那一圈（外面另有一圈深蓝，画在外侧）
+            .firstWhere((d) => d.border is Border && (d.border! as Border).top.strokeAlign == BorderSide.strokeAlignInside);
         expect((box.border! as Border).top.color, tone.onSel);
       } finally {
         debugDefaultTargetPlatformOverride = null;
