@@ -12,10 +12,14 @@ import 'package:material_ui/material_ui.dart';
 /// 写没写全在鼠标移上来、或那一行拿到焦点的那一刻才看，列表里有几百行也不多花排版。只在鼠标操作的平台上有；
 /// 读屏读的是整行自己的名称，这里不重复。
 class FullTextTip extends StatefulWidget {
-  const FullTextTip({super.key, required this.message, required this.child});
+  const FullTextTip({super.key, required this.message, required this.child, this.focusNode});
 
   final String message;
   final Widget child;
+
+  /// 那一行的焦点。不给就用离它最近的那个能拿焦点的祖先；那一行的焦点在 [child] 里面
+  /// （输入框自己的焦点）、外面最近的祖先拿不到焦点时给。
+  final FocusNode? focusNode;
 
   @override
   State<FullTextTip> createState() => _FullTextTipState();
@@ -39,8 +43,18 @@ class _FullTextTipState extends State<FullTextTip> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(FullTextTip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode != oldWidget.focusNode) _attach();
+  }
+
+  void _attach() {
     // 那一行自己拿着焦点才算：外面只用来圈住一组的焦点节点（拿不到焦点）不算
-    final row = isDesktopPlatform ? Focus.maybeOf(context) : null;
+    final row = isDesktopPlatform ? widget.focusNode ?? Focus.maybeOf(context) : null;
     if (row == _row) return;
     final had = _row != null;
     _row?.removeListener(_onRowFocus);

@@ -331,6 +331,22 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     }, variant: windows);
 
+    testWidgets('空着、窗口窄写不全默认值：用 Tab 走进框里也看得到全文', (tester) async {
+      const long = 'sing-box/1.12.4 mihomo/1.19.0 example-client/1.0.0';
+      await open(tester, agent: long, size: const Size(560, 668));
+      final focus = tester.widget<TextField>(ua).focusNode!;
+      for (var i = 0; i < 8 && !focus.hasFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(focus.hasFocus, isTrue, reason: 'Tab 走不到 User-Agent 框');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byWidgetPredicate((w) => w is Tooltip && w.message == long), findsOneWidget);
+      expect(find.text(long), findsNWidgets(2), reason: '框里的灰字一份，提示一份');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: windows);
+
     testWidgets('写不全默认值的框：鼠标停着点进去打字，焦点不丢、字接着往里打', (tester) async {
       const long = 'sing-box/1.12.4 mihomo/1.19.0 example-client/1.0.0';
       await open(tester, agent: long, size: const Size(560, 668));

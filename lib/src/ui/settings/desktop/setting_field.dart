@@ -162,10 +162,12 @@ class _SettingFieldState extends State<SettingField> {
     ),
   );
 
-  /// 空着时灰字写的默认值放不下（窄窗口、字号调大）：鼠标停着看得到全文。填了自己的值就不出。
+  /// 空着时灰字写的默认值放不下（窄窗口、字号调大）：鼠标停着、用键盘走进框里时看得到全文。填了自己的值就不出。
   Widget _hintTip(Widget field) => ValueListenableBuilder<TextEditingValue>(
     valueListenable: _controller,
-    builder: (context, value, field) => FullTextTip(message: value.text.isEmpty ? widget.hint ?? '' : '', child: field!),
+    // 那一行的焦点是输入框自己的：外面离它最近的 Focus 只收 Esc、拿不到焦点
+    builder: (context, value, field) =>
+        FullTextTip(message: value.text.isEmpty ? widget.hint ?? '' : '', focusNode: _focus, child: field!),
     child: field,
   );
 
