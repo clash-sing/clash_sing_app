@@ -576,6 +576,9 @@ class SEn extends S {
   String get serviceInstalling => 'Installing the service…';
 
   @override
+  String get serviceInstallingTitle => 'Installing system service';
+
+  @override
   String get serviceInstallFailedTitle => 'System service not installed';
 
   @override

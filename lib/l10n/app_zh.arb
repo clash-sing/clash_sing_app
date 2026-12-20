@@ -257,6 +257,8 @@
   "@serviceInstallLater": {},
   "serviceInstalling": "正在安装服务，请稍候…",
   "@serviceInstalling": {},
+  "serviceInstallingTitle": "正在安装系统服务",
+  "@serviceInstallingTitle": {},
   "serviceInstallFailedTitle": "系统服务没有装上",
   "@serviceInstallFailedTitle": {},
   "serviceInstallFailed": "没有系统服务就连不上。可能是在管理员权限确认上点了「否」。",

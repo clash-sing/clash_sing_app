@@ -11,6 +11,7 @@ void main() {
   List<String> texts(S s) => [
     s.serviceNotInstalledTitle,
     s.serviceNotInstalledMessage,
+    s.serviceInstallingTitle,
     s.helperUpdateDialogTitle,
     s.helperUpdateDialogMessage,
     s.serviceRestoreDialogTitle,

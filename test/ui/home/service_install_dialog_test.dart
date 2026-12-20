@@ -70,6 +70,25 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('装的过程中标题说「正在安装系统服务」，不再是「没有检测到系统服务」', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    expect(find.text('正在安装系统服务'), findsOneWidget);
+    expect(find.text('没有检测到系统服务'), findsNothing);
+    result.complete(true);
+    await tester.pumpAndSettle();
+  });
+
+  for (final (locale, text) in [
+    (const Locale('en'), 'Installing system service'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '正在安裝系統服務'),
+  ]) {
+    test('装的过程中标题的 $locale 文案', () {
+      expect(lookupS(locale).serviceInstallingTitle, text);
+    });
+  }
+
   testWidgets('点「安装服务」以后按钮收起、换成「正在安装」：这一行读屏会播报（状态变了）', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester);

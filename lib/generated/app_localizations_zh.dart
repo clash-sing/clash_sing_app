@@ -563,6 +563,9 @@ class SZh extends S {
   String get serviceInstalling => '正在安装服务，请稍候…';
 
   @override
+  String get serviceInstallingTitle => '正在安装系统服务';
+
+  @override
   String get serviceInstallFailedTitle => '系统服务没有装上';
 
   @override
@@ -2045,6 +2048,9 @@ class SZhHant extends SZh {
 
   @override
   String get serviceInstalling => '正在安裝服務，請稍候…';
+
+  @override
+  String get serviceInstallingTitle => '正在安裝系統服務';
 
   @override
   String get serviceInstallFailedTitle => '系統服務沒有裝上';

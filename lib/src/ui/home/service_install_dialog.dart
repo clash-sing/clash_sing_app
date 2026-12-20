@@ -50,7 +50,11 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return AlertDialog(
-      title: Text(_step == _Step.failed ? s.serviceInstallFailedTitle : s.serviceNotInstalledTitle),
+      title: Text(switch (_step) {
+        _Step.ask => s.serviceNotInstalledTitle,
+        _Step.installing => s.serviceInstallingTitle,
+        _Step.failed => s.serviceInstallFailedTitle,
+      }),
       content: switch (_step) {
         _Step.ask => Text('${s.serviceNotInstalledMessage}\n${s.serviceInstallHint}'),
         // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
