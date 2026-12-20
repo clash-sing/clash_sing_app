@@ -3,7 +3,9 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/floating_bar.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +75,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<DesktopSidebar>(sidebar).index, 2);
     handle.dispose();
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('图标侧栏：用 Tab 把焦点移到一项上，名称出现在它的右边；移走就收起', (tester) async {
+    await rig.pump(tester, width: 600);
+    expect(find.text('订阅'), findsNothing);
+    // 这里的页面是空的，焦点从侧栏的第一项（首页）开始走
+    final first = find.descendant(of: sidebar, matching: find.byType(Pressable)).first;
+    Focus.of(tester.element(find.descendant(of: first, matching: find.byType(GestureDetector)).first)).requestFocus();
+    await tester.pump();
+    var tabs = 0;
+    while (find.text('订阅').evaluate().isEmpty && tabs < 12) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      tabs++;
+    }
+    expect(find.text('订阅'), findsOneWidget, reason: 'Tab 了 $tabs 次，没有出现名称');
+    expect(tester.getTopLeft(find.text('订阅')).dx, greaterThan(DesktopSidebar.railWidth - 8));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('订阅'), findsNothing, reason: '焦点移走了，名称还留着');
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('触控的平台不变：窄屏仍是底部栏', (tester) async {

@@ -61,15 +61,15 @@ class _FullTextTipState extends State<FullTextTip> {
     _row = row;
     _rowFocused = row?.hasPrimaryFocus ?? false;
     row?.addListener(_onRowFocus);
-    if (!had && row != null) _LastInput.retain();
-    if (had && row == null) _LastInput.release();
+    if (!had && row != null) LastInput.retain();
+    if (had && row == null) LastInput.release();
   }
 
   @override
   void dispose() {
     if (_row != null) {
       _row!.removeListener(_onRowFocus);
-      _LastInput.release();
+      LastInput.release();
     }
     super.dispose();
   }
@@ -85,7 +85,7 @@ class _FullTextTipState extends State<FullTextTip> {
       }
       return;
     }
-    if (!_LastInput.keyboard) return;
+    if (!LastInput.keyboard) return;
     final cut = _isCut();
     if (cut != _cut) setState(() => _cut = cut);
     if (!cut) return;
@@ -135,8 +135,8 @@ class _FullTextTipState extends State<FullTextTip> {
 
 /// 最近一次操作是按键还是按下鼠标（或触摸）：分开键盘移来的焦点和点出来的焦点。
 ///
-/// 有 [FullTextTip] 挂着时才听。
-abstract final class _LastInput {
+/// 有人 [retain] 着时才听（[FullTextTip]、窄侧栏的提示），用完 [release]。
+abstract final class LastInput {
   static int _users = 0;
   static bool keyboard = false;
 

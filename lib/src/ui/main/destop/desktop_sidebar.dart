@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart' show LastInput;
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -324,17 +325,76 @@ class DesktopSidebar extends StatelessWidget {
 }
 
 /// 窄侧栏里一项的悬停提示：出现在侧栏外面、和这一项齐平，不盖住下一个图标。
-class _RailHint extends StatelessWidget {
+///
+/// 用键盘把焦点移到这一项上时也出，焦点离开时收起；用鼠标点出来的焦点不算。这一项的焦点
+/// 在外面（导航项：[child] 是那一格里的内容）或在 [child] 里面（连接开关）都算。
+class _RailHint extends StatefulWidget {
   const _RailHint(this.message, {required this.child});
 
   final String message;
   final Widget child;
 
   @override
+  State<_RailHint> createState() => _RailHintState();
+}
+
+class _RailHintState extends State<_RailHint> {
+  final _tip = GlobalKey<TooltipState>();
+
+  /// 外面那一格的焦点（拿不到焦点的分组节点、焦点范围不算）。
+  FocusNode? _row;
+  bool _inner = false;
+  bool _focused = false;
+  bool _shownForFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    LastInput.retain();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final found = Focus.maybeOf(context);
+    final row = found is FocusScopeNode ? null : found;
+    if (row == _row) return;
+    _row?.removeListener(_update);
+    _row = row?..addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    _row?.removeListener(_update);
+    LastInput.release();
+    super.dispose();
+  }
+
+  void _update() {
+    final focused = _inner || (_row?.hasPrimaryFocus ?? false);
+    if (focused == _focused) return;
+    _focused = focused;
+    if (!focused) {
+      if (_shownForFocus) {
+        _shownForFocus = false;
+        Tooltip.dismissAllToolTips();
+      }
+      return;
+    }
+    if (!LastInput.keyboard) return;
+    // 下一帧再出：焦点从一项移到另一项时，先让上一项收起
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focused) _shownForFocus = _tip.currentState?.ensureTooltipVisible() ?? false;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Tooltip(
-      message: message,
+      key: _tip,
+      message: widget.message,
       // 读屏名称已经在按钮上
       excludeFromSemantics: true,
       positionDelegate: (at) {
@@ -344,7 +404,17 @@ class _RailHint extends StatelessWidget {
           at.target.dy - at.tooltipSize.height / 2,
         );
       },
-      child: child,
+      child: Focus(
+        // 只看里面有没有焦点，自己不要焦点
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onFocusChange: (v) {
+          _inner = v;
+          _update();
+        },
+        child: widget.child,
+      ),
     );
   }
 }
