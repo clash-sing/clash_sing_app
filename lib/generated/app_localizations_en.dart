@@ -658,10 +658,16 @@ class SEn extends S {
   String get followGlobalDefault => 'Follow global';
 
   @override
-  String get skipCertificateCheck => 'Skip certificate verification';
+  String followGlobalWith(String value) {
+    return 'Follow global ($value)';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => 'Personalization';
+  String get skipCertificateCheck => 'Allow insecure connections';
+
+  @override
+  String get subscriptionPersonalizationTitle =>
+      'Override subscription defaults';
 
   @override
   String get subscriptionAppendRules => 'Append rules for this subscription';
@@ -944,7 +950,7 @@ class SEn extends S {
 
   @override
   String get saveFailedCertificate =>
-      'Couldn\'t save: certificate problem. Set \"Skip certificate verification\" below to \"On\", then save again.';
+      'Couldn\'t save: certificate problem. Set \"Allow insecure connections\" below to \"On\", then save again.';
 
   @override
   String get syncFailureFileUnreadable => 'can\'t read the file';

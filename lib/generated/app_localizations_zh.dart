@@ -633,10 +633,15 @@ class SZh extends S {
   String get followGlobalDefault => '跟随全局';
 
   @override
-  String get skipCertificateCheck => '跳过证书校验';
+  String followGlobalWith(String value) {
+    return '跟随全局（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '个性化设置';
+  String get skipCertificateCheck => '允许不安全连接';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆盖订阅的默认值';
 
   @override
   String get subscriptionAppendRules => '本订阅的附加规则';
@@ -913,7 +918,7 @@ class SZh extends S {
   }
 
   @override
-  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存';
+  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存';
 
   @override
   String get syncFailureFileUnreadable => '文件读不了';
@@ -2228,10 +2233,15 @@ class SZhHant extends SZh {
   String get followGlobalDefault => '跟隨全域';
 
   @override
-  String get skipCertificateCheck => '跳過憑證校驗';
+  String followGlobalWith(String value) {
+    return '跟隨全域（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '個人化設定';
+  String get skipCertificateCheck => '允許不安全連線';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆寫訂閱的預設值';
 
   @override
   String get subscriptionAppendRules => '本訂閱的附加規則';
@@ -2508,7 +2518,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「跳過憑證校驗」設為「開啟」，再儲存';
+  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「允許不安全連線」設為「開啟」，再儲存';
 
   @override
   String get syncFailureFileUnreadable => '檔案讀不了';

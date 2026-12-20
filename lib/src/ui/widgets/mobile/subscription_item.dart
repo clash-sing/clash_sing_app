@@ -302,7 +302,7 @@ class SubscriptionFailureLine extends StatelessWidget {
         // 说明是从订阅页进去的：保存后那一次更新失败时不弹提示条（条目里有这一行）
         context.push(AppRouter.editSub.replaceFirst(':id', profileId.toString()), extra: AppRouter.fromSubscriptionsPage);
       case SyncFailureAction.certificate:
-        // 去这个订阅自己的「跳过证书校验」：打开编辑页并滚到那一节
+        // 去这个订阅自己的「允许不安全连接」：打开编辑页并滚到那一节
         context.push(
           AppRouter.editSub.replaceFirst(':id', profileId.toString()),
           extra: AppRouter.fromSubscriptionsPageCertificate,

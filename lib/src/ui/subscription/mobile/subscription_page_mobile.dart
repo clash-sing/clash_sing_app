@@ -52,7 +52,7 @@ class SubscriptionPageMobile extends StatefulWidget {
     super.key,
   });
 
-  /// 打开后滚到「跳过证书校验」那一节。
+  /// 打开后滚到「允许不安全连接」那一节。
   final bool focusCertificate;
 
   /// 添加时预先填进链接和名称（订阅面板的一键导入）。只是填好，保存仍由用户点。
@@ -134,7 +134,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     _linkForChoice = _controllerSubscriptionLink.text.trim();
     _controllerSubscriptionLink.addListener(() {
       // 添加时换了链接（手打、粘贴、扫码、选文件都走这里；只是前后多了空白不算）：
-      // 「跳过证书校验」回到跟随全局。那个选择是为上一个站做的，不能带到另一个站去——
+      // 「允许不安全连接」回到跟随全局。那个选择是为上一个站做的，不能带到另一个站去——
       // 三格留着（见 [_certOffered]），要的话再选一次。
       final link = _controllerSubscriptionLink.text.trim();
       if (link != _linkForChoice) {
@@ -170,7 +170,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     }
   }
 
-  /// 「跳过证书校验」那一节的小标题：从失败行的「证书设置」进来时滚到这里。
+  /// 「允许不安全连接」那一节的小标题：从失败行的「证书设置」进来时滚到这里。
   final _certificateKey = GlobalKey();
 
   /// 打开这一页时各栏的内容：用来判断有没有没保存的修改。
@@ -478,14 +478,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   bool _saveFailed = false;
   SyncFailure? _saveFailure;
 
-  /// 添加时保存遇到过证书问题：在失败那一行下面给出这个订阅的「跳过证书校验」。给出以后
+  /// 添加时保存遇到过证书问题：在失败那一行下面给出这个订阅的「允许不安全连接」。给出以后
   /// 留着（改了链接、失败那一行撤掉了也留着）：三格不跟着消失，但选择回到「跟随全局」。
   bool _certOffered = false;
 
-  /// 鼠标操作的平台上「个性化设置」那一节是不是展开着。
+  /// 鼠标操作的平台上「覆盖订阅的默认值」那一节是不是展开着。
   bool _advancedOpen = false;
 
-  /// 「跳过证书校验」的选择是对着哪个链接做的（去掉首尾空白）。
+  /// 「允许不安全连接」的选择是对着哪个链接做的（去掉首尾空白）。
   String _linkForChoice = '';
 
   /// 失败的原文：只在原因不明时用它的第一行（见 `saveFailedText`）。
@@ -788,7 +788,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           ),
                         ),
                       ),
-                      // 添加时证书校验没过：就地给出这个订阅自己的「跳过证书校验」（编辑页在下面的
+                      // 添加时证书校验没过：就地给出这个订阅自己的「允许不安全连接」（编辑页在下面的
                       // 个性化一节里）。只影响这一个订阅，不用去开全局的开关
                       if (!editing)
                         Unfold(
@@ -920,7 +920,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         },
                       ),
                       ),
-                      // 个性化设置区：仅编辑模式展示（新订阅无行，建立后才可定制）
+                      // 「覆盖订阅的默认值」那一节：仅编辑模式展示（新订阅无行，建立后才可定制）
                       if (editing) _buildPersonalizationSection(state, cubit),
                     ],
                   ),
@@ -983,7 +983,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform ? BottomFade(child: scrollable) : scrollable;
 
-  /// 这个订阅的「跳过证书校验」：小标题加三格。
+  /// 这个订阅的「允许不安全连接」：小标题加三格。
   ///
   /// 三态（null 跟随全局 / true 开 / false 关）：三块并排，原地选，不弹下拉菜单。
   /// 选中态由 state.allowInsecure 驱动。编辑页的个性化一节里有它；添加时保存遇到证书问题，
@@ -1024,7 +1024,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     ];
   }
 
-  /// 「个性化设置」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
+  /// 「覆盖订阅的默认值」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
   Widget _buildPersonalizationSection(
     AddSubscriptionState state,
     AddSubscriptionCubit cubit,
@@ -1101,8 +1101,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           decoration: _deco(
             const BorderRadius.vertical(top: outer, bottom: inner),
             label: l10n.userAgent,
-            // 空输入 = 跟随全局，占位展示当前全局值（未设则提示跟随全局）
-            hint: SettingsStorage().userAgent ?? l10n.followGlobalDefault,
+            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」，全局未设时只写「跟随全局」
+            hint: switch (SettingsStorage().userAgent) {
+              final ua? => l10n.followGlobalWith(ua),
+              null => l10n.followGlobalDefault,
+            },
           ),
           onSaved: (value) => cubit.updateUserAgent(value),
         ),
@@ -1124,8 +1127,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           decoration: _deco(
             mid,
             label: l10n.testUrl,
-            // 空输入 = 跟随全局，占位展示当前全局回退值（全局未设则插件默认）
-            hint: SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl,
+            // 空输入 = 跟随全局：和 User-Agent 一个写法，括号里是当前全局回退值（全局未设则插件默认）
+            hint: l10n.followGlobalWith(SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl),
           ),
           onSaved: (value) => cubit.updateTestUrl(value),
         ),

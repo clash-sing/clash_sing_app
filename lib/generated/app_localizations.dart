@@ -1295,16 +1295,22 @@ abstract class S {
   /// **'跟随全局'**
   String get followGlobalDefault;
 
+  /// 编辑订阅：输入框空着时的占位字，括号里是现在全局的值
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随全局（{value}）'**
+  String followGlobalWith(String value);
+
   /// No description provided for @skipCertificateCheck.
   ///
   /// In zh, this message translates to:
-  /// **'跳过证书校验'**
+  /// **'允许不安全连接'**
   String get skipCertificateCheck;
 
   /// No description provided for @subscriptionPersonalizationTitle.
   ///
   /// In zh, this message translates to:
-  /// **'个性化设置'**
+  /// **'覆盖订阅的默认值'**
   String get subscriptionPersonalizationTitle;
 
   /// No description provided for @subscriptionAppendRules.
@@ -1802,7 +1808,7 @@ abstract class S {
   /// No description provided for @saveFailedCertificate.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存'**
+  /// **'保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存'**
   String get saveFailedCertificate;
 
   /// No description provided for @syncFailureFileUnreadable.

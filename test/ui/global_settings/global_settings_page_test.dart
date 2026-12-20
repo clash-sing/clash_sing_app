@@ -14,7 +14,7 @@ import '../../helpers/noop_flutter_sing_box.dart';
 
 /// 全局设置页标签测试（Task 16）：
 /// UA / 测试 URL 两项标签为「默认」语义（globalSettingsDefault* 双键）——
-/// 与订阅编辑页「个性化设置」区的「跟随全局」回退相呼应，全局项即默认值。
+/// 与订阅编辑页「覆盖订阅的默认值」区的「跟随全局」回退相呼应，全局项即默认值。
 void main() {
   setUp(() {
     // Cubit 构造同步读两存储，MMKV 系 mock 隔离

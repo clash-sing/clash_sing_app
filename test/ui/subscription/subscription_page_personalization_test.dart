@@ -32,7 +32,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
-/// 订阅编辑页「个性化设置」区测试（Task 15）：
+/// 订阅编辑页「覆盖订阅的默认值」区测试（Task 15）：
 /// 1. 编辑模式（profileId != null）渲染 UA / 测速 URL / 证书校验三态与
 ///    「本订阅的附加规则」入口，且编辑值回显；
 /// 2. 新建模式不渲染个性化区；
@@ -184,7 +184,7 @@ void main() {
       await pumpPage(tester, profileId: profileId);
       final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
       expect(toggle, findsOneWidget);
-      expect(find.descendant(of: toggle, matching: find.text('个性化设置')), findsOneWidget);
+      expect(find.descendant(of: toggle, matching: find.text('覆盖订阅的默认值')), findsOneWidget);
       expect(find.text('User-Agent'), findsNothing);
       expect(find.text('本订阅的附加规则'), findsNothing);
       // 读屏：是一颗按钮，报「已收起」
@@ -253,7 +253,7 @@ void main() {
       expect(panel(tester).center.dy, closeTo(350, 1));
     }, variant: desktop);
 
-    testWidgets('编辑：展开「个性化设置」时往下长，顶上不动；收起就变回去', (tester) async {
+    testWidgets('编辑：展开「覆盖订阅的默认值」时往下长，顶上不动；收起就变回去', (tester) async {
       await openDialog(tester, editing: true, size: const Size(856, 1200));
       final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
       final before = panel(tester);
@@ -328,7 +328,7 @@ void main() {
     await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
   }
 
-  testWidgets('鼠标操作的平台、个性化设置收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
+  testWidgets('鼠标操作的平台、覆盖订阅的默认值收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
     final profiles = await bootstrapDb(tester);
     final profileId = await seedPersonalized(tester, profiles);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -441,7 +441,7 @@ void main() {
     });
   });
 
-  testWidgets('鼠标操作的平台：「跳过证书校验」的标签和 User-Agent、测试 URL 的标签一个样式', (tester) async {
+  testWidgets('鼠标操作的平台：「允许不安全连接」的标签和 User-Agent、测试 URL 的标签一个样式', (tester) async {
     final profiles = await bootstrapDb(tester);
     final profileId = await seedPersonalized(tester, profiles);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -450,12 +450,12 @@ void main() {
       TextStyle styleOf(String text) => tester.widget<Text>(find.text(text)).style!;
       final reference = styleOf('User-Agent');
       expect(styleOf('测试 URL'), reference);
-      final cert = styleOf('跳过证书校验');
+      final cert = styleOf('允许不安全连接');
       expect(cert.fontSize, reference.fontSize);
       expect(cert.fontWeight, reference.fontWeight);
       expect(cert.color, reference.color);
       // 和输入框的标签一样，左边和下面的框对齐
-      final certLeft = tester.getRect(find.text('跳过证书校验')).left;
+      final certLeft = tester.getRect(find.text('允许不安全连接')).left;
       expect(certLeft, tester.getRect(find.text('User-Agent')).left);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -516,11 +516,11 @@ void main() {
     await pumpPage(tester, profileId: profileId);
 
     // 个性化区标题 + 三控件标签（文案经 l10n 键渲染，locale 已固定 zh）
-    expect(find.text('个性化设置'), findsOneWidget);
+    expect(find.text('覆盖订阅的默认值'), findsOneWidget);
     expect(find.text('User-Agent'), findsOneWidget);
     // 标签复用全局页的 testUrl 键，措辞统一为「测试 URL」
     expect(find.text('测试 URL'), findsOneWidget);
-    expect(find.text('跳过证书校验'), findsOneWidget);
+    expect(find.text('允许不安全连接'), findsOneWidget);
     // 规则入口
     expect(find.text('本订阅的附加规则'), findsOneWidget);
 
@@ -536,25 +536,56 @@ void main() {
     expect(allowInsecure.count, 3);
     expect(allowInsecure.selected, 1);
     final cubitState = tester
-        .element(find.text('个性化设置'))
+        .element(find.text('覆盖订阅的默认值'))
         .read<AddSubscriptionCubit>()
         .state;
     expect(cubitState.allowInsecure, isTrue);
 
-    // 占位文案显示当前全局回退值：全局未设 UA → 提示「跟随全局」（与单选项
-    // 文案同串，经 InputDecoration 精确断言）；测速 URL → 插件默认值
+    // 占位文案一个写法：「跟随全局」，后面括号里是现在全局的值。全局未设 UA → 只写「跟随全局」
+    //（与单选项文案同串，经 InputDecoration 精确断言）；测速 URL → 括号里是插件默认值
     final uaField = tester.widget<TextField>(
       find.widgetWithText(TextField, 'User-Agent'),
     );
     expect(uaField.decoration?.hintText, '跟随全局');
-    expect(find.text(FlutterSingBoxConstants.defaultTestUrl), findsOneWidget);
+    final urlField = tester.widget<TextField>(
+      find.widgetWithText(TextField, '测试 URL'),
+    );
+    expect(urlField.decoration?.hintText, '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）');
+  });
+
+  testWidgets('全局设了 User-Agent 和测试 URL：两个占位字都写「跟随全局（现在的全局值）」', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    SettingsStorage().userAgent = 'ExampleUA/1.0';
+    SettingsStorage().testUrl = 'https://example.com/generate_204';
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+    String? hint(String label) => tester.widget<TextField>(find.widgetWithText(TextField, label)).decoration?.hintText;
+    expect(hint('User-Agent'), '跟随全局（ExampleUA/1.0）');
+    expect(hint('测试 URL'), '跟随全局（https://example.com/generate_204）');
+  });
+
+  test('编辑订阅里这一节和证书那一项，用的是设置页的名字（三种语言）', () {
+    for (final locale in const [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
+      final l10n = lookupS(locale);
+      expect(l10n.skipCertificateCheck, l10n.allowInsecure, reason: '$locale');
+      // 设置页的组名去掉后面括号里的说明
+      final group = l10n.settingsSubscriptionDefaults.split(RegExp(r'（| \(')).first.toLowerCase();
+      expect(l10n.subscriptionPersonalizationTitle.toLowerCase(), contains(group), reason: '$locale');
+      expect(l10n.saveFailedCertificate, contains(l10n.allowInsecure), reason: '$locale');
+    }
   });
 
   testWidgets('新建模式不渲染个性化区', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester, profileId: null);
 
-    expect(find.text('个性化设置'), findsNothing);
+    expect(find.text('覆盖订阅的默认值'), findsNothing);
     expect(find.text('本订阅的附加规则'), findsNothing);
     expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
   });
@@ -579,7 +610,7 @@ void main() {
 
     // 当前三态选中「开启」（行内 allowInsecure=true），切回「跟随全局」后保存
     final cubit = tester
-        .element(find.text('个性化设置'))
+        .element(find.text('覆盖订阅的默认值'))
         .read<AddSubscriptionCubit>();
     expect(cubit.state.allowInsecure, isTrue);
 
@@ -743,7 +774,7 @@ void main() {
       error: const HandshakeException('CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate'),
     );
 
-    testWidgets('证书校验没过：那一行是一句完整的话，指向下面的「跳过证书校验」；再保存一次仍失败时这一行不闪；改了链接才撤掉', (tester) async {
+    testWidgets('证书校验没过：那一行是一句完整的话，指向下面的「允许不安全连接」；再保存一次仍失败时这一行不闪；改了链接才撤掉', (tester) async {
       await bootstrapDb(tester);
       mockClipboard(tester, 'https://bad-cert.example.com/sub');
       var calls = 0;
@@ -765,7 +796,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
-      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      expect(l10n.saveFailedCertificate, contains('允许不安全连接'));
       expect(find.byType(SnackBar), findsNothing);
       final height = tester.getSize(line).height;
 
@@ -848,7 +879,7 @@ void main() {
       expect(profiles.getProfiles().single.allowInsecure, isNull);
     });
 
-    testWidgets('不是证书问题的失败（超时）：不给「跳过证书校验」', (tester) async {
+    testWidgets('不是证书问题的失败（超时）：不给「允许不安全连接」', (tester) async {
       await bootstrapDb(tester);
       mockClipboard(tester, 'https://slow.example.com/sub');
       await pumpPage(
@@ -866,7 +897,7 @@ void main() {
       expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
     });
 
-    testWidgets('添加时证书校验没过：就地展开这个订阅的「跳过证书校验」；选「开启」再保存，这一次下载不校验证书，选择存进这个订阅', (tester) async {
+    testWidgets('添加时证书校验没过：就地展开这个订阅的「允许不安全连接」；选「开启」再保存，这一次下载不校验证书，选择存进这个订阅', (tester) async {
       final profiles = await bootstrapDb(tester);
       mockClipboard(tester, 'https://bad-cert.example.com/sub');
       final seen = <bool>[];
@@ -897,9 +928,8 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
-      // 那一句指向下面的三格，不再让人去开全局开关
-      expect(l10n.saveFailedCertificate, isNot(contains('允许不安全连接')));
-      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      // 那一句指向下面的三格（和设置页同一个名字），不再让人去开全局开关
+      expect(l10n.saveFailedCertificate, contains('下面的「允许不安全连接」'));
       expect(choice, findsOneWidget);
       expect(SettingsStorage().allowInsecureConnections, isFalse);
       await tester.ensureVisible(choice);
@@ -1304,7 +1334,7 @@ void main() {
       expect(profiles.getProfiles().single.url, 'https://example.com/sub');
     });
 
-    testWidgets('只改了「跳过证书校验」也算有修改', (tester) async {
+    testWidgets('只改了「允许不安全连接」也算有修改', (tester) async {
       final profiles = await bootstrapDb(tester);
       final id = await addProfile(tester, profiles);
       await pumpPage(tester, profileId: id, pushed: true);
@@ -1337,7 +1367,7 @@ void main() {
       expect(find.byType(SubscriptionPageMobile), findsNothing);
     });
 
-    testWidgets('平常打开编辑页：停在最上面，「跳过证书校验」那一节在画面下面', (tester) async {
+    testWidgets('平常打开编辑页：停在最上面，「允许不安全连接」那一节在画面下面', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 560);
       addTearDown(tester.view.reset);
@@ -1349,7 +1379,7 @@ void main() {
       expect(tester.getTopLeft(grid).dy, greaterThan(560 - 140));
     });
 
-    testWidgets('为证书来的：打开后「跳过证书校验」那一节整个在画面里；滚过去不算修改', (tester) async {
+    testWidgets('为证书来的：打开后「允许不安全连接」那一节整个在画面里；滚过去不算修改', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 560);
       addTearDown(tester.view.reset);

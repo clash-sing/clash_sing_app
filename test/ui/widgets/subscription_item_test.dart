@@ -522,7 +522,7 @@ void main() {
     expect(tester.getSemantics(action).label, '${l10n.syncActionEdit}，订阅A');
   });
 
-  testWidgets('证书校验没过：给「证书设置」（去这个订阅自己的「跳过证书校验」，不是全局设置）', (tester) async {
+  testWidgets('证书校验没过：给「证书设置」（去这个订阅自己的「允许不安全连接」，不是全局设置）', (tester) async {
     final req = RequestOptions(path: 'https://example.com/sub');
     await failWith(
       tester,
@@ -771,7 +771,7 @@ void main() {
       expect(find.text('edit $id quiet=true cert=false'), findsOneWidget);
     });
 
-    testWidgets('「证书设置」：打开这个订阅的编辑页，并告诉它是为证书来的（滚到「跳过证书校验」）', (tester) async {
+    testWidgets('「证书设置」：打开这个订阅的编辑页，并告诉它是为证书来的（滚到「允许不安全连接」）', (tester) async {
       final profiles = await bootstrapDb(tester);
       final id = profiles.getProfiles().single.id;
       final req = RequestOptions(path: 'https://example.com/sub');
