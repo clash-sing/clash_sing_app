@@ -808,6 +808,9 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 没连接是另一种版式，不是已连接的灰色版
     if (!connected) return _buildDesktopIdle(profileId: profileId, phase: phase, failed: failed);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
+    // 内核给的几个模式（三个词）：量它们写成一行要多宽
+    final modes = context.select<VpnBloc, List<String>?>((b) => b.state.clashMode?.modes);
+    final modeLabels = [for (final m in modes ?? const <String>[]) clashModeLabel(l10n, m)];
     final modeHint = switch (mode?.toLowerCase()) {
       'rule' => l10n.modeRuleHint,
       'global' => l10n.modeGlobalHint,
@@ -830,6 +833,24 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、模式那一排、分隔线）；
           // 只有曲线铺满整宽：它下面的填色接着下面那一层的底色
           final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
+          // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
+          // 窄的时候让到 150，长地址截断
+          final chipMax = box.maxWidth < 580 ? 150.0 : 220.0;
+          final exitLabel = '${l10n.exitIpShort}  ';
+          final exit = <Widget>[
+            ExcludeSemantics(child: Text(exitLabel, style: TextStyle(fontSize: 12, color: tone.mut))),
+            KeyedSubtree(
+              key: const ValueKey('home-strip'),
+              child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
+                builder: (context, ipState) =>
+                    _buildStrip(phase, ipState, width: chipMax / 0.46, bare: true, speed: false, tight: true),
+              ),
+            ),
+          ];
+          // 出站模式的三个词都写成一行至少要多宽；出口那一段最多多宽（胶囊按最宽的算）
+          final modeNeed = fitLabelsMinWidth(context, modeLabels);
+          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + 4 + pointerExtent(48);
+          final exitBelow = modeNeed > box.maxWidth - 24 - 19 - extraEnd - 12 - exitMax;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -901,7 +922,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                                     child: KeyedSubtree(
                                       key: const ValueKey('home-mode'),
                                       child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 228),
+                                        // 三个词写成一行要的宽度比平常的上限还宽时（字多的语言、字号调大），按它们要的给
+                                        constraints: BoxConstraints(maxWidth: math.max(228.0, modeNeed)),
                                         child: ClashModeSwitch(itemHeight: PointerDensity.control),
                                       ),
                                     ),
@@ -925,28 +947,18 @@ class _HomePageMobileState extends State<HomePageMobile>
                               ],
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
-                          KeyedSubtree(
-                            key: const ValueKey('home-strip'),
-                            child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
-                              builder: (context, ipState) =>
-                                  _buildStrip(
-                                    phase,
-                                    ipState,
-                                    // 胶囊最宽 220（写得下完整的 IPv4）；窄的时候让到 150，长地址截断
-                                    width: (box.maxWidth < 580 ? 150 : 220) / 0.46,
-                                    bare: true,
-                                    speed: false,
-                                    tight: true,
-                                  ),
-                            ),
-                          ),
+                          if (!exitBelow) ...[const SizedBox(width: 12), ...exit],
                         ],
                       ),
                     ),
                   ),
                 ),
+                // 三个词和出口放不进一排：出口自己占一行，靠左，三个词不折成两截
+                if (exitBelow)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(24, 0, 19 + extraEnd, 4),
+                    child: Row(children: exit),
+                  ),
                 // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
                 if (modeHint != null && hintBelow)
                   Padding(

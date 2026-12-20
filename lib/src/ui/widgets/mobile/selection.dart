@@ -668,6 +668,22 @@ double _textWidth(BuildContext context, String text, TextStyle? style) {
   return width;
 }
 
+/// 一行字按此处的字体、系统字号排出来有多宽。
+double textLineWidth(BuildContext context, String text, TextStyle? style) => _textWidth(context, text, style);
+
+/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），每个都用 [FitLabel] 写成一行
+/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge）。
+double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap}) {
+  if (texts.isEmpty) return 0;
+  final style = Theme.of(context).textTheme.labelLarge;
+  var widest = 0.0;
+  for (final t in texts) {
+    widest = math.max(widest, _textWidth(context, t, style));
+  }
+  // 多留一个像素：量出来正好等于时，排版的取整不至于把它挤成两行
+  return texts.length * (widest * kMinFitScale + 1) + gap * (texts.length - 1);
+}
+
 /// 一行放不下的标题怎么排：先整行缩小（不低于 [kMinFitScale]）；还放不下，[twoLines] 时折成
 /// 两行，否则按缩小后的字号截断。放得下时原样返回（`style` 不变、一行）。
 ///

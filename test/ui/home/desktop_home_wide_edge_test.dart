@@ -26,8 +26,11 @@ void main() {
         expect(tester.takeException(), isNull);
         final disconnect = tester.getRect(find.byKey(const ValueKey('home-disconnect')));
         final status = tester.getRect(find.byKey(const ValueKey('home-status')));
-        expect((disconnect.right - status.right).abs(), lessThanOrEqualTo(2),
-            reason: '断开 ${disconnect.right}，出口那一排 ${status.right}');
+        expect(
+          (disconnect.right - status.right).abs(),
+          lessThanOrEqualTo(2),
+          reason: '断开 ${disconnect.right}，出口那一排 ${status.right}',
+        );
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

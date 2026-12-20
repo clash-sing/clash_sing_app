@@ -163,7 +163,13 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  Widget page({bool stubNodes = true, VoidCallback? openLogs}) => MultiBlocProvider(
+  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。
+  Widget page({
+    bool stubNodes = true,
+    VoidCallback? openLogs,
+    Locale locale = const Locale('zh'),
+    double textScale = 1,
+  }) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -175,9 +181,15 @@ class DesktopHomeRig {
     ],
     child: MaterialApp(
       theme: lightTheme,
-      locale: const Locale('zh'),
+      locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
+      builder: textScale == 1
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
       home: DesktopShellScope(
         openLogs: openLogs,
         child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
