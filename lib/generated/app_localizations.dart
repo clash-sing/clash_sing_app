@@ -3022,6 +3022,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'打开菜单'**
   String get shortcutContextMenu;
+
+  /// 桌面日志页：暂停接收、列表还是空的时那一句
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停接收日志，点右上角的「继续」接着收'**
+  String get logsPausedEmpty;
+
+  /// 桌面日志页：暂停接收、列表有行时写在搜索框旁边的小字
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停接收'**
+  String get logsPausedNote;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

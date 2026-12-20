@@ -152,6 +152,91 @@ void main() {
       }
     }
   });
+
+  group('暂停接收', () {
+    Future<void> open(WidgetTester tester, TargetPlatform platform, {required bool listening, required bool rows}) async {
+      debugDefaultTargetPlatformOverride = platform;
+      tester.view.physicalSize = const Size(800, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final vpnBloc = _StatefulFakeVpnBloc(const VpnState(proxyState: ProxyStarted()));
+      addTearDown(vpnBloc.close);
+      if (!sl.isRegistered<VpnBloc>()) {
+        sl.registerSingleton<VpnBloc>(vpnBloc);
+        addTearDown(() => sl.unregister<VpnBloc>());
+      }
+      final logCubit = _PausedLogCubit(
+        LogState(
+          isListening: listening,
+          logs: rows ? const [SingBoxLog(log: 'info node-a example.com', level: LogLevel.info)] : const [],
+          levelFilters: const {},
+        ),
+      );
+      addTearDown(logCubit.close);
+      await tester.pumpWidget(
+        BlocProvider<VpnBloc>.value(
+          value: vpnBloc,
+          child: MaterialApp(
+            key: UniqueKey(),
+            theme: lightTheme,
+            home: LogPage(cubit: logCubit),
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('鼠标操作的平台、还没有日志：那一句写已经暂停、怎么继续', (tester) async {
+      try {
+        await open(tester, TargetPlatform.windows, listening: false, rows: false);
+        final l10n = S.of(tester.element(find.byType(LogPage)));
+        expect(find.text(l10n.logsPausedEmpty), findsOneWidget);
+        expect(find.text(l10n.noLogsYet), findsNothing);
+        // 在接收：照旧写「还没有日志」
+        await open(tester, TargetPlatform.windows, listening: true, rows: false);
+        expect(find.text(l10n.noLogsYet), findsOneWidget);
+        expect(find.text(l10n.logsPausedEmpty), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('鼠标操作的平台、列表有行：搜索框那一行写一句小一号的淡色「已暂停接收」；在接收时没有', (tester) async {
+      try {
+        await open(tester, TargetPlatform.windows, listening: false, rows: true);
+        final l10n = S.of(tester.element(find.byType(LogPage)));
+        final tone = AppTone.of(tester.element(find.byType(LogPage)));
+        final note = find.text(l10n.logsPausedNote);
+        expect(note, findsOneWidget);
+        final style = tester.widget<Text>(note).style!;
+        expect(style.fontSize, lessThan(13));
+        expect(style.color, tone.mut);
+        final search = tester.getRect(find.byKey(const ValueKey('logs-search')));
+        final at = tester.getRect(note);
+        expect(at.center.dy, closeTo(search.center.dy, 1), reason: '和搜索框在同一行');
+        expect(at.left, greaterThan(search.right));
+        await open(tester, TargetPlatform.windows, listening: true, rows: true);
+        expect(find.text(l10n.logsPausedNote), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('手机：暂停时不加这几句', (tester) async {
+      try {
+        await open(tester, TargetPlatform.android, listening: false, rows: false);
+        final l10n = S.of(tester.element(find.byType(LogPage)));
+        expect(find.text(l10n.noLogsYet), findsOneWidget);
+        expect(find.text(l10n.logsPausedEmpty), findsNothing);
+        await open(tester, TargetPlatform.android, listening: false, rows: true);
+        expect(find.text(l10n.logsPausedNote), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
 }
 
 /// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；
@@ -170,6 +255,8 @@ class _FakeLogCubit extends LogCubit {
   void beginListening() {
     beginCalled = true;
     _current = _current.copyWith(isListening: true);
+    // 和真的一样通知出去：页面上的列表跟着换成「在接收」
+    emit(_current);
   }
 }
 
@@ -181,4 +268,12 @@ class _StatefulFakeVpnBloc extends VpnBloc {
 
   @override
   VpnState get state => _state;
+}
+
+/// 暂停着的日志：打开页面时不自动开始接收（按下的暂停不被取消）。
+class _PausedLogCubit extends _FakeLogCubit {
+  _PausedLogCubit(super.initial);
+
+  @override
+  void beginListening() => beginCalled = true;
 }

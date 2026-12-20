@@ -1619,6 +1619,12 @@ class SZh extends S {
 
   @override
   String get shortcutContextMenu => '打开菜单';
+
+  @override
+  String get logsPausedEmpty => '已暂停接收日志，点右上角的「继续」接着收';
+
+  @override
+  String get logsPausedNote => '已暂停接收';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3235,4 +3241,10 @@ class SZhHant extends SZh {
 
   @override
   String get shortcutContextMenu => '打開選單';
+
+  @override
+  String get logsPausedEmpty => '已暫停接收日誌，點右上角的「繼續」接著收';
+
+  @override
+  String get logsPausedNote => '已暫停接收';
 }

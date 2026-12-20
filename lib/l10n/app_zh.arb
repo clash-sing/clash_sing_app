@@ -780,5 +780,9 @@
   "labeledValue": "{label} {value}",
   "@labeledValue": {"description": "工具栏上「名称 + 现在的值」的一颗，例如「排序 默认」", "placeholders": {"label": {"type": "String"}, "value": {"type": "String"}}},
   "shortcutContextMenu": "打开菜单",
-  "@shortcutContextMenu": {"description": "快捷键清单：用键盘打开右键菜单（Shift+F10）"}
+  "@shortcutContextMenu": {"description": "快捷键清单：用键盘打开右键菜单（Shift+F10）"},
+  "logsPausedEmpty": "已暂停接收日志，点右上角的「继续」接着收",
+  "@logsPausedEmpty": {"description": "桌面日志页：暂停接收、列表还是空的时那一句"},
+  "logsPausedNote": "已暂停接收",
+  "@logsPausedNote": {"description": "桌面日志页：暂停接收、列表有行时写在搜索框旁边的小字"}
 }

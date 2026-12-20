@@ -636,5 +636,7 @@
   "testUrlNote": "The address visited when testing latency",
   "appendRulesOrderNote": "Apply before the subscription's built-in rules; first match wins",
   "labeledValue": "{label}: {value}",
-  "shortcutContextMenu": "Open menu"
+  "shortcutContextMenu": "Open menu",
+  "logsPausedEmpty": "Paused. Click Resume at the top right to continue",
+  "logsPausedNote": "Paused"
 }

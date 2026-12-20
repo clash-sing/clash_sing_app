@@ -188,19 +188,27 @@ class _LogPageMobileState extends State<LogPageMobile> {
             if (desk && hasLogs)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: SearchBox(
-                      key: const ValueKey('logs-search'),
-                      controller: _search,
-                      focusNode: _searchFocus,
-                      hint: l10n.searchLogs,
-                      dense: isDesktopPlatform,
-                      onChanged: (v) => setState(() => _query = v),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: SearchBox(
+                          key: const ValueKey('logs-search'),
+                          controller: _search,
+                          focusNode: _searchFocus,
+                          hint: l10n.searchLogs,
+                          dense: isDesktopPlatform,
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
                     ),
-                  ),
+                    // 暂停着：只有右上角的图标换了样子，这里用字再说一句
+                    if (running && !listening) ...[
+                      const SizedBox(width: 12),
+                      Text(l10n.logsPausedNote, style: TextStyle(fontSize: 12, color: tone.mut)),
+                    ],
+                  ],
                 ),
               ),
             Expanded(
@@ -318,7 +326,12 @@ class _LogPageMobileState extends State<LogPageMobile> {
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
     // 还没有日志：写一句说明，不留一整页空白
     if (logState.logs.isEmpty) {
-      final line = Text(S.of(context).noLogsYet, style: TextStyle(fontSize: 13, color: AppTone.of(context).mut));
+      // 鼠标操作的平台上暂停着（列表只在连着的时候出来）：写已经暂停、怎么继续，不写「还没有日志」
+      final paused = isDesktopPlatform && !logState.isListening;
+      final line = Text(
+        paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet,
+        style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+      );
       return Align(
         alignment: const Alignment(0, -0.3),
         // 鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫

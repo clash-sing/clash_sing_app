@@ -1697,4 +1697,11 @@ class SEn extends S {
 
   @override
   String get shortcutContextMenu => 'Open menu';
+
+  @override
+  String get logsPausedEmpty =>
+      'Paused. Click Resume at the top right to continue';
+
+  @override
+  String get logsPausedNote => 'Paused';
 }

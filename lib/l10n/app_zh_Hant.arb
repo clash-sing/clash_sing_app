@@ -636,5 +636,7 @@
   "testUrlNote": "測節點延遲時存取的網址",
   "appendRulesOrderNote": "排在訂閱自帶規則前面，先匹配的先生效",
   "labeledValue": "{label} {value}",
-  "shortcutContextMenu": "打開選單"
+  "shortcutContextMenu": "打開選單",
+  "logsPausedEmpty": "已暫停接收日誌，點右上角的「繼續」接著收",
+  "logsPausedNote": "已暫停接收"
 }
