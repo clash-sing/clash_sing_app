@@ -56,7 +56,7 @@ void main() {
 
   for (final (locale, text) in [
     (const Locale('en'), 'Clash Sing needs it to connect. Installing it asks for administrator permission.'),
-    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), 'Clash Sing 連線時要用到它。安裝時會請求系統管理員權限。'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), 'Clash Sing 連線時要用到它。安裝時會請求管理員權限。'),
   ]) {
     test('问装不装时正文的 $locale 文案', () {
       expect(lookupS(locale).serviceNotInstalledMessage, text);
@@ -105,7 +105,7 @@ void main() {
 
   for (final (locale, text) in [
     (const Locale('en'), 'An administrator permission prompt will appear. Approve it to continue.'),
-    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '接下來會跳出系統管理員權限確認，同意後繼續安裝。'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '接下來會跳出管理員權限確認，同意後繼續安裝。'),
   ]) {
     test('装的过程中正文的 $locale 文案：说接下来会弹管理员权限确认，不重复标题', () {
       expect(lookupS(locale).serviceInstalling, text);

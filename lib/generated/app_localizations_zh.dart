@@ -1853,7 +1853,7 @@ class SZhHant extends SZh {
   String get serviceNotInstalledTitle => '沒有偵測到系統服務';
 
   @override
-  String get serviceNotInstalledMessage => 'Clash Sing 連線時要用到它。安裝時會請求系統管理員權限。';
+  String get serviceNotInstalledMessage => 'Clash Sing 連線時要用到它。安裝時會請求管理員權限。';
 
   @override
   String get desktopSection => '桌面';
@@ -2038,7 +2038,7 @@ class SZhHant extends SZh {
   String get serviceInstallLater => '以後再說';
 
   @override
-  String get serviceInstalling => '接下來會跳出系統管理員權限確認，同意後繼續安裝。';
+  String get serviceInstalling => '接下來會跳出管理員權限確認，同意後繼續安裝。';
 
   @override
   String get serviceInstallingTitle => '正在安裝系統服務';
