@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -90,6 +92,20 @@ void main() {
     expect(cubit.state.logs.map((l) => l.log).join('\n'), contains('starting inbound'));
     expect(cubit.state.logs.last.log, contains('address already in use'));
     expect(cubit.state.logs.last.level, LogLevel.error);
+  });
+
+  testWidgets('Windows 上内核起不来、透出的错误很长：端口被占用的那一句提示照样认得出', (tester) async {
+    const raw =
+        'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: start inbound: '
+        'start inbound/mixed[mixed]: listen tcp 127.0.0.1:7890: bind: Only one usage of each socket address '
+        '(protocol/network address/port) is normally permitted.';
+    await pump(tester);
+    await push(tester, const VpnState(proxyState: ProxyStarting()));
+    await push(tester, VpnState(error: Exception(raw), errorIsFailure: true, failure: VpnErrorKind.other));
+    final zh = lookupS(const Locale('zh'));
+    final text = DesktopStatus.reasonText(zh, VpnErrorKind.other, DesktopLog.failureReason.value)!;
+    expect(text.split('\n').first, zh.connectFailPortInUse);
+    expect(cubit.state.logs.last.log, contains('normally permitted'), reason: '日志里那一行是完整的');
   });
 
   testWidgets('断开以后日志留着；失败的记录清掉时（重新开始连接）原因也清掉', (tester) async {

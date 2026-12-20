@@ -44,12 +44,15 @@ abstract final class VpnErrorText {
 
   /// 可以给人看的原因：去掉 `PlatformException(代码, …, null, null)` 的外壳，
   /// 只留第一行，超过 160 个字符时截断并加「…」。
-  static String reasonOf(String message) {
+  ///
+  /// [truncate] 为 false 时不截断：要留着这一行、之后再识别（[hintOf]）的地方用，
+  /// 识别的特征可能在 160 个字符以后；显示它的地方自己限制行数。
+  static String reasonOf(String message, {bool truncate = true}) {
     var text = message.trim();
     final m = _platformException.firstMatch(text);
     if (m != null) text = m.group(1)!.trim();
     final firstLine = text.split('\n').first.trim();
-    return firstLine.length > 160 ? '${firstLine.substring(0, 160)}…' : firstLine;
+    return truncate && firstLine.length > 160 ? '${firstLine.substring(0, 160)}…' : firstLine;
   }
 
   /// [message] 是不是能多写一句「怎么办」的那几种；认不出时返回 null。
