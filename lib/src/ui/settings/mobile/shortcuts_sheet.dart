@@ -27,7 +27,7 @@ void showShortcutsSheet(BuildContext context) {
               row(l10n.navProxies, DesktopCommand.proxies),
               // 和侧栏那一项同一个词
               row(l10n.subscriptions, DesktopCommand.subscriptions),
-              row(l10n.appendRules, DesktopCommand.rules),
+              row(l10n.navRules, DesktopCommand.rules),
               row(l10n.navSettings, DesktopCommand.settings),
               row(l10n.logs, DesktopCommand.openLogs),
             ]),

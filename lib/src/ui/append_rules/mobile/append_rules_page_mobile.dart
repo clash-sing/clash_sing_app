@@ -114,7 +114,10 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                 // 标题按数据域切换：全局规则页 / 本订阅规则页
                 // 能切范围的那一页叫「附加规则」，范围由下面的切换表示；
                 // 单独打开的页按数据域写标题
-                title: inShell || onScopeChanged != null
+                // 在侧栏的框架里（平板）和侧栏那一项同一个词
+                title: inShell
+                    ? l10n.navRules
+                    : onScopeChanged != null
                     ? l10n.appendRules
                     : (profileId == null
                           ? l10n.appendRulesGlobalTitle

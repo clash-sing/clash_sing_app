@@ -222,6 +222,13 @@ void main() {
 
 
   group('工具行', () {
+  testWidgets('在侧栏的框架里：标题是「规则」，和侧栏那一项同一个词', (tester) async {
+    await pump(tester);
+    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('附加规则'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: both);
+
   testWidgets('两层规则的切换旁边写着先后', (tester) async {
     const note = '排在订阅自带规则前面，先匹配的先生效';
     await pump(tester, groups: ['节点选择']);
@@ -1107,7 +1114,7 @@ void main() {
   testWidgets('有改动等着重新连接：提示和按钮在标题那一行，出现时下面的内容不动', (tester) async {
     await pump(tester, seed: three);
     final top = tester.getTopLeft(input).dy;
-    final title = tester.getCenter(find.text('附加规则')).dy;
+    final title = tester.getCenter(find.text('规则')).dy;
     RuleApplier.of(profile, null).pending.value = true;
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(input).dy, top);

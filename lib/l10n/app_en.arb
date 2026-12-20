@@ -302,6 +302,7 @@
   "navProxies": "Proxies",
   "navProfiles": "Profiles",
   "navSettings": "Settings",
+  "navRules": "Rules",
   "exitShort": "Exit",
   "ipUnavailable": "Unavailable",
   "retryHint": "Tap again to retry",

@@ -1433,6 +1433,12 @@ abstract class S {
   /// **'设置'**
   String get navSettings;
 
+  /// 桌面侧栏和快捷键表里附加规则页的名称：和别的导航项一样两个字。手机设置页里那一行仍叫 appendRules
+  ///
+  /// In zh, this message translates to:
+  /// **'规则'**
+  String get navRules;
+
   /// No description provided for @exitShort.
   ///
   /// In zh, this message translates to:

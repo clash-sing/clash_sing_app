@@ -311,6 +311,8 @@
   "navProxies": "节点",
   "navProfiles": "订阅",
   "navSettings": "设置",
+  "navRules": "规则",
+  "@navRules": {"description": "桌面侧栏和快捷键表里附加规则页的名称：和别的导航项一样两个字。手机设置页里那一行仍叫 appendRules"},
   "exitShort": "出口",
   "ipUnavailable": "未取到",
   "retryHint": "再点一次重试",

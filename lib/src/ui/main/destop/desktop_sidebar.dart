@@ -114,7 +114,7 @@ class DesktopSidebar extends StatelessWidget {
       (CsIcons.public, CsIconsFilled.public, l10n.navProxies),
       // 和订阅页的标题、按钮同一个词（手机底栏的位置窄，英文用短词 navProfiles）
       (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.subscriptions),
-      (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.appendRules),
+      (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.navRules),
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
       // 日志是一张文档：原来的四条横线和附加规则（几条横线加「+」）在只剩图标的窄侧栏里分不开。
       // 图标字体 CsSymbols 里没有文档，用 Material 图标字体里的（随框架打包）。

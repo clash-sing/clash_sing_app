@@ -60,10 +60,19 @@ void main() {
     expect(find.text('Profiles'), findsNothing);
   });
 
+  testWidgets('规则那一项和别的导航项一样是两个字：写「规则」，英文 Rules', (tester) async {
+    await pump(tester);
+    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('附加规则'), findsNothing);
+    await pump(tester, locale: const Locale('en'));
+    expect(find.text('Rules'), findsOneWidget);
+    expect(find.text('Append rules'), findsNothing);
+  });
+
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
     final picked = <int>[];
     await pump(tester, onDestination: picked.add);
-    for (final (i, name) in ['主页', '节点', '订阅', '附加规则', '设置'].indexed) {
+    for (final (i, name) in ['主页', '节点', '订阅', '规则', '设置'].indexed) {
       expect(find.text(name), findsOneWidget, reason: name);
       await tester.tap(find.text(name));
       await tester.pump(const Duration(milliseconds: 400));
@@ -123,7 +132,7 @@ void main() {
       await pump(tester, onLogs: () {}, logsSelected: selected);
       final logs = iconOf('日志');
       expect(logs, Icons.description_outlined, reason: selected ? '选中' : '没选中');
-      expect(logs, isNot(iconOf('附加规则')));
+      expect(logs, isNot(iconOf('规则')));
     }
   });
 

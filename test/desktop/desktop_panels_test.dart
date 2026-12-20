@@ -66,12 +66,14 @@ void main() {
       expect(DesktopDialogRoute.open.value, 0);
     }, variant: TargetPlatformVariant.desktop());
 
-    testWidgets('英文界面：订阅页那一行写 Subscriptions，和侧栏同一个词', (tester) async {
+    testWidgets('英文界面：订阅页、规则页那两行写 Subscriptions、Rules，和侧栏同一个词', (tester) async {
       final context = await host(tester, locale: const Locale('en'));
       showShortcutsSheet(context);
       await tester.pumpAndSettle();
       expect(find.text('Subscriptions'), findsOneWidget);
       expect(find.text('Profiles'), findsNothing);
+      expect(find.text('Rules'), findsOneWidget);
+      expect(find.text('Append rules'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

@@ -276,7 +276,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         // 「重新连接」出现前后一样高
         constraints: BoxConstraints(minHeight: math.max(40, scaledExtent(context, PointerDensity.control))),
         child: PageTitle(
-          title: widget.inShell || canSwitch
+          // 在侧栏的框架里和侧栏那一项同一个词
+          title: widget.inShell
+              ? l10n.navRules
+              : canSwitch
               ? l10n.appendRules
               : (widget.profileId == null ? l10n.appendRulesGlobalTitle : l10n.appendRulesProfileTitle),
           leading: widget.inShell

@@ -48,7 +48,7 @@ void main() {
     final rig = ShellRig();
     addTearDown(rig.dispose);
     await rig.pump(tester, width: 1536);
-    for (final label in ['主页', '节点', '订阅', '附加规则', '设置']) {
+    for (final label in ['主页', '节点', '订阅', '规则', '设置']) {
       await tester.tap(find.text(label).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

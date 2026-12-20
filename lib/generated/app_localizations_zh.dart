@@ -706,6 +706,9 @@ class SZh extends S {
   String get navSettings => '设置';
 
   @override
+  String get navRules => '规则';
+
+  @override
   String get exitShort => '出口';
 
   @override
@@ -2334,6 +2337,9 @@ class SZhHant extends SZh {
 
   @override
   String get navSettings => '設定';
+
+  @override
+  String get navRules => '規則';
 
   @override
   String get exitShort => '出口';

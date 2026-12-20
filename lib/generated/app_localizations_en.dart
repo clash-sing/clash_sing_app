@@ -734,6 +734,9 @@ class SEn extends S {
   String get navSettings => 'Settings';
 
   @override
+  String get navRules => 'Rules';
+
+  @override
   String get exitShort => 'Exit';
 
   @override
