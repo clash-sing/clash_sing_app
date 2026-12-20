@@ -16,6 +16,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -484,6 +485,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   /// 鼠标操作的平台上「覆盖订阅的默认值」那一节是不是展开着。
   bool _advancedOpen = false;
+
+  /// 默认 User-Agent（设置页显示的那个值，由根部的全局设置异步取到）。还没取到或没挂全局设置时为 null。
+  String? _defaultUserAgent(BuildContext context) {
+    final ua = context.select<GlobalSettingsCubit?, String?>((c) => c?.state.defaultUserAgent);
+    return ua == null || ua.isEmpty ? null : ua;
+  }
 
   /// 「允许不安全连接」的选择是对着哪个链接做的（去掉首尾空白）。
   String _linkForChoice = '';
@@ -1101,8 +1108,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           decoration: _deco(
             const BorderRadius.vertical(top: outer, bottom: inner),
             label: l10n.userAgent,
-            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」，全局未设时只写「跟随全局」
-            hint: switch (SettingsStorage().userAgent) {
+            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」。全局未设时：桌面上括号里是默认 User-Agent
+            // （设置页的框里显示的同一个值，和测试 URL 一个写法），手机上只写「跟随全局」
+            hint: switch (SettingsStorage().userAgent ?? (isDesktopPlatform ? _defaultUserAgent(context) : null)) {
               final ua? => l10n.followGlobalWith(ua),
               null => l10n.followGlobalDefault,
             },

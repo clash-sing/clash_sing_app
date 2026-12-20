@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -99,6 +100,8 @@ void main() {
     // 从另一页推进来（能返回）；并且是不是为证书来的
     bool pushed = false,
     bool focusCertificate = false,
+    // 根部挂的全局设置（设置页的默认 User-Agent 从这里来）。不给就不挂
+    GlobalSettingsCubit? globalSettings,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -108,8 +111,7 @@ void main() {
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
 
-    await tester.pumpWidget(
-      MaterialApp(
+    final app = MaterialApp(
         // 与生产一致：提示条经全局 key 找 ScaffoldMessenger
         scaffoldMessengerKey: scaffoldMessengerKey,
         home: pushed
@@ -149,7 +151,9 @@ void main() {
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: S.supportedLocales,
-      ),
+      );
+    await tester.pumpWidget(
+      globalSettings == null ? app : BlocProvider<GlobalSettingsCubit>.value(value: globalSettings, child: app),
     );
     await tester.pumpAndSettle();
     if (pushed) {
@@ -569,6 +573,45 @@ void main() {
     expect(hint('User-Agent'), '跟随全局（ExampleUA/1.0）');
     expect(hint('测试 URL'), '跟随全局（https://example.com/generate_204）');
   });
+
+  // 设置页的 User-Agent 框里显示着默认值：桌面上编辑订阅里的「跟随全局」也带上它，和测试 URL 一个写法
+  // 两个「跟随全局」的占位字（User-Agent、测试 URL；桌面上标签在框外，按占位字找）
+  Future<List<String?>> followHintsWithDefault(WidgetTester tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final global = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'sing-box/1.0 example');
+    addTearDown(global.close);
+    await pumpPage(tester, profileId: profileId, globalSettings: global);
+    // 桌面上这一节默认收着
+    final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+    if (toggle.evaluate().isNotEmpty) {
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+    return [
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        if (field.decoration?.hintText?.startsWith('跟随全局') ?? false) field.decoration?.hintText,
+    ];
+  }
+
+  testWidgets('桌面、全局没设 User-Agent：占位字写「跟随全局（默认 User-Agent）」', (tester) async {
+    expect(await followHintsWithDefault(tester), [
+      '跟随全局（sing-box/1.0 example）',
+      '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）',
+    ]);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('手机、全局没设 User-Agent：占位字仍只写「跟随全局」', (tester) async {
+    expect(await followHintsWithDefault(tester), ['跟随全局', '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）']);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   test('编辑订阅里这一节和证书那一项，用的是设置页的名字（三种语言）', () {
     for (final locale in const [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
