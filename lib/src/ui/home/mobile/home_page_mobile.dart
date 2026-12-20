@@ -827,7 +827,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           builder: (context, box) {
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面
           final hintBelow = box.maxWidth < 660;
-          // 窗口很宽时，带下面的几行右边和节点表对齐
+          // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、模式那一排、分隔线）；
+          // 只有曲线铺满整宽：它下面的填色接着下面那一层的底色
           final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -839,7 +840,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 20, 0),
+                    padding: EdgeInsets.fromLTRB(24, 18, 20 + extraEnd, 0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -860,9 +861,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(24, 18, 24, 0),
-                    child: KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(24, 18, 24 + extraEnd, 0),
+                    child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
                   ),
                   SizedBox(
                     height: _waveHeight,

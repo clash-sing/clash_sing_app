@@ -392,9 +392,9 @@ void main() {
         // 不写「当前节点」，也不写协议
         expect(find.textContaining('当前节点'), findsNothing);
         expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.textContaining('socks')), findsNothing);
-        // 右上角有「断开」，能点
+        // 右上角有「断开」，能点；右边和下面模式那一排停在同一条线上（窗口宽时两者都停在表宽处）
         final off = rectOf(tester, 'home-disconnect');
-        expect(off.right, greaterThan(band.right - 40));
+        expect((off.right - cells.right).abs(), lessThanOrEqualTo(2));
         expect(off.left, greaterThanOrEqualTo(node.right));
         expect(off.bottom, lessThanOrEqualTo(speed.top));
         expect(
