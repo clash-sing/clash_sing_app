@@ -123,6 +123,15 @@ void restoredBoundsTests() {
     expect(restore(saved, [screen]), saved);
   });
 
+  // 接着大屏时存下的大窗口，换到小屏幕以后标题栏还在屏幕上，但窗口比屏幕大，下面伸到屏幕外
+  test('上次的尺寸比标题栏所在那块屏幕的可用区域大：不用，回到默认', () {
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    expect(restore(const Rect.fromLTWH(0, 0, 1600, 1000), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1000, 1000), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1600, 700), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 728), [small]), const Rect.fromLTWH(0, 0, 1366, 728));
+  });
+
   void onPlatform(TargetPlatform platform) {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
