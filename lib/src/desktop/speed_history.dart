@@ -160,6 +160,10 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
   // —— 只有曲线用 ——
   /// 新来的一秒从右边滑进来：0 到 1。不在滑的时候是 1。
   final _slide = ValueNotifier<double>(1);
+
+  /// 滑一次用多久。不滑满一秒：这一秒剩下的时间曲线静止、不出帧（有流量时一直这样，
+  /// 滑满一秒就等于按屏幕刷新率一直在画）。
+  static const _slideTime = Duration(milliseconds: 350);
   Ticker? _ticker;
 
   /// 现在画的量程（字节每秒）。换量程时在滑动的那一秒里平滑地过去。
@@ -175,7 +179,7 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     LiveTraffic.scrub.addListener(_onScrub);
     if (_wave) {
       _ticker = createTicker((elapsed) {
-        final t = (elapsed.inMicroseconds / 1e6).clamp(0.0, 1.0);
+        final t = (elapsed.inMicroseconds / _slideTime.inMicroseconds).clamp(0.0, 1.0);
         _scale = _scaleFrom + (_scaleTo - _scaleFrom) * Curves.easeOut.transform(t);
         _slide.value = t;
         if (t >= 1) _ticker?.stop();
@@ -258,11 +262,7 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
       height: 1.15,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final small = TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w600,
-      color: tone.mut,
-    );
+    final small = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
     final hint = TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w600, color: tone.mut, height: 1.3);
     // 主页上的一个大数：上面一行小字写是什么，单位比数小一截。窗口窄、系统文字放大时整个缩小，不截断
     Widget big(String title, String? value, String unit) => Column(
@@ -281,11 +281,8 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
                 if (value != null)
                   TextSpan(
                     text: ' $unit/s',
-                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                      fontSize: AppType.s13,
-                      color: tone.ink,
-                      letterSpacing: 0,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge!
+                        .copyWith(fontSize: AppType.s13, color: tone.ink, letterSpacing: 0),
                   ),
               ],
             ),
@@ -358,71 +355,77 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
               ),
             )
           : Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 读屏：读成一句，不读箭头；不设 liveRegion（每秒都在变）
-          Semantics(
-            // 停在以前的某一秒上：把「几秒前」也读出来
-            label: spoken != null && at != null && ago! > 0 ? '$spoken, ${l10n.secondsAgo(ago)}' : spoken,
-            child: ExcludeSemantics(
-              // 格子够宽时两个数并排；窄的时候各占一行，都写得全
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  if (widget.hero) {
-                    final pair = downBytes != null && upBytes != null
-                        ? pairSpeeds(down: downBytes, up: upBytes)
-                        : null;
-                    final past = at != null && ago! > 0;
-                    // 每一格至少这么宽：数字的位数在变，「上传」不跟着左右挪
-                    Widget cell(String title, String? value) => Flexible(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minWidth: math.min(box.maxWidth / 3, scaledExtent(context, 136))),
-                        child: big(title, value, pair?.$3 ?? ''),
-                      ),
-                    );
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        cell(l10n.download, pair?.$1),
-                        const SizedBox(width: 12),
-                        cell(l10n.upload, pair?.$2),
-                        // 鼠标停在曲线上：写这是几秒前的数
-                        if (past) ...[
-                          const SizedBox(width: 12),
-                          Text(l10n.secondsAgo(ago), maxLines: 1, style: hint),
-                        ],
-                      ],
-                    );
-                  }
-                  final down = reading('↓', downBytes);
-                  final up = reading('↑', upBytes);
-                  if (box.maxWidth >= 260) {
-                    return Row(
-                      children: [Flexible(child: down), const SizedBox(width: 14), Flexible(child: up)],
-                    );
-                  }
-                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [down, up]);
-                },
-              ),
-            ),
-          ),
-          if (!widget.hero) ...[
-          const SizedBox(height: 6),
-          // 只是画：读屏已经有上面那一句
-          ExcludeSemantics(
-            child: SizedBox(
-              height: 24,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _BarsPainter(_samples, _tick, down: tone.sel, up: tone.mut, base: tone.track),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 读屏：读成一句，不读箭头；不设 liveRegion（每秒都在变）
+                Semantics(
+                  // 停在以前的某一秒上：把「几秒前」也读出来
+                  label: spoken != null && at != null && ago! > 0 ? '$spoken, ${l10n.secondsAgo(ago)}' : spoken,
+                  child: ExcludeSemantics(
+                    // 格子够宽时两个数并排；窄的时候各占一行，都写得全
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        if (widget.hero) {
+                          final pair = downBytes != null && upBytes != null
+                              ? pairSpeeds(down: downBytes, up: upBytes)
+                              : null;
+                          final past = at != null && ago! > 0;
+                          // 每一格至少这么宽：数字的位数在变，「上传」不跟着左右挪
+                          Widget cell(String title, String? value) => Flexible(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minWidth: math.min(box.maxWidth / 3, scaledExtent(context, 136)),
+                              ),
+                              child: big(title, value, pair?.$3 ?? ''),
+                            ),
+                          );
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              cell(l10n.download, pair?.$1),
+                              const SizedBox(width: 12),
+                              cell(l10n.upload, pair?.$2),
+                              // 鼠标停在曲线上：写这是几秒前的数
+                              if (past) ...[
+                                const SizedBox(width: 12),
+                                Text(l10n.secondsAgo(ago), maxLines: 1, style: hint),
+                              ],
+                            ],
+                          );
+                        }
+                        final down = reading('↓', downBytes);
+                        final up = reading('↑', upBytes);
+                        if (box.maxWidth >= 260) {
+                          return Row(
+                            children: [
+                              Flexible(child: down),
+                              const SizedBox(width: 14),
+                              Flexible(child: up),
+                            ],
+                          );
+                        }
+                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [down, up]);
+                      },
+                    ),
+                  ),
                 ),
-              ),
+                if (!widget.hero) ...[
+                  const SizedBox(height: 6),
+                  // 只是画：读屏已经有上面那一句
+                  ExcludeSemantics(
+                    child: SizedBox(
+                      height: 24,
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _BarsPainter(_samples, _tick, down: tone.sel, up: tone.mut, base: tone.track),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -492,7 +495,10 @@ class _WavePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [line.withValues(alpha: line.a * 0.34), line.withValues(alpha: 0)],
+          colors: [
+            line.withValues(alpha: line.a * 0.34),
+            line.withValues(alpha: 0),
+          ],
         ).createShader(Offset.zero & size),
     );
     // 线越旧越淡
@@ -500,7 +506,11 @@ class _WavePainter extends CustomPainter {
       top0,
       Paint()
         ..shader = LinearGradient(
-          colors: [line.withValues(alpha: line.a * 0.2), line.withValues(alpha: line.a * 0.8), line],
+          colors: [
+            line.withValues(alpha: line.a * 0.2),
+            line.withValues(alpha: line.a * 0.8),
+            line,
+          ],
           stops: const [0, 0.55, 1],
         ).createShader(Offset.zero & size)
         ..style = PaintingStyle.stroke
@@ -564,7 +574,14 @@ class _WavePainter extends CustomPainter {
     }
     for (var i = 0; i < n - 1; i++) {
       final d = dx[i] / 3;
-      path.cubicTo(p[i].dx + d, p[i].dy + m[i] * d, p[i + 1].dx - d, p[i + 1].dy - m[i + 1] * d, p[i + 1].dx, p[i + 1].dy);
+      path.cubicTo(
+        p[i].dx + d,
+        p[i].dy + m[i] * d,
+        p[i + 1].dx - d,
+        p[i + 1].dy - m[i + 1] * d,
+        p[i + 1].dx,
+        p[i + 1].dy,
+      );
     }
   }
 

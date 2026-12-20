@@ -132,12 +132,12 @@ void main() {
     await tester.pump();
     expect(LiveTraffic.scrub.value, 2);
     await tickSecond(0);
-    // 滑动从下一帧开始计时：再过半秒，滑到一半
+    // 滑动从下一帧开始计时：再过 0.15 秒，还在滑（一次滑 0.35 秒）
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 150));
     double markX() => _painted(tester).circles.singleWhere((c) => c.$2 == 4).$1.dx;
     final sliding = _peakX(_painted(tester).stroke!);
-    // 滑到一半：曲线上的点还没到格子上
+    // 还在滑：曲线上的点还没到格子上
     expect((sliding - (head - 2 * step)).abs(), greaterThan(2));
     expect(markX(), closeTo(sliding, 1), reason: '滑动中标记的圆点应在曲线的样本点上');
     // 滑完：和格子对齐

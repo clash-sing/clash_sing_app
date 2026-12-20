@@ -151,7 +151,7 @@ void main() {
     final tickSecond = await _start(tester);
     await tickSecond(_mb);
     expect(nowDot(tester)!.dy, closeTo(base, 0.01));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 150));
     final mid = nowDot(tester)!.dy;
     await tester.pump(const Duration(milliseconds: 600));
     expect(mid, inExclusiveRange(nowDot(tester)!.dy, base));
@@ -185,6 +185,19 @@ void main() {
       final bounds = _painted(tester).stroke!.getBounds();
       expect(bounds.left, 0);
       expect(bounds.bottom, lessThan(base - 10), reason: '速度一直没变：整条线是平的');
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('有流量时：新的一秒滑一小段就停下，这一秒剩下的时间不出帧', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < 3; i++) {
+      await tickSecond(_mb * (i + 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: '第 ${i + 1} 秒：在滑');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: '第 ${i + 1} 秒：0.4 秒以后已经停下');
+      await tester.pump(const Duration(milliseconds: 584));
     }
     debugDefaultTargetPlatformOverride = null;
   });
