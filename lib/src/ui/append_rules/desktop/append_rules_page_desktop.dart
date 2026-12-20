@@ -164,8 +164,11 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       final ids = _ids;
       final next = ids.indexOf(focused) + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
       if (next < 0 || next >= ids.length) return KeyEventResult.ignored;
+      final extend = HardwareKeyboard.instance.isShiftPressed;
+      // Tab 移进来时还没有起点：从焦点所在的这一行开始连选
+      if (extend && !ids.contains(_anchor)) _anchor = focused;
       _focusRow(ids[next]);
-      _pick(ids[next], extend: HardwareKeyboard.instance.isShiftPressed);
+      _pick(ids[next], extend: extend);
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;

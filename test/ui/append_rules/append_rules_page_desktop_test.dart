@@ -773,6 +773,31 @@ void main() {
       await settle(tester);
       expect(stored(), ['domain_suffix=a.example.com>direct', 'domain_suffix=c.example.com>reject']);
     }, variant: windows);
+
+    testWidgets('没有选中时 Tab 到一行再按 Shift+↓：从这一行连选到下一行', (tester) async {
+      await pump(tester, seed: three);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      bool onRow(String value) {
+        final focus = FocusManager.instance.primaryFocus!.context!;
+        return find.descendant(of: row(value), matching: find.byWidget(focus.widget)).evaluate().contains(focus);
+      }
+
+      for (var i = 0; i < 12 && !onRow('a.example.com'); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(onRow('a.example.com'), isTrue);
+      expect(key('rules-selection'), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 2 条'), findsOneWidget, reason: 'Shift+↓ 应从焦点所在的第一行连选到第二行');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 3 条'), findsOneWidget);
+    }, variant: windows);
   });
 
   testWidgets('有改动等着重新连接：提示和按钮在标题那一行，出现时下面的内容不动', (tester) async {
