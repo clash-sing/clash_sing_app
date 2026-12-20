@@ -1420,7 +1420,7 @@ class SZh extends S {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾上的等级以后才收进来，已经显示的不变；按返回键关闭';
+  String get tvLogFilterNote => '关掉的等级不显示也不再收，重新勾上后之前的行回来；按返回键关闭';
 
   @override
   String get tvLogLevel => '日志等级';
@@ -2901,7 +2901,7 @@ class SZhHant extends SZh {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉';
+  String get tvLogFilterNote => '關掉的等級不顯示也不再收，重新勾選後之前的行回來；按返回鍵關閉';
 
   @override
   String get tvLogLevel => '日誌等級';

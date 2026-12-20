@@ -200,6 +200,8 @@ void main() {
     expect(find.textContaining('日志内容'), findsNothing);
     expect(find.text(S.of(context).noLogsYet), findsNothing);
     expect(tester.widget<TvChip>(find.byKey(const ValueKey('tv-log-clear'))).onActivate, isNotNull);
+    // 列表区域写一句「没有匹配的日志」（和手机页一样），不是一块空白
+    expect(find.text(S.of(context).noMatchingLogs), findsOneWidget);
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
@@ -247,6 +249,10 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text(S.of(context).ok), findsNothing);
     expect(find.text(S.of(context).tvLogFilterNote), findsOneWidget);
+    // 筛选只管显示：关掉的等级不显示，重新勾上还在；说明不能再写「已经显示的不变」
+    expect(lookupS(const Locale('zh')).tvLogFilterNote, '关掉的等级不显示也不再收，重新勾上后之前的行回来；按返回键关闭');
+    expect(lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).tvLogFilterNote, '關掉的等級不顯示也不再收，重新勾選後之前的行回來；按返回鍵關閉');
+    expect(lookupS(const Locale('en')).tvLogFilterNote, 'Unchecked levels are hidden and not collected; checking them again brings earlier lines back. Press Back to close.');
 
     // 遥控器的返回键在 Android 上走系统的「返回」（popRoute），不是按键事件
     await tester.binding.handlePopRoute();

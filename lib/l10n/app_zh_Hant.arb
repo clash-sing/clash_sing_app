@@ -576,7 +576,7 @@
   "tvConnectToSwitchNode": "連線後才能換節點",
   "tvSubUpdate": "更新",
   "tvSubUpdating": "更新中",
-  "tvLogFilterNote": "勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉",
+  "tvLogFilterNote": "關掉的等級不顯示也不再收，重新勾選後之前的行回來；按返回鍵關閉",
   "tvLogLevel": "日誌等級",
   "tvImportStep1": "用手機相機掃右邊的二維碼",
   "tvImportStep2": "在手機開啟的頁面裡貼上訂閱連結，點「发送到 TV」",

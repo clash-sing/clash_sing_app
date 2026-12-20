@@ -576,7 +576,7 @@
   "tvConnectToSwitchNode": "Connect to switch nodes",
   "tvSubUpdate": "Update",
   "tvSubUpdating": "Updating",
-  "tvLogFilterNote": "Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.",
+  "tvLogFilterNote": "Unchecked levels are hidden and not collected; checking them again brings earlier lines back. Press Back to close.",
   "tvLogLevel": "Level",
   "tvImportStep1": "Scan the QR code on the right with your phone camera",
   "tvImportStep2": "Paste the subscription link on the page that opens, then tap the send button",
