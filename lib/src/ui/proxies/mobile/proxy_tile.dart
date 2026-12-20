@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -342,12 +343,7 @@ class ProxyTile extends StatelessWidget {
           final markText = '  ${mark.join('  ')}';
           final markStyle = TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600, color: tone.mut);
           // 标记一般整段留着、先截名字；字号放大、列表又窄，连标记都放不下时，标记也跟着截，不溢出
-          final markWidth = (TextPainter(
-            text: TextSpan(text: markText, style: markStyle),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )..layout()).width;
+          final markWidth = textLineWidth(context, markText, markStyle);
           final markWidget = Text(
             markText,
             maxLines: 1,

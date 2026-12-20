@@ -159,5 +159,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    final mark = tester.renderObject<RenderParagraph>(find.textContaining('连接后使用'));
+    expect(mark.didExceedMaxLines, isTrue, reason: '标记放不下：截断，不是画到格子外面');
   }, variant: TargetPlatformVariant.desktop());
 }
