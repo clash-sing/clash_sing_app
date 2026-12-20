@@ -202,4 +202,19 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('最后一个有流量的样本移出一分钟以后：量程回落也不为它出帧', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(_mb);
+    await tester.pump(const Duration(seconds: 2));
+    for (var i = 0; i < SpeedSamples.capacity - 1; i++) {
+      await tickSecond(0);
+      await tester.pump(const Duration(seconds: 2));
+    }
+    // 再来一个 0：1 MB 那一秒移出窗口，一分钟里全是 0，量程从 1 MB 那一档回落
+    await tickSecond(0);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
