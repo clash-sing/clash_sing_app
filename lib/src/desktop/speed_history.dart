@@ -161,9 +161,10 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
   /// 新来的一秒从右边滑进来：0 到 1。不在滑的时候是 1。
   final _slide = ValueNotifier<double>(1);
 
-  /// 滑一次用多久。不滑满一秒：这一秒剩下的时间曲线静止、不出帧（有流量时一直这样，
-  /// 滑满一秒就等于按屏幕刷新率一直在画）。
-  static const _slideTime = Duration(milliseconds: 350);
+  /// 滑一次用多久：滑满一秒，正好接上下一个数，曲线匀速连续地往左走。
+  /// 代价是有流量时按屏幕刷新率出帧；一分钟里没有流量、窗口不可见（最小化、别的页面盖着）
+  /// 或系统关了动画时不出帧。
+  static const _slideTime = Duration(seconds: 1);
   Ticker? _ticker;
 
   /// 现在画的量程（字节每秒）。换量程时在滑动的那一秒里平滑地过去。

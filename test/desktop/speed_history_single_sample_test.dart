@@ -189,16 +189,17 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('有流量时：新的一秒滑一小段就停下，这一秒剩下的时间不出帧', (tester) async {
+  testWidgets('有流量时：每一秒都匀速滑满，中途不停，连起来是连续的', (tester) async {
     final tickSecond = await _start(tester);
     for (var i = 0; i < 3; i++) {
       await tickSecond(_mb * (i + 1));
       await tester.pump(const Duration(milliseconds: 16));
       expect(tester.binding.hasScheduledFrame, isTrue, reason: '第 ${i + 1} 秒：在滑');
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.binding.hasScheduledFrame, isFalse, reason: '第 ${i + 1} 秒：0.4 秒以后已经停下');
-      await tester.pump(const Duration(milliseconds: 584));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
+      await tester.pump(const Duration(milliseconds: 184));
     }
+    await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
   });
 
