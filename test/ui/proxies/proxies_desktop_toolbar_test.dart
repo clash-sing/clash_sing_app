@@ -178,6 +178,23 @@ void main() {
     }
   });
 
+  testWidgets('电脑上窗口不宽：搜索框、代理组标签、列头三层之间各留出至少 8 的空；列头是常规字重', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pump(tester, width: 900);
+      final tabs = tester.getRect(find.byKey(const ValueKey('proxies-group-tabs')));
+      final pill = tester.getRect(find.descendant(of: find.byKey(const ValueKey('proxies-group-tabs')), matching: find.text('proxy')));
+      final header = tester.getRect(find.text('名称'));
+      expect(tabs.top - tester.getRect(search).bottom, greaterThanOrEqualTo(8));
+      // 标签的字到列头的字：中间隔着胶囊的下半截，再留出一段
+      expect(header.top - tabs.bottom, greaterThanOrEqualTo(8));
+      expect(header.top - pill.bottom, greaterThan(16));
+      expect(tester.widget<Text>(find.text('名称')).style?.fontWeight, FontWeight.w400);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('平板（触控，走同一个框架）：没连接时没有那一条说明', (tester) async {
     await pump(tester);
     vpn.push(const VpnState());

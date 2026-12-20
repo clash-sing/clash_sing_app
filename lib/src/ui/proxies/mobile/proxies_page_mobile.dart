@@ -283,7 +283,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final grid = SettingsStorage().proxiesViewMode == 0;
     final barSize = _dense ? CapsuleSize.action : CapsuleSize.header;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(14, _dense ? 2 : 6, 14 + extraEnd, _dense ? 4 : 6),
+      // 电脑上和下面一层（代理组标签，或分栏时的列头）隔开 10：三层叠在一起时看得出层次
+      padding: EdgeInsetsDirectional.fromSTEB(14, _dense ? 2 : 6, 14 + extraEnd, _dense ? 10 : 6),
       child: LayoutBuilder(
         builder: (context, box) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -1093,7 +1094,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // 平板上嵌在主页里时不留：第一块要和旁边那一栏的第一块对齐
-        if (_dense || !widget.embedded) const SizedBox(height: 2),
+        // 电脑上和上面的代理组标签隔开 8
+        if (_dense || !widget.embedded) SizedBox(height: _dense ? 8 : 2),
         // 自动选节点的分组：先说清楚，不等人点了才知道
         if (!group.selectable)
           Padding(
@@ -1306,7 +1308,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   Widget _buildColumnHeader({required bool showType, double extraEnd = 0}) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final style = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut);
+    // 电脑上的汉字只用常规和粗体两档：列头是说明，用常规
+    final style = TextStyle(fontSize: 11, fontWeight: _dense ? FontWeight.w400 : FontWeight.w600, color: tone.mut);
     return ExcludeSemantics(
       // 每一行的读屏名称已经是「名字，延迟」：列头只给看的人
       child: Padding(
