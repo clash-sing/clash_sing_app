@@ -1249,11 +1249,19 @@ class _HomePageMobileState extends State<HomePageMobile>
                             Flexible(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 180),
-                                child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                child: FullTextTip(
+                                  message: subName,
+                                  child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                ),
                               ),
                             )
                           else if (subName != null)
-                            Flexible(child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
+                            Flexible(
+                              child: FullTextTip(
+                                message: subName,
+                                child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                              ),
+                            ),
                           if (_syncFailedShown(entry)) ...[
                             const SizedBox(width: 8),
                             ConstrainedBox(
@@ -1426,27 +1434,35 @@ class _HomePageMobileState extends State<HomePageMobile>
       ],
     );
     Widget dot() => Text(' · ', style: quiet);
+    // 订阅那一行的整句：哪一段被截断，鼠标停上去都看到这一句
+    final subLine = [profile?.name, left, due].nonNulls.join(' · ');
     final subName = profile == null
         ? null
         : Flexible(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 10),
-              child: Text(
-                profile.name,
-                key: const ValueKey('home-sub-name'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: quiet,
+              child: FullTextTip(
+                message: subLine,
+                child: Text(
+                  profile.name,
+                  key: const ValueKey('home-sub-name'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: quiet,
+                ),
               ),
             ),
           );
     List<Widget> usage({required bool flexible}) {
       Widget part(String text, bool alarm) {
-        final label = Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: quiet.copyWith(color: alarm ? tone.bad : null),
+        final label = FullTextTip(
+          message: subLine,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: quiet.copyWith(color: alarm ? tone.bad : null),
+          ),
         );
         return flexible ? Flexible(child: label) : label;
       }
