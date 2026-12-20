@@ -441,6 +441,27 @@ void main() {
     });
   });
 
+  testWidgets('鼠标操作的平台：「跳过证书校验」的标签和 User-Agent、测试 URL 的标签一个样式', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      TextStyle styleOf(String text) => tester.widget<Text>(find.text(text)).style!;
+      final reference = styleOf('User-Agent');
+      expect(styleOf('测试 URL'), reference);
+      final cert = styleOf('跳过证书校验');
+      expect(cert.fontSize, reference.fontSize);
+      expect(cert.fontWeight, reference.fontWeight);
+      expect(cert.color, reference.color);
+      // 和输入框的标签一样，左边和下面的框对齐
+      final certLeft = tester.getRect(find.text('跳过证书校验')).left;
+      expect(certLeft, tester.getRect(find.text('User-Agent')).left);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('更新周期能整除成天或小时：后缀里写出换算；除不尽时只写分钟', (tester) async {
     final profiles = await bootstrapDb(tester);
     final profileId = await seedPersonalized(tester, profiles);

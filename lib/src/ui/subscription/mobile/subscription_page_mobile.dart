@@ -993,11 +993,17 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     final tone = AppTone.of(context);
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        // 鼠标操作的平台：和输入框上面的标签同一个样子、同一个位置（见 [_framed]）
+        padding: isDesktopPlatform ? const EdgeInsets.fromLTRB(4, 0, 4, 5) : const EdgeInsets.fromLTRB(6, 6, 6, 6),
         child: Semantics(
           key: _certificateKey,
           header: true,
-          child: Text(l10n.skipCertificateCheck, style: TextStyle(fontSize: 11, color: tone.mut)),
+          child: Text(
+            l10n.skipCertificateCheck,
+            style: isDesktopPlatform
+                ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone.mut)
+                : TextStyle(fontSize: 11, color: tone.mut),
+          ),
         ),
       ),
       SlideGrid(
