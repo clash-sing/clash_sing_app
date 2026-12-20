@@ -132,18 +132,27 @@ void restoredBoundsTests() {
     expect(restore(const Rect.fromLTWH(0, 0, 1366, 728), [small]), const Rect.fromLTWH(0, 0, 1366, 728));
   });
 
-  // Windows 上窗口的范围包含四周看不见的那一圈边框（约 7 像素）：贴边成整屏高的窗口，存下来的
-  // 尺寸比可用区域大一点，仍是放得下的窗口
-  test('只比可用区域大出一圈边框（贴边后的窗口）：照着开', () {
-    const small = Rect.fromLTWH(0, 0, 1366, 728);
-    const snapped = Rect.fromLTWH(-7, 0, 697, 735);
-    expect(restore(snapped, [small]), snapped);
-  });
-
   void onPlatform(TargetPlatform platform) {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
   }
+
+  // Windows 上窗口的范围包含四周看不见的那一圈边框（约 7 像素）：贴边成整屏高的窗口，存下来的
+  // 尺寸比可用区域大一点，仍是放得下的窗口
+  test('Windows 上只比可用区域大出一圈边框（贴边后的窗口）：照着开；再大就不用', () {
+    onPlatform(TargetPlatform.windows);
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    const snapped = Rect.fromLTWH(-7, 0, 697, 735);
+    expect(restore(snapped, [small]), snapped);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 728 + 17), [small]), isNull);
+  });
+
+  // 余量只给 Windows：别的平台窗口范围里没有那圈边框，大出一点也是放不下
+  test('macOS 上比可用区域大出几像素：不用', () {
+    onPlatform(TargetPlatform.macOS);
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 738), [small]), isNull);
+  });
 
   // Windows：逻辑像素按存的时候窗口所在屏幕的缩放换算；启动窗口的缩放不同时，同样的逻辑像素
   // 换回物理像素落在别的地方，可能在所有屏幕外面

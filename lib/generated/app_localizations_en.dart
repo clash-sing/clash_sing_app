@@ -1476,7 +1476,7 @@ class SEn extends S {
 
   @override
   String get tvLogFilterNote =>
-      'Unchecked levels are hidden and not collected; checking them again brings earlier lines back. Press Back to close.';
+      'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.';
 
   @override
   String get tvLogLevel => 'Level';

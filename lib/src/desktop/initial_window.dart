@@ -36,7 +36,7 @@ Offset initialWindowPosition({required Size size, required Offset origin, requir
 /// 所以标题栏那一条（窗口最上面 40 像素）要有至少 100 像素宽露在某一块屏幕里，拖得回来，
 /// 才照着用；否则返回 null，按第一次打开的规则开。没存过、存的比最小尺寸 [minimum] 还小的
 /// 也返回 null。换到更小的屏幕以后，标题栏还在屏幕上，但上次的尺寸比那块屏幕的可用区域大：
-/// 窗口下面伸到屏幕外，也返回 null（只大出一圈边框的不算）。
+/// 窗口下面伸到屏幕外，也返回 null（Windows 上只大出一圈边框的不算）。
 ///
 /// [savedScale] 是存的时候窗口的缩放，[scale] 是启动窗口现在的缩放。Windows 上逻辑像素按窗口
 /// 当时的缩放换算成物理像素：两块屏缩放不同时，存在副屏上的逻辑坐标按主屏的缩放换回去，物理位置
@@ -54,8 +54,8 @@ Rect? restoredWindowBounds({
   final titleBar = Rect.fromLTWH(saved.left, saved.top, saved.width, 40);
   for (final d in displays) {
     final shown = titleBar.intersect(d);
-    // 尺寸留一圈余量：Windows 上窗口的范围包含四周看不见的边框（约 7 像素），贴边后的窗口比可用区域大一点
-    const slack = 16.0;
+    // Windows 上尺寸留一圈余量：窗口的范围包含四周看不见的边框（约 7 像素），贴边后的窗口比可用区域大一点
+    final slack = defaultTargetPlatform == TargetPlatform.windows ? 16.0 : 0.0;
     if (shown.width >= 100 &&
         shown.height >= 20 &&
         saved.width <= d.width + slack &&
