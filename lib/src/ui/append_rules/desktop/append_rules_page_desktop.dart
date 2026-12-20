@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -157,6 +158,12 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
 
   /// 加好了一条：滚到它那一行（它在本层最后），亮一下。焦点留在输入框，接着加下一条。
   void _onAdded(AppendRuleEntry entry) {
+    // 亮一下读屏看不到：播一句加好了什么
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      S.of(context).a11yRuleAdded(entry.value),
+      Directionality.of(context),
+    );
     setState(() => _flashId = entry.id);
     _flashTimer?.cancel();
     _flashTimer = Timer(const Duration(seconds: 1), () {

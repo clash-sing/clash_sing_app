@@ -94,6 +94,8 @@
   "ruleContent": "內容",
   "ruleTarget": "去向",
   "rulesEmpty": "還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。",
+  "a11yRuleAdded": "已新增 {value}",
+  "@a11yRuleAdded": {"placeholders": {"value": {"type": "String"}}},
   "copyRuleValue": "複製內容",
   "rulesClearSelection": "取消選擇",
   "applyAppendRulesToast": "附加規則已生效。",

@@ -850,6 +850,35 @@ void main() {
       expect(key('rules-empty'), findsNothing);
     }, variant: windows);
 
+    // 加好以后新行只是亮一下：读屏要听到一句确认
+    for (final (locale, said) in const [
+      (Locale('zh'), '已添加 example.com'),
+      (Locale('en'), 'Added example.com'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '已新增 example.com'),
+    ]) {
+      testWidgets('按 Enter 加好一条：读屏播一句「已添加」和内容（$locale）', (tester) async {
+        final announced = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+          message,
+        ) async {
+          final m = message as Map<dynamic, dynamic>;
+          if (m['type'] == 'announce') announced.add((m['data'] as Map<dynamic, dynamic>)['message'] as String);
+        });
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(
+            SystemChannels.accessibility,
+            null,
+          ),
+        );
+        await pump(tester, locale: locale);
+        await tester.enterText(input, 'example.com');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+        expect(stored(), hasLength(1));
+        expect(announced, contains(said));
+      }, variant: windows);
+    }
+
     // 先后说明页头已经写着：空状态说规则能做什么，不再写一遍先后
     for (final (locale, text) in const [
       (Locale('zh'), '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'),

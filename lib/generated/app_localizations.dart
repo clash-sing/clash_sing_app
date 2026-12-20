@@ -593,6 +593,12 @@ abstract class S {
   /// **'还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'**
   String get rulesEmpty;
 
+  /// 桌面附加规则页：加好一条规则后读屏播报，value 是规则的内容
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加 {value}'**
+  String a11yRuleAdded(String value);
+
   /// No description provided for @copyRuleValue.
   ///
   /// In zh, this message translates to:

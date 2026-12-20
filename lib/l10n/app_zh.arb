@@ -95,6 +95,8 @@
   "ruleContent": "内容",
   "ruleTarget": "去向",
   "rulesEmpty": "还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。",
+  "a11yRuleAdded": "已添加 {value}",
+  "@a11yRuleAdded": {"description": "桌面附加规则页：加好一条规则后读屏播报，value 是规则的内容", "placeholders": {"value": {"type": "String"}}},
   "copyRuleValue": "复制内容",
   "rulesClearSelection": "取消选择",
   "applyAppendRulesToast": "附加规则已生效。",

@@ -289,6 +289,11 @@ class SEn extends S {
       'No rules yet. A rule can send a website or app direct, through the proxy, or block it.';
 
   @override
+  String a11yRuleAdded(String value) {
+    return 'Added $value';
+  }
+
+  @override
   String get copyRuleValue => 'Copy value';
 
   @override

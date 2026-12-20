@@ -94,6 +94,8 @@
   "ruleContent": "Value",
   "ruleTarget": "Target",
   "rulesEmpty": "No rules yet. A rule can send a website or app direct, through the proxy, or block it.",
+  "a11yRuleAdded": "Added {value}",
+  "@a11yRuleAdded": {"placeholders": {"value": {"type": "String"}}},
   "copyRuleValue": "Copy value",
   "rulesClearSelection": "Clear selection",
   "applyAppendRulesToast": "Append rules applied.",
