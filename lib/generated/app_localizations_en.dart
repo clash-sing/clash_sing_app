@@ -1679,5 +1679,5 @@ class SEn extends S {
 
   @override
   String get appendRulesOrderNote =>
-      'Apply before subscription rules; first match wins';
+      'Apply before the subscription\'s built-in rules; first match wins';
 }

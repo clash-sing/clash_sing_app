@@ -228,6 +228,13 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: both);
 
+  // 英文的标签叫「Subscription Rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
+  testWidgets('英文：先后说明写的是订阅自带的规则', (tester) async {
+    await pump(tester, groups: ['节点选择'], locale: const Locale('en'));
+    expect(find.text("Apply before the subscription's built-in rules; first match wins"), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: windows);
+
   for (final locale in const [Locale('zh'), Locale('en')]) {
     // 窗口 520 宽时内容区是 446
     testWidgets('两层规则的切换旁边放不下说明时写到下一行（最窄、1.5 倍字号，$locale）', (tester) async {

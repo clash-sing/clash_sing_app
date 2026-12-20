@@ -631,5 +631,5 @@
   "shortcutActions": "Actions",
   "userAgentNote": "Tells the subscription server which client is downloading",
   "testUrlNote": "The address visited when testing latency",
-  "appendRulesOrderNote": "Apply before subscription rules; first match wins"
+  "appendRulesOrderNote": "Apply before the subscription's built-in rules; first match wins"
 }
