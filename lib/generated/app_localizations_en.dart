@@ -1093,6 +1093,9 @@ class SEn extends S {
   String get a11yOpenSubscriptionSite => 'Open subscription website';
 
   @override
+  String get a11yCopyRawReason => 'Copy error message';
+
+  @override
   String get syncAllSubscriptions => 'Update all subscriptions';
 
   @override

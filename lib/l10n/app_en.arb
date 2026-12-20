@@ -414,6 +414,7 @@
   "a11yOutboundMode": "Outbound mode {mode}",
   "@a11yOutboundMode": {"placeholders": {"mode": {"type": "String"}}},
   "a11yOpenSubscriptionSite": "Open subscription website",
+  "a11yCopyRawReason": "Copy error message",
   "syncAllSubscriptions": "Update all subscriptions",
   "a11ySaving": "Saving",
   "a11yDisconnecting": "Disconnecting",

@@ -2720,7 +2720,8 @@ class _RawReason extends StatelessWidget {
             // 按钮的字样式不接外面的默认样式：从外面接过来，字体才和旁边的原文一样，只加粗
             textStyle: DefaultTextStyle.of(context).style.merge(style).copyWith(fontWeight: FontWeight.w700),
           ),
-          child: Text(S.of(context).copy),
+          // 读屏用 Tab 跳到这里时不一定刚读过原文：名称里说清复制的是什么
+          child: Text(S.of(context).copy, semanticsLabel: S.of(context).a11yCopyRawReason),
         ),
       ],
     );

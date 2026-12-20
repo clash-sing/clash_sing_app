@@ -1053,6 +1053,9 @@ class SZh extends S {
   String get a11yOpenSubscriptionSite => '打开订阅主页';
 
   @override
+  String get a11yCopyRawReason => '复制错误原文';
+
+  @override
   String get syncAllSubscriptions => '更新全部订阅';
 
   @override
@@ -2532,6 +2535,9 @@ class SZhHant extends SZh {
 
   @override
   String get a11yOpenSubscriptionSite => '開啟訂閱主頁';
+
+  @override
+  String get a11yCopyRawReason => '複製錯誤原文';
 
   @override
   String get syncAllSubscriptions => '更新全部訂閱';

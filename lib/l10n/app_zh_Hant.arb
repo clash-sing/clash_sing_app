@@ -414,6 +414,7 @@
   "a11yOutboundMode": "出站模式 {mode}",
   "@a11yOutboundMode": {"placeholders": {"mode": {"type": "String"}}},
   "a11yOpenSubscriptionSite": "開啟訂閱主頁",
+  "a11yCopyRawReason": "複製錯誤原文",
   "syncAllSubscriptions": "更新全部訂閱",
   "a11ySaving": "正在儲存",
   "a11yDisconnecting": "正在中斷連線",

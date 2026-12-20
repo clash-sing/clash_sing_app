@@ -85,6 +85,32 @@ void main() {
     }
   });
 
+  testWidgets('读屏读「Copy」按钮时说清复制的是什么，不只读「Copy」；看得见的字仍是「Copy」', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final handle = tester.ensureSemantics();
+    try {
+      await open(tester);
+      final copy = find.descendant(of: find.byKey(reasonKey), matching: find.widgetWithText(TextButton, 'Copy'));
+      expect(copy, findsOneWidget, reason: '看得见的字不变');
+      expect(
+        tester.getSemantics(copy),
+        matchesSemantics(
+          label: 'Copy error message',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(find.semantics.byLabel('Copy'), findsNothing, reason: '按钮里的字不再单独读');
+    } finally {
+      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('「Copy」和旁边的原文用同一种字体（不退回到系统默认字体）', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {

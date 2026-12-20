@@ -2033,6 +2033,12 @@ abstract class S {
   /// **'打开订阅主页'**
   String get a11yOpenSubscriptionSite;
 
+  /// 桌面端：连接失败时内核原文旁边「复制」按钮的读屏名称，看得见的字仍是「复制」
+  ///
+  /// In zh, this message translates to:
+  /// **'复制错误原文'**
+  String get a11yCopyRawReason;
+
   /// No description provided for @syncAllSubscriptions.
   ///
   /// In zh, this message translates to:

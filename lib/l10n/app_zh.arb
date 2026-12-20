@@ -496,6 +496,8 @@
   "a11yOutboundMode": "出站模式 {mode}",
   "@a11yOutboundMode": {"placeholders": {"mode": {"type": "String"}}},
   "a11yOpenSubscriptionSite": "打开订阅主页",
+  "a11yCopyRawReason": "复制错误原文",
+  "@a11yCopyRawReason": {"description": "桌面端：连接失败时内核原文旁边「复制」按钮的读屏名称，看得见的字仍是「复制」"},
   "syncAllSubscriptions": "更新全部订阅",
   "a11ySaving": "正在保存",
   "a11yDisconnecting": "正在断开",
