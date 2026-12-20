@@ -677,6 +677,10 @@ class SEn extends S {
       'A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.';
 
   @override
+  String get connectFailPortInUseCloseApp =>
+      'A local port is taken by another program. Close that program, then connect again.';
+
+  @override
   String get connectFailBadConfig =>
       'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
 

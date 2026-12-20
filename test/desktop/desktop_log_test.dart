@@ -106,7 +106,7 @@ void main() {
     final text = DesktopStatus.reasonText(zh, VpnErrorKind.other, DesktopLog.failureReason.value)!;
     expect(text.split('\n').first, zh.connectFailPortInUse);
     expect(cubit.state.logs.last.log, contains('normally permitted'), reason: '日志里那一行是完整的');
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('断开以后日志留着；失败的记录清掉时（重新开始连接）原因也清掉', (tester) async {
     await pump(tester);

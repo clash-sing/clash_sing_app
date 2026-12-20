@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 /// 侧栏里电源键上面的读数。读数不带底色，直接写在侧栏上，不能点。
@@ -36,7 +37,9 @@ class DesktopStatus extends StatelessWidget {
       detail == null || detail.isEmpty
           ? null
           : switch (VpnErrorText.hintOf(detail)) {
-              VpnErrorHint.portInUse => '${l10n.connectFailPortInUse}\n$detail',
+              // 「系统代理端口」设置只有 Windows 上有：别的平台只叫人关掉占用它的程序
+              VpnErrorHint.portInUse =>
+                '${defaultTargetPlatform == TargetPlatform.windows ? l10n.connectFailPortInUse : l10n.connectFailPortInUseCloseApp}\n$detail',
               VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
               null => detail,
             },

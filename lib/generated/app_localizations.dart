@@ -1361,6 +1361,12 @@ abstract class S {
   /// **'本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。'**
   String get connectFailPortInUse;
 
+  /// 桌面端（Windows 以外）：同 connectFailPortInUse，这些平台没有「系统代理端口」设置
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**
+  String get connectFailPortInUseCloseApp;
+
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:
