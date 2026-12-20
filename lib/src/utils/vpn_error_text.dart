@@ -58,9 +58,13 @@ abstract final class VpnErrorText {
   /// [message] 是不是能多写一句「怎么办」的那几种；认不出时返回 null。
   static VpnErrorHint? hintOf(String message) {
     final m = message.toLowerCase();
-    // 端口被占用：Linux、macOS 写 address already in use；Windows 是系统的说法（WSAEADDRINUSE）
+    // 端口被占用：Linux、macOS 写 address already in use；Windows 是系统的说法（WSAEADDRINUSE），
+    // 系统里没有英文资源时是系统语言（简体中文、繁体中文 Windows 各一种写法）
     if (m.contains('bind:') &&
-        (m.contains('address already in use') || m.contains('only one usage of each socket address'))) {
+        (m.contains('address already in use') ||
+            m.contains('only one usage of each socket address') ||
+            m.contains('只允许使用一次') ||
+            m.contains('一次只能用一個通訊端位址'))) {
       return VpnErrorHint.portInUse;
     }
     if (m.contains('decode config') || m.contains('initialize outbound')) return VpnErrorHint.badConfig;
