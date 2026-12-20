@@ -147,6 +147,31 @@ void main() {
       expect(name.text.style!.fontWeight, FontWeight.w700);
     });
 
+    testWidgets('鼠标的平台：名字开头的国旗单独画在名字前面，放大一点；这一行不变高', (tester) async {
+      await pump(
+        tester,
+        Column(
+          children: [
+            SizedBox(
+              width: 500,
+              child: ProxyTile(
+                name: '🇯🇵 示例 01',
+                delay: 120,
+                tested: true,
+                radius: const BorderRadius.all(Radius.circular(8)),
+                dense: true,
+                onTap: () {},
+              ),
+            ),
+          ],
+        ),
+      );
+      final flag = tester.widget<Text>(find.text('🇯🇵'));
+      expect(flag.style!.fontSize, greaterThan(13));
+      expect(find.text('示例 01'), findsOneWidget);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 36);
+    });
+
     testWidgets('鼠标的平台：系统文字放大时，延迟那一格和类型一栏跟着变宽，数字不被缩回去', (tester) async {
       await pump(
         tester,

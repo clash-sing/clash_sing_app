@@ -224,6 +224,7 @@ class ProxyTile extends StatelessWidget {
     // 这一行的底是淡的（选中也是）：字不反白
     final muted = tone.mut;
     final parts = splitNodeName(name);
+    final (flag, primary) = splitFlag(parts.primary);
     final tail = via != null
         ? '→ ${splitNodeName(via!).primary}'
         : compact && !showSuffix
@@ -244,12 +245,18 @@ class ProxyTile extends StatelessWidget {
               ),
             ),
           ),
+        // 名字自己带的国旗：单独一格，比字大一点，一列对齐
+        if (flag != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Text(flag, style: const TextStyle(fontSize: 17, height: 1)),
+          ),
         Expanded(
           child: FullTextTip(
             message: via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}',
             child: Text.rich(
               TextSpan(
-                text: parts.primary,
+                text: primary,
                 children: [
                   if (tail != null && tail.isNotEmpty)
                     TextSpan(

@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -7,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// 鼠标操作的平台上的连接开关（侧栏底部）。
 ///
 /// 手机上是一颗大的圆电源键：拇指够得着、按得准。电脑上用鼠标，同一件事是一个开关：
-/// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是深蓝。正在连接或断开时滑块已经在
+/// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是品牌蓝（深色主题是白）。正在连接或断开时滑块已经在
 /// 要去的那一边，上面转着一圈，表示还没到位。正在连接时点它是取消这一次连接；正在断开时
 /// 点了没有反应。连接失败时轨道带一点
 /// 报警红。没有订阅时变淡，点了去添加订阅。
@@ -70,8 +71,9 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     // 正在断开时不接点击；正在连接时接（取消这一次连接）
     final blocked = phase == ConnectionPhase.disconnecting;
     final onTap = blocked ? null : widget.onTap;
-    // 关着的轨道：比侧栏的底色深得多（对比要到 3:1），不然这颗最要紧的控件看不出形状
-    final off = Color.alphaBlend(tone.mut.withValues(alpha: 0.72), tone.page);
+    final off = WindowFrame.switchOff(Theme.of(context).brightness);
+    // 滑块关着时是白的；上面的圈和加号用品牌蓝
+    const knob = Color(0xFFFFFFFF), mark = Color(0xFF2449BE);
     return Semantics(
       container: true,
       button: true,
@@ -102,7 +104,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
           child: Padding(
             padding: const EdgeInsets.all(2),
             child: DecoratedBox(
-              // 键盘焦点：轨道外面一圈深蓝
+              // 键盘焦点：轨道外面一圈
               decoration: ShapeDecoration(
                 shape: StadiumBorder(
                   side: _focused ? BorderSide(color: tone.sel, width: 2) : BorderSide.none,
@@ -122,9 +124,9 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                       padding: const EdgeInsets.all((_height - _knob) / 2),
                       decoration: ShapeDecoration(
                         shape: const StadiumBorder(),
-                        // 开着：深蓝。关着：一条灰的轨道。没连上：带一点报警红
+                        // 没连上：带一点报警红
                         color: on
-                            ? tone.sel
+                            ? tone.power
                             : failed
                             ? Color.alphaBlend(tone.bad.withValues(alpha: 0.6), off)
                             : off,
@@ -138,13 +140,13 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                           height: _knob,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: on ? tone.onSel : tone.page,
+                            color: on ? tone.onPower : knob,
                             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
                           ),
                           // 还没到位：滑块上转一圈。没有订阅：画一个加号（点了去添加订阅）。
                           // 不用整体变淡来表示：变淡以后轨道和底色分不开
                           child: !widget.enabled
-                              ? Icon(CsIcons.add, size: 14, color: tone.mut)
+                              ? const Icon(CsIcons.add, size: 14, color: mark)
                               : busy
                               ? Padding(
                                   padding: const EdgeInsets.all(4),
@@ -153,10 +155,10 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                                           child: Container(
                                             width: 6,
                                             height: 6,
-                                            decoration: BoxDecoration(shape: BoxShape.circle, color: tone.mut),
+                                            decoration: BoxDecoration(shape: BoxShape.circle, color: on ? tone.power : mark),
                                           ),
                                         )
-                                      : CircularProgressIndicator(strokeWidth: 2, color: on ? tone.sel : tone.mut),
+                                      : CircularProgressIndicator(strokeWidth: 2, color: on ? tone.power : mark),
                                 )
                               : null,
                         ),

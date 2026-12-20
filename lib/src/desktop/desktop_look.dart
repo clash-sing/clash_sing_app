@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart' show WindowFrame;
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -38,9 +39,9 @@ abstract final class DesktopLook {
   /// 内容面靠侧栏的上角的圆角。
   static const double sheetRadius = 14;
 
-  /// 内容面：白里留一点窗口的底色。窗口的底色（跟着连接状态换的那一层）留在边上和侧栏里。
+  /// 内容面：浅色接近白，深色是提亮一点的底色。连没连上由窗口的外框说（见 [WindowFrame]）。
   static Color sheet(AppTone tone, Brightness brightness) => Color.alphaBlend(
-    const Color(0xFFFFFFFF).withValues(alpha: brightness == Brightness.dark ? 0.05 : 0.78),
+    const Color(0xFFFFFFFF).withValues(alpha: brightness == Brightness.dark ? 0.04 : 0.92),
     tone.page,
   );
 

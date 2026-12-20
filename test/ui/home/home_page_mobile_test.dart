@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
@@ -348,7 +349,7 @@ void main() {
 
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-    testWidgets('窗口够宽：最上面一条左边是连接状态（这一页最大的字）和节点，右边是断开和网速；下面一排是出站模式和出口；再下面是整宽的节点', (tester) async {
+    testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await open(tester, 900);
@@ -358,55 +359,85 @@ void main() {
         final list = tester.getRect(find.byKey(nodes));
         expect(node.top, lessThan(40));
         expect(find.text('主页'), findsNothing);
-        // 这一条是状态带：不在白面上，底是连接状态的颜色；它的下边是网速的曲线
         final band = rectOf(tester, 'home-band');
         expect(band.top, 0);
         expect(band.width, 900);
-        expect(band.contains(node.center), isTrue);
-        expect(band.contains(speed.center), isTrue);
+        // 这一块没有自己的底色：连没连上由窗口的外框说
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('home-band')),
+            matching: find.byWidgetPredicate(
+              (w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient != null,
+            ),
+          ),
+          findsNothing,
+        );
+        // 曲线铺满整个宽度，在两个读数的下面
         final wave = rectOf(tester, 'home-wave');
-        expect(wave.bottom, band.bottom);
         expect(wave.width, band.width);
-        final tone = AppTone.of(tester.element(find.byKey(const ValueKey('home-band'))));
-        final fill = tester.widget<DecoratedBox>(find.byKey(const ValueKey('home-band'))).decoration as BoxDecoration;
-        // 带最深的地方是填充色（浅色下是面板色：上面的小字、红字在它上面都够 4.5:1）
-        expect((fill.gradient! as LinearGradient).colors.first, DesktopLook.fill(tone));
-        // 带里最大的字是连接状态；节点名在它下面，小一级，可以折两行
+        expect(wave.bottom, band.bottom);
+        expect(wave.top, greaterThanOrEqualTo(speed.bottom));
+        expect(speed.top, greaterThanOrEqualTo(node.bottom));
+        expect(speed.left, node.left, reason: '读数和节点名左边对齐');
+        expect(find.descendant(of: find.byKey(const ValueKey('home-speed')), matching: find.text('下载')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-speed')), matching: find.text('上传')), findsOneWidget);
+        // 节点名是最大的字，可以折两行；「已连接」在它下面，是品牌蓝
+        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
+        expect(name.style!.fontSize, 24);
+        expect(name.maxLines, 2);
         final state = tester.widget<Text>(find.byKey(const ValueKey('home-state')));
         expect(state.data, '已连接');
-        expect(state.style!.fontSize, 26);
-        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
-        expect(name.style!.fontSize, lessThan(20));
-        expect(name.maxLines, 2);
-        // 状态词和节点名之间留得开：两行粗体不贴在一起
-        expect(rectOf(tester, 'home-node-name').top - rectOf(tester, 'home-state').bottom, greaterThanOrEqualTo(10));
-        // 不再写「当前节点」，也不写协议
+        expect(state.style!.color, DesktopTone.of(tester.element(find.byKey(const ValueKey('home-state')))).accentText);
+        expect(rectOf(tester, 'home-state').top, greaterThanOrEqualTo(rectOf(tester, 'home-node-name').bottom));
+        // 不写「当前节点」，也不写协议
         expect(find.textContaining('当前节点'), findsNothing);
         expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.textContaining('socks')), findsNothing);
-        // 带里右上角有「断开」，能点；网速在它下面
+        // 右上角有「断开」，能点
         final off = rectOf(tester, 'home-disconnect');
-        expect(band.contains(off.center), isTrue);
         expect(off.right, greaterThan(band.right - 40));
+        expect(off.left, greaterThanOrEqualTo(node.right));
         expect(off.bottom, lessThanOrEqualTo(speed.top));
         expect(
-          tester.getSemantics(find.byKey(const ValueKey('home-disconnect'))).getSemanticsData().hasAction(SemanticsAction.tap),
+          tester.getSemantics(find.descendant(of: find.byKey(const ValueKey('home-disconnect')), matching: find.text('断开'))).getSemanticsData().hasAction(SemanticsAction.tap),
           isTrue,
         );
-                // 网速和节点名在同一条里，靠右
-        expect(speed.left, greaterThanOrEqualTo(node.right));
-        // 第二层：出站模式在左，出口在右；订阅不在主页另占一格（订阅写在状态带里）
-        expect(cells.top, greaterThanOrEqualTo(node.bottom));
+        // 下一排：出站模式在左，出口在右
+        expect(cells.top, greaterThanOrEqualTo(band.bottom));
         expect(cells.height, lessThan(70));
         expect(rectOf(tester, 'home-strip').left, greaterThan(rectOf(tester, 'home-mode').right));
         expect(cells.contains(rectOf(tester, 'home-mode').center), isTrue);
         expect(cells.contains(rectOf(tester, 'home-strip').center), isTrue);
         expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
         expect(find.byKey(const ValueKey('home-mode-hint')), findsOneWidget);
-        // 第三层：节点用满宽度，占掉剩下的高度
+        // 节点用满宽度，占掉剩下的高度
         expect(list.top, greaterThanOrEqualTo(cells.bottom));
         expect(list.width, greaterThan(850));
         expect(list.height, greaterThan(300));
         expect(find.byKey(const ValueKey('group-tile')), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('节点名自己带国旗：国旗单独放大放在最前面，名字里不重复；不带国旗的不画', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, 900);
+        const flag = ValueKey('home-node-flag');
+        expect(find.byKey(flag), findsNothing);
+        // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+        rig.proxies.emit(
+          rig.proxies.state.copyWith(
+            selectedGroupItem: ClientGroupItem(tag: '🇯🇵 示例 01 | 专线', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(find.byKey(flag)).data, '🇯🇵');
+        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
+        expect(name.textSpan!.toPlainText(), startsWith('示例 01'));
+        expect(name.textSpan!.toPlainText(), contains('专线'));
+        expect(tester.getRect(find.byKey(flag)).right, lessThan(rectOf(tester, 'home-node-name').left));
+        expect(find.bySemanticsLabel(RegExp('已连接.*示例 01')), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -508,14 +539,10 @@ void main() {
         expect(rectOf(tester, 'home-band').contains(tester.getCenter(line)), isTrue);
         expect(find.descendant(of: line, matching: find.textContaining('示例订阅', findRichText: true)), findsOneWidget);
         expect(find.descendant(of: line, matching: find.text('剩余 80 GB')), findsOneWidget);
-        // 订阅那一行和上面的节点隔开一段，是另一组；订阅名前面写明「订阅」，不用粗体深蓝（这一带只有状态词和节点名是重的）
-        expect(tester.getRect(line).top - rectOf(tester, 'home-node-name').bottom, greaterThanOrEqualTo(14));
-        final subName = tester.widget<Text>(find.byKey(const ValueKey('home-sub-name')));
-        final span = subName.textSpan! as TextSpan;
-        expect(span.text, startsWith('订阅'));
-        final nameSpan = span.children!.single as TextSpan;
-        expect(nameSpan.style!.color, isNot(AppTone.of(tester.element(line)).sel));
-        expect(nameSpan.style!.fontWeight, isNot(FontWeight.w700));
+        // 订阅跟在「已连接」的后面，同一行；是小字
+        expect(tester.getCenter(line).dy, closeTo(rectOf(tester, 'home-state').center.dy, 2));
+        expect(rectOf(tester, 'home-sub-name').left, greaterThan(rectOf(tester, 'home-state').right));
+        expect(tester.widget<Text>(find.byKey(const ValueKey('home-sub-name'))).data, '示例订阅');
         // 窗口够宽：订阅名、流量、到期都写得全，没有被截断
         for (final t in tester.widgetList<Text>(find.descendant(of: line, matching: find.byType(Text)))) {
           final box = tester.renderObject<RenderParagraph>(find.descendant(of: find.byWidget(t), matching: find.byType(RichText)));
@@ -530,7 +557,7 @@ void main() {
       }
     });
 
-    testWidgets('最窄的窗口：订阅名自己一行，流量和到期在下面一行，都写得全', (tester) async {
+    testWidgets('最窄的窗口：订阅名跟着「已连接」，流量和到期在下面一行，都写得全', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await open(
@@ -558,7 +585,7 @@ void main() {
         );
         final left = tester.getRect(find.text('剩余 80 GB'));
         expect(left.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
-        expect(left.left, tester.getRect(name).left);
+        expect(left.left, rectOf(tester, 'home-state').left);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

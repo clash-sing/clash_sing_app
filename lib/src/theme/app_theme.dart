@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
@@ -148,7 +149,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
       );
 }
 
-ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = false}) {
+ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
   final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
@@ -178,7 +179,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
     primaryTextTheme: textTheme,
     scaffoldBackgroundColor: tone.page,
     splashFactory: InkSparkle.splashFactory,
-    extensions: <ThemeExtension<dynamic>>[tone, _appColors(tone)],
+    extensions: <ThemeExtension<dynamic>>[tone, desktop, _appColors(tone)],
     appBarTheme: AppBarTheme(
       backgroundColor: tone.page,
       foregroundColor: tone.ink,
@@ -386,7 +387,12 @@ final Map<(Brightness, bool, bool), ThemeData> _themes = {};
 /// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字落到哪个系统字体）。
 ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
   (brightness, connected, traditional),
-  () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected), traditional: traditional),
+  () => _buildTheme(
+    brightness,
+    AppTone.resolve(brightness, connected: connected),
+    DesktopTone.resolve(brightness, connected: connected),
+    traditional: traditional,
+  ),
 );
 
 final ThemeData lightTheme = appTheme(Brightness.light, connected: false);

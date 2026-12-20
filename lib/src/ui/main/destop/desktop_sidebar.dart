@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -16,8 +17,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// 侧栏：品牌、导航项、底部的状态词和电源键（鼠标操作的平台上是连接开关）。
 ///
-/// 和手机的悬浮底部栏是同一件东西换了个形状：导航项是一列拼块，选中的是深蓝，换页时
-/// 深蓝滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
+/// 和手机的悬浮底部栏是同一件东西换了个形状：导航项是一列拼块，选中的是深蓝（鼠标操作的平台上
+/// 画在窗口外框上，是一块亮一些的底），换页时那一块滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
 class DesktopSidebar extends StatelessWidget {
   const DesktopSidebar({
     super.key,
@@ -99,8 +100,11 @@ class DesktopSidebar extends StatelessWidget {
   static const double railSwitchHalo = railWidth / 2;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnWindowFrame(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final dense = this.dense ?? isDesktopPlatform;
+    final brightness = Theme.of(context).brightness;
     final titleBarInset = this.titleBarInset ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
@@ -184,6 +188,9 @@ class DesktopSidebar extends StatelessWidget {
                     gap: dense ? PointerDensity.gap : Tiles.gap,
                     radius: dense ? PointerDensity.radius : null,
                     flat: dense,
+                    slabColor: isDesktopPlatform ? WindowFrame.slab(brightness) : null,
+                    slabLine: isDesktopPlatform ? WindowFrame.slabLine(brightness) : null,
+                    slabInk: isDesktopPlatform ? tone.sel : null,
                     labelOf: (i) => items[i].$3,
                     onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
                     itemBuilder: (context, i, selected) => rail

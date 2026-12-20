@@ -30,7 +30,15 @@ class SlideGrid extends StatefulWidget {
     this.gap = Tiles.gap,
     this.radius,
     this.flat = false,
+    this.slabColor,
+    this.slabLine,
+    this.slabInk,
   });
+
+  /// 选中那一块的底、细边、上面的字：不给就是深蓝、没有边、反白。画在窗口外框上时给。
+  final Color? slabColor;
+  final Color? slabLine;
+  final Color? slabInk;
 
   /// 块与块之间的空隙。
   final double gap;
@@ -126,6 +134,7 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final onSlab = widget.slabInk ?? tone.onSel;
     final count = widget.count;
     final columns = widget.columns;
     final itemHeight = widget.itemHeight;
@@ -172,9 +181,9 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
             : RRect.lerp(begin, radiusOf(selected).toRRect(rectOf(selected)), _t.value)!;
 
         Widget content(int i, bool on) => DefaultTextStyle(
-          style: label.copyWith(color: on ? tone.onSel : tone.ink),
+          style: label.copyWith(color: on ? onSlab : tone.ink),
           child: IconTheme.merge(
-            data: IconThemeData(color: on ? tone.onSel : tone.mut, size: 22),
+            data: IconThemeData(color: on ? onSlab : tone.mut, size: 22),
             child: widget.itemBuilder(context, i, on),
           ),
         );
@@ -213,7 +222,7 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   key: const ValueKey('slide-grid-slab-layer'),
                   child: CustomPaint(
                     key: const ValueKey('slide-grid-slab'),
-                    painter: SlideSlabPainter(_t, slab, tone.sel),
+                    painter: SlideSlabPainter(_t, slab, widget.slabColor ?? tone.sel, widget.slabLine),
                   ),
                 ),
               // 能点的那一层。滑动期间全部是没选中的样子（选中的样子在上面那一层里）
@@ -264,14 +273,28 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
 
 /// 画 [SlideGrid] 的深蓝块：位置和圆角每一帧现算。
 class SlideSlabPainter extends CustomPainter {
-  SlideSlabPainter(Animation<double> t, this.shape, this.color) : super(repaint: t);
+  SlideSlabPainter(Animation<double> t, this.shape, this.color, [this.line]) : super(repaint: t);
 
   /// 深蓝此刻的位置和圆角（这一组自己的坐标）。
   final RRect Function() shape;
   final Color color;
 
+  /// 里面一圈 1 像素的细边；没有就不画。
+  final Color? line;
+
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawRRect(shape(), Paint()..color = color);
+  void paint(Canvas canvas, Size size) {
+    final slab = shape();
+    canvas.drawRRect(slab, Paint()..color = color);
+    if (line case final line?) {
+      canvas.drawRRect(
+        slab.deflate(0.5),
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
 
   @override
   bool shouldRepaint(SlideSlabPainter old) => true;

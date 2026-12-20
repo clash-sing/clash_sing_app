@@ -128,6 +128,8 @@ void main() {
       state = next;
       await tester.pump();
     }
+    expect(find.text('下载'), findsOneWidget);
+    expect(find.text('上传'), findsOneWidget);
     expect(find.textContaining('5.0', findRichText: true), findsOneWidget);
     // 曲线上每一秒占的宽度；最新的一秒在最右（离右边 18）
     final wave = tester.getRect(find.byKey(const ValueKey('wave')));

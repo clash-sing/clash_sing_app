@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 鼠标操作的平台：整个窗口最底下的一层底色。连上时品牌蓝从连接开关铺满窗口，断开时收回去。
+/// 鼠标操作的平台：整个窗口最底下的一层，窗口的外框（颜色见 [WindowFrame]）。连上时蓝从连接开关
+/// 铺满窗口，断开时收回去。
 ///
 /// 它包在窗口的顶条和所有页面外面：顶条在导航器外面，画在页面里的底色盖不到它。开关在哪、
 /// 连到哪一步由主框架的 [WindowWashSource] 告诉它。内容面是盖在这一层上面的一张纸，不跟着铺，
@@ -90,11 +92,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
       children: [
         RepaintBoundary(
           child: CustomPaint(
-            painter: _WashPainter(
-              wash: _wash,
-              off: AppTone.resolve(brightness, connected: false).page,
-              on: AppTone.resolve(brightness, connected: true).page,
-            ),
+            painter: _WashPainter(wash: _wash, brightness: brightness),
           ),
         ),
         widget.child,
@@ -193,11 +191,10 @@ class _Wash extends ChangeNotifier {
 }
 
 class _WashPainter extends CustomPainter {
-  _WashPainter({required this.wash, required this.off, required this.on}) : super(repaint: wash);
+  _WashPainter({required this.wash, required this.brightness}) : super(repaint: wash);
 
   final _Wash wash;
-  final Color off;
-  final Color on;
+  final Brightness brightness;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -210,21 +207,24 @@ class _WashPainter extends CustomPainter {
       window.bottomRight,
     ].map((corner) => (corner - center).distance).reduce(math.max);
     final t = wash._progress;
+    Paint frame({required bool connected}) =>
+        Paint()..shader = WindowFrame.shader(brightness, connected: connected, window: window, center: center);
     if (wash._fade) {
       // 系统关了动画：整窗一起渐变，不画圆
       double lit(_Extent e) => e == _Extent.window ? 1 : 0;
-      canvas.drawRect(
-        window,
-        Paint()..color = Color.lerp(off, on, lit(wash._from) + (lit(wash._to) - lit(wash._from)) * t)!,
-      );
+      final alpha = lit(wash._from) + (lit(wash._to) - lit(wash._from)) * t;
+      canvas.drawRect(window, frame(connected: false));
+      if (alpha > 0) {
+        canvas.drawRect(window, frame(connected: true)..color = const Color(0xFF000000).withValues(alpha: alpha));
+      }
       return;
     }
-    canvas.drawRect(window, Paint()..color = off);
+    canvas.drawRect(window, frame(connected: false));
     final from = wash._from.radius(full);
     final radius = wash._painted = from + (wash._to.radius(full) - from) * t;
-    if (radius > 0) canvas.drawCircle(center, radius, Paint()..color = on);
+    if (radius > 0) canvas.drawCircle(center, radius, frame(connected: true));
   }
 
   @override
-  bool shouldRepaint(_WashPainter old) => old.off != off || old.on != on || old.wash != wash;
+  bool shouldRepaint(_WashPainter old) => old.brightness != brightness || old.wash != wash;
 }

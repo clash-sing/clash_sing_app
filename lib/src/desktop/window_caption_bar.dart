@@ -17,7 +17,7 @@ bool ownsTitleBar(TargetPlatform platform) =>
 /// Windows：窗口顶上的一条。右边是最小化、最大化（或还原）、关闭，其余整条能拖动窗口，
 /// 双击最大化。别的平台原样返回 [child]。
 ///
-/// 这一条没有自己的底色：透出下面的界面底色，窗口的顶和界面之间没有色差。
+/// 这一条没有自己的底色：透出下面的窗口外框，和侧栏是同一块。
 class WindowCaptionBar extends StatefulWidget {
   const WindowCaptionBar({super.key, required this.child});
 

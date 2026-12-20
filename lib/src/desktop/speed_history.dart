@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart' show scaledExtent;
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -126,8 +127,8 @@ abstract final class LiveTraffic {
 class SpeedHistory extends StatefulWidget {
   const SpeedHistory({super.key, this.hero = false}) : waveFill = null, waveLine = null;
 
-  /// 只画最近一分钟下行的曲线：线上面空着，线下面用 [fill] 填满（主页那条状态带的下边：
-  /// 带和下面那张面的分界就是这条线）。没有数据时是贴着底的一条平线。
+  /// 只画最近一分钟下行的曲线：线下面是同色、往下淡到没有的一片。[fill] 是它所在的面的颜色
+  /// （圆点外面的一圈用它和线隔开）。没有数据时是贴着底的一条平线。
   const SpeedHistory.wave({super.key, required Color fill, required Color line})
     : hero = false,
       waveFill = fill,
@@ -139,7 +140,7 @@ class SpeedHistory extends StatefulWidget {
   /// 曲线最右边留多宽：「此刻」那个圆点画在离右边这么远的地方，不贴着边被裁掉。
   static const double waveTail = 18;
 
-  /// 主页最上面那一条里的排法：两个数并排靠右、用同一个单位，不画下面的柱子（那里有整条的曲线）。
+  /// 主页上的排法：「下载」「上传」各一个大数，用同一个单位；不画下面的柱子（那里有整条的曲线）。
   final bool hero;
 
   @override
@@ -252,20 +253,38 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     final small = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w600,
-      // 主页那一种画在状态带上
-      color: widget.hero ? DesktopLook.onBand(tone) : tone.mut,
+      color: tone.mut,
     );
-    Widget paired(String mark, String value, String unit) => Text.rich(
-      TextSpan(
-        text: '$mark ',
-        style: small,
-        children: [
-          TextSpan(text: value, style: number),
-          TextSpan(text: ' $unit/s', style: small),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    final hint = TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w600, color: tone.mut, height: 1.3);
+    // 主页上的一个大数：上面一行小字写是什么，单位比数小一截。窗口窄、系统文字放大时整个缩小，不截断
+    Widget big(String title, String? value, String unit) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: hint),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(
+              text: value ?? '--',
+              style: AppType.numerals(fontSize: 30, color: tone.ink, height: 1.2),
+              children: [
+                if (value != null)
+                  TextSpan(
+                    text: ' $unit/s',
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      fontSize: AppType.s13,
+                      color: tone.ink,
+                      letterSpacing: 0,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+          ),
+        ),
+      ],
     );
     Widget reading(String mark, int? bytes) {
       // 「2.5 MB」拆成数和单位
@@ -342,15 +361,36 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
               // 格子够宽时两个数并排；窄的时候各占一行，都写得全
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // 状态带上两个读数并排：用同一个单位
-                  final pair = widget.hero && downBytes != null && upBytes != null
-                      ? pairSpeeds(down: downBytes, up: upBytes)
-                      : null;
-                  final down = pair != null ? paired('↓', pair.$1, pair.$3) : reading('↓', downBytes);
-                  final up = pair != null ? paired('↑', pair.$2, pair.$3) : reading('↑', upBytes);
-                  if (widget.hero || box.maxWidth >= 260) {
+                  if (widget.hero) {
+                    final pair = downBytes != null && upBytes != null
+                        ? pairSpeeds(down: downBytes, up: upBytes)
+                        : null;
+                    final past = at != null && ago! > 0;
+                    // 每一格至少这么宽：数字的位数在变，「上传」不跟着左右挪
+                    Widget cell(String title, String? value) => Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minWidth: math.min(box.maxWidth / 3, scaledExtent(context, 136))),
+                        child: big(title, value, pair?.$3 ?? ''),
+                      ),
+                    );
                     return Row(
-                      mainAxisAlignment: widget.hero ? MainAxisAlignment.end : MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        cell(l10n.download, pair?.$1),
+                        const SizedBox(width: 12),
+                        cell(l10n.upload, pair?.$2),
+                        // 鼠标停在曲线上：写这是几秒前的数
+                        if (past) ...[
+                          const SizedBox(width: 12),
+                          Text(l10n.secondsAgo(ago), maxLines: 1, style: hint),
+                        ],
+                      ],
+                    );
+                  }
+                  final down = reading('↓', downBytes);
+                  final up = reading('↑', upBytes);
+                  if (box.maxWidth >= 260) {
+                    return Row(
                       children: [Flexible(child: down), const SizedBox(width: 14), Flexible(child: up)],
                     );
                   }
@@ -359,19 +399,6 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
               ),
             ),
           ),
-          // 主页最上面那一条里不画柱子：那里有整条的曲线。这一行平时空着，鼠标停在曲线上时写「几秒前」
-          if (widget.hero)
-            SizedBox(
-              height: 14,
-              child: Builder(
-                builder: (context) {
-                  final ago = LiveTraffic.scrub.value;
-                  if (ago == null || ago <= 0 || ago >= _samples.length) return const SizedBox.shrink();
-                  // 读屏已经在上面那一句里读了
-                  return ExcludeSemantics(child: Text(l10n.secondsAgo(ago), textAlign: TextAlign.end, style: small));
-                },
-              ),
-            ),
           if (!widget.hero) ...[
           const SizedBox(height: 6),
           // 只是画：读屏已经有上面那一句
@@ -392,7 +419,7 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
   }
 }
 
-/// 最近一分钟下行的曲线：一条平滑、从右往左流的线，线下面用 [fill] 填满。
+/// 最近一分钟下行的曲线：一条平滑、从右往左流的线，线下面一片同色往下淡掉。
 ///
 /// 它不是一张要读数的图：没有刻度，没有图例。它让人一眼看出数据在走、大致的起伏；
 /// 精确的数在上面的两个读数里，鼠标停在线上时读数换成那一秒的。
@@ -451,7 +478,15 @@ class _WavePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(area, Paint()..color = fill);
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [line.withValues(alpha: line.a * 0.34), line.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
     // 线越旧越淡
     canvas.drawPath(
       top0,
@@ -461,7 +496,7 @@ class _WavePainter extends CustomPainter {
           stops: const [0, 0.55, 1],
         ).createShader(Offset.zero & size)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );

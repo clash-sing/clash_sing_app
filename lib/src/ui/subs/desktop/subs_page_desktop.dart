@@ -163,7 +163,7 @@ class SubsPageDesktop extends StatelessWidget {
           icon,
           l10n.updateAll,
           spoken: l10n.syncAllSubscriptions,
-          fill: tone.ink.withValues(alpha: 0.08),
+          fill: DesktopLook.fill(tone),
           ink: tone.ink,
           onTap: onTap,
         ),
