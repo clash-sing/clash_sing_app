@@ -83,9 +83,11 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   void _followToEnd([int tries = 3]) {
-    if (!mounted || !_follow || !_scroll.hasClients) return;
+    if (!mounted || !_scroll.hasClients) return;
     final p = _scroll.position;
-    if (p.pixels >= p.maxScrollExtent) return;
+    // 列表短到一屏以内：已经没有「往上翻着看」的位置，回到跟着最新一行（没有滚动，监听里改不到）
+    if (p.maxScrollExtent <= p.minScrollExtent) _follow = true;
+    if (!_follow || p.pixels >= p.maxScrollExtent) return;
     p.jumpTo(p.maxScrollExtent);
     // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
     if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries - 1));
@@ -334,8 +336,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
-    // 还没有日志：写一句说明，不留一整页空白
+    // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
     if (logState.logs.isEmpty) {
+      _follow = true;
       return Align(
         alignment: const Alignment(0, -0.3),
         child: Text(
@@ -345,8 +348,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
       );
     }
     final logs = filterLogs(logState.logs, _query);
-    // 搜索没有结果：说一句，不留一整页空白
+    // 搜索没有结果：说一句，不留一整页空白。同上，回到跟着最新一行
     if (logs.isEmpty) {
+      _follow = true;
       return Align(
         alignment: const Alignment(0, -0.3),
         child: Text(
