@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
@@ -349,6 +350,22 @@ void main() {
 
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
+    for (final width in [700.0, 1400.0]) {
+      testWidgets('内容宽 $width：网速曲线和上面的内容、节点表停在同一条右边线上，窗口最大化时不铺满', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await open(tester, width);
+          final wave = rectOf(tester, 'home-wave');
+          expect(wave.left, 0);
+          expect(wave.right, math.min(width, DesktopLook.tableMaxWidth));
+          // 「断开」也停在这条线的里面
+          expect(rectOf(tester, 'home-disconnect').right, lessThanOrEqualTo(wave.right));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
     testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -372,9 +389,10 @@ void main() {
           ),
           findsNothing,
         );
-        // 曲线铺满整个宽度，在两个读数的下面
+        // 曲线在两个读数的下面，从左边铺到节点表的右边线（窗口更宽时不再往右铺，见下一条）
         final wave = rectOf(tester, 'home-wave');
-        expect(wave.width, band.width);
+        expect(wave.left, band.left);
+        expect(wave.width, math.min(band.width, DesktopLook.tableMaxWidth));
         expect(wave.bottom, band.bottom);
         expect(wave.top, greaterThanOrEqualTo(speed.bottom));
         expect(speed.top, greaterThanOrEqualTo(node.bottom));

@@ -828,8 +828,7 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-          // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、模式那一排、分隔线）；
-          // 只有曲线铺满整宽：它下面的填色接着下面那一层的底色
+          // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、曲线、模式那一排、分隔线）
           final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
           // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
           // 窄的时候让到 150，长地址截断
@@ -888,8 +887,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                     padding: EdgeInsets.fromLTRB(24, 18, 24 + extraEnd, 0),
                     child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
                   ),
-                  SizedBox(
+                  Container(
                     height: _waveHeight,
+                    padding: EdgeInsets.only(right: extraEnd),
                     child: KeyedSubtree(
                       key: const ValueKey('home-wave'),
                       child: SpeedHistory.wave(
