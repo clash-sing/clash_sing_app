@@ -881,6 +881,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         invalid: _intervalInvalid,
                         TextFormField(
                         contextMenuBuilder: buildFieldMenu,
+                        onFieldSubmitted: isDesktopPlatform
+                            ? (_) {
+                                if (!state.isLoading) _save(cubit);
+                              }
+                            : null,
                         // update interval
                         key: const ValueKey('subscription-interval'),
                         controller: _controllerInterval,
@@ -1067,6 +1072,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           label: l10n.userAgent,
           TextFormField(
           contextMenuBuilder: buildFieldMenu,
+          onFieldSubmitted: isDesktopPlatform
+              ? (_) {
+                  if (!state.isLoading) _save(cubit);
+                }
+              : null,
           // per-subscription user agent
           controller: _controllerUserAgent,
           style: _text,
@@ -1085,6 +1095,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           label: l10n.testUrl,
           TextFormField(
           contextMenuBuilder: buildFieldMenu,
+          onFieldSubmitted: isDesktopPlatform
+              ? (_) {
+                  if (!state.isLoading) _save(cubit);
+                }
+              : null,
           // per-subscription test url
           controller: _controllerTestUrl,
           style: _text,

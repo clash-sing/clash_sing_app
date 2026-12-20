@@ -386,6 +386,61 @@ void main() {
     }
   });
 
+  group('鼠标操作的平台：在更新周期、User-Agent、测试 URL 里按回车就保存', () {
+    Future<void> enterAndSubmit(WidgetTester tester, Finder field, String text) async {
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.enterText(field, text);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+
+    testWidgets('更新周期', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(tester, find.byKey(const ValueKey('subscription-interval')), '360');
+        await waitFor(tester, () => profiles.getProfile(profileId)?.autoUpdateInterval == 360);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('User-Agent', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(tester, find.widgetWithText(TextFormField, 'ProfileUA'), 'EditedUA');
+        await waitFor(tester, () => profiles.getProfile(profileId)?.userAgent == 'EditedUA');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('测试 URL', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(
+          tester,
+          find.widgetWithText(TextFormField, 'https://example.com/latency'),
+          'https://example.com/edited',
+        );
+        await waitFor(tester, () => profiles.getProfile(profileId)?.testUrl == 'https://example.com/edited');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
+
   testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
     final profiles = await bootstrapDb(tester);
     late int profileId;
