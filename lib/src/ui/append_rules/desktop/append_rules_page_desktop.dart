@@ -482,6 +482,14 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     );
   }
 
+  /// 放不下时滚动条一直显示（不只在滚动、悬停时）：字号调大、窗口小时最后一行被下沿切开，
+  /// 看得出下面还有。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
+  Widget _barAlways(Widget list) => ScrollbarTheme(
+    key: list.key,
+    data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+    child: list,
+  );
+
   Widget _buildTable(
     AppendRulesState state,
     Set<int> picked,
@@ -544,7 +552,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
               child: AnimatedSwitcher(
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                 reverseDuration: Duration.zero,
-                child: CustomScrollView(
+                child: _barAlways(CustomScrollView(
                   key: ValueKey('rules-${widget.profileId}'),
                   controller: _scroll,
                   slivers: [
@@ -584,7 +592,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                     ],
                     const SliverToBoxAdapter(child: SizedBox(height: 16)),
                   ],
-                ),
+                )),
               ),
             ),
           ),

@@ -738,6 +738,26 @@ void main() {
       expect(stored()[1], 'domain_suffix=b.example.com>reject');
     }, variant: windows);
 
+    // 字号调大、窗口小时最后一行被下沿切开：滚动条一直在，看得出下面还有
+    testWidgets('规则放不下：滚动条一直看得到，不只在滚动、悬停时', (tester) async {
+      await pump(tester, seed: three, size: const Size(640, 520), textScale: 1.5);
+      final list = find.byWidgetPredicate((w) => w is CustomScrollView && '${w.key}'.contains('rules-'));
+      final scrollable = find.descendant(of: list, matching: find.byType(Scrollable)).first;
+      expect(tester.state<ScrollableState>(scrollable).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
+      double thumb() {
+        final bar = find.descendant(of: list, matching: find.byType(Scrollbar));
+        final paint = find.descendant(
+          of: bar.first,
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is ScrollbarPainter),
+        );
+        return (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value;
+      }
+
+      // 停着不动、不悬停：滚动条也画着
+      await tester.pump(const Duration(seconds: 3));
+      expect(thumb(), 1);
+    }, variant: windows);
+
     testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, seed: three);
