@@ -122,8 +122,8 @@ void main() {
   testWidgets('节点页：一个订阅都没有时写「暂无节点，导入订阅后显示在这里」，不说「按电源键连接」', (tester) async {
     await pumpProxies(tester, profileId: 0);
 
-    expect(find.text('No nodes yet'), findsOneWidget);
-    expect(find.text('Nodes appear here after you import a subscription.'), findsOneWidget);
+    expect(find.text('No proxies yet'), findsOneWidget);
+    expect(find.text('Proxies appear here after you import a subscription.'), findsOneWidget);
     expect(find.text('Connect to see proxies'), findsNothing);
   });
 
@@ -137,7 +137,7 @@ void main() {
   testWidgets('节点页：连上了但配置里没有代理组时写「暂无节点」，不留白屏，也不再说「连接后才能看到」', (tester) async {
     await pumpProxies(tester, profileId: 1, connected: true);
 
-    expect(find.text('No nodes yet'), findsOneWidget);
+    expect(find.text('No proxies yet'), findsOneWidget);
     expect(find.text('Connect to see proxies'), findsNothing);
   });
 

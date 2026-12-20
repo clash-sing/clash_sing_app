@@ -310,13 +310,13 @@ void main() {
     await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-home-node')), findsOneWidget);
-    expect(find.text('Connect to switch nodes'), findsOneWidget);
+    expect(find.text('Connect to switch proxies'), findsOneWidget);
   });
 
   testWidgets('已连接、分组还没到：节点行写「请稍候」，不写「连接后才能换节点」', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 
-    expect(find.text('Connect to switch nodes'), findsNothing);
+    expect(find.text('Connect to switch proxies'), findsNothing);
     final row = find.byKey(const ValueKey('tv-home-node'));
     expect(find.descendant(of: row, matching: find.text('Please wait...')), findsOneWidget);
   });

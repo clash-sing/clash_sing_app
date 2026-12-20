@@ -343,13 +343,13 @@ class SEn extends S {
       'Only affects programs that use the system proxy.';
 
   @override
-  String get ruleLabelIpCidr => 'IP Address / CIDR';
+  String get ruleLabelIpCidr => 'IP address / CIDR';
 
   @override
   String get ruleDescIpCidr => 'Destination address';
 
   @override
-  String get ruleLabelSourceIpCidr => 'Source IP Address / CIDR';
+  String get ruleLabelSourceIpCidr => 'Source IP address / CIDR';
 
   @override
   String get ruleDescSourceIpCidr => 'The device that connects';
@@ -400,10 +400,10 @@ class SEn extends S {
   String get selected => 'Selected';
 
   @override
-  String get activeSubscription => 'Active Subscription';
+  String get activeSubscription => 'Active subscription';
 
   @override
-  String get proxyCount => 'Proxy Count';
+  String get proxyCount => 'Proxy count';
 
   @override
   String get used => 'Used';
@@ -412,13 +412,13 @@ class SEn extends S {
   String get total => 'Total';
 
   @override
-  String get expiryTime => 'Expiry Time';
+  String get expiryTime => 'Expiry time';
 
   @override
-  String get lastUpdated => 'Last Updated';
+  String get lastUpdated => 'Last updated';
 
   @override
-  String get tapToConnect => 'Tap to Connect';
+  String get tapToConnect => 'Tap to connect';
 
   @override
   String get connecting => 'Connecting';
@@ -433,34 +433,34 @@ class SEn extends S {
   String get pleaseWait => 'Please wait...';
 
   @override
-  String get selectedProxy => 'Selected Proxy';
+  String get selectedProxy => 'Selected proxy';
 
   @override
-  String get allProxies => 'All Proxies';
+  String get allProxies => 'All proxies';
 
   @override
-  String get proxyGroup => 'Proxy Group';
+  String get proxyGroup => 'Proxy group';
 
   @override
-  String get proxyManagement => 'Proxy Management';
+  String get proxyManagement => 'Proxy management';
 
   @override
-  String get expandAll => 'Expand All';
+  String get expandAll => 'Expand all';
 
   @override
-  String get collapseAll => 'Collapse All';
+  String get collapseAll => 'Collapse all';
 
   @override
-  String get subscriptionManagement => 'Subscription Management';
+  String get subscriptionManagement => 'Subscription management';
 
   @override
-  String get proxyLogs => 'Proxy Logs';
+  String get proxyLogs => 'Proxy logs';
 
   @override
   String get defaultValue => 'Default';
 
   @override
-  String get noSubscriptions => 'No Subscriptions';
+  String get noSubscriptions => 'No subscriptions';
 
   @override
   String get importSubscriptionTip =>
@@ -496,7 +496,7 @@ class SEn extends S {
   }
 
   @override
-  String get launchAtLoginTitle => 'Launch at Startup';
+  String get launchAtLoginTitle => 'Launch at startup';
 
   @override
   String get launchAtLoginSubtitle => 'Start when you sign in to Windows';
@@ -518,16 +518,16 @@ class SEn extends S {
   String get optionalInput => '(Optional)';
 
   @override
-  String get proxyMode => 'Proxy Mode';
+  String get proxyMode => 'Proxy mode';
 
   @override
-  String get proxyModeTun => 'Tun Mode';
+  String get proxyModeTun => 'Tun mode';
 
   @override
-  String get proxyModeSystemProxy => 'System Proxy';
+  String get proxyModeSystemProxy => 'System proxy';
 
   @override
-  String get systemProxyPort => 'System Proxy Port';
+  String get systemProxyPort => 'System proxy port';
 
   @override
   String systemProxyPortActual(String actual) {
@@ -547,10 +547,10 @@ class SEn extends S {
   String get sortByDelay => 'Latency';
 
   @override
-  String get checkUpdate => 'Check for Updates';
+  String get checkUpdate => 'Check for updates';
 
   @override
-  String get autoCheckUpdateTitle => 'Auto-check for Updates';
+  String get autoCheckUpdateTitle => 'Auto-check for updates';
 
   @override
   String get autoCheckUpdateSubtitle =>
@@ -560,7 +560,7 @@ class SEn extends S {
   String get checkingUpdate => 'Checking for updates…';
 
   @override
-  String get updateAvailableTitle => 'Update Available';
+  String get updateAvailableTitle => 'Update available';
 
   @override
   String updateAvailableMessage(String latest, String current) {
@@ -620,30 +620,30 @@ class SEn extends S {
   String get port => 'Port';
 
   @override
-  String get helperUpdateDialogTitle => 'Service Update Available';
+  String get helperUpdateDialogTitle => 'Service update available';
 
   @override
   String get helperUpdateDialogMessage =>
       'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
 
   @override
-  String get helperUpdateRestartNow => 'Update Now';
+  String get helperUpdateRestartNow => 'Update now';
 
   @override
-  String get helperUpdateSkip => 'Skip for Now';
+  String get helperUpdateSkip => 'Skip for now';
 
   @override
   String get helperUpdateRestarting => 'Updating service, please wait…';
 
   @override
-  String get serviceRestoreDialogTitle => 'Service Not Running';
+  String get serviceRestoreDialogTitle => 'Service not running';
 
   @override
   String get serviceRestoreDialogMessage =>
       'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
 
   @override
-  String get serviceRestoreStartNow => 'Start Service';
+  String get serviceRestoreStartNow => 'Start service';
 
   @override
   String get serviceRestoreCancel => 'Cancel';
@@ -682,7 +682,7 @@ class SEn extends S {
   String get globalSettingsDefaultUserAgent => 'Default User-Agent';
 
   @override
-  String get globalSettingsDefaultTestUrl => 'Default Test URL';
+  String get globalSettingsDefaultTestUrl => 'Default test URL';
 
   @override
   String get vpnRuleSetDownloadFailed =>
@@ -797,18 +797,18 @@ class SEn extends S {
 
   @override
   String get nodesNeedSubscription =>
-      'Nodes from your subscription appear here';
+      'Proxies from your subscription appear here';
 
   @override
   String get nodesNeedSubscriptionTip =>
-      'Add a subscription, then pick nodes and test latency here.';
+      'Add a subscription, then pick proxies and test latency here.';
 
   @override
   String get nodesNotConnectedNote =>
-      'Not connected. Connect to switch nodes and test latency.';
+      'Not connected. Connect to switch proxies and test latency.';
 
   @override
-  String get nodesSection => 'Nodes';
+  String get nodesSection => 'Proxies';
 
   @override
   String get addOneToConnect => 'Add one to connect';
@@ -956,25 +956,26 @@ class SEn extends S {
   String get syncFailureFileUnreadable => 'can\'t read the file';
 
   @override
-  String get syncFailureNoUsableNodes => 'no usable nodes in the subscription';
+  String get syncFailureNoUsableNodes =>
+      'no usable proxies in the subscription';
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'node $name can\'t be used, and the subscription\'s config depends on it';
+    return 'proxy $name can\'t be used, and the subscription\'s config depends on it';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'nodes $names can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names can\'t be used, and the subscription\'s config depends on some of them';
   }
 
   @override
   String get syncFailureNodesRejectedUnnamed =>
-      'some nodes can\'t be used, and the subscription\'s config depends on them';
+      'some proxies can\'t be used, and the subscription\'s config depends on them';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'nodes $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
   }
 
   @override
@@ -985,8 +986,8 @@ class SEn extends S {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Skipped $count unusable nodes',
-      one: 'Skipped 1 unusable node',
+      other: 'Skipped $count unusable proxies',
+      one: 'Skipped 1 unusable proxy',
     );
     return '$_temp0';
   }
@@ -995,11 +996,11 @@ class SEn extends S {
   String get skippedNodesView => 'View';
 
   @override
-  String get skippedNodesTitle => 'Skipped nodes';
+  String get skippedNodesTitle => 'Skipped proxies';
 
   @override
   String get skippedNodesNote =>
-      'The core can\'t use these nodes, so they were left out on import. The other nodes work as usual. Each reason is the original text from the import check.';
+      'The core can\'t use these proxies, so they were left out on import. The other proxies work as usual. Each reason is the original text from the import check.';
 
   @override
   String get a11ySyncAllDone => 'All subscriptions updated';
@@ -1334,11 +1335,11 @@ class SEn extends S {
   String get filterLogLevel => 'Filter log levels';
 
   @override
-  String get noProxies => 'No nodes yet';
+  String get noProxies => 'No proxies yet';
 
   @override
   String get noProxiesTip =>
-      'Nodes appear here after you import a subscription.';
+      'Proxies appear here after you import a subscription.';
 
   @override
   String get vpnPermissionDenied =>
@@ -1486,12 +1487,12 @@ class SEn extends S {
 
   @override
   String nodesCount(int count) {
-    return 'Nodes · $count';
+    return 'Proxies · $count';
   }
 
   @override
   String viewGroupNodes(String name) {
-    return 'Show nodes in $name';
+    return 'Show proxies in $name';
   }
 
   @override
@@ -1555,7 +1556,7 @@ class SEn extends S {
   String get tvAddByPhone => 'Scan with your phone to add';
 
   @override
-  String get tvConnectToSwitchNode => 'Connect to switch nodes';
+  String get tvConnectToSwitchNode => 'Connect to switch proxies';
 
   @override
   String get tvSubUpdate => 'Update';
