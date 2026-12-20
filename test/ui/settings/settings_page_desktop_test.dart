@@ -331,6 +331,34 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     }, variant: windows);
 
+    testWidgets('写不全默认值的框：鼠标停着点进去打字，焦点不丢、字接着往里打', (tester) async {
+      const long = 'sing-box/1.12.4 mihomo/1.19.0 example-client/1.0.0';
+      await open(tester, agent: long, size: const Size(560, 668));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(ua));
+      await tester.pump();
+      await tester.tap(ua);
+      await tester.pump();
+      final field = find.descendant(of: ua, matching: find.byType(EditableText));
+      final focus = tester.widget<EditableText>(field).focusNode;
+      expect(focus.hasFocus, isTrue);
+      final before = tester.state<EditableTextState>(field);
+      // 打第一个字：框不再空着，默认值的提示不出了
+      await tester.enterText(ua, 'm');
+      await tester.pump();
+      expect(focus.hasFocus, isTrue, reason: '打字时焦点不能丢');
+      expect(identical(tester.state<EditableTextState>(field), before), isTrue, reason: '输入框不能被换掉：换掉会断开输入法，正在组的字丢掉');
+      expect(global.agents, isEmpty, reason: '焦点没走，不保存');
+      await tester.enterText(ua, 'my');
+      await tester.pump();
+      expect(tester.widget<EditableText>(field).controller.text, 'my');
+      expect(focus.hasFocus, isTrue);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: windows);
+
     testWidgets('窗口拖宽拖窄：输了一半的字还在', (tester) async {
       await open(tester);
       await tester.enterText(ua, 'half');

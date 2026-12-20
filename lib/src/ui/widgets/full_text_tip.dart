@@ -23,6 +23,10 @@ class FullTextTip extends StatefulWidget {
 
 class _FullTextTipState extends State<FullTextTip> {
   final _tip = GlobalKey<TooltipState>();
+
+  /// Tooltip 没有内容时直接返回 [FullTextTip.child]，有内容时外面多套一层：挪动时靠这个 key 把整棵子树原样挪过去。
+  /// 不然提示有无一换，里面的输入框就被换成新的，焦点和输入法连接都断掉
+  final _child = GlobalKey();
   bool _cut = false;
 
   /// 所在那一行的焦点。
@@ -105,7 +109,12 @@ class _FullTextTipState extends State<FullTextTip> {
         if (cut != _cut) setState(() => _cut = cut);
       },
       // 写得全时给空的：Tooltip 没有内容就什么都不做
-      child: Tooltip(key: _tip, message: _cut ? widget.message : '', excludeFromSemantics: true, child: widget.child),
+      child: Tooltip(
+        key: _tip,
+        message: _cut ? widget.message : '',
+        excludeFromSemantics: true,
+        child: KeyedSubtree(key: _child, child: widget.child),
+      ),
     );
   }
 }
