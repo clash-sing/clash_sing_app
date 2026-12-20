@@ -263,45 +263,7 @@ class ProxyTile extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: Text(flag, style: const TextStyle(fontSize: 17, height: 1)),
           ),
-        Expanded(
-          child: FullTextTip(
-            message: via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}',
-            child: Text.rich(
-              TextSpan(
-                text: primary,
-                children: [
-                  if (tail != null && tail.isNotEmpty)
-                    TextSpan(
-                      text: '  $tail',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
-                    ),
-                  // 实际在用的那一行：行首的圆点之外，字里也写出来
-                  if (inUse)
-                    TextSpan(
-                      text: '  ${S.of(context).nodeInUse}',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
-                    ),
-                  // 没连接时上次用的那一行：和主页的「连接后使用」对上
-                  if (willUse)
-                    TextSpan(
-                      text: '  ${S.of(context).willUse}',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
-                    ),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
-              strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? tone.sel : tone.ink,
-              ),
-            ),
-          ),
-        ),
+        Expanded(child: _nameWithMark(context, tone, primary: primary, tail: tail)),
         if (!compact && showType && type != null) ...[
           const SizedBox(width: 12),
           SizedBox(
@@ -339,6 +301,55 @@ class ProxyTile extends StatelessWidget {
         // 行尾留给「›」的地方（它画在这一行的上面一层，见 build）
         if (reserveOpen && !compact) const SizedBox(width: openWidth),
       ],
+    );
+  }
+
+  /// 名字（后面跟副行或落点）和「正在使用」「连接后使用」标记。名字放不下时先截名字，标记留着；
+  /// 名字写不全时鼠标停着的提示里也写上标记。
+  Widget _nameWithMark(BuildContext context, AppTone tone, {required String primary, required String? tail}) {
+    final l10n = S.of(context);
+    final mark = [if (inUse) l10n.nodeInUse, if (willUse) l10n.willUse];
+    // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
+    const strut = StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true);
+    final nameText = Text.rich(
+      TextSpan(
+        text: primary,
+        children: [
+          if (tail != null && tail.isNotEmpty)
+            TextSpan(
+              text: '  $tail',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut),
+            ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      strutStyle: strut,
+      style: TextStyle(
+        fontSize: 13,
+        height: 1.3,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? tone.sel : tone.ink,
+      ),
+    );
+    final full = via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}';
+    if (mark.isEmpty) return FullTextTip(message: full, child: nameText);
+    return FullTextTip(
+      message: [full, ...mark].join('  '),
+      // 实际在用的那一行：行首的圆点之外，字里也写出来。没连接时上次用的那一行：和主页的「连接后使用」对上
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Flexible(child: nameText),
+          Text(
+            '  ${mark.join('  ')}',
+            maxLines: 1,
+            strutStyle: strut,
+            style: TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600, color: tone.mut),
+          ),
+        ],
+      ),
     );
   }
 
