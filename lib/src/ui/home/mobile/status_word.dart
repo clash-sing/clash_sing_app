@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,14 +8,15 @@ import 'package:material_ui/material_ui.dart';
 /// 各个词宽度不一样。换词时新旧两个词都靠右叠着淡入淡出，整块的宽度平着变过去，
 /// 圆点跟着平移——不会先错开半个字、等旧词撤掉再跳回来。
 ///
-/// [atStart] 给靠起始边排的地方用（桌面侧栏）：圆点和词的起点都不动，旧词淡完新词才出现。
+/// [atStart] 给靠起始边排的地方用（桌面侧栏）：圆点和词的起点都不动，旧词淡完新词才出现；
+/// 放不下时不缩小，写不全的用省略号，鼠标停上去看全文（和侧栏的导航项一个排法）。
 class StatusWord extends StatelessWidget {
   const StatusWord({super.key, required this.word, required this.failed, this.maxWidth, this.atStart = false});
 
   final String word;
 
   /// 最宽这么多：超出就整体缩小（屏很窄、字号调得很大、英文的长词同时出现时），
-  /// 不把页头那一行撑破。不给就不限。
+  /// 不把页头那一行撑破；[atStart] 时不缩小，截断。不给就不限。
   final double? maxWidth;
 
   /// 连接失败：圆点是红的。
@@ -38,7 +40,22 @@ class StatusWord extends StatelessWidget {
       fontSize: 16,
       child: Text(
         word,
+        maxLines: atStart ? 1 : null,
+        overflow: atStart ? TextOverflow.ellipsis : null,
         style: TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: tone.ink),
+      ),
+    );
+    final moving = AnimatedSize(
+      duration: Motion.fade,
+      curve: Motion.slide,
+      alignment: align,
+      child: AnimatedSwitcher(
+        duration: Motion.fade,
+        // 退场的那一份是倒着走的：两边都用后半段，正好一个走完另一个才开始
+        switchInCurve: fade,
+        switchOutCurve: fade,
+        layoutBuilder: (current, previous) => Stack(alignment: align, children: [...previous, ?current]),
+        child: label,
       ),
     );
     final row = Row(
@@ -57,25 +74,16 @@ class StatusWord extends StatelessWidget {
         ),
         const SizedBox(width: 7),
         // 关了动画就不套：时长是 0 的 AnimatedSize 在排版途中改自己的大小，会报错
-        if (still)
-          label
-        else
-          AnimatedSize(
-            duration: Motion.fade,
-            curve: Motion.slide,
-            alignment: align,
-            child: AnimatedSwitcher(
-              duration: Motion.fade,
-              // 退场的那一份是倒着走的：两边都用后半段，正好一个走完另一个才开始
-              switchInCurve: fade,
-              switchOutCurve: fade,
-              layoutBuilder: (current, previous) => Stack(alignment: align, children: [...previous, ?current]),
-              child: label,
-            ),
-          ),
+        if (atStart) Flexible(child: still ? label : moving) else if (still) label else moving,
       ],
     );
     if (max == null) return row;
+    if (atStart) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: max),
+        child: FullTextTip(message: word, child: row),
+      );
+    }
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: max),
       child: FittedBox(fit: BoxFit.scaleDown, alignment: align, child: row),

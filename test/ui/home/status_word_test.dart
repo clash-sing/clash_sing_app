@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,6 +46,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(shown('正在断开'), 1);
+  });
+
+  testWidgets('靠起始边排的那一种（桌面侧栏）：放不下时不缩小，写不全的用省略号，鼠标停上去看全文', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: StatusWord(word: 'Connection failed', failed: true, maxWidth: 150, atStart: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = find.text('Connection failed');
+    final box = tester.renderObject<RenderBox>(text);
+    final painted = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    expect(painted.height / box.size.height, closeTo(1, 0.001), reason: '字号调大时侧栏的状态词不应被缩小');
+    expect(tester.widget<Text>(text).maxLines, 1);
+    expect(tester.widget<Text>(text).overflow, TextOverflow.ellipsis);
+    expect(tester.getSize(find.byType(StatusWord)).width, lessThanOrEqualTo(150.5));
+    expect(tester.widget<FullTextTip>(find.ancestor(of: text, matching: find.byType(FullTextTip))).message,
+        'Connection failed');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('状态词是 16 号粗体（主页第一眼要回答连没连上），圆点跟着大一点并和字的中心对齐', (tester) async {
