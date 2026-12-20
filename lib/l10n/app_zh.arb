@@ -253,7 +253,7 @@
   "@serviceInstallNow": {},
   "serviceInstallLater": "以后再说",
   "@serviceInstallLater": {},
-  "serviceInstalling": "正在安装服务，请稍候…",
+  "serviceInstalling": "接下来会弹出管理员权限确认，同意后继续安装。",
   "@serviceInstalling": {},
   "serviceInstallingTitle": "正在安装系统服务",
   "@serviceInstallingTitle": {},

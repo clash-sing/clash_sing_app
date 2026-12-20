@@ -243,7 +243,7 @@
   "@serviceRestoreStarting": {},
   "serviceInstallNow": "Install service",
   "serviceInstallLater": "Not now",
-  "serviceInstalling": "Installing the service…",
+  "serviceInstalling": "An administrator permission prompt will appear. Approve it to continue.",
   "serviceInstallingTitle": "Installing system service",
   "serviceInstallFailedTitle": "System service not installed",
   "serviceInstallFailed": "Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.",

@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     expect(calls, 1);
-    expect(find.textContaining('正在安装服务'), findsOneWidget);
+    expect(find.text('接下来会弹出管理员权限确认，同意后继续安装。'), findsOneWidget);
     expect(find.text('安装服务'), findsNothing);
     expect(find.text('以后再说'), findsNothing);
     result.complete(true);
@@ -103,13 +103,22 @@ void main() {
     });
   }
 
-  testWidgets('点「安装服务」以后按钮收起、换成「正在安装」：这一行读屏会播报（状态变了）', (tester) async {
+  for (final (locale, text) in [
+    (const Locale('en'), 'An administrator permission prompt will appear. Approve it to continue.'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '接下來會跳出系統管理員權限確認，同意後繼續安裝。'),
+  ]) {
+    test('装的过程中正文的 $locale 文案：说接下来会弹管理员权限确认，不重复标题', () {
+      expect(lookupS(locale).serviceInstalling, text);
+    });
+  }
+
+  testWidgets('点「安装服务」以后按钮收起、换成说明接下来要确认管理员权限的一行：读屏会播报（状态变了）', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     expect(
-      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('正在安装服务')),
+      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('接下来会弹出管理员权限确认')),
       findsOneWidget,
     );
     result.complete(true);
@@ -162,7 +171,7 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pump();
     expect(calls, 2);
-    expect(find.textContaining('正在安装服务'), findsOneWidget);
+    expect(find.text('接下来会弹出管理员权限确认，同意后继续安装。'), findsOneWidget);
     expect(find.text('重试'), findsNothing);
     expect(find.text('关闭'), findsNothing);
     result.complete(true);

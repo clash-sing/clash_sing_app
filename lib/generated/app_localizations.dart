@@ -1160,7 +1160,7 @@ abstract class S {
   /// No description provided for @serviceInstalling.
   ///
   /// In zh, this message translates to:
-  /// **'正在安装服务，请稍候…'**
+  /// **'接下来会弹出管理员权限确认，同意后继续安装。'**
   String get serviceInstalling;
 
   /// No description provided for @serviceInstallingTitle.

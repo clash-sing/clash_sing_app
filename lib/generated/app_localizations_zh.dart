@@ -557,7 +557,7 @@ class SZh extends S {
   String get serviceInstallLater => '以后再说';
 
   @override
-  String get serviceInstalling => '正在安装服务，请稍候…';
+  String get serviceInstalling => '接下来会弹出管理员权限确认，同意后继续安装。';
 
   @override
   String get serviceInstallingTitle => '正在安装系统服务';
@@ -2041,7 +2041,7 @@ class SZhHant extends SZh {
   String get serviceInstallLater => '以後再說';
 
   @override
-  String get serviceInstalling => '正在安裝服務，請稍候…';
+  String get serviceInstalling => '接下來會跳出系統管理員權限確認，同意後繼續安裝。';
 
   @override
   String get serviceInstallingTitle => '正在安裝系統服務';

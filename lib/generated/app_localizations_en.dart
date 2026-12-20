@@ -569,7 +569,8 @@ class SEn extends S {
   String get serviceInstallLater => 'Not now';
 
   @override
-  String get serviceInstalling => 'Installing the service…';
+  String get serviceInstalling =>
+      'An administrator permission prompt will appear. Approve it to continue.';
 
   @override
   String get serviceInstallingTitle => 'Installing system service';
