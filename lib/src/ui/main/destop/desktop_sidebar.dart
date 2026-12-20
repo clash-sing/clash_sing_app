@@ -202,13 +202,13 @@ class DesktopSidebar extends StatelessWidget {
                     itemBuilder: (context, i, selected) => rail
                         ? _RailHint(
                             items[i].$3,
-                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: 20)),
+                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: 22)),
                           )
                         : Padding(
                       padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 16),
                       child: Row(
                         children: [
-                          Icon(selected ? items[i].$2 : items[i].$1, size: dense ? 18 : 20),
+                          Icon(selected ? items[i].$2 : items[i].$1, size: 20),
                           SizedBox(width: dense ? 10 : 12),
                           Expanded(
                             child: Text(

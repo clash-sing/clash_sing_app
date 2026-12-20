@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/floating_bar.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -51,6 +52,20 @@ void main() {
     expect(toggle.right, lessThanOrEqualTo(box.right));
     const center = DesktopSidebar.railSwitchCenter;
     expect(toggle.center, offsetMoreOrLessEquals(Offset(center.dx, 700 - center.dy), epsilon: 0.5));
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('导航项的图标：宽侧栏 20，收成图标时 22（桌面的字放大一号，图标跟着大一号）', (tester) async {
+    List<double?> sizes() => [
+      for (final icon in tester.widgetList<Icon>(find.descendant(of: find.byType(SlideGrid), matching: find.byType(Icon))))
+        icon.size,
+    ];
+    await rig.pump(tester, width: 1000);
+    expect(sizes(), isNotEmpty);
+    expect(sizes(), everyElement(20));
+    tester.view.physicalSize = const Size(600, 700);
+    await tester.pump();
+    expect(sizes(), isNotEmpty);
+    expect(sizes(), everyElement(22));
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('宽侧栏：底色也是从开关的中心铺开', (tester) async {

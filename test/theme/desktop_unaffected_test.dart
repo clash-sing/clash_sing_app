@@ -45,6 +45,54 @@ void main() {
     expect(seen, lessThan(400));
   });
 
+  Future<double> textScaleSeenAt(WidgetTester tester, Size window, {double system = 1}) async {
+    tester.view.physicalSize = window;
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = system;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    late double seen;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => DesignScale(
+          stableDevicePixelRatio: 1,
+          child: Builder(
+            builder: (context) {
+              seen = MediaQuery.textScalerOf(context).scale(10) / 10;
+              return const SizedBox();
+            },
+          ),
+        ),
+        home: const SizedBox(),
+      ),
+    );
+    return seen;
+  }
+
+  testWidgets('Windows：桌面上的字整体大一号（1.1 倍）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final seen = await textScaleSeenAt(tester, const Size(1000, 700));
+    debugDefaultTargetPlatformOverride = null;
+    expect(seen, closeTo(kDesktopTextScale, 1e-9));
+    expect(kDesktopTextScale, 1.1);
+  });
+
+  testWidgets('macOS：系统里调大了字号，桌面的 1.1 倍乘在系统设置之上', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final seen = await textScaleSeenAt(tester, const Size(1000, 700), system: 1.3);
+    debugDefaultTargetPlatformOverride = null;
+    expect(seen, closeTo(1.3 * kDesktopTextScale, 1e-9));
+  });
+
+  testWidgets('Android：字号照系统设置，不乘桌面的比例（宽屏平板也一样）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final phone = await textScaleSeenAt(tester, const Size(400, 800));
+    final tablet = await textScaleSeenAt(tester, const Size(1200, 800));
+    debugDefaultTargetPlatformOverride = null;
+    expect(phone, 1);
+    expect(tablet, 1);
+  });
+
   test('转场：macOS 和 iOS 保持 Cupertino（自定义的表里缺项会退回 Zoom）', () {
     final builders = appTheme(Brightness.light, connected: false).pageTransitionsTheme.builders;
     expect(builders[TargetPlatform.macOS], isA<CupertinoPageTransitionsBuilder>());

@@ -396,6 +396,15 @@ void main() {
     }, variant: both);
   });
 
+  testWidgets('行距：只有名字的一行至少 44 高；右边的图标 20', (tester) async {
+    await open(tester, size: const Size(900, 1400));
+    final row = find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile));
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
+    final icons = tester.widgetList<Icon>(find.descendant(of: row, matching: find.byType(Icon)));
+    expect(icons, isNotEmpty);
+    expect(icons.map((i) => i.size), everyElement(20));
+  }, variant: windows);
+
   testWidgets('一行里左边的名字和右边的值：同一个字体、同样的字距', (tester) async {
     await open(tester, locale: const Locale('en'));
     TextStyle drawn(String text) => tester.renderObject<RenderParagraph>(find.text(text).first).text.style!;

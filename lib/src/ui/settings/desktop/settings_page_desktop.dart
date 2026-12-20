@@ -315,9 +315,9 @@ class _Group extends StatelessWidget {
         focusColor: Colors.transparent,
         listTileTheme: theme.listTileTheme.copyWith(
           dense: true,
-          // 比列表行高一点：行里有输入框，上下要留出空
-          minTileHeight: scaledExtent(context, PointerDensity.row + 4),
-          minVerticalPadding: 6,
+          // 比列表行高：行里有输入框，上下要留出空；行与行之间也松一些，不挤
+          minTileHeight: scaledExtent(context, PointerDensity.row + 8),
+          minVerticalPadding: 8,
           // 右边的字和左边的名字同一套字样；不给的话框架用小标签的字样，字距偏大
           leadingAndTrailingTextStyle: theme.listTileTheme.titleTextStyle,
           contentPadding: const EdgeInsets.symmetric(horizontal: inset),
@@ -327,7 +327,7 @@ class _Group extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(inset, 14, inset, 4),
+            padding: const EdgeInsets.fromLTRB(inset, 20, inset, 6),
             // 小标题和下面每一行各是各的：读屏时不连成一个按钮
             child: Semantics(
               container: true,
@@ -452,10 +452,10 @@ class _Trailing extends StatelessWidget {
           const SizedBox(width: 4),
         ],
         SizedBox(
-          width: 20,
+          width: 22,
           child: SpinWhile(
             active: spinning,
-            child: Icon(icon, size: 18, color: tone.mut),
+            child: Icon(icon, size: 20, color: tone.mut),
           ),
         ),
       ],
