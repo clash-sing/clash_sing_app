@@ -30,6 +30,19 @@ void main() {
     });
   });
 
+  group('菜单的阴影（Material 的 elevation 用主题的 colorScheme.shadow）', () {
+    for (final brightness in Brightness.values) {
+      testWidgets('${brightness.name}：鼠标操作的平台取主题的阴影色', (tester) async {
+        final tone = AppTone.resolve(brightness, connected: false);
+        expect(appTheme(brightness, connected: false).colorScheme.shadow, tone.shadow);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+      testWidgets('${brightness.name}：触控的平台不变，仍是黑色', (tester) async {
+        expect(appTheme(brightness, connected: false).colorScheme.shadow, const Color(0xFF000000));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }
+  });
+
   Future<void> open(WidgetTester tester, ThemeData theme, void Function(BuildContext context) onOpen) async {
     await tester.pumpWidget(
       MaterialApp(
