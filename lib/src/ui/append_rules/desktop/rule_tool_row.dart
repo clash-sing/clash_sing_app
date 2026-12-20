@@ -453,6 +453,8 @@ class _DropField extends StatelessWidget {
       semanticLabel: '$name${S.of(context).a11ySeparator}$value',
       focusNode: focusNode,
       focusRadius: PointerDensity.rowRadius,
+      // 出错时拿到焦点（认不出内容时焦点正是给它的）：焦点框也是红的，不把红框盖成深蓝
+      focusColor: error ? tone.bad : null,
       onTap: () => showMenuBelow(context, items()),
       child: Container(
         height: height,

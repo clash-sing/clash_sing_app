@@ -397,6 +397,28 @@ void main() {
       expect(typeError(), isFalse);
     }, variant: windows);
 
+    testWidgets('认不出内容、匹配方式拿到键盘焦点时：框仍是红的，不被深蓝的焦点框盖住', (tester) async {
+      await pump(tester);
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+      final tone = AppTone.of(tester.element(input));
+      Set<Color> frameColors() => {
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.descendant(of: key('rule-type'), matching: find.byType(DecoratedBox)),
+        ))
+          if (box.position == DecorationPosition.foreground &&
+              box.decoration is BoxDecoration &&
+              (box.decoration as BoxDecoration).border is Border)
+            ((box.decoration as BoxDecoration).border! as Border).top.color,
+      };
+
+      await tester.enterText(input, '999999');
+      await tester.tap(key('rule-confirm'));
+      await tester.pumpAndSettle();
+      expect(frameColors(), isNotEmpty);
+      expect(frameColors(), {tone.bad});
+    }, variant: windows);
+
     for (final (locale, reason) in const [
       (Locale('en'), "Can't tell what this is. Choose how to match it."),
       (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '認不出這是什麼，選一個匹配方式'),
