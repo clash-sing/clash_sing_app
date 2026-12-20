@@ -1145,6 +1145,42 @@ abstract class S {
   /// **'正在启动服务，请稍候…'**
   String get serviceRestoreStarting;
 
+  /// No description provided for @serviceInstallHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装时会请求管理员权限。'**
+  String get serviceInstallHint;
+
+  /// No description provided for @serviceInstallNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装服务'**
+  String get serviceInstallNow;
+
+  /// No description provided for @serviceInstallLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'以后再说'**
+  String get serviceInstallLater;
+
+  /// No description provided for @serviceInstalling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在安装服务，请稍候…'**
+  String get serviceInstalling;
+
+  /// No description provided for @serviceInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务没有装上。下次打开 Clash Sing 时会再问一次。'**
+  String get serviceInstallFailed;
+
+  /// No description provided for @close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get close;
+
   /// No description provided for @on.
   ///
   /// In zh, this message translates to:

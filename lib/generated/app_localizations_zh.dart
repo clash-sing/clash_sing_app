@@ -551,6 +551,24 @@ class SZh extends S {
   String get serviceRestoreStarting => '正在启动服务，请稍候…';
 
   @override
+  String get serviceInstallHint => '安装时会请求管理员权限。';
+
+  @override
+  String get serviceInstallNow => '安装服务';
+
+  @override
+  String get serviceInstallLater => '以后再说';
+
+  @override
+  String get serviceInstalling => '正在安装服务，请稍候…';
+
+  @override
+  String get serviceInstallFailed => '服务没有装上。下次打开 Clash Sing 时会再问一次。';
+
+  @override
+  String get close => '关闭';
+
+  @override
   String get on => '开启';
 
   @override
@@ -1997,6 +2015,24 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreStarting => '正在啟動服務，請稍候…';
+
+  @override
+  String get serviceInstallHint => '安裝時會請求管理員權限。';
+
+  @override
+  String get serviceInstallNow => '安裝服務';
+
+  @override
+  String get serviceInstallLater => '以後再說';
+
+  @override
+  String get serviceInstalling => '正在安裝服務，請稍候…';
+
+  @override
+  String get serviceInstallFailed => '服務沒有裝上。下次開啟 Clash Sing 時會再問一次。';
+
+  @override
+  String get close => '關閉';
 
   @override
   String get on => '開啟';

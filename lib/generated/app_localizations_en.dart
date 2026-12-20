@@ -563,6 +563,26 @@ class SEn extends S {
   String get serviceRestoreStarting => 'Starting service, please wait…';
 
   @override
+  String get serviceInstallHint =>
+      'Installing asks for administrator permission.';
+
+  @override
+  String get serviceInstallNow => 'Install service';
+
+  @override
+  String get serviceInstallLater => 'Not now';
+
+  @override
+  String get serviceInstalling => 'Installing the service…';
+
+  @override
+  String get serviceInstallFailed =>
+      'The service was not installed. Clash Sing will ask again the next time it opens.';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get on => 'On';
 
   @override

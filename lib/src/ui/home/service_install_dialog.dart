@@ -1,0 +1,74 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Windows 上没有检测到系统服务时问一次：装不装由用户定。
+///
+/// 安装要等管理员权限的确认（UAC），等的时候对话框保持打开、写着在装；装好了自己关掉，
+/// 没装上（在权限确认上点了否、安装失败）时说一句，由用户关掉。[install] 返回装没装上。
+Future<void> showServiceInstallDialog(BuildContext context, {required Future<bool> Function() install}) =>
+    showDialog<void>(
+      context: context,
+      // 装的过程中误点外面关掉，就看不到结果了
+      barrierDismissible: false,
+      builder: (_) => _ServiceInstallDialog(install: install),
+    );
+
+enum _Step { ask, installing, failed }
+
+class _ServiceInstallDialog extends StatefulWidget {
+  const _ServiceInstallDialog({required this.install});
+
+  final Future<bool> Function() install;
+
+  @override
+  State<_ServiceInstallDialog> createState() => _ServiceInstallDialogState();
+}
+
+class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
+  var _step = _Step.ask;
+
+  Future<void> _install() async {
+    setState(() => _step = _Step.installing);
+    var ok = false;
+    try {
+      ok = await widget.install();
+    } catch (e) {
+      AppLogger.w('安装系统服务异常: $e');
+    }
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _step = _Step.failed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.serviceNotInstalledTitle),
+      content: switch (_step) {
+        _Step.ask => Text('${s.serviceNotInstalledMessage}\n${s.serviceInstallHint}'),
+        _Step.installing => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 16),
+            Flexible(child: Text(s.serviceInstalling)),
+          ],
+        ),
+        _Step.failed => Text(s.serviceInstallFailed),
+      },
+      actions: dialogActions([
+        if (_step == _Step.ask) ...[
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.serviceInstallLater)),
+          FilledButton(onPressed: _install, child: Text(s.serviceInstallNow)),
+        ],
+        if (_step == _Step.failed) TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+      ]),
+    );
+  }
+}

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
@@ -379,7 +380,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((profileId, proxyState is ProxyStarted));
 
-    // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
+    // 服务未安装时问一次装不装（见 showServiceInstallDialog）。本次运行只弹一次。
     // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
     final windowsServiceState = context
         .select<WindowsServiceCubit, WindowsServiceState>(
@@ -391,7 +392,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             windowsServiceState.status == WindowsServiceStatus.unknown)) {
       _windowsServicePromptShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showNotInstalledDialog(windowsServiceState.status);
+        if (mounted) _showNotInstalledDialog();
       });
     }
 
@@ -1578,27 +1579,8 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 弹出"系统服务未安装"提示对话框（验证检测链路用）。
   ///
   /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
-  void _showNotInstalledDialog(WindowsServiceStatus status) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).serviceNotInstalledTitle),
-        content: Text(
-          '${S.of(context).serviceNotInstalledMessage}\n'
-          '${S.of(context).detectedServiceStatus(status.name)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              context.read<WindowsServiceCubit>().install();
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(S.of(context).ok),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
-    );
+  void _showNotInstalledDialog() {
+    showServiceInstallDialog(context, install: context.read<WindowsServiceCubit>().install);
   }
 
   // —— 页头：品牌、状态、读数。都是文字，不能点 ——

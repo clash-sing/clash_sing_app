@@ -1,0 +1,84 @@
+import 'dart:async';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Windows 上没有检测到系统服务时问一次：装不装由用户定，不点「确定」就装。
+/// 安装要等管理员权限的确认，等的时候对话框写着在装；没装上时说一句。
+void main() {
+  late int calls;
+  late Completer<bool> result;
+
+  Future<void> open(WidgetTester tester) async {
+    calls = 0;
+    result = Completer<bool>();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showServiceInstallDialog(
+                context,
+                install: () {
+                  calls++;
+                  return result.future;
+                },
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('两个键：以后再说、安装服务；不写检测状态那一行调试信息', (tester) async {
+    await open(tester);
+    expect(find.text('未检测到系统服务'), findsOneWidget);
+    expect(find.text('以后再说'), findsOneWidget);
+    expect(find.text('安装服务'), findsOneWidget);
+    expect(find.textContaining('检测状态'), findsNothing);
+    expect(find.textContaining('管理员权限'), findsOneWidget);
+  });
+
+  testWidgets('点「以后再说」：关掉，不装', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('以后再说'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(calls, 0);
+  });
+
+  testWidgets('点「安装服务」：等的时候写着在装、键都收起；装好了自己关掉', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    expect(calls, 1);
+    expect(find.textContaining('正在安装服务'), findsOneWidget);
+    expect(find.text('安装服务'), findsNothing);
+    expect(find.text('以后再说'), findsNothing);
+    result.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('没装上（例如在权限确认上点了否）：说一句，点「关闭」关掉', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('安装服务'));
+    await tester.pump();
+    result.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('没有装上'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+}
