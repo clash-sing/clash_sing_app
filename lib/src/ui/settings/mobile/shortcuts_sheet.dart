@@ -25,7 +25,8 @@ void showShortcutsSheet(BuildContext context) {
             first: _Group(l10n.shortcutPages, [
               row(l10n.navHome, DesktopCommand.home),
               row(l10n.navProxies, DesktopCommand.proxies),
-              row(l10n.navProfiles, DesktopCommand.subscriptions),
+              // 和侧栏那一项同一个词
+              row(l10n.subscriptions, DesktopCommand.subscriptions),
               row(l10n.appendRules, DesktopCommand.rules),
               row(l10n.navSettings, DesktopCommand.settings),
               row(l10n.logs, DesktopCommand.openLogs),

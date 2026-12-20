@@ -111,7 +111,8 @@ class DesktopSidebar extends StatelessWidget {
     final items = [
       (CsIcons.home, CsIconsFilled.home, l10n.navHome),
       (CsIcons.public, CsIconsFilled.public, l10n.navProxies),
-      (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.navProfiles),
+      // 和订阅页的标题、按钮同一个词（手机底栏的位置窄，英文用短词 navProfiles）
+      (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.subscriptions),
       (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.appendRules),
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
       // 日志的图标没有实心的一份：选中时靠深蓝底区分

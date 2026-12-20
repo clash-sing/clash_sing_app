@@ -65,6 +65,16 @@ void main() {
       expect(DesktopDialogRoute.open.value, 0);
     }, variant: TargetPlatformVariant.desktop());
 
+    testWidgets('英文界面：订阅页那一行写 Subscriptions，和侧栏同一个词', (tester) async {
+      final context = await host(tester, locale: const Locale('en'));
+      showShortcutsSheet(context);
+      await tester.pumpAndSettle();
+      expect(find.text('Subscriptions'), findsOneWidget);
+      expect(find.text('Profiles'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     for (final locale in const [Locale('zh'), Locale('en')]) {
       testWidgets('最小的窗口、1.5 倍字号（$locale）：不溢出，「关闭」在窗口里', (tester) async {
         final context = await host(tester, size: const Size(520, 600), locale: locale, textScale: 1.5);

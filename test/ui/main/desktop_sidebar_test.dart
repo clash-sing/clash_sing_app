@@ -18,6 +18,7 @@ void main() {
     bool logsSelected = false,
     Widget? status,
     double height = 700,
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(900, height);
@@ -25,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
-        locale: const Locale('zh'),
+        locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
         home: Scaffold(
@@ -52,6 +53,12 @@ void main() {
   }
 
   const power = ValueKey('power-button');
+
+  testWidgets('英文界面：订阅那一项写 Subscriptions，和订阅页的标题、按钮同一个词', (tester) async {
+    await pump(tester, locale: const Locale('en'));
+    expect(find.text('Subscriptions'), findsOneWidget);
+    expect(find.text('Profiles'), findsNothing);
+  });
 
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
     final picked = <int>[];
