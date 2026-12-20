@@ -884,8 +884,22 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
-                    child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
+                    padding: const EdgeInsets.fromLTRB(24, 18, 20, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Expanded(flex: 3, child: KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true))),
+                        const SizedBox(width: 16),
+                        // 这一次连接连了多久、用了多少：和「断开」右边对齐，压在读数的底线上
+                        const Flexible(
+                          flex: 2,
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: 4),
+                            child: Align(alignment: AlignmentDirectional.bottomEnd, child: SessionUsage()),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   SizedBox(
                     height: _waveHeight,

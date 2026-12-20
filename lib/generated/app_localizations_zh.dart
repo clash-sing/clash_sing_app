@@ -1440,6 +1440,24 @@ class SZh extends S {
   String get allNodes => '全部节点';
 
   @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分钟';
+
+  @override
   String get colName => '名称';
 
   @override
@@ -3092,6 +3110,24 @@ class SZhHant extends SZh {
 
   @override
   String get allNodes => '全部節點';
+
+  @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分鐘';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小時 $minutes 分鐘';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分鐘';
 
   @override
   String get colName => '名稱';

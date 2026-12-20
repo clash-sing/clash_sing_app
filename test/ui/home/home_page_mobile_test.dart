@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
@@ -365,6 +366,32 @@ void main() {
         }
       });
     }
+
+    testWidgets('看到了这一次连接的开始：读数那一行的右边写「本次」连了多久、用了多少，和「断开」右边对齐', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
+      addTearDown(() => LiveTraffic.since.value = null);
+      try {
+        // 窗口窄时（内容区 540）也写得全
+        await open(tester, 540);
+        final usage = find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage));
+        expect(usage, findsOneWidget);
+        final speed = rectOf(tester, 'home-speed');
+        for (final line in tester.widgetList<Text>(find.descendant(of: usage, matching: find.byType(Text)))) {
+          final rect = tester.getRect(find.byWidget(line));
+          expect(rect.right, closeTo(rectOf(tester, 'home-disconnect').right, 4), reason: line.data);
+          expect(rect.top, greaterThanOrEqualTo(speed.top), reason: line.data);
+          expect(rect.bottom, lessThanOrEqualTo(speed.bottom), reason: line.data);
+        }
+        expect(find.text('本次 3 分钟'), findsOneWidget);
+        // 两行都写得全，不截断
+        for (final line in tester.renderObjectList<RenderParagraph>(find.descendant(of: usage, matching: find.byType(RichText)))) {
+          expect(line.didExceedMaxLines, isFalse);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
 
     testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;

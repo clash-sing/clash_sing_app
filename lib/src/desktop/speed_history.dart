@@ -92,7 +92,20 @@ abstract final class LiveTraffic {
   /// 曲线写它，上面的两个读数读它：停着的时候读数换成那一秒的。
   static final ValueNotifier<int?> scrub = ValueNotifier(null);
 
+  /// 这一次连接是什么时候连上的：看到「连接中」变成「已连接」的那一刻。App 打开时内核已经连着
+  /// （没看到连接中）就不知道，是 null；不是已连接时也是 null。主页「本次」那一行读它。
+  static final ValueNotifier<DateTime?> since = ValueNotifier(null);
+
+  /// 取现在的时刻。测试里换成固定的。
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
   static void track(VpnState previous, VpnState current) {
+    if (current.proxyState is! ProxyStarted) {
+      since.value = null;
+    } else if (previous.proxyState is ProxyStarting) {
+      since.value = clock();
+    }
     if (current.proxyState is! ProxyStarted) {
       fresh.value = false;
     } else if (previous.proxyState is ProxyStarted && !identical(previous.clientStatus, current.clientStatus)) {
@@ -623,4 +636,44 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) => old.samples != samples || old.down != down || old.up != up;
+}
+
+/// 主页上「本次」那两行：这一次连接连了多久，下载、上传一共多少。
+///
+/// 只在看到了这一次连接的开始时写（见 [LiveTraffic.since]）：App 打开时内核已经连着的话，
+/// 开始的时刻不知道，内核报的累计量也是从 App 开始读的时候算起的，写出来不是「这一次」的。
+class SessionUsage extends StatelessWidget {
+  const SessionUsage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<DateTime?>(
+      valueListenable: LiveTraffic.since,
+      builder: (context, since, _) {
+        if (since == null) return const SizedBox.shrink();
+        // 内核每秒报一次累计量：跟着它刷新，时长也就跟着走
+        final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
+        final l10n = S.of(context);
+        final elapsed = LiveTraffic.clock().difference(since);
+        final minutes = elapsed.inMinutes % 60;
+        final duration = elapsed.inMinutes < 1
+            ? l10n.sessionUnderMinute
+            : elapsed.inHours < 1
+            ? l10n.sessionMinutes(minutes)
+            : l10n.sessionHours(elapsed.inHours, minutes);
+        final style = TextStyle(fontSize: 12, color: AppTone.of(context).mut, height: 1.4);
+        final down = BytesFormat.format(status?.downlinkTotal ?? 0, decimals: 1);
+        final up = BytesFormat.format(status?.uplinkTotal ?? 0, decimals: 1);
+        // 两行：上面连了多久，下面用了多少。窄的窗口里一行写不下
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(l10n.sessionDuration(duration), maxLines: 1, softWrap: false, style: style),
+            Text('↓ $down  ↑ $up', maxLines: 1, softWrap: false, style: style),
+          ],
+        );
+      },
+    );
+  }
 }

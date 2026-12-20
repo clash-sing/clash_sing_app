@@ -2699,6 +2699,30 @@ abstract class S {
   /// **'全部节点'**
   String get allNodes;
 
+  /// No description provided for @sessionDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次 {duration}'**
+  String sessionDuration(String duration);
+
+  /// No description provided for @sessionMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String sessionMinutes(int minutes);
+
+  /// No description provided for @sessionHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'{hours} 小时 {minutes} 分钟'**
+  String sessionHours(int hours, int minutes);
+
+  /// No description provided for @sessionUnderMinute.
+  ///
+  /// In zh, this message translates to:
+  /// **'不到 1 分钟'**
+  String get sessionUnderMinute;
+
   /// No description provided for @colName.
   ///
   /// In zh, this message translates to:

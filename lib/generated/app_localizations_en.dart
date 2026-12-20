@@ -1499,6 +1499,24 @@ class SEn extends S {
   String get allNodes => 'All proxies';
 
   @override
+  String sessionDuration(String duration) {
+    return 'This session $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get sessionUnderMinute => 'under 1 min';
+
+  @override
   String get colName => 'Name';
 
   @override
