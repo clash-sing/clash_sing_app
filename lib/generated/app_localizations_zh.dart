@@ -1271,6 +1271,9 @@ class SZh extends S {
   String get noMatchingProxies => '没有匹配的节点';
 
   @override
+  String get copy => '复制';
+
+  @override
   String get copied => '已复制';
 
   @override
@@ -2745,6 +2748,9 @@ class SZhHant extends SZh {
 
   @override
   String get noMatchingProxies => '沒有符合的節點';
+
+  @override
+  String get copy => '複製';
 
   @override
   String get copied => '已複製';

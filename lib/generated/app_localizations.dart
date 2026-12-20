@@ -2411,6 +2411,12 @@ abstract class S {
   /// **'没有匹配的节点'**
   String get noMatchingProxies;
 
+  /// No description provided for @copy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get copy;
+
   /// No description provided for @copied.
   ///
   /// In zh, this message translates to:

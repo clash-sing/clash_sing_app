@@ -162,8 +162,8 @@ class DesktopHomeRig {
     await vpn.close();
   }
 
-  /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  Widget page({bool stubNodes = true}) => MultiBlocProvider(
+  /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。[locale] 是界面语言。
+  Widget page({bool stubNodes = true, Locale locale = const Locale('zh')}) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -175,7 +175,7 @@ class DesktopHomeRig {
     ],
     child: MaterialApp(
       theme: lightTheme,
-      locale: const Locale('zh'),
+      locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
       home: DesktopShellScope(

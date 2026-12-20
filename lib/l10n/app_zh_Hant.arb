@@ -524,6 +524,7 @@
   "actionCancelConnect": "取消連線",
   "searchProxies": "搜尋節點",
   "noMatchingProxies": "沒有符合的節點",
+  "copy": "複製",
   "copied": "已複製",
   "copyLink": "複製連結",
   "copyAll": "複製全部",

@@ -1319,6 +1319,9 @@ class SEn extends S {
   String get noMatchingProxies => 'No matching proxies';
 
   @override
+  String get copy => 'Copy';
+
+  @override
   String get copied => 'Copied';
 
   @override

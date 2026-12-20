@@ -1128,8 +1128,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ? null
                                 : DesktopStatus.reasonText(l10n, kind ?? VpnErrorKind.other, detail);
                             if (reason == null) return const SizedBox.shrink();
-                            // 前面有一句「怎么办」时分开排：那一句最多 2 行，下面的原文至少露出 1 行
-                            // （那一句可能让人把原文发出去），加起来仍是 3 行
+                            // 前面有一句「怎么办」时分开排：那一句是固定的说明，整句写出；下面的原文
+                            // 字小一号、颜色更淡，最多 2 行，悬停看全文，旁边能复制（那一句可能让人把原文发出去）
                             final cut = reason.indexOf('\n');
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
@@ -1154,16 +1154,12 @@ class _HomePageMobileState extends State<HomePageMobile>
                                             Text(
                                               reason.substring(0, cut),
                                               textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: quiet,
+                                              style: quiet.copyWith(color: tone.ink),
                                             ),
-                                            Text(
-                                              reason.substring(cut + 1),
-                                              textAlign: TextAlign.center,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: quiet,
+                                            const SizedBox(height: 4),
+                                            _RawReason(
+                                              text: reason.substring(cut + 1),
+                                              style: quiet.copyWith(fontSize: 11),
                                             ),
                                           ],
                                         ),
@@ -2661,6 +2657,42 @@ class _SpeedText extends StatelessWidget {
         BytesFormat.format(status.downlink, decimals: 1),
       ),
       child: ExcludeSemantics(child: speedLines(style, strong, speed(status.uplink), speed(status.downlink))),
+    );
+  }
+}
+
+/// 连接失败时内核给的原文：最多 2 行，悬停看全文，旁边一个「复制」把全文放进剪贴板。
+class _RawReason extends StatelessWidget {
+  const _RawReason({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Tooltip(
+            message: text,
+            child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ),
+        const SizedBox(width: 6),
+        TextButton(
+          onPressed: () => copyText(context, text),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(0, 28),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: tone.ink,
+            textStyle: TextStyle(fontSize: style.fontSize, fontWeight: FontWeight.w700),
+          ),
+          child: Text(S.of(context).copy),
+        ),
+      ],
     );
   }
 }

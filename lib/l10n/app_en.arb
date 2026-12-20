@@ -524,6 +524,7 @@
   "actionCancelConnect": "Cancel connection",
   "searchProxies": "Search proxies",
   "noMatchingProxies": "No matching proxies",
+  "copy": "Copy",
   "copied": "Copied",
   "copyLink": "Copy link",
   "copyAll": "Copy all",
