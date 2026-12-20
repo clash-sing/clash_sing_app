@@ -105,6 +105,7 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
       dot: pick(const Color(0xFF2449BE), const Color(0xFF868A99), const Color(0xFF7C9BFF), const Color(0xFF8E97AF)),
       bad: base.bad,
       scrim: base.scrim,
+      shadow: base.shadow,
       fast: base.fast,
       medium: base.medium,
       slow: base.slow,

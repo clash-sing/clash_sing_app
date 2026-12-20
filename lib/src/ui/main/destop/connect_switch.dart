@@ -141,7 +141,9 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: on ? tone.onPower : knob,
-                            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
+                            boxShadow: [
+                              BoxShadow(color: tone.shadow.withValues(alpha: 0.2), blurRadius: 3, offset: const Offset(0, 1)),
+                            ],
                           ),
                           // 还没到位：滑块上转一圈。没有订阅：画一个加号（点了去添加订阅）。
                           // 不用整体变淡来表示：变淡以后轨道和底色分不开

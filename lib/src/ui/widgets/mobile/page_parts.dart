@@ -710,7 +710,7 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
             key: const ValueKey('panel-dialog'),
             color: DesktopLook.sheet(AppTone.of(dialogContext), Theme.of(dialogContext).brightness),
             elevation: 12,
-            shadowColor: const Color(0x66051A48),
+            shadowColor: AppTone.of(dialogContext).shadow.withValues(alpha: 0.4),
             shape: RoundedRectangleBorder(
               borderRadius: const BorderRadius.all(Radius.circular(18)),
               side: DesktopLook.edge(AppTone.of(dialogContext)),

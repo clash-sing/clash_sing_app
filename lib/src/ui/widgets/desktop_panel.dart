@@ -67,7 +67,7 @@ class DesktopPanel extends StatelessWidget {
             key: ValueKey('$name-panel'),
             color: DesktopLook.sheet(tone, Theme.of(context).brightness),
             elevation: 12,
-            shadowColor: const Color(0x66051A48),
+            shadowColor: tone.shadow.withValues(alpha: 0.4),
             shape: RoundedRectangleBorder(
               borderRadius: const BorderRadius.all(Radius.circular(18)),
               side: DesktopLook.edge(tone),

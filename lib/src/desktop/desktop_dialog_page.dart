@@ -144,7 +144,9 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
                 color: DesktopLook.sheet(tone, Theme.of(context).brightness),
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
                 border: Border.fromBorderSide(DesktopLook.edge(tone)),
-                boxShadow: const [BoxShadow(color: Color(0x40051A48), blurRadius: 60, offset: Offset(0, 24))],
+                boxShadow: [
+                  BoxShadow(color: tone.shadow.withValues(alpha: 0.25), blurRadius: 60, offset: const Offset(0, 24)),
+                ],
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
