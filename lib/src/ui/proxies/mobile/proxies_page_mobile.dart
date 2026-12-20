@@ -841,8 +841,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   Widget _buildNotConnectedNote() {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+    // 窗口很宽时和工具栏停在同一条右边线（跟着下面的表收），「连接」不离说明太远
+    return LayoutBuilder(builder: (context, full) => Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + _tableEnd(context, full.maxWidth), 8),
       child: DecoratedBox(
         key: const ValueKey('proxies-not-connected'),
         decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
@@ -866,7 +867,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildNoGroups({required bool hasProfile, required bool connected}) {

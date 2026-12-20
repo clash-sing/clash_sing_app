@@ -165,6 +165,24 @@ void main() {
     expect(tester.getRect(test).right, greaterThan(1370));
   }, variant: TargetPlatformVariant.desktop());
 
+  testWidgets('窗口很宽、没连接：说明那一条和工具栏停在同一条右边线（单列时跟着表收，多列时占满）', (tester) async {
+    final note = find.byKey(const ValueKey('proxies-not-connected'));
+    final test = find.byKey(const ValueKey('proxies-test'));
+    SettingsStorage().proxiesViewMode = 1;
+    await pump(tester, width: 1600);
+    vpn.push(const VpnState());
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note).right, moreOrLessEquals(tester.getRect(test).right, epsilon: 0.5));
+    // 「连接」键贴着说明，不在窗口另一头
+    expect(tester.getRect(find.byKey(const ValueKey('proxies-connect'))).right, lessThan(1000));
+    SettingsStorage().proxiesViewMode = 0;
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, width: 1600);
+    vpn.push(const VpnState());
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note).right, moreOrLessEquals(tester.getRect(test).right, epsilon: 0.5));
+  }, variant: TargetPlatformVariant.desktop());
+
   testWidgets('平板（触控）横屏、单列：一行最宽 640，工具栏的右边跟着行收', (tester) async {
     SettingsStorage().proxiesViewMode = 1;
     await pump(tester, width: 1064);
