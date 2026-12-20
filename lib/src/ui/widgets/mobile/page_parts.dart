@@ -146,7 +146,8 @@ class RoundIconButton extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color ?? (primary ? tone.sel : tone.card),
+                // 鼠标操作的平台：画在内容面上，深色下面板色和内容面分不开，用内容面上的填充色
+                color: color ?? (primary ? tone.sel : (isDesktopPlatform ? DesktopLook.fill(tone) : tone.card)),
               ),
               child:
                   child ??

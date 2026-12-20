@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -144,7 +145,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       key: const ValueKey('logs-copy-all'),
                       size: CapsuleSize.header,
                       grow: false,
-                      color: tone.card,
+                      // 画在内容面上：深色下面板色和内容面分不开
+                      color: DesktopLook.fill(tone),
                       semanticLabel: l10n.copyAll,
                       onTap: () {
                         final rows = filterLogs(cubit.state.logs, _query);

@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -88,6 +92,60 @@ void main() {
           expect(tester.getRect(find.byType(EmptyMark)).bottom, lessThan(tester.getRect(find.text(l10n.noLogsYet)).top));
         } else {
           expect(find.byType(EmptyMark), findsNothing);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+  });
+
+  testWidgets('深色、鼠标操作的平台：标题栏的圆形按钮和「复制全部」用内容面上的填充色，看得出是按钮；手机不变', (tester) async {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        tester.view.physicalSize = const Size(800, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final vpnBloc = _StatefulFakeVpnBloc(const VpnState(proxyState: ProxyStarted()));
+        addTearDown(vpnBloc.close);
+        if (!sl.isRegistered<VpnBloc>()) {
+          sl.registerSingleton<VpnBloc>(vpnBloc);
+          addTearDown(() => sl.unregister<VpnBloc>());
+        }
+        final logCubit = _FakeLogCubit(
+          LogState(
+            isListening: false,
+            logs: const [SingBoxLog(log: 'info node-a example.com', level: LogLevel.info)],
+            levelFilters: const {},
+          ),
+        );
+        addTearDown(logCubit.close);
+        await tester.pumpWidget(
+          BlocProvider<VpnBloc>.value(
+            value: vpnBloc,
+            child: MaterialApp(
+              key: ValueKey(platform),
+              theme: darkTheme,
+              home: LogPage(cubit: logCubit),
+              localizationsDelegates: S.localizationsDelegates,
+              supportedLocales: S.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
+        final tone = AppTone.of(tester.element(find.byType(LogPage)));
+        final l10n = S.of(tester.element(find.byType(LogPage)));
+        final filter = find.byWidgetPredicate((w) => w is RoundIconButton && w.tooltip == l10n.logLevel);
+        final circle = tester
+            .widgetList<Container>(find.descendant(of: filter, matching: find.byType(Container)))
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .firstWhere((d) => d.shape == BoxShape.circle);
+        if (platform == TargetPlatform.windows) {
+          expect(circle.color, DesktopLook.fill(tone), reason: '圆形按钮的底色和内容面几乎同色');
+          expect(tester.widget<Capsule>(find.byKey(const ValueKey('logs-copy-all'))).color, DesktopLook.fill(tone));
+        } else {
+          expect(circle.color, tone.card);
         }
       } finally {
         debugDefaultTargetPlatformOverride = null;
