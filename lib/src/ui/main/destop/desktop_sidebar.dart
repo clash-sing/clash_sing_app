@@ -115,8 +115,10 @@ class DesktopSidebar extends StatelessWidget {
       (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.subscriptions),
       (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.appendRules),
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
-      // 日志的图标没有实心的一份：选中时靠深蓝底区分
-      if (onLogs != null) (CsIcons.reorder, CsIcons.reorder, l10n.logs),
+      // 日志是一张文档：原来的四条横线和附加规则（几条横线加「+」）在只剩图标的窄侧栏里分不开。
+      // 图标字体 CsSymbols 里没有文档，用 Material 图标字体里的（随框架打包）。
+      // 没有实心的一份：选中时靠深蓝底区分
+      if (onLogs != null) (Icons.description_outlined, Icons.description_outlined, l10n.logs),
     ];
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,

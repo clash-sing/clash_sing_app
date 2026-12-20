@@ -115,6 +115,18 @@ void main() {
     expect(picked, isEmpty);
   });
 
+  testWidgets('日志的图标是一张文档，和附加规则（几条横线加「+」）一眼分得开；选没选中都是它', (tester) async {
+    IconData iconOf(String label) => tester
+        .widget<Icon>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Icon)))
+        .icon!;
+    for (final selected in [false, true]) {
+      await pump(tester, onLogs: () {}, logsSelected: selected);
+      final logs = iconOf('日志');
+      expect(logs, Icons.description_outlined, reason: selected ? '选中' : '没选中');
+      expect(logs, isNot(iconOf('附加规则')));
+    }
+  });
+
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester, index: 2, onLogs: () {}, logsSelected: true);
