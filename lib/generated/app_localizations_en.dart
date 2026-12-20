@@ -245,6 +245,10 @@ class SEn extends S {
   String get ruleMatchUnknown => 'Choose how to match';
 
   @override
+  String get ruleTypeNeeded =>
+      'Can\'t tell what this is. Choose how to match it.';
+
+  @override
   String get ruleGroupSites => 'Websites';
 
   @override

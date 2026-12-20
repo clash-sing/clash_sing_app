@@ -231,6 +231,9 @@ class SZh extends S {
   String get ruleMatchUnknown => '请选择匹配方式';
 
   @override
+  String get ruleTypeNeeded => '认不出这是什么，选一个匹配方式';
+
+  @override
   String get ruleGroupSites => '网站';
 
   @override
@@ -1829,6 +1832,9 @@ class SZhHant extends SZh {
 
   @override
   String get ruleMatchUnknown => '請選擇匹配方式';
+
+  @override
+  String get ruleTypeNeeded => '認不出這是什麼，選一個匹配方式';
 
   @override
   String get ruleGroupSites => '網站';

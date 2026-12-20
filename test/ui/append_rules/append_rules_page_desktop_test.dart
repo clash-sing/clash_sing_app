@@ -304,15 +304,70 @@ void main() {
       expect(frame().error, isFalse);
       await tester.tap(key('rule-confirm'));
       await tester.pumpAndSettle();
-      expect(frame().error, isTrue);
-      expect(inside('rule-hint', '请选择匹配方式'), findsOneWidget);
+      expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
 
       await pick(tester, 'rule-type', '端口');
       await tester.tap(key('rule-confirm'));
       await tester.pumpAndSettle();
+      expect(frame().error, isTrue);
       expect(inside('rule-hint', '规则格式错误'), findsOneWidget);
       expect(stored(), isEmpty);
     }, variant: windows);
+
+    // 认不出时要改的是匹配方式，不是内容：红框、抖动和焦点都给匹配方式
+    testWidgets('认不出内容：红框画在匹配方式上，它抖一下、拿到焦点；内容框不红不抖；选了匹配方式红框撤掉', (tester) async {
+      await pump(tester);
+      FieldFrame frame() => tester.widget(find.ancestor(of: input, matching: find.byType(FieldFrame)));
+      bool typeError() => find
+          .descendant(
+            of: key('rule-type'),
+            matching: find.byWidgetPredicate((w) => w is Container && w.foregroundDecoration != null),
+          )
+          .evaluate()
+          .isNotEmpty;
+      bool focusedIn(Finder f) {
+        final focused = FocusManager.instance.primaryFocus?.context;
+        if (focused == null) return false;
+        final target = tester.element(f);
+        var found = focused == target;
+        focused.visitAncestorElements((e) => !(found = e == target));
+        return found;
+      }
+
+      await tester.enterText(input, '999999');
+      await tester.pumpAndSettle();
+      // 加之前说明里就写为什么
+      expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
+      final inputX = tester.getTopLeft(input).dx;
+      final typeX = tester.getTopLeft(key('rule-type')).dx;
+      await tester.tap(key('rule-confirm'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(tester.getTopLeft(input).dx, inputX);
+      expect(tester.getTopLeft(key('rule-type')).dx, isNot(typeX));
+      await tester.pumpAndSettle();
+      expect(frame().error, isFalse);
+      expect(typeError(), isTrue);
+      expect(focusedIn(key('rule-type')), isTrue);
+      expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
+      expect(stored(), isEmpty);
+
+      await pick(tester, 'rule-type', '端口');
+      expect(typeError(), isFalse);
+    }, variant: windows);
+
+    for (final (locale, reason) in const [
+      (Locale('en'), "Can't tell what this is. Choose how to match it."),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '認不出這是什麼，選一個匹配方式'),
+    ]) {
+      testWidgets('认不出内容的原因（$locale）', (tester) async {
+        await pump(tester, locale: locale);
+        await tester.enterText(input, '999999');
+        await tester.tap(key('rule-confirm'));
+        await tester.pumpAndSettle();
+        expect(inside('rule-hint', reason), findsOneWidget);
+      }, variant: windows);
+    }
 
     testWidgets('没填时说明里写按哪个键添加：Windows 写 Enter', (tester) async {
       await pump(tester);

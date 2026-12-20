@@ -80,6 +80,8 @@
   "ruleMatchAuto": "自动识别",
   "ruleMatchPick": "请选择",
   "ruleMatchUnknown": "请选择匹配方式",
+  "ruleTypeNeeded": "认不出这是什么，选一个匹配方式",
+  "@ruleTypeNeeded": {"description": "桌面规则页：内容认不出、要自己选匹配方式时的说明和报错"},
   "ruleGroupSites": "网站",
   "ruleGroupApps": "应用",
   "ruleGroupAddresses": "地址",

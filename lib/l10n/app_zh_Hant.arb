@@ -80,6 +80,7 @@
   "ruleMatchAuto": "自動識別",
   "ruleMatchPick": "請選擇",
   "ruleMatchUnknown": "請選擇匹配方式",
+  "ruleTypeNeeded": "認不出這是什麼，選一個匹配方式",
   "ruleGroupSites": "網站",
   "ruleGroupApps": "應用程式",
   "ruleGroupAddresses": "位址",

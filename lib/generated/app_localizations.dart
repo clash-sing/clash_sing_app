@@ -515,6 +515,12 @@ abstract class S {
   /// **'请选择匹配方式'**
   String get ruleMatchUnknown;
 
+  /// 桌面规则页：内容认不出、要自己选匹配方式时的说明和报错
+  ///
+  /// In zh, this message translates to:
+  /// **'认不出这是什么，选一个匹配方式'**
+  String get ruleTypeNeeded;
+
   /// No description provided for @ruleGroupSites.
   ///
   /// In zh, this message translates to:

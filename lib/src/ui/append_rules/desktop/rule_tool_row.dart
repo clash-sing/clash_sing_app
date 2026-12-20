@@ -58,10 +58,40 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
   int? get formProfileId => widget.profileId;
 
   @override
+  String unknownTypeError(S l10n) => l10n.ruleTypeNeeded;
+
+  final _typeFocus = FocusNode();
+
+  /// 没填对时抖哪一个：认不出内容时抖匹配方式，别的抖输入框。
+  final _inputShake = ValueNotifier<int>(0);
+  final _typeShake = ValueNotifier<int>(0);
+
+  @override
   void initState() {
     super.initState();
     // 键挂在输入框自己的焦点节点上：方向键会被输入框里面的文字编辑先拿走，挂在外面收不到
     ruleFocus.onKeyEvent = _onKey;
+    ruleInvalid.addListener(_onInvalid);
+  }
+
+  @override
+  void dispose() {
+    _typeFocus.dispose();
+    _inputShake.dispose();
+    _typeShake.dispose();
+    super.dispose();
+  }
+
+  /// 内容认不出、要自己选匹配方式：要改的是匹配方式，报错标在它上面。
+  bool get _needType => ruleError != null && ruleMatch == null && ruleText.text.trim().isNotEmpty;
+
+  void _onInvalid() {
+    if (_needType) {
+      _typeShake.value++;
+      _typeFocus.requestFocus();
+    } else {
+      _inputShake.value++;
+    }
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -181,7 +211,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
     }
     if (ruleText.text.trim().isEmpty) return plain(hint);
     final match = ruleMatch;
-    if (match == null) return plain(l10n.ruleMatchUnknown);
+    if (match == null) return plain(l10n.ruleTypeNeeded);
     // 系统代理模式下，不走系统代理的程序内核看不到，按程序的规则也就不起作用
     if (isProcessRule(match.type) &&
         context.select((GlobalSettingsCubit c) => c.state.proxyMode == ProxyMode.systemProxy)) {
@@ -219,10 +249,10 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
         ((type != null && isProcessRule(type)) || (chosenType == null && empty));
     final radius = PointerDensity.rowRadius;
     return Shake(
-      signal: ruleInvalid,
+      signal: _inputShake,
       child: FieldFrame(
         radius: radius,
-        error: ruleError != null,
+        error: ruleError != null && !_needType,
         child: Container(
           height: height,
           decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: radius),
@@ -323,12 +353,17 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
       final m? => RuleRegistry.rules[m.type]!.getLabel(context),
       null => ruleText.text.trim().isEmpty ? l10n.ruleMatchAuto : l10n.ruleMatchPick,
     };
-    final type = _DropField(
-      key: const ValueKey('rule-type'),
-      name: l10n.ruleMatchBy,
-      value: typeLabel,
-      height: height,
-      items: () => _typeItems(l10n),
+    final type = Shake(
+      signal: _typeShake,
+      child: _DropField(
+        key: const ValueKey('rule-type'),
+        name: l10n.ruleMatchBy,
+        value: typeLabel,
+        height: height,
+        focusNode: _typeFocus,
+        error: _needType,
+        items: () => _typeItems(l10n),
+      ),
     );
     final target = _DropField(
       key: const ValueKey('rule-target'),
@@ -390,12 +425,24 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
 
 /// 一个下拉框：写着现在选的是什么，点开是菜单。
 class _DropField extends StatelessWidget {
-  const _DropField({super.key, required this.name, required this.value, required this.height, required this.items});
+  const _DropField({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.height,
+    this.focusNode,
+    this.error = false,
+    required this.items,
+  });
 
   /// 选的是什么（只读给读屏）。
   final String name;
   final String value;
   final double height;
+  final FocusNode? focusNode;
+
+  /// 没选对：一圈红框，和输入框出错时一样。
+  final bool error;
   final List<ContextMenuItem> Function() items;
 
   @override
@@ -404,12 +451,20 @@ class _DropField extends StatelessWidget {
     return Pressable(
       scale: 1,
       semanticLabel: '$name${S.of(context).a11ySeparator}$value',
+      focusNode: focusNode,
       focusRadius: PointerDensity.rowRadius,
       onTap: () => showMenuBelow(context, items()),
       child: Container(
         height: height,
         padding: const EdgeInsets.only(left: 12, right: 8),
         decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
+        // 画在上面一层，不占位：框出现时里面的字不动
+        foregroundDecoration: error
+            ? BoxDecoration(
+                borderRadius: PointerDensity.rowRadius,
+                border: Border.all(color: tone.bad, width: 2),
+              )
+            : null,
         child: Row(
           children: [
             Expanded(

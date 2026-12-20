@@ -38,6 +38,9 @@ mixin AddRuleForm<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
+  /// 内容认不出、要自己选匹配方式时写的原因。
+  String unknownTypeError(S l10n) => l10n.ruleMatchUnknown;
+
   /// 现在按什么匹配，以及会存下来的值；认不出是 null。
   ({String type, String value})? get ruleMatch {
     final raw = ruleText.text.trim();
@@ -72,7 +75,7 @@ mixin AddRuleForm<T extends StatefulWidget> on State<T> {
     final match = ruleMatch;
     final config = RuleRegistry.rules[match?.type];
     final error = match == null
-        ? (ruleText.text.trim().isEmpty ? l10n.pleaseInputRule : l10n.ruleMatchUnknown)
+        ? (ruleText.text.trim().isEmpty ? l10n.pleaseInputRule : unknownTypeError(l10n))
         : match.value.isEmpty
         ? l10n.pleaseInputRule
         : (config!.accepts(match.value) ? null : l10n.ruleFormatError);
