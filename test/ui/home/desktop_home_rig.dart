@@ -6,12 +6,14 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
@@ -22,6 +24,12 @@ class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
 
   final SubscriptionItemsState _state;
 
+  /// 每次更新的订阅 id，按先后。
+  final List<int> syncCalls = [];
+
+  /// 更新的结果；不给就是成功。
+  Future<bool> Function()? onSync;
+
   @override
   SubscriptionItemsState get state => _state;
 
@@ -29,7 +37,10 @@ class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   Future<void> ensureLoaded(int profileId) async {}
 
   @override
-  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async => true;
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
+    syncCalls.add(profileId);
+    return onSync == null ? true : await onSync!();
+  }
 }
 
 class _FixedGroupCubit extends GroupCubit {
@@ -147,6 +158,10 @@ class DesktopHomeRig {
   final vpn = RecordingVpnBloc();
   late final ProfileCubit profile;
   late final SubscriptionItemCubit subscription;
+
+  /// 订阅更新被调用的次数和结果（见 [_FixedSubscriptionItemCubit]）。
+  List<int> get syncCalls => (subscription as _FixedSubscriptionItemCubit).syncCalls;
+  set onSync(Future<bool> Function()? value) => (subscription as _FixedSubscriptionItemCubit).onSync = value;
   late final GroupCubit group;
   late final HomeProxiesCubit proxies;
   late final HomeConnectCubit connect;
@@ -163,7 +178,8 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。[locale] 是界面语言。
-  Widget page({bool stubNodes = true, Locale locale = const Locale('zh')}) => MultiBlocProvider(
+  /// [router] 为真时放在路由里：设置页是一个替身（`settings-stub`），用来看点了以后去没去设置页。
+  Widget page({bool stubNodes = true, Locale locale = const Locale('zh'), bool router = false}) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -173,14 +189,29 @@ class DesktopHomeRig {
       BlocProvider<HomeConnectCubit>.value(value: connect),
       BlocProvider<WindowsServiceCubit>.value(value: windowsService),
     ],
-    child: MaterialApp(
-      theme: lightTheme,
-      locale: locale,
-      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-      supportedLocales: S.supportedLocales,
-      home: DesktopShellScope(
-        child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
-      ),
-    ),
+    child: router
+        ? MaterialApp.router(
+            theme: lightTheme,
+            locale: locale,
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: AppRouter.home, builder: (_, _) => _home(stubNodes)),
+                GoRoute(path: AppRouter.settings, builder: (_, _) => const Text('settings-stub')),
+              ],
+            ),
+          )
+        : MaterialApp(
+            theme: lightTheme,
+            locale: locale,
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            home: _home(stubNodes),
+          ),
+  );
+
+  Widget _home(bool stubNodes) => DesktopShellScope(
+    child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
   );
 }

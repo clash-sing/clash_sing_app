@@ -1203,18 +1203,61 @@ class _HomePageMobileState extends State<HomePageMobile>
                           ),
                         ],
                         const SizedBox(height: 36),
-                        _IdleConnectButton(
-                          key: const ValueKey('home-idle-connect'),
-                          // 连接中：这颗键变成「取消」，点了停下这一次连接
-                          label: connecting
-                              ? l10n.cancel
-                              : failed
-                              ? l10n.retry
-                              : l10n.actionConnect,
-                          spokenLabel: connecting ? l10n.actionCancelConnect : null,
-                          cancel: connecting,
-                          busy: phase == ConnectionPhase.disconnecting,
-                          onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
+                        // 连接失败时按钮跟着原因走：订阅的配置内核读不了，再连一次也一样，按钮是「更新订阅」，
+                        // 更新好了接着连接；Windows 上端口被占用，「重试」旁边一颗「去设置」（换端口的设置在那里）
+                        ValueListenableBuilder<String?>(
+                          valueListenable: DesktopLog.failureReason,
+                          builder: (context, detail, _) {
+                            final kind = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
+                            final hint = failed && (kind ?? VpnErrorKind.other) == VpnErrorKind.other && detail != null
+                                ? VpnErrorText.hintOf(detail)
+                                : null;
+                            final update = !connecting && hint == VpnErrorHint.badConfig;
+                            final button = _IdleConnectButton(
+                              key: const ValueKey('home-idle-connect'),
+                              // 连接中：这颗键变成「取消」，点了停下这一次连接
+                              label: connecting
+                                  ? l10n.cancel
+                                  : update
+                                  ? l10n.syncSubscription
+                                  : failed
+                                  ? l10n.retry
+                                  : l10n.actionConnect,
+                              spokenLabel: connecting ? l10n.actionCancelConnect : null,
+                              cancel: connecting,
+                              // 订阅正在更新：转一圈，不接第二次
+                              busy:
+                                  phase == ConnectionPhase.disconnecting ||
+                                  (update && entry?.syncStatus == SyncStatus.loading),
+                              onTap: () => connecting
+                                  ? requestCancelConnect(context)
+                                  : update
+                                  ? _syncThenConnect(profileId)
+                                  : requestConnect(context),
+                            );
+                            if (connecting ||
+                                hint != VpnErrorHint.portInUse ||
+                                defaultTargetPlatform != TargetPlatform.windows) {
+                              return button;
+                            }
+                            // 主动作在前；窗口窄、字放大时换到下一行
+                            return Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                button,
+                                _IdleConnectButton(
+                                  key: const ValueKey('home-idle-settings'),
+                                  label: l10n.goToSettings,
+                                  // 不是这一页的主动作：画成安静的一颗
+                                  cancel: true,
+                                  busy: false,
+                                  onTap: () => context.go(AppRouter.settings),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -1275,6 +1318,14 @@ class _HomePageMobileState extends State<HomePageMobile>
         ),
       ),
     );
+  }
+
+  /// 更新 [profileId] 这个订阅（和主页上订阅更新失败那一行的「重试」同一条路），更新好了接着连接。
+  /// 没更新成功时不连接：失败的原因写在页面最下面那一行。
+  void _syncThenConnect(int profileId) {
+    syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, S.of(context)).then((ok) {
+      if (ok && mounted) requestConnect(context);
+    });
   }
 
   /// 在 [group] 里手动选别的成员，能不能换到 [node] 以外的节点。自动选择组不能手动选；成员是
