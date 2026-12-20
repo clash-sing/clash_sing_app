@@ -43,7 +43,8 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
       final download = await showConfirmSheet(
         context,
         title: l10n.updateAvailableTitle,
-        message: l10n.updateAvailableMessage(tag, checker.currentVersion),
+        // 当前版本号不带 v：新版本号也去掉 tag 开头的 v，两个写法一样
+        message: l10n.updateAvailableMessage(stripTagPrefix(tag), checker.currentVersion),
         confirmLabel: l10n.goToDownload,
         cancelLabel: l10n.cancel,
       );

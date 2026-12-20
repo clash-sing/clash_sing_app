@@ -120,7 +120,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expectDesktopPanel(tester, const ValueKey('confirm-panel'));
-      expect(find.textContaining('v9.9.9'), findsOneWidget);
+      // 新版本号和当前版本号一个写法：tag 开头的 v 不写出来
+      expect(find.textContaining('最新版本 9.9.9，'), findsOneWidget);
+      expect(find.textContaining('v9.9.9'), findsNothing);
       // 「取消」平时就有底，看得出是一颗键
       final cancel = find.descendant(
         of: find.byKey(const ValueKey('confirm-cancel')),
