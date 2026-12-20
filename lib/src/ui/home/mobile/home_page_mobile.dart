@@ -1597,9 +1597,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  /// 弹出"系统服务未安装"提示对话框（验证检测链路用）。
-  ///
-  /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
+  /// 启动时没有检测到系统服务：问装不装（见 [showServiceInstallDialog]）。
   void _showNotInstalledDialog() {
     showServiceInstallDialog(context, install: context.read<WindowsServiceCubit>().install);
   }
