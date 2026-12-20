@@ -1079,6 +1079,27 @@ class _HomePageMobileState extends State<HomePageMobile>
         : l10n.notConnected;
     final quiet = TextStyle(fontSize: 12, color: tone.mut, height: 1.4);
     final openLogs = DesktopShellScope.openLogsOf(context);
+    // 订阅快用完、快到期或已经到期：写在订阅名后面，写法和已连接时状态带里的一样。平时不写
+    final profile = entry?.profile;
+    final sub = entry == null || profile == null
+        ? null
+        : summarizeSubscription(
+            usedBytes: entry.usedData,
+            totalBytes: entry.totalData,
+            expireAt: expiryDate(profile.expireAt),
+          );
+    final subAlarm = [
+      if (sub != null && sub.trafficAlarm)
+        sub.traffic == TrafficKind.exhausted
+            ? l10n.dataUsedUp
+            : l10n.remainingShort('${sub.trafficNumber} ${sub.trafficUnit}'),
+      if (sub != null && sub.expiryAlarm)
+        switch (sub.expiry) {
+          ExpiryKind.today => l10n.expiresToday,
+          ExpiryKind.expired => l10n.expiredWord,
+          _ => l10n.expiresInDays(sub.days),
+        },
+    ].join(' · ');
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -1262,10 +1283,29 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
                               ),
                             ),
+                          // 红字不截断：放不下时换行，先截断的是名字
+                          if (subName != null && subAlarm.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: math.max(0, room.maxWidth * (_syncFailedShown(entry) ? 0.5 : 1) - 8),
+                              ),
+                              child: Text(
+                                subAlarm,
+                                key: const ValueKey('home-idle-sub-alarm'),
+                                style: quiet.copyWith(color: tone.bad),
+                              ),
+                            ),
+                          ],
                           if (_syncFailedShown(entry)) ...[
                             const SizedBox(width: 8),
                             ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: room.maxWidth > 8 ? room.maxWidth - 8 : 0),
+                              constraints: BoxConstraints(
+                                maxWidth: math.max(
+                                  0,
+                                  room.maxWidth * (subName != null && subAlarm.isNotEmpty ? 0.5 : 1) - 8,
+                                ),
+                              ),
                               child: _SubSyncFailed(
                                 profileId: profileId,
                                 failure: entry?.failure,
