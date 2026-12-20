@@ -13,6 +13,11 @@ abstract final class DesktopLook {
   /// 表上面那几行的右边跟着表收。
   static const double tableMaxWidth = 880;
 
+  /// 订阅页、规则页的表最宽这么多。这两张表最宽的一列是订阅名、规则内容这种长短不一的字：
+  /// 窗口变宽时多出来的给这一列，别的列宽不变，长名字、长网址少截断。再宽（超出一般的全屏）就停住，
+  /// 一行的左右两头不隔得太远。
+  static const double wideTableMaxWidth = 1280;
+
   /// 汉字和 emoji 落到哪些字体。拉丁字母和数字用应用自带的品牌字体（和手机一样），汉字用
   /// 系统的；写明是哪一个，不让系统逐字去猜（不写的话 Windows 上汉字不跟着加粗）。
   static List<String> fontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {

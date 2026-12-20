@@ -26,8 +26,8 @@ import 'package:material_ui/material_ui.dart';
 class SubsPageDesktop extends StatelessWidget {
   const SubsPageDesktop({super.key});
 
-  /// 表格最宽多少。窗口更宽时多出来的留在右边：一行太宽，名字和后面几列对不上。
-  static const double maxWidth = DesktopLook.tableMaxWidth;
+  /// 表格最宽多少：窗口变宽时多出来的给名称那一列；再宽的留在右边，一行太宽，名字和后面几列对不上。
+  static const double maxWidth = DesktopLook.wideTableMaxWidth;
 
   /// 内容到窗口边（或侧栏）的距离。
   static const double _edge = 14;

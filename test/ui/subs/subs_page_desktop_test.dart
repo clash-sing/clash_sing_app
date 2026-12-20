@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -454,11 +455,24 @@ void main() {
     expect(styleOf('备用订阅')?.fontWeight, FontWeight.w400);
   }, variant: desktop);
 
-  testWidgets('最大化：表格最宽 880，标题栏的按钮和它的右边对齐', (tester) async {
-    await open(tester, size: const Size(1320, 780));
-    expect(tester.getSize(row(1)).width, 880);
-    final add = tester.getRect(keyed('subs-add'));
-    expect(add.right, closeTo(tester.getRect(row(1)).right, 1));
+  testWidgets('最大化：表格跟着窗口变宽，最宽 1280；名称那一列伸长，标题栏的按钮和表的右边对齐', (tester) async {
+    await open(tester, size: const Size(1100, 780));
+    double left(String header) => tester.getRect(find.text(header)).left;
+    final nameAt1100 = left('剩余流量') - left('名称');
+    final restAt1100 = left('上次更新') - left('剩余流量');
+    expect(tester.getSize(row(1)).width, 1100 - 28);
+    for (final width in [1320.0, 1536.0, 1920.0]) {
+      tester.view.physicalSize = Size(width, 780);
+      await tester.pumpAndSettle();
+      final table = tester.getRect(row(1));
+      expect(table.width, math.min(width - 28, 1280), reason: '$width');
+      expect(table.left, 14, reason: '$width');
+      final add = tester.getRect(keyed('subs-add'));
+      expect(add.right, closeTo(table.right, 1), reason: '$width');
+    }
+    // 多出来的宽给名称那一列，后面几列的宽不变
+    expect(left('剩余流量') - left('名称'), greaterThan(nameAt1100));
+    expect(left('上次更新') - left('剩余流量'), restAt1100);
   }, variant: desktop);
 
   for (final locale in const [Locale('zh'), Locale('en')]) {

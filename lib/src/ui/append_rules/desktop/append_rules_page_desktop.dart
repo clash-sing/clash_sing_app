@@ -41,8 +41,9 @@ class AppendRulesPageDesktop extends StatefulWidget {
   /// 在「全局规则 / 本订阅规则」之间切换。从订阅编辑页进来的那一页只看那一个订阅，不能切。
   final ValueChanged<int?>? onScopeChanged;
 
-  /// 内容最宽这么多，和节点页的表格一样：再宽，内容和去向隔得太远，对不上是哪一行。
-  static const double maxWidth = DesktopLook.tableMaxWidth;
+  /// 表格最宽这么多：窗口变宽时多出来的给规则内容那一列（长网址、长进程路径少截断）；
+  /// 再宽，内容和去向隔得太远，对不上是哪一行。
+  static const double maxWidth = DesktopLook.wideTableMaxWidth;
 
   @override
   State<AppendRulesPageDesktop> createState() => _AppendRulesPageDesktopState();

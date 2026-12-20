@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
@@ -1134,14 +1135,20 @@ void main() {
     expect(merges, 1);
   }, variant: windows);
 
-  testWidgets('内容最宽 880，靠着侧栏；滚动条仍在窗口边上', (tester) async {
+  testWidgets('表格跟着窗口变宽，最宽 1280，靠着侧栏；滚动条仍在窗口边上', (tester) async {
     await pump(tester, seed: three, size: const Size(1320, 784));
-    expect(
-      tester.getRect(row('a.example.com')),
-      isA<Rect>().having((r) => r.left, 'left', 14).having((r) => r.width, 'width', 880),
-    );
-    expect(tester.getRect(key('rule-confirm')).right, 894);
-    expect(tester.getSize(find.byType(CustomScrollView)).width, 1320);
+    for (final width in [1320.0, 1536.0, 1920.0]) {
+      tester.view.physicalSize = Size(width, 784);
+      await tester.pumpAndSettle();
+      final table = math.min(width - 28, 1280.0);
+      expect(
+        tester.getRect(row('a.example.com')),
+        isA<Rect>().having((r) => r.left, 'left', 14).having((r) => r.width, 'width', table),
+        reason: '$width',
+      );
+      expect(tester.getRect(key('rule-confirm')).right, 14 + table, reason: '$width');
+      expect(tester.getSize(find.byType(CustomScrollView)).width, width, reason: '$width');
+    }
   }, variant: windows);
 
   testWidgets('订阅自带的规则：平时一行，点开是同样的三列，只能看', (tester) async {
