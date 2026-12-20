@@ -1689,4 +1689,9 @@ class SEn extends S {
   @override
   String get appendRulesOrderNote =>
       'Apply before the subscription\'s built-in rules; first match wins';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label: $value';
+  }
 }

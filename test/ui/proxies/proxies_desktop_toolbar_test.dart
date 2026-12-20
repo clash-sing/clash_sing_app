@@ -103,7 +103,7 @@ void main() {
     await vpn.close();
   });
 
-  Future<void> pump(WidgetTester tester, {double width = 700, double textScale = 1}) async {
+  Future<void> pump(WidgetTester tester, {double width = 700, double textScale = 1, Locale locale = const Locale('zh')}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 700);
     addTearDown(tester.view.reset);
@@ -117,7 +117,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: lightTheme,
-          locale: const Locale('zh'),
+          locale: locale,
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,
           builder: textScale == 1
@@ -278,6 +278,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(SettingsStorage().proxiesViewMode, 0);
     expect(find.descendant(of: view, matching: find.textContaining(RegExp(r'^视图 (双列|多列)$'))), findsOneWidget);
+  });
+
+  testWidgets('英文：排序和视图两颗写成「名称: 值」，不读成两个动作；中文仍是「名称 值」', (tester) async {
+    SettingsStorage().proxiesViewMode = 1;
+    await pump(tester, locale: const Locale('en'));
+    expect(find.descendant(of: find.byKey(const ValueKey('proxies-sort-inline')), matching: find.text('Sort: Default')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('proxies-view-inline')), matching: find.text('View: List')), findsOneWidget);
+    await pump(tester);
+    expect(find.descendant(of: find.byKey(const ValueKey('proxies-sort-inline')), matching: find.text('排序 默认')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('proxies-view-inline')), matching: find.text('视图 单列')), findsOneWidget);
   });
 
   testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {

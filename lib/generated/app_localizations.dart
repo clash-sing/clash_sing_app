@@ -3010,6 +3010,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'排在订阅自带规则前面，先匹配的先生效'**
   String get appendRulesOrderNote;
+
+  /// 工具栏上「名称 + 现在的值」的一颗，例如「排序 默认」
+  ///
+  /// In zh, this message translates to:
+  /// **'{label} {value}'**
+  String labeledValue(String label, String value);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

@@ -1611,6 +1611,11 @@ class SZh extends S {
 
   @override
   String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3219,4 +3224,9 @@ class SZhHant extends SZh {
 
   @override
   String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
 }

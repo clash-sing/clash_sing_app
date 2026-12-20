@@ -634,5 +634,6 @@
   "shortcutActions": "操作",
   "userAgentNote": "下載訂閱時用它說明自己是哪種用戶端",
   "testUrlNote": "測節點延遲時存取的網址",
-  "appendRulesOrderNote": "排在訂閱自帶規則前面，先匹配的先生效"
+  "appendRulesOrderNote": "排在訂閱自帶規則前面，先匹配的先生效",
+  "labeledValue": "{label} {value}"
 }

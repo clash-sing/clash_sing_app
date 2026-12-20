@@ -328,7 +328,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleLabel('${l10n.sortBy} ${_sortLabel(context, sort)}', size: barSize, color: tone.ink),
+                        CapsuleLabel(l10n.labeledValue(l10n.sortBy, _sortLabel(context, sort)), size: barSize, color: tone.ink),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
@@ -361,7 +361,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleLabel('${l10n.viewMode} ${grid ? gridLabel : l10n.viewList}', size: barSize, color: tone.ink),
+                        CapsuleLabel(l10n.labeledValue(l10n.viewMode, grid ? gridLabel : l10n.viewList), size: barSize, color: tone.ink),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),

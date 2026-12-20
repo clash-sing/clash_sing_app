@@ -776,5 +776,7 @@
   "testUrlNote": "测节点延迟时访问的网址",
   "@testUrlNote": {"description": "桌面设置页：测试 URL 一行的说明"},
   "appendRulesOrderNote": "排在订阅自带规则前面，先匹配的先生效",
-  "@appendRulesOrderNote": {"description": "桌面规则页：附加规则排在哪里"}
+  "@appendRulesOrderNote": {"description": "桌面规则页：附加规则排在哪里"},
+  "labeledValue": "{label} {value}",
+  "@labeledValue": {"description": "工具栏上「名称 + 现在的值」的一颗，例如「排序 默认」", "placeholders": {"label": {"type": "String"}, "value": {"type": "String"}}}
 }
