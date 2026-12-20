@@ -314,6 +314,8 @@ class _MyAppState extends State<MyApp> with WindowListener {
     try {
       // 最小化时窗口被挪到屏幕外面，那个位置不记
       if (await windowManager.isMinimized()) return;
+      // macOS 全屏时 isMaximized 是 false：整屏的尺寸不当成普通位置记下，留着全屏之前的那一份
+      if (await windowManager.isFullScreen()) return;
       final maximized = await windowManager.isMaximized();
       SettingsStorage().windowMaximized = maximized;
       if (!maximized) {
