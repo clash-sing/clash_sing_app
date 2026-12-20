@@ -4,6 +4,8 @@ import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('上次的窗口位置', restoredBoundsTests);
+
   const preferred = Size(856, 700);
   const minimum = Size(400, 600);
 
@@ -82,5 +84,38 @@ void main() {
       initialWindowPosition(size: minimum, origin: const Offset(10, 30), available: const Size(360, 500)),
       const Offset(10, 30),
     );
+  });
+}
+
+/// 上次关掉时窗口在哪、多大：下次照着开。上次的位置现在落在所有屏幕外面（换了显示器）时不用。
+void restoredBoundsTests() {
+  const minimum = Size(400, 600);
+  const screen = Rect.fromLTWH(0, 0, 1920, 1040);
+  const right = Rect.fromLTWH(1920, 0, 1920, 1040);
+
+  test('上次的位置在屏幕里：照着开', () {
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), saved);
+  });
+
+  test('上次在第二块屏幕上，现在只剩一块：不用，回到默认', () {
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), isNull);
+    expect(restoredWindowBounds(saved: saved, displays: [screen, right], minimum: minimum), saved);
+  });
+
+  test('标题栏落在屏幕上边外面（拖不回来）：不用', () {
+    const saved = Rect.fromLTWH(300, -200, 900, 700);
+    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), isNull);
+  });
+
+  test('比最小尺寸还小（存坏了）：不用；没存过：不用', () {
+    expect(restoredWindowBounds(saved: const Rect.fromLTWH(0, 0, 100, 100), displays: [screen], minimum: minimum), isNull);
+    expect(restoredWindowBounds(saved: null, displays: [screen], minimum: minimum), isNull);
+  });
+
+  test('窗口一大半在屏幕外、标题栏还露着一截能拖：照着开', () {
+    const saved = Rect.fromLTWH(1700, 300, 900, 700);
+    expect(restoredWindowBounds(saved: saved, displays: [screen], minimum: minimum), saved);
   });
 }

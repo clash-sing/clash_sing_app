@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,23 @@ void main() {
       // 直接写入非法原始值,模拟旧版本/损坏数据
       SettingsStorage.storage.setString('proxies_sort_mode', 'bogus');
       expect(SettingsStorage().proxiesSortMode, ProxiesSortMode.def);
+    });
+  });
+
+  group('窗口上次的位置和尺寸', () {
+    test('没存过：null，不是最大化', () {
+      expect(SettingsStorage().windowBounds, isNull);
+      expect(SettingsStorage().windowMaximized, isFalse);
+    });
+    test('存了再读：一样', () {
+      SettingsStorage().windowBounds = const Rect.fromLTWH(10.5, 20, 900, 700);
+      SettingsStorage().windowMaximized = true;
+      expect(SettingsStorage().windowBounds, const Rect.fromLTWH(10.5, 20, 900, 700));
+      expect(SettingsStorage().windowMaximized, isTrue);
+    });
+    test('存的内容坏了：当没存过', () {
+      SettingsStorage.storage.setString('window_bounds', '1,2,x');
+      expect(SettingsStorage().windowBounds, isNull);
     });
   });
 }

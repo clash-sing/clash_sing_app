@@ -26,3 +26,20 @@ Offset initialWindowPosition({required Size size, required Offset origin, requir
     origin.dy + math.max(0.0, (available.height - size.height) / 2),
   );
 }
+
+/// 上次关掉时窗口的位置和尺寸 [saved]（逻辑像素）还能不能照着用。[displays] 是现在每块屏幕的
+/// 可用区域。
+///
+/// 换了显示器、拔掉了第二块屏幕以后，上次的位置可能落在所有屏幕外面：窗口开出来看不见。
+/// 所以标题栏那一条（窗口最上面 40 像素）要有至少 100 像素宽露在某一块屏幕里，拖得回来，
+/// 才照着用；否则返回 null，按第一次打开的规则开。没存过、存的比最小尺寸 [minimum] 还小的
+/// 也返回 null。
+Rect? restoredWindowBounds({required Rect? saved, required List<Rect> displays, required Size minimum}) {
+  if (saved == null || saved.width < minimum.width || saved.height < minimum.height) return null;
+  final titleBar = Rect.fromLTWH(saved.left, saved.top, saved.width, 40);
+  for (final d in displays) {
+    final shown = titleBar.intersect(d);
+    if (shown.width >= 100 && shown.height >= 20) return saved;
+  }
+  return null;
+}

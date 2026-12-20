@@ -81,8 +81,6 @@ void main() async {
   // get_it 装配：VpnBloc 等全局对象在此注册
   initDependencies();
 
-  await _initDesktopWindow();
-  await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
     final storageDir = await CoreStorage().getStorageDirectory();
@@ -90,6 +88,9 @@ void main() async {
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
+  // 窗口在 MMKV 之后：要读上次关掉时窗口的位置和尺寸
+  await _initDesktopWindow();
+  await TrayService.instance.init();
   await PubspecReader().init();
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
@@ -181,12 +182,28 @@ Future<void> _initDesktopWindow() async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
-  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  // 上次关掉时的位置和尺寸：还在某一块屏幕上就照着开（见 restoredWindowBounds）
+  Rect? restored;
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    restored = restoredWindowBounds(
+      saved: SettingsStorage().windowBounds,
+      displays: [
+        for (final d in displays)
+          if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
+      ],
+      minimum: minimumSize,
+    );
+  } catch (_) {}
+  final size =
+      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
   // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
-  final position = available == null || available.isEmpty || origin == null
-      ? null
-      : initialWindowPosition(size: size, origin: origin, available: available);
+  final position =
+      restored?.topLeft ??
+      (available == null || available.isEmpty || origin == null
+          ? null
+          : initialWindowPosition(size: size, origin: origin, available: available));
   final options = WindowOptions(
     size: size,
     minimumSize: minimumSize,
@@ -198,6 +215,7 @@ Future<void> _initDesktopWindow() async {
   );
   await windowManager.waitUntilReadyToShow(options, () async {
     if (position != null) await windowManager.setPosition(position);
+    if (restored != null && SettingsStorage().windowMaximized) await windowManager.maximize();
     await windowManager.show();
     await windowManager.focus();
   });
@@ -239,6 +257,32 @@ class _MyAppState extends State<MyApp> with WindowListener {
       windowManager.removeListener(this);
     }
     super.dispose();
+  }
+
+  // 记住窗口的位置和尺寸（拖完、改完大小、最大化和还原时），下次照着开。
+  // 最大化时只记「是最大化的」，位置和尺寸留着还原以后的那一份
+  @override
+  void onWindowMoved() => _saveWindowBounds();
+
+  @override
+  void onWindowResized() => _saveWindowBounds();
+
+  @override
+  void onWindowMaximize() => _saveWindowBounds();
+
+  @override
+  void onWindowUnmaximize() => _saveWindowBounds();
+
+  Future<void> _saveWindowBounds() async {
+    try {
+      // 最小化时窗口被挪到屏幕外面，那个位置不记
+      if (await windowManager.isMinimized()) return;
+      final maximized = await windowManager.isMaximized();
+      SettingsStorage().windowMaximized = maximized;
+      if (!maximized) SettingsStorage().windowBounds = await windowManager.getBounds();
+    } catch (e) {
+      AppLogger.w('记住窗口位置失败: $e');
+    }
   }
 
   @override
