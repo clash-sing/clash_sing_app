@@ -1203,14 +1203,16 @@ class _HomePageMobileState extends State<HomePageMobile>
                             // 一段字，放不下时从末尾截断；读屏读成一句
                             child: FullTextTip(
                               message: displayNodeName(willName),
+                              // 和节点列表一个写法：「|」前面的名字加粗，后面的说明淡色
                               child: Text.rich(
                                 TextSpan(
                                   text: '${l10n.willUse}  ',
                                   children: [
                                     TextSpan(
-                                      text: displayNodeName(willName),
+                                      text: splitNodeName(willName).primary,
                                       style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
                                     ),
+                                    if (splitNodeName(willName).secondary case final note?) TextSpan(text: '  $note'),
                                   ],
                                 ),
                                 key: const ValueKey('home-idle-node'),
