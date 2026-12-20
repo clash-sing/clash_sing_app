@@ -229,10 +229,17 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                           index: _logs ? 1 : 0,
                           sizing: StackFit.expand,
                           children: [
-                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点
-                            ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点；
+                            // 动画也停下（IndexedStack 只是不画它，不停 Ticker，例如主页的网速曲线）
+                            TickerMode(
+                              enabled: !_logs,
+                              child: ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            ),
                             if (_logsBuilt)
-                              ExcludeFocus(excluding: !_logs, child: const LogPage())
+                              TickerMode(
+                                enabled: _logs,
+                                child: ExcludeFocus(excluding: !_logs, child: const LogPage()),
+                              )
                             else
                               const SizedBox.shrink(),
                           ],
