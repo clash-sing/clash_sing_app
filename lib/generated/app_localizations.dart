@@ -2669,6 +2669,36 @@ abstract class S {
   /// **'全部代理组'**
   String get allGroups;
 
+  /// No description provided for @quickSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速切换'**
+  String get quickSwitch;
+
+  /// No description provided for @quickSwitchFastest.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前的和最快的 8 个 · 共 {count} 个'**
+  String quickSwitchFastest(int count);
+
+  /// No description provided for @quickSwitchUntested.
+  ///
+  /// In zh, this message translates to:
+  /// **'测速后列出最快的 8 个 · 共 {count} 个'**
+  String quickSwitchUntested(int count);
+
+  /// No description provided for @quickSwitchTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个节点'**
+  String quickSwitchTotal(int count);
+
+  /// No description provided for @allNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部节点'**
+  String get allNodes;
+
   /// No description provided for @colName.
   ///
   /// In zh, this message translates to:

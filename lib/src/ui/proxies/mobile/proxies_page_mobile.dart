@@ -804,21 +804,32 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               child: LayoutBuilder(
                 builder: (context, box) {
                   final scale = MediaQuery.textScalerOf(context).scale(1);
+                  // 主页是快速切换：节点多时只列选中的和最快的 8 个（见 [quickPicks]），这里写清楚列的是哪些。
                   // 只数节点：嵌套的代理组不算（订阅页写的也是节点数）
-                  final count = l10n.nodesCount(
-                    (shown.items ?? const []).where((i) => !_isGroupType(i.type)).length,
-                  );
+                  final nodes = (shown.items ?? const <ClientGroupItem>[]).where((i) => !_isGroupType(i.type)).toList();
+                  final note = nodes.length <= 9
+                      ? l10n.quickSwitchTotal(nodes.length)
+                      : nodes.any((n) => n.urlTestTime != 0 && n.urlTestDelay > 0)
+                      ? l10n.quickSwitchFastest(nodes.length)
+                      : l10n.quickSwitchUntested(nodes.length);
                   // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点
                   final pill = !shown.selectable && box.maxWidth >= 150 * scale;
                   return Row(
                 children: [
+                  Text(
+                    l10n.quickSwitch,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+                  ),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      count,
+                      note,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       softWrap: false,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.ink),
+                      style: TextStyle(fontSize: 12, color: tone.mut),
                     ),
                   ),
                   if (pill) ...[
@@ -857,7 +868,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             grow: false,
             padding: const EdgeInsets.only(left: 14, right: 8),
             color: tone.card,
-            semanticLabel: l10n.allGroups,
+            semanticLabel: l10n.allNodes,
             onTap: () {
               // 节点页打开的就是这一组
               proxiesFocusGroup.value = shown.tag;
@@ -866,7 +877,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CapsuleLabel(l10n.allGroups, size: CapsuleSize.header, color: tone.ink),
+                CapsuleLabel(l10n.allNodes, size: CapsuleSize.header, color: tone.ink),
                 Icon(CsIcons.chevronRight, size: 18, color: tone.mut),
               ],
             ),
@@ -1168,7 +1179,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 分组内节点列表，按排序规则和视图模式显示双列或单列
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
-    final allItems = _sorted(group);
+    // 电脑上的主页是快速切换：只列选中的和最快的几个，完整的列表在节点页
+    final allItems = _embeddedDesk
+        ? quickPicks(_sorted(group), selected: group.selected, isGroup: _isGroupType)
+        : _sorted(group);
     // 搜索只在桌面的工具栏里有；筛完顺序不变
     final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;

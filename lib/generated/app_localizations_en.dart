@@ -1478,6 +1478,27 @@ class SEn extends S {
   String get allGroups => 'All groups';
 
   @override
+  String get quickSwitch => 'Quick switch';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return 'Current and fastest 8 · $count total';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return 'Test to list the fastest 8 · $count total';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '$count proxies';
+  }
+
+  @override
+  String get allNodes => 'All proxies';
+
+  @override
   String get colName => 'Name';
 
   @override

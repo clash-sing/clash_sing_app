@@ -584,10 +584,12 @@ void main() {
     // 没有一排代理组标签：别的组的名字不出现
     expect(find.text('proxy'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-embedded-group')), findsOneWidget);
-    // 表头写有多少个可选的，不写组名
-    expect(find.text('节点 · 2 个'), findsOneWidget);
+    // 表头写「快速切换」和一共有多少个节点，不写组名
+    expect(find.text('快速切换'), findsOneWidget);
+    expect(find.text('共 2 个节点'), findsOneWidget);
     expect(find.textContaining('second'), findsNothing);
     expect(find.byKey(const ValueKey('proxies-all-groups')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('proxies-all-groups')), matching: find.text('全部节点')), findsOneWidget);
     expect(find.byKey(const ValueKey('proxies-test')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -617,6 +619,39 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('电脑上的主页是快速切换：节点多时只列选中的和最快的 8 个，表头写清楚列的是哪些；去节点页看全部', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'many', type: OutboundType.selector, selectable: true, selected: 'n5', isExpand: false, items: [
+          for (var i = 0; i < 12; i++)
+            ClientGroupItem(tag: 'n$i', type: OutboundType.socks, urlTestTime: 1, urlTestDelay: 300 - i * 10),
+        ]),
+      ];
+      await pumpEmbedded(tester, 'many');
+      final names = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).map((t) => t.name).toList();
+      expect(names, ['n5', 'n11', 'n10', 'n9', 'n8', 'n7', 'n6', 'n4', 'n3']);
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      expect(find.descendant(of: header, matching: find.text('快速切换')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('当前的和最快的 8 个 · 共 12 个')), findsOneWidget);
+      // 都没测过：写测速以后才列最快的
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'many', type: OutboundType.selector, selectable: true, selected: 'n0', isExpand: false, items: [
+          for (var i = 0; i < 12; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+        ]),
+      ];
+      await tester.pumpWidget(const SizedBox());
+      await pumpEmbedded(tester, 'many');
+      expect(find.byType(ProxyTile), findsNWidgets(9));
+      expect(find.descendant(of: header, matching: find.text('测速后列出最快的 8 个 · 共 12 个')), findsOneWidget);
+      // 去节点页：打开的是这一组
+      addTearDown(() => proxiesFocusGroup.value = null);
+      expect(find.descendant(of: find.byKey(const ValueKey('proxies-all-groups')), matching: find.text('全部节点')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('嵌入的那一份拿不到要显示的代理组（直连、默认出站不是分组）：不显示别的组，也没有测速', (tester) async {
     for (final group in [null, 'not-a-group']) {
@@ -669,7 +704,7 @@ void main() {
       // 实际在用的那一行，看得见的字里也写「正在使用」（不只是一个小圆点）
       expect(find.textContaining('正在使用', findRichText: true), findsOneWidget);
       // 只数节点：嵌套的组不算
-      expect(find.descendant(of: header, matching: find.text('节点 · 1 个')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('共 1 个节点')), findsOneWidget);
       expect(find.descendant(of: header, matching: find.text('默认代理组')), findsNothing);
       expect(find.descendant(of: header, matching: find.text('mix')), findsNothing);
       // 手动选择是平常的情形，不写；自动选择才写（它决定了下面的行能不能点）

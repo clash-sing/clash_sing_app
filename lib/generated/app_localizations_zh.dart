@@ -1419,6 +1419,27 @@ class SZh extends S {
   String get allGroups => '全部代理组';
 
   @override
+  String get quickSwitch => '快速切换';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '当前的和最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '测速后列出最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 个节点';
+  }
+
+  @override
+  String get allNodes => '全部节点';
+
+  @override
   String get colName => '名称';
 
   @override
@@ -3050,6 +3071,27 @@ class SZhHant extends SZh {
 
   @override
   String get allGroups => '全部代理組';
+
+  @override
+  String get quickSwitch => '快速切換';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '目前的和最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '測速後列出最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 個節點';
+  }
+
+  @override
+  String get allNodes => '全部節點';
 
   @override
   String get colName => '名稱';
