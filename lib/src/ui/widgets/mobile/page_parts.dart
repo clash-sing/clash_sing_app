@@ -63,10 +63,14 @@ class PageTitle extends StatelessWidget {
                     ? (base, 1)
                     : fitLineStyle(context, title, base, box.maxWidth, twoLines: true);
                 // 标题和两边的圆形按钮在同一行：汉字上提，和按钮的中心对齐
-                return CjkLift(
-                  text: title,
-                  fontSize: style.fontSize!,
-                  child: Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, style: style),
+                // 读屏报「标题」，可以按标题在页面之间跳。包在 CjkLift 外面：它要直接拿到 Text 才量得出行框
+                return Semantics(
+                  header: true,
+                  child: CjkLift(
+                    text: title,
+                    fontSize: style.fontSize!,
+                    child: Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, style: style),
+                  ),
                 );
               },
             ),
