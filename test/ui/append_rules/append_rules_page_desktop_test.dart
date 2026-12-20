@@ -23,6 +23,7 @@ import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -807,6 +808,49 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pumpAndSettle();
       expect(find.text('已选 3 条'), findsOneWidget);
+    }, variant: windows);
+
+    const longValue = 'a-very-long-subdomain-name-that-does-not-fit-in-the-column.example.com';
+    bool cut(WidgetTester tester) => tester
+        .renderObject<RenderParagraph>(find.descendant(of: row(longValue), matching: find.text(longValue)))
+        .didExceedMaxLines;
+
+    testWidgets('只用键盘：Tab 到一行，内容写不全时出现全文；焦点移走就收起', (tester) async {
+      await pump(tester, seed: [('domain_suffix', longValue, 'direct'), ...three]);
+      expect(cut(tester), isTrue);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      bool onRow(String value) {
+        final focus = FocusManager.instance.primaryFocus!.context!;
+        return find.descendant(of: row(value), matching: find.byWidget(focus.widget)).evaluate().contains(focus);
+      }
+
+      for (var i = 0; i < 12 && !onRow(longValue); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(onRow(longValue), isTrue);
+      // 一份在行里，一份在提示里
+      expect(find.text(longValue), findsNWidgets(2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(onRow('a.example.com'), isTrue);
+      expect(find.text(longValue), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('用鼠标点一行（焦点也落到这一行）：鼠标移开后不留着全文', (tester) async {
+      await pump(tester, seed: [('domain_suffix', longValue, 'direct'), ...three]);
+      expect(cut(tester), isTrue);
+      final name = find.descendant(of: row(longValue), matching: find.text(longValue));
+      final mouse = await hover(tester, name);
+      await mouse.down(tester.getCenter(name));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus!.context!;
+      expect(find.descendant(of: row(longValue), matching: find.byWidget(focus.widget)).evaluate(), contains(focus));
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.text(longValue), findsOneWidget);
     }, variant: windows);
   });
 
