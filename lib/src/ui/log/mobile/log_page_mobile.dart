@@ -87,6 +87,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final p = _scroll.position;
     // 列表短到一屏以内：已经没有「往上翻着看」的位置，回到跟着最新一行（没有滚动，监听里改不到）
     if (p.maxScrollExtent <= p.minScrollExtent) _follow = true;
+    // 列表变短、位置被挪到了新的底部（这样挪不通知监听）：和自己滚到底一样，接着跟
+    if (p.pixels >= p.maxScrollExtent - 24) _follow = true;
     if (!_follow || p.pixels >= p.maxScrollExtent) return;
     p.jumpTo(p.maxScrollExtent);
     // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
