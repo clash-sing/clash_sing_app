@@ -156,6 +156,83 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('已有一个安装对话框开着时再调用一次：不叠第二个，两次调用都等它关掉；关掉以后再调用照常弹出', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+    Future<bool> install() async => true;
+    // 启动时弹的一个，连接前置门又调用一次
+    var firstDone = false;
+    var secondDone = false;
+    unawaited(showServiceInstallDialog(context, install: install).then((_) => firstDone = true));
+    await tester.pumpAndSettle();
+    unawaited(showServiceInstallDialog(context, install: install).then((_) => secondDone = true));
+    await tester.pumpAndSettle();
+    expect(find.text('没有检测到系统服务'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.text('以后再说'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(firstDone, isTrue);
+    expect(secondDone, isTrue);
+
+    // 关掉以后再调用：弹出新的，不沿用已经结束的那一次
+    var thirdDone = false;
+    unawaited(showServiceInstallDialog(context, install: install).then((_) => thirdDone = true));
+    await tester.pumpAndSettle();
+    expect(find.text('没有检测到系统服务'), findsOneWidget);
+    expect(thirdDone, isFalse);
+    await tester.tap(find.text('以后再说'));
+    await tester.pumpAndSettle();
+    expect(thirdDone, isTrue);
+  });
+
+  testWidgets('对话框所在的界面整个换掉（没有经过关闭）以后再调用：照常弹出，不去等已经不在的那一个', (tester) async {
+    late BuildContext context;
+    Widget app(Key key) => MaterialApp(
+      key: key,
+      locale: const Locale('zh'),
+      localizationsDelegates: S.localizationsDelegates,
+      supportedLocales: S.supportedLocales,
+      home: Builder(
+        builder: (c) {
+          context = c;
+          return const Scaffold();
+        },
+      ),
+    );
+    Future<bool> install() async => true;
+    await tester.pumpWidget(app(const ValueKey(1)));
+    unawaited(showServiceInstallDialog(context, install: install));
+    await tester.pumpAndSettle();
+    expect(find.text('没有检测到系统服务'), findsOneWidget);
+
+    // 换一个新的 MaterialApp：旧的 Navigator 连同对话框一起拆掉，对话框没有 pop
+    await tester.pumpWidget(app(const ValueKey(2)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    var done = false;
+    unawaited(showServiceInstallDialog(context, install: install).then((_) => done = true));
+    await tester.pumpAndSettle();
+    expect(find.text('没有检测到系统服务'), findsOneWidget);
+    await tester.tap(find.text('以后再说'));
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+  });
+
   for (final (locale, text) in [
     (
       const Locale('en'),

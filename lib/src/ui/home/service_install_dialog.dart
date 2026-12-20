@@ -8,20 +8,39 @@ import 'package:material_ui/material_ui.dart';
 /// 安装要等管理员权限的确认（UAC），等的时候对话框保持打开、写着在装；装好了自己关掉，
 /// 没装上（在权限确认上点了否、安装失败）时说清没有它就连不上，可以当场「重试」（再装一次），
 /// 或者点「关闭」关掉。[install] 返回装没装上。
-Future<void> showServiceInstallDialog(BuildContext context, {required Future<bool> Function() install}) =>
-    showDialog<void>(
-      context: context,
-      // 装的过程中误点外面关掉，就看不到结果了
-      barrierDismissible: false,
-      builder: (_) => _ServiceInstallDialog(install: install),
-    );
+///
+/// 同一时刻只开一个：已经开着一个时（例如启动时弹的还没关，连接前又问一次）不再叠一层，
+/// 返回开着的那一个的 Future，调用方等它关掉再往下走。
+Future<void> showServiceInstallDialog(BuildContext context, {required Future<bool> Function() install}) {
+  final showing = _showing;
+  if (showing != null) return showing;
+  late final Future<void> future;
+  void release() {
+    if (identical(_showing, future)) _showing = null;
+  }
+
+  future = showDialog<void>(
+    context: context,
+    // 装的过程中误点外面关掉，就看不到结果了
+    barrierDismissible: false,
+    // 所在的 Navigator 被拆掉时对话框没有 pop、Future 不会结束，也要放开
+    builder: (_) => _ServiceInstallDialog(install: install, onDispose: release),
+  );
+  _showing = future;
+  future.whenComplete(release);
+  return future;
+}
+
+/// 正在显示的安装对话框；关掉以后清空。
+Future<void>? _showing;
 
 enum _Step { ask, installing, failed }
 
 class _ServiceInstallDialog extends StatefulWidget {
-  const _ServiceInstallDialog({required this.install});
+  const _ServiceInstallDialog({required this.install, required this.onDispose});
 
   final Future<bool> Function() install;
+  final VoidCallback onDispose;
 
   @override
   State<_ServiceInstallDialog> createState() => _ServiceInstallDialogState();
@@ -29,6 +48,12 @@ class _ServiceInstallDialog extends StatefulWidget {
 
 class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
   var _step = _Step.ask;
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
 
   Future<void> _install() async {
     setState(() => _step = _Step.installing);
