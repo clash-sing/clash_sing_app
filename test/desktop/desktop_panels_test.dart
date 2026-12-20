@@ -81,7 +81,7 @@ void main() {
       (Locale('en'), 'Open menu', 'Test', 'Test latency'),
       (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '打開選單', '測速', '測試延遲'),
     ]) {
-      testWidgets('操作一栏（$locale）：最后一行写怎么用键盘打开菜单；测延迟那一行和节点页的按钮同一个词', (tester) async {
+      testWidgets('操作一栏（$locale）：最后一行写怎么用键盘打开菜单；测延迟那一行写全称（表里没有节点页的上下文）', (tester) async {
         final context = await host(tester, locale: locale);
         showShortcutsSheet(context);
         await tester.pumpAndSettle();
@@ -89,8 +89,8 @@ void main() {
         expect(find.text(contextMenuShortcutLabel()), findsOneWidget);
         // 「打开菜单」在「返回上一页」那一行（Esc）的后面
         expect(tester.getRect(find.text(menu)).top, greaterThan(tester.getRect(find.text('Esc')).top));
-        expect(find.text(speed), findsOneWidget);
-        expect(find.text(latency), findsNothing);
+        expect(find.text(latency), findsOneWidget);
+        expect(find.text(speed), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
