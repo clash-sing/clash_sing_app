@@ -677,10 +677,10 @@ class SEn extends S {
   String get subscriptionAppendRules => 'Append rules for this subscription';
 
   @override
-  String get appendRulesGlobalTitle => 'Global Rules';
+  String get appendRulesGlobalTitle => 'Global rules';
 
   @override
-  String get appendRulesProfileTitle => 'Subscription Rules';
+  String get appendRulesProfileTitle => 'Subscription rules';
 
   @override
   String get globalSettingsDefaultUserAgent => 'Default User-Agent';

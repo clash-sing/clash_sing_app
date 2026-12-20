@@ -256,7 +256,7 @@ void main() {
       expect(tester.renderObject<RenderParagraph>(note).didExceedMaxLines, isFalse);
       await hover(tester, label);
       await tester.pump(const Duration(seconds: 1));
-      final prefix = locale.languageCode == 'en' ? 'Subscription Rules' : '本订阅规则';
+      final prefix = locale.languageCode == 'en' ? 'Subscription rules' : '本订阅规则';
       expect(find.byWidgetPredicate((w) => w is Tooltip && w.message == '$prefix · $long'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     }, variant: windows);
@@ -269,7 +269,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: windows);
 
-  // 英文的标签叫「Subscription Rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
+  // 英文的标签叫「Subscription rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
   testWidgets('英文：先后说明写的是订阅自带的规则', (tester) async {
     await pump(tester, groups: ['节点选择'], locale: const Locale('en'));
     expect(find.text("Apply before the subscription's built-in rules; first match wins"), findsOneWidget);

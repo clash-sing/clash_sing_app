@@ -45,6 +45,8 @@ void main() {
       'globalSettingsDefaultTestUrl': 'Default test URL',
       'nodesSection': 'Proxies',
       'noProxies': 'No proxies yet',
+      'appendRulesGlobalTitle': 'Global rules',
+      'appendRulesProfileTitle': 'Subscription rules',
     };
     expect({for (final key in expected.keys) key: arb[key]}, expected);
   });
