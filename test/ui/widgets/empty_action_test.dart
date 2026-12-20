@@ -47,4 +47,29 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('标题上面是一只小猫（和主页第一次打开时同一个标志），读屏不读它', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: EmptyAction(
+              title: '还没有订阅',
+              actionKey: const ValueKey('act'),
+              actionLabel: '添加订阅',
+              onAction: () {},
+            ),
+          ),
+        ),
+      );
+      final mark = find.byType(EmptyMark);
+      expect(mark, findsOneWidget);
+      expect(tester.getRect(mark).bottom, lessThan(tester.getRect(find.text('还没有订阅')).top));
+      expect(tester.getRect(mark).center.dx, closeTo(400, 1));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -214,7 +215,22 @@ class NoSubscriptionTile extends StatelessWidget {
   }
 }
 
-/// 鼠标操作的平台上的空状态：一句标题、一句说明、一颗带字的实心按钮，三样居中。
+/// 空状态上面的那只小猫：和主页第一次打开时是同一个标志，小一号、灰色。
+/// 几页的空状态都是这个样子开头。只是装饰，读屏不读。
+class EmptyMark extends StatelessWidget {
+  const EmptyMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    'assets/images/logo.svg',
+    width: 40,
+    height: 40,
+    colorFilter: ColorFilter.mode(AppTone.of(context).mut, BlendMode.srcIn),
+    excludeFromSemantics: true,
+  );
+}
+
+/// 鼠标操作的平台上的空状态：小猫、一句标题、一句说明、一颗带字的实心按钮，四样居中。
 ///
 /// 节点页和订阅页在还没有订阅时都用它，按钮的样子和主页那颗「添加订阅」一致：
 /// 同一个动作在三页上是同一种东西。
@@ -248,6 +264,8 @@ class EmptyAction extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const EmptyMark(),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,

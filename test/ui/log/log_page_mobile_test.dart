@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -50,6 +52,47 @@ void main() {
 
     final l10n = S.of(tester.element(find.byType(LogPage)));
     expect(find.text(l10n.noLogsYet), findsOneWidget);
+  });
+
+  testWidgets('鼠标操作的平台：还没有日志时那一句上面有小猫，和别的页的空状态一个样子；手机上没有', (tester) async {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        tester.view.physicalSize = const Size(800, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final vpnBloc = _StatefulFakeVpnBloc(const VpnState(proxyState: ProxyStarted()));
+        addTearDown(vpnBloc.close);
+        if (!sl.isRegistered<VpnBloc>()) {
+          sl.registerSingleton<VpnBloc>(vpnBloc);
+          addTearDown(() => sl.unregister<VpnBloc>());
+        }
+        final logCubit = _FakeLogCubit(_emptyState());
+        addTearDown(logCubit.close);
+        await tester.pumpWidget(
+          BlocProvider<VpnBloc>.value(
+            value: vpnBloc,
+            child: MaterialApp(
+              key: ValueKey(platform),
+              theme: lightTheme,
+              home: LogPage(cubit: logCubit),
+              localizationsDelegates: S.localizationsDelegates,
+              supportedLocales: S.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
+        final l10n = S.of(tester.element(find.byType(LogPage)));
+        if (platform == TargetPlatform.windows) {
+          expect(find.byType(EmptyMark), findsOneWidget);
+          expect(tester.getRect(find.byType(EmptyMark)).bottom, lessThan(tester.getRect(find.text(l10n.noLogsYet)).top));
+        } else {
+          expect(find.byType(EmptyMark), findsNothing);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
   });
 }
 

@@ -316,12 +316,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
     // 还没有日志：写一句说明，不留一整页空白
     if (logState.logs.isEmpty) {
+      final line = Text(S.of(context).noLogsYet, style: TextStyle(fontSize: 13, color: AppTone.of(context).mut));
       return Align(
         alignment: const Alignment(0, -0.3),
-        child: Text(
-          S.of(context).noLogsYet,
-          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
-        ),
+        // 鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫
+        child: isDesktopPlatform
+            ? Column(mainAxisSize: MainAxisSize.min, children: [const EmptyMark(), const SizedBox(height: 16), line])
+            : line,
       );
     }
     final logs = filterLogs(logState.logs, _query);
