@@ -90,8 +90,13 @@ class LogCubit extends Cubit<LogState> {
   /// 加一行应用自己的记录（不是内核的日志），例如连接失败的原因。不受级别筛选和暂停影响：
   /// 它是人来看日志要找的那一行。
   void addLocal(String message, {LogLevel level = LogLevel.error}) {
-    _append([SingBoxLog(log: message, level: level, time: _now())]);
+    final log = SingBoxLog(log: message, level: level, time: _now());
+    _local[log] = true;
+    _append([log]);
   }
+
+  /// [addLocal] 加的那几行：按行对象本身认，行被丢掉以后这里也不再拿着它。
+  final _local = Expando<bool>();
 
   void _append(List<SingBoxLog> added) {
     if (added.isEmpty) return;
@@ -111,11 +116,11 @@ class LogCubit extends Cubit<LogState> {
     final newLevelFilters = Map<LogLevel, bool>.from(state.levelFilters);
     newLevelFilters[logLevel] = isChecked;
     // 筛选管的是列表里有什么：关掉一个级别，已经收下的这一级的行也拿掉，不只是以后不收。
-    // 重新打开只管以后来的行（关掉期间的行没有收）
+    // 重新打开只管以后来的行（关掉期间的行没有收）。应用自己加的行（[addLocal]）不受筛选影响，留着
     emit(
       state.copyWith(
         levelFilters: newLevelFilters,
-        logs: isChecked ? null : [for (final log in state.logs) if (log.level != logLevel) log],
+        logs: isChecked ? null : [for (final log in state.logs) if (log.level != logLevel || _local[log] == true) log],
       ),
     );
   }

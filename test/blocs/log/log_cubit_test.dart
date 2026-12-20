@@ -202,6 +202,21 @@ void main() {
     expect(cubit.state.logs.single.time, isNotNull);
   });
 
+  test('关掉一个级别：内核的这一级的行拿掉，应用自己加的那一行（连接失败的原因）留着', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    cubit.addLocal('listen tcp 127.0.0.1:7890: bind: address already in use');
+    fake.logController.add([const ClientLog(level: 2, message: 'ERROR start service failed')]);
+    await pumpEventQueue();
+    expect(cubit.state.logs, hasLength(2));
+    cubit.onFilterChanged(LogLevel.error, false);
+    expect(cubit.state.logs.map((l) => l.log), ['listen tcp 127.0.0.1:7890: bind: address already in use']);
+  });
+
   test('随页面新建的那一份（手机、平板、TV）：暂停期间的日志在继续以后补回来', () async {
     SettingsStorage().logLevel = LogLevel.info;
     // 不用广播流：广播流暂停时不缓存。内核的日志流按订阅缓存
