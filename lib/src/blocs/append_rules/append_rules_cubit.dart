@@ -99,7 +99,7 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
     await _repository.delete([id]);
     // 页面可能已经关了：不再更新界面，但改动照常生效
     if (!isClosed) {
-      // 保持页面上现有的顺序（刚加的在最上面），只去掉这一条
+      // 保持页面上现有的顺序（手机上刚加的在最上面），只去掉这一条
       emit(state.copyWith(entries: state.entries.where((e) => e.id != id).toList()));
     }
     applyAppendRules();
@@ -134,15 +134,15 @@ class AppendRulesCubit extends Cubit<AppendRulesState> {
     applyAppendRules();
   }
 
-  void afterAdd(AppendRuleEntry entry) {
+  /// 把刚加好的一条放进列表。
+  ///
+  /// [atEnd] 为 false 时放在最上面（下次进入页面恢复 position 升序）；为 true 时放在最后，
+  /// 也就是它在本层生效的位置（position 是本层最大 +1），和下次进入页面时的顺序一样。
+  void afterAdd(AppendRuleEntry entry, {bool atEnd = false}) {
     // 规则落库时这一页可能已经关了（见 AddRuleInline）：列表不用更新，生效仍由调用方去做
     if (isClosed) return;
-    // 与旧实现一致：新增行置顶展示（下次进入页面恢复 position 升序）
-    emit(
-      state.copyWith(
-        entries: [entry, ...state.entries.where((e) => e.id != entry.id)],
-      ),
-    );
+    final rest = state.entries.where((e) => e.id != entry.id);
+    emit(state.copyWith(entries: atEnd ? [...rest, entry] : [entry, ...rest]));
   }
 
   /// 本域的规则是不是在当前配置里：全局规则，或者当前选中订阅的规则。

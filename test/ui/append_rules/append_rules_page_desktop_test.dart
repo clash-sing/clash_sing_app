@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -660,6 +662,58 @@ void main() {
       final type = tester.getRect(find.text('域名后缀'));
       expect(type.left, value.left);
       expect(type.top, greaterThanOrEqualTo(value.bottom));
+    }, variant: windows);
+
+    // 先匹配的先生效：新加的一条排在本层最后，表格里也画在最后，和下次进这一页时一样
+    testWidgets('加了一条：画在它生效的位置（本层最后），和重新进这一页时一样；表格滚到它', (tester) async {
+      final many = [for (var i = 0; i < 30; i++) ('domain_suffix', 'site$i.example.com', 'direct')];
+      await pump(tester, seed: many);
+      await tester.enterText(input, 'new.example.com');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final added = tester.getRect(row('new.example.com'));
+      expect(added.top, greaterThanOrEqualTo(viewport.top));
+      expect(added.bottom, lessThanOrEqualTo(viewport.bottom));
+      // 紧挨在原来最后一条的下面
+      expect(tester.getRect(row('site29.example.com')).bottom, lessThanOrEqualTo(added.top + 1));
+
+      final shown = [for (final e in BlocProvider.of<AppendRulesCubit>(tester.element(input)).state.entries) e.value];
+      // 重新进这一页时按库里的先后列出来
+      expect(shown, [for (final r in rules.globalRules()) r.value]);
+      expect(shown.last, 'new.example.com');
+    }, variant: windows);
+
+    testWidgets('加了一条：这一行用选中的底色亮一下，约 1 秒后褪掉；不算选中', (tester) async {
+      await pump(tester, seed: three);
+      await tester.enterText(input, 'new.example.com');
+      await tester.tap(key('rule-confirm'));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+        await tester.pump();
+      }
+      Color? flash() => (tester
+                  .widget<AnimatedContainer>(find.descendant(of: row('new.example.com'), matching: key('rule-row-flash')))
+                  .decoration as BoxDecoration?)
+              ?.color;
+      final tone = AppTone.of(tester.element(input));
+      expect(flash(), DesktopLook.selectedFill(tone));
+      expect(key('rules-selection'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pumpAndSettle();
+      expect(flash()?.a, 0);
+    }, variant: windows);
+
+    testWidgets('减少动态效果开着：亮一下不带渐变', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pump(tester, seed: three);
+      await tester.enterText(input, 'new.example.com');
+      await tester.tap(key('rule-confirm'));
+      await settle(tester);
+      final flash = find.descendant(of: row('new.example.com'), matching: key('rule-row-flash'));
+      expect(tester.widget<AnimatedContainer>(flash).duration, Duration.zero);
     }, variant: windows);
 
     testWidgets('还没有规则：写一句话；加了一条就不写了', (tester) async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -59,6 +60,12 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   bool _byMouse = false;
   bool _originalOpen = false;
 
+  final _scroll = ScrollController();
+
+  /// 刚加的那一行：亮一下，看得出加在了哪里。
+  int? _flashId;
+  Timer? _flashTimer;
+
   @override
   void didUpdateWidget(AppendRulesPageDesktop old) {
     super.didUpdateWidget(old);
@@ -71,6 +78,8 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
 
   @override
   void dispose() {
+    _flashTimer?.cancel();
+    _scroll.dispose();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -141,6 +150,37 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     if (node.context case final row?) {
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    }
+  }
+
+  /// 加好了一条：滚到它那一行（它在本层最后），亮一下。焦点留在输入框，接着加下一条。
+  void _onAdded(AppendRuleEntry entry) {
+    setState(() => _flashId = entry.id);
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted) setState(() => _flashId = null);
+    });
+    _reveal(entry.id);
+  }
+
+  /// 把 [id] 那一行滚进来。列表是用到才建的：那一行还没建出来时先按行高跳到大致的位置，下一帧再对准。
+  Future<void> _reveal(int id) async {
+    for (var tries = 0; tries < 3; tries++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_scroll.hasClients) return;
+      if (_nodes[id]?.context case final row? when row.mounted) {
+        Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+        return;
+      }
+      final index = _ids.indexOf(id);
+      if (index < 0) return;
+      final position = _scroll.positions.last;
+      // 行高只是最少这么高（有说明的行更高）：跳过去没建出来，就再往下翻一屏
+      final guess = tries == 0
+          ? index * scaledExtent(context, RuleTableRow.minHeight)
+          : position.pixels + position.viewportDimension;
+      position.jumpTo(guess.clamp(position.minScrollExtent, position.maxScrollExtent));
     }
   }
 
@@ -378,7 +418,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                       groups: state.groups,
                       quiet: pending,
                       onAdded: (entry) {
-                        cubit.afterAdd(entry);
+                        // 新加的一条排在本层最后、最后才生效：表格里也画在最后
+                        cubit.afterAdd(entry, atEnd: true);
+                        if (mounted) _onAdded(entry);
                         // 未连接时自动生效；已连接时等用户点「重新连接」
                         cubit.applyAppendRules();
                       },
@@ -413,6 +455,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       focusNode: _nodeOf(entry.id),
       showFocus: !_byMouse,
       picked: isPicked(i),
+      flash: _flashId == entry.id,
       joinTop: isPicked(i - 1),
       joinBottom: isPicked(i + 1),
       // 在选中的几条上点右键：菜单是对这几条的
@@ -458,6 +501,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                 reverseDuration: Duration.zero,
                 child: CustomScrollView(
                   key: ValueKey('rules-${widget.profileId}'),
+                  controller: _scroll,
                   slivers: [
                     if (entries.isEmpty)
                       SliverPadding(

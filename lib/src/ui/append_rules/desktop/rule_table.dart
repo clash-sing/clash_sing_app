@@ -175,6 +175,7 @@ class RuleTableRow extends StatefulWidget {
     required this.focusNode,
     required this.showFocus,
     required this.picked,
+    this.flash = false,
     required this.joinTop,
     required this.joinBottom,
     required this.pickedCount,
@@ -193,6 +194,12 @@ class RuleTableRow extends StatefulWidget {
   /// 焦点在这一行时画不画框（用鼠标点过来的不画）。
   final bool showFocus;
   final bool picked;
+
+  /// 刚加的这一行：用选中的底色亮一下（不算选中），褪掉时淡出。
+  final bool flash;
+
+  /// 一行最少多高（有说明的行更高）。
+  static const double minHeight = _rowHeight;
 
   /// 上面、下面紧挨着的那一行也选中了：连成一块。
   final bool joinTop;
@@ -314,48 +321,57 @@ class _RuleTableRowState extends State<RuleTableRow> {
               selected: widget.picked,
               semanticLabel: [entry.value, type, l10n.a11yRuleTarget(target), ?note].join(l10n.a11ySeparator),
               onTap: widget.onTap,
-              child: Container(
-                constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: AnimatedContainer(
+                key: const ValueKey('rule-row-flash'),
+                // 亮起来一下到位；褪掉时淡出，减少动态效果开着时直接褪掉
+                duration: widget.flash || MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                 decoration: BoxDecoration(
                   borderRadius: radius,
-                  color: widget.picked
-                      ? DesktopLook.selectedFill(tone)
-                      : active
-                      ? DesktopLook.hover(tone)
-                      : DesktopLook.hover(tone).withValues(alpha: 0),
+                  color: DesktopLook.selectedFill(tone).withValues(alpha: widget.flash ? null : 0),
                 ),
-                child: widget.columns.layout(
-                  content: FullTextTip(
-                    message: entry.value,
-                    child: Text(
-                      entry.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppType.s13,
-                        fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w600,
-                        color: widget.picked ? tone.sel : tone.ink,
+                child: Container(
+                  constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    color: widget.picked
+                        ? DesktopLook.selectedFill(tone)
+                        : active
+                        ? DesktopLook.hover(tone)
+                        : DesktopLook.hover(tone).withValues(alpha: 0),
+                  ),
+                  child: widget.columns.layout(
+                    content: FullTextTip(
+                      message: entry.value,
+                      child: Text(
+                        entry.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppType.s13,
+                          fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w600,
+                          color: widget.picked ? tone.sel : tone.ink,
+                        ),
                       ),
                     ),
+                    note: note == null
+                        ? null
+                        : Text(
+                            note,
+                            style: TextStyle(fontSize: AppType.s11, color: tone.mut),
+                          ),
+                    type: Text(
+                      type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppType.s12, color: tone.mut),
+                    ),
+                    target: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _buildTarget(tone, l10n, target, active: active),
+                    ),
+                    remove: active ? _DeleteButton(onTap: widget.onDelete) : null,
                   ),
-                  note: note == null
-                      ? null
-                      : Text(
-                          note,
-                          style: TextStyle(fontSize: AppType.s11, color: tone.mut),
-                        ),
-                  type: Text(
-                    type,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppType.s12, color: tone.mut),
-                  ),
-                  target: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: _buildTarget(tone, l10n, target, active: active),
-                  ),
-                  remove: active ? _DeleteButton(onTap: widget.onDelete) : null,
                 ),
               ),
             );
