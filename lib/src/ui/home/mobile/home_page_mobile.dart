@@ -828,8 +828,6 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-          // 内容区不够宽：出站模式的那一句说明写在那一排的下面
-          final hintBelow = box.maxWidth < 660;
           // 窗口很宽时，右边都停在节点表的右边线上（「断开」、网速、模式那一排、分隔线）；
           // 只有曲线铺满整宽：它下面的填色接着下面那一层的底色
           final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
@@ -851,6 +849,10 @@ class _HomePageMobileState extends State<HomePageMobile>
           final modeNeed = fitLabelsMinWidth(context, modeLabels);
           final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + 4 + pointerExtent(48);
           final exitBelow = modeNeed > box.maxWidth - 24 - 19 - extraEnd - 12 - exitMax;
+          // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
+          // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
+          final modeRow = box.maxWidth - 24 - 19 - extraEnd - (exitBelow ? 0 : 12 + exitMax);
+          final hintBelow = box.maxWidth < 660 || (modeRow - 14) / 2 < modeNeed;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

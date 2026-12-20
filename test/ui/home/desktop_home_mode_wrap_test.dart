@@ -12,6 +12,7 @@ void main() {
 
   const mode = ValueKey('home-mode');
   const strip = ValueKey('home-strip');
+  const hint = ValueKey('home-mode-hint');
 
   Future<void> open(WidgetTester tester, double width, Locale locale, double scale) async {
     tester.view.devicePixelRatio = 1;
@@ -60,6 +61,55 @@ void main() {
       final m = tester.getRect(find.byKey(mode));
       final s = tester.getRect(find.byKey(strip));
       expect(s.left, greaterThanOrEqualTo(m.right));
+      expect((s.center.dy - m.center.dy).abs(), lessThan(2));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  for (final width in [660.0, 700.0]) {
+    testWidgets('英文、1.5 倍字号、内容宽 $width：开关和说明同排只分到一半宽度时，说明换到下一行，三个词都是一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, width, const Locale('en'), 1.5);
+        expect(tester.takeException(), isNull);
+        expectOneLine(tester);
+        final m = tester.getRect(find.byKey(mode));
+        expect(tester.getRect(find.byKey(hint)).top, greaterThanOrEqualTo(m.bottom - 0.5));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('英文、1.5 倍字号、内容宽 760：出口换到下一行后开关那一段够宽，说明仍和开关同排', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await open(tester, 760, const Locale('en'), 1.5);
+      expect(tester.takeException(), isNull);
+      expectOneLine(tester);
+      final m = tester.getRect(find.byKey(mode));
+      final h = tester.getRect(find.byKey(hint));
+      expect(tester.getRect(find.byKey(strip)).top, greaterThanOrEqualTo(m.bottom - 0.5));
+      expect(h.left, greaterThanOrEqualTo(m.right));
+      expect((h.center.dy - m.center.dy).abs(), lessThan(2));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('中文、平常字号、内容宽 1000：说明和开关同排，出口在同一排的右边', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await open(tester, 1000, const Locale('zh'), 1);
+      expect(tester.takeException(), isNull);
+      expectOneLine(tester);
+      final m = tester.getRect(find.byKey(mode));
+      final h = tester.getRect(find.byKey(hint));
+      final s = tester.getRect(find.byKey(strip));
+      expect(h.left, greaterThanOrEqualTo(m.right));
+      expect((h.center.dy - m.center.dy).abs(), lessThan(2));
+      expect(s.left, greaterThanOrEqualTo(h.right));
       expect((s.center.dy - m.center.dy).abs(), lessThan(2));
     } finally {
       debugDefaultTargetPlatformOverride = null;
