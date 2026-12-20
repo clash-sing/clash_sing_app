@@ -137,4 +137,27 @@ void main() {
     final tips = tester.widgetList<Tooltip>(find.byType(Tooltip)).map((t) => t.message ?? '').where((m) => m.isNotEmpty);
     expect(tips, isEmpty);
   }, variant: TargetPlatformVariant.desktop());
+
+  // 系统字号放大、列表又窄时，标记本身也放不下：先截名字，再截标记，不溢出
+  testWidgets('字号 2 倍、列表很窄：标记也放不下时不溢出', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 700);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('zh'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: Column(children: [SizedBox(width: 460, child: tile('🇯🇵 node-a', willUse: true))]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.desktop());
 }

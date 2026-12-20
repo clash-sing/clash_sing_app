@@ -337,18 +337,33 @@ class ProxyTile extends StatelessWidget {
     return FullTextTip(
       message: [full, ...mark].join('  '),
       // 实际在用的那一行：行首的圆点之外，字里也写出来。没连接时上次用的那一行：和主页的「连接后使用」对上
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Flexible(child: nameText),
-          Text(
-            '  ${mark.join('  ')}',
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final markText = '  ${mark.join('  ')}';
+          final markStyle = TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600, color: tone.mut);
+          // 标记一般整段留着、先截名字；字号放大、列表又窄，连标记都放不下时，标记也跟着截，不溢出
+          final markWidth = (TextPainter(
+            text: TextSpan(text: markText, style: markStyle),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
             maxLines: 1,
+          )..layout()).width;
+          final markWidget = Text(
+            markText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             strutStyle: strut,
-            style: TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600, color: tone.mut),
-          ),
-        ],
+            style: markStyle,
+          );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(child: nameText),
+              if (markWidth <= box.maxWidth) markWidget else Flexible(child: markWidget),
+            ],
+          );
+        },
       ),
     );
   }
