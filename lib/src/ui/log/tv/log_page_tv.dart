@@ -148,7 +148,7 @@ class _LogPageTvState extends State<LogPageTv> {
             key: const ValueKey('tv-log-clear'),
             icon: const Icon(CsIcons.deleteSweep),
             label: l10n.clearLogs,
-            onActivate: visible.isEmpty ? null : () => context.read<LogCubit>().clearLogs(),
+            onActivate: logState.logs.isEmpty ? null : () => context.read<LogCubit>().clearLogs(),
           ),
           // 播放/暂停监听：内核未运行时禁用
           TvChip(
@@ -180,7 +180,7 @@ class _LogPageTvState extends State<LogPageTv> {
               style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
             ),
           ),
-          if (visible.isEmpty)
+          if (logState.logs.isEmpty)
             Center(
               child: Text(
                 l10n.noLogsYet,

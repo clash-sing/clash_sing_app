@@ -124,9 +124,6 @@ class LogCubit extends Cubit<LogState> {
   /// （[addLocal]）和没有级别的行不受筛选影响。
   List<SingBoxLog> get visibleLogs => [for (final log in state.logs) if (_visible(log)) log];
 
-  /// 有没有显示出来的行。
-  bool get hasVisibleLogs => state.logs.any(_visible);
-
   bool _visible(SingBoxLog log) => log.level == null || state.levelFilters[log.level] != false || _local[log] == true;
 
   /// 常驻的那一份最多留这么多行；超过以后丢最旧的。

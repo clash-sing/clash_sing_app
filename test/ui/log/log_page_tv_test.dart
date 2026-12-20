@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -185,6 +186,20 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     expect(focusOf('tv-log-filter').hasFocus || focusOf('tv-log-toggle').hasFocus || focusOf('tv-log-clear').hasFocus, isTrue);
+  });
+
+  // 级别全关掉时行还在：清空照旧能按，不写「还没有日志」
+  testWidgets('级别全关掉：清空还能按，不出现「还没有日志」', (tester) async {
+    final all = _twoLogsState();
+    final vm = _FakeLogCubit(
+      LogState(isListening: false, logs: all.logs, levelFilters: {for (final l in LogLevel.values) l: false}),
+    );
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: vm);
+
+    final context = tester.element(find.byType(LogPage));
+    expect(find.textContaining('日志内容'), findsNothing);
+    expect(find.text(S.of(context).noLogsYet), findsNothing);
+    expect(tester.widget<TvChip>(find.byKey(const ValueKey('tv-log-clear'))).onActivate, isNotNull);
   });
 
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {

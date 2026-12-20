@@ -129,7 +129,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
   @override
   Widget build(BuildContext context) {
     // 每来一批日志只有列表跟着重建；标题栏只看「有没有日志」「是不是在接收」
-    final hasLogs = context.select<LogCubit, bool>((c) => c.hasVisibleLogs);
+    // 级别全关掉时行还在：清空、搜索照旧在，看的是收下的行，不是显示出来的行
+    final hasLogs = context.select<LogCubit, bool>((c) => c.state.logs.isNotEmpty);
     final listening = context.select<LogCubit, bool>((c) => c.state.isListening);
     // 仅 proxyState 变化重建；clientStatus 高频流量更新不触发日志页重建
     final running =
@@ -341,7 +342,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
     final visible = context.read<LogCubit>().visibleLogs;
     // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
-    if (visible.isEmpty) {
+    if (logState.logs.isEmpty) {
       _follow = true;
       return Align(
         alignment: const Alignment(0, -0.3),
