@@ -1169,10 +1169,16 @@ abstract class S {
   /// **'正在安装服务，请稍候…'**
   String get serviceInstalling;
 
+  /// No description provided for @serviceInstallFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务没有装上'**
+  String get serviceInstallFailedTitle;
+
   /// No description provided for @serviceInstallFailed.
   ///
   /// In zh, this message translates to:
-  /// **'服务没有装上。下次连接时会再问一次。'**
+  /// **'下次连接时会再问一次。'**
   String get serviceInstallFailed;
 
   /// No description provided for @close.

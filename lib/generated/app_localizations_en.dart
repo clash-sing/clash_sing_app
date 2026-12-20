@@ -576,8 +576,11 @@ class SEn extends S {
   String get serviceInstalling => 'Installing the service…';
 
   @override
+  String get serviceInstallFailedTitle => 'System service not installed';
+
+  @override
   String get serviceInstallFailed =>
-      'The service was not installed. Clash Sing will ask again the next time you connect.';
+      'Clash Sing will ask again the next time you connect.';
 
   @override
   String get close => 'Close';

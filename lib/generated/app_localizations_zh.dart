@@ -563,7 +563,10 @@ class SZh extends S {
   String get serviceInstalling => '正在安装服务，请稍候…';
 
   @override
-  String get serviceInstallFailed => '服务没有装上。下次连接时会再问一次。';
+  String get serviceInstallFailedTitle => '系统服务没有装上';
+
+  @override
+  String get serviceInstallFailed => '下次连接时会再问一次。';
 
   @override
   String get close => '关闭';
@@ -2041,7 +2044,10 @@ class SZhHant extends SZh {
   String get serviceInstalling => '正在安裝服務，請稍候…';
 
   @override
-  String get serviceInstallFailed => '服務沒有裝上。下次連線時會再問一次。';
+  String get serviceInstallFailedTitle => '系統服務沒有裝上';
+
+  @override
+  String get serviceInstallFailed => '下次連線時會再問一次。';
 
   @override
   String get close => '關閉';

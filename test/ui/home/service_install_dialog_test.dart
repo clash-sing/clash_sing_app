@@ -77,9 +77,12 @@ void main() {
     result.complete(false);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
+    // 标题说结果，正文只说接下来怎样，不重复「没有装上」
+    expect(find.text('系统服务没有装上'), findsOneWidget);
+    expect(find.text('没有检测到系统服务'), findsNothing);
     expect(find.textContaining('没有装上'), findsOneWidget);
     // 连接前没检测到服务时还会再问，不用等到重新打开
-    expect(find.textContaining('下次连接时会再问一次'), findsOneWidget);
+    expect(find.text('下次连接时会再问一次。'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);

@@ -49,7 +49,7 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return AlertDialog(
-      title: Text(s.serviceNotInstalledTitle),
+      title: Text(_step == _Step.failed ? s.serviceInstallFailedTitle : s.serviceNotInstalledTitle),
       content: switch (_step) {
         _Step.ask => Text('${s.serviceNotInstalledMessage}\n${s.serviceInstallHint}'),
         _Step.installing => Row(
