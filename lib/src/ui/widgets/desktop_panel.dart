@@ -80,18 +80,20 @@ class DesktopPanel extends StatelessWidget {
               explicitChildNodes: true,
               label: title,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+                padding: const EdgeInsets.fromLTRB(22, 20, 10, 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 标题和内容放不下时自己滚动，键留在下面：说明里带着很长的名字、字号很大、
                     // 窗口很矮时不把键挤到窗口外面。放不下时滚动条一直显示（不只在滚动、悬停时），
-                    // 被切在两行之间时也看得出下面还有
+                    // 被切在两行之间时也看得出下面还有。右边 22 的内边距有 12 挪进滚动区里，
+                    // 一直显示的滑块落在这段空白里，不压在内容最右边；下面那排键也留出同样的 12，位置不变
                     Flexible(
                       child: ScrollbarTheme(
                         data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(right: 12),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,12 +119,15 @@ class DesktopPanel extends StatelessWidget {
                     if (actions.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       // 一行放不下（键上的词很长、字号很大）时换行，先后不变
-                      Wrap(
-                        alignment: WrapAlignment.end,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: dialogActions(actions),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: dialogActions(actions),
+                        ),
                       ),
                     ],
                   ],

@@ -118,6 +118,21 @@ void main() {
       await tester.pumpAndSettle();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    // 滑块粗 8、离滚动区右边 2：滚动区右边要留出空白，一直显示的滑块才不压在每行最右边的键帽上
+    testWidgets('最小的窗口：一直显示的滚动条不压在键帽上，键帽的位置不变', (tester) async {
+      final context = await host(tester, size: const Size(520, 600));
+      showShortcutsSheet(context);
+      await tester.pumpAndSettle();
+      final key = tester.getRect(
+        find.ancestor(of: find.text(contextMenuShortcutLabel()), matching: find.byType(DecoratedBox)).first,
+      );
+      final list = tester.getRect(find.ancestor(of: find.text('打开菜单'), matching: find.byType(Scrollable)).first);
+      expect(key.right + 10, lessThanOrEqualTo(list.right), reason: '滑块压在键帽上');
+      expect(tester.getRect(find.byKey(panel)).right - key.right, 22, reason: '内容宽度、键帽位置和原来一样');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     for (final locale in const [Locale('zh'), Locale('en')]) {
       testWidgets('最小的窗口、1.5 倍字号（$locale）：不溢出，「关闭」在窗口里', (tester) async {
         final context = await host(tester, size: const Size(520, 600), locale: locale, textScale: 1.5);
