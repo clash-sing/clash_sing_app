@@ -3,9 +3,13 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 侧栏网速那一行最宽的写法（读数最多三位整数，见 speed_history.dart 的 pairSpeeds）。
+const String _widestSpeedLine = '↓ 999.9 MB/s   ↑ 999.9 MB/s';
 
 /// 侧栏里电源键上面的读数。读数不带底色，直接写在侧栏上，不能点。
 ///
@@ -119,12 +123,20 @@ class DesktopStatus extends StatelessWidget {
           Semantics(
             label: up == null || down == null ? null : l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
             child: ExcludeSemantics(
-              child: Text(
-                '↓ ${down ?? '--'}   ↑ ${up ?? '--'}',
-                key: const ValueKey('desktop-status-speed'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final style = small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+                  // 一行写不下最宽的读数时（字号调大、窗口默认宽），下行、上行各占一行。
+                  // 按最宽的读数定，不按此刻的数：数变长变短时这一块不跟着长高变矮
+                  final oneLine = textLineWidth(context, _widestSpeedLine, style) <= box.maxWidth;
+                  return Text(
+                    oneLine ? '↓ ${down ?? '--'}   ↑ ${up ?? '--'}' : '↓ ${down ?? '--'}\n↑ ${up ?? '--'}',
+                    key: const ValueKey('desktop-status-speed'),
+                    maxLines: oneLine ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  );
+                },
               ),
             ),
           ),
