@@ -153,7 +153,7 @@ void main() {
     expect(cubit.state.logs.single.log, contains('after'));
   });
 
-  test('关掉一个级别：已经在列表里的这一级的行也拿掉（不是只管以后来的）', () async {
+  test('关掉一个级别：已经在列表里的这一级的行不显示；再打开，这些行回来', () async {
     SettingsStorage().logLevel = LogLevel.info;
     final fake = _FakeSingBox();
     final cubit = LogCubit(singBox: fake);
@@ -167,7 +167,24 @@ void main() {
     ]);
     await pumpEventQueue();
     cubit.onFilterChanged(LogLevel.info, false);
-    expect(cubit.state.logs.map((l) => l.level), [LogLevel.error]);
+    expect(cubit.visibleLogs.map((l) => l.log), ['ERROR b']);
+    expect(cubit.state.logs, hasLength(3), reason: '只是不显示，不删');
+    cubit.onFilterChanged(LogLevel.info, true);
+    expect(cubit.visibleLogs.map((l) => l.log), ['INFO a', 'ERROR b', 'INFO c']);
+  });
+
+  test('关掉的级别：之后来的这一级的行照旧不收', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    cubit.onFilterChanged(LogLevel.info, false);
+    fake.logController.add([const ClientLog(level: 4, message: 'INFO later')]);
+    await pumpEventQueue();
+    cubit.onFilterChanged(LogLevel.info, true);
+    expect(cubit.state.logs, isEmpty);
   });
 
   test('在设置里改了日志级别：重算以后新级别的行收得到，原来关掉的级别仍然关着', () async {
@@ -202,7 +219,7 @@ void main() {
     expect(cubit.state.logs.single.time, isNotNull);
   });
 
-  test('关掉一个级别：内核的这一级的行拿掉，应用自己加的那一行（连接失败的原因）留着', () async {
+  test('关掉一个级别：内核的这一级的行不显示，应用自己加的那一行（连接失败的原因）照样显示', () async {
     SettingsStorage().logLevel = LogLevel.info;
     final fake = _FakeSingBox();
     final cubit = LogCubit(singBox: fake);
@@ -214,7 +231,7 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state.logs, hasLength(2));
     cubit.onFilterChanged(LogLevel.error, false);
-    expect(cubit.state.logs.map((l) => l.log), ['listen tcp 127.0.0.1:7890: bind: address already in use']);
+    expect(cubit.visibleLogs.map((l) => l.log), ['listen tcp 127.0.0.1:7890: bind: address already in use']);
   });
 
   test('随页面新建的那一份（手机、平板、TV）：暂停期间的日志在继续以后补回来', () async {

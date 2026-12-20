@@ -119,6 +119,8 @@ class _LogPageTvState extends State<LogPageTv> {
 
   Widget _buildPage(BuildContext context) {
     final logState = context.watch<LogCubit>().state;
+    // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
+    final visible = context.read<LogCubit>().visibleLogs;
     // ProxyState 密封类，用 is 判断代替存量 == 常量比较；仅 proxyState 变化重建
     final running =
         context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
@@ -146,7 +148,7 @@ class _LogPageTvState extends State<LogPageTv> {
             key: const ValueKey('tv-log-clear'),
             icon: const Icon(CsIcons.deleteSweep),
             label: l10n.clearLogs,
-            onActivate: logState.logs.isEmpty ? null : () => context.read<LogCubit>().clearLogs(),
+            onActivate: visible.isEmpty ? null : () => context.read<LogCubit>().clearLogs(),
           ),
           // 播放/暂停监听：内核未运行时禁用
           TvChip(
@@ -178,7 +180,7 @@ class _LogPageTvState extends State<LogPageTv> {
               style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
             ),
           ),
-          if (logState.logs.isEmpty)
+          if (visible.isEmpty)
             Center(
               child: Text(
                 l10n.noLogsYet,
@@ -205,8 +207,8 @@ class _LogPageTvState extends State<LogPageTv> {
                   child: ListView.builder(
                     controller: _controller,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    itemCount: logState.logs.length,
-                    itemBuilder: (context, index) => _buildLogLine(context, logState.logs[index]),
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) => _buildLogLine(context, visible[index]),
                   ),
                 ),
               ),

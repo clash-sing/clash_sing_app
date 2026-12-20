@@ -129,7 +129,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   @override
   Widget build(BuildContext context) {
     // 每来一批日志只有列表跟着重建；标题栏只看「有没有日志」「是不是在接收」
-    final hasLogs = context.select<LogCubit, bool>((c) => c.state.logs.isNotEmpty);
+    final hasLogs = context.select<LogCubit, bool>((c) => c.hasVisibleLogs);
     final listening = context.select<LogCubit, bool>((c) => c.state.isListening);
     // 仅 proxyState 变化重建；clientStatus 高频流量更新不触发日志页重建
     final running =
@@ -171,7 +171,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       color: tone.card,
                       semanticLabel: l10n.copyAll,
                       onTap: () {
-                        final rows = filterLogs(cubit.state.logs, _query);
+                        final rows = filterLogs(cubit.visibleLogs, _query);
                         // 筛完一行都没有：不往剪贴板里写空的，也不说「已复制」
                         if (rows.isEmpty) return;
                         copyText(context, logsAsText(rows));
@@ -338,8 +338,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
+    // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
+    final visible = context.read<LogCubit>().visibleLogs;
     // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
-    if (logState.logs.isEmpty) {
+    if (visible.isEmpty) {
       _follow = true;
       return Align(
         alignment: const Alignment(0, -0.3),
@@ -349,7 +351,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
-    final logs = filterLogs(logState.logs, _query);
+    final logs = filterLogs(visible, _query);
     // 搜索没有结果：说一句，不留一整页空白。同上，回到跟着最新一行
     if (logs.isEmpty) {
       _follow = true;

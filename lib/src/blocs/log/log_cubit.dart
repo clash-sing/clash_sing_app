@@ -112,18 +112,22 @@ class LogCubit extends Cubit<LogState> {
     emit(state.copyWith(logs: const []));
   }
 
+  /// 筛选只管看得到哪些行（见 [visibleLogs]）：关掉一个级别，已经收下的这一级的行不删，
+  /// 重新打开以后还在。关掉期间来的这一级的行不收（见 [_onLogs]）。
   void onFilterChanged(LogLevel logLevel, bool isChecked) {
     final newLevelFilters = Map<LogLevel, bool>.from(state.levelFilters);
     newLevelFilters[logLevel] = isChecked;
-    // 筛选管的是列表里有什么：关掉一个级别，已经收下的这一级的行也拿掉，不只是以后不收。
-    // 重新打开只管以后来的行（关掉期间的行没有收）。应用自己加的行（[addLocal]）不受筛选影响，留着
-    emit(
-      state.copyWith(
-        levelFilters: newLevelFilters,
-        logs: isChecked ? null : [for (final log in state.logs) if (log.level != logLevel || _local[log] == true) log],
-      ),
-    );
+    emit(state.copyWith(levelFilters: newLevelFilters));
   }
+
+  /// 按现在的级别筛选显示出来的行（日志页的列表和「复制全部」都用它）。应用自己加的行
+  /// （[addLocal]）和没有级别的行不受筛选影响。
+  List<SingBoxLog> get visibleLogs => [for (final log in state.logs) if (_visible(log)) log];
+
+  /// 有没有显示出来的行。
+  bool get hasVisibleLogs => state.logs.any(_visible);
+
+  bool _visible(SingBoxLog log) => log.level == null || state.levelFilters[log.level] != false || _local[log] == true;
 
   /// 常驻的那一份最多留这么多行；超过以后丢最旧的。
   static const int maxLogs = 5000;
