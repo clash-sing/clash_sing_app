@@ -116,7 +116,14 @@ class DesktopStatus extends StatelessWidget {
             ),
           ),
         if (mode != null)
-          Text(mode!, key: const ValueKey('desktop-status-mode'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+          // 只写一个值分不出是什么（侧栏里还有「代理模式」）：前面写上「出站模式」
+          Text(
+            l10n.labeledValue(l10n.clashMode, mode!),
+            key: const ValueKey('desktop-status-mode'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: small,
+          ),
         if (mode != null)
           // 下行在前：放不下时被省略的是上行。读屏不读箭头。
           // 第一个数还没到时这一行也占着：数到了才长出来的话，会把上面的节点名顶一下

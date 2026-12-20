@@ -8,30 +8,37 @@ import 'package:material_ui/material_ui.dart';
 
 /// 侧栏里电源键上面的读数：连着时写走哪里，没连上时写为什么。
 void main() {
-  Future<void> pump(WidgetTester tester, Widget child, {double width = 176}) => tester.pumpWidget(
-    MaterialApp(
-      theme: lightTheme,
-      locale: const Locale('zh'),
-      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-      supportedLocales: S.supportedLocales,
-      home: Scaffold(body: Center(child: SizedBox(width: width, child: child))),
-    ),
-  );
+  Future<void> pump(WidgetTester tester, Widget child, {double width = 176, Locale locale = const Locale('zh')}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          locale: locale,
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(body: Center(child: SizedBox(width: width, child: child))),
+        ),
+      );
 
-  testWidgets('连着：节点名（只取主行）、出站模式、上下行网速', (tester) async {
+  testWidgets('连着：节点名（只取主行）、出站模式（写明是出站模式）、上下行网速', (tester) async {
     await pump(
       tester,
       const DesktopStatus(node: 'node-a | IEPL', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'),
       width: 400,
     );
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('出站模式 规则'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('desktop-status-mode'))).data, '出站模式 规则');
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
+  });
+
+  testWidgets('英文：出站模式写成「Outbound mode: Rule」', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: 'Rule'), width: 400, locale: const Locale('en'));
+    expect(find.text('Outbound mode: Rule'), findsOneWidget);
   });
 
   testWidgets('网速还没有：那一行先占着位置，第一个数到了不把上面的顶开', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
-    expect(find.text('全局'), findsOneWidget);
+    expect(find.text('出站模式 全局'), findsOneWidget);
     // 测试字体每个字一样宽、比真机宽：176 宽里网速排成两行
     expect(find.text('↓ --\n↑ --'), findsOneWidget);
     final before = tester.getSize(find.byType(DesktopStatus)).height;
@@ -117,7 +124,7 @@ void main() {
   testWidgets('网速：下行在前（放不下时被省略的是上行）', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
     expect(find.text('↓ 3.4 MB/s\n↑ 1.2 KB/s'), findsOneWidget);
-    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('出站模式 规则'), findsOneWidget);
   });
 
   group('侧栏底部那一块出现和撤掉', () {
