@@ -130,6 +130,7 @@ void main() {
         expect(shown(tester).$2, greaterThan(1));
         await go(tester, router, '/proxies');
         await tap(tester, find.byKey(const ValueKey('proxies-view-inline')));
+        await tap(tester, find.text('单列').last);
         expect(SettingsStorage().proxiesViewMode, 1);
         await go(tester, router, '/');
         expect(shown(tester).$2, 1, reason: '主页的节点要和节点页一样排成单列');

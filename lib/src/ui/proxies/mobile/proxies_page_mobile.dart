@@ -337,19 +337,34 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               ],
               if (roomForLayout) ...[
                 const SizedBox(width: 8),
-                Capsule(
-                  key: const ValueKey('proxies-view-inline'),
-                  size: barSize,
-                  grow: false,
-                  color: tone.card,
-                  // 写的是现在的样子；点一下换成另一种
-                  semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
-                  onTap: () => setState(() => SettingsStorage().proxiesViewMode = grid ? 1 : 0),
-                  // 和旁边的「排序 默认」一样写成「前缀 + 现在的值」：看得出是一个视图选项
-                  child: CapsuleLabel(
-                    '${l10n.viewMode} ${grid ? gridLabel : l10n.viewList}',
+                Builder(
+                  builder: (anchor) => Capsule(
+                    key: const ValueKey('proxies-view-inline'),
                     size: barSize,
-                    color: tone.ink,
+                    grow: false,
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    color: tone.card,
+                    // 写的是现在的样子
+                    semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
+                    // 和旁边的「排序」一样：点了出菜单，当前那一项打勾
+                    onTap: () {
+                      showMenuBelow(anchor, [
+                        for (final (label, toGrid) in [(l10n.viewList, false), (gridLabel, true)])
+                          ContextMenuItem(
+                            label: label,
+                            checked: toGrid == grid,
+                            onSelected: () => setState(() => SettingsStorage().proxiesViewMode = toGrid ? 0 : 1),
+                          ),
+                      ]);
+                    },
+                    // 和旁边的「排序 默认」一样写成「前缀 + 现在的值」，后面带下拉箭头：看得出是一个视图选项
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CapsuleLabel('${l10n.viewMode} ${grid ? gridLabel : l10n.viewList}', size: barSize, color: tone.ink),
+                        Icon(CsIcons.expandMore, size: 18, color: tone.mut),
+                      ],
+                    ),
                   ),
                 ),
               ],

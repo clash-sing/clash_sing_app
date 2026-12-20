@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/proxies/proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
@@ -248,7 +249,14 @@ void main() {
     await pump(tester);
     final view = find.byKey(const ValueKey('proxies-view-inline'));
     expect(find.descendant(of: view, matching: find.text('视图 单列')), findsOneWidget);
+    // 和「排序」一样后面带下拉箭头，点了出菜单，当前那一项打勾
+    expect(find.descendant(of: view, matching: find.byIcon(CsIcons.expandMore)), findsOneWidget);
     await tester.tap(view);
+    await tester.pumpAndSettle();
+    final grid = find.textContaining(RegExp(r'^(双列|多列)$')).last;
+    expect(grid, findsOneWidget);
+    expect(SettingsStorage().proxiesViewMode, 1, reason: '只打开菜单，还没换');
+    await tester.tap(grid);
     await tester.pumpAndSettle();
     expect(SettingsStorage().proxiesViewMode, 0);
     expect(find.descendant(of: view, matching: find.textContaining(RegExp(r'^视图 (双列|多列)$'))), findsOneWidget);
@@ -341,8 +349,10 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
         moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
       );
-      // 点它：真的切到多列
+      // 点它、在菜单里选多列：真的切到多列
       await tester.tap(find.byKey(const ValueKey('proxies-view-inline')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(RegExp(r'^(双列|多列)$')).last);
       await tester.pumpAndSettle();
       expect(find.byType(GridView), findsOneWidget);
     } finally {
