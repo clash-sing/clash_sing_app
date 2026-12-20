@@ -5,7 +5,7 @@ import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Windows 上没有检测到系统服务时问一次：装不装由用户定，不点「确定」就装。
+/// Windows 上没有检测到系统服务时问装不装：点「安装服务」才装。
 /// 安装要等管理员权限的确认，等的时候对话框写着在装；没装上时说一句。
 void main() {
   late int calls;
