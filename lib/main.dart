@@ -198,7 +198,7 @@ Future<void> _initDesktopWindow({bool show = true}) async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
-  // 上次关掉时的位置和尺寸：还在某一块屏幕上、缩放和启动窗口现在的相同就照着开（见 restoredWindowBounds）
+  // 上次关掉时的位置和尺寸：还在某一块屏幕上（Windows 上还要缩放和启动窗口现在的相同）就照着开（见 restoredWindowBounds）
   Rect? restored;
   try {
     final displays = await screenRetriever.getAllDisplays();
@@ -317,7 +317,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
       final maximized = await windowManager.isMaximized();
       SettingsStorage().windowMaximized = maximized;
       if (!maximized) {
-        // 缩放和位置一起存：逻辑像素按它换算成物理像素（见 restoredWindowBounds）
+        // 缩放和位置一起存：Windows 上逻辑像素按它换算成物理像素（见 restoredWindowBounds）
         final scale = windowManager.getDevicePixelRatio();
         SettingsStorage().windowBounds = (bounds: await windowManager.getBounds(), scale: scale);
       }

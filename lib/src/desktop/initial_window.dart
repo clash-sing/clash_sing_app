@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+
 /// 第一次显示窗口时用的尺寸：默认尺寸 [preferred] 放进屏幕的可用区域 [available]
 /// （屏幕去掉任务栏、程序坞之后的部分，逻辑像素）。
 ///
@@ -35,9 +37,10 @@ Offset initialWindowPosition({required Size size, required Offset origin, requir
 /// 才照着用；否则返回 null，按第一次打开的规则开。没存过、存的比最小尺寸 [minimum] 还小的
 /// 也返回 null。
 ///
-/// [savedScale] 是存的时候窗口的缩放，[scale] 是启动窗口现在的缩放。逻辑像素按窗口当时的缩放
-/// 换算成物理像素：两块屏缩放不同时，存在副屏上的逻辑坐标按主屏的缩放换回去，物理位置和上次的
-/// 不一样，可能落在所有屏幕外面。所以两者不同（或没存过缩放）时也返回 null。
+/// [savedScale] 是存的时候窗口的缩放，[scale] 是启动窗口现在的缩放。Windows 上逻辑像素按窗口
+/// 当时的缩放换算成物理像素：两块屏缩放不同时，存在副屏上的逻辑坐标按主屏的缩放换回去，物理位置
+/// 和上次的不一样，可能落在所有屏幕外面。所以 Windows 上两者不同（或没存过缩放）时也返回 null。
+/// macOS 的窗口坐标是点，和屏幕的缩放无关，不比较缩放。
 Rect? restoredWindowBounds({
   required Rect? saved,
   required double? savedScale,
@@ -46,7 +49,7 @@ Rect? restoredWindowBounds({
   required Size minimum,
 }) {
   if (saved == null || saved.width < minimum.width || saved.height < minimum.height) return null;
-  if (savedScale != scale) return null;
+  if (defaultTargetPlatform == TargetPlatform.windows && savedScale != scale) return null;
   final titleBar = Rect.fromLTWH(saved.left, saved.top, saved.width, 40);
   for (final d in displays) {
     final shown = titleBar.intersect(d);

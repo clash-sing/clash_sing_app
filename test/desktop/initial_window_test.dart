@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -122,24 +123,42 @@ void restoredBoundsTests() {
     expect(restore(saved, [screen]), saved);
   });
 
-  // 逻辑像素按存的时候窗口所在屏幕的缩放换算；启动窗口的缩放不同时，同样的逻辑像素换回物理像素
-  // 落在别的地方，可能在所有屏幕外面
-  test('存的时候的缩放和现在的不同：不用，回到默认', () {
+  void onPlatform(TargetPlatform platform) {
+    debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  }
+
+  // Windows：逻辑像素按存的时候窗口所在屏幕的缩放换算；启动窗口的缩放不同时，同样的逻辑像素
+  // 换回物理像素落在别的地方，可能在所有屏幕外面
+  test('Windows 上存的时候的缩放和现在的不同：不用，回到默认', () {
+    onPlatform(TargetPlatform.windows);
     const saved = Rect.fromLTWH(2200, 100, 900, 700);
     expect(restore(saved, [screen, right], savedScale: 1.0, scale: 1.5), isNull);
     expect(restore(saved, [screen, right], savedScale: 1.5, scale: 1.0), isNull);
   });
 
-  test('存的时候的缩放和现在的相同：照着开', () {
+  test('Windows 上存的时候的缩放和现在的相同：照着开', () {
+    onPlatform(TargetPlatform.windows);
     const saved = Rect.fromLTWH(300, 120, 900, 700);
     expect(restore(saved, [screen], savedScale: 1.5, scale: 1.5), saved);
   });
 
-  test('没存过缩放：不用', () {
+  test('Windows 上没存过缩放：不用', () {
+    onPlatform(TargetPlatform.windows);
     const saved = Rect.fromLTWH(300, 120, 900, 700);
     expect(
       restoredWindowBounds(saved: saved, savedScale: null, scale: 1.0, displays: [screen], minimum: minimum),
       isNull,
     );
+  });
+
+  // macOS 的窗口坐标是点，和屏幕的缩放无关：内置 2x 屏加外接 1x 屏时两个缩放总是不同，也要照着开
+  test('macOS 上存的时候的缩放和现在的不同：照着开', () {
+    onPlatform(TargetPlatform.macOS);
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restore(saved, [screen, right], savedScale: 1.0, scale: 2.0), saved);
+    expect(restore(saved, [screen, right], savedScale: 2.0, scale: 1.0), saved);
+    // 位置落在所有屏幕外面时照旧不用
+    expect(restore(saved, [screen], savedScale: 1.0, scale: 2.0), isNull);
   });
 }
