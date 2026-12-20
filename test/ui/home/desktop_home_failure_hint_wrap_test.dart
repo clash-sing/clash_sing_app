@@ -36,8 +36,7 @@ void main() {
 
   final cases = <(String, TargetPlatform, VpnErrorKind, String, String Function(S))>[
     ('配置读不了', TargetPlatform.windows, VpnErrorKind.other, configRaw, (s) => s.connectFailBadConfig),
-    ('端口被占用（Windows）', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUse),
-    ('端口被占用（Windows 以外）', TargetPlatform.macOS, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseCloseApp),
+    ('端口被占用', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseCloseApp),
     ('规则集下载失败', TargetPlatform.windows, VpnErrorKind.ruleSetDownload, ruleSetRaw, (s) => s.connectFailRuleSetHint),
   ];
   const locales = [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')];

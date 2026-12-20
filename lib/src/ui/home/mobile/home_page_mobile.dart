@@ -1204,7 +1204,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                         ],
                         const SizedBox(height: 36),
                         // 连接失败时按钮跟着原因走：订阅的配置内核读不了，再连一次也一样，按钮是「更新订阅」，
-                        // 更新好了接着连接；Windows 上端口被占用，「重试」旁边一颗「去设置」（换端口的设置在那里）
+                        // 更新好了接着连接
                         ValueListenableBuilder<String?>(
                           valueListenable: DesktopLog.failureReason,
                           builder: (context, detail, _) {
@@ -1213,7 +1213,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ? VpnErrorText.hintOf(detail)
                                 : null;
                             final update = !connecting && hint == VpnErrorHint.badConfig;
-                            final button = _IdleConnectButton(
+                            return _IdleConnectButton(
                               key: const ValueKey('home-idle-connect'),
                               // 连接中：这颗键变成「取消」，点了停下这一次连接
                               label: connecting
@@ -1234,28 +1234,6 @@ class _HomePageMobileState extends State<HomePageMobile>
                                   : update
                                   ? _syncThenConnect(profileId)
                                   : requestConnect(context),
-                            );
-                            if (connecting ||
-                                hint != VpnErrorHint.portInUse ||
-                                defaultTargetPlatform != TargetPlatform.windows) {
-                              return button;
-                            }
-                            // 主动作在前；窗口窄、字放大时换到下一行
-                            return Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                button,
-                                _IdleConnectButton(
-                                  key: const ValueKey('home-idle-settings'),
-                                  label: l10n.goToSettings,
-                                  // 不是这一页的主动作：画成安静的一颗
-                                  cancel: true,
-                                  busy: false,
-                                  onTap: () => context.go(AppRouter.settings),
-                                ),
-                              ],
                             );
                           },
                         ),

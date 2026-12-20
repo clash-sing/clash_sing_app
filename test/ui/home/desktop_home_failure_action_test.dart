@@ -13,8 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'desktop_home_rig.dart';
 
 /// 鼠标操作的平台的主页：连接失败时中间那颗按钮跟着原因走。订阅的配置内核读不了时
-/// 重试没有用，按钮是「更新订阅」，更新好了接着连接；Windows 上端口被占用时「重试」旁边
-/// 多一颗「去设置」（换端口的设置在那里）。别的原因仍是「重试」。
+/// 重试没有用，按钮是「更新订阅」，更新好了接着连接。别的原因（包括端口被占用）仍是「重试」。
 void main() {
   setUp(SettingsStorage.mockInit);
   tearDown(() {
@@ -32,7 +31,6 @@ void main() {
     WidgetTester tester, {
     VpnErrorKind kind = VpnErrorKind.other,
     String? detail,
-    bool router = false,
     DesktopHomeRig? rig,
     bool settle = true,
   }) async {
@@ -45,7 +43,7 @@ void main() {
     rig.vpn.push(VpnState(failure: kind));
     DesktopLog.failureReason.value = detail;
     await tester.pump();
-    await tester.pumpWidget(rig.page(router: router));
+    await tester.pumpWidget(rig.page());
     // 有转圈时等不到停下
     settle ? await tester.pumpAndSettle() : await tester.pump(const Duration(milliseconds: 500));
     return rig;
@@ -113,27 +111,21 @@ void main() {
     });
   });
 
-  testWidgets('Windows 上端口被占用：「重试」旁边一颗「去设置」，点了打开设置页', (tester) async {
-    await onPlatform(TargetPlatform.windows, () async {
-      await open(tester, detail: portInUse, router: true);
-      expect(buttonText(tester), '重试');
-      expect(find.byKey(settings), findsOneWidget);
-      expect(find.descendant(of: find.byKey(settings), matching: find.text('去设置')), findsOneWidget);
-      // 主动作在前：「重试」在左
-      expect(tester.getCenter(find.byKey(button)).dx, lessThan(tester.getCenter(find.byKey(settings)).dx));
-      await tester.tap(find.byKey(settings));
-      await tester.pumpAndSettle();
-      expect(find.text('settings-stub'), findsOneWidget);
+  // Windows 上连接前会自动换掉被占用的端口，改设置解决不了：各平台都只有「重试」
+  for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {
+    testWidgets('端口被占用（$platform）：按钮是「重试」，没有「去设置」', (tester) async {
+      await onPlatform(platform, () async {
+        final rig = await open(tester, detail: portInUse);
+        expect(buttonText(tester), '重试');
+        expect(find.byKey(settings), findsNothing);
+        expect(find.text('去设置'), findsNothing);
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
+        await tester.pump(const Duration(seconds: 4));
+      });
     });
-  });
-
-  testWidgets('Windows 以外端口被占用：没有那个设置，不出「去设置」', (tester) async {
-    await onPlatform(TargetPlatform.macOS, () async {
-      await open(tester, detail: portInUse);
-      expect(buttonText(tester), '重试');
-      expect(find.byKey(settings), findsNothing);
-    });
-  });
+  }
 
   testWidgets('别的原因（规则集下载失败、认不出的原文）：仍是「重试」，没有「去设置」', (tester) async {
     await onPlatform(TargetPlatform.windows, () async {

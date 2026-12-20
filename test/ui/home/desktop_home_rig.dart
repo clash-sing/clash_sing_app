@@ -6,14 +6,12 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
-import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
@@ -178,8 +176,7 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。[locale] 是界面语言。
-  /// [router] 为真时放在路由里：设置页是一个替身（`settings-stub`），用来看点了以后去没去设置页。
-  Widget page({bool stubNodes = true, Locale locale = const Locale('zh'), bool router = false}) => MultiBlocProvider(
+  Widget page({bool stubNodes = true, Locale locale = const Locale('zh')}) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -189,29 +186,14 @@ class DesktopHomeRig {
       BlocProvider<HomeConnectCubit>.value(value: connect),
       BlocProvider<WindowsServiceCubit>.value(value: windowsService),
     ],
-    child: router
-        ? MaterialApp.router(
-            theme: lightTheme,
-            locale: locale,
-            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-            supportedLocales: S.supportedLocales,
-            routerConfig: GoRouter(
-              routes: [
-                GoRoute(path: AppRouter.home, builder: (_, _) => _home(stubNodes)),
-                GoRoute(path: AppRouter.settings, builder: (_, _) => const Text('settings-stub')),
-              ],
-            ),
-          )
-        : MaterialApp(
-            theme: lightTheme,
-            locale: locale,
-            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-            supportedLocales: S.supportedLocales,
-            home: _home(stubNodes),
-          ),
-  );
-
-  Widget _home(bool stubNodes) => DesktopShellScope(
-    child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
+    child: MaterialApp(
+      theme: lightTheme,
+      locale: locale,
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: S.supportedLocales,
+      home: DesktopShellScope(
+        child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
+      ),
+    ),
   );
 }

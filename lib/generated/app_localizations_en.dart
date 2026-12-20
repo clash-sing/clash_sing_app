@@ -680,10 +680,6 @@ class SEn extends S {
       'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
 
   @override
-  String get connectFailPortInUse =>
-      'A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.';
-
-  @override
   String get connectFailPortInUseCloseApp =>
       'A local port is taken by another program. Close it, then connect again.';
 
