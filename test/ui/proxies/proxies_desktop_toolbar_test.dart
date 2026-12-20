@@ -153,6 +153,17 @@ void main() {
     }
   });
 
+  testWidgets('窗口很宽：单列时「测速」和下面的表右边对齐；多列占满时在最右', (tester) async {
+    final test = find.byKey(const ValueKey('proxies-test'));
+    SettingsStorage().proxiesViewMode = 1;
+    await pump(tester, width: 1400);
+    expect(tester.getRect(test).right, closeTo(tester.getRect(find.byType(ProxyTile).first).right, 14));
+    SettingsStorage().proxiesViewMode = 0;
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, width: 1400);
+    expect(tester.getRect(test).right, greaterThan(1370));
+  }, variant: TargetPlatformVariant.desktop());
+
   testWidgets('平板（触控）横屏、单列：一行最宽 640，工具栏的右边跟着行收', (tester) async {
     SettingsStorage().proxiesViewMode = 1;
     await pump(tester, width: 1064);

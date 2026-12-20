@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
@@ -36,6 +39,17 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
       return;
     }
     if (!context.mounted) return;
+    if (isDesktopPlatform) {
+      final download = await showConfirmSheet(
+        context,
+        title: l10n.updateAvailableTitle,
+        message: l10n.updateAvailableMessage(tag, checker.currentVersion),
+        confirmLabel: l10n.goToDownload,
+        cancelLabel: l10n.cancel,
+      );
+      if (download) unawaited(launchUrl(Uri.parse(releasesPageUrl)));
+      return;
+    }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -45,7 +59,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         return AlertDialog(
           title: Text(l10n.updateAvailableTitle),
           content: Text(l10n.updateAvailableMessage(tag, checker.currentVersion)),
-          actions: dialogActions([
+          actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(l10n.cancel),
@@ -57,7 +71,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
               },
               child: Text(l10n.goToDownload),
             ),
-          ]),
+          ],
         );
       },
     );

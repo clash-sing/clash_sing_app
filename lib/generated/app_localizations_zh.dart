@@ -1372,7 +1372,7 @@ class SZh extends S {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
+  String get shortcutSearch => '搜索节点或日志';
 
   @override
   String get modeRuleHint => '按规则决定每个连接走哪里';
@@ -1567,6 +1567,21 @@ class SZh extends S {
 
   @override
   String get officialSite => '官网';
+
+  @override
+  String get shortcutPages => '换页';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下载订阅时用它说明自己是哪种客户端';
+
+  @override
+  String get testUrlNote => '测节点延迟时访问的网址';
+
+  @override
+  String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2936,7 +2951,7 @@ class SZhHant extends SZh {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
+  String get shortcutSearch => '搜尋節點或日誌';
 
   @override
   String get modeRuleHint => '按規則決定每個連線走哪裡';
@@ -3131,4 +3146,19 @@ class SZhHant extends SZh {
 
   @override
   String get officialSite => '官網';
+
+  @override
+  String get shortcutPages => '換頁';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下載訂閱時用它說明自己是哪種用戶端';
+
+  @override
+  String get testUrlNote => '測節點延遲時存取的網址';
+
+  @override
+  String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';
 }

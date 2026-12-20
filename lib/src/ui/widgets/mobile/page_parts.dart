@@ -1,6 +1,6 @@
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
-import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -679,44 +679,37 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
       builder: builder,
     );
   }
-  DesktopDialogRoute.open.value++;
-  try {
-    return await showDialog<T>(
-      context: context,
-      useRootNavigator: true,
-      barrierColor: DesktopDialogRoute.scrim,
-      builder: (dialogContext) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Material(
-              key: const ValueKey('panel-dialog'),
-              color: DesktopLook.sheet(AppTone.of(dialogContext), Theme.of(dialogContext).brightness),
-              elevation: 12,
-              shadowColor: const Color(0x66051A48),
-              shape: RoundedRectangleBorder(
-                borderRadius: const BorderRadius.all(Radius.circular(18)),
-                side: DesktopLook.edge(AppTone.of(dialogContext)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              // 对读屏是一个对话框：朗读范围收在里面。有名字时打开就读出名字
-              child: Semantics(
-                scopesRoute: true,
-                namesRoute: label != null,
-                label: label,
-                explicitChildNodes: true,
-                // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
-                child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
-              ),
+  return showDesktopDialog<T>(
+    context,
+    builder: (dialogContext) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Material(
+            key: const ValueKey('panel-dialog'),
+            color: DesktopLook.sheet(AppTone.of(dialogContext), Theme.of(dialogContext).brightness),
+            elevation: 12,
+            shadowColor: const Color(0x66051A48),
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.all(Radius.circular(18)),
+              side: DesktopLook.edge(AppTone.of(dialogContext)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            // 对读屏是一个对话框：朗读范围收在里面。有名字时打开就读出名字
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: label != null,
+              label: label,
+              explicitChildNodes: true,
+              // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
+              child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
             ),
           ),
         ),
       ),
-    );
-  } finally {
-    if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
-  }
+    ),
+  );
 }
 
 /// 需要再确认一次的操作（删除等）：从底部升起一个面板，两块并排——「取消」和确认。
@@ -731,114 +724,32 @@ Future<bool> showConfirmSheet(
 }) async {
   // 鼠标操作的平台：屏幕中间的一块小对话框，两颗正常大小的按钮在右下角。没有东西从底部升起
   if (isDesktopPlatform) {
-    DesktopDialogRoute.open.value++;
-    try {
-      final ok = await showDialog<bool>(
-        context: context,
-        useRootNavigator: true,
-        barrierColor: DesktopDialogRoute.scrim,
-        builder: (dialogContext) {
-          final tone = AppTone.of(dialogContext);
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Material(
-                key: const ValueKey('confirm-panel'),
-                color: DesktopLook.sheet(tone, Theme.of(dialogContext).brightness),
-                elevation: 12,
-                shadowColor: const Color(0x66051A48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: const BorderRadius.all(Radius.circular(18)),
-                  side: DesktopLook.edge(tone),
-                ),
-                // 对读屏是一个有名字的对话框：打开时读出标题，不是只读到落了焦点的那颗键
-                child: Semantics(
-                  key: const ValueKey('confirm-route'),
-                  scopesRoute: true,
-                  namesRoute: true,
-                  explicitChildNodes: true,
-                  label: title,
-                  child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // 标题和说明放不下时自己滚动，两颗键留在下面：说明里带着很长的名字、字号很大、
-                      // 窗口很矮时不把键挤到窗口外面
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                      Semantics(
-                        header: true,
-                        child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink)),
-                      ),
-                      if (message != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-                        ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      // 一行放不下（按钮上的词很长、字号很大）时换行，先后不变
-                      Wrap(
-                        alignment: WrapAlignment.end,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          // 两颗键的先后按平台的习惯（见 primaryActionFirst）
-                          ...() {
-                            final cancelKey = Capsule(
-                            key: const ValueKey('confirm-cancel'),
-                            size: CapsuleSize.header,
-                            grow: false,
-                            color: tone.card,
-                            // 危险的确认：回车落在取消上，不会一按就删
-                            autofocus: destructive,
-                            onTap: () => Navigator.pop(dialogContext, false),
-                            child: CapsuleLabel(
-                              cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel,
-                              size: CapsuleSize.header,
-                              color: tone.ink,
-                            ),
-                          );
-                            final okKey = Capsule(
-                            key: const ValueKey('confirm-ok'),
-                            size: CapsuleSize.header,
-                            grow: false,
-                            autofocus: !destructive,
-                            color: destructive ? tone.bad : tone.sel,
-                            onTap: () => Navigator.pop(dialogContext, true),
-                            child: CapsuleLabel(
-                              confirmLabel,
-                              size: CapsuleSize.header,
-                              color: destructive ? tone.page : tone.onSel,
-                            ),
-                          );
-                            return primaryActionFirst ? [okKey, cancelKey] : [cancelKey, okKey];
-                          }(),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                ),
-              ),
-            ),
-          );
-        },
-      );
-      return ok ?? false;
-    } finally {
-      if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
-    }
+    final ok = await showDesktopDialog<bool>(
+      context,
+      builder: (dialogContext) => DesktopPanel(
+        name: 'confirm',
+        title: title,
+        message: message,
+        actions: [
+          DesktopPanelButton(
+            key: const ValueKey('confirm-cancel'),
+            label: cancelLabel ?? MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            // 危险的确认：回车落在取消上，不会一按就删
+            autofocus: destructive,
+            onTap: () => Navigator.pop(dialogContext, false),
+          ),
+          DesktopPanelButton(
+            key: const ValueKey('confirm-ok'),
+            label: confirmLabel,
+            primary: true,
+            destructive: destructive,
+            autofocus: !destructive,
+            onTap: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
   final ok = await showModalBottomSheet<bool>(
     context: context,

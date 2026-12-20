@@ -207,6 +207,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                 ),
                 Expanded(
                   child: DesktopShellScope(
+                    openLogs: _showLogs,
                     child: _Sheet(
                       child: LayoutBuilder(
                       builder: (context, area) => Align(
@@ -286,7 +287,7 @@ class _ShellScaffold extends StatelessWidget {
 class _SidebarStatus extends StatelessWidget {
   const _SidebarStatus({required this.phase, required this.failure, required this.onLogs, required this.onHome});
 
-  /// 现在是不是在主页。鼠标操作的平台的主页自己有节点名、出站模式和网速：这一块不重复写。
+  /// 现在是不是在主页。鼠标操作的平台的主页自己都有：这一块不重复写。
   final bool onHome;
 
   final ConnectionPhase phase;
@@ -298,15 +299,19 @@ class _SidebarStatus extends StatelessWidget {
     // 过渡只给鼠标操作的平台；平板走这个框架时这一块直接换
     if (!isDesktopPlatform) return _content(context);
     // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
-    final kind = phase == ConnectionPhase.failed
+    final kind = onHome
+        ? 'none'
+        : phase == ConnectionPhase.failed
         ? 'failed'
-        : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
+        : phase == ConnectionPhase.connected
         ? 'on'
         : 'none';
     return StatusReveal(kind: kind, empty: kind == 'none', child: _content(context));
   }
 
   Widget _content(BuildContext context) {
+    // 鼠标操作的平台的主页上不写：连着时的节点、模式、网速，没连上的原因和「看日志」，页面里都有
+    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     if (phase == ConnectionPhase.failed) {
       return ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,
@@ -315,14 +320,10 @@ class _SidebarStatus extends StatelessWidget {
               failure: failure ?? VpnErrorKind.other,
               reason: reason,
               onLogs: onLogs,
-              // 主页中间已经写了原因：这里不重复
-              showReason: !(onHome && isDesktopPlatform),
             ),
       );
     }
     if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
-    // 主页上不写：同样的三样（节点、模式、网速）页面里都有，这一块是给别的页面看现状用的
-    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);

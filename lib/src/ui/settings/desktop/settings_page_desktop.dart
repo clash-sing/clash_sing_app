@@ -173,6 +173,7 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
       SettingField(
         fieldKey: const ValueKey('settings-user-agent'),
         title: l10n.userAgent,
+        note: l10n.userAgentNote,
         value: state.userAgent,
         hint: state.defaultUserAgent,
         width: fieldWidth,
@@ -181,6 +182,7 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
       SettingField(
         fieldKey: const ValueKey('settings-test-url'),
         title: l10n.testUrl,
+        note: l10n.testUrlNote,
         value: state.testUrl,
         hint: state.defaultTestUrl,
         width: fieldWidth,

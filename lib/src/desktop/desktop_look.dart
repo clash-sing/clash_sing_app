@@ -8,6 +8,10 @@ import 'package:flutter/painting.dart';
 /// 品牌（深蓝表示选中、底色跟着连接状态换、能按的东西是胶囊、信息的主次）所有平台一样；
 /// 这里只定桌面怎么把它画出来。颜色都从 [AppTone] 的角色算出来，不另起一套色值。
 abstract final class DesktopLook {
+  /// 表（节点、订阅、规则）连同左右的边最宽这么多：窗口再宽，多出来的留在右边，一行的左右两头不隔着整个屏幕。
+  /// 表上面那几行的右边跟着表收。
+  static const double tableMaxWidth = 880;
+
   /// 汉字和 emoji 落到哪些字体。拉丁字母和数字用应用自带的品牌字体（和手机一样），汉字用
   /// 系统的；写明是哪一个，不让系统逐字去猜（不写的话 Windows 上汉字不跟着加粗）。
   static List<String> fontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {

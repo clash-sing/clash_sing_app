@@ -2594,7 +2594,7 @@ abstract class S {
   /// No description provided for @shortcutSearch.
   ///
   /// In zh, this message translates to:
-  /// **'搜索（节点页搜节点，日志页搜日志）'**
+  /// **'搜索节点或日志'**
   String get shortcutSearch;
 
   /// No description provided for @modeRuleHint.
@@ -2938,6 +2938,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'官网'**
   String get officialSite;
+
+  /// 快捷键清单里换页那一栏的小标题
+  ///
+  /// In zh, this message translates to:
+  /// **'换页'**
+  String get shortcutPages;
+
+  /// 快捷键清单里操作那一栏的小标题
+  ///
+  /// In zh, this message translates to:
+  /// **'操作'**
+  String get shortcutActions;
+
+  /// 桌面设置页：User-Agent 一行的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时用它说明自己是哪种客户端'**
+  String get userAgentNote;
+
+  /// 桌面设置页：测试 URL 一行的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'测节点延迟时访问的网址'**
+  String get testUrlNote;
+
+  /// 桌面规则页：附加规则排在哪里
+  ///
+  /// In zh, this message translates to:
+  /// **'排在订阅自带规则前面，先匹配的先生效'**
+  String get appendRulesOrderNote;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

@@ -71,13 +71,19 @@ class MobileShellScope extends InheritedWidget {
 /// 主页据此不再画自己的页头和电源键；页面自己不居中，靠着侧栏排。页面内容的宽度由框架来限；触控的
 /// 平台上页面区到了 [shellTwoPaneMin]，框架不限，排单列的页自己限到 [shellColumnMaxWidth]。
 class DesktopShellScope extends InheritedWidget {
-  const DesktopShellScope({super.key, required super.child});
+  const DesktopShellScope({super.key, this.openLogs, required super.child});
+
+  /// 打开侧栏里的日志页。主页的「看日志」用它：日志不是导航栏里的一页，没有自己的路由。
+  final VoidCallback? openLogs;
 
   static bool has(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DesktopShellScope>() != null;
 
+  static VoidCallback? openLogsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopShellScope>()?.openLogs;
+
   @override
-  bool updateShouldNotify(DesktopShellScope oldWidget) => false;
+  bool updateShouldNotify(DesktopShellScope oldWidget) => openLogs != oldWidget.openLogs;
 }
 
 /// 带侧栏的框架里，页面区窄于 [shellTwoPaneMin] 时单列内容最宽这么多，靠着侧栏排。

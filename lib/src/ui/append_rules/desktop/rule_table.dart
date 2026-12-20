@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -325,14 +326,17 @@ class _RuleTableRowState extends State<RuleTableRow> {
                       : DesktopLook.hover(tone).withValues(alpha: 0),
                 ),
                 child: widget.columns.layout(
-                  content: Text(
-                    entry.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppType.s13,
-                      fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w600,
-                      color: widget.picked ? tone.sel : tone.ink,
+                  content: FullTextTip(
+                    message: entry.value,
+                    child: Text(
+                      entry.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppType.s13,
+                        fontWeight: widget.picked ? FontWeight.w700 : FontWeight.w600,
+                        color: widget.picked ? tone.sel : tone.ink,
+                      ),
                     ),
                   ),
                   note: note == null

@@ -1415,7 +1415,7 @@ class SEn extends S {
   String get viewMulti => 'Columns';
 
   @override
-  String get shortcutSearch => 'Search (proxies, or logs on the log page)';
+  String get shortcutSearch => 'Search proxies or logs';
 
   @override
   String get modeRuleHint => 'Each connection follows the routing rules';
@@ -1627,4 +1627,21 @@ class SEn extends S {
 
   @override
   String get officialSite => 'Official website';
+
+  @override
+  String get shortcutPages => 'Pages';
+
+  @override
+  String get shortcutActions => 'Actions';
+
+  @override
+  String get userAgentNote =>
+      'Tells the subscription server which client is downloading';
+
+  @override
+  String get testUrlNote => 'The address visited when testing latency';
+
+  @override
+  String get appendRulesOrderNote =>
+      'Apply before subscription rules; first match wins';
 }

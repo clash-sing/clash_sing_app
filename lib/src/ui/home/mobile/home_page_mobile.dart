@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
@@ -823,6 +825,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           builder: (context, box) {
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面
           final hintBelow = box.maxWidth < 660;
+          // 窗口很宽时，带下面的几行右边和节点表对齐
+          final extraEnd = math.max(0.0, box.maxWidth - DesktopLook.tableMaxWidth);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -898,44 +902,51 @@ class _HomePageMobileState extends State<HomePageMobile>
               // 第二层：一排——出站模式和它的一句说明在左，出口在右。没有订阅时整层不画
               if (hasSub) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 19, 0),
+                  padding: EdgeInsets.fromLTRB(24, 0, 19 + extraEnd, 0),
                   child: KeyedSubtree(
                     key: const ValueKey('home-status'),
                     child: SizedBox(
                       height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0),
                       child: Row(
                         children: [
-                          // 窄的时候开关跟着收窄，不把出口挤出去
-                          Flexible(
-                            // 说明写在下面一行时，这一排空着的地方都给开关
-                            fit: hintBelow ? FlexFit.tight : FlexFit.loose,
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              widthFactor: hintBelow ? null : 1,
-                              child: KeyedSubtree(
-                                key: const ValueKey('home-mode'),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 228),
-                                  child: ClashModeSwitch(itemHeight: PointerDensity.control),
+                          // 开关和说明占一整段：它们用不完的宽度留在这一段里，出口才顶到右边
+                          Expanded(
+                            child: Row(
+                              children: [
+                                // 窄的时候开关跟着收窄，不把出口挤出去
+                                Flexible(
+                                  // 说明写在下面一行时，这一排空着的地方都给开关
+                                  fit: hintBelow ? FlexFit.tight : FlexFit.loose,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    widthFactor: hintBelow ? null : 1,
+                                    child: KeyedSubtree(
+                                      key: const ValueKey('home-mode'),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 228),
+                                        child: ClashModeSwitch(itemHeight: PointerDensity.control),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                if (!hintBelow) ...[
+                                  const SizedBox(width: 14),
+                                  // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
+                                  Expanded(
+                                    child: modeHint == null
+                                        ? const SizedBox.shrink()
+                                        : Text(
+                                            modeHint,
+                                            key: const ValueKey('home-mode-hint'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 12, color: tone.mut),
+                                          ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (!hintBelow) ...[
-                            const SizedBox(width: 14),
-                            // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
-                            Expanded(
-                              child: modeHint == null
-                                  ? const SizedBox.shrink()
-                                  : Text(
-                                      modeHint,
-                                      key: const ValueKey('home-mode-hint'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, color: tone.mut),
-                                    ),
-                            ),
-                          ],
                           const SizedBox(width: 12),
                           ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
                           KeyedSubtree(
@@ -971,7 +982,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
               ],
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
+              Padding(padding: EdgeInsets.fromLTRB(14, 0, 14 + extraEnd, 0), child: line()),
               const SizedBox(height: 6),
               // 第三层：换节点
               Expanded(
@@ -1075,6 +1086,7 @@ class _HomePageMobileState extends State<HomePageMobile>
         ? l10n.a11yDisconnecting
         : l10n.notConnected;
     final quiet = TextStyle(fontSize: 12, color: tone.mut, height: 1.4);
+    final openLogs = DesktopShellScope.openLogsOf(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -1143,13 +1155,16 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 // 出现时读给读屏：这一页上原因只写在这里
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text(
-                                    reason,
-                                    key: const ValueKey('home-idle-reason'),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: quiet,
+                                  // 能选中、右键能复制：原因常要贴给别人看
+                                  child: SelectionArea(
+                                    child: Text(
+                                      reason,
+                                      key: const ValueKey('home-idle-reason'),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: quiet,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1162,36 +1177,53 @@ class _HomePageMobileState extends State<HomePageMobile>
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 420),
                             // 一段字，放不下时从末尾截断；读屏读成一句
-                            child: Text.rich(
-                              TextSpan(
-                                text: '${l10n.willUse}  ',
-                                children: [
-                                  TextSpan(
-                                    text: displayNodeName(willName),
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
-                                  ),
-                                ],
+                            child: FullTextTip(
+                              message: displayNodeName(willName),
+                              child: Text.rich(
+                                TextSpan(
+                                  text: '${l10n.willUse}  ',
+                                  children: [
+                                    TextSpan(
+                                      text: displayNodeName(willName),
+                                      style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
+                                    ),
+                                  ],
+                                ),
+                                key: const ValueKey('home-idle-node'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
                               ),
-                              key: const ValueKey('home-idle-node'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
                             ),
                           ),
                         ],
                         const SizedBox(height: 36),
-                        _IdleConnectButton(
-                          key: const ValueKey('home-idle-connect'),
-                          // 连接中：这颗键变成「取消」，点了停下这一次连接
-                          label: connecting
-                              ? l10n.cancel
-                              : failed
-                              ? l10n.retry
-                              : l10n.actionConnect,
-                          spokenLabel: connecting ? l10n.actionCancelConnect : null,
-                          cancel: connecting,
-                          busy: phase == ConnectionPhase.disconnecting,
-                          onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 4,
+                          children: [
+                            _IdleConnectButton(
+                              key: const ValueKey('home-idle-connect'),
+                              // 连接中：这颗键变成「取消」，点了停下这一次连接
+                              label: connecting
+                                  ? l10n.cancel
+                                  : failed
+                                  ? l10n.retry
+                                  : l10n.actionConnect,
+                              spokenLabel: connecting ? l10n.actionCancelConnect : null,
+                              quiet: connecting,
+                              busy: phase == ConnectionPhase.disconnecting,
+                              onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
+                            ),
+                            if (failed && openLogs != null)
+                              _IdleConnectButton(
+                                key: const ValueKey('home-idle-logs'),
+                                label: l10n.viewLogs,
+                                quiet: true,
+                                minWidth: 0,
+                                onTap: openLogs,
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -1584,25 +1616,29 @@ class _HomePageMobileState extends State<HomePageMobile>
   ///
   /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
   void _showNotInstalledDialog(WindowsServiceStatus status) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).serviceNotInstalledTitle),
-        content: Text(
-          '${S.of(context).serviceNotInstalledMessage}\n'
-          '${S.of(context).detectedServiceStatus(status.name)}',
-        ),
+    showDesktopDialog<void>(
+      context,
+      barrierDismissible: false,
+      builder: (dialogContext) => DesktopPanel(
+        name: 'service-missing',
+        maxWidth: 400,
+        title: S.of(context).serviceNotInstalledTitle,
+        message:
+            '${S.of(context).serviceNotInstalledMessage}\n'
+            '${S.of(context).detectedServiceStatus(status.name)}',
         actions: [
-          TextButton(
-            onPressed: () {
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: S.of(context).ok,
+            primary: true,
+            autofocus: true,
+            onTap: () {
               context.read<WindowsServiceCubit>().install();
               Navigator.of(dialogContext).pop();
             },
-            child: Text(S.of(context).ok),
           ),
         ],
       ),
-      barrierDismissible: false,
     );
   }
 
@@ -2492,10 +2528,11 @@ class _IdleConnectButton extends StatelessWidget {
   const _IdleConnectButton({
     super.key,
     required this.label,
-    required this.busy,
     required this.onTap,
+    this.busy = false,
     this.spokenLabel,
-    this.cancel = false,
+    this.quiet = false,
+    this.minWidth = 148,
   });
 
   final String label;
@@ -2506,14 +2543,15 @@ class _IdleConnectButton extends StatelessWidget {
   /// 正在断开：转一圈，不能点。
   final bool busy;
 
-  /// 连接中的「取消」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
-  final bool cancel;
+  /// 连接中的「取消」、失败时的「看日志」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
+  final bool quiet;
+  final double minWidth;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final ink = cancel ? tone.ink : tone.onSel;
+    final ink = quiet ? tone.ink : tone.onSel;
     final text = Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink));
     return Semantics(
       button: true,
@@ -2528,14 +2566,14 @@ class _IdleConnectButton extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: Material(
-          color: cancel ? DesktopLook.fill(tone) : tone.sel,
+          color: quiet ? DesktopLook.fill(tone) : tone.sel,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : onTap,
             // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
             child: Container(
-              constraints: const BoxConstraints(minWidth: 148),
+              constraints: BoxConstraints(minWidth: minWidth),
               height: PointerDensity.row + 4,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),

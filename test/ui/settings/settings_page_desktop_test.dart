@@ -132,6 +132,12 @@ void main() {
       expect(tester.getRect(key('settings-list')).width, 1480);
     }, variant: both);
 
+    testWidgets('User-Agent 和测试 URL 各有一句说明', (tester) async {
+      await open(tester);
+      expect(find.text('下载订阅时用它说明自己是哪种客户端'), findsOneWidget);
+      expect(find.text('测节点延迟时访问的网址'), findsOneWidget);
+    }, variant: both);
+
     testWidgets('侧栏里已经有的（附加规则、日志）这里不再放一个入口；sing-box 只有一行', (tester) async {
       await open(tester, size: const Size(664, 1400));
       expect(find.text('附加规则'), findsNothing);

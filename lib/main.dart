@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
@@ -82,7 +83,7 @@ void main() async {
   // get_it 装配：VpnBloc 等全局对象在此注册
   initDependencies();
 
-  await _initDesktopWindow();
+  await prepareDesktopWindow();
   await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
@@ -134,6 +135,10 @@ void main() async {
   }
 
   runApp(appProviders(child: const MyApp()));
+  // 界面画出来以后才显示窗口：上面的初始化还在走的时候不先摆一个空窗口
+  if (isDesktopPlatform) {
+    unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => showDesktopWindow()));
+  }
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
@@ -167,8 +172,9 @@ Widget appProviders({required Widget child}) => MultiBlocProvider(
   child: child,
 );
 
-/// 桌面端窗口初始化 — 设置初始大小并允许调整
-Future<void> _initDesktopWindow() async {
+/// 桌面端窗口初始化：设好标题栏、尺寸和位置，不显示（显示见 [showDesktopWindow]）。
+@visibleForTesting
+Future<void> prepareDesktopWindow() async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) {
     return;
   }
@@ -196,11 +202,15 @@ Future<void> _initDesktopWindow() async {
     // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
-  await windowManager.waitUntilReadyToShow(options, () async {
-    if (position != null) await windowManager.setPosition(position);
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  await windowManager.waitUntilReadyToShow(options);
+  if (position != null) await windowManager.setPosition(position);
+}
+
+/// 显示窗口并放到最前面。
+@visibleForTesting
+Future<void> showDesktopWindow() async {
+  await windowManager.show();
+  await windowManager.focus();
 }
 
 class MyApp extends StatefulWidget {

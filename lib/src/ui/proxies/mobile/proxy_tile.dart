@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -244,32 +245,35 @@ class ProxyTile extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: parts.primary,
-              children: [
-                if (tail != null && tail.isNotEmpty)
-                  TextSpan(
-                    text: '  $tail',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
-                  ),
-                // 实际在用的那一行：行首的圆点之外，字里也写出来
-                if (inUse)
-                  TextSpan(
-                    text: '  ${S.of(context).nodeInUse}',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
-                  ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
-            strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.3,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? tone.sel : tone.ink,
+          child: FullTextTip(
+            message: via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}',
+            child: Text.rich(
+              TextSpan(
+                text: parts.primary,
+                children: [
+                  if (tail != null && tail.isNotEmpty)
+                    TextSpan(
+                      text: '  $tail',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
+                    ),
+                  // 实际在用的那一行：行首的圆点之外，字里也写出来
+                  if (inUse)
+                    TextSpan(
+                      text: '  ${S.of(context).nodeInUse}',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
+              strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.3,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? tone.sel : tone.ink,
+              ),
             ),
           ),
         ),

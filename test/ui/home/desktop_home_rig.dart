@@ -163,7 +163,7 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  Widget page({bool stubNodes = true}) => MultiBlocProvider(
+  Widget page({bool stubNodes = true, VoidCallback? openLogs}) => MultiBlocProvider(
     providers: [
       BlocProvider<VpnBloc>.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
@@ -179,6 +179,7 @@ class DesktopHomeRig {
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
       home: DesktopShellScope(
+        openLogs: openLogs,
         child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
       ),
     ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -37,7 +38,7 @@ class AppendRulesPageDesktop extends StatefulWidget {
   final ValueChanged<int?>? onScopeChanged;
 
   /// 内容最宽这么多，和节点页的表格一样：再宽，内容和去向隔得太远，对不上是哪一行。
-  static const double maxWidth = 880;
+  static const double maxWidth = DesktopLook.tableMaxWidth;
 
   @override
   State<AppendRulesPageDesktop> createState() => _AppendRulesPageDesktopState();
@@ -272,29 +273,51 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
 
   Widget _buildScope(S l10n, int currentProfileId) {
     final names = [l10n.appendRulesGlobalTitle, l10n.appendRulesProfileTitle];
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: SlideStrip(
-        key: const ValueKey('rule-scope'),
-        count: names.length,
-        selected: widget.profileId == null ? 0 : 1,
-        gap: 2,
-        minTouchHeight: PointerDensity.control,
-        onSelect: (i) => widget.onScopeChanged!(i == 0 ? null : currentProfileId),
-        labelOf: (i) => names[i],
-        itemBuilder: (context, i, selected) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: CjkLift(
-            text: names[i],
-            fontSize: AppType.s13,
-            child: Text(
-              names[i],
-              maxLines: 1,
-              style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700),
-            ),
+    final strip = SlideStrip(
+      key: const ValueKey('rule-scope'),
+      count: names.length,
+      selected: widget.profileId == null ? 0 : 1,
+      gap: 2,
+      minTouchHeight: PointerDensity.control,
+      onSelect: (i) => widget.onScopeChanged!(i == 0 ? null : currentProfileId),
+      labelOf: (i) => names[i],
+      itemBuilder: (context, i, selected) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: CjkLift(
+          text: names[i],
+          fontSize: AppType.s13,
+          child: Text(
+            names[i],
+            maxLines: 1,
+            style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700),
           ),
         ),
       ),
+    );
+    Widget note(TextAlign align) => Text(
+      l10n.appendRulesOrderNote,
+      textAlign: align,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 窗口窄、字号大：旁边放不下这一句，写到下一行
+        if (box.maxWidth < 400 * MediaQuery.textScalerOf(context).scale(1)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [strip, const SizedBox(height: 4), note(TextAlign.start)],
+          );
+        }
+        return Row(
+          children: [
+            strip,
+            const SizedBox(width: 12),
+            Expanded(child: note(TextAlign.end)),
+          ],
+        );
+      },
     );
   }
 

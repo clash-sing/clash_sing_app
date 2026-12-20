@@ -553,7 +553,7 @@
   "copyName": "Copy name",
   "copyAddress": "Copy address",
   "viewMulti": "Columns",
-  "shortcutSearch": "Search (proxies, or logs on the log page)",
+  "shortcutSearch": "Search proxies or logs",
   "modeRuleHint": "Each connection follows the routing rules",
   "modeGlobalHint": "All connections go through the proxy",
   "modeDirectHint": "No connection goes through the proxy",
@@ -618,5 +618,10 @@
   "systemProxyPortInvalid": "Enter a number from 1024 to 65535",
   "allowInsecure": "Allow insecure connections",
   "allowInsecureNote": "Skip HTTPS certificate checks when downloading subscriptions. Turn on only while a site has certificate problems",
-  "officialSite": "Official website"
+  "officialSite": "Official website",
+  "shortcutPages": "Pages",
+  "shortcutActions": "Actions",
+  "userAgentNote": "Tells the subscription server which client is downloading",
+  "testUrlNote": "The address visited when testing latency",
+  "appendRulesOrderNote": "Apply before subscription rules; first match wins"
 }

@@ -553,7 +553,7 @@
   "copyName": "複製名稱",
   "copyAddress": "複製位址",
   "viewMulti": "多列",
-  "shortcutSearch": "搜尋（節點頁搜節點，日誌頁搜日誌）",
+  "shortcutSearch": "搜尋節點或日誌",
   "modeRuleHint": "按規則決定每個連線走哪裡",
   "modeGlobalHint": "全部連線都走代理",
   "modeDirectHint": "全部連線都不走代理",
@@ -618,5 +618,10 @@
   "systemProxyPortInvalid": "填 1024 到 65535 之間的數",
   "allowInsecure": "允許不安全連線",
   "allowInsecureNote": "下載訂閱時不校驗 HTTPS 憑證。只在站點憑證異常時臨時開啟",
-  "officialSite": "官網"
+  "officialSite": "官網",
+  "shortcutPages": "換頁",
+  "shortcutActions": "操作",
+  "userAgentNote": "下載訂閱時用它說明自己是哪種用戶端",
+  "testUrlNote": "測節點延遲時存取的網址",
+  "appendRulesOrderNote": "排在訂閱自帶規則前面，先匹配的先生效"
 }

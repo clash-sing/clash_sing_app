@@ -44,6 +44,15 @@ void main() {
   late ProfileCubit profile;
   late _Settings settings;
 
+  setUpAll(() async {
+    // 拉丁字母和数字按真的字体量宽度
+    final loader = FontLoader('RobotoFlex');
+    for (final weight in [400, 500, 600, 700, 800]) {
+      loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync())));
+    }
+    await loader.load();
+  });
+
   setUp(() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
@@ -206,7 +215,28 @@ void main() {
   ];
 
   group('工具行', () {
-    testWidgets('一直在：输入、按回车就加好；内容清空，光标留着，可以接着加下一条', (tester) async {
+  testWidgets('两层规则的切换旁边写着先后', (tester) async {
+    const note = '排在订阅自带规则前面，先匹配的先生效';
+    await pump(tester, groups: ['节点选择']);
+    final text = tester.getRect(find.text(note));
+    final scope = tester.getRect(find.byKey(const ValueKey('rule-scope')));
+    expect(text.left, greaterThan(scope.right));
+    expect(text.center.dy, closeTo(scope.center.dy, 4));
+    await tester.pumpWidget(const SizedBox());
+  }, variant: both);
+
+  for (final locale in const [Locale('zh'), Locale('en')]) {
+    // 窗口 520 宽时内容区是 446
+    testWidgets('两层规则的切换旁边放不下说明时写到下一行（最窄、1.5 倍字号，$locale）', (tester) async {
+      await pump(tester, groups: ['节点选择'], size: const Size(446, 568), textScale: 1.5, locale: locale);
+      expect(tester.takeException(), isNull);
+      final note = find.textContaining(locale.languageCode == 'en' ? 'first match wins' : '先匹配的先生效');
+      expect(tester.getRect(note).top, greaterThan(tester.getRect(find.byKey(const ValueKey('rule-scope'))).center.dy));
+      await tester.pumpWidget(const SizedBox());
+    }, variant: both);
+  }
+
+  testWidgets('一直在：输入、按回车就加好；内容清空，光标留着，可以接着加下一条', (tester) async {
       await pump(tester);
       expect(key('add-rule'), findsNothing);
       await tester.tap(input);

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -21,11 +22,7 @@ class DesktopStatus extends StatelessWidget {
     this.failure,
     this.reason,
     this.onLogs,
-    this.showReason = true,
   });
-
-  /// 失败时写不写原因。原因已经写在页面中间时（主页）传 false：这里只留「看日志」。
-  final bool showReason;
 
   /// 没连上时写给人看的原因。[detail] 是内核给的那一行；拿不到时为 null（由调用的地方决定写什么）。
   static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
@@ -66,8 +63,7 @@ class DesktopStatus extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 出现时读给读屏：提示条消失以后，原因留在这里（主页上留在页面中间，这里不写）
-          if (showReason)
+          // 出现时读给读屏：提示条消失以后，原因留在这里
           Semantics(
             liveRegion: true,
             child: Text(
@@ -104,13 +100,16 @@ class DesktopStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (node != null)
-          Text(
-            splitNodeName(node).primary,
-            key: const ValueKey('desktop-status-node'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            semanticsLabel: '${l10n.selectedProxy}${l10n.a11ySeparator}${spokenNodeName(node, l10n.a11ySeparator)}',
-            style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+          FullTextTip(
+            message: displayNodeName(node),
+            child: Text(
+              splitNodeName(node).primary,
+              key: const ValueKey('desktop-status-node'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              semanticsLabel: '${l10n.selectedProxy}${l10n.a11ySeparator}${spokenNodeName(node, l10n.a11ySeparator)}',
+              style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+            ),
           ),
         if (mode != null)
           Text(mode!, key: const ValueKey('desktop-status-mode'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
@@ -240,14 +241,17 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
             Row(
               children: [
                 Flexible(
-                  child: Text(
-                    profile.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppType.s13,
-                      fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                      color: current ? tone.sel : tone.ink,
+                  child: FullTextTip(
+                    message: profile.name,
+                    child: Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppType.s13,
+                        fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                        color: current ? tone.sel : tone.ink,
+                      ),
                     ),
                   ),
                 ),

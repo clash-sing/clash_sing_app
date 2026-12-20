@@ -51,10 +51,15 @@ class Capsule extends StatelessWidget {
     this.semanticLabel,
     this.tapHint,
     this.autofocus = false,
+    this.ghost = true,
   });
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
+
+  /// 鼠标操作的平台上，面板色的动作平时不画底（见 [build]）。对话框右下角的键传 false：
+  /// 那里没有一排色块，有底才看得出是一颗键。
+  final bool ghost;
 
   final CapsuleSize size;
 
@@ -116,7 +121,7 @@ class Capsule extends StatelessWidget {
     );
     // 鼠标操作的平台：带字的动作（标题栏、行尾那两档）如果用的是面板色，平时不画底，鼠标移上去
     // 才画——一排按钮不再是一排色块。读数那一档（出口地址）照旧有底：它是一块能点的读数
-    final ghost = isDesktopPlatform && size != CapsuleSize.readout && color == AppTone.of(context).card;
+    final ghost = this.ghost && isDesktopPlatform && size != CapsuleSize.readout && color == AppTone.of(context).card;
     if (!ghost) return body(color);
     // 不能点的：一直没有底，鼠标移上去也不画（画了像是能点）
     if (onTap == null) return body(color.withValues(alpha: 0));

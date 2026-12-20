@@ -179,7 +179,19 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 单列最宽这么多（含左右各 14 的边）：鼠标操作的平台上是一张表；平板上一行 640，
   /// 名字和延迟不隔着整个屏幕。
-  double get _tableMaxWidth => _dense ? 880 : shellColumnMaxWidth + 28;
+  double get _tableMaxWidth => _dense ? DesktopLook.tableMaxWidth : shellColumnMaxWidth + 28;
+
+  /// 单列的表有宽度上限时，表上面那几行右边多留多少：它们的右边跟着表的右边收。[width] 是整个列表区的宽度。
+  double _tableEnd(BuildContext context, double width) {
+    final grid =
+        SettingsStorage().proxiesViewMode == 0 &&
+        proxiesUseGrid(
+          textScale: MediaQuery.textScalerOf(context).scale(1),
+          columnWidth: proxiesColumnsFor(width, dense: _dense).$2,
+          desktop: _dense,
+        );
+    return grid ? 0 : math.max(0.0, width - _tableMaxWidth);
+  }
 
   /// 搜索（桌面的工具栏里）：按名字筛这一组的节点。
   final _search = TextEditingController();
@@ -237,17 +249,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 这一页的深蓝只留给「正在用的」：代理组标签和选中的节点。
   Widget _buildToolbar(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, full) {
-        // 单列的表有宽度上限时，工具栏的右边跟着表的右边收，排序和视图不留在窗口最右
-        final tableLike =
-            !(SettingsStorage().proxiesViewMode == 0 &&
-                proxiesUseGrid(
-                  textScale: MediaQuery.textScalerOf(context).scale(1),
-                  columnWidth: proxiesColumnsFor(full.maxWidth, dense: _dense).$2,
-                  desktop: _dense,
-                ));
-        return _buildToolbarRow(context, tableLike ? math.max(0.0, full.maxWidth - _tableMaxWidth) : 0.0);
-      },
+      builder: (context, full) => _buildToolbarRow(context, _tableEnd(context, full.maxWidth)),
     );
   }
 
@@ -552,8 +554,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!widget.embedded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 0),
+            LayoutBuilder(builder: (context, full) => Padding(
+              padding: EdgeInsets.fromLTRB(
+                14 - PageTitle.edgeInset,
+                12,
+                14 - PageTitle.edgeInset + (_dense ? _tableEnd(context, full.maxWidth) : 0),
+                0,
+              ),
               child: PageTitle(
                 title: l10n.navProxies,
                 actions: controller == null
@@ -574,7 +581,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         _Appear(child: _testCapsule(state, controller)),
                       ],
               ),
-            ),
+            )),
             // 连上 / 断开时，这一页的内容整块换：新的 200ms 淡入，旧的立即撤掉
             // （旧的那一份还连着已经释放的标签控制器，不能留着淡出）
             Expanded(
@@ -658,8 +665,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final tone = AppTone.of(context);
     final shown = state.groups[controller.index.clamp(0, state.groups.length - 1)];
     if (!_dense) return _buildTouchEmbeddedHeader(state, controller, shown);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 2, 14, 2),
+    return LayoutBuilder(builder: (context, full) => Padding(
+      padding: EdgeInsets.fromLTRB(24, 2, 14 + math.max(0.0, full.maxWidth - _tableMaxWidth), 2),
       child: Row(
         children: [
           // 有多少个可选的。组名和「手动选择」不写（节点页里有）；自动选择才写
@@ -739,7 +746,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 平板的主页上，节点列表上面的一行：这一组在订阅里的名字、有多少个节点，右边是「测速」。

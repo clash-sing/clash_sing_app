@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -24,7 +25,7 @@ class SubsPageDesktop extends StatelessWidget {
   const SubsPageDesktop({super.key});
 
   /// 表格最宽多少。窗口更宽时多出来的留在右边：一行太宽，名字和后面几列对不上。
-  static const double maxWidth = 880;
+  static const double maxWidth = DesktopLook.tableMaxWidth;
 
   /// 内容到窗口边（或侧栏）的距离。
   static const double _edge = 14;

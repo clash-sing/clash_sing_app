@@ -44,6 +44,11 @@ void main() {
     });
   });
 
+  test('日志是侧栏的第六项：写法接着前五个（Ctrl+6），不写成另一个字母', () {
+    expect(desktopShortcutLabel(DesktopCommand.openLogs, macOS: false), 'Ctrl+6');
+    expect(desktopShortcutLabel(DesktopCommand.openLogs, macOS: true), '⌘6');
+  });
+
   group('在主框架上听键', () {
     Future<List<DesktopCommand>> pump(WidgetTester tester) async {
       final got = <DesktopCommand>[];

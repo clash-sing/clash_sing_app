@@ -39,16 +39,6 @@ void main() {
     expect(tester.getSize(find.byType(DesktopStatus)).height, 0);
   });
 
-  testWidgets('没连上、原因已经写在页面中间时：这里不再写一遍，只留「看日志」', (tester) async {
-    await pump(
-      tester,
-      DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use', showReason: false, onLogs: () {}),
-    );
-    expect(find.byKey(const ValueKey('desktop-status-failure')), findsNothing);
-    expect(find.text('bind: address already in use'), findsNothing);
-    expect(find.text('看日志'), findsOneWidget);
-  });
-
   testWidgets('没连上：写原因，不写节点和网速；「看日志」点了回调', (tester) async {
     var opened = 0;
     await pump(

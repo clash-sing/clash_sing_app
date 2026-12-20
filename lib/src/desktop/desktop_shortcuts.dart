@@ -59,7 +59,7 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.settings => withPrimary('5'),
     DesktopCommand.addSubscription => withPrimary('N'),
     DesktopCommand.search => withPrimary('F'),
-    DesktopCommand.openLogs => withPrimary('L'),
+    DesktopCommand.openLogs => withPrimary('6'),
     DesktopCommand.togglePower => withPrimary('Enter'),
     DesktopCommand.testLatency => 'F5',
   };
