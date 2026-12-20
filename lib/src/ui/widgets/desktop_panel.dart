@@ -86,27 +86,31 @@ class DesktopPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 标题和内容放不下时自己滚动，键留在下面：说明里带着很长的名字、字号很大、
-                    // 窗口很矮时不把键挤到窗口外面
+                    // 窗口很矮时不把键挤到窗口外面。放不下时滚动条一直显示（不只在滚动、悬停时），
+                    // 被切在两行之间时也看得出下面还有
                     Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                      child: ScrollbarTheme(
+                        data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                                ),
                               ),
-                            ),
-                            if (message != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-                              ),
-                            ?content,
-                          ],
+                              if (message != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                                ),
+                              ?content,
+                            ],
+                          ),
                         ),
                       ),
                     ),

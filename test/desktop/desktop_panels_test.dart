@@ -96,6 +96,28 @@ void main() {
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
 
+    // 最小的窗口里排成一栏、放不下：滚动条一直在，看得出下面还有（最后一行不会像是列表到底了）
+    testWidgets('最小的窗口：放不下时滚动条一直看得到，不只在滚动、悬停时', (tester) async {
+      final context = await host(tester, size: const Size(520, 600));
+      showShortcutsSheet(context);
+      await tester.pumpAndSettle();
+      final list = find.ancestor(of: find.text('打开菜单'), matching: find.byType(Scrollable));
+      expect(tester.state<ScrollableState>(list.first).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
+      final bar = find.ancestor(of: find.text('打开菜单'), matching: find.byType(Scrollbar));
+      final paint = find.descendant(
+        of: bar.first,
+        matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is ScrollbarPainter),
+      );
+      // 停着不动、不悬停：滚动条也画着
+      await tester.pump(const Duration(seconds: 3));
+      expect(
+        (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value,
+        1,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     for (final locale in const [Locale('zh'), Locale('en')]) {
       testWidgets('最小的窗口、1.5 倍字号（$locale）：不溢出，「关闭」在窗口里', (tester) async {
         final context = await host(tester, size: const Size(520, 600), locale: locale, textScale: 1.5);
