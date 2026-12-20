@@ -688,7 +688,7 @@ class SEn extends S {
 
   @override
   String get connectFailPortInUseCloseApp =>
-      'A local port is taken by another program. Close that program, then connect again.';
+      'A local port is taken by another program. Close it, then connect again.';
 
   @override
   String get connectFailBadConfig =>

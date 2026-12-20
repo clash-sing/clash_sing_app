@@ -1376,7 +1376,7 @@ abstract class S {
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:
-  /// **'本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。'**
+  /// **'本机端口被占用：在设置里改「系统代理端口」，或关掉占用它的程序。'**
   String get connectFailPortInUse;
 
   /// 桌面端（Windows 以外）：同 connectFailPortInUse，这些平台没有「系统代理端口」设置
@@ -1388,7 +1388,7 @@ abstract class S {
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:
-  /// **'订阅里有内核读不了的配置：更新一次订阅试试；还不行，把下面这行发给订阅的提供方。'**
+  /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。'**
   String get connectFailBadConfig;
 
   /// No description provided for @daysUnit.

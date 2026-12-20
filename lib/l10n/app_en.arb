@@ -290,7 +290,7 @@
   "connectFailRuleSet": "Rules not loaded",
   "connectFailRuleSetHint": "The first connection downloads routing rules, and the download failed. Check your network, then retry.",
   "connectFailPortInUse": "A local port is taken by another program. Choose another \"System Proxy Port\" in Settings, or close that program.",
-  "connectFailPortInUseCloseApp": "A local port is taken by another program. Close that program, then connect again.",
+  "connectFailPortInUseCloseApp": "A local port is taken by another program. Close it, then connect again.",
   "connectFailBadConfig": "The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.",
   "daysUnit": "days",
   "neverExpires": "Never",

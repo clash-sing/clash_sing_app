@@ -667,13 +667,13 @@ class SZh extends S {
   String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
 
   @override
-  String get connectFailPortInUse => '本机的端口被别的程序占用了：在设置里换一个「系统代理端口」，或关掉占用它的程序。';
+  String get connectFailPortInUse => '本机端口被占用：在设置里改「系统代理端口」，或关掉占用它的程序。';
 
   @override
   String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
 
   @override
-  String get connectFailBadConfig => '订阅里有内核读不了的配置：更新一次订阅试试；还不行，把下面这行发给订阅的提供方。';
+  String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。';
 
   @override
   String get daysUnit => '天';
@@ -2154,14 +2154,13 @@ class SZhHant extends SZh {
   String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
 
   @override
-  String get connectFailPortInUse =>
-      '本機的連接埠被別的程式佔用了：在設定裡換一個「系統代理連接埠」，或關掉佔用它的程式。';
+  String get connectFailPortInUse => '連接埠被佔用：在設定裡改「系統代理連接埠」，或關掉佔用它的程式。';
 
   @override
   String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
 
   @override
-  String get connectFailBadConfig => '訂閱裡有核心讀不了的設定：更新一次訂閱試試；還不行，把下面這行發給訂閱的提供方。';
+  String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給提供方。';
 
   @override
   String get daysUnit => '天';
