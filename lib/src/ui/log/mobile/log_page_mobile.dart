@@ -72,6 +72,25 @@ class _LogPageMobileState extends State<LogPageMobile> {
   final _searchFocus = FocusNode();
   String _query = '';
 
+  /// 列表停在最底下（最新一行）时，新行来了跟着往下走；往上翻着看时不拽回去，
+  /// 翻回最底下再接着跟。打开页面时在最底下。
+  final _scroll = ScrollController();
+  var _follow = true;
+
+  void _onScroll() {
+    final p = _scroll.position;
+    _follow = p.pixels >= p.maxScrollExtent - 24;
+  }
+
+  void _followToEnd([int tries = 3]) {
+    if (!mounted || !_follow || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    if (p.pixels >= p.maxScrollExtent) return;
+    p.jumpTo(p.maxScrollExtent);
+    // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
+    if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries - 1));
+  }
+
   void _focusSearch() {
     if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
   }
@@ -79,6 +98,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   @override
   void dispose() {
     logSearchRequest.removeListener(_focusSearch);
+    _scroll.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -88,6 +108,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   void initState() {
     super.initState();
     logSearchRequest.addListener(_focusSearch);
+    _scroll.addListener(_onScroll);
     // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
     // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
     // 故延迟到第一帧渲染完成后再开始监听
@@ -334,8 +355,11 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    // 列表按新的行排好以后，停在最底下的接着到最底下
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
       child: ListView.separated(
+        controller: _scroll,
         // 最后一行不落在系统导航键下面
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         // 日志是读数：一条一段，中间一条细线，没有底色
