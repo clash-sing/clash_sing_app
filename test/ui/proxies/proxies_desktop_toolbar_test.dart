@@ -476,9 +476,14 @@ void main() {
       expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, greaterThanOrEqualTo(3));
       expect(tester.getRect(find.byType(ProxyTile).first).left, 14);
 
+      // 多列的每一格也写类型（名字下面一行）
+      expect(find.text('socks'), findsWidgets);
+
       await at(860);
       expect(find.byType(GridView), findsNothing);
       expect(find.byType(ListView), findsWidgets);
+      // 单列和节点页一样有类型那一列
+      expect(find.text('socks'), findsWidgets);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -574,7 +579,7 @@ void main() {
 
   ClientGroupItem it(String tag, String type) => ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
 
-  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；没有类型一栏；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
+  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；行里写类型（节点写协议，嵌套的组写它怎么选节点）；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       proxies.groupsOverride = [
@@ -604,16 +609,16 @@ void main() {
       expect(find.descendant(of: header, matching: find.text('mix')), findsNothing);
       // 手动选择是平常的情形，不写；自动选择才写（它决定了下面的行能不能点）
       expect(find.descendant(of: header, matching: find.text('手动选择')), findsNothing);
-      // 没有「类型」一栏：列头不写，行里也不写协议和组的类型
+      // 行里写类型，和节点页一样；列头不写
       expect(find.text('类型'), findsNothing);
       // 只剩名字和延迟两样，不要列头那一行（节点页有三栏，照常有列头）
       expect(find.text('名称'), findsNothing);
       expect(find.text('延迟'), findsNothing);
-      expect(find.text('自动选择'), findsNothing);
-      expect(find.textContaining('socks'), findsNothing);
+      expect(find.text('自动选择'), findsOneWidget);
+      expect(find.text('socks'), findsOneWidget);
       final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
       expect(tiles.map((t) => t.name), ['auto', 'node-0']);
-      expect(tiles[0].type, isNull);
+      expect(tiles[0].type, '自动选择');
       // 主页里选中的组不写「→ 落到的节点」：状态带已经写了是哪个节点、经哪个组选的
       expect(tiles[0].selected, isTrue);
       expect(tiles[0].via, isNull);
@@ -622,7 +627,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('node-0.*正在使用')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-in-use')), findsOneWidget);
       expect(tiles[0].isGroup, isTrue);
-      expect(tiles[1].type, isNull);
+      expect(tiles[1].type, 'socks');
       expect(tiles[1].isGroup, isFalse);
       expect(find.byKey(const ValueKey('proxy-open-auto')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-open-node-0')), findsNothing);

@@ -264,7 +264,19 @@ class ProxyTile extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: Text(flag, style: const TextStyle(fontSize: 17, height: 1)),
           ),
-        Expanded(child: _nameWithMark(context, tone, primary: primary, tail: tail)),
+        Expanded(
+          child: compact && type != null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _nameWithMark(context, tone, primary: primary, tail: tail),
+                    const SizedBox(height: 3),
+                    Text(type!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted)),
+                  ],
+                )
+              : _nameWithMark(context, tone, primary: primary, tail: tail),
+        ),
         if (!compact && showType && type != null) ...[
           const SizedBox(width: 12),
           SizedBox(

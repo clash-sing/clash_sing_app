@@ -1320,9 +1320,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         compact: compact,
         dense: _dense,
         // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
-        type: widget.embedded && _dense
-            ? null
-            : !(_dense && isGroup)
+        type: !(_dense && isGroup)
             ? item.type
             : item.type == OutboundType.urltest
             ? S.of(context).groupAuto
