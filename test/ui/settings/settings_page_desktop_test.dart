@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +43,7 @@ void main() {
     Locale locale = const Locale('zh'),
     double textScale = 1,
     bool connected = false,
+    String agent = 'default-UA',
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -50,7 +52,7 @@ void main() {
     addTearDown(vpn.close);
     final profile = ProfileCubit(vpnBloc: vpn, initialProfileId: 0);
     addTearDown(profile.close);
-    global = _Global(vpn);
+    global = _Global(vpn, agent: agent);
     addTearDown(global.close);
     settings = SettingsCubit();
     addTearDown(settings.close);
@@ -303,6 +305,32 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     }, variant: both);
 
+    testWidgets('空着、窗口窄写不全默认值：鼠标停在框上看得到全文；填了自己的值就不出', (tester) async {
+      const long = 'sing-box/1.12.4 mihomo/1.19.0 example-client/1.0.0';
+      await open(tester, agent: long, size: const Size(560, 668));
+      expect(tester.widget<TextField>(ua).decoration!.hintText, long);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(ua));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(long), findsNWidgets(2), reason: '框里的灰字一份，提示一份');
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.text(long), findsOneWidget);
+      // 填了自己的值：灰字不显示，也不出默认值的提示
+      await tester.enterText(ua, 'my-agent');
+      await mouse.moveTo(tester.getCenter(ua));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byWidgetPredicate((w) => w is Tooltip && w.message == long), findsNothing);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: windows);
+
     testWidgets('窗口拖宽拖窄：输了一半的字还在', (tester) async {
       await open(tester);
       await tester.enterText(ua, 'half');
@@ -371,7 +399,7 @@ class _Vpn extends VpnBloc {
 
 /// 只记下改了什么，不写盘、不合并配置。
 class _Global extends GlobalSettingsCubit {
-  _Global(VpnBloc vpn) : super(vpnBloc: vpn, defaultUserAgentLoader: () async => 'default-UA');
+  _Global(VpnBloc vpn, {String agent = 'default-UA'}) : super(vpnBloc: vpn, defaultUserAgentLoader: () async => agent);
 
   final modes = <ProxyMode>[];
   final ports = <int>[];

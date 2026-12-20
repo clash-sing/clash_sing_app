@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -161,6 +162,13 @@ class _SettingFieldState extends State<SettingField> {
     ),
   );
 
+  /// 空着时灰字写的默认值放不下（窄窗口、字号调大）：鼠标停着看得到全文。填了自己的值就不出。
+  Widget _hintTip(Widget field) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: _controller,
+    builder: (context, value, field) => FullTextTip(message: value.text.isEmpty ? widget.hint ?? '' : '', child: field!),
+    child: field,
+  );
+
   Widget _buildInput(AppTone tone) {
     final radius = PointerDensity.rowRadius;
     return Focus(
@@ -175,7 +183,7 @@ class _SettingFieldState extends State<SettingField> {
           height: scaledExtent(context, PointerDensity.control),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: radius),
-          child: Semantics(
+          child: _hintTip(Semantics(
             label: widget.title,
             child: TextField(
               contextMenuBuilder: buildFieldMenu,
@@ -204,7 +212,7 @@ class _SettingFieldState extends State<SettingField> {
                 focusedBorder: InputBorder.none,
               ),
             ),
-          ),
+          )),
         ),
       ),
     );
