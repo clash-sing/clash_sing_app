@@ -86,4 +86,16 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('出口是很长的 IPv6 地址、胶囊放不下：停在地址上看到完整地址', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await open(tester, 700, connectedState());
+      final ip = find.descendant(of: find.byKey(const ValueKey('home-strip')), matching: find.textContaining(longIp));
+      expect(ip, findsOneWidget);
+      expect(await hoverTip(tester, ip), endsWith(longIp));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

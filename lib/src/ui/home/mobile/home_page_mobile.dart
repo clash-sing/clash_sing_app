@@ -1790,16 +1790,20 @@ class _HomePageMobileState extends State<HomePageMobile>
                       // 加载时地址变淡；遮蔽时写的是「已隐藏」，不跟着变淡
                       opacity: chip.dim ? 0.3 : 1,
                       duration: Motion.fade,
-                      // 「已隐藏」「未取到」是汉字：墨迹挪到胶囊正中（地址是数字，不动）
-                      child: CjkLift(
-                        text: ipText,
-                        fontSize: AppType.s11,
-                        child: Text(
-                          ipText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // 查不到时写灰色的小字「未取到」。遮蔽时写的是「已隐藏」，样式不跟着变
-                          style: failed && !hideIp ? small : strong,
+                      // 很长的 IPv6 地址在胶囊里写不全：鼠标停上去看完整地址
+                      child: FullTextTip(
+                        message: ipText,
+                        // 「已隐藏」「未取到」是汉字：墨迹挪到胶囊正中（地址是数字，不动）
+                        child: CjkLift(
+                          text: ipText,
+                          fontSize: AppType.s11,
+                          child: Text(
+                            ipText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            // 查不到时写灰色的小字「未取到」。遮蔽时写的是「已隐藏」，样式不跟着变
+                            style: failed && !hideIp ? small : strong,
+                          ),
                         ),
                       ),
                     ),
