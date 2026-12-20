@@ -62,6 +62,19 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
     }
   }
 
+  /// 窗口在不在前台。不在前台时右边三个按钮变淡，和系统画的窗口一样。
+  bool _focused = true;
+
+  @override
+  void onWindowFocus() {
+    if (mounted && !_focused) setState(() => _focused = true);
+  }
+
+  @override
+  void onWindowBlur() {
+    if (mounted && _focused) setState(() => _focused = false);
+  }
+
   @override
   void onWindowMaximize() => _sync();
 
@@ -123,27 +136,37 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
                   child: const DragToMoveArea(child: SizedBox.expand()),
                 ),
               ),
-              _named(
-                l10n?.windowMinimize,
-                () => _run(windowManager.minimize),
-                (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
-              ),
-              if (_maximized)
-                _named(
-                  l10n?.windowRestore,
-                  () => _run(windowManager.unmaximize),
-                  (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
-                )
-              else
-                _named(
-                  l10n?.windowMaximize,
-                  () => _run(windowManager.maximize),
-                  (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+              // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
+              AnimatedOpacity(
+                opacity: _focused ? 1 : 0.45,
+                duration: Motion.fade,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _named(
+                      l10n?.windowMinimize,
+                      () => _run(windowManager.minimize),
+                      (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
+                    ),
+                    if (_maximized)
+                      _named(
+                        l10n?.windowRestore,
+                        () => _run(windowManager.unmaximize),
+                        (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
+                      )
+                    else
+                      _named(
+                        l10n?.windowMaximize,
+                        () => _run(windowManager.maximize),
+                        (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+                      ),
+                    _named(
+                      l10n?.windowClose,
+                      () => _run(windowManager.close),
+                      (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
+                    ),
+                  ],
                 ),
-              _named(
-                l10n?.windowClose,
-                () => _run(windowManager.close),
-                (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
               ),
             ],
           ),

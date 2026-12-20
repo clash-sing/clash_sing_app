@@ -55,6 +55,28 @@ void main() {
     }
   });
 
+  testWidgets('Windows：窗口失去焦点时三个按钮变淡，回到前台时恢复（和系统的窗口一样）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: WindowCaptionBar(child: Text('内容')))));
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(of: find.byType(WindowCaptionButton).first, matching: find.byType(AnimatedOpacity)),
+          )
+          .opacity;
+      expect(opacity(), 1);
+      final listener = tester.state(find.byType(WindowCaptionBar)) as WindowListener;
+      listener.onWindowBlur();
+      await tester.pumpAndSettle();
+      expect(opacity(), lessThan(1));
+      listener.onWindowFocus();
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('macOS 和触控的平台：不画这一条（macOS 的三个按钮是系统画的）', (tester) async {
     for (final p in [TargetPlatform.macOS, TargetPlatform.android]) {
       debugDefaultTargetPlatformOverride = p;
