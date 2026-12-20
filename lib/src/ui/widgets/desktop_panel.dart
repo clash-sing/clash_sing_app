@@ -161,7 +161,7 @@ class DesktopPanelButton extends StatelessWidget {
         : (tone.sel, tone.onSel);
     return Capsule(
       size: CapsuleSize.header,
-      grow: false,
+      // 这一排换行排、高度不写死：键跟着系统字号长高，字不贴到上下边
       ghost: false,
       color: color,
       autofocus: autofocus,
