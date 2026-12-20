@@ -852,6 +852,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                             key: const ValueKey('home-disconnect'),
                             size: CapsuleSize.header,
                             color: DesktopLook.fill(tone),
+                            ghost: false,
                             onTap: () => requestDisconnect(context),
                             child: CapsuleLabel(l10n.actionDisconnect, size: CapsuleSize.header, color: tone.sel),
                           ),

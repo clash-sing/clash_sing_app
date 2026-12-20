@@ -468,8 +468,8 @@ class _WavePainter extends CustomPainter {
       for (var i = 0; i < n; i++) {
         ys.add(y(smooth[i]));
       }
-      top0.moveTo(0, base);
-      if (pts.first.dx > 0) top0.lineTo(pts.first.dx, pts.first.dy >= base - 0.5 ? base : pts.first.dy);
+      // 从左边缘、和第一个点一样高的地方起笔：从基线起笔的话，满一分钟以后左边会多一条竖线
+      top0.moveTo(0, pts.first.dy);
       _monotone(top0, pts);
       top0.lineTo(size.width, pts.last.dy);
       now = pts.last;

@@ -141,6 +141,7 @@ class SubsPageDesktop extends StatelessWidget {
       key: key,
       size: CapsuleSize.header,
       color: fill,
+      ghost: false,
       // 图标自己带着一点留白：左边少留一些，看起来两边一样
       padding: const EdgeInsetsDirectional.only(start: 11, end: 14),
       semanticLabel: spoken,

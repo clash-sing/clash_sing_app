@@ -401,6 +401,15 @@ void main() {
           tester.getSemantics(find.descendant(of: find.byKey(const ValueKey('home-disconnect')), matching: find.text('断开'))).getSemanticsData().hasAction(SemanticsAction.tap),
           isTrue,
         );
+        // 平时就有底色：这一块右上角只有它一个，没有底看不出是一颗键
+        final offShape = tester
+            .widgetList<Container>(
+              find.descendant(of: find.byKey(const ValueKey('home-disconnect')), matching: find.byType(Container)),
+            )
+            .map((c) => c.decoration)
+            .whereType<ShapeDecoration>()
+            .single;
+        expect(offShape.color!.a, 1);
         // 下一排：出站模式在左，出口在右
         expect(cells.top, greaterThanOrEqualTo(band.bottom));
         expect(cells.height, lessThan(70));

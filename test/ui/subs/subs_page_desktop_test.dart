@@ -404,6 +404,15 @@ void main() {
   testWidgets('标题栏是两颗带字的按钮：全部更新、添加订阅', (tester) async {
     await open(tester);
     final s = l10n(tester);
+    // 两颗平时都有底色：浅色和深色一样，不是鼠标移上去才画
+    for (final label in [s.updateAll, s.addSubscription]) {
+      final pill = tester
+          .widgetList<Container>(find.ancestor(of: find.text(label), matching: find.byType(Container)))
+          .map((c) => c.decoration)
+          .whereType<ShapeDecoration>()
+          .first;
+      expect(pill.color!.a, 1, reason: label);
+    }
     await tester.tap(find.text(s.updateAll));
     await tester.pumpAndSettle();
     expect(subs.syncedAll, 1);

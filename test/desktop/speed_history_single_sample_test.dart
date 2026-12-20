@@ -173,4 +173,19 @@ void main() {
     }
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('数据满一分钟：线从左边缘那一秒的高度开始，不从基线竖着画上去', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < SpeedSamples.capacity + 2; i++) {
+      await tickSecond(_mb);
+    }
+    // 滑动中途和停下以后都看
+    for (final wait in [const Duration(milliseconds: 400), const Duration(seconds: 2)]) {
+      await tester.pump(wait);
+      final bounds = _painted(tester).stroke!.getBounds();
+      expect(bounds.left, 0);
+      expect(bounds.bottom, lessThan(base - 10), reason: '速度一直没变：整条线是平的');
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
