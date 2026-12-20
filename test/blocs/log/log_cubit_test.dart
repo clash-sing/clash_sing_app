@@ -207,6 +207,54 @@ void main() {
     expect(cubit.state.logs.single.level, LogLevel.debug);
   });
 
+  test('关掉一个级别后在设置里提高日志级别：这一级收下的行仍不显示，筛选里还能重新打开', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake, resident: true);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    fake.logController.add([
+      const ClientLog(level: 4, message: 'INFO connection opened'),
+      const ClientLog(level: 2, message: 'ERROR start service failed'),
+    ]);
+    await pumpEventQueue();
+    cubit.onFilterChanged(LogLevel.info, false);
+
+    SettingsStorage().logLevel = LogLevel.warn;
+    cubit.refreshLevels();
+    expect(cubit.visibleLogs.map((l) => l.log), ['ERROR start service failed']);
+    expect(cubit.state.logs, hasLength(2));
+    expect(cubit.state.levelFilters[LogLevel.info], isFalse, reason: '用户关掉的级别留在筛选里，才能重新打开');
+    expect(
+      cubit.state.levelFilters.keys.toList(),
+      [LogLevel.info, LogLevel.warn, LogLevel.error, LogLevel.fatal, LogLevel.panic],
+      reason: '按级别的顺序排',
+    );
+
+    cubit.onFilterChanged(LogLevel.info, true);
+    expect(cubit.visibleLogs.map((l) => l.log), ['INFO connection opened', 'ERROR start service failed']);
+  });
+
+  test('没关的级别在设置里提高日志级别以后从筛选里拿掉，它收下的行照旧显示', () async {
+    SettingsStorage().logLevel = LogLevel.info;
+    final fake = _FakeSingBox();
+    final cubit = LogCubit(singBox: fake, resident: true);
+    addTearDown(cubit.close);
+    addTearDown(fake.logController.close);
+    cubit.beginListening();
+    fake.logController.add([
+      const ClientLog(level: 4, message: 'INFO connection opened'),
+      const ClientLog(level: 2, message: 'ERROR start service failed'),
+    ]);
+    await pumpEventQueue();
+
+    SettingsStorage().logLevel = LogLevel.warn;
+    cubit.refreshLevels();
+    expect(cubit.state.levelFilters.keys, isNot(contains(LogLevel.info)));
+    expect(cubit.visibleLogs.map((l) => l.log), ['INFO connection opened', 'ERROR start service failed']);
+  });
+
   test('应用自己加的一行（连接失败的原因）：不受级别筛选和暂停影响', () {
     SettingsStorage().logLevel = LogLevel.fatal;
     final cubit = LogCubit(singBox: NoopFlutterSingBox());

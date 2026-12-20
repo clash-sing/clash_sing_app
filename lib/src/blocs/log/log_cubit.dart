@@ -76,13 +76,17 @@ class LogCubit extends Cubit<LogState> {
   }
 
   /// 按现在设置里的日志级别重新定可选的级别：新出现的级别默认打开，原来有的保留用户的选择，
-  /// 设置里已经不输出的级别拿掉。
+  /// 设置里已经不输出的级别拿掉。用户关掉的级别即使设置里已经不输出也留着（仍是关着）：
+  /// 它已经收下的行继续不显示，筛选里也还能重新打开。
   ///
   /// 这一份状态随页面新建时，每次进页面都按设置重算；常驻的那一份（桌面）要在每次开始连接时
   /// 调一次，否则在设置里改了级别，新级别的行会一直被丢掉。
   void refreshLevels() {
     final fresh = _initialState().levelFilters;
-    final merged = {for (final level in fresh.keys) level: state.levelFilters[level] ?? true};
+    final merged = {
+      for (final level in LogLevel.values)
+        if (fresh.containsKey(level) || state.levelFilters[level] == false) level: state.levelFilters[level] ?? true,
+    };
     if (mapEquals(merged, state.levelFilters)) return;
     emit(state.copyWith(levelFilters: merged));
   }
