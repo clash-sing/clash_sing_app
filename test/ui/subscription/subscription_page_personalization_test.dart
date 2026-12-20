@@ -281,6 +281,28 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: desktop);
 
+    // 默认窗口里展开以后放不下：滚动条一直在，看得出下面还有（「本订阅的附加规则」在可见区下面）
+    testWidgets('编辑、默认窗口、展开以后放不下：滚动条一直看得到', (tester) async {
+      await openDialog(tester, editing: true);
+      // 表单那一层的滚动条：画出来的滑块有多不透明（0 是看不到）
+      double thumb() {
+        final bar = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollbar));
+        final paint = find.descendant(
+          of: bar.first,
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is ScrollbarPainter),
+        );
+        return (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value;
+      }
+
+      await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+      await tester.pumpAndSettle();
+      final form = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollable));
+      expect(tester.state<ScrollableState>(form.first).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
+      // 停着不动、不悬停：滚动条也画着
+      await tester.pump(const Duration(seconds: 3));
+      expect(thumb(), 1);
+    }, variant: desktop);
+
     testWidgets('提示条出现在对话框里面、按钮上面', (tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         return call.method == 'Clipboard.getData' ? <String, dynamic>{'text': ''} : null;
