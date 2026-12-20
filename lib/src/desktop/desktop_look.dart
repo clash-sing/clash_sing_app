@@ -18,6 +18,10 @@ abstract final class DesktopLook {
   /// 一行的左右两头不隔得太远。
   static const double wideTableMaxWidth = 1280;
 
+  /// 订阅页、规则页顶上一层一层之间（标题、范围切换、输入行、表头）的间距，几处用同一个。
+  /// 一层里面的东西（输入行和它下面的说明、窄窗口里折成两行的输入行）靠得比这近。
+  static const double layerGap = 12;
+
   /// 汉字和 emoji 落到哪些字体。拉丁字母和数字用应用自带的品牌字体（和手机一样），汉字用
   /// 系统的；写明是哪一个，不让系统逐字去猜（不写的话 Windows 上汉字不跟着加粗）。
   static List<String> fontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {

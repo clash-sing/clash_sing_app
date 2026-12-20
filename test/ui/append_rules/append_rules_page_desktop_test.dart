@@ -11,6 +11,9 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
+import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_tool_row.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show PageTitle;
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -1133,6 +1136,29 @@ void main() {
     await tester.tap(key('rules-reconnect'));
     await settle(tester);
     expect(merges, 1);
+  }, variant: windows);
+
+  for (final width in const [1320.0, 460.0]) {
+    testWidgets('顶上几层（标题、范围、输入行和说明、表头）之间同一个间距，至少 12（宽 $width）', (tester) async {
+      await pump(tester, seed: three, groups: ['节点选择'], size: Size(width, 784));
+      final title = tester.getRect(find.byType(PageTitle));
+      final scope = tester.getRect(key('rule-scope-block'));
+      final tools = tester.getRect(find.byType(RuleToolRow));
+      final hint = tester.getRect(key('rule-hint'));
+      final header = tester.getRect(find.byType(RuleTableHeader));
+      final gaps = [scope.top - title.bottom, tools.top - scope.bottom, header.top - hint.bottom];
+      expect(gaps.toSet(), hasLength(1), reason: '$gaps');
+      expect(gaps.first, greaterThanOrEqualTo(12));
+      // 说明跟着输入行，比层与层之间近
+      expect(hint.bottom, tools.bottom);
+    }, variant: windows);
+  }
+
+  testWidgets('从订阅进来的那一页没有范围切换：标题和输入行之间也是同一个间距', (tester) async {
+    await pump(tester, seed: three, groups: ['节点选择'], inShell: false, size: const Size(1320, 784));
+    expect(key('rule-scope'), findsNothing);
+    final gap = tester.getRect(find.byType(RuleToolRow)).top - tester.getRect(find.byType(PageTitle)).bottom;
+    expect(gap, DesktopLook.layerGap);
   }, variant: windows);
 
   testWidgets('表格跟着窗口变宽，最宽 1280，靠着侧栏；滚动条仍在窗口边上', (tester) async {

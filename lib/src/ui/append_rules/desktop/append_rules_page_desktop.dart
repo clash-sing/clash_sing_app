@@ -444,20 +444,24 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
               builder: (context, pending, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 标题、范围、输入行（连同下面的说明）、表格：层与层之间都是 DesktopLook.layerGap
                   Padding(
                     padding: EdgeInsetsDirectional.fromSTEB(
                       _edge - PageTitle.edgeInset,
                       12,
                       _edge - PageTitle.edgeInset + extraEnd,
-                      4,
+                      DesktopLook.layerGap,
                     ),
                     child: _buildTitle(tone, l10n, pending: pending),
                   ),
                   // 范围：全局规则对所有订阅生效，本订阅规则只对当前订阅生效
                   if (currentProfileId > 0)
                     Padding(
-                      padding: inset.add(const EdgeInsets.only(bottom: 10)),
-                      child: _buildScope(l10n, currentProfileId, profileName),
+                      padding: inset.add(const EdgeInsets.only(bottom: DesktopLook.layerGap)),
+                      child: KeyedSubtree(
+                        key: const ValueKey('rule-scope-block'),
+                        child: _buildScope(l10n, currentProfileId, profileName),
+                      ),
                     ),
                   Padding(
                     padding: inset,
@@ -539,7 +543,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: inset,
+            padding: inset.add(const EdgeInsets.only(top: DesktopLook.layerGap)),
             child: RuleTableHeader(
               columns: columns,
               pickedCount: picked.length,

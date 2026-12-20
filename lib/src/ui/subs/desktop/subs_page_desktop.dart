@@ -51,11 +51,12 @@ class SubsPageDesktop extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
+                  // 标题和表头之间：和规则页的层间距一样
                   padding: EdgeInsetsDirectional.fromSTEB(
                     _edge - PageTitle.edgeInset,
                     12,
                     _edge - PageTitle.edgeInset + extraEnd,
-                    4,
+                    DesktopLook.layerGap,
                   ),
                   child: PageTitle(
                     title: l10n.subscriptions,

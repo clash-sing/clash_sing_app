@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -17,7 +18,9 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show PageTitle;
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
@@ -453,6 +456,13 @@ void main() {
     TextStyle? styleOf(String text) => tester.renderObject<RenderParagraph>(find.text(text).first).text.style;
     expect(styleOf('示例订阅')?.fontWeight, FontWeight.w800);
     expect(styleOf('备用订阅')?.fontWeight, FontWeight.w400);
+  }, variant: desktop);
+
+  testWidgets('标题和表头之间的间距和规则页的层间距一样（DesktopLook.layerGap）', (tester) async {
+    await open(tester, size: const Size(1100, 780));
+    final gap = tester.getRect(find.byType(SubscriptionTableHeader)).top - tester.getRect(find.byType(PageTitle)).bottom;
+    expect(gap, DesktopLook.layerGap);
+    expect(gap, greaterThanOrEqualTo(12));
   }, variant: desktop);
 
   testWidgets('最大化：表格跟着窗口变宽，最宽 1280；名称那一列伸长，标题栏的按钮和表的右边对齐', (tester) async {
