@@ -142,8 +142,7 @@ class AppRouter {
           final importLink = importLinkOf(state.extra);
           return _formPage(
             state,
-            // 添加只有两三个输入框；编辑的字段多
-            maxHeight: id == null ? 348 : 680,
+            maxHeight: 680,
             // 和页面自己的标题同一句
             label: (context) => id == null ? S.of(context).addSubscription : S.of(context).editSubscription,
             child: SubscriptionPage(

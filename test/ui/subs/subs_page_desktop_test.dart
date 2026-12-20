@@ -1,0 +1,466 @@
+import 'dart:io';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
+import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/recording_vpn_bloc.dart';
+import 'subs_page_tv_harness.dart' show FakeItemCubit, FakeSubsCubit;
+
+const _gb = 1024 * 1024 * 1024;
+
+/// 记下更新了哪几个订阅，不去下载。
+class _Items extends FakeItemCubit {
+  final synced = <int>[];
+
+  @override
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
+    synced.add(profileId);
+    return true;
+  }
+}
+
+/// 记下换到了哪几个订阅、有没有更新全部。
+class _Subs extends FakeSubsCubit {
+  _Subs(super.ids);
+
+  final selected = <int>[];
+  int syncedAll = 0;
+
+  @override
+  void select(int profileId) => selected.add(profileId);
+
+  @override
+  Future<List<bool>> syncAll({bool toast = true}) async {
+    syncedAll++;
+    return const [];
+  }
+}
+
+/// 鼠标操作的平台上的订阅页：一张表，名称、剩余流量、到期、上次更新各一列。
+void main() {
+  final desktop = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+  final now = DateTime.now();
+
+  // SubsCubit 建的时候读一次订阅库：给一个空的，整个文件共用
+  late AppDatabase db;
+  late ProfileRepository repository;
+  setUpAll(() async {
+    // 拉丁字母和数字按真的字体量宽度
+    final loader = FontLoader('RobotoFlex');
+    for (final weight in [400, 500, 600, 700, 800]) {
+      final bytes = File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+    db = AppDatabase(NativeDatabase.memory());
+    repository = ProfileRepository(db: db);
+    await repository.ready;
+  });
+  tearDownAll(() => db.close());
+
+  late _Items items;
+  late _Subs subs;
+  late RecordingVpnBloc vpn;
+  final opened = <String>[];
+
+  ProfileEntry profile(
+    int id,
+    String name, {
+    int? used,
+    int? total,
+    DateTime? expire,
+    DateTime? updated,
+    String? webPageUrl,
+  }) => ProfileEntry(
+    id: id,
+    userOrder: id,
+    name: name,
+    url: 'https://example.com/sub/$id',
+    webPageUrl: webPageUrl,
+    outboundsCount: 33,
+    uploadBytes: 0,
+    downloadBytes: used,
+    totalBytes: total,
+    expireAt: expire == null ? null : expire.millisecondsSinceEpoch ~/ 1000,
+    lastUpdated: updated ?? DateTime(now.year, now.month, now.day, 0, 5),
+  );
+
+  SubscriptionItemEntry entry(ProfileEntry p) => SubscriptionItemEntry(profile: p, syncStatus: SyncStatus.success);
+
+  /// 三个订阅：流量够的、快用完的、没有提供流量和到期的。
+  List<SubscriptionItemEntry> three() => [
+    entry(profile(1, '示例订阅', used: 37 * _gb, total: 200 * _gb, expire: DateTime(now.year, now.month, now.day + 48))),
+    entry(profile(2, '备用订阅', used: 92 * _gb, total: 100 * _gb, expire: DateTime(now.year, now.month, now.day + 2))),
+    entry(profile(3, 'node-a', updated: DateTime(now.year - 1, 3, 4, 9, 12))),
+  ];
+
+  Future<void> open(
+    WidgetTester tester, {
+    List<SubscriptionItemEntry>? entries,
+    Size size = const Size(640, 660),
+    Locale locale = const Locale('zh'),
+    double textScale = 1,
+    bool connected = false,
+  }) async {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    opened.clear();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    vpn = RecordingVpnBloc();
+    addTearDown(vpn.close);
+    if (connected) vpn.push(const VpnState(proxyState: ProxyStarted()));
+    final profiles = ProfileCubit(vpnBloc: vpn, initialProfileId: 1);
+    addTearDown(profiles.close);
+    final all = entries ?? three();
+    items = _Items();
+    addTearDown(items.close);
+    for (final e in all) {
+      items.put(e);
+    }
+    sl.registerSingleton<ProfileRepository>(repository);
+    subs = _Subs([for (final e in all) e.profile!.id]);
+    addTearDown(subs.close);
+    addTearDown(sl.reset);
+    final router = GoRouter(
+      initialLocation: AppRouter.subs,
+      routes: [
+        GoRoute(
+          path: AppRouter.subs,
+          builder: (_, _) => const DesktopShellScope(child: SubsPage()),
+        ),
+        GoRoute(
+          path: AppRouter.editSub,
+          builder: (_, state) {
+            opened.add(state.pathParameters['id']!);
+            return const Scaffold(body: Text('编辑页'));
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profiles),
+          BlocProvider<SubscriptionItemCubit>.value(value: items),
+          BlocProvider<SubsCubit>.value(value: subs),
+        ],
+        child: MaterialApp.router(
+          theme: lightTheme,
+          locale: locale,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  S l10n(WidgetTester tester) => S.of(tester.element(find.byType(SubsPage)));
+  Finder row(int id) => find.byKey(ValueKey('subscription-row-$id'));
+  Finder inRow(int id, Finder what) => find.descendant(of: row(id), matching: what);
+  Finder keyed(String key) => find.byKey(ValueKey(key));
+  const actions = ['subscription_sync', 'subscription_edit', 'subscription_more'];
+
+  Future<TestGesture> hover(WidgetTester tester, Finder at) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(at));
+    await tester.pumpAndSettle();
+    return mouse;
+  }
+
+  Future<void> rightClick(WidgetTester tester, Finder at) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(at),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    // 鼠标移开：行还亮着只能是因为菜单开着
+    await gesture.removePointer();
+    await tester.pumpAndSettle();
+  }
+
+  void expectNothingCut(WidgetTester tester, {String? reason}) {
+    for (final e in find.byType(RichText).evaluate()) {
+      final p = e.renderObject! as RenderParagraph;
+      expect(p.didExceedMaxLines, isFalse, reason: '${reason ?? ''}「${p.text.toPlainText()}」没有写全');
+    }
+  }
+
+  testWidgets('一张表：四列有表头，几个订阅的流量、到期、上次更新上下对齐', (tester) async {
+    await open(tester);
+    final s = l10n(tester);
+    for (final (header, cell) in [
+      (s.columnName, '示例订阅'),
+      (s.columnTrafficLeft, '163 GB / 200 GB'),
+      (s.columnExpiry, '48 天'),
+      (s.columnUpdated, '今天 00:05'),
+    ]) {
+      final left = tester.getRect(find.text(header)).left;
+      expect(
+        tester.getRect(inRow(1, find.text(cell, findRichText: true)).first).left,
+        closeTo(left, 0.5),
+        reason: header,
+      );
+    }
+    expect(
+      tester.getRect(inRow(2, find.text('8 GB / 100 GB', findRichText: true)).first).left,
+      closeTo(tester.getRect(inRow(1, find.text('163 GB / 200 GB', findRichText: true)).first).left, 0.5),
+    );
+    expect(tester.takeException(), isNull);
+  }, variant: desktop);
+
+  testWidgets('数字不比订阅名大；快用完、快到期的标红，其余不标', (tester) async {
+    await open(tester);
+    final tone = AppTone.of(tester.element(row(1)));
+    TextStyle styleOf(Finder text) => tester.renderObject<RenderParagraph>(text).text.style!;
+    final name = styleOf(inRow(1, find.descendant(of: find.text('示例订阅'), matching: find.byType(RichText))));
+    Finder number(int id, String text) =>
+        inRow(id, find.descendant(of: find.text(text), matching: find.byType(RichText)));
+    for (final (id, text, color) in [(1, '48 天', tone.ink), (2, '2 天', tone.bad)]) {
+      expect(styleOf(number(id, text)).fontSize, lessThanOrEqualTo(name.fontSize!));
+      expect(styleOf(number(id, text)).color, color);
+    }
+    Color? traffic(int id, String text) {
+      final p = tester.renderObject<RenderParagraph>(inRow(id, find.text(text, findRichText: true)).first);
+      Color? color;
+      p.text.visitChildren((span) {
+        if (span is TextSpan && (span.text?.startsWith(RegExp('[0-9]')) ?? false)) {
+          color = span.style?.color;
+          return false;
+        }
+        return true;
+      });
+      return color;
+    }
+
+    expect(traffic(1, '163 GB / 200 GB'), tone.ink);
+    expect(traffic(2, '8 GB / 100 GB'), tone.bad);
+  }, variant: desktop);
+
+  testWidgets('剩余的那一条按剩下的比例画', (tester) async {
+    await open(tester);
+    double share(int id) =>
+        tester.getSize(inRow(id, keyed('traffic-left'))).width / tester.getSize(inRow(id, keyed('traffic-bar'))).width;
+    expect(share(1), closeTo(163 / 200, 0.01));
+    expect(share(2), closeTo(0.08, 0.01));
+    expect(inRow(3, keyed('traffic-bar')), findsNothing);
+  }, variant: desktop);
+
+  testWidgets('没有提供流量和到期的写「—」；不限量、长期、用完、到期各有各的写法', (tester) async {
+    await open(
+      tester,
+      entries: [
+        entry(profile(1, 'a')),
+        entry(profile(2, 'b', used: 5 * _gb)),
+        entry(profile(3, 'c', used: 60 * _gb, total: 50 * _gb, expire: DateTime(now.year, now.month, now.day - 3))),
+        entry(profile(4, 'd', used: 1, total: 50 * _gb, expire: now)),
+      ],
+    );
+    expect(inRow(1, find.text('—')), findsNWidgets(2));
+    expect(inRow(2, find.text('不限')), findsOneWidget);
+    expect(inRow(2, find.text('长期')), findsOneWidget);
+    expect(inRow(3, find.text('0 GB / 50 GB', findRichText: true)), findsWidgets);
+    expect(inRow(3, find.text('已到期')), findsOneWidget);
+    expect(inRow(4, find.text('今天')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: desktop);
+
+  testWidgets('上次更新不是今年的写到年', (tester) async {
+    await open(tester);
+    expect(inRow(3, find.text('${now.year - 1}-03-04')), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('更新、编辑、更多只在鼠标停着的那一行出现，出现前后别的东西不动', (tester) async {
+    await open(tester);
+    for (final key in actions) {
+      expect(keyed(key), findsNothing);
+    }
+    final before = tester.getRect(inRow(2, find.text('2 天')));
+    final height = tester.getSize(row(2)).height;
+    final mouse = await hover(tester, find.text('备用订阅'));
+    for (final key in actions) {
+      expect(inRow(2, keyed(key)), findsOneWidget, reason: key);
+      expect(inRow(1, keyed(key)), findsNothing, reason: key);
+    }
+    expect(tester.getRect(inRow(2, find.text('2 天'))), before);
+    expect(tester.getSize(row(2)).height, height);
+    await mouse.moveTo(const Offset(300, 640));
+    await tester.pumpAndSettle();
+    expect(keyed('subscription_sync'), findsNothing);
+  }, variant: desktop);
+
+  testWidgets('行尾的更新、编辑对的是这一行，不会顺带换订阅', (tester) async {
+    await open(tester);
+    await hover(tester, find.text('备用订阅'));
+    await tester.tap(inRow(2, keyed('subscription_sync')));
+    await tester.pumpAndSettle();
+    expect(items.synced, [2]);
+    await tester.tap(inRow(2, keyed('subscription_edit')));
+    await tester.pumpAndSettle();
+    expect(opened, ['2']);
+    expect(subs.selected, isEmpty);
+  }, variant: desktop);
+
+  testWidgets('点一行就换成当前订阅；点的就是当前的不换', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('示例订阅'));
+    await tester.pumpAndSettle();
+    expect(subs.selected, isEmpty);
+    await tester.tap(find.text('备用订阅'));
+    await tester.pumpAndSettle();
+    expect(subs.selected, [2]);
+  }, variant: desktop);
+
+  testWidgets('已连接时换订阅先问一句，写上订阅名', (tester) async {
+    await open(tester, connected: true);
+    await tester.tap(find.text('备用订阅'));
+    await tester.pumpAndSettle();
+    expect(subs.selected, isEmpty);
+    expect(find.text(l10n(tester).switchSubscriptionTitle('备用订阅')), findsOneWidget);
+    await tester.tap(find.text(l10n(tester).switchAction));
+    await tester.pumpAndSettle();
+    expect(subs.selected, [2]);
+  }, variant: desktop);
+
+  testWidgets('右键菜单：删除单独一段、用红字；菜单开着时看得出是哪一行', (tester) async {
+    await open(tester);
+    await rightClick(tester, find.text('备用订阅'));
+    final s = l10n(tester);
+    final delete = find.text(s.deleteSubscription);
+    expect(delete, findsOneWidget);
+    expect(tester.widget<Text>(delete).style!.color, AppTone.of(tester.element(row(1))).bad);
+    final line = tester.getRect(find.byType(PopupMenuDivider));
+    expect(line.bottom, lessThanOrEqualTo(tester.getRect(delete).top));
+    expect(line.top, greaterThan(tester.getRect(find.text(s.editSubscription)).bottom));
+    // 菜单开着：这一行的三颗键还在
+    expect(inRow(2, keyed('subscription_more')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(keyed('subscription_more'), findsNothing);
+    expect(subs.selected, isEmpty);
+  }, variant: desktop);
+
+  testWidgets('正在更新：行尾是进度指示，不等鼠标移上去', (tester) async {
+    await open(tester);
+    items.put(items.state.items[2]!.copyWith(syncStatus: SyncStatus.loading));
+    await tester.pump();
+    await tester.pump();
+    final spinner = inRow(2, find.byType(CircularProgressIndicator));
+    expect(spinner, findsOneWidget);
+    expect(tester.getRect(spinner).left, greaterThan(tester.getRect(inRow(2, find.text('今天 00:05'))).right));
+  }, variant: desktop);
+
+  testWidgets('更新失败写在这一行下面，带「重试」', (tester) async {
+    await open(tester);
+    items.put(items.state.items[2]!.copyWith(syncStatus: SyncStatus.error, failure: SyncFailure.timeout));
+    await tester.pumpAndSettle();
+    final reason = inRow(2, find.text('更新失败：超时'));
+    expect(reason, findsOneWidget);
+    expect(tester.getRect(reason).top, greaterThan(tester.getRect(find.text('备用订阅')).bottom));
+    // 图标和订阅名在同一条竖线上
+    final icon = tester.getRect(inRow(2, find.byType(Icon)).first);
+    expect(icon.left, closeTo(tester.getRect(find.text('备用订阅')).left, 1));
+    await tester.tap(inRow(2, keyed('subscription_failure_action')));
+    await tester.pumpAndSettle();
+    expect(items.synced, [2]);
+  }, variant: desktop);
+
+  testWidgets('标题栏是两颗带字的按钮：全部更新、添加订阅', (tester) async {
+    await open(tester);
+    final s = l10n(tester);
+    await tester.tap(find.text(s.updateAll));
+    await tester.pumpAndSettle();
+    expect(subs.syncedAll, 1);
+    await tester.tap(find.text(s.addSubscription));
+    await tester.pumpAndSettle();
+    expect(opened, [':id']);
+  }, variant: desktop);
+
+  testWidgets('一个订阅都没有：没有表头和「全部更新」，只有「还没有订阅」和一颗按钮', (tester) async {
+    await open(tester, entries: const []);
+    final s = l10n(tester);
+    expect(find.text(s.noSubscriptionsYet), findsOneWidget);
+    expect(find.text(s.columnName), findsNothing);
+    expect(find.text(s.updateAll), findsNothing);
+    expect(keyed('subs-add-subscription'), findsOneWidget);
+    expect(find.text(s.addSubscription), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('最大化：表格最宽 880，标题栏的按钮和它的右边对齐', (tester) async {
+    await open(tester, size: const Size(1320, 780));
+    expect(tester.getSize(row(1)).width, 880);
+    final add = tester.getRect(keyed('subs-add'));
+    expect(add.right, closeTo(tester.getRect(row(1)).right, 1));
+  }, variant: desktop);
+
+  for (final locale in const [Locale('zh'), Locale('en')]) {
+    for (final scale in const [1.0, 1.5]) {
+      testWidgets('最窄的窗口、默认窗口（$locale，字号 $scale 倍）：不溢出，流量和到期写得全', (tester) async {
+        for (final width in [minimumWindowSize.width - DesktopSidebar.railWidth, 640.0]) {
+          await open(tester, size: Size(width, 560), locale: locale, textScale: scale);
+          expect(tester.takeException(), isNull, reason: '宽 $width');
+          expectNothingCut(tester, reason: '宽 $width：');
+          await tester.pumpWidget(const SizedBox());
+          await sl.reset();
+        }
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }
+  }
+
+  testWidgets('最窄的窗口：没有「上次更新」这一列，写在名字下面', (tester) async {
+    await open(tester, size: Size(minimumWindowSize.width - DesktopSidebar.railWidth, 560));
+    final s = l10n(tester);
+    expect(find.text(s.columnUpdated), findsNothing);
+    expect(inRow(1, find.text(s.nodeTotalAndUpdated('33', '今天 00:05'))), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('读屏：一行读成一句话；键盘一行停一次', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    expect(find.bySemanticsLabel(RegExp('^备用订阅.*8 GB.*100 GB')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^163 GB')), findsNothing);
+    handle.dispose();
+  }, variant: desktop);
+
+  testWidgets('手机上仍是原来那一份', (tester) async {
+    await open(tester, size: const Size(400, 800));
+    expect(find.text(l10n(tester).columnName), findsNothing);
+    expect(row(1), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+}

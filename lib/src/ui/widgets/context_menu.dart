@@ -8,7 +8,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// 右键菜单里的一项。
 class ContextMenuItem {
-  const ContextMenuItem({required this.label, required this.onSelected, this.checked, this.note, this.header, this.divider = false});
+  const ContextMenuItem({
+    required this.label,
+    required this.onSelected,
+    this.checked,
+    this.note,
+    this.header,
+    this.divider = false,
+    this.destructive = false,
+  });
 
   final String label;
 
@@ -20,6 +28,9 @@ class ContextMenuItem {
 
   /// 这一项是另一类动作的第一个：上面隔一条线。
   final bool divider;
+
+  /// 这一项会删掉东西：字用红色。
+  final bool destructive;
 
   /// 这一项是不是当前选中的那个：给了就在前面留出打勾的位置（一组里选一个时用）。
   final bool? checked;
@@ -90,7 +101,11 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                  style: TextStyle(
+                    fontSize: AppType.s13,
+                    fontWeight: FontWeight.w600,
+                    color: item.destructive ? tone.bad : tone.ink,
+                  ),
                 ),
               ),
               if (item.note case final note?) ...[
@@ -141,10 +156,19 @@ Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bo
 /// 读屏的自定义操作（每一项一个）。左键、回车仍归 [child] 自己。
 /// [items] 为空时什么都不做（但包的层数不变）。
 class ContextMenuRegion extends StatelessWidget {
-  const ContextMenuRegion({super.key, required this.items, required this.child});
+  const ContextMenuRegion({super.key, required this.items, required this.child, this.onOpenChanged});
 
   final List<ContextMenuItem> items;
+
+  /// 菜单打开、关上时各叫一次：菜单开着时 [child] 可以一直画成鼠标停着的样子，看得出是对哪一项的。
+  final ValueChanged<bool>? onOpenChanged;
   final Widget child;
+
+  Future<void> _open(BuildContext context, Offset position) async {
+    onOpenChanged?.call(true);
+    await showContextMenuAt(context, position, items);
+    if (context.mounted) onOpenChanged?.call(false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +194,7 @@ class ContextMenuRegion extends StatelessWidget {
                 // 键盘打开：菜单出在这一块的中间
                 final box = context.findRenderObject();
                 if (!none && box is RenderBox && box.attached) {
-                  showContextMenuAt(context, box.localToGlobal(box.size.center(Offset.zero)), items);
+                  _open(context, box.localToGlobal(box.size.center(Offset.zero)));
                 }
                 return null;
               },
@@ -180,7 +204,7 @@ class ContextMenuRegion extends StatelessWidget {
             behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
             // 右键不是读屏的操作（读屏走上面的自定义操作）：不在语义树里留一个没有名字的可点节点
             excludeFromSemantics: true,
-            onSecondaryTapUp: none ? null : (details) => showContextMenuAt(context, details.globalPosition, items),
+            onSecondaryTapUp: none ? null : (details) => _open(context, details.globalPosition),
             child: child,
           ),
         ),

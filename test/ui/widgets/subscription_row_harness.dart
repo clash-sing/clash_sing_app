@@ -9,8 +9,11 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +31,30 @@ const kRowConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
 /// 订阅的名字（示例）。
 const kRowName = 'sub-a';
 
-/// 搭一个内存库、放一条订阅，把这一条订阅画出来（[SubscriptionItem]），等它加载完。
+/// 这个平台的订阅页里的一个订阅：触控的平台是一块，鼠标操作的平台是表格里的一行。
+Widget subscriptionRow(int id, {VoidCallback? onTap}) => isDesktopPlatform
+    ? LayoutBuilder(
+        builder: (context, box) => SubscriptionTableRow(
+          profileId: id,
+          columns: SubscriptionColumns.of(context, box.maxWidth),
+          onTap: (_) => onTap?.call(),
+        ),
+      )
+    : SubscriptionItem(profileId: id, onTap: onTap ?? () {});
+
+/// [subscriptionRow] 画出来的那一个。
+Finder get subscriptionRowFinder => find.byType(isDesktopPlatform ? SubscriptionTableRow : SubscriptionItem);
+
+/// 鼠标停到这一行的订阅名上：行尾的键这时才出现。
+Future<void> hoverSubscriptionRow(WidgetTester tester, Finder name) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: Offset.zero);
+  addTearDown(mouse.removePointer);
+  await mouse.moveTo(tester.getCenter(name));
+  await tester.pumpAndSettle();
+}
+
+/// 搭一个内存库、放一条订阅，把这一条订阅画出来（[subscriptionRow]），等它加载完。
 ///
 /// 存储的初始化和收尾都登记在这里（用 addTearDown），用例里不用再写。
 Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
@@ -78,7 +104,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
       child: MaterialApp(
         scaffoldMessengerKey: scaffoldMessengerKey,
         home: Scaffold(
-          body: SingleChildScrollView(child: SubscriptionItem(profileId: id, onTap: () {})),
+          body: SingleChildScrollView(child: subscriptionRow(id)),
         ),
         locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],

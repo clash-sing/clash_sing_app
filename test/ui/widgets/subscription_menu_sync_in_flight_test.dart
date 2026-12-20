@@ -56,7 +56,7 @@ void main() {
           return fetch.future;
         },
       );
-      final l10n = S.of(tester.element(find.byType(SubscriptionItem)));
+      final l10n = S.of(tester.element(subscriptionRowFinder));
 
       // 第一次：不在更新，菜单里的「更新订阅」照常发起
       await openByRightClick(tester);
@@ -98,10 +98,11 @@ void main() {
           return fetch.future;
         },
       );
-      final context = tester.element(find.byType(SubscriptionItem));
+      final context = tester.element(subscriptionRowFinder);
       final l10n = S.of(context);
 
       // 「更多」键在更新期间不画（换成了进度指示），所以菜单在更新开始之前打开、留到更新开始以后再选
+      await hoverSubscriptionRow(tester, find.text(kRowName));
       await tester.tap(find.byKey(const ValueKey('subscription_more')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

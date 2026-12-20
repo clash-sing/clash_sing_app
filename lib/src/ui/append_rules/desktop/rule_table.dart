@@ -224,7 +224,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
 
   List<ContextMenuItem> _menu(S l10n) {
     if (widget.pickedCount > 1) {
-      return [ContextMenuItem(label: l10n.delete, onSelected: widget.onDeletePicked)];
+      return [ContextMenuItem(label: l10n.delete, destructive: true, onSelected: widget.onDeletePicked)];
     }
     return [
       ...ruleTargetItems(l10n, groups: widget.groups, current: widget.entry.target, onSelect: widget.onTarget),
@@ -233,7 +233,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
         divider: true,
         onSelected: () => copyText(context, widget.entry.value),
       ),
-      ContextMenuItem(label: l10n.delete, divider: true, onSelected: widget.onDelete),
+      ContextMenuItem(label: l10n.delete, divider: true, destructive: true, onSelected: widget.onDelete),
     ];
   }
 

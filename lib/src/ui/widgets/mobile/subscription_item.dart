@@ -1,7 +1,5 @@
 import 'package:flutter/semantics.dart';
-import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
-import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -28,9 +26,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// 订阅页里的一个订阅。整块能点：点它把它设为当前订阅。
 ///
-/// 触控的平台：一张上下几层的块，当前订阅是深蓝；更新、编辑、订阅主页、删除收在右上角的「…」里。
-/// 鼠标操作的平台：一行，当前订阅是面板色的底加深蓝粗体的名字；行尾是更新、编辑、更多三颗键，
-/// 「更多」在旁边弹出菜单。
+/// 一张上下几层的块，当前订阅是深蓝；更新、编辑、订阅主页、删除收在右上角的「…」里。
+/// 鼠标操作的平台上是表格里的一行（见 `SubscriptionTableRow`）。
 class SubscriptionItem extends StatelessWidget {
   const SubscriptionItem({
     required this.profileId,
@@ -65,8 +62,8 @@ class SubscriptionItem extends StatelessWidget {
     final l10n = S.of(context);
     final profile = entry.profile!;
     final current = this.current ?? selectedProfileId == profileId;
-    // 深蓝底上的字反白。鼠标操作的平台不画深蓝的整块（见下面那个分支），这里恒为假
-    final onDark = current && !isDesktopPlatform;
+    // 深蓝底上的字反白
+    final onDark = current;
     final ink = onDark ? tone.onSel : tone.ink;
     final mut = onDark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
     final summary = summarizeSubscription(
@@ -77,226 +74,20 @@ class SubscriptionItem extends StatelessWidget {
     // 失败行在不在：失败了，或者失败以后正在重试（这期间不收起）
     final busy = entry.syncStatus == SyncStatus.loading;
     final failed = entry.syncStatus == SyncStatus.error || (busy && entry.failure != null);
-    final action = syncFailureActionFor(
-      entry.failure,
-      localFile: isLocalFileSubscription(profile.url),
-    );
-    final actionLabel = syncFailureActionLabel(l10n, action);
     final tail = l10n.proxiesAndUpdated(
       '${profile.outboundsCount ?? '--'}',
       // lastUpdated 为 DateTime?，空值兜底 '--'
       // 到分钟就够了
       profile.lastUpdated?.formatToMinute() ?? '--',
     );
-    // 更新失败的那一行：原因和下一步
-    final failureRow = Row(
-              key: const ValueKey('subscription_failure'),
-              children: [
-                // 失败的标志（和主页订阅块里的一样）
-                ExcludeSemantics(
-                  child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  // 读屏：原因已经在这一块的一句话名称里
-                  child: ExcludeSemantics(
-                    child: Text(
-                      syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
-                      // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因。
-                      // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
-                      //（名字最多写两个，见 syncFailureLabel）
-                      maxLines: entry.failure == SyncFailure.nodesRejected ? null : 2,
-                      overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        // 深蓝底上用选中态的红（对比度有测试守着）
-                        color: onDark ? tone.slowOnSel : tone.bad,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
-                // 看得见的胶囊高 32，上下各 8 正好是它和上一行、和块底之间的距离
-                Capsule(
-                  key: const ValueKey('subscription_failure_action'),
-                  bodyKey: const ValueKey('subscription_failure_capsule'),
-                  size: CapsuleSize.action,
-                  // 这一行的高度写死 48：胶囊不跟着系统字号长高，字号另外封顶
-                  grow: false,
-                  // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
-                  color: ink.withValues(alpha: onDark ? 0.2 : 0.08),
-                  semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
-                  onTap: busy ? null : () => _act(context, action, profileId, l10n),
-                  child: CapsuleLabel(
-                    actionLabel,
-                    size: CapsuleSize.action,
-                    maxScale: 1.3,
-                    // 重试期间变淡：正在重试，不能再点
-                    color: ink.withValues(alpha: busy ? 0.4 : 1),
-                  ),
-                ),
-              ],
-            );
     // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行同样的高度和节奏
-    final skippedLine = _SkippedLine(
+    final skippedLine = SubscriptionSkippedLine(
       skipped: entry.skipped,
       ink: ink,
       mut: mut,
       capsuleColor: ink.withValues(alpha: onDark ? 0.2 : 0.08),
       profileName: profile.name,
     );
-    // 鼠标操作的平台：一个订阅是一行。名字和一行小字在左，用量在中间，行尾三颗小键
-    //（更新、编辑、更多）。不是一张上下几层的卡片
-    if (isDesktopPlatform) {
-      Widget key(String id, IconData icon, String tip, VoidCallback onTap) => RoundIconButton(
-        key: ValueKey(id),
-        icon: icon,
-        tooltip: tip,
-        size: 28,
-        color: ink.withValues(alpha: 0),
-        iconColor: ink,
-        onTap: onTap,
-      );
-      final title = Semantics(
-        label: subscriptionSpoken(
-          l10n,
-          name: profile.name,
-          current: current,
-          sync: entry.syncStatus,
-          failure: entry.failure,
-          failureNodes: entry.failureNodes,
-          summary: summary,
-          tail: tail.replaceAll(' · ', l10n.a11ySeparator),
-        ),
-        child: ExcludeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                        color: current ? tone.sel : tone.ink,
-                      ),
-                    ),
-                  ),
-                  if (current) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: ShapeDecoration(shape: const StadiumBorder(), color: tone.sel),
-                      child: Text(
-                        l10n.activeTag,
-                        style: TextStyle(fontSize: AppType.s10, fontWeight: FontWeight.w700, color: tone.onSel),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(tail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: tone.mut)),
-            ],
-          ),
-        ),
-      );
-      final usage = ExcludeSemantics(
-        child: SubscriptionReadout(
-          small: true,
-          color: tone.ink,
-          mutedColor: tone.mut,
-          alarmColor: tone.bad,
-          summary: summary,
-        ),
-      );
-      final keys = [
-        if (busy)
-          ExcludeSemantics(
-            // 和三颗键占的地方一样宽：更新开始、结束时前面的读数不跳
-            child: SizedBox(
-              width: 3 * pointerExtent(48),
-              height: 28,
-              child: Center(
-                child: SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: tone.ink),
-                ),
-              ),
-            ),
-          )
-        else ...[
-          key(
-            'subscription_sync',
-            CsIcons.sync,
-            '${l10n.syncSubscription}${l10n.a11ySeparator}${profile.name}',
-            () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n),
-          ),
-          key(
-            'subscription_edit',
-            CsIcons.edit,
-            '${l10n.editSubscription}${l10n.a11ySeparator}${profile.name}',
-            () => context.push(
-              AppRouter.editSub.replaceFirst(':id', profileId.toString()),
-              extra: AppRouter.fromSubscriptionsPage,
-            ),
-          ),
-          key(
-            'subscription_more',
-            CsIcons.moreHoriz,
-            l10n.a11yMoreActionsFor(profile.name),
-            () => showSubscriptionMenu(context, profileId),
-          ),
-        ],
-      ];
-      // 右键：和行尾「…」同一份菜单
-      return ContextMenuRegion(
-        items: subscriptionMenuItems(context, profileId),
-        child: Tile(
-        radius: radius,
-        color: tone.card,
-        solid: current,
-        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-        selected: current,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 名字、用量、三颗键排在一行；窄到用量和日期写不全时，用量换到下面一行
-            LayoutBuilder(
-              builder: (context, box) => box.maxWidth >= scaledExtent(context, 560)
-                  ? Row(
-                      children: [
-                        Expanded(flex: 5, child: title),
-                        const SizedBox(width: 12),
-                        Expanded(flex: 4, child: usage),
-                        const SizedBox(width: 8),
-                        ...keys,
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(children: [Expanded(child: title), const SizedBox(width: 8), ...keys]),
-                        Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: usage),
-                      ],
-                    ),
-            ),
-            Unfold(open: failed, child: failureRow),
-            skippedLine,
-          ],
-        ),
-        ),
-      );
-    }
     return Tile(
       radius: radius,
       color: onDark ? tone.sel : tone.card,
@@ -408,7 +199,7 @@ class SubscriptionItem extends StatelessWidget {
           // 「重试」还会从手指底下消失。这期间动作不能再点
           Unfold(
             open: failed,
-            child: failureRow,
+            child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
           ),
           skippedLine,
           // 没有失败行（和跳过节点的那一行）时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。
@@ -416,6 +207,89 @@ class SubscriptionItem extends StatelessWidget {
           Unfold(open: !failed && entry.skipped.isEmpty, child: const SizedBox(height: 8)),
         ],
       ),
+    );
+  }
+}
+
+/// 更新失败的那一行：原因和下一步。手机的块和桌面的表格共用。
+class SubscriptionFailureLine extends StatelessWidget {
+  const SubscriptionFailureLine({
+    super.key,
+    required this.profileId,
+    required this.entry,
+    required this.ink,
+    this.onDark = false,
+  });
+
+  final int profileId;
+  final SubscriptionItemEntry entry;
+
+  /// 动作那颗胶囊的字色。
+  final Color ink;
+
+  /// 画在深蓝底上。
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final l10n = S.of(context);
+    final profile = entry.profile!;
+    final busy = entry.syncStatus == SyncStatus.loading;
+    final action = syncFailureActionFor(
+      entry.failure,
+      localFile: isLocalFileSubscription(profile.url),
+    );
+    final actionLabel = syncFailureActionLabel(l10n, action);
+    return Row(
+      key: const ValueKey('subscription_failure'),
+      children: [
+        // 失败的标志（和主页订阅块里的一样）
+        ExcludeSemantics(
+          child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          // 读屏：原因已经在这一块的一句话名称里
+          child: ExcludeSemantics(
+            child: Text(
+              syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
+              // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因。
+              // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
+              //（名字最多写两个，见 syncFailureLabel）
+              maxLines: entry.failure == SyncFailure.nodesRejected ? null : 2,
+              overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                // 深蓝底上用选中态的红（对比度有测试守着）
+                color: onDark ? tone.slowOnSel : tone.bad,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
+        // 看得见的胶囊高 32，上下各 8 正好是它和上一行、和块底之间的距离
+        Capsule(
+          key: const ValueKey('subscription_failure_action'),
+          bodyKey: const ValueKey('subscription_failure_capsule'),
+          size: CapsuleSize.action,
+          // 这一行的高度写死 48：胶囊不跟着系统字号长高，字号另外封顶
+          grow: false,
+          // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
+          color: ink.withValues(alpha: onDark ? 0.2 : 0.08),
+          semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
+          onTap: busy ? null : () => _act(context, action, profileId, l10n),
+          child: CapsuleLabel(
+            actionLabel,
+            size: CapsuleSize.action,
+            maxScale: 1.3,
+            // 重试期间变淡：正在重试，不能再点
+            color: ink.withValues(alpha: busy ? 0.4 : 1),
+          ),
+        ),
+      ],
     );
   }
 
@@ -485,71 +359,7 @@ Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
   final itemCubit = context.read<SubscriptionItemCubit>();
   final profile = itemCubit.state.items[profileId]?.profile;
   if (profile == null) return Future.value();
-  // 鼠标操作的平台：菜单在这一条的右下方弹出，不从窗口底部升起面板
-  if (isDesktopPlatform) {
-    return showMenuBelow(context, alignEnd: true, subscriptionMenuItems(context, profileId));
-  }
   return _showSubscriptionSheet(context, profileId, profile);
-}
-
-/// 「打开订阅主页（example.com）」。取不出主机名时不带括号。
-String _openSiteLabel(S l10n, String url) {
-  final host = Uri.tryParse(url)?.host ?? '';
-  return host.isEmpty ? l10n.a11yOpenSubscriptionSite : '${l10n.a11yOpenSubscriptionSite}（$host）';
-}
-
-/// 鼠标操作的平台上一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页
-/// （有的话）、删除。
-List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId) {
-  final itemCubit = context.read<SubscriptionItemCubit>();
-  final profile = itemCubit.state.items[profileId]?.profile;
-  if (profile == null) return const [];
-  final l10n = S.of(context);
-  return [
-      ContextMenuItem(
-        label: l10n.syncSubscription,
-        onSelected: () {
-          if (!context.mounted) return;
-          // 这一条正在更新时登不登记结束时的播报，由 syncFromSubscriptionsPage 按在途的那一次判断
-          syncFromSubscriptionsPage(context, itemCubit, profileId, l10n);
-        },
-      ),
-      ContextMenuItem(
-        label: l10n.editSubscription,
-        onSelected: () {
-          if (!context.mounted) return;
-          context.push(AppRouter.editSub.replaceFirst(':id', profileId.toString()), extra: AppRouter.fromSubscriptionsPage);
-        },
-      ),
-      if (!isLocalFileSubscription(profile.url))
-        ContextMenuItem(
-          label: l10n.copyLink,
-          onSelected: () {
-            if (context.mounted) copyText(context, profile.url);
-          },
-        ),
-      if (profile.webPageUrl != null)
-        // 写上是哪个网站：只写「打开订阅主页」，人不知道会打开什么
-        ContextMenuItem(
-          label: _openSiteLabel(l10n, profile.webPageUrl!),
-          onSelected: () => launchUrl(Uri.parse(profile.webPageUrl!)),
-        ),
-      ContextMenuItem(
-        label: l10n.deleteSubscription,
-        onSelected: () {
-          if (!context.mounted) return;
-          showConfirmSheet(
-            context,
-            title: l10n.confirmDelete,
-            message: l10n.confirmDeleteMsg(profile.name),
-            confirmLabel: l10n.delete,
-            destructive: true,
-          ).then((ok) {
-            if (ok && context.mounted) context.read<SubsCubit>().delete(profileId);
-          });
-        },
-      ),
-  ];
 }
 
 Future<void> _showSubscriptionSheet(BuildContext context, int profileId, ProfileEntry profile) {
@@ -666,8 +476,9 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
 ///
 /// 不是失败（其余节点照常能用），所以是次要色，没有红字。跳过的节点清空以后这一行收起；
 /// 收起的那一小段时间里仍写上一次的个数，不变成「跳过 0 个」。
-class _SkippedLine extends StatefulWidget {
-  const _SkippedLine({
+class SubscriptionSkippedLine extends StatefulWidget {
+  const SubscriptionSkippedLine({
+    super.key,
     required this.skipped,
     required this.ink,
     required this.mut,
@@ -682,14 +493,14 @@ class _SkippedLine extends StatefulWidget {
   final String profileName;
 
   @override
-  State<_SkippedLine> createState() => _SkippedLineState();
+  State<SubscriptionSkippedLine> createState() => _SubscriptionSkippedLineState();
 }
 
-class _SkippedLineState extends State<_SkippedLine> {
+class _SubscriptionSkippedLineState extends State<SubscriptionSkippedLine> {
   late List<SkippedOutbound> _shown = widget.skipped;
 
   @override
-  void didUpdateWidget(_SkippedLine old) {
+  void didUpdateWidget(SubscriptionSkippedLine old) {
     super.didUpdateWidget(old);
     if (widget.skipped.isNotEmpty) _shown = widget.skipped;
   }

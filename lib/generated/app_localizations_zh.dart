@@ -808,6 +808,36 @@ class SZh extends S {
   }
 
   @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名称';
+
+  @override
+  String get columnTrafficLeft => '剩余流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 个节点';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 个节点 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count 个节点 · 上次更新 $time';
   }
@@ -2339,6 +2369,36 @@ class SZhHant extends SZh {
   @override
   String proxyGroupCount(int count) {
     return '代理組 · 共 $count 項';
+  }
+
+  @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名稱';
+
+  @override
+  String get columnTrafficLeft => '剩餘流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 個節點';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 個節點 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
   }
 
   @override

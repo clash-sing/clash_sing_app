@@ -43,4 +43,17 @@ void main() {
     expect(at(sheet.left + 1, sheet.center.dy), plain, reason: '只有一个像素宽');
     expect([at(999, sheet.center.dy), at(sheet.center.dx, 699)], everyElement(plain));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('鼠标操作的平台：每一页都拿到整个页面区，多宽由页面自己限', (tester) async {
+    final rig = ShellRig();
+    addTearDown(rig.dispose);
+    await rig.pump(tester, width: 1536);
+    for (final label in ['主页', '节点', '订阅', '附加规则', '设置']) {
+      await tester.tap(find.text(label).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getSize(find.byType(Scaffold).last).width, 1536 - DesktopSidebar.width, reason: label);
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 }

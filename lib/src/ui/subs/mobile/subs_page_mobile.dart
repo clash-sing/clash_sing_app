@@ -5,7 +5,6 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
@@ -52,7 +51,7 @@ class SubsPageMobile extends StatelessWidget {
                 actions: ids.isEmpty
                     ? const []
                     : [
-                        _SyncAllButton(
+                        SyncAllButton(
                           // 和「…」里单个订阅的「更新订阅」分开叫
                           tooltip: l10n.syncAllSubscriptions,
                           // 失败的原因写在各自的条目里，不弹提示条；结束后给读屏说一句汇总
@@ -70,16 +69,6 @@ class SubsPageMobile extends StatelessWidget {
               Expanded(
                 child: Builder(
                   builder: (context) {
-                  // 鼠标操作的平台、一个订阅都没有：和节点页同一个空状态，按钮带字
-                  if (ids.isEmpty && isDesktopPlatform) {
-                    return EmptyAction(
-                      title: l10n.noSubscriptionsYet,
-                      tip: l10n.firstRunHint,
-                      actionKey: const ValueKey('subs-add-subscription'),
-                      actionLabel: l10n.addSubscription,
-                      onAction: () => context.push(AppRouter.editSub),
-                    );
-                  }
                   final currentId = context.select<ProfileCubit, int>((c) => c.state.profileId);
                   // 换当前订阅时深蓝从旧的一块滑到新的一块
                   final padding = EdgeInsets.fromLTRB(PageTitle.edgeInset, 0, PageTitle.edgeInset, barClearanceOf(context));
@@ -213,17 +202,21 @@ Future<bool> confirmSwitchSubscription(
 }
 
 /// 「全部更新」：点一下图标转一圈（900ms），告诉人已经开始了。
-class _SyncAllButton extends StatefulWidget {
-  const _SyncAllButton({required this.tooltip, required this.onTap});
+class SyncAllButton extends StatefulWidget {
+  const SyncAllButton({super.key, required this.tooltip, required this.onTap, this.iconSize = 20, this.builder});
 
   final String tooltip;
   final VoidCallback onTap;
+  final double iconSize;
+
+  /// 不画成圆形按钮时给：用会转的图标和点击的动作自己排。
+  final Widget Function(BuildContext context, Widget icon, VoidCallback onTap)? builder;
 
   @override
-  State<_SyncAllButton> createState() => _SyncAllButtonState();
+  State<SyncAllButton> createState() => _SyncAllButtonState();
 }
 
-class _SyncAllButtonState extends State<_SyncAllButton> with SingleTickerProviderStateMixin {
+class _SyncAllButtonState extends State<SyncAllButton> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: Motion.spin);
 
   @override
@@ -234,17 +227,16 @@ class _SyncAllButtonState extends State<_SyncAllButton> with SingleTickerProvide
 
   @override
   Widget build(BuildContext context) {
-    return RoundIconButton(
-      icon: CsIcons.sync,
-      tooltip: widget.tooltip,
-      onTap: () {
-        widget.onTap();
-        if (!MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
-      },
-      child: RotationTransition(
-        turns: _c.drive(Tween(begin: 0.0, end: -1.0).chain(CurveTween(curve: Motion.slide))),
-        child: Icon(CsIcons.sync, size: 20, color: AppTone.of(context).ink),
-      ),
+    void tap() {
+      widget.onTap();
+      if (!MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+    }
+
+    final icon = RotationTransition(
+      turns: _c.drive(Tween(begin: 0.0, end: -1.0).chain(CurveTween(curve: Motion.slide))),
+      child: Icon(CsIcons.sync, size: widget.iconSize, color: AppTone.of(context).ink),
     );
+    return widget.builder?.call(context, icon, tap) ??
+        RoundIconButton(icon: CsIcons.sync, tooltip: widget.tooltip, onTap: tap, child: icon);
   }
 }

@@ -332,7 +332,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         // 永不落定，非加载期也无谓地排帧
         state.isLoading
             // 读屏：遮罩出现时读「正在保存」，后面的表单读不到；遮罩自己不是一颗没名字的按钮
-            ? BlockSemantics(
+            // 铺在表单上面，自己不占地方：对话框的高度由表单定
+            ? Positioned.fill(child: BlockSemantics(
                 child: Semantics(
                   container: true,
                   liveRegion: true,
@@ -348,7 +349,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                     ),
                   ),
                 ),
-              )
+              ))
             : const SizedBox.shrink(),
       ],
     );
@@ -656,9 +657,22 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 「保存」在表单后面时加在它下面，在底栏时加在表单末尾：两种排法下「放不放得下」是同一个条件，
     // 不会来回换。取整，免得小数误差让两种排法算出不同的结果
     final toastRoom = tablet ? (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2 + 22 + 8).ceilToDouble() : 0.0;
-    return Scaffold(
-      // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
-      bottomNavigationBar: saveInForm ? null : MobileContent(shrinkHeight: true, child: SafeArea(
+    final titleBar = Padding(
+              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
+              child: PageTitle(
+                title: editing ? l10n.editSubscription : l10n.addSubscription,
+                // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
+                leading: isDesktopPlatform
+                    ? null
+                    : RoundIconButton(
+                        icon: CsIcons.arrowBack,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
+              ),
+            );
+    // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
+    final buttonBar = MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
           // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
           padding: EdgeInsets.fromLTRB(
@@ -686,30 +700,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   ],
                 ),
         ),
-      )),
-      body: MobileContent(child: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
-              child: PageTitle(
-                title: editing ? l10n.editSubscription : l10n.addSubscription,
-                // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
-                leading: isDesktopPlatform
-                    ? null
-                    : RoundIconButton(
-                        icon: CsIcons.arrowBack,
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
-              ),
-            ),
-            Flexible(
-              fit: tablet ? FlexFit.loose : FlexFit.tight,
-              // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
-              child: _fadeEnd(NotificationListener<ScrollMetricsNotification>(
+      ));
+    // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
+    final fields = _fadeEnd(NotificationListener<ScrollMetricsNotification>(
                 onNotification: _onFormMetrics,
                 child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
@@ -911,14 +904,46 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   ),
                 ),
                 ),
-              )),
-            ),
+              ));
+    if (isDesktopPlatform) return _deskForm(titleBar, fields, buttonBar);
+    return Scaffold(
+      bottomNavigationBar: saveInForm ? null : buttonBar,
+      body: MobileContent(child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            titleBar,
+            Flexible(fit: tablet ? FlexFit.loose : FlexFit.tight, child: fields),
             if (saveInForm) SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(14, 6, 14, 16 + toastRoom), child: save)),
           ],
         ),
       )),
     );
   }
+
+  /// 鼠标操作的平台上这一页是一块对话框：标题、输入框、按钮从上往下排，有多少内容就多高；
+  /// 窗口放不下时输入框那一段滚动，按钮一直在。
+  ///
+  /// [Scaffold] 总是占满给它的高度，所以只拿它当提示条出现的地方：透明的一层盖在上面，不接鼠标，
+  /// 底下空出按钮那一截，提示条落在按钮上面。
+  Widget _deskForm(Widget titleBar, Widget fields, Widget buttonBar) => Stack(
+    children: [
+      Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [titleBar, Flexible(child: fields), buttonBar],
+        ),
+      ),
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: Scaffold(backgroundColor: Colors.transparent, bottomNavigationBar: SizedBox(height: 58)),
+        ),
+      ),
+    ],
+  );
 
   /// 平板上「保存」在表单后面和底栏之间换地方时仍是同一颗：焦点和按着的状态不丢。
   final _saveKey = GlobalKey();
@@ -1026,7 +1051,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
             padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
             child: Semantics(header: true, child: title),
           ),
-        Visibility(
+        _grow(Visibility(
           visible: open,
           maintainState: true,
           child: Column(
@@ -1087,10 +1112,20 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         ),
             ],
           ),
-        ),
+        )),
       ],
     );
   }
+
+  /// 鼠标操作的平台：展开、收起时高度慢慢变，对话框跟着长高、变矮。
+  Widget _grow(Widget child) => isDesktopPlatform
+      ? AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.select,
+          curve: Motion.slide,
+          alignment: Alignment.topCenter,
+          child: child,
+        )
+      : child;
 
   @override
   void dispose() {

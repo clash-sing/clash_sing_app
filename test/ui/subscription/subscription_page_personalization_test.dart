@@ -10,6 +10,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -116,15 +117,17 @@ void main() {
                 builder: (context) => Scaffold(
                   body: TextButton(
                     key: const ValueKey('open-page'),
+                    // 和应用里一样：触控的平台是整页，鼠标操作的平台是一块对话框
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => fetch == null
+                      DesktopDialogPage<void>(
+                        maxHeight: 680,
+                        child: fetch == null
                             ? SubscriptionPage(profileId: profileId, focusCertificate: focusCertificate)
                             : BlocProvider(
                                 create: (_) => AddSubscriptionCubit(fetch: fetch),
                                 child: SubscriptionPageMobile(profileId: profileId),
                               ),
-                      ),
+                      ).createRoute(context),
                     ),
                     child: const Text('open'),
                   ),
@@ -218,6 +221,82 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  group('鼠标操作的平台：对话框和里面的内容一样高', () {
+    final desktop = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+    Rect panel(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('desktop-dialog-panel')));
+    final save = find.byKey(const ValueKey('save-subscription'));
+
+    Future<void> openDialog(WidgetTester tester, {bool editing = false, Size size = const Size(856, 700)}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final profiles = await bootstrapDb(tester);
+      int? id;
+      if (editing) {
+        await tester.runAsync(() async {
+          id = await profiles.addProfile(
+            entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+            configJson: '{}',
+          );
+        });
+      }
+      await pumpPage(tester, profileId: id, pushed: true);
+    }
+
+    testWidgets('添加：按钮紧跟在最后一个输入框下面，没有空着的一截', (tester) async {
+      await openDialog(tester);
+      final name = tester.getRect(find.byKey(const ValueKey('subscription-name')));
+      expect(tester.getRect(save).top - name.bottom, inInclusiveRange(8, 40));
+      expect(panel(tester).bottom - tester.getRect(save).bottom, inInclusiveRange(8, 24));
+      expect(panel(tester).center.dy, closeTo(350, 1));
+    }, variant: desktop);
+
+    testWidgets('编辑：展开「个性化设置」时往下长，顶上不动；收起就变回去', (tester) async {
+      await openDialog(tester, editing: true, size: const Size(856, 1200));
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      final before = panel(tester);
+      expect(tester.getRect(save).top - tester.getRect(toggle).bottom, inInclusiveRange(8, 40));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(panel(tester).top, before.top);
+      expect(panel(tester).height, greaterThan(before.height + 80));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(panel(tester), before);
+    }, variant: desktop);
+
+    testWidgets('窗口矮得放不下：对话框不出窗口，里面滚动，按钮一直看得到', (tester) async {
+      await openDialog(tester, editing: true, size: const Size(520, 420));
+      await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+      await tester.pumpAndSettle();
+      expect(panel(tester).top, greaterThanOrEqualTo(24));
+      expect(panel(tester).bottom, lessThanOrEqualTo(420 - 24));
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }, variant: desktop);
+
+    testWidgets('提示条出现在对话框里面、按钮上面', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        return call.method == 'Clipboard.getData' ? <String, dynamic>{'text': ''} : null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await openDialog(tester);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      final toast = find.descendant(
+        of: find.byKey(const ValueKey('desktop-dialog-panel')),
+        matching: find.text(S.of(tester.element(save)).clipboardEmpty),
+      );
+      expect(toast, findsOneWidget);
+      expect(tester.getRect(toast).bottom, lessThanOrEqualTo(tester.getRect(save).top));
+      // 提示条那一层不挡着表单
+      expect(save.hitTestable(), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 12));
+    }, variant: desktop);
   });
 
   /// 放一条三项个性化都设过的订阅，返回它的编号。

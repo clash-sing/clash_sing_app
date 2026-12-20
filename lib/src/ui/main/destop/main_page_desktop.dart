@@ -39,17 +39,15 @@ class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
 
-  /// 单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
-  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制；触控的平台上页面区够宽时主页、订阅、
-  /// 设置也排两栏（见 [shellTwoPaneMin]）。
+  /// 触控的平台上单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
+  /// 页面区够宽时主页、订阅、设置排两栏，不受它限制（见 [shellTwoPaneMin]）。
   static const double contentMaxWidth = shellColumnMaxWidth;
 
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
   static const int proxiesBranch = 1;
 
-  /// 主页、设置是导航里的第几页。
+  /// 主页是导航里的第几页。
   static const int homeBranch = 0;
-  static const int settingsBranch = 4;
 
   @override
   State<MainPageDesktop> createState() => _MainPageDesktopState();
@@ -215,14 +213,14 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度；
-                          // 触控的平台上页面区放得下两栏时每一页都拿到整个页面区，排单列的页自己限：
+                          // 鼠标操作的平台上每一页都拿到整个页面区，多宽由页面自己限（表格、设置各不相同，
+                          // 滚动条要在窗口边上）。触控的平台上页面区放得下两栏时也一样，排单列的页自己限：
                           // 按页换宽度的话，盖住的那几页也跟着重排，主页会丢掉两栏的版式
-                          maxWidth: _logs ||
+                          maxWidth:
+                              _logs ||
+                                  isDesktopPlatform ||
                                   index == MainPageDesktop.proxiesBranch ||
-                                  (isDesktopPlatform
-                                      ? index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch
-                                      : area.maxWidth >= shellTwoPaneMin)
+                                  area.maxWidth >= shellTwoPaneMin
                               ? double.infinity
                               : MainPageDesktop.contentMaxWidth,
                         ),

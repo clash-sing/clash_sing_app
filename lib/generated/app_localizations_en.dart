@@ -825,6 +825,36 @@ class SEn extends S {
   }
 
   @override
+  String get updateAll => 'Update all';
+
+  @override
+  String get columnName => 'Name';
+
+  @override
+  String get columnTrafficLeft => 'Data left';
+
+  @override
+  String get columnExpiry => 'Expires';
+
+  @override
+  String get columnUpdated => 'Updated';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count proxies';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count proxies · $time';
+  }
+
+  @override
+  String todayAt(String time) {
+    return 'Today $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count proxies · Updated $time';
   }

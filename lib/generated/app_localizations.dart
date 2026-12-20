@@ -1625,6 +1625,54 @@ abstract class S {
   /// **'代理组 · 共 {count} 项'**
   String proxyGroupCount(int count);
 
+  /// No description provided for @updateAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部更新'**
+  String get updateAll;
+
+  /// No description provided for @columnName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get columnName;
+
+  /// No description provided for @columnTrafficLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余流量'**
+  String get columnTrafficLeft;
+
+  /// No description provided for @columnExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期'**
+  String get columnExpiry;
+
+  /// No description provided for @columnUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次更新'**
+  String get columnUpdated;
+
+  /// No description provided for @nodeTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个节点'**
+  String nodeTotal(String count);
+
+  /// No description provided for @nodeTotalAndUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个节点 · {time} 更新'**
+  String nodeTotalAndUpdated(String count, String time);
+
+  /// No description provided for @todayAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天 {time}'**
+  String todayAt(String time);
+
   /// No description provided for @proxiesAndUpdated.
   ///
   /// In zh, this message translates to:

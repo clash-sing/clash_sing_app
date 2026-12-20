@@ -371,6 +371,17 @@
       }
     }
   },
+  "updateAll": "全部更新",
+  "columnName": "名称",
+  "columnTrafficLeft": "剩余流量",
+  "columnExpiry": "到期",
+  "columnUpdated": "上次更新",
+  "nodeTotal": "{count} 个节点",
+  "@nodeTotal": {"placeholders": {"count": {"type": "String"}}},
+  "nodeTotalAndUpdated": "{count} 个节点 · {time} 更新",
+  "@nodeTotalAndUpdated": {"placeholders": {"count": {"type": "String"}, "time": {"type": "String"}}},
+  "todayAt": "今天 {time}",
+  "@todayAt": {"placeholders": {"time": {"type": "String"}}},
   "proxiesAndUpdated": "{count} 个节点 · 上次更新 {time}",
   "@proxiesAndUpdated": {
     "placeholders": {
