@@ -36,6 +36,24 @@ void main() {
     expect(find.text('Outbound mode: Rule'), findsOneWidget);
   });
 
+  testWidgets('英文出站模式一行放不下：换到第二行，模式值不被省略号吃掉', (tester) async {
+    // 测试字体每个字一样宽、比真机宽：176 宽里英文前缀放不下一行，相当于真机上调大了字号
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: 'Global'), locale: const Locale('en'));
+    final mode = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode')));
+    expect(mode.didExceedMaxLines, isFalse, reason: '出站模式的值被省略号截断了');
+    expect(mode.text.toPlainText(), 'Outbound mode: Global');
+  });
+
+  testWidgets('中文出站模式放得下：仍是一行', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则'));
+    final mode = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode')));
+    expect(mode.didExceedMaxLines, isFalse);
+    expect(mode.text.toPlainText(), '出站模式 规则');
+    // 整段的高度不到一行半：只排了一行
+    final lineHeight = mode.getFullHeightForCaret(const TextPosition(offset: 0));
+    expect(mode.size.height, lessThan(lineHeight * 1.5), reason: '放得下的出站模式排成了不止一行');
+  });
+
   testWidgets('网速还没有：那一行先占着位置，第一个数到了不把上面的顶开', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
     expect(find.text('出站模式 全局'), findsOneWidget);
