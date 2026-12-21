@@ -4,18 +4,27 @@
 
 sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box、V2Ray），一键连接，随时切换节点。
 
+- 安卓手机、平板、安卓电视与电视盒子用同一个 App，不用另装电视版；安卓 8.0 及以上
+- Windows 10、11 另有安装包
+- 没有账号，不用登录
+
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%E8%AE%A8%E8%AE%BA%E7%BE%A4-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
-**[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+**[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**（选哪个安装包见[下载与安装](#下载与安装)） · 官网：[clashsing.com](https://clashsing.com)
 
-官网：[clashsing.com](https://clashsing.com)
+好用的话给它点个 ⭐ Star，让更多人找到它。
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="首页：已连接，显示当前节点">
   <img src="docs/screenshots/android-import.png" width="230" alt="粘贴链接导入订阅">
   <img src="docs/screenshots/android-nodes.png" width="230" alt="节点列表：切换节点">
+</p>
+
+<p>
+  <img src="docs/screenshots/android-tablet.png" width="345" alt="安卓平板横屏：首页直接列出节点">
+  <img src="docs/screenshots/android-tv.png" width="345" alt="安卓 TV：按遥控器设计的首页">
 </p>
 
 ## 能做什么
