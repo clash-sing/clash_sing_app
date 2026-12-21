@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
@@ -86,6 +88,37 @@ void main() {
       expect(rig.syncCalls, [1]);
       await tester.pump();
       expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
+      await tester.pump(const Duration(seconds: 4));
+    });
+  });
+
+  // 读不到配置文件时，这个订阅在主页上的条目是加载失败的样子：没有 profile
+  testWidgets('读不到当前订阅的配置文件：点「更新订阅」后，更新期间按钮转一圈、再点不会再更新，更新好了只连接一次', (tester) async {
+    await onPlatform(TargetPlatform.windows, () async {
+      final rig = await open(
+        tester,
+        kind: VpnErrorKind.configMissing,
+        detail: 'read config at using_config.json',
+        rig: DesktopHomeRig(entry: const SubscriptionItemEntry(syncStatus: SyncStatus.error)),
+      );
+      final done = Completer<bool>();
+      rig.onSync = () => done.future;
+      expect(buttonText(tester), '更新订阅');
+      await tester.tap(find.byKey(button));
+      await tester.pump();
+      await tester.pump();
+      expect(rig.syncCalls, [1]);
+      expect(find.descendant(of: find.byKey(button), matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+      await tester.tap(find.byKey(button), warnIfMissed: false);
+      await tester.pump();
+      expect(rig.syncCalls, [1]);
+      done.complete(true);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
+      // 更新完不再转圈（接着连接，按钮是「取消」）
+      expect(find.descendant(of: find.byKey(button), matching: find.byType(CircularProgressIndicator)), findsNothing);
       await tester.pump(const Duration(seconds: 4));
     });
   });
