@@ -280,7 +280,7 @@
   "connectFailThen": "{reason}. {retry}",
   "connectFailNoPermission": "VPN not allowed",
   "connectFailRuleSet": "Rules not loaded",
-  "connectFailNoConfig": "The current subscription's config file is missing. Add the subscription again or switch to another one",
+  "connectFailNoConfig": "Can't read the current subscription's config file. Add the subscription again or switch to another one",
   "daysUnit": "days",
   "neverExpires": "Never",
   "noExpiryDate": "No expiry date",

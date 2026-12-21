@@ -1319,10 +1319,10 @@ abstract class S {
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
 
-  /// 连接失败的原因和怎么办：内核读不到当前订阅的生效配置（侧栏、托盘提示、提示条）
+  /// 连接失败的原因和怎么办：内核读不到当前订阅的生效配置（侧栏、托盘提示、提示条、电源键上方）。原因可能是文件不在，也可能是读不了，所以写「读不到」
   ///
   /// In zh, this message translates to:
-  /// **'找不到当前订阅的配置文件，请重新添加订阅或换一个订阅'**
+  /// **'读不到当前订阅的配置文件，请重新添加订阅或换一个订阅'**
   String get connectFailNoConfig;
 
   /// No description provided for @daysUnit.

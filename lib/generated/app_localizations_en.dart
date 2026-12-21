@@ -654,7 +654,7 @@ class SEn extends S {
 
   @override
   String get connectFailNoConfig =>
-      'The current subscription\'s config file is missing. Add the subscription again or switch to another one';
+      'Can\'t read the current subscription\'s config file. Add the subscription again or switch to another one';
 
   @override
   String get daysUnit => 'days';

@@ -61,7 +61,7 @@ void main() {
       tester,
       DesktopStatus(failure: VpnErrorKind.configMissing, reason: 'read config at using_config.json', onLogs: () {}),
     );
-    expect(find.text('找不到当前订阅的配置文件，请重新添加订阅或换一个订阅'), findsOneWidget);
+    expect(find.text('读不到当前订阅的配置文件，请重新添加订阅或换一个订阅'), findsOneWidget);
     expect(find.textContaining('read config at'), findsNothing);
   });
 

@@ -275,6 +275,13 @@ void powerHintOnceTests() {
       expect(tester.widget<Text>(line).data, '再点一次重试');
     });
 
+    testWidgets('读不到当前订阅的配置文件：只写原因和怎么办，不写「再点一次重试」（重试没有用）', (tester) async {
+      await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.configMissing));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, '读不到当前订阅的配置文件，请重新添加订阅或换一个订阅');
+      expect(find.textContaining('再点一次重试'), findsNothing);
+    });
+
     testWidgets('开始连接：撤掉；回到未连接（连上过）也不出现，引导句照旧是淡色', (tester) async {
       SettingsStorage.instance.everConnected = true;
       await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.permissionDenied));

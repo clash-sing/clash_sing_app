@@ -91,7 +91,7 @@ void main() {
         l10n: l10n,
         failure: VpnErrorKind.configMissing,
       ).tooltip,
-      'Clash Sing · 找不到当前订阅的配置文件，请重新添加订阅或换一个订阅',
+      'Clash Sing · 读不到当前订阅的配置文件，请重新添加订阅或换一个订阅',
     );
   });
 

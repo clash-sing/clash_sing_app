@@ -208,6 +208,7 @@ class PowerHint extends StatelessWidget {
     final String? reason = switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+      VpnErrorKind.configMissing => l10n.connectFailNoConfig,
       _ => null,
     };
     Text text(String data, {Key? key, int maxLines = 1}) => Text(
@@ -224,6 +225,9 @@ class PowerHint extends StatelessWidget {
       words = Text(l10n.tapPowerHint, textAlign: TextAlign.right, style: style);
     } else if (reason == null) {
       words = text(l10n.retryHint, key: lineKey, maxLines: 2);
+    } else if (failure == VpnErrorKind.configMissing) {
+      // 读不到配置文件：再点一次也连不上，不写「再点一次重试」，只写怎么办
+      words = text(reason, key: lineKey, maxLines: 2);
     } else {
       // 没给 VPN 权限：说清楚再点一次以后要在系统提示里点「确定」（手机上这一句是唯一的提示，
       // 不再另弹提示条，见 VpnErrorListener）
