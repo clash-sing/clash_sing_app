@@ -163,6 +163,24 @@ void main() {
     expect(bloc.state.error, raw);
   });
 
+  testWidgets('生效配置读不出来（当前订阅的配置文件不在）：弹本地化提示，不出现内核原文', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+
+    const raw =
+        'start failed: sing-box exited: exit status 1; recent output: '
+        r'FATAL[0000] read config at C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        r'open C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        'The system cannot find the file specified.';
+    fake.proxyStateController.add(const ProxyStopped(errMessage: raw));
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('找不到当前订阅的配置文件，请重新添加订阅或换一个订阅'), findsOneWidget);
+    expect(find.textContaining('read config at'), findsNothing);
+  });
+
   testWidgets('拒绝 VPN 授权弹出本地化提示，不出现 PlatformException 原文', (tester) async {
     final denying = _PermissionDeniedSingBox();
     final deniedBloc = VpnBloc(singBox: denying);

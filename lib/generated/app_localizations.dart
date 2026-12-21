@@ -1319,6 +1319,12 @@ abstract class S {
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
 
+  /// 连接失败的原因和怎么办：内核读不到当前订阅的生效配置（侧栏、托盘提示、提示条）
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到当前订阅的配置文件，请重新添加订阅或换一个订阅'**
+  String get connectFailNoConfig;
+
   /// No description provided for @daysUnit.
   ///
   /// In zh, this message translates to:

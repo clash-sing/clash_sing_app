@@ -6,6 +6,9 @@ enum VpnErrorKind {
   /// 首次连接下载分流规则集失败。
   ruleSetDownload,
 
+  /// 内核读不出生效配置：当前订阅的配置文件不在，生效配置没有写出来。
+  configMissing,
+
   /// 其它。
   other,
 }
@@ -28,6 +31,9 @@ abstract final class VpnErrorText {
   static VpnErrorKind kindOf(String message) {
     if (message.contains('VPN_PERMISSION_DENIED')) return VpnErrorKind.permissionDenied;
     if (isRuleSetDownloadError(message)) return VpnErrorKind.ruleSetDownload;
+    // sing-box 读配置文件失败时以 `read config at <路径>: ...` 退出（内容有错是 `decode config`）；
+    // Windows helper 把这一行放在 `recent output:` 后面透出
+    if (message.contains('read config at')) return VpnErrorKind.configMissing;
     return VpnErrorKind.other;
   }
 

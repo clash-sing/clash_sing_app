@@ -31,6 +31,7 @@ class DesktopStatus extends StatelessWidget {
   static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
     VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
     VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+    VpnErrorKind.configMissing => l10n.connectFailNoConfig,
     VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
   };
 

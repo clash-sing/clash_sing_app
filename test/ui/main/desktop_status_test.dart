@@ -56,6 +56,15 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('没连上、当前订阅的配置文件不在：写怎么办，不写内核原文', (tester) async {
+    await pump(
+      tester,
+      DesktopStatus(failure: VpnErrorKind.configMissing, reason: 'read config at using_config.json', onLogs: () {}),
+    );
+    expect(find.text('找不到当前订阅的配置文件，请重新添加订阅或换一个订阅'), findsOneWidget);
+    expect(find.textContaining('read config at'), findsNothing);
+  });
+
   testWidgets('很长的节点名：截断，不撑破侧栏', (tester) async {
     await pump(tester, const DesktopStatus(node: 'a-very-long-node-name-that-does-not-fit-in-the-sidebar-at-all', mode: '规则'));
     expect(tester.takeException(), isNull);

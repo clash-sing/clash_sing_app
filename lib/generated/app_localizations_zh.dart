@@ -640,6 +640,9 @@ class SZh extends S {
   String get connectFailRuleSet => '规则集下载失败';
 
   @override
+  String get connectFailNoConfig => '找不到当前订阅的配置文件，请重新添加订阅或换一个订阅';
+
+  @override
   String get daysUnit => '天';
 
   @override
@@ -2086,6 +2089,9 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailRuleSet => '規則集下載失敗';
+
+  @override
+  String get connectFailNoConfig => '找不到目前訂閱的配置檔案，請重新新增訂閱或換一個訂閱';
 
   @override
   String get daysUnit => '天';
