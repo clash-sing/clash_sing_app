@@ -40,6 +40,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -486,7 +487,14 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(tester.widget<Text>(find.byKey(flag)).data, '🇯🇵');
+        final badge = tester.widget<FlagBadge>(find.byKey(flag));
+        expect(badge.flag, '🇯🇵');
+        expect(badge.fontSize, 44);
+        // 是一张图，不跟着系统文字放大
+        expect(badge.textScaler, TextScaler.noScaling);
+        // Windows 上画随包的图
+        final image = tester.widget<Image>(find.descendant(of: find.byKey(flag), matching: find.byType(Image)));
+        expect((image.image as AssetImage).assetName, 'assets/flags/jp.png');
         final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
         expect(name.textSpan!.toPlainText(), startsWith('示例 01'));
         expect(name.textSpan!.toPlainText(), contains('专线'));

@@ -36,6 +36,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' sho
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
 import 'package:clash_sing_app/src/ui/widgets/morph_switch.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
@@ -1555,11 +1556,12 @@ class _HomePageMobileState extends State<HomePageMobile>
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 14),
                       // 是一张图，不跟着系统文字放大
-                      child: Text(
+                      child: FlagBadge(
                         flag,
                         key: const ValueKey('home-node-flag'),
                         textScaler: TextScaler.noScaling,
-                        style: const TextStyle(fontSize: 44, height: 1.1),
+                        fontSize: 44,
+                        height: 1.1,
                       ),
                     ),
                   Expanded(

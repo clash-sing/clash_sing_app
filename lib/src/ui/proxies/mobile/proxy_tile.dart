@@ -7,6 +7,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -262,7 +263,7 @@ class ProxyTile extends StatelessWidget {
         if (flag != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Text(flag, style: const TextStyle(fontSize: 17, height: 1)),
+            child: FlagBadge(flag, fontSize: 17),
           ),
         Expanded(
           child: compact && type != null
