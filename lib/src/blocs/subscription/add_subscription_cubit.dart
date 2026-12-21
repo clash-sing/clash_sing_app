@@ -190,6 +190,17 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     return null;
   }
 
+  /// 正在进行的那一次添加保存；取消或结束时清掉。下载迟到回来时拿它对一下：不是自己了就是被取消了。
+  Object? _pendingSave;
+
+  /// 取消正在进行的添加保存：马上停止转圈。插件的下载不能中途停下，它在后台跑完；
+  /// 回来的结果丢掉，不写库、不选中。
+  void cancelSave() {
+    if (_pendingSave == null) return;
+    _pendingSave = null;
+    if (!isClosed) emit(state.copyWith(isLoading: false));
+  }
+
   /// 新增订阅：重抓解析 → 组装行落库 + 配置文件落盘。
   /// 新订阅的个性化只有一项可能有值：「允许不安全连接」（添加时遇到证书问题，就地选的）；
   /// userAgent/testUrl 等列留空回退全局。
@@ -197,6 +208,14 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     // 点保存那一刻的表单：下载和落库都用它。下载期间表单还可能被改（遮罩挡不住已经有焦点的
     // 键盘输入），不能让下载用一份、落库用另一份
     final form = state;
+    final token = _pendingSave = Object();
+    // 下载回来、没被取消：从这里起不能再取消（cancelSave 不起作用），之后写库出错照常算失败
+    var committed = false;
+    bool cancelled() => !committed && !identical(_pendingSave, token);
+    void commit() {
+      committed = true;
+      _pendingSave = null;
+    }
     emit(state.copyWith(isLoading: true));
     try {
       // 新订阅尚无 profile 行：下载策略取全局默认值（语义等同 resolve 链对「未定制」的回退），
@@ -213,6 +232,8 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
           userAgent: SettingsStorage().userAgent,
         ),
       );
+      if (cancelled()) return SaveResult(isSuccess: false, cancelled: true);
+      commit();
       final newId = await sl<ProfileRepository>().addProfile(
         // id/userOrder 为占位：分别由 DB 自增与仓库计算
         entry: ProfileEntry(
@@ -249,6 +270,8 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       if (!isClosed) emit(state.copyWith(isLoading: false));
       return SaveResult(isSuccess: true);
     } on DioException catch (e) {
+      if (cancelled()) return SaveResult(isSuccess: false, cancelled: true);
+      commit();
       // 统一翻译为用户可读提示（证书校验失败、网络不可达等）
       final errorMsg = translateSubscriptionError(e);
       // 原文（多半是英文）进日志；页面上按类别写中文的原因
@@ -257,6 +280,8 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       if (!isClosed) emit(state.copyWith(isLoading: false));
       return SaveResult(isSuccess: false, errorMsg: errorMsg, failure: classifySyncFailure(e));
     } catch (e) {
+      if (cancelled()) return SaveResult(isSuccess: false, cancelled: true);
+      commit();
       AppLogger.w('保存订阅失败', tag: 'AddSubscriptionCubit', error: e);
       // 页面可能已经关了（Cubit 跟着页面走）：结果照样返回，只是不再发状态
       if (!isClosed) emit(state.copyWith(isLoading: false));

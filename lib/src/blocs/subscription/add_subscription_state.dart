@@ -65,5 +65,8 @@ class SaveResult {
 
   /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（见 `rejectedNodesOf`）。
   final List<String> nodes;
-  SaveResult({required this.isSuccess, this.errorMsg, this.failure, this.nodes = const []});
+
+  /// 保存被取消了（见 `AddSubscriptionCubit.cancelSave`）：既不是成功也不是失败，页面什么都不写。
+  final bool cancelled;
+  SaveResult({required this.isSuccess, this.errorMsg, this.failure, this.nodes = const [], this.cancelled = false});
 }
