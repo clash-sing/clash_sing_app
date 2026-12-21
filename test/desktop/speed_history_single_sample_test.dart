@@ -106,6 +106,13 @@ Future<bool> _moving(WidgetTester tester) async {
   return _painted(tester).stroke!.getBounds() != before;
 }
 
+/// 有没有排着的帧：先不画帧、越过几个出帧间隔（25 毫秒）再看。滑动开始时第一帧马上画掉，
+/// 之后的帧要等定时器到期才排上，刚画完就看看不出滑动有没有开始。
+Future<bool> _framePending(WidgetTester tester) async {
+  await tester.binding.delayed(const Duration(milliseconds: 100));
+  return tester.binding.hasScheduledFrame;
+}
+
 /// 曲线的右端点（「此刻」那个圆点）的高度对应最新的一秒，只有一个样本时也是。
 void main() {
   // 曲线高 48：基线在 46.5
@@ -215,7 +222,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tickSecond(0);
       await tester.pump(const Duration(milliseconds: 16));
-      expect(tester.binding.hasScheduledFrame, isFalse, reason: '第 ${i + 1} 秒');
+      expect(await _framePending(tester), isFalse, reason: '第 ${i + 1} 秒');
     }
     await tickSecond(_mb);
     await tester.pump(const Duration(milliseconds: 16));
@@ -235,7 +242,7 @@ void main() {
     // 再来一个 0：1 MB 那一秒移出窗口，一分钟里全是 0，量程从 1 MB 那一档回落
     await tickSecond(0);
     await tester.pump(const Duration(milliseconds: 16));
-    expect(tester.binding.hasScheduledFrame, isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
+    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
     debugDefaultTargetPlatformOverride = null;
   });
 }

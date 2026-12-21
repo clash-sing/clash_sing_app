@@ -35,15 +35,16 @@ const _mb = 1048576;
 const _vsync = Duration(microseconds: 16667);
 
 /// 只有曲线，宽 600、高 48。[tickers] 为 false 时像被别的页面盖住（[TickerMode] 关着）。
-Widget _app(VpnBloc vpn, {bool tickers = true}) => BlocProvider<VpnBloc>.value(
+Widget _app(VpnBloc vpn, ValueListenable<bool> tickers) => BlocProvider<VpnBloc>.value(
   value: vpn,
   child: MaterialApp(
     theme: lightTheme,
     locale: const Locale('zh'),
     localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
     supportedLocales: S.supportedLocales,
-    home: TickerMode(
-      enabled: tickers,
+    home: ValueListenableBuilder<bool>(
+      valueListenable: tickers,
+      builder: (context, on, child) => TickerMode(enabled: on, child: child!),
       child: const Scaffold(
         body: Align(
           alignment: Alignment.topLeft,
@@ -58,8 +59,12 @@ Widget _app(VpnBloc vpn, {bool tickers = true}) => BlocProvider<VpnBloc>.value(
   ),
 );
 
-/// 建好界面，返回一个「来一秒新数」的函数。
-Future<Future<void> Function(int down)> _start(WidgetTester tester, {bool tickers = true}) async {
+/// 建好界面，返回一个「来一秒新数」的函数。[tickerMode] 给了时由它开关 [TickerMode]。
+Future<Future<void> Function(int down)> _start(
+  WidgetTester tester, {
+  bool tickers = true,
+  ValueListenable<bool>? tickerMode,
+}) async {
   final vpn = _FakeVpnBloc();
   addTearDown(vpn.close);
   LiveTraffic.fresh.value = false;
@@ -72,7 +77,7 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester, {bool ticker
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   var state = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 0));
   vpn.push(state);
-  await tester.pumpWidget(_app(vpn, tickers: tickers));
+  await tester.pumpWidget(_app(vpn, tickerMode ?? ValueNotifier(tickers)));
   return (int down) async {
     final next = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: down));
     LiveTraffic.track(state, next);
@@ -137,5 +142,27 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tick(2 * _mb);
     expect(await _framesOver(tester, 1), 0);
+  });
+
+  testWidgets('滑到一半被盖住：不再要帧，线停在原处；露出来以后接着滑', (tester) async {
+    final tickers = ValueNotifier(true);
+    addTearDown(tickers.dispose);
+    final tick = await _start(tester, tickerMode: tickers);
+    await tick(_mb);
+    await tester.pump(const Duration(seconds: 1));
+    await tick(2 * _mb);
+    await tester.pump(const Duration(milliseconds: 300));
+    tickers.value = false;
+    await tester.pump();
+    final covered = _stroke(tester).getBounds();
+    // 不画帧、越过几个出帧间隔（25 毫秒）：定时器到期也不该再排帧
+    await tester.binding.delayed(const Duration(milliseconds: 150));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: '盖住以后不再要帧');
+    await tester.pump();
+    expect(_stroke(tester).getBounds(), covered, reason: '盖住以后线停在原处');
+    // 这一秒还没滑完：露出来以后按现在的时间接着滑
+    tickers.value = true;
+    await tester.pump();
+    expect(await _framesOver(tester, 0.2), greaterThan(0), reason: '露出来以后接着滑');
   });
 }
