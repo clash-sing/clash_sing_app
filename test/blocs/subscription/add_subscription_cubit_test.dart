@@ -13,6 +13,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -266,6 +267,42 @@ void main() {
     final row = repo.getProfiles().single;
     expect(row.allowInsecure, isTrue);
     expect(row.autoUpdateInterval, 1440);
+  });
+
+  test('保存单个节点链接（ss://、vmess:// 等）：不去下载，直接报「单个节点链接」', () async {
+    var calls = 0;
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        calls++;
+        throw StateError('不该下载');
+      },
+    );
+    addTearDown(cubit.close);
+    for (final link in ['ss://YWVzLTEyOC1nY206dGVzdA@192.0.2.1:8388#node-a', 'VMESS://eyJhZGQiOiIxOTIuMC4yLjEifQ==', 'hy2://pw@192.0.2.1:443']) {
+      cubit.updateLink(link);
+      final result = await cubit.saveSubscription();
+      expect(result.isSuccess, isFalse, reason: link);
+      expect(result.failure, SyncFailure.nodeLink, reason: link);
+      expect(cubit.state.isLoading, isFalse);
+    }
+    expect(calls, 0);
+    expect(repo.getProfiles(), isEmpty);
+  });
+
+  test('服务器回了错误状态码：结果里带上状态码，添加页据此写出是哪一种', () async {
+    final options = RequestOptions(path: 'https://example.com/sub');
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async => throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<dynamic>(requestOptions: options, statusCode: 404),
+      ),
+    );
+    addTearDown(cubit.close);
+    cubit.updateLink('https://example.com/sub');
+    final result = await cubit.saveSubscription();
+    expect(result.failure, SyncFailure.linkInvalid);
+    expect(result.statusCode, 404);
   });
 
   test('updateProfile 编辑保存：更新 name/url/interval，不改配置文件', () async {

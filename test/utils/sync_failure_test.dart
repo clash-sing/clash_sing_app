@@ -149,10 +149,58 @@ void main() {
     setUpAll(() async => zh = await S.delegate.load(const Locale('zh')));
 
     test('写中文的原因类别', () {
-      expect(saveFailedText(zh, SyncFailure.timeout), '保存失败：超时');
       expect(saveFailedText(zh, SyncFailure.linkInvalid), '保存失败：链接失效');
-      expect(saveFailedText(zh, SyncFailure.notSubscription), '保存失败：内容不是订阅');
+      expect(saveFailedText(zh, SyncFailure.serverError), '保存失败：服务器出错');
       expect(saveFailedText(zh, SyncFailure.fileUnreadable), '保存失败：文件读不了');
+    });
+
+    test('连不上、超时：写清楚是订阅服务器，下一步是检查网络；网络没问题时找服务商', () {
+      expect(saveFailedText(zh, SyncFailure.timeout), '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。');
+      expect(saveFailedText(zh, SyncFailure.unreachable), '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。');
+    });
+
+    test('拿到的内容里没有节点（网页、登录页、空订阅都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
+      expect(
+        saveFailedText(zh, SyncFailure.notSubscription),
+        '保存失败：返回的内容里没有节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。',
+      );
+      expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
+    });
+
+    test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
+      String code(SyncFailure f, int status) => saveFailedText(zh, f, statusCode: status);
+      expect(code(SyncFailure.linkInvalid, 404), '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 410), '保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 401), '保存失败：订阅地址拒绝访问（401）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 403), '保存失败：订阅地址拒绝访问（403）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 400), '保存失败：订阅地址返回 400。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.serverError, 429), '保存失败：请求太频繁（429）。请过几分钟再保存。');
+    });
+
+    test('服务器出错（5xx）：写出状态码，下一步是过几分钟再保存；一直这样找服务商', () {
+      expect(
+        saveFailedText(zh, SyncFailure.serverError, statusCode: 502),
+        '保存失败：订阅服务器出错（502）。请过几分钟再保存；一直这样请联系服务商。',
+      );
+    });
+
+    test('单个节点链接：说清楚不是订阅链接，下一步是导入服务商给的订阅链接', () {
+      expect(saveFailedText(zh, SyncFailure.nodeLink), '保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。');
+    });
+
+    test('英文与繁体也是完整的句子，带状态码', () async {
+      final en = await S.delegate.load(const Locale('en'));
+      final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+      expect(
+        saveFailedText(en, SyncFailure.linkInvalid, statusCode: 403),
+        "Couldn't save: The subscription URL denied access (403). Copy the subscription link from your provider again.",
+      );
+      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。');
+      for (final l10n in [en, hant]) {
+        for (final f in [SyncFailure.timeout, SyncFailure.unreachable, SyncFailure.notSubscription, SyncFailure.nodeLink]) {
+          expect(saveFailedText(l10n, f), isNot(saveFailedText(zh, f)), reason: '$f');
+        }
+      }
     });
 
     test('原因不明：没有别的线索，带上原文的第一行（最多 80 个字符）；连原文也没有才只写「保存失败」', () {
@@ -163,7 +211,7 @@ void main() {
       final long = saveFailedText(zh, SyncFailure.other, detail: 'x' * 200);
       expect(long, '保存失败：${'x' * 80}…');
       // 认得出原因时不带原文
-      expect(saveFailedText(zh, SyncFailure.timeout, detail: 'SocketException: …'), '保存失败：超时');
+      expect(saveFailedText(zh, SyncFailure.linkInvalid, detail: 'SocketException: …'), '保存失败：链接失效');
     });
 
     test('证书问题：是一句完整的话，指向下面这个订阅自己的「允许不安全连接」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {

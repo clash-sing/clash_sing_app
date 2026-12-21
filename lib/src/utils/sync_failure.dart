@@ -39,6 +39,10 @@ enum SyncFailure {
   /// 不能只跳过这些节点。节点名见 [rejectedNodesOf]。
   nodesRejected,
 
+  /// 填的是单个节点的分享链接（ss://、vmess:// 等），不是订阅链接。只在添加订阅时认，
+  /// 不去下载。
+  nodeLink,
+
   /// 别的原因。
   other,
 }
@@ -204,6 +208,7 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.fileUnreadable => l10n.syncFailureFileUnreadable,
   SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
   SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
+  SyncFailure.nodeLink => l10n.syncFailureNodeLink,
   SyncFailure.other => l10n.syncFailureOther,
 };
 
@@ -223,14 +228,44 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
     ? l10n.syncFailed
     : l10n.syncFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
 
-/// 保存订阅失败时写在链接输入框下面的那一句：「保存失败：超时」。
+/// 保存订阅失败时写在链接输入框下面的那一句：「保存失败：链接失效」。
 ///
+/// 这一行没有按钮，下一步只能写进句子里：
 /// - 证书校验没过：一句完整的话，带上下一步（把下面这个订阅自己的「允许不安全连接」打开）
 ///   ——这一页上没有别的地方说。
+/// - 连不上、超时：下一步是检查网络；网络没问题时是订阅服务器本身的问题，去找服务商。
+/// - 内容不是订阅：插件对网页（例如登录页）和没有节点的订阅报同一个错，分不出来，写事实
+///   「返回的内容里没有节点」加下一步。本地文件（[localFile]）没有服务商可找，仍写类别。
+/// - 服务器明确拒绝（[statusCode] 是 4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求
+///   太频繁，链接没错，下一步是等一会儿。
+/// - 服务器出错（5xx）：写出状态码，下一步是过一会儿再保存，一直这样就找服务商。
+/// - 单个节点链接：说清楚它不是订阅链接。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
-String saveFailedText(S l10n, SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
+String saveFailedText(
+  S l10n,
+  SyncFailure? failure, {
+  String? detail,
+  List<String> nodes = const [],
+  int? statusCode,
+  bool localFile = false,
+}) {
   if (failure == SyncFailure.certificate) return l10n.saveFailedCertificate;
+  if (failure == SyncFailure.nodeLink) return l10n.saveFailedNodeLink;
+  if (failure == SyncFailure.timeout) return l10n.saveFailedTimeout;
+  if (failure == SyncFailure.unreachable) return l10n.saveFailedUnreachable;
+  if (failure == SyncFailure.notSubscription && !localFile) return l10n.saveFailedNoNodes;
+  final code = statusCode;
+  if (code != null && code >= 400 && code < 500) {
+    return switch (code) {
+      404 => l10n.saveFailedNotFound,
+      410 => l10n.saveFailedGone,
+      401 || 403 => l10n.saveFailedAccessDenied(code),
+      429 => l10n.saveFailedTooManyRequests,
+      _ => l10n.saveFailedHttpStatus(code),
+    };
+  }
+  if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
     return l10n.saveFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
   }

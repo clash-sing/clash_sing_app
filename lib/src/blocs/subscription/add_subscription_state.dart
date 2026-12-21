@@ -65,5 +65,8 @@ class SaveResult {
 
   /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（见 `rejectedNodesOf`）。
   final List<String> nodes;
-  SaveResult({required this.isSuccess, this.errorMsg, this.failure, this.nodes = const []});
+
+  /// 服务器回了错误状态码时是几（4xx、5xx）；别的失败是 null。
+  final int? statusCode;
+  SaveResult({required this.isSuccess, this.errorMsg, this.failure, this.nodes = const [], this.statusCode});
 }
