@@ -197,9 +197,10 @@ void main() {
       );
       expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。');
       for (final l10n in [en, hant]) {
-        for (final f in [SyncFailure.timeout, SyncFailure.unreachable, SyncFailure.notSubscription, SyncFailure.nodeLink]) {
-          expect(saveFailedText(l10n, f), isNot(saveFailedText(zh, f)), reason: '$f');
-        }
+        expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
+        expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
+        expect(saveFailedText(l10n, SyncFailure.notSubscription), l10n.saveFailedNoNodes);
+        expect(saveFailedText(l10n, SyncFailure.nodeLink), l10n.saveFailedNodeLink);
       }
     });
 
