@@ -12,10 +12,11 @@ import 'app_tone.dart';
 // 视觉系统：没连是带一点蓝的灰，连上是品牌蓝；面板拼成大圆角矩形；选中只有深蓝一种样子。
 // 颜色定义在 app_tone.dart，这里只把它接到 Material 的各个组件上。
 
-// NotoColorEmoji 由 EmojiFontLoader 在启动时注册，
+// NotoColorEmoji 由 EmojiFontLoader、Windows 的中文字体 CsSansSC 由 CjkFontLoader 在启动时注册，
 // Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
 // Android/iOS 系统自带 emoji 回退，无需处理。
-// 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个系统字体，见 DesktopLook.fontFallback。
+// 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个字体（Windows 简体先用随包的
+// CsSansSC，没注册上时落到微软雅黑），见 DesktopLook.fontFallback。
 final TargetPlatform? _desktopHost = io.Platform.isWindows
     ? TargetPlatform.windows
     : io.Platform.isMacOS
@@ -140,7 +141,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
         labelLarge: bold(base.labelLarge),
       )
       .apply(
-        // 拉丁字符和数字用 Roboto Flex（只打包了这部分），中文落到系统字体
+        // 拉丁字符和数字用 Roboto Flex（只打包了这部分），中文落到回退表里的中文字体
         fontFamily: 'RobotoFlex',
         fontFamilyFallback: traditional ? _emojiFallbackHant : _emojiFallback,
         bodyColor: scheme.onSurface,
@@ -199,7 +200,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
       mouseCursor: WidgetStateProperty.resolveWith((_) => isDesktopPlatform ? SystemMouseCursors.basic : null),
       iconColor: tone.ink,
       // 和拼块里的字一致：标题 14 粗体，说明 11 灰字。
-      // 这两个样式不和 textTheme 合并，回退表要自己带上，汉字才和别处落到同一个系统字体
+      // 这两个样式不和 textTheme 合并，回退表要自己带上，汉字才和别处落到同一个中文字体
       titleTextStyle: TextStyle(
         fontFamily: 'RobotoFlex',
         fontFamilyFallback: fallback,
@@ -383,7 +384,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
 /// 根部的 AnimatedTheme 才不会在无关的重建里空跑一遍渐变。
 final Map<(Brightness, bool, bool), ThemeData> _themes = {};
 
-/// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字落到哪个系统字体）。
+/// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字用哪个字体）。
 ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
   (brightness, connected, traditional),
   () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected), traditional: traditional),

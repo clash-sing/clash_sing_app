@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:flutter/foundation.dart';
@@ -9,15 +10,23 @@ import 'package:flutter/painting.dart';
 /// 这里只定桌面怎么把它画出来。颜色都从 [AppTone] 的角色算出来，不另起一套色值。
 abstract final class DesktopLook {
   /// 汉字和 emoji 落到哪些字体。拉丁字母和数字用应用自带的品牌字体（和手机一样），汉字用
-  /// 系统的；写明是哪一个，不让系统逐字去猜（不写的话 Windows 上汉字不跟着加粗）。
+  /// 系统的（Windows 先用随包的 CsSansSC）；写明是哪一个，不让系统逐字去猜（不写的话 Windows 上汉字不跟着加粗）。
   static List<String> fontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {
+    // Windows 上汉字先用随包的 CsSansSC（GB2312 子集，见 CjkFontLoader）；子集里没有的字、
+    // 或者它没注册上时，落到微软雅黑。
     // Windows 的系统 emoji 字体不画国旗（画成两个字母）：先用应用自带的那一份
-    TargetPlatform.windows => const ['Microsoft YaHei UI', EmojiFontLoader.fontFamily, 'Segoe UI Emoji'],
+    TargetPlatform.windows => const [
+      CjkFontLoader.fontFamily,
+      'Microsoft YaHei UI',
+      EmojiFontLoader.fontFamily,
+      'Segoe UI Emoji',
+    ],
     TargetPlatform.macOS => const ['PingFang SC', 'Apple Color Emoji'],
     _ => const ['Noto Sans CJK SC', 'Noto Color Emoji'],
   };
 
-  /// 繁体界面用的那一份：汉字换成同一家族的繁体字体（字形按繁体的写法），其余和 [fontFallback] 一样。
+  /// 繁体界面用的那一份：汉字换成同一家族的繁体字体（字形按繁体的写法），emoji 和 [fontFallback] 一样。
+  /// Windows 上不用 CsSansSC：它的字形是简体的写法，繁简共用的字会画成大陆字形。
   static List<String> traditionalFontFallback([TargetPlatform? platform]) => switch (platform ?? defaultTargetPlatform) {
     TargetPlatform.windows => const ['Microsoft JhengHei UI', EmojiFontLoader.fontFamily, 'Segoe UI Emoji'],
     TargetPlatform.macOS => const ['PingFang TC', 'Apple Color Emoji'],

@@ -109,7 +109,7 @@ lib/
 ├── l10n/                  # ARB 国际化文件（app_zh.arb 为模板，另有 en / zh_Hant）
 └── src/
     ├── blocs/             # 状态中枢：每个 feature 一个 Cubit（vpn 为事件驱动 Bloc），见「状态管理」
-    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、emoji_font_loader（Windows 彩色 emoji 字体）
+    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（json_serializable 数据模型）
     ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按设置停代理）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、speed_history（网速曲线）
@@ -122,7 +122,7 @@ lib/
 
 **UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
-**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` → `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` 与 `CjkFontLoader.load()`（并行）→ `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / CjkFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
 
 ### Android TV 形态
 
@@ -162,5 +162,5 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 ## 其他约定
 
 - **非构建输入**：`docs/superpowers/`（specs / plans 留档，含 TV 验证清单）入库但仅作参考；`.superpowers/sdd/`（SDD 过程产物）已被 gitignore。二者都不是代码或构建输入，勿当代码重构。
-- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体（该目录资产声明仅给 windows，见 `common/emoji_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。
+- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体与中文字体 CsSansSC（该目录资产声明仅给 windows，运行时注册，见 `common/emoji_font_loader.dart`、`common/cjk_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。
 - **平台子文档**：`android/AGENTS.md` 记录 Gradle / 签名 / mmkv 模块替换 / ABI splits / Manifest 等 Android 平台细节。
