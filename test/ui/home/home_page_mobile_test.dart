@@ -394,6 +394,21 @@ void main() {
       }
     });
 
+    testWidgets('App 打开时已经连着（没看到这一次连接的开始）：没有「本次」，两个网速占满那一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, 540);
+        expect(LiveTraffic.since.value, isNull);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage)), findsNothing);
+        final speed = rectOf(tester, 'home-speed');
+        // 左边留 24，右边留 20：右边和「断开」对齐
+        expect(speed.left, 24);
+        expect(speed.right, closeTo(rectOf(tester, 'home-disconnect').right, 0.5));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
