@@ -8,9 +8,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// 右键菜单里的一项。
 class ContextMenuItem {
-  const ContextMenuItem({required this.label, required this.onSelected, this.checked});
+  const ContextMenuItem({required this.label, required this.onSelected, this.checked, this.note, this.header});
 
   final String label;
+
+  /// 跟在名字后面的一句说明，淡色。
+  final String? note;
+
+  /// 这一项是一组的第一个：上面写组名。
+  final String? header;
 
   /// 这一项是不是当前选中的那个：给了就在前面留出打勾的位置（一组里选一个时用）。
   final bool? checked;
@@ -35,8 +41,25 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
     // 页面级的快捷键（连接、换页、测速）就不会在菜单背后生效
     useRootNavigator: true,
     position: position,
+    // 名字后面带说明时，框架默认的最大宽度（280）放不下两段字：放宽，字号放大时跟着放大。
+    // 比窗口宽时框架会收住。最小宽度是框架的默认值
+    constraints: items.any((item) => item.note != null)
+        ? BoxConstraints(minWidth: 112, maxWidth: 420 * MediaQuery.textScalerOf(context).scale(1))
+        : null,
     items: [
-      for (final (i, item) in items.indexed)
+      for (final (i, item) in items.indexed) ...[
+        if (item.header case final header?)
+          PopupMenuItem<int>(
+            enabled: false,
+            height: 28,
+            child: Semantics(
+              header: true,
+              child: Text(
+                header,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+              ),
+            ),
+          ),
         PopupMenuItem<int>(
           value: i,
           // 手指点的一项不小于 48
@@ -61,10 +84,22 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                   style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
                 ),
               ),
+              if (item.note case final note?) ...[
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: tone.mut),
+                  ),
+                ),
+              ],
             ],
           ),
           ),
         ),
+      ],
     ],
   );
   if (picked != null) items[picked].onSelected();

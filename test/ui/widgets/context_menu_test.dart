@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,5 +141,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('复制'), findsOneWidget);
     expect(top(), isNot(same(before)), reason: '菜单没有开在最外层的导航器上');
+  });
+
+  group('名字后面带说明的菜单', () {
+    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    // 测试默认的字体每个字一样宽，量不出放不放得下：装上真实的 Roboto Flex 再量
+    setUpAll(() async {
+      final loader = FontLoader('RobotoFlex');
+      for (final weight in [400, 500, 600, 700, 800]) {
+        final bytes = File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    /// 英文界面，窗口宽 [width]、字号 [scale] 倍，打开「匹配方式」的菜单；返回每种类型的名字和说明。
+    Future<List<(String, String)>> open(WidgetTester tester, {required double width, double scale = 1}) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      late BuildContext anchor;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('en'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Builder(
+                builder: (context) {
+                  anchor = context;
+                  return const SizedBox(width: double.infinity, height: 48);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final rows = [for (final rule in RuleRegistry.selectable) (rule.getLabel(anchor), rule.getDesc(anchor))];
+      showMenuBelow(anchor, alignEnd: true, [
+        for (final (label, note) in rows)
+          ContextMenuItem(label: label, note: note, checked: false, onSelected: () {}),
+      ]);
+      await tester.pumpAndSettle();
+      return rows;
+    }
+
+    /// 这段文字是不是整段都画出来了（没有被省略号截断）。
+    void expectFull(WidgetTester tester, String text) {
+      final found = find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(text));
+      expect(found, findsWidgets);
+      for (final p in tester.renderObjectList<RenderParagraph>(found)) {
+        expect(p.didExceedMaxLines, isFalse, reason: '「$text」被截断，只有 ${p.size.width} 宽');
+      }
+    }
+
+    testWidgets('英文、默认字号：名字和说明都看得全，菜单右边和那一行对齐', (tester) async {
+      for (final (label, note) in await open(tester, width: 856)) {
+        expectFull(tester, label);
+        expectFull(tester, note);
+      }
+      expect(tester.getRect(find.byType(PopupMenuItem<int>).first).right, 856 - 14);
+    }, variant: windows);
+
+    testWidgets('字号 1.5 倍：菜单跟着变宽，名字看得全', (tester) async {
+      for (final (label, _) in await open(tester, width: 856, scale: 1.5)) {
+        expectFull(tester, label);
+      }
+    }, variant: windows);
+
+    testWidgets('字号 1.5 倍、最窄的窗口：不溢出', (tester) async {
+      await open(tester, width: 400, scale: 1.5);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(PopupMenuItem<int>).first).left, greaterThanOrEqualTo(0));
+    }, variant: windows);
+
+    testWidgets('没有说明的菜单：最宽仍是 280', (tester) async {
+      await tester.pumpWidget(app());
+      showContextMenuAt(tester.element(find.text('target')), const Offset(40, 40), [
+        ContextMenuItem(label: 'node-a ' * 20, onSelected: () {}),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(PopupMenuItem<int>)).width, 280);
+    });
   });
 }
