@@ -409,6 +409,28 @@ void main() {
       }
     });
 
+    testWidgets('页面开着时看到连接开始、又清掉：「本次」跟着出现和消失，两个网速的右边跟着让出和收回', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => LiveTraffic.since.value = null);
+      try {
+        await open(tester, 1400);
+        final usage = find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage));
+        final edge = rectOf(tester, 'home-disconnect').right;
+        expect(usage, findsNothing, reason: '前提：没看到连接开始时没有「本次」');
+        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5));
+        LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
+        await tester.pump();
+        expect(usage, findsOneWidget, reason: '页面开着时看到连接开始，没有画「本次」');
+        expect(rectOf(tester, 'home-speed').right, lessThan(edge - 100), reason: '有「本次」时网速没有让出右边');
+        LiveTraffic.since.value = null;
+        await tester.pump();
+        expect(usage, findsNothing, reason: '清掉连接开始以后「本次」还在');
+        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5), reason: '没有「本次」时网速的右边没有收回到「断开」');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {

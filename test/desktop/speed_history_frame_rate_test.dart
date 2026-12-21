@@ -151,7 +151,11 @@ void main() {
     await tick(_mb);
     await tester.pump(const Duration(seconds: 1));
     await tick(2 * _mb);
+    // 第一帧记下滑动的起点，这时线还没动
+    await tester.pump();
+    final start = _stroke(tester).getBounds();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(_stroke(tester).getBounds(), isNot(start), reason: '盖住之前线没有在滑');
     tickers.value = false;
     await tester.pump();
     final covered = _stroke(tester).getBounds();
