@@ -42,6 +42,32 @@ App 启动时由 `lib/src/common/emoji_font_loader.dart` 经
    下载该 tag 下的 `fonts/NotoColorEmoji.ttf` 与 `fonts/LICENSE` 覆盖本目录；
 2. 更新本 README 的版本锚定信息；
 3. `flutter run -d windows` 验证代理页 emoji 彩色渲染（含国旗）。
+4. 重新生成节点国旗的随包图片（见下一节）。
+
+## 节点国旗的随包图片（`assets/flags/`，仅 Windows 平台打包）
+
+这份字体里的国旗是位图，只有 109 px 一档。Windows 上 emoji 走 DirectWrite 路径绘制，
+位图缩到界面字号时按最近邻取样，国旗边缘出锯齿。所以单独画国旗的两处
+（节点行最前面的国旗、主页当前节点的大旗）在 Windows 上改画图片：
+`lib/src/ui/widgets/flag_badge.dart` 的 `FlagBadge` 按 `FilterQuality.medium` 缩小（解码时带 mipmap）。
+占位和原来的那段字一样大；没有对应图、或者不是 Windows 时照旧画字。夹在文字中间的国旗仍然是字。
+
+- 来源：本目录的 `NotoColorEmoji.ttf`。每张图是字体 CBDT 表里一面旗的 PNG 数据，原样拷出，不重新编码；
+  文件名是两个区域指示符对应的小写字母（`🇯🇵` → `jp.png`）。
+- 不放图的旗：字体不认识、排成通用「未知旗」的组合；界面上不画的旗（`lib/src/utils/node_name.dart` 的 `_hiddenFlags`）。
+- 有图的代码表在 `lib/src/ui/widgets/flag_image_codes.dart`，和图一起生成，不要手改；
+  `test/ui/widgets/flag_images_test.dart` 检查两者一一对应。
+- 许可证：`assets/flags/LICENSE.txt`。这些图按字体的衍生物处理，和字体一样用 OFL 1.1，文件开头写明来源。
+- pubspec.yaml 里 `assets/flags/` 也是平台条件 asset，只给 windows。
+
+重新生成（升级字体后要做）：
+
+```bash
+# 依赖 Python 3.9+ 与 HarfBuzz 的 hb-shape（macOS：brew install harfbuzz；Debian / Ubuntu：apt install libharfbuzz-bin）
+python3 scripts/extract_flag_images.py
+```
+
+脚本先删掉 `assets/flags/` 下原有的 PNG 再写，许可证文件不动；升级字体后把 `LICENSE.txt` 开头的版本号一起改掉。
 
 
 ---
