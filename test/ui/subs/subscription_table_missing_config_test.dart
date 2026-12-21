@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -106,6 +107,63 @@ void main() {
     await tester.tap(find.text(name));
     await tester.pump();
     expect(switched, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('桌面：更新失败后写出原因，点这一行仍是先更新，不换成当前订阅', (tester) async {
+    var switched = 0;
+    var fetched = 0;
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      entry: entry,
+      configMissing: true,
+      onTap: () => switched++,
+      fetcher: (profile) async {
+        fetched++;
+        throw Exception('fetch failed');
+      },
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
+    // 失败以后条目带上了库里的行，配置仍然没有读出来
+    expect(cubit.state.entryOf(id)?.profile, isNotNull);
+    expect(cubit.state.entryOf(id)?.singBox, isNull);
+    expect(find.byKey(const ValueKey('subscription_failure')), findsOneWidget, reason: '配置缺失时更新失败的原因也要写出来');
+    await tester.tap(find.text(name));
+    await tester.pump();
+    expect(switched, 0, reason: '配置没有读出来的订阅不能被换成当前订阅');
+    expect(fetched, 2, reason: '点这一行要发起更新');
+    expect(find.text(note), findsOneWidget);
+    await waitUntil(tester, () => cubit.state.entryOf(id)?.syncStatus == SyncStatus.error);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('桌面：只改了名字，点这一行仍是先更新，不换成当前订阅', (tester) async {
+    const renamed = '示例订阅 2';
+    var switched = 0;
+    var fetched = 0;
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      entry: entry,
+      configMissing: true,
+      onTap: () => switched++,
+      fetcher: (profile) async {
+        fetched++;
+        throw Exception('fetch failed');
+      },
+    );
+    await tester.pumpAndSettle();
+    // 编辑订阅只改名称：缓存里换上新的行，配置仍然没有读出来
+    cubit.updateCachedProfile(id, ProfileEntry(id: id, userOrder: 0, name: renamed, url: 'https://example.com/sub'));
+    await tester.pumpAndSettle();
+    expect(find.text(renamed), findsOneWidget);
+    await tester.tap(find.text(renamed));
+    await tester.pump();
+    expect(switched, 0, reason: '配置没有读出来的订阅不能被换成当前订阅');
+    expect(fetched, 1, reason: '点这一行要发起更新');
+    expect(find.text(note), findsOneWidget);
+    await waitUntil(tester, () => cubit.state.entryOf(id)?.failure != null);
+    await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('手机：仍然不显示这种订阅', (tester) async {

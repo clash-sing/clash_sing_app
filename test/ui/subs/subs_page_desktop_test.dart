@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -36,6 +37,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/recording_vpn_bloc.dart';
 import 'subs_page_tv_harness.dart' show FakeItemCubit, FakeSubsCubit;
 import '../../helpers/menu_semantics.dart';
+import '../widgets/subscription_row_harness.dart' show kRowConfigJson;
 
 const _gb = 1024 * 1024 * 1024;
 
@@ -116,7 +118,12 @@ void main() {
     lastUpdated: updated ?? DateTime(now.year, now.month, now.day, 0, 5),
   );
 
-  SubscriptionItemEntry entry(ProfileEntry p) => SubscriptionItemEntry(profile: p, syncStatus: SyncStatus.success);
+  // 正常的订阅：配置文件读出来了（没有 singBox 的条目是「配置文件不在」那一种）
+  SubscriptionItemEntry entry(ProfileEntry p) => SubscriptionItemEntry(
+    profile: p,
+    singBox: SingBox.fromJson(jsonDecode(kRowConfigJson) as Map<String, dynamic>),
+    syncStatus: SyncStatus.success,
+  );
 
   /// 三个订阅：流量够的、快用完的、没有提供流量和到期的。
   List<SubscriptionItemEntry> three() => [

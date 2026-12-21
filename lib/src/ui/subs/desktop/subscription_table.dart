@@ -201,8 +201,8 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       });
       return const SizedBox.shrink();
     }
-    // 条目里没有订阅行：配置文件读不出来，更新以后才能用（更新失败时条目会带上库里的行，照常写失败的原因）
-    final missing = entry.profile == null;
+    // 条目里没有读出来的配置：更新以后才能用。更新失败、编辑改名后条目会带上库里的行，配置仍然没有
+    final missing = entry.singBox == null;
     final shown = entry.copyWith(profile: profile);
     final menu = subscriptionMenuItems(context, id);
     return ContextMenuRegion(
@@ -244,9 +244,11 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       expireAt: expiryDate(profile.expireAt),
     );
     final busy = entry.syncStatus == SyncStatus.loading;
-    // 配置文件读不出来（[missing]）：名字下面写「更新后可用」，不算更新失败
+    // 配置文件读不出来（[missing]）：名字下面写「更新后可用」，读不出来本身不算更新失败，更新失败了照常写原因
     // 失败以后正在重试的这段时间里，失败的那一行不收起
-    final failed = !missing && (entry.syncStatus == SyncStatus.error || (busy && entry.failure != null));
+    final failed =
+        (entry.syncStatus == SyncStatus.error && (!missing || entry.failure != null)) ||
+        (busy && entry.failure != null);
     // 这一行下面有一小行（失败的原因、跳过的节点）
     final noted = failed || entry.skipped.isNotEmpty;
     final count = '${profile.outboundsCount ?? '--'}';
@@ -258,7 +260,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
         l10n,
         name: profile.name,
         current: current,
-        sync: missing && !busy ? null : entry.syncStatus,
+        sync: missing && !busy && !failed ? null : entry.syncStatus,
         failure: entry.failure,
         failureNodes: entry.failureNodes,
         summary: summary,
