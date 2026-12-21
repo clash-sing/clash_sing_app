@@ -1318,8 +1318,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 列表左右各 14，每一行里左右各 10：和行里判断写不写类型用同一个宽度
-          // 嵌在主页里的没有列头：那里只有名字和延迟两样，再加一行「名称 / 延迟」只是多一层字。
-          // 协议和组的类型在节点页
+          // 嵌在主页里的没有列头：名字、类型、延迟一眼认得出，再加一行列头只是多一层字
           if (widget.embedded)
             const SizedBox(height: 6)
           else
