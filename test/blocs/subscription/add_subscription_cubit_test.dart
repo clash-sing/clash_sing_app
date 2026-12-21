@@ -408,9 +408,27 @@ void main() {
     expect(cubit.state.isLoading, isFalse);
   });
 
-  test('取消有没有起作用：下载期间取消返回 true；下载已经回来、开始写库以后取消返回 false，保存照常完成', () async {
+  test('取消有没有起作用：没有在保存时返回 false；下载已经回来、正在写库时返回 false，仍在转圈，保存照常完成', () async {
     final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-late-cancel.json');
     await subFile.writeAsString(kMinimalConfigJson);
+    // 换一个在写配置文件时停住的仓库（同一个库）：第一次取配置文件路径时报「正在写」，
+    // 等放行后才往下写。这时行已经进库，保存还没结束
+    final writing = Completer<void>();
+    final release = Completer<void>();
+    final basePathOf = testProfilePathOf(tmpDir.path);
+    final gatedRepo = ProfileRepository(
+      db: db,
+      pathOf: (id) async {
+        if (!writing.isCompleted) {
+          writing.complete();
+          await release.future;
+        }
+        return basePathOf(id);
+      },
+    );
+    await gatedRepo.ready;
+    sl.unregister<ProfileRepository>();
+    sl.registerSingleton<ProfileRepository>(gatedRepo);
     final profileCubit = ProfileCubit();
     addTearDown(profileCubit.close);
     sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
@@ -424,14 +442,17 @@ void main() {
 
     cubit.updateLink(subFile.uri.toString());
     final saving = cubit.saveSubscription();
-    // 等到这次保存写进库（下载已经回来、过了能取消的那一刻）
-    while (repo.getProfiles().isEmpty) {
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+    // 停在写库中途：下载已经回来，保存还没结束
+    await writing.future;
     expect(cubit.cancelSave(), isFalse);
+    expect(cubit.state.isLoading, isTrue);
+
+    release.complete();
     final result = await saving;
     expect(result.isSuccess, isTrue);
     expect(result.cancelled, isFalse);
+    expect(gatedRepo.getProfiles(), hasLength(1));
+    expect(cubit.state.isLoading, isFalse);
   });
 
   test('updateProfile 编辑保存：更新 name/url/interval，不改配置文件', () async {
