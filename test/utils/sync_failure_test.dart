@@ -211,6 +211,23 @@ void main() {
           expect(saveFailedText(l10n, f), isNot(saveFailedText(zh, f)), reason: '$f');
         }
       }
+      // 带状态码的几句：等于本语言自己的句子；繁体另外不能和简体一样（漏译回退成简体时会相同）。
+      for (final l10n in [en, hant]) {
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 410), l10n.saveFailedGone);
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 403), l10n.saveFailedAccessDenied(403));
+        expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 429), l10n.saveFailedTooManyRequests);
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 400), l10n.saveFailedHttpStatus(400));
+        expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 502), l10n.saveFailedServerError(502));
+      }
+      for (final (f, code) in [
+        (SyncFailure.linkInvalid, 410),
+        (SyncFailure.linkInvalid, 403),
+        (SyncFailure.serverError, 429),
+        (SyncFailure.linkInvalid, 400),
+        (SyncFailure.serverError, 502),
+      ]) {
+        expect(saveFailedText(hant, f, statusCode: code), isNot(saveFailedText(zh, f, statusCode: code)), reason: '$code');
+      }
     });
 
     test('原因不明：没有别的线索，带上原文的第一行（最多 80 个字符）；连原文也没有才只写「保存失败」', () {
