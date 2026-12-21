@@ -527,13 +527,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   List<GlobalKey> _tabKeys = [];
 
+  /// 左边那一列（见 [_buildGroupRail]）每一组一个，和 [_tabKeys] 一样用来把选中的组滚出来。
+  List<GlobalKey> _railKeys = [];
+
   void _onTabChanged() {
     if (!mounted) return;
     setState(() {});
-    // 左右滑到屏幕外的代理组时，顶上的标签跟着滚到看得见的地方
+    // 换到屏幕外的代理组时，顶上的标签（或左边那一列）跟着滚到看得见的地方
     final index = _tabController?.index ?? 0;
-    final target = index < _tabKeys.length
-        ? _tabKeys[index].currentContext
+    final keys = _rail ? _railKeys : _tabKeys;
+    final target = index < keys.length
+        ? keys[index].currentContext
         : null;
     if (target != null) {
       Scrollable.ensureVisible(
@@ -749,64 +753,76 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 现在看的那一组用选中行的底色，名字是深蓝的粗体。
   Widget _buildGroupRail(ProxiesState state, TabController controller) {
     final l10n = S.of(context);
-    final tone = AppTone.of(context);
     final shown = controller.index.clamp(0, state.groups.length - 1);
     String way(ClientGroup g) => switch (g.type) {
       OutboundType.selector => l10n.groupManual,
       OutboundType.urltest => l10n.groupAuto,
       _ => g.type,
     };
-    return ListView.builder(
+    // 一次排出全部的组（不按需排）：换到屏幕外的组时要找得到那一行，才能把它滚出来（见 _onTabChanged）
+    return SingleChildScrollView(
       key: const ValueKey('proxies-group-rail'),
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
-      itemCount: state.groups.length,
-      itemBuilder: (context, i) {
-        final group = state.groups[i];
-        final selected = i == shown;
-        final chosen = group.selected;
-        final note = chosen.isEmpty ? way(group) : '${way(group)} · ${displayNodeName(chosen)}';
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: HoverBuilder(
-            builder: (context, hovered) => Tile(
-              radius: PointerDensity.rowRadius,
-              selected: selected,
-              adapt: false,
-              color: selected
-                  ? DesktopLook.selectedFill(tone)
-                  : hovered
-                  ? DesktopLook.hover(tone)
-                  : tone.card.withValues(alpha: 0),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              minHeight: scaledExtent(context, 50),
-              onTap: () => controller.animateTo(i),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    group.tag,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppType.s14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      color: selected ? tone.sel : tone.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppType.s12, color: tone.mut),
-                  ),
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (var i = 0; i < state.groups.length; i++) _buildRailRow(state.groups[i], i, shown, controller, way)],
+      ),
+    );
+  }
+
+  /// 左边那一列里的一组：组名，下面一行小字写怎么选和选中的节点。
+  Widget _buildRailRow(
+    ClientGroup group,
+    int i,
+    int shown,
+    TabController controller,
+    String Function(ClientGroup) way,
+  ) {
+    final tone = AppTone.of(context);
+    final selected = i == shown;
+    final chosen = group.selected;
+    final note = chosen.isEmpty ? way(group) : '${way(group)} · ${displayNodeName(chosen)}';
+    return Padding(
+      key: i < _railKeys.length ? _railKeys[i] : null,
+      padding: const EdgeInsets.only(bottom: 2),
+      child: HoverBuilder(
+        builder: (context, hovered) => Tile(
+          radius: PointerDensity.rowRadius,
+          selected: selected,
+          adapt: false,
+          color: selected
+              ? DesktopLook.selectedFill(tone)
+              : hovered
+              ? DesktopLook.hover(tone)
+              : tone.card.withValues(alpha: 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          minHeight: scaledExtent(context, 50),
+          onTap: () => controller.animateTo(i),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                group.tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppType.s14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  color: selected ? tone.sel : tone.ink,
+                ),
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: AppType.s12, color: tone.mut),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -1123,6 +1139,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }
     if (_tabController?.length == length) return;
     _tabKeys = List.generate(length, (_) => GlobalKey());
+    _railKeys = List.generate(length, (_) => GlobalKey());
     // 重建时尽量保留当前停留在的 Tab
     final preservedIndex = _tabController == null
         ? 0

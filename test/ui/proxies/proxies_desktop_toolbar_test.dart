@@ -168,6 +168,37 @@ void main() {
     }
   });
 
+  testWidgets('电脑上窗口宽、代理组很多：换到列表下面的组时，左边那一列跟着滚到看得见的地方', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        for (var g = 0; g < 30; g++)
+          ClientGroup(
+            tag: 'group-$g',
+            type: OutboundType.selector,
+            selectable: true,
+            selected: 'n$g-0',
+            isExpand: false,
+            items: [ClientGroupItem(tag: 'n$g-0', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0)],
+          ),
+      ];
+      await pump(tester, width: 1300);
+      final rail = find.byKey(const ValueKey('proxies-group-rail'));
+      final railRect = tester.getRect(rail);
+      // 主页上点「全部节点」看第 26 组
+      proxiesFocusGroup.value = 'group-25';
+      await tester.pumpAndSettle();
+      expect(find.text('n25-0'), findsOneWidget, reason: '右边换成了这一组');
+      final row = find.descendant(of: rail, matching: find.text('group-25'));
+      expect(row, findsOneWidget);
+      final rowRect = tester.getRect(row);
+      expect(rowRect.top, greaterThanOrEqualTo(railRect.top));
+      expect(rowRect.bottom, lessThanOrEqualTo(railRect.bottom));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('电脑上窗口不宽：仍是上面一排代理组标签，没有左边那一列', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
