@@ -206,8 +206,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   /// 取消正在进行的添加保存：不再转圈，留在这一页，链接留着；上一次失败的那一句也撤掉，
   /// 免得被当成这一次的结果。迟到的下载结果由 cubit 丢掉。
+  ///
+  /// 下载已经回来、正在写库时取消不了：说一句「正在保存」，等它保存完关页。
   void _cancelSave(AddSubscriptionCubit cubit) {
-    cubit.cancelSave();
+    if (!cubit.cancelSave()) {
+      SnackBarUtil.show(S.of(context).a11ySaving);
+      return;
+    }
     _linkInvalid.value = false;
     setState(() {
       _saving = false;

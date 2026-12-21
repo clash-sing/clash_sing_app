@@ -291,7 +291,7 @@ void main() {
 
     // 下载已经发出再取消
     await started.future;
-    cubit.cancelSave();
+    expect(cubit.cancelSave(), isTrue);
     // 不等下载：取消那一刻就不再转圈
     expect(cubit.state.isLoading, isFalse);
 
@@ -406,6 +406,32 @@ void main() {
     expect(result.errorMsg, isNull);
     expect(repo.getProfiles(), isEmpty);
     expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('取消有没有起作用：下载期间取消返回 true；下载已经回来、开始写库以后取消返回 false，保存照常完成', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-late-cancel.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) =>
+          ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent),
+    );
+    addTearDown(cubit.close);
+    // 没有在保存：没有可取消的
+    expect(cubit.cancelSave(), isFalse);
+
+    cubit.updateLink(subFile.uri.toString());
+    final saving = cubit.saveSubscription();
+    // 等到这次保存写进库（下载已经回来、过了能取消的那一刻）
+    while (repo.getProfiles().isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(cubit.cancelSave(), isFalse);
+    final result = await saving;
+    expect(result.isSuccess, isTrue);
+    expect(result.cancelled, isFalse);
   });
 
   test('updateProfile 编辑保存：更新 name/url/interval，不改配置文件', () async {

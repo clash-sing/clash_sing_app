@@ -96,6 +96,8 @@ void main() {
     int? profileId,
     // 给了就用它代替真的下载（保存的结果由测试决定）
     SubscriptionFetch? fetch,
+    // 给了就用它代替页面的 cubit（要控制保存走到哪一步时用）
+    AddSubscriptionCubit Function()? cubit,
     Locale locale = const Locale('zh'),
     // 从另一页推进来（能返回）；并且是不是为证书来的
     bool pushed = false,
@@ -123,10 +125,10 @@ void main() {
                     onPressed: () => Navigator.of(context).push(
                       DesktopDialogPage<void>(
                         maxHeight: 680,
-                        child: fetch == null
+                        child: fetch == null && cubit == null
                             ? SubscriptionPage(profileId: profileId, focusCertificate: focusCertificate)
                             : BlocProvider(
-                                create: (_) => AddSubscriptionCubit(fetch: fetch),
+                                create: (_) => cubit?.call() ?? AddSubscriptionCubit(fetch: fetch),
                                 child: SubscriptionPageMobile(profileId: profileId),
                               ),
                       ).createRoute(context),
@@ -135,10 +137,10 @@ void main() {
                   ),
                 ),
               )
-            : fetch == null
+            : fetch == null && cubit == null
             ? SubscriptionPage(profileId: profileId)
             : BlocProvider(
-                create: (_) => AddSubscriptionCubit(fetch: fetch),
+                create: (_) => cubit?.call() ?? AddSubscriptionCubit(fetch: fetch),
                 child: SubscriptionPageMobile(profileId: profileId),
               ),
         // 本文件断言简体中文文案（Task 16 起标签来自 l10n），显式固定
@@ -1454,6 +1456,54 @@ void main() {
       await expectCancelled(tester, profiles, pending);
     });
 
+    testWidgets('添加时下载已经回来、正在写库：按返回取消不了，照旧说「正在保存」，转圈留着', (tester) async {
+      await bootstrapDb(tester);
+      final done = (await tester.runAsync(() async => Completer<SaveResult>()))!;
+      await pumpPage(tester, pushed: true, cubit: () => _CommittedSaveCubit(done));
+      await tester.enterText(link, 'https://example.com/new');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('正在保存'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(SubscriptionPageMobile), findsOneWidget);
+      // 保存完成：关页
+      await tester.runAsync(() async {
+        done.complete(SaveResult(isSuccess: true));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(SubscriptionPageMobile), findsNothing);
+    });
+
+    testWidgets('编辑时保存进行中按系统返回：不问「放弃修改？」，说「正在保存」，留在这一页等结果', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late int profileId;
+      await tester.runAsync(() async {
+        profileId = await profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+          configJson: '{}',
+        );
+      });
+      await pumpPage(tester, profileId: profileId, pushed: true);
+      await tester.enterText(find.byKey(const ValueKey('subscription-name')), 'B');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.text('正在保存'), findsOneWidget);
+      expect(find.byType(SubscriptionPageMobile), findsOneWidget);
+      await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('添加时只敲了空白：不算填了东西，返回不问', (tester) async {
       await bootstrapDb(tester);
       await pumpPage(tester, pushed: true);
@@ -1566,4 +1616,20 @@ void main() {
       expect(find.text('放弃修改？'), findsNothing);
     });
   });
+}
+
+/// 下载已经回来、正在写库的那一段：保存停在 [done] 上，取消不起作用。
+class _CommittedSaveCubit extends AddSubscriptionCubit {
+  _CommittedSaveCubit(this.done);
+
+  final Completer<SaveResult> done;
+
+  @override
+  Future<SaveResult> saveSubscription() {
+    emit(state.copyWith(isLoading: true));
+    return done.future.whenComplete(() => emit(state.copyWith(isLoading: false)));
+  }
+
+  @override
+  bool cancelSave() => false;
 }

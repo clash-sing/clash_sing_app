@@ -195,10 +195,13 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
 
   /// 取消正在进行的添加保存：马上停止转圈。插件的下载不能中途停下，它在后台跑完；
   /// 回来的结果丢掉，不写库、不选中。
-  void cancelSave() {
-    if (_pendingSave == null) return;
+  ///
+  /// 返回有没有取消成。下载已经回来、开始写库以后不能再取消，返回 false，保存照常完成。
+  bool cancelSave() {
+    if (_pendingSave == null) return false;
     _pendingSave = null;
     if (!isClosed) emit(state.copyWith(isLoading: false));
+    return true;
   }
 
   /// 新增订阅：重抓解析 → 组装行落库 + 配置文件落盘。
