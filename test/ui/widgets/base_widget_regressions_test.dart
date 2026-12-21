@@ -135,4 +135,23 @@ void main() {
       expect(f.active, isFalse);
     });
   });
+
+  testWidgets('页面大标题读屏报「标题」，可以按标题跳过去；有没有两边的按钮都一样', (tester) async {
+    final handle = tester.ensureSemantics();
+    for (final page in [
+      const PageTitle(title: '设置'),
+      PageTitle(
+        title: '编辑订阅',
+        leading: RoundIconButton(icon: CsIcons.arrowBack, tooltip: 'back', onTap: () {}),
+      ),
+    ]) {
+      await tester.pumpWidget(app(SizedBox(width: 340, child: page)));
+      expect(
+        tester.getSemantics(find.text(page.title)),
+        isSemantics(label: page.title, isHeader: true),
+        reason: page.title,
+      );
+    }
+    handle.dispose();
+  });
 }

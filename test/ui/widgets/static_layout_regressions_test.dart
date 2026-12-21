@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,6 +90,25 @@ void main() {
       expect(thumb(), tone.onSel, reason: '第 ${i + 1} 帧圆钮');
     }
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('鼠标操作的平台、开关关着：深色和浅色下圆钮都是亮的（和侧栏连接开关的滑块一样）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final brightness in Brightness.values) {
+        await tester.pumpWidget(MaterialApp(
+          theme: appTheme(brightness, connected: false),
+          home: const Scaffold(body: Center(child: CsSwitch(value: false))),
+        ));
+        await tester.pumpAndSettle();
+        final thumb = (tester.widget<Container>(find.byKey(const ValueKey('cs-switch-thumb'))).decoration!
+                as BoxDecoration)
+            .color!;
+        expect(thumb, const Color(0xFFFFFFFF), reason: '$brightness');
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('CsSwitch 开关时圆钮仍然滑过去、大小渐变', (tester) async {

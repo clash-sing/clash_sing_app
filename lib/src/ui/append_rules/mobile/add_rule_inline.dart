@@ -1,30 +1,20 @@
 import 'dart:math' as math;
 
-import 'package:flutter/semantics.dart';
-import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/blocs/append_rules/add_rule_cubit.dart';
-import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/constants/append_rule_target.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/append_rules/add_rule_form.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/rule_group_row.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/rule_type_row.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
-import 'package:clash_sing_app/src/utils/process_rule.dart';
-import 'package:clash_sing_app/src/utils/rule_guess.dart';
 import 'package:clash_sing_app/src/utils/rule_target.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 添加规则：就在规则页里完成，不弹窗。
@@ -65,53 +55,14 @@ class AddRuleInline extends StatefulWidget {
   State<AddRuleInline> createState() => _AddRuleInlineState();
 }
 
-class _AddRuleInlineState extends State<AddRuleInline> {
-  late final AddRuleCubit _cubit = AddRuleCubit(profileId: widget.profileId);
-  final _value = TextEditingController();
-  final _focus = FocusNode();
-  final _invalid = ValueNotifier<int>(0);
+class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
+  @override
+  int? get formProfileId => widget.profileId;
+
   bool _open = false;
 
   /// 「+」和「×」之间转过：第一次出现时不转。
   bool _turned = false;
-
-  /// 自己选的匹配方式；null 是跟着内容自动认。
-  String? _chosen;
-  String? _error;
-
-  /// 现在按什么匹配，以及会存下来的值；认不出是 null。
-  ({String type, String value})? get _match {
-    final raw = _value.text.trim();
-    final chosen = _chosen;
-    final guess = guessRule(raw);
-    if (chosen == null) return guess;
-    // 选的类型和认出来的是同一种内容（域名、地址、端口范围）：网址、通配这些写法照样只取有用的部分
-    final sameKind = switch (guess?.type) {
-      RuleRegistry.domainSuffix => const [RuleRegistry.domainSuffix, RuleRegistry.domain, RuleRegistry.domainKeyword],
-      RuleRegistry.ipCidr => const [RuleRegistry.ipCidr, RuleRegistry.sourceIpCidr],
-      RuleRegistry.portRange => const [RuleRegistry.portRange, RuleRegistry.sourcePortRange],
-      _ => const <String>[],
-    };
-    // `.cn` 按关键字匹配时，开头的点是关键字的一部分
-    final dotted = chosen == RuleRegistry.domainKeyword && raw.startsWith('.');
-    if (guess != null && sameKind.contains(chosen) && !dotted) return (type: chosen, value: guess.value);
-    final value = switch (chosen) {
-      RuleRegistry.processName || RuleRegistry.processPath => tidyProcessRule(chosen, raw),
-      // 内核拿小写的域名来比
-      RuleRegistry.domain || RuleRegistry.domainSuffix || RuleRegistry.domainKeyword => raw.toLowerCase(),
-      _ => raw,
-    };
-    return (type: chosen, value: value);
-  }
-
-  @override
-  void dispose() {
-    _cubit.close();
-    _value.dispose();
-    _focus.dispose();
-    _invalid.dispose();
-    super.dispose();
-  }
 
   void _toggle() {
     setState(() {
@@ -122,56 +73,27 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     });
     widget.onOpenChanged?.call(_open);
     if (_open) {
-      _focus.requestFocus();
+      ruleFocus.requestFocus();
     } else {
-      _focus.unfocus();
+      ruleFocus.unfocus();
     }
   }
 
   void _reset() {
-    _value.clear();
-    _chosen = null;
-    _error = null;
-    _cubit.updateTarget(AppendRuleTarget.direct);
-    _cubit.updateGroup(null);
+    ruleText.clear();
+    chosenType = null;
+    ruleError = null;
+    formCubit.updateTarget(AppendRuleTarget.direct);
+    formCubit.updateGroup(null);
   }
-
-  bool _submitting = false;
 
   Future<void> _submit() async {
     // 正在收起：这一条已经存下或取消了，但键盘还能按到「添加」
     if (!_open) return;
-    final l10n = S.of(context);
-    final match = _match;
-    final config = RuleRegistry.rules[match?.type];
-    final error = match == null
-        ? (_value.text.trim().isEmpty ? l10n.pleaseInputRule : l10n.ruleMatchUnknown)
-        : match.value.isEmpty
-        ? l10n.pleaseInputRule
-        : (config!.accepts(match.value) ? null : l10n.ruleFormatError);
-    if (match == null || config == null || error != null) {
-      // 没填对：输入框抖一下，下面写出原因
-      setState(() => _error = error);
-      _invalid.value++;
-      // 抖一下和变红只有看得见的人能收到：读屏播报原因
-      SemanticsService.sendAnnouncement(View.of(context), error!, Directionality.of(context));
-      return;
-    }
-    // 写库期间不接第二次提交（「添加」和键盘的完成键可以先后按到）
-    if (_submitting) return;
-    _submitting = true;
-    _cubit.updateRuleConfig(config);
-    _cubit.updateRuleValue(match.value);
-    // 写库回来时这块表单可能已经不在了（切了范围、离开了页面）：上层的回调现在就取出来
+    // 写库回来时这块表单可能已经不在了：上层的回调现在就取出来
     final onAdded = widget.onAdded;
-    final AppendRuleEntry? entry;
-    try {
-      entry = await _cubit.submit();
-    } finally {
-      _submitting = false;
-    }
+    final entry = await submitRule();
     if (entry == null) return;
-    // 规则已经落库：不管表单还在不在都要告诉上层，配置才会更新
     onAdded(entry);
     if (!mounted) return;
     // 这一条已经落库：收起。内容留到下次打开时才清
@@ -180,70 +102,27 @@ class _AddRuleInlineState extends State<AddRuleInline> {
       _turned = true;
     });
     widget.onOpenChanged?.call(false);
-    _focus.unfocus();
-  }
-
-  /// 替用户填好内容，光标放在末尾。
-  void _fill(String text) => _value.value = TextEditingValue(
-    text: text,
-    selection: TextSelection.collapsed(offset: text.length),
-  );
-
-  bool _picking = false;
-
-  /// 打开系统的文件选择框选一个程序：按进程路径匹配时填完整路径，否则填文件名。
-  Future<void> _pickProgram() async {
-    // 选择框要过一会儿才出现并锁住窗口，这之前双击会再开一个
-    if (_picking) return;
-    _picking = true;
-    final file = await FilePicker.pickFile(
-      dialogTitle: S.of(context).chooseProgram,
-      type: FileType.custom,
-      allowedExtensions: const ['exe'],
-      // 选择框开着时不能回到窗口里切换类型
-      windowsOptions: const WindowsOptions(lockParentWindow: true),
-    ).whenComplete(() => _picking = false);
-    final path = file?.path;
-    if (file == null || path == null || !mounted) return;
-    setState(() {
-      _fill(_match?.type == RuleRegistry.processPath ? path : file.name);
-      _error = null;
-    });
+    ruleFocus.unfocus();
   }
 
   void _selectType(String type) => setState(() {
-    // 从进程路径换成进程名：只留文件名，不用重选
-    final match = _match;
-    if (match != null && match.type == RuleRegistry.processPath && type == RuleRegistry.processName) {
-      _fill(match.value.split(RegExp(r'[\\/]')).last);
-    }
-    _chosen = type;
-    _error = null;
+    chosenType = type;
+    ruleError = null;
   });
 
   /// 「匹配方式」一行右边的字：类型，和它怎么匹配。会改写内容的（网址只取域名）写改写后的值，
   /// 端口范围的说明是一个例子，容易看成认出来的范围，也写值。
   String _matchLabel(BuildContext context) {
     final l10n = S.of(context);
-    final match = _match;
-    if (match == null) return _value.text.trim().isEmpty ? l10n.ruleMatchAuto : l10n.ruleMatchPick;
+    final match = ruleMatch;
+    if (match == null) return ruleText.text.trim().isEmpty ? l10n.ruleMatchAuto : l10n.ruleMatchPick;
     final config = RuleRegistry.rules[match.type]!;
     final showValue =
         match.value.isNotEmpty &&
         (match.type == RuleRegistry.portRange ||
             match.type == RuleRegistry.sourcePortRange ||
-            match.value.toLowerCase() != _value.text.trim().toLowerCase());
+            match.value.toLowerCase() != ruleText.text.trim().toLowerCase());
     return '${config.getLabel(context)} · ${showValue ? match.value : config.getDesc(context)}';
-  }
-
-  /// 没选匹配方式时输入框里的提示：列出认得出的几种。
-  String _hint(BuildContext context) {
-    final app = switch (defaultTargetPlatform) {
-      _ when !isDesktopPlatform => RuleRegistry.packageName,
-      TargetPlatform.windows => RuleRegistry.processName,
-      _ => RuleRegistry.processPath,
-    };
-    return S.of(context).ruleInputHint(RuleRegistry.rules[app]!.getLabel(context).toLowerCase());
   }
 
   /// 第一行右边的圆：收起时是深蓝的「+」（这一页唯一的主要动作）。展开后它是「×」（取消），
@@ -282,20 +161,13 @@ class _AddRuleInlineState extends State<AddRuleInline> {
     const outer = Radius.circular(Tiles.outer);
     final bottom = widget.joinBottom ? inner : outer;
     const targets = AppendRuleTarget.values;
-    final type = _match?.type;
-    final process = type != null && isProcessRule(type);
-    // macOS 的一个应用常由几个程序组成，只填选中的那一个不够，所以只有 Windows 能选
-    final canPick =
-        defaultTargetPlatform == TargetPlatform.windows && (process || (_chosen == null && _value.text.trim().isEmpty));
+    final type = ruleMatch?.type;
     // 收起和填写时第一行一样高，点开时下面不跳
     final rowHeight = scaledExtent(context, 60);
-    final fill = isDesktopPlatform ? DesktopLook.fill(tone) : tone.card;
-    // 鼠标操作的平台上行和输入框都是小圆角（见 Tile）
-    final fieldRadius = BorderRadius.vertical(top: isDesktopPlatform ? inner : outer, bottom: inner);
-    final fieldPad = isDesktopPlatform ? 6.0 : 8.0;
+    const fieldRadius = BorderRadius.vertical(top: outer, bottom: inner);
     final groups = widget.groups;
     final pickGroup =
-        groups != null && groups.others.isNotEmpty && _cubit.state.target == AppendRuleTarget.match;
+        groups != null && groups.others.isNotEmpty && formCubit.state.target == AppendRuleTarget.match;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -307,13 +179,13 @@ class _AddRuleInlineState extends State<AddRuleInline> {
             minHeight: rowHeight,
             radius: BorderRadius.vertical(top: outer, bottom: bottom),
             padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-            semanticLabel: [l10n.addRule, _hint(context)].join(l10n.a11ySeparator),
+            semanticLabel: [l10n.addRule, ruleInputHint(context)].join(l10n.a11ySeparator),
             onTap: _toggle,
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    _hint(context),
+                    ruleInputHint(context),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, color: tone.mut),
@@ -326,15 +198,15 @@ class _AddRuleInlineState extends State<AddRuleInline> {
           )
         else
           Shake(
-            signal: _invalid,
+            signal: ruleInvalid,
             // 聚焦是整块一圈的深蓝框，值不合规是红框（见 FieldFrame）；输入框自己不画线
             child: FieldFrame(
               radius: fieldRadius,
-              error: _error != null,
+              error: ruleError != null,
               child: Container(
                 constraints: BoxConstraints(minHeight: pointerExtent(rowHeight)),
                 decoration: BoxDecoration(
-                  color: fill,
+                  color: tone.card,
                   borderRadius: fieldRadius,
                 ),
                 child: Row(
@@ -342,43 +214,27 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                     Expanded(
                       child: TextField(
                         key: const ValueKey('rule-value'),
-                        controller: _value,
-                        focusNode: _focus,
+                        controller: ruleText,
+                        focusNode: ruleFocus,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _submit(),
                         // 匹配方式跟着内容变
-                        onChanged: (_) => setState(() => _error = null),
+                        onChanged: (_) => setState(() => ruleError = null),
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                         decoration: InputDecoration(
                           filled: false,
                           floatingLabelBehavior: FloatingLabelBehavior.always,
-                          labelText: _error ?? l10n.addRule,
-                          labelStyle: TextStyle(fontSize: 14, color: _error != null ? tone.bad : tone.mut),
-                          hintText: RuleRegistry.rules[_chosen]?.example ?? _hint(context),
+                          labelText: ruleError ?? l10n.addRule,
+                          labelStyle: TextStyle(fontSize: 14, color: ruleError != null ? tone.bad : tone.mut),
+                          hintText: RuleRegistry.rules[chosenType]?.example ?? ruleInputHint(context),
                           hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
-                          contentPadding: EdgeInsets.fromLTRB(18, fieldPad, 8, fieldPad),
+                          contentPadding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                         ),
                       ),
                     ),
-                    if (canPick)
-                      Capsule(
-                        key: const ValueKey('pick-program'),
-                        size: CapsuleSize.action,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        color: tone.page,
-                        onTap: _pickProgram,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(CsIcons.folderOpen, size: 16, color: tone.ink),
-                            const SizedBox(width: 6),
-                            CapsuleLabel(l10n.chooseProgram, size: CapsuleSize.action, color: tone.ink),
-                          ],
-                        ),
-                      ),
                     // 圆的右边和收起时的「+」在同一个位置
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 12 - (pointerExtent(48) - 36) / 2),
@@ -406,17 +262,6 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       RuleTypeRow(type: type, value: _matchLabel(context), onSelect: _selectType),
-                      // 系统代理模式下，不走系统代理的程序内核看不到，按程序的规则也就不起作用
-                      if (process &&
-                          context.select((GlobalSettingsCubit c) => c.state.proxyMode == ProxyMode.systemProxy))
-                        Padding(
-                          key: const ValueKey('process-rule-note'),
-                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
-                          child: Text(
-                            l10n.processRuleProxyNote,
-                            style: TextStyle(fontSize: 12, height: 1.45, color: tone.mut),
-                          ),
-                        ),
                       const SizedBox(height: Tiles.gap),
                       // 去向：三选一
                       SlideGrid(
@@ -428,9 +273,9 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                         // 这一组拼块到这里为止（下面是胶囊形的动作）：下边是收尾的大圆角。
                         // 下面还有「代理组」一行时，由那一行收尾
                         joinBottom: pickGroup,
-                        selected: targets.indexOf(_cubit.state.target).clamp(0, targets.length - 1),
+                        selected: targets.indexOf(formCubit.state.target).clamp(0, targets.length - 1),
                         labelOf: (i) => l10n.a11yRuleTarget(_targetLabel(l10n, targets[i])),
-                        onSelect: (i) => setState(() => _cubit.updateTarget(targets[i])),
+                        onSelect: (i) => setState(() => formCubit.updateTarget(targets[i])),
                         itemBuilder: (context, i, selected) => FitLabel(
                           _targetLabel(l10n, targets[i]),
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
@@ -444,9 +289,9 @@ class _AddRuleInlineState extends State<AddRuleInline> {
                                 padding: const EdgeInsets.only(top: Tiles.gap),
                                 child: RuleGroupRow(
                                   groups: groups,
-                                  group: _cubit.state.group,
+                                  group: formCubit.state.group,
                                   radius: const BorderRadius.vertical(top: inner, bottom: outer),
-                                  onSelect: (group) => setState(() => _cubit.updateGroup(group)),
+                                  onSelect: (group) => setState(() => formCubit.updateGroup(group)),
                                 ),
                               ),
                       ),

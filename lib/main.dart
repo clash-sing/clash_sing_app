@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -92,16 +94,8 @@ void main(List<String> args) async {
   // 窗口在 MMKV 之后：要读上次关掉时窗口的位置和尺寸
   // 开机自启：窗口不弹出来，只在托盘里。托盘没起来时仍然显示窗口，不然找不到它
   final startHidden = io.Platform.isWindows && args.contains(autoStartArg);
-  await _initDesktopWindow(show: !startHidden);
+  await prepareDesktopWindow();
   await TrayService.instance.init();
-  if (startHidden && !TrayService.instance.isReady) {
-    await windowManager.show();
-    // 这时还没注册窗口监听，收不到 show 事件：推迟的最大化在这里做
-    if (_maximizeOnFirstShow) {
-      _maximizeOnFirstShow = false;
-      await windowManager.maximize();
-    }
-  }
   // 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
   if (AutoStartService.instance.isEnabled) await AutoStartService.instance.enable();
   await PubspecReader().init();
@@ -147,6 +141,11 @@ void main(List<String> args) async {
   }
 
   runApp(appProviders(child: const MyApp()));
+  // 界面画出来以后才显示窗口：上面的初始化还在走的时候不先摆一个空窗口；
+  // 开机自启且托盘已就绪时留在托盘里不显示
+  if (isDesktopPlatform && (!startHidden || !TrayService.instance.isReady)) {
+    unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => showDesktopWindow()));
+  }
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
@@ -180,16 +179,17 @@ Widget appProviders({required Widget child}) => MultiBlocProvider(
   child: child,
 );
 
-/// 隐藏启动时推迟到窗口第一次显示时再做的最大化（见 _initDesktopWindow），只用一次。
+/// 推迟到窗口第一次显示时再做的最大化（见 [prepareDesktopWindow]、[showDesktopWindow]），只用一次。
 bool _maximizeOnFirstShow = false;
 
-/// 桌面端窗口初始化 — 设置初始大小并允许调整
-Future<void> _initDesktopWindow({bool show = true}) async {
+/// 桌面端窗口初始化：设好标题栏、尺寸和位置，不显示（显示见 [showDesktopWindow]）。
+@visibleForTesting
+Future<void> prepareDesktopWindow() async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) {
     return;
   }
+  _maximizeOnFirstShow = false;
   await windowManager.ensureInitialized();
-  const minimumSize = Size(400, 600);
   // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
   Size? available;
   Offset? origin;
@@ -211,11 +211,15 @@ Future<void> _initDesktopWindow({bool show = true}) async {
         for (final d in displays)
           if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
       ],
-      minimum: minimumSize,
+      minimum: minimumWindowSize,
     );
   } catch (_) {}
+  // 上次退出时是最大化的：留到显示窗口那一步再最大化（对隐藏的窗口最大化会把它显示出来）
+  if (SettingsStorage().windowMaximized) {
+    _maximizeOnFirstShow = true;
+  }
   final size =
-      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumWindowSize, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
   // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
   final position =
@@ -225,28 +229,26 @@ Future<void> _initDesktopWindow({bool show = true}) async {
           : initialWindowPosition(size: size, origin: origin, available: available));
   final options = WindowOptions(
     size: size,
-    minimumSize: minimumSize,
+    minimumSize: minimumWindowSize,
     title: 'Clash Sing',
     // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
     // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
     // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
-  await windowManager.waitUntilReadyToShow(options, () async {
-    if (position != null) await windowManager.setPosition(position);
-    // 上次退出时是最大化的就最大化开；没有可用的上次位置时先按默认的位置定位，再最大化。
-    // 隐藏启动时不最大化：对隐藏的窗口最大化会把它显示出来。等窗口第一次显示时再最大化
-    if (SettingsStorage().windowMaximized) {
-      if (show) {
-        await windowManager.maximize();
-      } else {
-        _maximizeOnFirstShow = true;
-      }
-    }
-    if (!show) return;
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  await windowManager.waitUntilReadyToShow(options);
+  if (position != null) await windowManager.setPosition(position);
+}
+
+/// 显示窗口并放到最前面（上次退出时是最大化的就先最大化）。
+@visibleForTesting
+Future<void> showDesktopWindow() async {
+  if (_maximizeOnFirstShow) {
+    _maximizeOnFirstShow = false;
+    await windowManager.maximize();
+  }
+  await windowManager.show();
+  await windowManager.focus();
 }
 
 class MyApp extends StatefulWidget {
@@ -311,6 +313,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
   }
 
   Future<void> _saveWindowBounds() async {
+    if (_maximizeOnFirstShow) return;
     try {
       // 最小化时窗口被挪到屏幕外面，那个位置不记
       if (await windowManager.isMinimized()) return;
@@ -406,13 +409,15 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面）
-                        child: ColoredBox(
-                          color: AppTone.of(context).page,
-                          child: WindowCaptionBar(
-                            child: isDesktopPlatform ? EscToBack(navigatorKey: navigatorKey, child: child!) : child!,
-                          ),
-                        ),
+                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
+                        // 底色又在它外面
+                        child: isDesktopPlatform
+                            ? WindowWash(
+                                child: WindowCaptionBar(
+                                  child: EscToBack(navigatorKey: navigatorKey, child: child!),
+                                ),
+                              )
+                            : ColoredBox(color: AppTone.of(context).page, child: child!),
                       ),
                     ),
                   );

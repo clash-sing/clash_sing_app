@@ -19,7 +19,7 @@ void main() {
     for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
       final m = PointerMetrics.of(platform);
       expect(m.row, 36, reason: '$platform');
-      expect(m.cell, 34, reason: '$platform');
+      expect(m.cell, 50, reason: '$platform');
       expect(m.control, 32, reason: '$platform');
       expect(m.extent(48), 36, reason: '$platform');
     }

@@ -49,6 +49,16 @@ class SZh extends S {
   String get minutes => '分钟';
 
   @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小时';
+  }
+
+  @override
   String get updateIntervalError => '至少 15 分钟';
 
   @override
@@ -221,6 +231,9 @@ class SZh extends S {
   String get ruleMatchUnknown => '请选择匹配方式';
 
   @override
+  String get ruleTypeNeeded => '认不出这是什么，选一个匹配方式';
+
+  @override
   String get ruleGroupSites => '网站';
 
   @override
@@ -237,6 +250,37 @@ class SZh extends S {
 
   @override
   String get ruleFormatError => '规则格式错误';
+
+  @override
+  String get ruleToolHint => '按 Enter 添加。可以直接粘贴网址。';
+
+  @override
+  String get ruleToolHintMac => '按 Return 添加。可以直接粘贴网址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 匹配';
+  }
+
+  @override
+  String get ruleContent => '内容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return '已添加 $value';
+  }
+
+  @override
+  String get copyRuleValue => '复制内容';
+
+  @override
+  String get rulesClearSelection => '取消选择';
 
   @override
   String get applyAppendRulesToast => '附加规则已生效。';
@@ -425,7 +469,7 @@ class SZh extends S {
   String get minimizeToTrayTitle => '关闭时最小化到托盘';
 
   @override
-  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘，后台继续运行';
+  String get minimizeToMenuBarTitle => '关闭时最小化到菜单栏';
 
   @override
   String get allowInsecureTitle => '允许不安全连接（全局默认）';
@@ -436,20 +480,20 @@ class SZh extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」';
+    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」';
   }
 
   @override
   String get launchAtLoginTitle => '开机自启';
 
   @override
-  String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
+  String get launchAtLoginSubtitle => '登录 Windows 时自动启动';
 
   @override
-  String get keepProxyOnExitTitle => '退出程序时保持代理开启';
+  String get keepProxyOnExitTitle => '退出时保持代理开启';
 
   @override
-  String get keepProxyOnExitSubtitle => '开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理';
+  String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
   String get trayShowWindow => '显示主窗口';
@@ -473,13 +517,9 @@ class SZh extends S {
   String get systemProxyPort => '系统代理端口';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（实际 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '现在实际用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -622,10 +662,15 @@ class SZh extends S {
   String get followGlobalDefault => '跟随全局';
 
   @override
-  String get skipCertificateCheck => '跳过证书校验';
+  String followGlobalWith(String value) {
+    return '跟随全局（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '个性化设置';
+  String get skipCertificateCheck => '允许不安全连接';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆盖订阅的默认值';
 
   @override
   String get subscriptionAppendRules => '本订阅的附加规则';
@@ -680,6 +725,9 @@ class SZh extends S {
 
   @override
   String get navSettings => '设置';
+
+  @override
+  String get navRules => '规则';
 
   @override
   String get exitShort => '出口';
@@ -822,6 +870,36 @@ class SZh extends S {
   }
 
   @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名称';
+
+  @override
+  String get columnTrafficLeft => '剩余流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 个节点';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 个节点 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count 个节点 · 上次更新 $time';
   }
@@ -831,6 +909,9 @@ class SZh extends S {
 
   @override
   String get syncFailed => '更新失败';
+
+  @override
+  String get configFileMissing => '配置文件读不到，更新后可用';
 
   @override
   String get homeSubSyncFailed => '订阅上次更新失败';
@@ -881,7 +962,7 @@ class SZh extends S {
   }
 
   @override
-  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存';
+  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存';
 
   @override
   String get syncFailureFileUnreadable => '文件读不了';
@@ -1362,7 +1443,7 @@ class SZh extends S {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
+  String get shortcutSearch => '搜索节点或日志';
 
   @override
   String get modeRuleHint => '按规则决定每个连接走哪里';
@@ -1375,6 +1456,45 @@ class SZh extends S {
 
   @override
   String get allGroups => '全部代理组';
+
+  @override
+  String get quickSwitch => '快速切换';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '当前的和最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '测速后列出最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 个节点';
+  }
+
+  @override
+  String get allNodes => '全部节点';
+
+  @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分钟';
 
   @override
   String get colName => '名称';
@@ -1533,6 +1653,67 @@ class SZh extends S {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '连接';
+
+  @override
+  String get settingsSubscriptionDefaults => '订阅的默认值（单个订阅可以另设）';
+
+  @override
+  String get proxyModeTunNote => '接管整台电脑的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管浏览器等遵守系统设置的程序';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之间的数';
+
+  @override
+  String get allowInsecure => '允许不安全连接';
+
+  @override
+  String get allowInsecureNote => '下载订阅时不校验 HTTPS 证书。只在站点证书异常时临时打开';
+
+  @override
+  String get officialSite => '官网';
+
+  @override
+  String get shortcutPages => '换页';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下载订阅时用它说明自己是哪种客户端';
+
+  @override
+  String get testUrlNote => '测节点延迟时访问的网址';
+
+  @override
+  String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
+
+  @override
+  String get shortcutContextMenu => '打开菜单';
+
+  @override
+  String get logsPausedEmpty => '已暂停接收日志，点右上角的「继续」接着收';
+
+  @override
+  String get logsPausedNote => '已暂停接收';
+
+  @override
+  String get followDefault => '跟随默认值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟随默认值（$value）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1577,6 +1758,16 @@ class SZhHant extends SZh {
 
   @override
   String get minutes => '分鐘';
+
+  @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小時';
+  }
 
   @override
   String get updateIntervalError => '至少 15 分鐘';
@@ -1751,6 +1942,9 @@ class SZhHant extends SZh {
   String get ruleMatchUnknown => '請選擇匹配方式';
 
   @override
+  String get ruleTypeNeeded => '認不出這是什麼，選一個匹配方式';
+
+  @override
   String get ruleGroupSites => '網站';
 
   @override
@@ -1767,6 +1961,37 @@ class SZhHant extends SZh {
 
   @override
   String get ruleFormatError => '規則格式錯誤';
+
+  @override
+  String get ruleToolHint => '按 Enter 新增。可以直接貼上網址。';
+
+  @override
+  String get ruleToolHintMac => '按 Return 新增。可以直接貼上網址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 比對';
+  }
+
+  @override
+  String get ruleContent => '內容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return '已新增 $value';
+  }
+
+  @override
+  String get copyRuleValue => '複製內容';
+
+  @override
+  String get rulesClearSelection => '取消選擇';
 
   @override
   String get applyAppendRulesToast => '附加規則已生效。';
@@ -1955,7 +2180,7 @@ class SZhHant extends SZh {
   String get minimizeToTrayTitle => '關閉時最小化到系統匣';
 
   @override
-  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣，背景繼續執行';
+  String get minimizeToMenuBarTitle => '關閉時最小化到選單列';
 
   @override
   String get allowInsecureTitle => '允許不安全連線（全域預設）';
@@ -1966,20 +2191,20 @@ class SZhHant extends SZh {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 → 進階配置 中開啟「允許不安全連線」';
+    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 中開啟「允許不安全連線」';
   }
 
   @override
   String get launchAtLoginTitle => '開機自啟';
 
   @override
-  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
+  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動';
 
   @override
-  String get keepProxyOnExitTitle => '結束程式時保持代理開啟';
+  String get keepProxyOnExitTitle => '結束時保持代理開啟';
 
   @override
-  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式時代理繼續在背景執行；預設關閉，結束時會一併停止代理';
+  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
 
   @override
   String get trayShowWindow => '顯示主視窗';
@@ -2003,13 +2228,9 @@ class SZhHant extends SZh {
   String get systemProxyPort => '系統代理連接埠';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（實際 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '現在實際用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -2152,10 +2373,15 @@ class SZhHant extends SZh {
   String get followGlobalDefault => '跟隨全域';
 
   @override
-  String get skipCertificateCheck => '跳過憑證校驗';
+  String followGlobalWith(String value) {
+    return '跟隨全域（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '個人化設定';
+  String get skipCertificateCheck => '允許不安全連線';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆寫訂閱的預設值';
 
   @override
   String get subscriptionAppendRules => '本訂閱的附加規則';
@@ -2210,6 +2436,9 @@ class SZhHant extends SZh {
 
   @override
   String get navSettings => '設定';
+
+  @override
+  String get navRules => '規則';
 
   @override
   String get exitShort => '出口';
@@ -2352,6 +2581,36 @@ class SZhHant extends SZh {
   }
 
   @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名稱';
+
+  @override
+  String get columnTrafficLeft => '剩餘流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 個節點';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 個節點 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count 個節點 · 上次更新 $time';
   }
@@ -2361,6 +2620,9 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailed => '更新失敗';
+
+  @override
+  String get configFileMissing => '讀不到設定檔，更新後可用';
 
   @override
   String get homeSubSyncFailed => '訂閱上次更新失敗';
@@ -2411,7 +2673,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「跳過憑證校驗」設為「開啟」，再儲存';
+  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「允許不安全連線」設為「開啟」，再儲存';
 
   @override
   String get syncFailureFileUnreadable => '檔案讀不了';
@@ -2892,7 +3154,7 @@ class SZhHant extends SZh {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
+  String get shortcutSearch => '搜尋節點或日誌';
 
   @override
   String get modeRuleHint => '按規則決定每個連線走哪裡';
@@ -2905,6 +3167,45 @@ class SZhHant extends SZh {
 
   @override
   String get allGroups => '全部代理組';
+
+  @override
+  String get quickSwitch => '快速切換';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '目前的和最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '測速後列出最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 個節點';
+  }
+
+  @override
+  String get allNodes => '全部節點';
+
+  @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分鐘';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小時 $minutes 分鐘';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分鐘';
 
   @override
   String get colName => '名稱';
@@ -3063,4 +3364,65 @@ class SZhHant extends SZh {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '連線';
+
+  @override
+  String get settingsSubscriptionDefaults => '訂閱的預設值（單一訂閱可以另設）';
+
+  @override
+  String get proxyModeTunNote => '接管整台電腦的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管瀏覽器等遵守系統設定的程式';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之間的數';
+
+  @override
+  String get allowInsecure => '允許不安全連線';
+
+  @override
+  String get allowInsecureNote => '下載訂閱時不校驗 HTTPS 憑證。只在站點憑證異常時臨時開啟';
+
+  @override
+  String get officialSite => '官網';
+
+  @override
+  String get shortcutPages => '換頁';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下載訂閱時用它說明自己是哪種用戶端';
+
+  @override
+  String get testUrlNote => '測節點延遲時存取的網址';
+
+  @override
+  String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
+
+  @override
+  String get shortcutContextMenu => '打開選單';
+
+  @override
+  String get logsPausedEmpty => '已暫停接收日誌，點右上角的「繼續」接著收';
+
+  @override
+  String get logsPausedNote => '已暫停接收';
+
+  @override
+  String get followDefault => '跟隨預設值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟隨預設值（$value）';
+  }
 }

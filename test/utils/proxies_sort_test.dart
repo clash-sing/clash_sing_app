@@ -122,4 +122,64 @@ void main() {
       expect(tags(order.sort('g', next, ProxiesSortMode.delay, hold: false)), ['a', 'd', 'b', 'c'], reason: '测完没有按延迟重排');
     });
   });
+
+  group('quickPicks', () {
+    ClientGroupItem group(String tag) =>
+        ClientGroupItem(tag: tag, type: OutboundType.urltest, urlTestTime: 0, urlTestDelay: 0);
+    bool isGroup(String type) => type == OutboundType.urltest || type == OutboundType.selector;
+
+    test('节点多于 9 个：留下选中的那个和测得最快的 8 个；选中的在最前，其余按延迟从低到高', () {
+      final items = [
+        for (var i = 0; i < 12; i++) item('n$i', urlTestTime: 1, urlTestDelay: 500 - i * 10),
+      ];
+      final picked = quickPicks(items, selected: 'n0', isGroup: isGroup);
+      expect(picked.map((i) => i.tag), ['n0', 'n11', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4']);
+    });
+
+    test('测通的不够 8 个：没测过的按订阅里的顺序补满；没测通的（测过但没有延迟）不列', () {
+      final items = [
+        item('a'),
+        item('b', urlTestTime: 1, urlTestDelay: 0),
+        item('c', urlTestTime: 1, urlTestDelay: 300),
+        for (var i = 0; i < 9; i++) item('u$i'),
+      ];
+      final picked = quickPicks(items, selected: 'u8', isGroup: isGroup);
+      expect(picked.map((i) => i.tag), ['u8', 'c', 'a', 'u0', 'u1', 'u2', 'u3', 'u4', 'u5']);
+    });
+
+    test('嵌套的代理组全部留着，在节点前面；选中的是组时节点里不占名额', () {
+      final items = [
+        item('n0', urlTestTime: 1, urlTestDelay: 90),
+        group('auto'),
+        for (var i = 1; i < 12; i++) item('n$i', urlTestTime: 1, urlTestDelay: 100 + i),
+      ];
+      final picked = quickPicks(items, selected: 'auto', isGroup: isGroup);
+      expect(picked.map((i) => i.tag), ['auto', 'n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7']);
+    });
+
+    test('传入失败判定：测速失败的不列（记录被删的、旧记录还在的），选中的失败了也留着，没测过的照旧补位', () {
+      final items = [
+        item('sel', urlTestTime: 7, urlTestDelay: 50),
+        item('ok-0', urlTestTime: 1, urlTestDelay: 100),
+        item('ok-1', urlTestTime: 1, urlTestDelay: 110),
+        item('ok-2', urlTestTime: 1, urlTestDelay: 120),
+        for (var i = 0; i < 4; i++) item('gone-$i'),
+        for (var i = 0; i < 3; i++) item('stale-$i', urlTestTime: 7, urlTestDelay: 50),
+        item('untested'),
+      ];
+      final failed = {'sel', for (var i = 0; i < 4; i++) 'gone-$i', for (var i = 0; i < 3; i++) 'stale-$i'};
+      final picked = quickPicks(items, selected: 'sel', isGroup: isGroup, failed: (n) => failed.contains(n.tag));
+      expect(picked.map((i) => i.tag), ['sel', 'ok-0', 'ok-1', 'ok-2', 'untested']);
+    });
+
+    test('传入失败判定、节点不多于 9 个：全部留下，顺序不变', () {
+      final items = [for (var i = 0; i < 9; i++) item('n$i', urlTestTime: 1, urlTestDelay: 900 - i)];
+      expect(quickPicks(items, selected: 'n3', isGroup: isGroup, failed: (_) => true), items);
+    });
+
+    test('节点不多于 9 个：全部留下，顺序不变', () {
+      final items = [for (var i = 0; i < 9; i++) item('n$i', urlTestTime: 1, urlTestDelay: 900 - i)];
+      expect(quickPicks(items, selected: 'n3', isGroup: isGroup), items);
+    });
+  });
 }

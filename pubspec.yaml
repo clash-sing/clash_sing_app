@@ -83,6 +83,10 @@ flutter:
     - path: assets/fonts/
       platforms:
         - windows
+    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：同样只给 Windows
+    - path: assets/flags/
+      platforms:
+        - windows
     # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包
     - assets/fonts/RobotoFlex-OFL.txt
     - assets/fonts/NotoSansSC-OFL.txt

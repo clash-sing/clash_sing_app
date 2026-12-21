@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -90,14 +91,61 @@ void main() {
     }
   });
 
-  testWidgets('读屏：每一项是一个自定义操作', (tester) async {
+  testWidgets('读屏：自定义操作挂在拿焦点的那一行上，不落到外面的列表；几行各是各的', (tester) async {
     final handle = tester.ensureSemantics();
-    await tester.pumpWidget(app());
+    final picked = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('zh'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: Column(
+            children: [
+              for (final name in ['node-a', 'node-b'])
+                Builder(
+                  builder: (context) {
+                    final items = [ContextMenuItem(label: '复制名称', onSelected: () => picked.add(name))];
+                    return ContextMenuRegion(
+                      items: items,
+                      child: Pressable(
+                        semanticLabel: name,
+                        customSemanticsActions: contextMenuSemanticsActions(items),
+                        onTap: () {},
+                        child: Text(name),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
     await tester.pump();
-    final node = tester.getSemantics(find.byType(ContextMenuRegion));
-    final data = node.getSemanticsData();
-    expect(data.customSemanticsActionIds, isNotEmpty);
+    for (final name in ['node-a', 'node-b']) {
+      final row = tester.getSemantics(find.widgetWithText(Pressable, name));
+      final data = row.getSemanticsData();
+      expect(data.label, name);
+      expect(data.hasAction(SemanticsAction.tap), isTrue, reason: '应当是那一行本身的节点');
+      expect(data.hasAction(SemanticsAction.customAction), isTrue);
+      expect(data.customSemanticsActionIds, contains(CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: '复制名称'))));
+      row.owner!.performAction(
+        row.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: '复制名称')),
+      );
+    }
+    expect(picked, ['node-a', 'node-b']);
+    // 外面的列表上没有：不会两行同名的操作互相顶掉
+    final list = tester.getSemantics(find.byType(Column)).getSemanticsData();
+    expect(list.hasAction(SemanticsAction.customAction), isFalse);
     handle.dispose();
+  });
+
+  test('没有菜单项时没有读屏操作', () {
+    expect(contextMenuSemanticsActions(const []), isNull);
   });
 
   testWidgets('没有菜单项（内容被遮蔽、还没取到）：右键什么都不出', (tester) async {
@@ -157,7 +205,12 @@ void main() {
     });
 
     /// 英文界面，窗口宽 [width]、字号 [scale] 倍，打开「匹配方式」的菜单；返回每种类型的名字和说明。
-    Future<List<(String, String)>> open(WidgetTester tester, {required double width, double scale = 1}) async {
+    Future<List<(String, String)>> open(
+      WidgetTester tester, {
+      required double width,
+      double scale = 1,
+      List<(String, String)>? items,
+    }) async {
       tester.view
         ..devicePixelRatio = 1
         ..physicalSize = Size(width, 900);
@@ -184,7 +237,8 @@ void main() {
           ),
         ),
       );
-      final rows = [for (final rule in RuleRegistry.selectable) (rule.getLabel(anchor), rule.getDesc(anchor))];
+      final rows =
+          items ?? [for (final rule in RuleRegistry.selectable) (rule.getLabel(anchor), rule.getDesc(anchor))];
       showMenuBelow(anchor, alignEnd: true, [
         for (final (label, note) in rows)
           ContextMenuItem(label: label, note: note, checked: false, onSelected: () {}),
@@ -208,6 +262,26 @@ void main() {
         expectFull(tester, note);
       }
       expect(tester.getRect(find.byType(PopupMenuItem<int>).first).right, 856 - 14);
+    }, variant: windows);
+
+    testWidgets('名字短、说明长：说明用得上名字没占的地方，不会旁边空着却被截断', (tester) async {
+      const item = ('System Proxy', 'Only apps that use the system proxy settings');
+      await open(tester, width: 856, items: [item]);
+      expectFull(tester, item.$1);
+      expectFull(tester, item.$2);
+    }, variant: windows);
+
+    testWidgets('说明是常规字重：和旁边的名字分得开', (tester) async {
+      final (label, note) = (await open(tester, width: 856)).first;
+      FontWeight? weight(String text) => tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(text)).first,
+          )
+          .text
+          .style!
+          .fontWeight;
+      expect(weight(note), FontWeight.w400);
+      expect(weight(label)!.value, greaterThan(400));
     }, variant: windows);
 
     testWidgets('字号 1.5 倍：菜单跟着变宽，名字看得全', (tester) async {

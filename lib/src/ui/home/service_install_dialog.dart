@@ -1,5 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,19 +17,29 @@ Future<void> showServiceInstallDialog(BuildContext context, {required Future<boo
   final showing = _showing;
   if (showing != null) return showing;
   late final Future<void> future;
-  void release() {
+  var settled = false;
+  void release({required bool popped}) {
+    if (!settled) {
+      settled = true;
+      // 所在的 Navigator 被拆掉时对话框没有 pop、showDesktopDialog 的 finally 不会跑，这里补扣回去
+      if (!popped && DesktopDialogRoute.open.value > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
+        });
+      }
+    }
     if (identical(_showing, future)) _showing = null;
   }
 
-  future = showDialog<void>(
-    context: context,
+  future = showDesktopDialog<void>(
+    context,
     // 装的过程中误点外面关掉，就看不到结果了
     barrierDismissible: false,
     // 所在的 Navigator 被拆掉时对话框没有 pop、Future 不会结束，也要放开
-    builder: (_) => _ServiceInstallDialog(install: install, onDispose: release),
+    builder: (_) => _ServiceInstallDialog(install: install, onDispose: () => release(popped: false)),
   );
   _showing = future;
-  future.whenComplete(release);
+  future.whenComplete(() => release(popped: true));
   return future;
 }
 
@@ -74,39 +86,71 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return AlertDialog(
-      title: Text(switch (_step) {
+    final tone = AppTone.of(context);
+    return DesktopPanel(
+      name: 'service-install',
+      maxWidth: 400,
+      title: switch (_step) {
         _Step.ask => s.serviceNotInstalledTitle,
         _Step.installing => s.serviceInstallingTitle,
         _Step.failed => s.serviceInstallFailedTitle,
-      }),
+      },
+      message: _step == _Step.ask ? s.serviceNotInstalledMessage : null,
       content: switch (_step) {
-        _Step.ask => Text(s.serviceNotInstalledMessage),
+        _Step.ask => null,
         // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
         _Step.installing => Semantics(
           liveRegion: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 16),
-              Flexible(child: Text(s.serviceInstalling)),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Row(
+              children: [
+                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 12),
+                Flexible(child: Text(s.serviceInstalling, style: const TextStyle(fontSize: 13, height: 1.5))),
+              ],
+            ),
           ),
         ),
         // 标题和说明原地换掉，读屏不会自己读：播报说明，不然只听得到按钮，不知道没装上的后果
-        _Step.failed => Semantics(liveRegion: true, child: Text(s.serviceInstallFailed)),
+        _Step.failed => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(s.serviceInstallFailed, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+          ),
+        ),
       },
-      actions: dialogActions([
+      actions: [
         if (_step == _Step.ask) ...[
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.serviceInstallLater)),
-          FilledButton(onPressed: _install, child: Text(s.serviceInstallNow)),
+          DesktopPanelButton(
+            key: const ValueKey('panel-cancel'),
+            label: s.serviceInstallLater,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: s.serviceInstallNow,
+            primary: true,
+            autofocus: true,
+            onTap: _install,
+          ),
         ],
         if (_step == _Step.failed) ...[
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
-          FilledButton(onPressed: _install, child: Text(s.retry)),
+          DesktopPanelButton(
+            key: const ValueKey('panel-cancel'),
+            label: s.close,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: s.retry,
+            primary: true,
+            autofocus: true,
+            onTap: _install,
+          ),
         ],
-      ]),
+      ],
     );
   }
 }

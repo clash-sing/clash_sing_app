@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
@@ -120,7 +121,9 @@ ColorScheme _scheme(Brightness brightness, AppTone t) => ColorScheme(
   inverseSurface: t.ink,
   onInverseSurface: t.page,
   inversePrimary: t.onSel,
-  shadow: const Color(0xFF000000),
+  // 鼠标操作的平台：右键菜单、文字菜单、下拉菜单走 Material 的 elevation，阴影和对话框一样取主题的阴影色。
+  // 触控的平台不变
+  shadow: isDesktopPlatform ? t.shadow : const Color(0xFF000000),
   scrim: const Color(0xFF000000),
   surfaceTint: const Color(0x00000000),
 );
@@ -148,7 +151,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
       );
 }
 
-ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = false}) {
+ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
   final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
@@ -178,7 +181,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
     primaryTextTheme: textTheme,
     scaffoldBackgroundColor: tone.page,
     splashFactory: InkSparkle.splashFactory,
-    extensions: <ThemeExtension<dynamic>>[tone, _appColors(tone)],
+    extensions: <ThemeExtension<dynamic>>[tone, desktop, _appColors(tone)],
     appBarTheme: AppBarTheme(
       backgroundColor: tone.page,
       foregroundColor: tone.ink,
@@ -381,12 +384,18 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
 /// 一套完整的主题。[connected] 决定用未连接还是已连接的那一组色调。
 /// 明暗、是否连接、是否繁体的每种组合用到时建一次并缓存：同一份主题每次拿到的是同一个对象，
 /// 根部的 AnimatedTheme 才不会在无关的重建里空跑一遍渐变。
-final Map<(Brightness, bool, bool), ThemeData> _themes = {};
+/// 键里带上是不是鼠标操作的平台：主题里有几处按它取值。
+final Map<(Brightness, bool, bool, bool), ThemeData> _themes = {};
 
 /// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字落到哪个系统字体）。
 ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
-  (brightness, connected, traditional),
-  () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected), traditional: traditional),
+  (brightness, connected, traditional, isDesktopPlatform),
+  () => _buildTheme(
+    brightness,
+    AppTone.resolve(brightness, connected: connected),
+    DesktopTone.resolve(brightness, connected: connected),
+    traditional: traditional,
+  ),
 );
 
 final ThemeData lightTheme = appTheme(Brightness.light, connected: false);

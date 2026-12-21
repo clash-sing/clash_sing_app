@@ -144,13 +144,17 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: BlocProvider<ProfileCubit>.value(
+        // 和应用根部一样提供 SubscriptionItemCubit：桌面的规则页从它取当前订阅的名字
+        home: BlocProvider<SubscriptionItemCubit>.value(
+          value: itemCubit,
+          child: BlocProvider<ProfileCubit>.value(
           value: profileCubit,
           child: home ?? (mobileShell
               ? MobileShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
               : sidebarShell
               ? DesktopShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
               : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell)),
+          ),
         ),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,

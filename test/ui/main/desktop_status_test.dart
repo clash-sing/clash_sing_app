@@ -8,41 +8,95 @@ import 'package:material_ui/material_ui.dart';
 
 /// 侧栏里电源键上面的读数：连着时写走哪里，没连上时写为什么。
 void main() {
-  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-    MaterialApp(
-      theme: lightTheme,
-      locale: const Locale('zh'),
-      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
-      supportedLocales: S.supportedLocales,
-      home: Scaffold(body: Center(child: SizedBox(width: 176, child: child))),
-    ),
-  );
+  Future<void> pump(WidgetTester tester, Widget child, {double width = 176, Locale locale = const Locale('zh')}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          locale: locale,
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(body: Center(child: SizedBox(width: width, child: child))),
+        ),
+      );
 
-  testWidgets('连着：节点名（只取主行）、出站模式、上下行网速', (tester) async {
-    await pump(tester, const DesktopStatus(node: 'node-a | IEPL', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+  testWidgets('连着：节点名（只取主行）、出站模式（写明是出站模式）、上下行网速', (tester) async {
+    await pump(
+      tester,
+      const DesktopStatus(node: 'node-a | IEPL', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'),
+      width: 400,
+    );
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('出站模式 规则'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('desktop-status-mode'))).data, '出站模式 规则');
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
   });
 
-  testWidgets('网速还没有：只写出站模式', (tester) async {
+  testWidgets('英文：出站模式写成「Outbound mode: Rule」', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: 'Rule'), width: 400, locale: const Locale('en'));
+    expect(find.text('Outbound mode: Rule'), findsOneWidget);
+  });
+
+  testWidgets('英文出站模式一行放不下：换到第二行，模式值不被省略号吃掉', (tester) async {
+    // 测试字体每个字一样宽、比真机宽：176 宽里英文前缀放不下一行，相当于真机上调大了字号
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: 'Global'), locale: const Locale('en'));
+    final mode = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode')));
+    expect(mode.didExceedMaxLines, isFalse, reason: '出站模式的值被省略号截断了');
+    expect(mode.text.toPlainText(), 'Outbound mode: Global');
+  });
+
+  testWidgets('中文出站模式放得下：仍是一行', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则'));
+    final mode = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode')));
+    expect(mode.didExceedMaxLines, isFalse);
+    expect(mode.text.toPlainText(), '出站模式 规则');
+    // 整段的高度不到一行半：只排了一行
+    final lineHeight = mode.getFullHeightForCaret(const TextPosition(offset: 0));
+    expect(mode.size.height, lessThan(lineHeight * 1.5), reason: '放得下的出站模式排成了不止一行');
+  });
+
+  testWidgets('网速还没有：那一行先占着位置，第一个数到了不把上面的顶开', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
-    expect(find.text('全局'), findsOneWidget);
+    expect(find.text('出站模式 全局'), findsOneWidget);
+    // 测试字体每个字一样宽、比真机宽：176 宽里网速排成两行
+    expect(find.text('↓ --\n↑ --'), findsOneWidget);
+    final before = tester.getSize(find.byType(DesktopStatus)).height;
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+    expect(tester.getSize(find.byType(DesktopStatus)).height, before);
+  });
+
+  testWidgets('网速一行放不下：下行、上行各占一行，都写全', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
+    final speed = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-speed')));
+    expect(speed.didExceedMaxLines, isFalse, reason: '网速被省略号截断了');
+    expect(speed.text.toPlainText(), '↓ 3.4 MB/s\n↑ 1.2 KB/s');
+  });
+
+  testWidgets('网速一行放得下：仍是一行', (tester) async {
+    await pump(
+      tester,
+      const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'),
+      width: 400,
+    );
+    final speed = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-speed')));
+    expect(speed.text.toPlainText(), '↓ 3.4 MB/s   ↑ 1.2 KB/s');
+  });
+
+  testWidgets('排成一行还是两行只看宽度和字号，不看数：数变长变短时这一块不跳', (tester) async {
+    await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '0 B/s', downlink: '0 B/s'), width: 340);
+    final before = tester.getSize(find.byType(DesktopStatus)).height;
+    await pump(
+      tester,
+      const DesktopStatus(node: 'node-a', mode: '规则', uplink: '999.9 MB/s', downlink: '999.9 MB/s'),
+      width: 340,
+    );
+    expect(tester.getSize(find.byType(DesktopStatus)).height, before);
+    final speed = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-speed')));
+    expect(speed.didExceedMaxLines, isFalse);
   });
 
   testWidgets('什么都没有（没连）：不占地方', (tester) async {
     await pump(tester, const DesktopStatus());
     expect(tester.getSize(find.byType(DesktopStatus)).height, 0);
-  });
-
-  testWidgets('没连上、原因已经写在页面中间时：这里不再写一遍，只留「看日志」', (tester) async {
-    await pump(
-      tester,
-      DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use', showReason: false, onLogs: () {}),
-    );
-    expect(find.byKey(const ValueKey('desktop-status-failure')), findsNothing);
-    expect(find.text('bind: address already in use'), findsNothing);
-    expect(find.text('看日志'), findsOneWidget);
   });
 
   testWidgets('没连上：写原因，不写节点和网速；「看日志」点了回调', (tester) async {
@@ -55,6 +109,14 @@ void main() {
     expect(find.text('node-a'), findsNothing);
     await tester.tap(find.text('看日志'));
     expect(opened, 1);
+  });
+
+  testWidgets('「看日志」的字体和别处一样：用主题的字体和回退表', (tester) async {
+    await pump(tester, DesktopStatus(failure: VpnErrorKind.other, onLogs: () {}));
+    final style = tester.renderObject<RenderParagraph>(find.text('看日志')).text.style!;
+    expect(style.fontFamily, lightTheme.textTheme.labelLarge!.fontFamily);
+    expect(style.fontFamilyFallback, lightTheme.textTheme.labelLarge!.fontFamilyFallback);
+    expect(style.fontSize, AppType.s12);
   });
 
   testWidgets('很长的节点名：截断，不撑破侧栏', (tester) async {
@@ -107,8 +169,8 @@ void main() {
 
   testWidgets('网速：下行在前（放不下时被省略的是上行）', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
-    expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
-    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('↓ 3.4 MB/s\n↑ 1.2 KB/s'), findsOneWidget);
+    expect(find.text('出站模式 规则'), findsOneWidget);
   });
 
   group('侧栏底部那一块出现和撤掉', () {
@@ -118,7 +180,7 @@ void main() {
         child: Scaffold(
           body: Align(
             alignment: Alignment.bottomLeft,
-            child: SizedBox(width: 200, child: StatusReveal(kind: kind, child: child)),
+            child: SizedBox(width: 200, child: StatusReveal(kind: kind, empty: kind == 'none', child: child)),
           ),
         ),
       ),
@@ -135,7 +197,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(StatusReveal)).height, 60);
       await tester.pumpWidget(host('none', const SizedBox.shrink()));
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(tester.getSize(find.byType(StatusReveal)).height, inExclusiveRange(0, 60));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(StatusReveal)).height, 0);

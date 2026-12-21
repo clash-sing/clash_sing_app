@@ -151,7 +151,8 @@ void main() {
     addTearDown(rig.dispose);
     try {
       await rig.pump(tester, width: 900);
-      // 不在主页上（主页中间自己写原因）：侧栏写原因
+      // 不在主页上（主页中间自己写原因、放「看日志」）：侧栏写原因
+      await tester.tap(find.text('节点'));
       rig.vpn.push(failed);
       await tester.pump();
       await tester.pump();

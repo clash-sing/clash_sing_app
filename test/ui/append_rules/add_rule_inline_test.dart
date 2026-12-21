@@ -1,8 +1,4 @@
-import 'dart:async';
-
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
-import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -13,75 +9,13 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/add_rule_inline.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
-import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/rule_target.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../helpers/noop_flutter_sing_box.dart';
-
-final class _PickedFile extends PlatformFile {
-  _PickedFile(this.path);
-
-  @override
-  final String path;
-
-  @override
-  String get name => path.split(r'\').last;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Settings extends GlobalSettingsCubit {
-  _Settings() : super(vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()), defaultUserAgentLoader: () async => '');
-
-  void use(ProxyMode mode) => emit(state.copyWith(proxyMode: mode));
-}
-
-/// 系统的文件选择框：选中 [path]，为 null 是取消。
-class _FakePicker extends FilePickerPlatform {
-  String? path;
-  List<String>? extensions;
-  bool? locksWindow;
-  String? title;
-  int opened = 0;
-
-  /// 给了就等它完成才返回：选择框还开着。
-  Completer<void>? showing;
-
-  @override
-  Future<PlatformFile?> pickFile({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    int compressionQuality = 0,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    DarwinOptions darwinOptions = const DarwinOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async {
-    extensions = allowedExtensions;
-    title = dialogTitle;
-    locksWindow = windowsOptions.lockParentWindow;
-    opened++;
-    await showing?.future;
-    final picked = path;
-    return picked == null ? null : _PickedFile(picked);
-  }
-}
-
 /// 深蓝只留给「选中」，每页最多一个深蓝的动作。
-Widget _app({ValueChanged<bool>? onOpenChanged, ValueChanged<AppendRuleEntry>? onAdded, RuleGroups? groups}) => BlocProvider<GlobalSettingsCubit>(
-  create: (_) => _Settings(),
-  child: MaterialApp(
+Widget _app({ValueChanged<bool>? onOpenChanged, ValueChanged<AppendRuleEntry>? onAdded, RuleGroups? groups}) => MaterialApp(
   theme: lightTheme,
   localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
   supportedLocales: S.supportedLocales,
@@ -96,7 +30,6 @@ Widget _app({ValueChanged<bool>? onOpenChanged, ValueChanged<AppendRuleEntry>? o
         groups: groups,
       ),
     ),
-  ),
   ),
 );
 
@@ -472,159 +405,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  group('按程序的规则', () {
-    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
-    final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
-    final pick = find.byKey(const ValueKey('pick-program'));
-    final note = find.byKey(const ValueKey('process-rule-note'));
-
-    setUp(() {
-      SettingsStorage.mockInit();
-      CsSettingsStorage.mockInit();
-    });
-
-    Future<void> open(WidgetTester tester, String type) async {
-      await pump(tester);
-      await tester.tap(find.byKey(const ValueKey('add-rule')));
-      await tester.pumpAndSettle();
-      await choose(tester, type);
-    }
-
-    String value(WidgetTester tester) =>
-        tester.widget<TextField>(find.byKey(const ValueKey('rule-value'))).controller!.text;
-
-    Future<List<String>> save(WidgetTester tester, String text) async {
-      await tester.enterText(find.byKey(const ValueKey('rule-value')), text);
-      return submit(tester);
-    }
-
-    testWidgets('Windows：「选择程序」按类型填文件名或完整路径，取消时不改', (tester) async {
-      final picker = _FakePicker();
-      final old = FilePickerPlatform.instance;
-      FilePickerPlatform.instance = picker;
-      addTearDown(() => FilePickerPlatform.instance = old);
-      await open(tester, '进程名');
-
-      // 先留下一条错误提示：选完就没了
-      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<FieldFrame>(find.byType(FieldFrame)).error, isTrue);
-      picker.path = r'C:\Program Files\Example\example.exe';
-      await tester.tap(pick);
-      await tester.pumpAndSettle();
-      expect(picker.extensions, ['exe']);
-      // 不给标题时系统的选择框写英文
-      expect(picker.title, '选择程序');
-      // 选择框开着时不能回到窗口里切换类型
-      expect(picker.locksWindow, isTrue);
-      expect(value(tester), 'example.exe');
-      // 接着打字是接在后面
-      expect(tester.widget<TextField>(find.byKey(const ValueKey('rule-value'))).controller!.selection.baseOffset, 11);
-      expect(tester.widget<FieldFrame>(find.byType(FieldFrame)).error, isFalse);
-
-      await choose(tester, '进程路径');
-      await tester.tap(pick);
-      await tester.pumpAndSettle();
-      expect(value(tester), r'C:\Program Files\Example\example.exe');
-
-      picker.path = null;
-      await tester.tap(pick);
-      await tester.pumpAndSettle();
-      expect(value(tester), r'C:\Program Files\Example\example.exe');
-
-      // 换成「进程名」：只留文件名，不用重选（粘贴来的路径可能带着引号）
-      await tester.enterText(find.byKey(const ValueKey('rule-value')), r'"C:\Program Files\Example\example.exe"');
-      await choose(tester, '进程名');
-      expect(value(tester), 'example.exe');
-
-      await choose(tester, '完整域名');
-      expect(pick, findsNothing);
-    }, variant: windows);
-
-    testWidgets('Windows：双击「选择程序」只开一个选择框，关掉后还能再开', (tester) async {
-      final picker = _FakePicker()..showing = Completer<void>();
-      final old = FilePickerPlatform.instance;
-      FilePickerPlatform.instance = picker;
-      addTearDown(() => FilePickerPlatform.instance = old);
-      await open(tester, '进程名');
-
-      await tester.tap(pick);
-      await tester.tap(pick);
-      await tester.pump();
-      expect(picker.opened, 1);
-
-      picker.showing!.complete();
-      await tester.pumpAndSettle();
-      await tester.tap(pick);
-      await tester.pumpAndSettle();
-      expect(picker.opened, 2);
-    }, variant: windows);
-
-    testWidgets('Windows：没选类型时也能「选择程序」，填文件名，认成进程名；填了别的内容就不出这个按钮', (tester) async {
-      final old = FilePickerPlatform.instance;
-      FilePickerPlatform.instance = _FakePicker()..path = r'C:\Program Files\Example\example.exe';
-      addTearDown(() => FilePickerPlatform.instance = old);
-      await pump(tester);
-      await typeRule(tester, 'example.com');
-      expect(pick, findsNothing);
-      await tester.enterText(find.byKey(const ValueKey('rule-value')), '');
-      await tester.pumpAndSettle();
-      await tester.tap(pick);
-      await tester.pumpAndSettle();
-      expect(value(tester), 'example.exe');
-      expect(find.descendant(of: typeRow, matching: find.textContaining('进程名')), findsOneWidget);
-      expect(await submit(tester), ['process_name=example.exe']);
-    }, variant: windows);
-
-    testWidgets('macOS：没有「选择程序」', (tester) async {
-      await open(tester, '进程路径');
-      expect(pick, findsNothing);
-    }, variant: macOS);
-
-    testWidgets('macOS：进程路径带着终端的反斜杠转义，换成「进程名」时是程序真正的名字', (tester) async {
-      await open(tester, '进程路径');
-      await tester.enterText(
-        find.byKey(const ValueKey('rule-value')),
-        r'/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome',
-      );
-      await choose(tester, '进程名');
-      expect(value(tester), 'Google Chrome');
-    }, variant: macOS);
-
-    testWidgets('Windows 保存：去引号、补 .exe', (tester) async {
-      await open(tester, '进程名');
-      expect(await save(tester, ' "example" '), ['process_name=example.exe']);
-    }, variant: windows);
-
-    testWidgets('只有一对引号：按没填处理', (tester) async {
-      await open(tester, '进程名');
-      expect(await save(tester, '""'), isEmpty);
-      expect(find.text(S.of(tester.element(find.byType(AddRuleInline))).pleaseInputRule), findsOneWidget);
-    }, variant: windows);
-
-    testWidgets('进程路径只写了文件名：报格式错误，不存', (tester) async {
-      await open(tester, '进程路径');
-      expect(await save(tester, 'example.exe'), isEmpty);
-      expect(find.text(S.of(tester.element(find.byType(AddRuleInline))).ruleFormatError), findsOneWidget);
-    }, variant: windows);
-
-    testWidgets('系统代理模式：这两种类型下面写明只对使用系统代理的程序有效；TUN 模式和别的类型不写', (tester) async {
-      await open(tester, '进程名');
-      expect(note, findsNothing);
-      // 表单开着时在设置里改了模式：跟着变
-      final settings = tester.element(find.byType(AddRuleInline)).read<GlobalSettingsCubit>() as _Settings;
-      settings.use(ProxyMode.systemProxy);
-      await tester.pumpAndSettle();
-      expect(note, findsOneWidget);
-      await choose(tester, '完整域名');
-      expect(note, findsNothing);
-
-      settings.use(ProxyMode.tun);
-      await choose(tester, '进程路径');
-      expect(note, findsNothing);
-    }, variant: windows);
-  });
-
   Color circleColor(WidgetTester tester) {
     final box = tester.widget<Container>(find.byKey(const ValueKey('add-rule-mark')));
     return (box.decoration as BoxDecoration).color!;
@@ -755,23 +535,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(FieldFrame)).height, closed);
   });
-
-  testWidgets('电脑上点开前后是同一块：高度、底色、圆角都不变', (tester) async {
-    await pump(tester);
-    final row = find.byKey(const ValueKey('add-rule'));
-    BoxDecoration paint(Finder within) => tester
-        .widgetList<DecoratedBox>(find.descendant(of: within, matching: find.byType(DecoratedBox)))
-        .map((box) => box.decoration)
-        .whereType<BoxDecoration>()
-        .firstWhere((d) => d.color != null && d.borderRadius != null);
-    final height = tester.getSize(row).height;
-    final closed = paint(row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    final field = find.byType(FieldFrame);
-    final open = paint(field);
-    expect(tester.getSize(field).height, height);
-    expect(closed.color, open.color);
-    expect(closed.borderRadius, open.borderRadius);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

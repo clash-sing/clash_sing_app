@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -104,6 +105,7 @@ class _SearchBoxState extends State<SearchBox> {
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) => TextField(
+          contextMenuBuilder: buildFieldMenu,
           controller: controller,
           focusNode: _focus,
           onChanged: onChanged,
@@ -116,7 +118,12 @@ class _SearchBoxState extends State<SearchBox> {
             // 鼠标操作的平台：框画在内容面上，用那里分得开的填充色
             fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             hintText: hint,
-            hintStyle: TextStyle(fontSize: dense ? 13 : 14, color: tone.mut),
+            // 桌面上占位字用常规字重（不写的话跟着输入的字是粗体，看着像已经填好的值），和别处的输入框一样
+            hintStyle: TextStyle(
+              fontSize: dense ? 13 : 14,
+              fontWeight: isDesktopPlatform ? FontWeight.w400 : null,
+              color: tone.mut,
+            ),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),
             contentPadding: EdgeInsets.symmetric(vertical: dense ? 7 : 12),
             prefixIcon: Icon(CsIcons.search, size: dense ? 16 : 20, color: tone.mut),

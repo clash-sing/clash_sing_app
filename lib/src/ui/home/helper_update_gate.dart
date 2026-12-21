@@ -1,10 +1,10 @@
 import 'dart:io' as io;
 
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,8 +51,8 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Funct
   // 要弹对话框了：窗口收在托盘里的话先叫出来，否则对话框弹在看不见的窗口里
   await beforePrompt?.call();
   if (!dialogContext.mounted) return;
-  final bool? restarted = await showDialog<bool>(
-    context: dialogContext,
+  final bool? restarted = await showDesktopDialog<bool>(
+    dialogContext,
     barrierDismissible: false,
     builder: (dialogContext) => _HelperUpdateDialog(
       onRestart: () => singBox.restartService(),
@@ -98,34 +98,39 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return AlertDialog(
-      title: Text(s.helperUpdateDialogTitle),
+    return DesktopPanel(
+      name: 'helper',
+      maxWidth: 400,
+      title: s.helperUpdateDialogTitle,
+      message: _restarting ? null : s.helperUpdateDialogMessage,
       content: _restarting
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Flexible(child: Text(s.helperUpdateRestarting)),
-              ],
+          ? Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Row(
+                children: [
+                  const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(s.helperUpdateRestarting, style: const TextStyle(fontSize: 13, height: 1.5))),
+                ],
+              ),
             )
-          : Text(s.helperUpdateDialogMessage),
-      actions: dialogActions([
+          : null,
+      actions: [
         if (!_restarting) ...[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(s.helperUpdateSkip),
+          DesktopPanelButton(
+            key: const ValueKey('panel-cancel'),
+            label: s.helperUpdateSkip,
+            onTap: () => Navigator.of(context).pop(false),
           ),
-          FilledButton(
-            onPressed: _restart,
-            child: Text(s.helperUpdateRestartNow),
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: s.helperUpdateRestartNow,
+            primary: true,
+            autofocus: true,
+            onTap: _restart,
           ),
         ],
-      ]),
+      ],
     );
   }
 }

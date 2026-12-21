@@ -114,6 +114,28 @@ double _peakX(Path stroke) {
 
 /// 鼠标停着的那一秒的标记：圆点落在画出来的那个样本点上，曲线在滑的时候也是。
 void main() {
+  testWidgets('新的一秒滑进来：旧的点匀速往左走一格，走满一秒', (tester) async {
+    final tickSecond = await _start(tester);
+    for (final down in [0, 5 * _mb, 0]) {
+      await tickSecond(down);
+      await tester.pump(const Duration(seconds: 2));
+    }
+    final wave = tester.getRect(find.byKey(const ValueKey('wave')));
+    final head = wave.width - SpeedHistory.waveTail;
+    final step = head / (SpeedSamples.capacity - 1);
+    await tickSecond(0);
+    await tester.pump();
+    // 尖峰最后落在两秒前的格子上；滑动中离它还差 (1 - 经过的比例) 格
+    for (final ms in [250, 500, 750]) {
+      await tester.pump(const Duration(milliseconds: 250));
+      final x = _peakX(_painted(tester).stroke!);
+      expect(x - (head - 2 * step), closeTo((1 - ms / 1000) * step, 1.5), reason: '$ms ms');
+    }
+    await tester.pump(const Duration(seconds: 2));
+    expect(_peakX(_painted(tester).stroke!), closeTo(head - 2 * step, 0.1));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('新的一秒滑进来的过程中：标记的圆点跟着曲线上的那个点走', (tester) async {
     final tickSecond = await _start(tester);
     // 一个尖峰：曲线上最高的点就是这一秒
@@ -132,12 +154,12 @@ void main() {
     await tester.pump();
     expect(LiveTraffic.scrub.value, 2);
     await tickSecond(0);
-    // 滑动从下一帧开始计时：再过半秒，滑到一半
+    // 滑动从下一帧开始计时：再过 0.15 秒，还在滑（一次滑满一秒）
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 150));
     double markX() => _painted(tester).circles.singleWhere((c) => c.$2 == 4).$1.dx;
     final sliding = _peakX(_painted(tester).stroke!);
-    // 滑到一半：曲线上的点还没到格子上
+    // 还在滑：曲线上的点还没到格子上
     expect((sliding - (head - 2 * step)).abs(), greaterThan(2));
     expect(markX(), closeTo(sliding, 1), reason: '滑动中标记的圆点应在曲线的样本点上');
     // 滑完：和格子对齐

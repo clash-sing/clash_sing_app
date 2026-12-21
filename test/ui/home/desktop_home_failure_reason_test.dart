@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -64,7 +65,7 @@ void main() {
       expect(rawStyle.color, isNot(hintStyle.color));
       // 截断时悬停看得到全文
       expect(
-        find.ancestor(of: find.text(raw), matching: find.byWidgetPredicate((w) => w is Tooltip && w.message == raw)),
+        find.ancestor(of: find.text(raw), matching: find.byWidgetPredicate((w) => w is FullTextTip && w.message == raw)),
         findsOneWidget,
       );
     } finally {

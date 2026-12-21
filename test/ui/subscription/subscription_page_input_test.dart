@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'dart:async';
 
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -298,6 +299,14 @@ void main() {
       )
       .focusNode
       .hasPrimaryFocus;
+
+  testWidgets('保存键的字体和别处一样：用主题的字体和回退表', (tester) async {
+    await pumpAddPage(tester, theme: lightTheme);
+    final label = find.descendant(of: find.byKey(const ValueKey('save-subscription')), matching: find.byType(RichText));
+    final style = tester.renderObject<RenderParagraph>(label).text.style!;
+    expect(style.fontFamily, lightTheme.textTheme.labelLarge!.fontFamily);
+    expect(style.fontFamilyFallback, lightTheme.textTheme.labelLarge!.fontFamilyFallback);
+  });
 
   testWidgets('鼠标操作的平台：添加订阅打开时光标已经在链接框里，可以直接输入', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;

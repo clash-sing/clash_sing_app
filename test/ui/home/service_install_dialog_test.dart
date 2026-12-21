@@ -1,15 +1,20 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Windows 上没有检测到系统服务时问装不装：点「安装服务」才装。
 /// 安装要等管理员权限的确认，等的时候对话框写着在装；没装上时说一句。
 void main() {
+  const panel = ValueKey('service-install-panel');
   late int calls;
   late Completer<bool> result;
+
+  setUp(() => DesktopDialogRoute.open.value = 0);
 
   Future<void> open(WidgetTester tester) async {
     calls = 0;
@@ -67,7 +72,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('以后再说'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
     expect(calls, 0);
   });
 
@@ -81,7 +86,7 @@ void main() {
     expect(find.text('以后再说'), findsNothing);
     result.complete(true);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
   });
 
   testWidgets('装的过程中标题说「正在安装系统服务」，不再是「没有检测到系统服务」', (tester) async {
@@ -132,18 +137,18 @@ void main() {
     await tester.pump();
     result.complete(false);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byKey(panel), findsOneWidget);
     // 标题说结果，正文说后果和可能的原因，不重复「没有装上」
     expect(find.text('系统服务没有装上'), findsOneWidget);
     expect(find.text('没有检测到系统服务'), findsNothing);
     expect(find.textContaining('没有装上'), findsOneWidget);
     expect(find.text('没有系统服务就连不上。可能是在管理员权限确认上点了「否」。'), findsOneWidget);
     // 主动作是「重试」（实心的一颗），「关闭」是次要的
-    expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '关闭'), findsOneWidget);
+    expect(tester.widget<DesktopPanelButton>(find.widgetWithText(DesktopPanelButton, '重试')).primary, isTrue);
+    expect(tester.widget<DesktopPanelButton>(find.widgetWithText(DesktopPanelButton, '关闭')).primary, isFalse);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
     expect(calls, 1);
   });
 
@@ -176,7 +181,7 @@ void main() {
     expect(find.text('关闭'), findsNothing);
     result.complete(true);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
   });
 
   testWidgets('已有一个安装对话框开着时再调用一次：不叠第二个，两次调用都等它关掉；关掉以后再调用照常弹出', (tester) async {
@@ -203,11 +208,11 @@ void main() {
     unawaited(showServiceInstallDialog(context, install: install).then((_) => secondDone = true));
     await tester.pumpAndSettle();
     expect(find.text('没有检测到系统服务'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byKey(panel), findsOneWidget);
 
     await tester.tap(find.text('以后再说'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
     expect(firstDone, isTrue);
     expect(secondDone, isTrue);
 
@@ -245,7 +250,7 @@ void main() {
     // 换一个新的 MaterialApp：旧的 Navigator 连同对话框一起拆掉，对话框没有 pop
     await tester.pumpWidget(app(const ValueKey(2)));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
 
     var done = false;
     unawaited(showServiceInstallDialog(context, install: install).then((_) => done = true));

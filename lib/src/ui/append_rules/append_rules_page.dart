@@ -3,8 +3,10 @@ import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../desktop/desktop_platform.dart';
 import '../main/mobile/connection_phase.dart';
 import '../widgets/responsive_layout.dart';
+import 'desktop/append_rules_page_desktop.dart';
 import 'mobile/append_rules_page_mobile.dart';
 
 class AppendRulesPage extends StatefulWidget {
@@ -60,11 +62,18 @@ class _AppendRulesPageState extends State<AppendRulesPage> {
     Widget page = BlocProvider.value(
       value: _cubit,
       child: ResponsiveLayout(
-        mobileUI: AppendRulesPageMobile(
-          profileId: _scope,
-          inShell: widget.inShell,
-          onScopeChanged: widget.inShell || widget.switchScope ? _setScope : null,
-        ),
+        // 鼠标操作的平台不看窗口宽窄，都是工具行加表格
+        mobileUI: isDesktopPlatform
+            ? AppendRulesPageDesktop(
+                profileId: _scope,
+                inShell: widget.inShell,
+                onScopeChanged: canSwitch ? _setScope : null,
+              )
+            : AppendRulesPageMobile(
+                profileId: _scope,
+                inShell: widget.inShell,
+                onScopeChanged: canSwitch ? _setScope : null,
+              ),
         desktopUI: null,
       ),
     );

@@ -3,6 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 
+/// 窗口能拖到的最小尺寸。再窄，去掉图标侧栏（72）以后主页那一排——出站模式、出口 IP——写不全。
+const minimumWindowSize = Size(520, 600);
+
 /// 第一次显示窗口时用的尺寸：默认尺寸 [preferred] 放进屏幕的可用区域 [available]
 /// （屏幕去掉任务栏、程序坞之后的部分，逻辑像素）。
 ///

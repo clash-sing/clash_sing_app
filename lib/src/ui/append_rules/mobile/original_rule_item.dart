@@ -23,7 +23,43 @@ class OriginalRuleRow {
 
   /// 去向：出站或代理组的名字；没有出站时是动作（reject 等）。
   final String target;
+
+  String typeLabel(BuildContext context) {
+    final config = RuleRegistry.rules[type];
+    if (config != null) return config.getLabel(context);
+    final l10n = S.of(context);
+    // 这两种不在「可添加的规则类型」里，但订阅里会有
+    return switch (type) {
+      'ip_is_private' => l10n.ruleLabelIpIsPrivate,
+      'rule_set' => l10n.ruleLabelRuleSet,
+      _ => type.toUpperCase(),
+    };
+  }
+
+  String targetLabel(S l10n) => switch (target.toLowerCase()) {
+    'direct' => l10n.direct,
+    'reject' || 'block' => l10n.block,
+    _ => target,
+  };
 }
+
+/// [values] 写成一行：前两个，多于两个时写「等 N 个」。
+String ruleValuesSummary(S l10n, List<String> values) =>
+    values.length > 2 ? l10n.andMore('${values[0]}, ${values[1]}', values.length) : values.join(', ');
+
+/// [values] 一行一个。值可能有几千个，一次排几千行会卡住：只排前 80 个，其余写个数。
+String ruleValuesText(S l10n, List<String> values) {
+  const cap = 80;
+  return values.length > cap
+      ? '${values.take(cap).join('\n')}\n${l10n.moreValues(values.length - cap)}'
+      : values.join('\n');
+}
+
+/// 配置自带的规则拆成行。可能有几千个值：按列表对象缓存，别的原因重建时不重算。
+List<OriginalRuleRow> originalRowsOf(List<Rule> rules) =>
+    _rowsCache[rules] ??= [for (final rule in rules) ...originalRuleRows(rule)];
+
+final _rowsCache = Expando<List<OriginalRuleRow>>();
 
 /// 把一条订阅自带的规则拆成若干行（一种匹配类型一行）。
 List<OriginalRuleRow> originalRuleRows(Rule rule) {
@@ -177,24 +213,6 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
     }
   }
 
-  String _typeLabel(BuildContext context) {
-    final config = RuleRegistry.rules[widget.row.type];
-    if (config != null) return config.getLabel(context);
-    final l10n = S.of(context);
-    // 这两种不在「可添加的规则类型」里，但订阅里会有
-    return switch (widget.row.type) {
-      'ip_is_private' => l10n.ruleLabelIpIsPrivate,
-      'rule_set' => l10n.ruleLabelRuleSet,
-      _ => widget.row.type.toUpperCase(),
-    };
-  }
-
-  String _targetLabel(S l10n) => switch (widget.row.target.toLowerCase()) {
-    'direct' => l10n.direct,
-    'reject' || 'block' => l10n.block,
-    _ => widget.row.target,
-  };
-
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -204,14 +222,8 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
         ? [for (final v in widget.row.values) v == 'true' ? l10n.yes : l10n.no]
         : widget.row.values;
     final still = MediaQuery.disableAnimationsOf(context);
-    final summary = values.length > 2
-        ? l10n.andMore('${values[0]}, ${values[1]}', values.length)
-        : values.join(', ');
-    // 值可能有几千个：展开只排前 80 个，其余写个数。一次排几千行会卡住
-    const cap = 80;
-    final expandedText = values.length > cap
-        ? '${values.take(cap).join('\n')}\n${l10n.moreValues(values.length - cap)}'
-        : values.join('\n');
+    final summary = ruleValuesSummary(l10n, values);
+    final expandedText = ruleValuesText(l10n, values);
     final valueStyle = TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: tone.ink);
     return Tile(
       radius: widget.radius,
@@ -220,9 +232,9 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
       expanded: _open,
       // 读屏：类型，值，去向。最后那段小字单独读只是一个词，听不出是去向
       semanticLabel: [
-        _typeLabel(context),
+        widget.row.typeLabel(context),
         (_open ? expandedText : summary).replaceAll('\n', l10n.a11ySeparator),
-        l10n.a11yRuleTarget(_targetLabel(l10n)),
+        l10n.a11yRuleTarget(widget.row.targetLabel(l10n)),
       ].join(l10n.a11ySeparator),
       onTap: _toggle,
       child: Row(
@@ -232,7 +244,7 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_typeLabel(context), style: TextStyle(fontSize: 11, color: tone.mut)),
+                Text(widget.row.typeLabel(context), style: TextStyle(fontSize: 11, color: tone.mut)),
                 AnimatedSize(
                   duration: still ? Duration.zero : (_open ? Motion.open : Motion.close),
                   curve: Motion.slide,
@@ -268,7 +280,7 @@ class _OriginalRuleTileState extends State<OriginalRuleTile> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 96),
                   child: Text(
-                    _targetLabel(l10n),
+                    widget.row.targetLabel(l10n),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: tone.mut),

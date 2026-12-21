@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -169,7 +171,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       key: const ValueKey('logs-copy-all'),
                       size: CapsuleSize.header,
                       grow: false,
-                      color: tone.card,
+                      // 画在内容面上：深色下面板色和内容面分不开
+                      color: DesktopLook.fill(tone),
                       semanticLabel: l10n.copyAll,
                       onTap: () {
                         final rows = filterLogs(cubit.visibleLogs, _query);
@@ -211,19 +214,27 @@ class _LogPageMobileState extends State<LogPageMobile> {
             if (desk && hasLogs)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: SearchBox(
-                      key: const ValueKey('logs-search'),
-                      controller: _search,
-                      focusNode: _searchFocus,
-                      hint: l10n.searchLogs,
-                      dense: isDesktopPlatform,
-                      onChanged: (v) => setState(() => _query = v),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: SearchBox(
+                          key: const ValueKey('logs-search'),
+                          controller: _search,
+                          focusNode: _searchFocus,
+                          hint: l10n.searchLogs,
+                          dense: isDesktopPlatform,
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
                     ),
-                  ),
+                    // 暂停着：只有右上角的图标换了样子，这里用字再说一句
+                    if (running && !listening) ...[
+                      const SizedBox(width: 12),
+                      Text(l10n.logsPausedNote, style: TextStyle(fontSize: 12, color: tone.mut)),
+                    ],
+                  ],
                 ),
               ),
             Expanded(
@@ -344,12 +355,18 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
     if (logState.logs.isEmpty) {
       _follow = true;
+      // 鼠标操作的平台上暂停着（列表只在连着的时候出来）：写已经暂停、怎么继续，不写「还没有日志」
+      final paused = isDesktopPlatform && !logState.isListening;
+      final line = Text(
+        paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet,
+        style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+      );
       return Align(
         alignment: const Alignment(0, -0.3),
-        child: Text(
-          S.of(context).noLogsYet,
-          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
-        ),
+        // 鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫
+        child: isDesktopPlatform
+            ? Column(mainAxisSize: MainAxisSize.min, children: [const EmptyMark(), const SizedBox(height: 16), line])
+            : line,
       );
     }
     final logs = filterLogs(visible, _query);
@@ -367,6 +384,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 列表按新的行排好以后，停在最底下的接着到最底下
     WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
+      contextMenuBuilder: (context, region) =>
+          buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
       child: ListView.separated(
         controller: _scroll,
         // 最后一行不落在系统导航键下面

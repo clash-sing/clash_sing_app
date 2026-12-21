@@ -73,9 +73,9 @@ void main() {
     final item = find.byKey(const ValueKey('slide-grid-item-1'));
     final card = find.byKey(const ValueKey('slide-grid-card-1'));
 
-    testWidgets('鼠标的平台：行高 36，没选中的平时没有底色，鼠标移上去才有', (tester) async {
+    testWidgets('鼠标的平台：行高 42（比表格的行高），没选中的平时没有底色，鼠标移上去才有', (tester) async {
       await pump(tester, sidebar(dense: true));
-      expect(tester.getSize(item).height, 36);
+      expect(tester.getSize(item).height, 42);
       expect(card, findsNothing);
       await hover(tester, item);
       expect(card, findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
           ),
         ),
       );
-      expect(tester.getSize(item).height, 54);
+      expect(tester.getSize(item).height, 63);
     });
 
     testWidgets('触控的平台：行高不小于 46，每一项都有底色', (tester) async {
@@ -145,6 +145,31 @@ void main() {
       );
       expect(name.text.style!.color, tone.sel);
       expect(name.text.style!.fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('鼠标的平台：名字开头的国旗单独画在名字前面，放大一点；这一行不变高', (tester) async {
+      await pump(
+        tester,
+        Column(
+          children: [
+            SizedBox(
+              width: 500,
+              child: ProxyTile(
+                name: '🇯🇵 示例 01',
+                delay: 120,
+                tested: true,
+                radius: const BorderRadius.all(Radius.circular(8)),
+                dense: true,
+                onTap: () {},
+              ),
+            ),
+          ],
+        ),
+      );
+      final flag = tester.widget<Text>(find.text('🇯🇵'));
+      expect(flag.style!.fontSize, greaterThan(13));
+      expect(find.text('示例 01'), findsOneWidget);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 36);
     });
 
     testWidgets('鼠标的平台：系统文字放大时，延迟那一格和类型一栏跟着变宽，数字不被缩回去', (tester) async {
@@ -314,7 +339,8 @@ void main() {
             .widgetList<DecoratedBox>(find.descendant(of: find.byType(Capsule), matching: find.byType(DecoratedBox)))
             .map((b) => b.decoration)
             .whereType<BoxDecoration>()
-            .firstWhere((d) => d.border != null);
+            // 里面那一圈（外面另有一圈深蓝，画在外侧）
+            .firstWhere((d) => d.border is Border && (d.border! as Border).top.strokeAlign == BorderSide.strokeAlignInside);
         expect((box.border! as Border).top.color, tone.onSel);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -772,6 +798,30 @@ void main() {
       expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add)), findsOneWidget);
       await tester.tap(find.byType(ConnectSwitch));
       expect(taps, 1);
+    });
+
+    testWidgets('连接失败：滑块上画一个报警红的「!」，不只靠轨道颜色和没连接分开；没连接时没有', (tester) async {
+      final mark = find.descendant(of: find.byType(ConnectSwitch), matching: find.byKey(const ValueKey('connect-switch-failed')));
+      // 滑块关着时两种主题都是白的：「!」在白底上要看得清（深色主题的报警红是浅色，不能直接用）
+      double contrastOnWhite(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+      for (final theme in [lightTheme, darkTheme]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            locale: const Locale('zh'),
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            home: Center(child: ConnectSwitch(phase: ConnectionPhase.failed, onTap: () {})),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(mark, findsOneWidget);
+        final text = tester.widget<Text>(find.descendant(of: mark, matching: find.byType(Text)));
+        expect(text.data, '!');
+        expect(contrastOnWhite(text.style!.color!), greaterThanOrEqualTo(4.5), reason: '${theme.brightness}');
+      }
+      await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () {})));
+      expect(mark, findsNothing);
     });
 
     testWidgets('键盘聚焦时有看得见的焦点框；回车触发', (tester) async {

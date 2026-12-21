@@ -30,7 +30,15 @@ class SlideGrid extends StatefulWidget {
     this.gap = Tiles.gap,
     this.radius,
     this.flat = false,
+    this.slabColor,
+    this.slabLine,
+    this.slabInk,
   });
+
+  /// 选中那一块的底、细边、上面的字：不给就是深蓝、没有边、反白。画在窗口外框上时给。
+  final Color? slabColor;
+  final Color? slabLine;
+  final Color? slabInk;
 
   /// 块与块之间的空隙。
   final double gap;
@@ -126,6 +134,7 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final onSlab = widget.slabInk ?? tone.onSel;
     final count = widget.count;
     final columns = widget.columns;
     final itemHeight = widget.itemHeight;
@@ -172,9 +181,9 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
             : RRect.lerp(begin, radiusOf(selected).toRRect(rectOf(selected)), _t.value)!;
 
         Widget content(int i, bool on) => DefaultTextStyle(
-          style: label.copyWith(color: on ? tone.onSel : tone.ink),
+          style: label.copyWith(color: on ? onSlab : tone.ink),
           child: IconTheme.merge(
-            data: IconThemeData(color: on ? tone.onSel : tone.mut, size: 22),
+            data: IconThemeData(color: on ? onSlab : tone.mut, size: 22),
             child: widget.itemBuilder(context, i, on),
           ),
         );
@@ -213,7 +222,7 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   key: const ValueKey('slide-grid-slab-layer'),
                   child: CustomPaint(
                     key: const ValueKey('slide-grid-slab'),
-                    painter: SlideSlabPainter(_t, slab, tone.sel),
+                    painter: SlideSlabPainter(_t, slab, widget.slabColor ?? tone.sel, widget.slabLine),
                   ),
                 ),
               // 能点的那一层。滑动期间全部是没选中的样子（选中的样子在上面那一层里）
@@ -226,6 +235,8 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                     i,
                     Pressable(
                       focusRadius: radiusOf(i),
+                      // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
+                      focusColor: i == selected ? widget.slabInk : null,
                       onTap: () => widget.onSelect(i),
                       selected: i == selected,
                       semanticLabel: widget.labelOf?.call(i),
@@ -264,14 +275,28 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
 
 /// 画 [SlideGrid] 的深蓝块：位置和圆角每一帧现算。
 class SlideSlabPainter extends CustomPainter {
-  SlideSlabPainter(Animation<double> t, this.shape, this.color) : super(repaint: t);
+  SlideSlabPainter(Animation<double> t, this.shape, this.color, [this.line]) : super(repaint: t);
 
   /// 深蓝此刻的位置和圆角（这一组自己的坐标）。
   final RRect Function() shape;
   final Color color;
 
+  /// 里面一圈 1 像素的细边；没有就不画。
+  final Color? line;
+
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawRRect(shape(), Paint()..color = color);
+  void paint(Canvas canvas, Size size) {
+    final slab = shape();
+    canvas.drawRRect(slab, Paint()..color = color);
+    if (line case final line?) {
+      canvas.drawRRect(
+        slab.deflate(0.5),
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
 
   @override
   bool shouldRepaint(SlideSlabPainter old) => true;
@@ -643,6 +668,22 @@ double _textWidth(BuildContext context, String text, TextStyle? style) {
   final width = painter.width;
   painter.dispose();
   return width;
+}
+
+/// 一行字按此处的字体、系统字号排出来有多宽。
+double textLineWidth(BuildContext context, String text, TextStyle? style) => _textWidth(context, text, style);
+
+/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），每个都用 [FitLabel] 写成一行
+/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge）。
+double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap}) {
+  if (texts.isEmpty) return 0;
+  final style = Theme.of(context).textTheme.labelLarge;
+  var widest = 0.0;
+  for (final t in texts) {
+    widest = math.max(widest, _textWidth(context, t, style));
+  }
+  // 多留一个像素：量出来正好等于时，排版的取整不至于把它挤成两行
+  return texts.length * (widest * kMinFitScale + 1) + gap * (texts.length - 1);
 }
 
 /// 一行放不下的标题怎么排：先整行缩小（不低于 [kMinFitScale]）；还放不下，[twoLines] 时折成

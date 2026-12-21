@@ -60,4 +60,11 @@ void main() {
   test('流量和到期日都没给：没有信息', () {
     expect(of(), isNull);
   });
+
+  test('剩余占多少：0 到 1；用完是 0，没有上限的没有', () {
+    expect(of(used: 25 * gb, total: 100 * gb)!.remainingShare, 0.75);
+    expect(of(used: 0, total: 100 * gb)!.remainingShare, 1);
+    expect(of(used: 120 * gb, total: 100 * gb)!.remainingShare, 0);
+    expect(of(used: 5 * gb, total: 0)!.remainingShare, isNull);
+  });
 }
