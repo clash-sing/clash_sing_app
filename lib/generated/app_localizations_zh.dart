@@ -881,6 +881,9 @@ class SZh extends S {
   String get syncFailed => '更新失败';
 
   @override
+  String get configFileMissing => '配置文件不在，更新后可用';
+
+  @override
   String get homeSubSyncFailed => '订阅上次更新失败';
 
   @override
@@ -2551,6 +2554,9 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailed => '更新失敗';
+
+  @override
+  String get configFileMissing => '設定檔不在，更新後可用';
 
   @override
   String get homeSubSyncFailed => '訂閱上次更新失敗';

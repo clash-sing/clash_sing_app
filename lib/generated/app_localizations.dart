@@ -1739,6 +1739,12 @@ abstract class S {
   /// **'更新失败'**
   String get syncFailed;
 
+  /// No description provided for @configFileMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置文件不在，更新后可用'**
+  String get configFileMissing;
+
   /// No description provided for @homeSubSyncFailed.
   ///
   /// In zh, this message translates to:

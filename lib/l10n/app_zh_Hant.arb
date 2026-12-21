@@ -354,6 +354,7 @@
   "proxiesAndUpdated": "{count} 個節點 · 上次更新 {time}",
   "save": "儲存",
   "syncFailed": "更新失敗",
+  "configFileMissing": "設定檔不在，更新後可用",
   "homeSubSyncFailed": "訂閱上次更新失敗",
   "homeSubSyncFailedBecause": "訂閱上次更新失敗：{reason}",
   "@homeSubSyncFailedBecause": {"placeholders": {"reason": {"type": "String"}}},

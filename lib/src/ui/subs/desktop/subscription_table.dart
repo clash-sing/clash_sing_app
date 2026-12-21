@@ -8,6 +8,9 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -47,6 +50,13 @@ String updatedShort(S l10n, DateTime? at, {DateTime? now}) {
   if (at.month != today.month || at.day != today.day) return at.formatDateTime(format: 'MM-dd HH:mm');
   return l10n.todayAt(at.formatDateTime(format: 'HH:mm'));
 }
+
+/// 这一行的订阅（库里的那一行）。条目还没有时是 null。
+///
+/// 配置文件读不出来（例如重装时被删了、库还在）时条目里没有订阅行，手机、主页、电视据此不显示它；
+/// 表格里仍要有这一行，好让人更新或删除它：名字这些从库里取。
+ProfileEntry? _profileOf(SubscriptionItemEntry? entry, int profileId) =>
+    entry == null ? null : entry.profile ?? sl<ProfileRepository>().getProfile(profileId);
 
 /// 表格的列宽：名称占剩下的，其余固定。表头和每一行用同一份。
 ///
@@ -184,12 +194,16 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     final id = widget.profileId;
     final current = context.select<ProfileCubit, bool>((c) => c.state.profileId == id);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>((c) => c.state.items[id]);
-    if (entry == null || entry.isLoading || entry.profile == null) {
+    final profile = entry == null || entry.isLoading ? null : _profileOf(entry, id);
+    if (entry == null || profile == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) context.read<SubscriptionItemCubit>().ensureLoaded(id);
       });
       return const SizedBox.shrink();
     }
+    // 条目里没有订阅行：配置文件读不出来，更新以后才能用（更新失败时条目会带上库里的行，照常写失败的原因）
+    final missing = entry.profile == null;
+    final shown = entry.copyWith(profile: profile);
     final menu = subscriptionMenuItems(context, id);
     return ContextMenuRegion(
       items: menu,
@@ -199,7 +213,14 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
         builder: (context, hovered) => SelectionReveal(
           id: id,
           selected: current,
-          builder: (context, selected) => _body(context, entry, current: selected, active: hovered || _menuOpen, menu: menu),
+          builder: (context, selected) => _body(
+            context,
+            shown,
+            current: selected,
+            active: hovered || _menuOpen,
+            menu: menu,
+            missing: missing,
+          ),
         ),
       ),
     );
@@ -211,6 +232,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     required bool current,
     required bool active,
     required List<ContextMenuItem> menu,
+    required bool missing,
   }) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
@@ -222,8 +244,9 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       expireAt: expiryDate(profile.expireAt),
     );
     final busy = entry.syncStatus == SyncStatus.loading;
+    // 配置文件读不出来（[missing]）：名字下面写「更新后可用」，不算更新失败
     // 失败以后正在重试的这段时间里，失败的那一行不收起
-    final failed = entry.syncStatus == SyncStatus.error || (busy && entry.failure != null);
+    final failed = !missing && (entry.syncStatus == SyncStatus.error || (busy && entry.failure != null));
     // 这一行下面有一小行（失败的原因、跳过的节点）
     final noted = failed || entry.skipped.isNotEmpty;
     final count = '${profile.outboundsCount ?? '--'}';
@@ -235,13 +258,15 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
         l10n,
         name: profile.name,
         current: current,
-        sync: entry.syncStatus,
+        sync: missing && !busy ? null : entry.syncStatus,
         failure: entry.failure,
         failureNodes: entry.failureNodes,
         summary: summary,
-        tail: l10n
-            .proxiesAndUpdated(count, profile.lastUpdated?.formatToMinute() ?? '--')
-            .replaceAll(' · ', l10n.a11ySeparator),
+        tail: missing
+            ? l10n.configFileMissing
+            : l10n
+                  .proxiesAndUpdated(count, profile.lastUpdated?.formatToMinute() ?? '--')
+                  .replaceAll(' · ', l10n.a11ySeparator),
       ),
       child: ExcludeSemantics(
         child: Column(
@@ -270,7 +295,9 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
             ),
             const SizedBox(height: 2),
             Text(
-              columns.updated != null || profile.lastUpdated == null
+              missing
+                  ? l10n.configFileMissing
+                  : columns.updated != null || profile.lastUpdated == null
                   ? l10n.nodeTotal(count)
                   : l10n.nodeTotalAndUpdated(count, updated),
               maxLines: 2,
@@ -288,7 +315,10 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       focusColor: tone.sel,
       selected: current,
       customSemanticsActions: contextMenuSemanticsActions(menu),
-      onTap: () => widget.onTap(profile.name),
+      // 没有配置文件的订阅换成当前的也连不上：点它先更新，更新好了再点才是换成当前订阅
+      onTap: missing
+          ? () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), widget.profileId, l10n)
+          : () => widget.onTap(profile.name),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: PointerDensity.rowRadius,
@@ -614,7 +644,7 @@ String _openSiteLabel(S l10n, String url) {
 /// 一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页（有的话）、删除。
 List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId) {
   final itemCubit = context.read<SubscriptionItemCubit>();
-  final profile = itemCubit.state.items[profileId]?.profile;
+  final profile = _profileOf(itemCubit.state.items[profileId], profileId);
   if (profile == null) return const [];
   final l10n = S.of(context);
   return [

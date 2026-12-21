@@ -409,6 +409,7 @@
   },
   "save": "保存",
   "syncFailed": "更新失败",
+  "configFileMissing": "配置文件不在，更新后可用",
   "homeSubSyncFailed": "订阅上次更新失败",
   "homeSubSyncFailedBecause": "订阅上次更新失败：{reason}",
   "@homeSubSyncFailedBecause": {"placeholders": {"reason": {"type": "String"}}},

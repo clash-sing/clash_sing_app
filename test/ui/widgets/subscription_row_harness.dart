@@ -56,6 +56,9 @@ Future<void> hoverSubscriptionRow(WidgetTester tester, Finder name) async {
 
 /// 搭一个内存库、放一条订阅，把这一条订阅画出来（[subscriptionRow]），等它加载完。
 ///
+/// [configMissing] 为真时放好以后删掉这条订阅的配置文件（库里的行还在），等的是加载失败。
+/// [onTap] 是点了这一行。
+///
 /// 存储的初始化和收尾都登记在这里（用 addTearDown），用例里不用再写。
 Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
   WidgetTester tester, {
@@ -63,6 +66,8 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
   ProfileFetcher? fetcher,
   Locale locale = const Locale('zh'),
   ProfileEntry? entry,
+  bool configMissing = false,
+  VoidCallback? onTap,
 }) async {
   SettingsStorage.mockInit();
   CsSettingsStorage.mockInit();
@@ -80,6 +85,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
       entry: entry ?? ProfileEntry(id: 0, userOrder: 0, name: kRowName, url: 'https://example.com/sub', webPageUrl: webPageUrl),
       configJson: kRowConfigJson,
     );
+    if (configMissing) await File(testProfilePath(dir.path, profiles.getProfiles().single.id)).delete();
   });
   addTearDown(() async {
     await sl.reset();
@@ -104,7 +110,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
       child: MaterialApp(
         scaffoldMessengerKey: scaffoldMessengerKey,
         home: Scaffold(
-          body: SingleChildScrollView(child: subscriptionRow(id)),
+          body: SingleChildScrollView(child: subscriptionRow(id, onTap: onTap)),
         ),
         locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
@@ -112,7 +118,11 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
       ),
     ),
   );
-  await waitUntil(tester, () => find.text(kRowName).evaluate().isNotEmpty);
+  if (configMissing) {
+    await waitUntil(tester, () => cubit.state.entryOf(id)?.syncStatus == SyncStatus.error);
+  } else {
+    await waitUntil(tester, () => find.text(kRowName).evaluate().isNotEmpty);
+  }
   await tester.pumpAndSettle();
   return (cubit: cubit, id: id);
 }
