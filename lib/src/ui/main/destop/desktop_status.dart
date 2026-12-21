@@ -48,7 +48,8 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
-  /// 没连上的具体原因（一行）。有固定说法的两类不用它；其余的失败写它，没有才写「连接失败」。
+  /// 没连上的具体原因（一行）。有固定说法的几类（没给权限、规则集下载失败、读不到配置，见 [reasonText]）不用它；
+  /// 其余的失败写它，没有才写「连接失败」。
   final String? reason;
 
   /// 失败时「看日志」点了做什么。
