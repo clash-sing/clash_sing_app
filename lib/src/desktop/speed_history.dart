@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -166,7 +167,7 @@ class SpeedHistory extends StatefulWidget {
   State<SpeedHistory> createState() => _SpeedHistoryState();
 }
 
-class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderStateMixin {
+class _SpeedHistoryState extends State<SpeedHistory> {
   final _samples = SpeedSamples();
   final _tick = ValueNotifier(0);
 
@@ -175,10 +176,23 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
   final _slide = ValueNotifier<double>(1);
 
   /// 滑一次用多久：滑满一秒，正好接上下一个数，曲线匀速连续地往左走。
-  /// 代价是有流量时按屏幕刷新率出帧；一分钟里没有流量、窗口不可见（最小化、别的页面盖着）
-  /// 或系统关了动画时不出帧。
+  /// 一分钟里没有流量、窗口不可见（最小化、别的页面盖着）或系统关了动画时不出帧。
   static const _slideTime = Duration(seconds: 1);
-  Ticker? _ticker;
+
+  /// 滑的时候，画完一帧后至少隔这么久才要下一帧：每秒 30 帧左右，不按屏幕刷新率出帧。
+  /// 线一秒只走一格（十几个像素），一帧挪不到一个像素，30 帧和 60 帧看不出差别。
+  /// 比 1/30 秒短一点：下一帧落在 60 Hz 屏幕的第二个刷新上，帧距均匀。
+  /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
+  static const _frameGap = Duration(milliseconds: 25);
+  Timer? _frameTimer;
+  int? _frameCallback;
+
+  /// 这一次滑动的第一帧的时间；还没画第一帧时是 null。
+  Duration? _slideFrom;
+  bool _sliding = false;
+
+  /// 这一块现在能不能动：被别的页面盖着（[TickerMode] 关着）时不要帧。
+  bool _tickersOn = true;
 
   /// 现在画的量程（字节每秒）。换量程时在滑动的那一秒里平滑地过去。
   double _scale = 1024;
@@ -191,14 +205,50 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
   void initState() {
     super.initState();
     LiveTraffic.scrub.addListener(_onScrub);
-    if (_wave) {
-      _ticker = createTicker((elapsed) {
-        final t = (elapsed.inMicroseconds / _slideTime.inMicroseconds).clamp(0.0, 1.0);
-        _scale = _scaleFrom + (_scaleTo - _scaleFrom) * Curves.easeOut.transform(t);
-        _slide.value = t;
-        if (t >= 1) _ticker?.stop();
-      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = TickerMode.valuesOf(context).enabled;
+    if (on == _tickersOn) return;
+    _tickersOn = on;
+    if (!on) {
+      _cancelFrame();
+    } else if (_sliding) {
+      // 盖着的时候时间照走：露出来时按现在的时间接着画，多半已经滑完
+      _queueFrame();
     }
+  }
+
+  void _queueFrame() {
+    if (_frameCallback != null || !_tickersOn) return;
+    _frameCallback = SchedulerBinding.instance.scheduleFrameCallback(_onFrame);
+  }
+
+  void _cancelFrame() {
+    _frameTimer?.cancel();
+    _frameTimer = null;
+    final id = _frameCallback;
+    if (id != null) SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    _frameCallback = null;
+  }
+
+  void _onFrame(Duration now) {
+    _frameCallback = null;
+    if (!mounted || !_sliding) return;
+    final from = _slideFrom ??= now;
+    final t = ((now - from).inMicroseconds / _slideTime.inMicroseconds).clamp(0.0, 1.0);
+    _scale = _scaleFrom + (_scaleTo - _scaleFrom) * Curves.easeOut.transform(t);
+    _slide.value = t;
+    if (t >= 1) {
+      _sliding = false;
+      return;
+    }
+    _frameTimer = Timer(_frameGap, () {
+      _frameTimer = null;
+      _queueFrame();
+    });
   }
 
   void _onScrub() {
@@ -219,7 +269,8 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     // 这一分钟一直没有流量：线贴着基线，滑了也看不出，不为它出帧
     final flat = smooth.every((v) => v == 0);
     final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0 || flat;
-    _ticker?.stop();
+    _cancelFrame();
+    _sliding = false;
     if (still) {
       _scale = _scaleFrom = _scaleTo;
       _slide.value = 1;
@@ -228,7 +279,9 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
       if (_samples.length == 1) _scale = _scaleTo;
       _scaleFrom = _scale;
       _slide.value = 0;
-      _ticker?.start();
+      _slideFrom = null;
+      _sliding = true;
+      _queueFrame();
     }
   }
 
@@ -240,7 +293,7 @@ class _SpeedHistoryState extends State<SpeedHistory> with SingleTickerProviderSt
     if (_wave && LiveTraffic.scrub.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => LiveTraffic.scrub.value = null);
     }
-    _ticker?.dispose();
+    _cancelFrame();
     _slide.dispose();
     _tick.dispose();
     super.dispose();

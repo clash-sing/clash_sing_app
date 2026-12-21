@@ -99,6 +99,13 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
   return (stroke: stroke, circles: circles);
 }
 
+/// 曲线还在不在滑：再过 50 毫秒，描的线换了样子。曲线每秒只画 30 帧左右，不能看有没有排着的帧。
+Future<bool> _moving(WidgetTester tester) async {
+  final before = _painted(tester).stroke!.getBounds();
+  await tester.pump(const Duration(milliseconds: 50));
+  return _painted(tester).stroke!.getBounds() != before;
+}
+
 /// 曲线的右端点（「此刻」那个圆点）的高度对应最新的一秒，只有一个样本时也是。
 void main() {
   // 曲线高 48：基线在 46.5
@@ -194,10 +201,10 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tickSecond(_mb * (i + 1));
       await tester.pump(const Duration(milliseconds: 16));
-      expect(tester.binding.hasScheduledFrame, isTrue, reason: '第 ${i + 1} 秒：在滑');
-      await tester.pump(const Duration(milliseconds: 800));
-      expect(tester.binding.hasScheduledFrame, isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
-      await tester.pump(const Duration(milliseconds: 184));
+      expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：在滑');
+      await tester.pump(const Duration(milliseconds: 734));
+      expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
+      await tester.pump(const Duration(milliseconds: 150));
     }
     await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
@@ -212,7 +219,7 @@ void main() {
     }
     await tickSecond(_mb);
     await tester.pump(const Duration(milliseconds: 16));
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(await _moving(tester), isTrue);
     await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
   });
