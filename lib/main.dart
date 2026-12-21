@@ -36,6 +36,7 @@ import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/src/theme/stable_density.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/tv/update_interval_backfill.dart';
 import 'package:clash_sing_app/src/ui/home/tv/tv_intro.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_root.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
@@ -126,6 +127,13 @@ void main(List<String> args) async {
   // (lazy 单例:此处首次访问才构造,必在迁移完成之后)
   await sl<ProfileRepository>().ready;
   await sl<AppendRuleRepository>().ready;
+  // 电视上早先导入的订阅没有更新周期，从不自动更新：补成每天一次
+  // （详见 src/tv/update_interval_backfill.dart）。失败不阻断启动，下次启动再补。
+  try {
+    await fillMissingUpdateInterval(sl<ProfileRepository>(), isTv: TvDetectService.instance.isTv);
+  } catch (error, stackTrace) {
+    AppLogger.e('补写电视订阅的更新周期失败，下次启动再补', error: error, stackTrace: stackTrace);
+  }
 
   // 启动时刷新生效配置：升级前生成的档案没有规则集本地兜底路径，
   // 首次连接仍可能卡在远程下载；merge 会幂等补上 initial_path
