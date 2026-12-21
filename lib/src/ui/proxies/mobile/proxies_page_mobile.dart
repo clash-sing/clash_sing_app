@@ -453,6 +453,33 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   List<ClientGroupItem> _sorted(ClientGroup group) =>
       _order.sort(group.tag, group.items, SettingsStorage().proxiesSortMode, hold: latencyVerdicts.testing);
 
+  /// [group] 里的节点测速失败了：和行里写「超时」用同一个判断。
+  bool _nodeFailed(ClientGroup group, ClientGroupItem node) =>
+      latencyVerdicts.timedOut(group.tag, urlTestTime: node.urlTestTime, node: node.tag);
+
+  /// 每个分组上一次快速切换选出的成员。
+  final Map<String, List<String>> _lastPicks = {};
+
+  /// 主页的快速切换（见 [quickPicks]）。逐个测速期间沿用这一组上一次选出的成员和顺序（取最新的节点对象，
+  /// 延迟照常更新），不然每回来一个结果成员就可能换掉、位置挪动；测完再选（[_onLatencyVerdict]）。
+  /// 选中的不在上一次的成员里（在节点页换了节点）时重新选：选中的总要在。
+  List<ClientGroupItem> _quickPicks(ClientGroup group) {
+    final items = _sorted(group);
+    final last = _lastPicks[group.tag];
+    if (latencyVerdicts.testing && last != null && last.contains(group.selected)) {
+      final byTag = {for (final item in items) item.tag: item};
+      return [for (final tag in last) ?byTag[tag]];
+    }
+    final picked = quickPicks(
+      items,
+      selected: group.selected,
+      isGroup: _isGroupType,
+      failed: (n) => _nodeFailed(group, n),
+    );
+    _lastPicks[group.tag] = [for (final item in picked) item.tag];
+    return picked;
+  }
+
   /// 现在这一组里，按现在的排序和搜索词，排第一的是谁。回车时现算：输入和回车落在同一帧时，
   /// 列表还没按新的搜索词重建，上一帧记下的第一项是旧的。
   (ClientGroup, ClientGroupItem)? _firstMatchNow() {
@@ -809,18 +836,30 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   final nodes = (shown.items ?? const <ClientGroupItem>[]).where((i) => !_isGroupType(i.type)).toList();
                   final note = nodes.length <= 9
                       ? l10n.quickSwitchTotal(nodes.length)
-                      : nodes.any((n) => n.urlTestTime != 0 && n.urlTestDelay > 0)
+                      // 和 [quickPicks] 同一个判据：选中的以外，测通而且没判为失败的
+                      : nodes.any(
+                          (n) =>
+                              n.tag != shown.selected &&
+                              n.urlTestTime != 0 &&
+                              n.urlTestDelay > 0 &&
+                              !_nodeFailed(shown, n),
+                        )
                       ? l10n.quickSwitchFastest(nodes.length)
                       : l10n.quickSwitchUntested(nodes.length);
                   // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点
                   final pill = !shown.selectable && box.maxWidth >= 150 * scale;
                   return Row(
                 children: [
-                  Text(
-                    l10n.quickSwitch,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+                  // 字号放大、窗口窄时标题也放不下：先让说明，再截断标题
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(0.0, box.maxWidth - 8)),
+                    child: Text(
+                      l10n.quickSwitch,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Flexible(
@@ -1180,9 +1219,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   Widget _buildGroupItemsView(ClientGroup group) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
     // 电脑上的主页是快速切换：只列选中的和最快的几个，完整的列表在节点页
-    final allItems = _embeddedDesk
-        ? quickPicks(_sorted(group), selected: group.selected, isGroup: _isGroupType)
-        : _sorted(group);
+    final allItems = _embeddedDesk ? _quickPicks(group) : _sorted(group);
     // 搜索只在桌面的工具栏里有；筛完顺序不变
     final searching = _desktop && _query.trim().isNotEmpty;
     final sortedItems = searching ? filterGroupItems(allItems, _query) : allItems;

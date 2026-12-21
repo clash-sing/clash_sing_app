@@ -157,6 +157,26 @@ void main() {
       expect(picked.map((i) => i.tag), ['auto', 'n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7']);
     });
 
+    test('传入失败判定：测速失败的不列（记录被删的、旧记录还在的），选中的失败了也留着，没测过的照旧补位', () {
+      final items = [
+        item('sel', urlTestTime: 7, urlTestDelay: 50),
+        item('ok-0', urlTestTime: 1, urlTestDelay: 100),
+        item('ok-1', urlTestTime: 1, urlTestDelay: 110),
+        item('ok-2', urlTestTime: 1, urlTestDelay: 120),
+        for (var i = 0; i < 4; i++) item('gone-$i'),
+        for (var i = 0; i < 3; i++) item('stale-$i', urlTestTime: 7, urlTestDelay: 50),
+        item('untested'),
+      ];
+      final failed = {'sel', for (var i = 0; i < 4; i++) 'gone-$i', for (var i = 0; i < 3; i++) 'stale-$i'};
+      final picked = quickPicks(items, selected: 'sel', isGroup: isGroup, failed: (n) => failed.contains(n.tag));
+      expect(picked.map((i) => i.tag), ['sel', 'ok-0', 'ok-1', 'ok-2', 'untested']);
+    });
+
+    test('传入失败判定、节点不多于 9 个：全部留下，顺序不变', () {
+      final items = [for (var i = 0; i < 9; i++) item('n$i', urlTestTime: 1, urlTestDelay: 900 - i)];
+      expect(quickPicks(items, selected: 'n3', isGroup: isGroup, failed: (_) => true), items);
+    });
+
     test('节点不多于 9 个：全部留下，顺序不变', () {
       final items = [for (var i = 0; i < 9; i++) item('n$i', urlTestTime: 1, urlTestDelay: 900 - i)];
       expect(quickPicks(items, selected: 'n3', isGroup: isGroup), items);
