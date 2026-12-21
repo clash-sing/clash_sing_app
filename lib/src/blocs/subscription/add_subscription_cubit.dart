@@ -224,15 +224,18 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       final result = await withDownloadPolicy(
         // 添加时证书校验没过，可以就地给这个订阅选「允许不安全连接」再保存：这一次下载按它来
         allowInsecure: form.allowInsecure,
-        download: () => _fetch(
-          // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
-          link: ProfileService.parseSubscribeLink(form.link!),
-          name: form.name,
-          // 新订阅无按订阅 UA 定制，取全局默认（resolveUserAgent 的回退口径）
-          userAgent: SettingsStorage().userAgent,
-        ),
+        // 排队等前一个下载期间被取消的：轮到它时不再发请求（null 只在这时出现）
+        download: () async => cancelled()
+            ? null
+            : await _fetch(
+                // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
+                link: ProfileService.parseSubscribeLink(form.link!),
+                name: form.name,
+                // 新订阅无按订阅 UA 定制，取全局默认（resolveUserAgent 的回退口径）
+                userAgent: SettingsStorage().userAgent,
+              ),
       );
-      if (cancelled()) return SaveResult(isSuccess: false, cancelled: true);
+      if (result == null || cancelled()) return SaveResult(isSuccess: false, cancelled: true);
       commit();
       final newId = await sl<ProfileRepository>().addProfile(
         // id/userOrder 为占位：分别由 DB 自增与仓库计算

@@ -275,8 +275,10 @@ void main() {
     addTearDown(profileCubit.close);
     sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
     final gate = Completer<void>();
+    final started = Completer<void>();
     final cubit = AddSubscriptionCubit(
       fetch: ({required link, name, userAgent}) async {
+        started.complete();
         await gate.future;
         return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
       },
@@ -287,6 +289,8 @@ void main() {
     final saving = cubit.saveSubscription();
     expect(cubit.state.isLoading, isTrue);
 
+    // 下载已经发出再取消
+    await started.future;
     cubit.cancelSave();
     // 不等下载：取消那一刻就不再转圈
     expect(cubit.state.isLoading, isFalse);
@@ -308,9 +312,11 @@ void main() {
     addTearDown(profileCubit.close);
     sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
     final gates = [Completer<void>(), Completer<void>()];
+    final started = Completer<void>();
     var calls = 0;
     final cubit = AddSubscriptionCubit(
       fetch: ({required link, name, userAgent}) async {
+        if (!started.isCompleted) started.complete();
         await gates[calls++].future;
         return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
       },
@@ -319,6 +325,8 @@ void main() {
 
     cubit.updateLink(subFile.uri.toString());
     final first = cubit.saveSubscription();
+    // 前一次的下载已经发出再取消
+    await started.future;
     cubit.cancelSave();
     final second = cubit.saveSubscription();
     gates[0].complete();
@@ -332,6 +340,71 @@ void main() {
     expect(result.isSuccess, isTrue);
     expect(result.cancelled, isFalse);
     expect(repo.getProfiles(), hasLength(1));
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('排队等前一个下载时取消：轮到它时不再发出请求，结果标为已取消', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-queued.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    var calls = 0;
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        calls++;
+        if (!started.isCompleted) started.complete();
+        await gate.future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink(subFile.uri.toString());
+    final first = cubit.saveSubscription();
+    await started.future;
+    cubit.cancelSave();
+    // 前一次的下载还没回来：这一次排在后面等
+    final second = cubit.saveSubscription();
+    cubit.cancelSave();
+    gate.complete();
+    expect((await first).cancelled, isTrue);
+
+    final result = await second;
+    expect(result.isSuccess, isFalse);
+    expect(result.cancelled, isTrue);
+    expect(result.failure, isNull);
+    expect(calls, 1, reason: '已经取消、还没开始的保存不应再发出下载请求');
+    expect(repo.getProfiles(), isEmpty);
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('下载已经发出后取消、下载失败回来：结果标为已取消，不带失败原因', () async {
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        started.complete();
+        await gate.future;
+        throw Exception('connection refused');
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink('https://example.com/sub');
+    final saving = cubit.saveSubscription();
+    await started.future;
+    cubit.cancelSave();
+    gate.complete();
+
+    final result = await saving;
+    expect(result.isSuccess, isFalse);
+    expect(result.cancelled, isTrue);
+    expect(result.failure, isNull);
+    expect(result.errorMsg, isNull);
+    expect(repo.getProfiles(), isEmpty);
     expect(cubit.state.isLoading, isFalse);
   });
 
