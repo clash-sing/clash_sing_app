@@ -457,8 +457,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   bool _nodeFailed(ClientGroup group, ClientGroupItem node) =>
       latencyVerdicts.timedOut(group.tag, urlTestTime: node.urlTestTime, node: node.tag);
 
-  /// 每个分组上一次快速切换选出的成员。
-  final Map<String, List<String>> _lastPicks = {};
+  /// 每个分组上一次快速切换选出的成员，和那时选中的以外有没有测通而且没判为失败的（表头据此写列的是哪些）。
+  final Map<String, ({List<String> tags, bool fast})> _lastPicks = {};
 
   /// 主页的快速切换（见 [quickPicks]）。逐个测速期间沿用这一组上一次选出的成员和顺序（取最新的节点对象，
   /// 延迟照常更新），不然每回来一个结果成员就可能换掉、位置挪动；测完再选（[_onLatencyVerdict]）。
@@ -466,9 +466,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   List<ClientGroupItem> _quickPicks(ClientGroup group) {
     final items = _sorted(group);
     final last = _lastPicks[group.tag];
-    if (latencyVerdicts.testing && last != null && last.contains(group.selected)) {
+    if (latencyVerdicts.testing && last != null && last.tags.contains(group.selected)) {
       final byTag = {for (final item in items) item.tag: item};
-      return [for (final tag in last) ?byTag[tag]];
+      return [for (final tag in last.tags) ?byTag[tag]];
     }
     final picked = quickPicks(
       items,
@@ -476,8 +476,20 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       isGroup: _isGroupType,
       failed: (n) => _nodeFailed(group, n),
     );
-    _lastPicks[group.tag] = [for (final item in picked) item.tag];
+    _lastPicks[group.tag] = (
+      tags: [for (final item in picked) item.tag],
+      fast: picked.any(
+        (n) => !_isGroupType(n.type) && n.tag != group.selected && n.urlTestTime != 0 && n.urlTestDelay > 0,
+      ),
+    );
     return picked;
+  }
+
+  /// 快速切换这一次选出的成员里，选中的以外有没有测通的：表头和列表用同一次选取的结果，
+  /// 逐个测速期间列表沿用上一次的成员，表头也沿用那时的判断。
+  bool _quickPicksFast(ClientGroup group) {
+    _quickPicks(group);
+    return _lastPicks[group.tag]!.fast;
   }
 
   /// 现在这一组里，按现在的排序和搜索词，排第一的是谁。回车时现算：输入和回车落在同一帧时，
@@ -853,13 +865,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   final note = nodes.length <= 9
                       ? l10n.quickSwitchTotal(nodes.length)
                       // 和 [quickPicks] 同一个判据：选中的以外，测通而且没判为失败的
-                      : nodes.any(
-                          (n) =>
-                              n.tag != shown.selected &&
-                              n.urlTestTime != 0 &&
-                              n.urlTestDelay > 0 &&
-                              !_nodeFailed(shown, n),
-                        )
+                      : _quickPicksFast(shown)
                       ? l10n.quickSwitchFastest(nodes.length)
                       : l10n.quickSwitchUntested(nodes.length);
                   // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点

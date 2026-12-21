@@ -792,6 +792,83 @@ void main() {
     }
   });
 
+  testWidgets('逐个测速期间快速切换的表头和列表是同一次选取的结果：测完一起更新', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      Finder note(String text) => find.descendant(of: header, matching: find.text(text));
+      const untested = '测速后列出最快的 8 个 · 共 12 个';
+      const fastest = '当前的和最快的 8 个 · 共 12 个';
+      List<ClientGroup> groups(Map<String, int> delays, {String selected = 'n0'}) => [
+        many(selected, [
+          for (var i = 0; i < 12; i++)
+            ClientGroupItem(
+              tag: 'n$i',
+              type: OutboundType.socks,
+              urlTestTime: delays.containsKey('n$i') ? 2 : 0,
+              urlTestDelay: delays['n$i'] ?? 0,
+            ),
+        ]),
+      ];
+      // 除了选中的都没测过
+      proxies.groupsOverride = groups(const {});
+      await pumpEmbedded(tester, 'many');
+      final before = tileNames(tester);
+      expect(note(untested), findsOneWidget, reason: '前提：都没测过时写测速后才列最快的');
+      latencyVerdicts.beginRound();
+      // 测速中途，列表外的 n11 先回来结果
+      proxies.groupsOverride = groups(const {'n11': 10});
+      latencyVerdicts.tick.value++;
+      await tester.pumpAndSettle();
+      expect(tileNames(tester), before, reason: '前提：测速期间列表的成员不变');
+      expect(note(untested), findsOneWidget, reason: '测速期间表头按最新结果改了说法，和没变的列表对不上');
+      latencyVerdicts.endRound();
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pumpAndSettle();
+      expect(note(fastest), findsOneWidget, reason: '测完表头没有跟着重新选取更新');
+      expect(tileNames(tester), contains('n11'), reason: '测完没有重新选');
+      // 再测一轮：n11 测速失败、记录被删，同时在别处换选了列表外的 n10，重新选取，表头跟着这次选取
+      latencyVerdicts.beginRound();
+      proxies.groupsOverride = groups(const {}, selected: 'n10');
+      latencyVerdicts.tick.value++;
+      await tester.pumpAndSettle();
+      expect(tileNames(tester), contains('n10'), reason: '测速期间换了选中的节点，列表里没有它');
+      expect(note(untested), findsOneWidget, reason: '测速期间重新选取了，表头没有跟着这次选取');
+      latencyVerdicts.endRound();
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pumpAndSettle();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('第一次建快速切换就在逐个测速中：表头和列表用这一次现选的结果', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        many('n0', [
+          for (var i = 0; i < 12; i++)
+            ClientGroupItem(
+              tag: 'n$i',
+              type: OutboundType.socks,
+              urlTestTime: i == 11 ? 2 : 0,
+              urlTestDelay: i == 11 ? 10 : 0,
+            ),
+        ]),
+      ];
+      latencyVerdicts.beginRound();
+      await pumpEmbedded(tester, 'many');
+      final header = find.byKey(const ValueKey('proxies-embedded-group'));
+      expect(find.descendant(of: header, matching: find.text('当前的和最快的 8 个 · 共 12 个')), findsOneWidget);
+      expect(tileNames(tester).take(2), ['n0', 'n11']);
+      latencyVerdicts.endRound();
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pumpAndSettle();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('快速切换的表头：窗口最小、英文、字号放大时不溢出，「测速」和「全部节点」都在', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
