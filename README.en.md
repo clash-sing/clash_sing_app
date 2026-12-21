@@ -4,18 +4,27 @@
 
 An open-source proxy client built on the sing-box core. Paste a subscription link (Clash, sing-box, or V2Ray), connect with one tap, and switch nodes any time.
 
+- One app for Android phones, tablets, Android TV and TV boxes, no separate TV version; Android 8.0 or later
+- A separate installer for Windows 10 and 11
+- No account, no sign-in
+
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-group-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
-**[Download the latest release →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+**[Download the latest release →](https://github.com/clash-sing/clash_sing_app/releases/latest)** (which file to pick: [Download and install](#download-and-install)) · Website: [clashsing.com](https://clashsing.com)
 
-Website: [clashsing.com](https://clashsing.com)
+Like it? Give it a ⭐ Star to help others find it.
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="Home screen: connected, current node shown">
   <img src="docs/screenshots/android-import.png" width="230" alt="Import a subscription from a link">
   <img src="docs/screenshots/android-nodes.png" width="230" alt="Node list: switch nodes">
+</p>
+
+<p>
+  <img src="docs/screenshots/android-tablet.png" width="345" alt="Android tablet in landscape: nodes listed on the home screen">
+  <img src="docs/screenshots/android-tv.png" width="345" alt="Android TV: home screen designed for the remote">
 </p>
 
 ## What it does
