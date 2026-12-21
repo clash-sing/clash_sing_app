@@ -24,7 +24,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// 鼠标操作的平台上的设置页：全部设置排成一页、一栏，多宽的窗口都是同一个样子。
+/// 鼠标操作的平台上的设置页：全部设置排成一页。窗口宽到放得下两栏时分成左右两栏
+/// （左边连接、订阅的默认值、外观与语言，右边桌面、日志、关于），否则一栏。
 ///
 /// 没有「全局设置」这一层：代理模式在最上面，点一下就能换；端口、User-Agent、测试 URL
 /// 在行里直接改。附加规则和日志在侧栏里，这里不重复。
@@ -33,6 +34,12 @@ class SettingsPageDesktop extends StatefulWidget {
 
   /// 一组卡片最宽这么多：再宽，左边的名字和右边的值隔得太远，对不上是哪一行。
   static const double maxWidth = 760;
+
+  /// 一栏至少这么宽才分两栏：再窄，输入框和名字挤在一起。
+  static const double minColumnWidth = 520;
+
+  /// 两栏之间的空。
+  static const double columnGap = 24;
 
   @override
   State<SettingsPageDesktop> createState() => _SettingsPageDesktopState();
@@ -83,9 +90,36 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            final width = math.min(box.maxWidth - _edge * 2, SettingsPageDesktop.maxWidth);
+            const gap = SettingsPageDesktop.columnGap;
+            final room = box.maxWidth - _edge * 2;
+            final two = room >= SettingsPageDesktop.minColumnWidth * 2 + gap;
+            final width = math.min(two ? (room - gap) / 2 : room, SettingsPageDesktop.maxWidth);
             // 长值的输入框一样宽；窄的时候跟着收，名字放得下
             final fieldWidth = math.min(300.0, (width - _Group.inset * 2) * 0.45);
+            final start = [
+              if (isWindows)
+                _Group(
+                  title: l10n.settingsConnection,
+                  rows: _connection(l10n, global, connected: connected),
+                ),
+              _Group(
+                title: l10n.settingsSubscriptionDefaults,
+                rows: _subscriptions(l10n, global, fieldWidth),
+              ),
+              _Group(title: l10n.appearanceAndLanguage, rows: _appearance(l10n, settings)),
+            ];
+            final end = [
+              _Group(
+                title: l10n.desktopSection,
+                rows: _desktop(l10n, isWindows: isWindows),
+              ),
+              _Group(title: l10n.logs, rows: _logs(l10n)),
+              _Group(title: l10n.about, rows: _about(l10n)),
+            ];
+            Widget column(List<Widget> groups) => SizedBox(
+              width: width,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: groups),
+            );
             // 滚动区占满整个宽度，滚动条在窗口边上；内容靠侧栏
             return SingleChildScrollView(
               key: const ValueKey('settings-list'),
@@ -93,38 +127,21 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
               padding: const EdgeInsetsDirectional.fromSTEB(_titleStart, 12, _edge, 24),
               child: Align(
                 alignment: AlignmentDirectional.topStart,
-                child: SizedBox(
-                  width: width + _edge - _titleStart,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PageTitle(title: l10n.settings),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: _edge - _titleStart),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (isWindows)
-                              _Group(
-                                title: l10n.settingsConnection,
-                                rows: _connection(l10n, global, connected: connected),
-                              ),
-                            _Group(
-                              title: l10n.settingsSubscriptionDefaults,
-                              rows: _subscriptions(l10n, global, fieldWidth),
-                            ),
-                            _Group(title: l10n.appearanceAndLanguage, rows: _appearance(l10n, settings)),
-                            _Group(
-                              title: l10n.desktopSection,
-                              rows: _desktop(l10n, isWindows: isWindows),
-                            ),
-                            _Group(title: l10n.logs, rows: _logs(l10n)),
-                            _Group(title: l10n.about, rows: _about(l10n)),
-                          ],
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: width + _edge - _titleStart, child: PageTitle(title: l10n.settings)),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: _edge - _titleStart),
+                      // 一栏和两栏只换排列的方向，部件树不变：拖动窗口跨过分栏的宽度时，输了一半的字还在
+                      child: Flex(
+                        direction: two ? Axis.horizontal : Axis.vertical,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [column(start), const SizedBox(width: gap), column(end)],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );

@@ -131,18 +131,30 @@ void main() {
       expect(find.text('关闭时最小化到托盘'), findsOneWidget);
     }, variant: windows);
 
-    testWidgets('窗口再宽也是一栏，最宽 760，靠侧栏；滚动条在窗口边上', (tester) async {
+    testWidgets('窗口宽：分成左右两栏，顶上对齐；左栏连接、订阅的默认值、外观与语言，右栏桌面、日志、关于；滚动条在窗口边上', (tester) async {
       await open(tester, size: const Size(1480, 780));
+      final left = tester.getTopLeft(find.text('连接'));
+      final right = tester.getTopLeft(find.text('桌面'));
+      expect(right.dy, left.dy);
+      expect(right.dx, greaterThan(left.dx + 600));
+      for (final t in ['订阅的默认值（单个订阅可以另设）', '外观与语言']) {
+        expect(tester.getTopLeft(find.text(t)).dx, left.dx, reason: t);
+      }
+      for (final t in ['日志', '关于']) {
+        expect(tester.getTopLeft(find.text(t)).dx, right.dx, reason: t);
+      }
+      // 组名、行里的字在同一条竖线上（在卡片里面，比页面标题往里）
+      expect(left.dx, greaterThan(tester.getTopLeft(find.text('设置')).dx));
+      expect(tester.getTopLeft(find.text('应用主题')).dx, left.dx);
+      expect(tester.getRect(key('settings-list')).width, 1480);
+    }, variant: windows);
+
+    testWidgets('窗口不够宽（放不下两栏、每栏 520）：仍是一栏，最宽 760，靠侧栏', (tester) async {
+      await open(tester, size: const Size(1080, 1400));
+      expect(tester.getTopLeft(find.text('桌面')).dx, tester.getTopLeft(find.text('外观与语言')).dx);
       final row = tester.getRect(find.ancestor(of: find.text('应用主题'), matching: find.byType(ListTile)));
       expect(row.width, 760);
       expect(row.left, lessThan(40));
-      // 组名、行里的字在同一条竖线上（在卡片里面，比页面标题往里）
-      final x = tester.getTopLeft(find.text('外观与语言')).dx;
-      expect(x, greaterThan(tester.getTopLeft(find.text('设置')).dx));
-      for (final t in ['应用主题', 'User-Agent']) {
-        expect(tester.getTopLeft(find.text(t)).dx, x, reason: t);
-      }
-      expect(tester.getRect(key('settings-list')).width, 1480);
     }, variant: both);
 
     testWidgets('User-Agent 和测试 URL 各有一句说明', (tester) async {
@@ -415,14 +427,16 @@ void main() {
       return controls.map((e) => tester.getRect(find.byElementPredicate((x) => x == e)).right).reduce(math.max);
     }
 
-    testWidgets('每组一块卡片，最宽 760，靠侧栏；组名在卡片上方，和卡片里的字对齐', (tester) async {
-      await open(tester, size: const Size(1480, 2000));
+    testWidgets('每组一块卡片，一栏最宽 760，两栏之间空 24；组名在卡片上方，和卡片里的字对齐', (tester) async {
+      await open(tester, size: const Size(1700, 1400));
       expect(cards, findsNWidgets(6));
+      final lefts = <double>{};
       for (final card in cards.evaluate()) {
         final rect = tester.getRect(find.byElementPredicate((e) => e == card));
         expect(rect.width, 760);
-        expect(rect.left, 14);
+        lefts.add(rect.left);
       }
+      expect(lefts, {14, 14 + 760 + 24});
       final first = tester.getRect(cards.first);
       final title = tester.getRect(find.text('连接'));
       expect(title.bottom, lessThanOrEqualTo(first.top - 4));
