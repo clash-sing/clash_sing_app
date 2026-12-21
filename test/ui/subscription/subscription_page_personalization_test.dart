@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:flutter/services.dart';
@@ -222,6 +223,24 @@ void main() {
       await pumpPage(tester, profileId: profileId);
       expect(find.byKey(const ValueKey('subscription-advanced-toggle')), findsOneWidget);
       expect(find.text('ProfileUA'), findsOneWidget);
+      // 这一节里的标签和「本订阅的附加规则」那一行用常规字重（和设置页的行名一样）
+      FontWeight? weight(String text) => tester
+          .renderObject<RenderParagraph>(find.descendant(of: find.text(text), matching: find.byType(RichText), matchRoot: true))
+          .text
+          .style
+          ?.fontWeight;
+      expect(weight('User-Agent'), FontWeight.w400);
+      expect(weight('允许不安全连接'), FontWeight.w400);
+      expect(weight('本订阅的附加规则'), FontWeight.w400);
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: find.ancestor(of: find.text('ProfileUA'), matching: find.byType(TextField)), matching: find.byType(EditableText)),
+            )
+            .style
+            .fontWeight,
+        FontWeight.w400,
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
