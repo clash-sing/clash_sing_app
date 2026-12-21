@@ -246,8 +246,8 @@ class ProxyTile extends StatelessWidget {
         : parts.secondary;
     return Row(
       children: [
-        // 嵌套的代理组：名字前面一个小方块，和节点分开
-        if (isGroup && !compact)
+        // 嵌套的代理组：名字前面一个小方块，和节点分开。多列的格子里也画：主页的快速切换里组和节点排在一起
+        if (isGroup)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: Container(
