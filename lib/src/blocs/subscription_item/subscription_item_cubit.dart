@@ -171,7 +171,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   }
 
   /// 重新导入订阅：重抓解析后整行更新（含用量/节点数/时间戳）并重写配置
-  /// 文件；成功后刷新缓存；当前选中订阅则触发配置合并与内核重载。
+  /// 文件；成功后刷新缓存。当前选中的订阅在配置内容变了时（以及以 [rerunIfInFlight]
+  /// 发起的编辑保存重抓时）才重新合并配置，连接中重载内核；内容没变时不合并、不重载。
   ///
   /// 成功返回 true；profile 不存在 / 加载失败 / 抓取或落库失败返回 false。
   /// [silent] 为真时失败不弹 SnackBar（自动更新等无界面场景）。两种情况失败都记日志，
@@ -181,6 +182,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 再发起一次全新同步（返回新的 future）。编辑保存路径必须用它：在途
   /// 抓取用的是旧 URL，其结果会在 `_sync` 内因 URL 变更被丢弃，不重跑
   /// 就永远抓不到新 URL。为假时并发调用复用同一在途 future。
+  /// 为真时成功后选中订阅总会重新合并配置，不看内容变没变：编辑保存可能只改了
+  /// 合并要读的名称、测速地址。
   ///
   /// 已经排着重抓时，不管 [rerunIfInFlight] 真假，调用拿到的都是那一次重抓：它开始时读的是库里
   /// 的最新行（链接改过时，在途那一次成功的结果会被丢弃）。加入的调用 [toast] 为假时，那一次重抓失败也不弹提示条。
@@ -214,7 +217,12 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       // 在途 future 设计上不抛异常；仍兜底，避免污染调用方的结果
       rerun = existing.catchError((Object _) => false).then((_) {
         _rerun.remove(profileId);
-        final next = sync(profileId, silent: silent, toast: _rerunToast.remove(profileId) ?? toast);
+        final next = sync(
+          profileId,
+          silent: silent,
+          rerunIfInFlight: true,
+          toast: _rerunToast.remove(profileId) ?? toast,
+        );
         // 排着的时候有人登记过结果：登记跟着转到这一次
         if (_resultClaimed.remove(rerun)) _resultClaimed.add(next);
         return next;
@@ -225,7 +233,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
     // 同步登记在途 future：两次紧邻调用必须拿到同一实例
     late final Future<bool> future;
-    future = _sync(profileId, silent: silent, toast: toast).whenComplete(() {
+    future = _sync(profileId, silent: silent, toast: toast, forceMerge: rerunIfInFlight)
+        .whenComplete(() {
       // 必须丢弃 remove 的返回值：它即本在途 future 自身，
       // whenComplete 会把返回的 future 当作待等待对象而自锁。
       _syncing.remove(profileId);
@@ -236,7 +245,12 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     return future;
   }
 
-  Future<bool> _sync(int profileId, {required bool silent, required bool toast}) async {
+  Future<bool> _sync(
+    int profileId, {
+    required bool silent,
+    required bool toast,
+    required bool forceMerge,
+  }) async {
     // 兜底：ensureLoaded/getProfile 抛错时 catch 里仍可组装错误态条目
     ProfileEntry? profile;
     SubscriptionItemEntry? entry;
@@ -285,8 +299,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         return true;
       }
       final configJson = jsonEncode(result.singBox.toJson());
-      // 内容和配置文件里的一样：配置不用重新合并，连接中也不重载内核（重载会断开正在进行的连接）
-      final configChanged = configJson != await _readConfigFile(profileId);
+      // 内容和配置文件里的一样：配置不用重新合并，连接中也不重载内核（重载会断开正在进行的连接）。
+      // [forceMerge]（编辑保存的重抓）不看内容，照旧合并；不是选中的订阅不合并，不用读文件比较。
+      final configChanged = forceMerge ||
+          (sl<ProfileCubit>().state.profileId == profileId &&
+              configJson != await _readConfigFile(profileId));
       await repository.updateProfile(
         // 以最新行为基底：仅覆盖抓取派生字段，期间保存的 name/周期/UA 等保留
         latest.copyWith(

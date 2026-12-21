@@ -878,6 +878,56 @@ void main() {
 
       expect(profileCubit.selected, [aId]);
     });
+
+    // 编辑保存可能只改了名称、测速地址：合并配置要读它们，内容没变也要重新合并
+    test('编辑保存的重抓：内容不变也调 select', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId, rerunIfInFlight: true), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+
+    test('编辑保存的重抓排在在途更新后面：内容不变也调 select，只调一次', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final firstEntered = Completer<void>();
+      final releaseFirst = Completer<void>();
+      var calls = 0;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          calls++;
+          if (calls == 1) {
+            firstEntered.complete();
+            await releaseFirst.future;
+          }
+          return fetched;
+        },
+      );
+      addTearDown(cubit.close);
+
+      final first = cubit.sync(aId);
+      await firstEntered.future;
+      final rerun = cubit.sync(aId, rerunIfInFlight: true);
+
+      releaseFirst.complete();
+      expect(await first, isTrue);
+      expect(await rerun, isTrue);
+      await pumpEventQueue();
+
+      expect(calls, 2);
+      expect(profileCubit.selected, [aId]);
+    });
   });
 }
 
