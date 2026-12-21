@@ -201,6 +201,10 @@ void main() {
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
         expect(saveFailedText(l10n, SyncFailure.notSubscription), l10n.saveFailedNoNodes);
         expect(saveFailedText(l10n, SyncFailure.nodeLink), l10n.saveFailedNodeLink);
+        // 繁体继承简体：某句漏译时会回退成简体，上面的比较认不出来。
+        for (final f in [SyncFailure.timeout, SyncFailure.unreachable, SyncFailure.notSubscription, SyncFailure.nodeLink]) {
+          expect(saveFailedText(l10n, f), isNot(saveFailedText(zh, f)), reason: '$f');
+        }
       }
     });
 
