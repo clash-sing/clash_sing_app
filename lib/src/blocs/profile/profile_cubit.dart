@@ -33,7 +33,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   /// 切换选中订阅：持久化选中项、合并配置，运行中则重载内核。
   Future<void> select(int profileId) async {
-    // 这个方法也是「重新合并配置」的入口（改设置、改规则、订阅更新成功都会用同一个 id 调它）：
+    // 这个方法也是「重新合并配置」的入口（改设置、改规则、订阅更新到的内容变了都会用同一个 id 调它）：
     // 只有真的换了订阅才清连接失败的记录
     final changed = profileId != state.profileId;
     await sl<ProfileRepository>().selectProfile(profileId);

@@ -300,10 +300,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       }
       final configJson = jsonEncode(result.singBox.toJson());
       // 内容和配置文件里的一样：配置不用重新合并，连接中也不重载内核（重载会断开正在进行的连接）。
-      // [forceMerge]（编辑保存的重抓）不看内容，照旧合并；不是选中的订阅不合并，不用读文件比较。
+      // [forceMerge]（编辑保存的重抓）不看内容，照旧合并。这时还不是选中的订阅不读文件比较，
+      // 按变了算：写文件期间用户选中它的话，写完照旧合并，用上新内容。
       final configChanged = forceMerge ||
-          (sl<ProfileCubit>().state.profileId == profileId &&
-              configJson != await _readConfigFile(profileId));
+          sl<ProfileCubit>().state.profileId != profileId ||
+          configJson != await _readConfigFile(profileId);
       await repository.updateProfile(
         // 以最新行为基底：仅覆盖抓取派生字段，期间保存的 name/周期/UA 等保留
         latest.copyWith(
