@@ -226,8 +226,8 @@ class PowerHint extends StatelessWidget {
     } else if (reason == null) {
       words = text(l10n.retryHint, key: lineKey, maxLines: 2);
     } else if (failure == VpnErrorKind.configMissing) {
-      // 读不到配置文件：再点一次也连不上，不写「再点一次重试」，只写怎么办
-      words = text(reason, key: lineKey, maxLines: 2);
+      // 读不到配置文件：再点一次也连不上，不写「再点一次重试」，只写怎么办（和没给权限一样留 4 行，后半句是怎么办）
+      words = text(reason, key: lineKey, maxLines: 4);
     } else {
       // 没给 VPN 权限：说清楚再点一次以后要在系统提示里点「确定」（手机上这一句是唯一的提示，
       // 不再另弹提示条，见 VpnErrorListener）

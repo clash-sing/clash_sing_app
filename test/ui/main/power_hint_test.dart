@@ -278,7 +278,7 @@ void powerHintOnceTests() {
     testWidgets('读不到当前订阅的配置文件：只写原因和怎么办，不写「再点一次重试」（重试没有用）', (tester) async {
       await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.configMissing));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(line).data, '读不到当前订阅的配置文件，请重新添加订阅或换一个订阅');
+      expect(tester.widget<Text>(line).data, '读不到当前订阅的配置文件，请更新这个订阅或换一个订阅');
       expect(find.textContaining('再点一次重试'), findsNothing);
     });
 

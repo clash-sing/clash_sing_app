@@ -1270,8 +1270,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                           alignment: WrapAlignment.center,
                           spacing: 4,
                           children: [
-                            // 连接失败时按钮跟着原因走：订阅的配置内核读不了，再连一次也一样，按钮是「更新订阅」，
-                            // 更新好了接着连接
+                            // 连接失败时按钮跟着原因走：订阅的配置内核读不了、或者读不到当前订阅的配置文件，
+                            // 再连一次也一样，按钮是「更新订阅」，更新好了接着连接
                             ValueListenableBuilder<String?>(
                               valueListenable: DesktopLog.failureReason,
                               builder: (context, detail, _) {
@@ -1279,7 +1279,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 final hint = failed && (kind ?? VpnErrorKind.other) == VpnErrorKind.other && detail != null
                                     ? VpnErrorText.hintOf(detail)
                                     : null;
-                                final update = !connecting && hint == VpnErrorHint.badConfig;
+                                final update = !connecting && (hint == VpnErrorHint.badConfig || (failed && kind == VpnErrorKind.configMissing));
                                 return IdleActionButton(
                                   key: const ValueKey('home-idle-connect'),
                                   // 连接中：这颗键变成「取消」，点了停下这一次连接

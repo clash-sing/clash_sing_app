@@ -273,8 +273,9 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   /// 当前订阅 [id] 能不能拿来连接：有这一行，配置文件也在。
   ///
   /// Windows 上数据库在 Roaming 目录，订阅的配置文件在 Local 目录。卸载程序以前只删 Local，
-  /// Roaming 里的数据库会留下：重装后当前订阅的行还在、配置文件没了（订阅页读不出配置，
-  /// 这一行不显示）。这时新加的订阅要成为当前，否则生效配置写不出来，连接时内核读不到。
+  /// Roaming 里的数据库会留下：重装后当前订阅的行还在、配置文件没了（手机、主页和电视上这一行读不出配置、
+  /// 不显示；桌面的订阅表照样列出，写「配置文件读不到」）。这时新加的订阅要成为当前，否则生效配置写不出来，
+  /// 连接时内核读不到。
   static Future<bool> _canConnectWith(int id) async {
     if (id <= 0 || sl<ProfileRepository>().getProfile(id) == null) return false;
     return File(await CoreStorage().getProfilePath(id)).exists();

@@ -317,7 +317,7 @@
   "connectFailThen": "{reason}，{retry}",
   "connectFailNoPermission": "沒有 VPN 權限",
   "connectFailRuleSet": "規則集下載失敗",
-  "connectFailNoConfig": "讀不到目前訂閱的配置檔案，請重新新增訂閱或換一個訂閱",
+  "connectFailNoConfig": "讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱",
   "connectFailRuleSetHint": "首次連線要下載分流規則，沒有下載下來：檢查網路後重試。",
   "connectFailPortInUseCloseApp": "本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。",
   "connectFailBadConfig": "訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給提供方。",

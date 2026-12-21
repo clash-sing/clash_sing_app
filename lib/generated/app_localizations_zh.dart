@@ -753,7 +753,7 @@ class SZh extends S {
   String get connectFailRuleSet => '规则集下载失败';
 
   @override
-  String get connectFailNoConfig => '读不到当前订阅的配置文件，请重新添加订阅或换一个订阅';
+  String get connectFailNoConfig => '读不到当前订阅的配置文件，请更新这个订阅或换一个订阅';
 
   @override
   String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
@@ -2467,7 +2467,7 @@ class SZhHant extends SZh {
   String get connectFailRuleSet => '規則集下載失敗';
 
   @override
-  String get connectFailNoConfig => '讀不到目前訂閱的配置檔案，請重新新增訂閱或換一個訂閱';
+  String get connectFailNoConfig => '讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱';
 
   @override
   String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';

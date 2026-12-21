@@ -529,7 +529,7 @@ void main() {
 
   test('当前订阅的配置文件已经不在（数据库还留着这一行）：新加的订阅成为当前，生效配置按它写', () async {
     // Windows 上数据库在 Roaming，配置文件在 Local；卸载程序以前只删 Local，数据库留下时
-    // 重装后就是这个样子：行还在、仍是当前，配置文件没了。订阅页上这一行读不出配置，不显示
+    // 重装后就是这个样子：行还在、仍是当前，配置文件没了。手机上这一行读不出配置、不显示，桌面的订阅表写「配置文件读不到」
     final oldId = await repo.addProfile(
       entry: _entryOf('旧订阅', url: 'https://example.com/old'),
       configJson: kMinimalConfigJson,

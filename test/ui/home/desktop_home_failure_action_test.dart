@@ -76,6 +76,20 @@ void main() {
     });
   });
 
+  testWidgets('读不到当前订阅的配置文件：按钮写「更新订阅」，点了更新当前订阅，更新好了接着连接', (tester) async {
+    await onPlatform(TargetPlatform.windows, () async {
+      final rig = await open(tester, kind: VpnErrorKind.configMissing, detail: 'read config at using_config.json');
+      expect(buttonText(tester), '更新订阅');
+      await tester.tap(find.byKey(button));
+      await tester.pump();
+      await tester.pump();
+      expect(rig.syncCalls, [1]);
+      await tester.pump();
+      expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
+      await tester.pump(const Duration(seconds: 4));
+    });
+  });
+
   testWidgets('订阅的配置内核读不了、更新没成功：不去连接，按钮仍是「更新订阅」', (tester) async {
     await onPlatform(TargetPlatform.windows, () async {
       final rig = await open(tester, detail: badConfig);

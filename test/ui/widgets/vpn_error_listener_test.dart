@@ -177,7 +177,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('读不到当前订阅的配置文件，请重新添加订阅或换一个订阅'), findsOneWidget);
+    expect(find.text('读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'), findsOneWidget);
     expect(find.textContaining('read config at'), findsNothing);
   });
 
