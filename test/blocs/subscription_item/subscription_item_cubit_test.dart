@@ -825,6 +825,74 @@ void main() {
     expect(results, [true]); // 同步结果不受 select 失败影响
     expect(unhandled, isEmpty); // 失败已被 catchError 吸收
   });
+  group('更新成功后要不要重新合并配置、重载内核', () {
+    // 写进配置文件的和更新时写的是同一种：抓取结果 jsonEncode(singBox.toJson())
+    String fileJsonOf(SubscriptionFetchResult r) => jsonEncode(r.singBox.toJson());
+
+    test('内容和配置文件里的一样：不调 select（连接中不重载内核），行照常更新', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, isEmpty);
+      expect(
+        repo.getProfile(aId)!.lastUpdated,
+        DateTime.fromMillisecondsSinceEpoch(kFetchedEpochMillis),
+      );
+    });
+
+    test('内容变了：照旧调 select，合并新配置', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: kMinimalConfigJson.replaceAll('proxy', 'old'));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+
+    test('配置文件不在了：当作变了，照旧调 select', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      await File(await testProfilePathOf(tmpDir.path)(aId)).delete();
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+  });
+}
+
+/// 记下 select 被调用了几次、选的是哪个订阅；不真的合并配置。
+class _CountingSelectProfileCubit extends ProfileCubit {
+  _CountingSelectProfileCubit(int profileId)
+    : super(
+        initialProfileId: profileId,
+        vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+      );
+
+  final selected = <int>[];
+
+  @override
+  Future<void> select(int profileId) async => selected.add(profileId);
 }
 
 /// select 必失败的 ProfileCubit 替身：验证 sync 尾部的 fire-and-forget

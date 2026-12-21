@@ -119,6 +119,16 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
+  /// 配置文件现在的内容；文件不在或读不了时为 null。
+  Future<String?> _readConfigFile(int profileId) async {
+    try {
+      final file = File(await CoreStorage().getProfilePath(profileId));
+      return await file.exists() ? await file.readAsString() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 读订阅的配置文件（路径由 CoreStorage 派生，与仓库落盘路径同规则）。
   Future<SingBox?> _getSingBox(ProfileEntry entry) async {
     final file = File(await CoreStorage().getProfilePath(entry.id));
@@ -274,6 +284,9 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         );
         return true;
       }
+      final configJson = jsonEncode(result.singBox.toJson());
+      // 内容和配置文件里的一样：配置不用重新合并，连接中也不重载内核（重载会断开正在进行的连接）
+      final configChanged = configJson != await _readConfigFile(profileId);
       await repository.updateProfile(
         // 以最新行为基底：仅覆盖抓取派生字段，期间保存的 name/周期/UA 等保留
         latest.copyWith(
@@ -293,7 +306,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
               Value(DateTime.fromMillisecondsSinceEpoch(result.lastUpdated)),
           url: result.subscribeUrl,
         ),
-        configJson: jsonEncode(result.singBox.toJson()),
+        configJson: configJson,
       );
       // updateProfile 完成后缓存必已刷新，同步读即最新行
       final updatedProfile = repository.getProfile(profileId)!;
@@ -307,7 +320,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         ),
       );
       final profileCubit = sl<ProfileCubit>();
-      if (updatedProfile.id == profileCubit.state.profileId) {
+      if (configChanged && updatedProfile.id == profileCubit.state.profileId) {
         // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
         // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
         // 也不影响本次同步结果——仅记日志。
