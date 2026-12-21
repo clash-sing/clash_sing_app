@@ -1280,10 +1280,12 @@ class _HomePageMobileState extends State<HomePageMobile>
                                     ? VpnErrorText.hintOf(detail)
                                     : null;
                                 final update = !connecting && (hint == VpnErrorHint.badConfig || (failed && kind == VpnErrorKind.configMissing));
-                                // 直接看这个订阅的更新状态：读不到配置文件时条目没有 profile，_watchEntry 给的是 null
-                                final syncing = context.select<SubscriptionItemCubit, bool>(
-                                  (c) => c.state.items[profileId]?.syncStatus == SyncStatus.loading,
-                                );
+                                // 直接看这个订阅的更新状态：读不到配置文件时条目没有 profile，_watchEntry 给的是 null。
+                                // 条目还在从文件读（isLoading）时 syncStatus 也是 loading，那不算在更新
+                                final syncing = context.select<SubscriptionItemCubit, bool>((c) {
+                                  final e = c.state.items[profileId];
+                                  return e != null && !e.isLoading && e.syncStatus == SyncStatus.loading;
+                                });
                                 return IdleActionButton(
                                   key: const ValueKey('home-idle-connect'),
                                   // 连接中：这颗键变成「取消」，点了停下这一次连接

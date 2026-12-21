@@ -117,8 +117,25 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(rig.vpn.events.whereType<VpnStartRequested>(), hasLength(1));
-      // 更新完不再转圈（接着连接，按钮是「取消」）
+      // 更新结束、条目不再是 loading：不再转圈
       expect(find.descendant(of: find.byKey(button), matching: find.byType(CircularProgressIndicator)), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+    });
+  });
+
+  testWidgets('订阅的条目还在从文件读：按钮不转圈，点了照常更新', (tester) async {
+    await onPlatform(TargetPlatform.windows, () async {
+      final rig = await open(
+        tester,
+        detail: badConfig,
+        rig: DesktopHomeRig(entry: const SubscriptionItemEntry(isLoading: true)),
+      );
+      expect(buttonText(tester), '更新订阅');
+      expect(find.descendant(of: find.byKey(button), matching: find.byType(CircularProgressIndicator)), findsNothing);
+      await tester.tap(find.byKey(button));
+      await tester.pump();
+      await tester.pump();
+      expect(rig.syncCalls, [1]);
       await tester.pump(const Duration(seconds: 4));
     });
   });

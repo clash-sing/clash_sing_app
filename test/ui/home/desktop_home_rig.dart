@@ -37,7 +37,8 @@ class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   @override
   Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
     syncCalls.add(profileId);
-    // 和真的一样：更新期间这一条的状态是 loading（条目原来有没有 profile 都照旧），更新完放回原来的条目
+    // 更新期间这一条的状态是 loading（条目原来有没有 profile 都照旧），和真的一样；
+    // 更新完放回原来的条目，这一点和真的不同（真的成功时换成新条目，失败时记下原因）
     final before = _state.items[profileId];
     if (before != null) _put(profileId, before.copyWith(syncStatus: SyncStatus.loading));
     final ok = onSync == null ? true : await onSync!();
