@@ -971,7 +971,7 @@ class SZh extends S {
   String get saveFailedUnreachable => '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。';
 
   @override
-  String get saveFailedNoNodes => '保存失败：返回的内容里没有节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。';
+  String get saveFailedNoNodes => '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。';
 
   @override
   String get saveFailedNotFound => '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。';
@@ -2721,7 +2721,7 @@ class SZhHant extends SZh {
   String get saveFailedUnreachable => '儲存失敗：無法連線到訂閱伺服器。請檢查網路後再儲存；網路正常時請聯絡服務商。';
 
   @override
-  String get saveFailedNoNodes => '儲存失敗：回傳的內容裡沒有節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。';
+  String get saveFailedNoNodes => '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。';
 
   @override
   String get saveFailedNotFound => '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。';

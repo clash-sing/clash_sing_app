@@ -384,7 +384,7 @@
   "saveFailedCertificate": "Couldn't save: certificate problem. Set \"Allow insecure connections\" below to \"On\", then save again.",
   "saveFailedTimeout": "Couldn't save: The subscription server did not respond. Check your network and save again. If your network works, contact your provider.",
   "saveFailedUnreachable": "Couldn't save: Cannot connect to the subscription server. Check your network and save again. If your network works, contact your provider.",
-  "saveFailedNoNodes": "Couldn't save: The response contains no proxies. Make sure you copied a subscription link, or check your subscription status with your provider.",
+  "saveFailedNoNodes": "Couldn't save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.",
   "saveFailedNotFound": "Couldn't save: The subscription URL returned 404 (Not Found). Copy the subscription link from your provider again.",
   "saveFailedGone": "Couldn't save: The subscription URL returned 410 (Gone). Copy the subscription link from your provider again.",
   "saveFailedAccessDenied": "Couldn't save: The subscription URL denied access ({code}). Copy the subscription link from your provider again.",

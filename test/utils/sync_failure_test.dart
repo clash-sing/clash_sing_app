@@ -159,10 +159,10 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.unreachable), '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。');
     });
 
-    test('拿到的内容里没有节点（网页、登录页、空订阅都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
+    test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
       expect(
         saveFailedText(zh, SyncFailure.notSubscription),
-        '保存失败：返回的内容里没有节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。',
+        '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。',
       );
       expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
     });
@@ -196,6 +196,11 @@ void main() {
         "Couldn't save: The subscription URL denied access (403). Copy the subscription link from your provider again.",
       );
       expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。');
+      expect(
+        saveFailedText(en, SyncFailure.notSubscription),
+        "Couldn't save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.",
+      );
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。');
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);

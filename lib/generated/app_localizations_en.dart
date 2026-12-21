@@ -1013,7 +1013,7 @@ class SEn extends S {
 
   @override
   String get saveFailedNoNodes =>
-      'Couldn\'t save: The response contains no proxies. Make sure you copied a subscription link, or check your subscription status with your provider.';
+      'Couldn\'t save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.';
 
   @override
   String get saveFailedNotFound =>

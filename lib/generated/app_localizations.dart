@@ -1910,7 +1910,7 @@ abstract class S {
   /// No description provided for @saveFailedNoNodes.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：返回的内容里没有节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。'**
+  /// **'保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。'**
   String get saveFailedNoNodes;
 
   /// No description provided for @saveFailedNotFound.
