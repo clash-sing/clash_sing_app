@@ -933,12 +933,17 @@ void main() {
     test('写配置文件时用户正好选中了这个订阅：写完照旧调 select，用上新内容', () async {
       // 换一个能在写配置文件前停住的仓库（同一个库、同一个目录）
       Completer<void>? gate;
+      // 停在写配置文件之前时完成：这时 configChanged 已经算完
+      final reachedWrite = Completer<void>();
       final basePath = testProfilePathOf(tmpDir.path);
       final gated = ProfileRepository(
         db: db,
         pathOf: (id) async {
           final g = gate;
-          if (g != null) await g.future;
+          if (g != null) {
+            if (!reachedWrite.isCompleted) reachedWrite.complete();
+            await g.future;
+          }
           return basePath(id);
         },
       );
@@ -956,7 +961,7 @@ void main() {
 
       gate = Completer<void>();
       final done = cubit.sync(pId);
-      await pumpEventQueue();
+      await reachedWrite.future;
       // 停在写配置文件之前：这时用户选中了 P
       profileCubit.pick(pId);
       gate.complete();
