@@ -566,7 +566,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 没有半粗，w600 会画成粗体）。
   static TextStyle get _text => TextStyle(fontSize: 14, fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w600);
 
-  /// 鼠标操作的平台上写在输入框上面的标签，和 [_framed] 里的一样。
+  /// 鼠标操作的平台上的小标签：输入框上面的标签（见 [_framed]）和「允许不安全连接」那一栏的标签共用。
   static TextStyle _deskLabel(AppTone tone) => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut);
 
   /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
