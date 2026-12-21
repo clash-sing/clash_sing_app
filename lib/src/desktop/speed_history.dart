@@ -715,16 +715,22 @@ class SessionUsage extends StatelessWidget {
             ? l10n.sessionMinutes(minutes)
             : l10n.sessionHours(elapsed.inHours, minutes);
         final style = TextStyle(fontSize: 12, color: AppTone.of(context).mut, height: 1.4);
-        final down = BytesFormat.format(status?.downlinkTotal ?? 0, decimals: 1);
-        final up = BytesFormat.format(status?.uplinkTotal ?? 0, decimals: 1);
-        // 两行：上面连了多久，下面用了多少。窄的窗口里一行写不下
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(l10n.sessionDuration(duration), maxLines: 1, softWrap: false, style: style),
-            Text('↓ $down  ↑ $up', maxLines: 1, softWrap: false, style: style),
-          ],
+        // 重新连接后、这一次的第一条状态到之前，手上的还是上一次连接的累计量：不写，和大读数一样写「--」
+        final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+        final down = live ? BytesFormat.format(status.downlinkTotal, decimals: 1) : '--';
+        final up = live ? BytesFormat.format(status.uplinkTotal, decimals: 1) : '--';
+        // 两行：上面连了多久，下面用了多少。窄的窗口里一行写不下；再窄、系统文字放大时整个缩小，不截断
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerEnd,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(l10n.sessionDuration(duration), maxLines: 1, softWrap: false, style: style),
+              Text('↓ $down  ↑ $up', maxLines: 1, softWrap: false, style: style),
+            ],
+          ),
         );
       },
     );
