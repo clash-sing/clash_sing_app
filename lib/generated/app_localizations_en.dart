@@ -913,7 +913,8 @@ class SEn extends S {
   String get syncFailed => 'Update failed';
 
   @override
-  String get configFileMissing => 'Config file missing. Update to use it.';
+  String get configFileMissing =>
+      'Can\'t read the config file. Update to use it.';
 
   @override
   String get homeSubSyncFailed => 'Last subscription update failed';

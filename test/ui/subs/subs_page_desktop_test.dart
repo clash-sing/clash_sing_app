@@ -118,7 +118,7 @@ void main() {
     lastUpdated: updated ?? DateTime(now.year, now.month, now.day, 0, 5),
   );
 
-  // 正常的订阅：配置文件读出来了（没有 singBox 的条目是「配置文件不在」那一种）
+  // 正常的订阅：配置文件读出来了（没有 singBox 的条目是「配置文件读不到」那一种）
   SubscriptionItemEntry entry(ProfileEntry p) => SubscriptionItemEntry(
     profile: p,
     singBox: SingBox.fromJson(jsonDecode(kRowConfigJson) as Map<String, dynamic>),

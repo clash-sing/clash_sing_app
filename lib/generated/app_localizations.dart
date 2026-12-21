@@ -1742,7 +1742,7 @@ abstract class S {
   /// No description provided for @configFileMissing.
   ///
   /// In zh, this message translates to:
-  /// **'配置文件不在，更新后可用'**
+  /// **'配置文件读不到，更新后可用'**
   String get configFileMissing;
 
   /// No description provided for @homeSubSyncFailed.

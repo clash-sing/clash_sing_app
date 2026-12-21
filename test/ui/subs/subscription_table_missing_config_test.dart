@@ -15,7 +15,7 @@ import '../widgets/subscription_row_harness.dart';
 /// 触控的平台不变。
 void main() {
   const name = '示例订阅';
-  const note = '配置文件不在，更新后可用';
+  const note = '配置文件读不到，更新后可用';
   final entry = ProfileEntry(id: 0, userOrder: 0, name: name, url: 'https://example.com/sub');
 
   SubscriptionFetchResult ok(String url) => SubscriptionFetchResult(
@@ -52,7 +52,7 @@ void main() {
   testWidgets('桌面：英文说明里不说 node', (tester) async {
     await pumpSubscriptionRow(tester, entry: entry, configMissing: true, locale: const Locale('en'));
     await tester.pumpAndSettle();
-    expect(find.text('Config file missing. Update to use it.'), findsOneWidget);
+    expect(find.text("Can't read the config file. Update to use it."), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('桌面：右键菜单里有更新和删除', (tester) async {

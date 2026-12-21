@@ -354,7 +354,7 @@
   "proxiesAndUpdated": "{count} proxies · Updated {time}",
   "save": "Save",
   "syncFailed": "Update failed",
-  "configFileMissing": "Config file missing. Update to use it.",
+  "configFileMissing": "Can't read the config file. Update to use it.",
   "homeSubSyncFailed": "Last subscription update failed",
   "homeSubSyncFailedBecause": "Last subscription update failed: {reason}",
   "@homeSubSyncFailedBecause": {"placeholders": {"reason": {"type": "String"}}},
