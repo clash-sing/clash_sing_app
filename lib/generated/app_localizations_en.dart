@@ -421,7 +421,7 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'The clash_sing_service that the proxy feature depends on is not installed.';
+      'Clash Sing needs it to connect. Installing it asks for administrator permission.';
 
   @override
   String get desktopSection => 'Desktop';
@@ -576,11 +576,11 @@ class SEn extends S {
   String get port => 'Port';
 
   @override
-  String get helperUpdateDialogTitle => 'Service Update Available';
+  String get helperUpdateDialogTitle => 'System service update available';
 
   @override
   String get helperUpdateDialogMessage =>
-      'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
+      'The Clash Sing system service needs to update and restart before the new version takes effect. Updating asks for administrator permission.';
 
   @override
   String get helperUpdateRestartNow => 'Update Now';
@@ -592,11 +592,11 @@ class SEn extends S {
   String get helperUpdateRestarting => 'Updating service, please wait…';
 
   @override
-  String get serviceRestoreDialogTitle => 'Service Not Running';
+  String get serviceRestoreDialogTitle => 'System service not running';
 
   @override
   String get serviceRestoreDialogMessage =>
-      'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
+      'The Clash Sing system service has stopped and must be started before connecting. Starting it asks for administrator permission.';
 
   @override
   String get serviceRestoreStartNow => 'Start Service';
@@ -606,6 +606,29 @@ class SEn extends S {
 
   @override
   String get serviceRestoreStarting => 'Starting service, please wait…';
+
+  @override
+  String get serviceInstallNow => 'Install service';
+
+  @override
+  String get serviceInstallLater => 'Not now';
+
+  @override
+  String get serviceInstalling =>
+      'An administrator permission prompt will appear. Approve it to continue.';
+
+  @override
+  String get serviceInstallingTitle => 'Installing system service';
+
+  @override
+  String get serviceInstallFailedTitle => 'System service not installed';
+
+  @override
+  String get serviceInstallFailed =>
+      'Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.';
+
+  @override
+  String get close => 'Close';
 
   @override
   String get on => 'On';
@@ -696,6 +719,18 @@ class SEn extends S {
 
   @override
   String get connectFailRuleSet => 'Rules not loaded';
+
+  @override
+  String get connectFailRuleSetHint =>
+      'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
+
+  @override
+  String get connectFailPortInUseCloseApp =>
+      'A local port is taken by another program. Close it, then connect again.';
+
+  @override
+  String get connectFailBadConfig =>
+      'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
 
   @override
   String get daysUnit => 'days';
@@ -1105,6 +1140,9 @@ class SEn extends S {
   String get a11yOpenSubscriptionSite => 'Open subscription website';
 
   @override
+  String get a11yCopyRawReason => 'Copy error message';
+
+  @override
   String get syncAllSubscriptions => 'Update all subscriptions';
 
   @override
@@ -1334,6 +1372,9 @@ class SEn extends S {
   String get noMatchingProxies => 'No matching proxies';
 
   @override
+  String get copy => 'Copy';
+
+  @override
   String get copied => 'Copied';
 
   @override
@@ -1485,7 +1526,7 @@ class SEn extends S {
 
   @override
   String get tvLogFilterNote =>
-      'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
+      'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.';
 
   @override
   String get tvLogLevel => 'Level';

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
@@ -379,7 +380,8 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((profileId, proxyState is ProxyStarted));
 
-    // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
+    // 服务未安装时问一次装不装（见 showServiceInstallDialog）。启动时只弹一次；
+    // 这里点了「以后再说」的，连接前还会再问（见 ensureServiceRunning）。
     // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
     final windowsServiceState = context
         .select<WindowsServiceCubit, WindowsServiceState>(
@@ -391,7 +393,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             windowsServiceState.status == WindowsServiceStatus.unknown)) {
       _windowsServicePromptShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showNotInstalledDialog(windowsServiceState.status);
+        if (mounted) _showNotInstalledDialog();
       });
     }
 
@@ -1126,6 +1128,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ? null
                                 : DesktopStatus.reasonText(l10n, kind ?? VpnErrorKind.other, detail);
                             if (reason == null) return const SizedBox.shrink();
+                            // 前面有一句「怎么办」时分开排：那一句是固定的说明，整句写出；下面的原文
+                            // 字小一号、颜色更淡，最多 2 行，悬停看全文，旁边能复制（那一句可能让人把原文发出去）
+                            final cut = reason.indexOf('\n');
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: ConstrainedBox(
@@ -1133,14 +1138,31 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 // 出现时读给读屏：这一页上原因只写在这里
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text(
-                                    reason,
-                                    key: const ValueKey('home-idle-reason'),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: quiet,
-                                  ),
+                                  child: cut < 0
+                                      ? Text(
+                                          reason,
+                                          key: const ValueKey('home-idle-reason'),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: quiet,
+                                        )
+                                      : Column(
+                                          key: const ValueKey('home-idle-reason'),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              reason.substring(0, cut),
+                                              textAlign: TextAlign.center,
+                                              style: quiet.copyWith(color: tone.ink),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            _RawReason(
+                                              text: reason.substring(cut + 1),
+                                              style: quiet.copyWith(fontSize: 11),
+                                            ),
+                                          ],
+                                        ),
                                 ),
                               ),
                             );
@@ -1181,18 +1203,39 @@ class _HomePageMobileState extends State<HomePageMobile>
                           ),
                         ],
                         const SizedBox(height: 36),
-                        _IdleConnectButton(
-                          key: const ValueKey('home-idle-connect'),
-                          // 连接中：这颗键变成「取消」，点了停下这一次连接
-                          label: connecting
-                              ? l10n.cancel
-                              : failed
-                              ? l10n.retry
-                              : l10n.actionConnect,
-                          spokenLabel: connecting ? l10n.actionCancelConnect : null,
-                          cancel: connecting,
-                          busy: phase == ConnectionPhase.disconnecting,
-                          onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
+                        // 连接失败时按钮跟着原因走：订阅的配置内核读不了，再连一次也一样，按钮是「更新订阅」，
+                        // 更新好了接着连接
+                        ValueListenableBuilder<String?>(
+                          valueListenable: DesktopLog.failureReason,
+                          builder: (context, detail, _) {
+                            final kind = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
+                            final hint = failed && (kind ?? VpnErrorKind.other) == VpnErrorKind.other && detail != null
+                                ? VpnErrorText.hintOf(detail)
+                                : null;
+                            final update = !connecting && hint == VpnErrorHint.badConfig;
+                            return _IdleConnectButton(
+                              key: const ValueKey('home-idle-connect'),
+                              // 连接中：这颗键变成「取消」，点了停下这一次连接
+                              label: connecting
+                                  ? l10n.cancel
+                                  : update
+                                  ? l10n.syncSubscription
+                                  : failed
+                                  ? l10n.retry
+                                  : l10n.actionConnect,
+                              spokenLabel: connecting ? l10n.actionCancelConnect : null,
+                              cancel: connecting,
+                              // 订阅正在更新：转一圈，不接第二次
+                              busy:
+                                  phase == ConnectionPhase.disconnecting ||
+                                  (update && entry?.syncStatus == SyncStatus.loading),
+                              onTap: () => connecting
+                                  ? requestCancelConnect(context)
+                                  : update
+                                  ? _syncThenConnect(profileId)
+                                  : requestConnect(context),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -1253,6 +1296,14 @@ class _HomePageMobileState extends State<HomePageMobile>
         ),
       ),
     );
+  }
+
+  /// 更新 [profileId] 这个订阅（和主页上订阅更新失败那一行的「重试」同一条路），更新好了接着连接。
+  /// 没更新成功时不连接：失败的原因写在页面最下面那一行。
+  void _syncThenConnect(int profileId) {
+    syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, S.of(context)).then((ok) {
+      if (ok && mounted) requestConnect(context);
+    });
   }
 
   /// 在 [group] 里手动选别的成员，能不能换到 [node] 以外的节点。自动选择组不能手动选；成员是
@@ -1575,30 +1626,9 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  /// 弹出"系统服务未安装"提示对话框（验证检测链路用）。
-  ///
-  /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
-  void _showNotInstalledDialog(WindowsServiceStatus status) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).serviceNotInstalledTitle),
-        content: Text(
-          '${S.of(context).serviceNotInstalledMessage}\n'
-          '${S.of(context).detectedServiceStatus(status.name)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              context.read<WindowsServiceCubit>().install();
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(S.of(context).ok),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
-    );
+  /// 启动时没有检测到系统服务：问装不装（见 [showServiceInstallDialog]）。
+  void _showNotInstalledDialog() {
+    showServiceInstallDialog(context, install: context.read<WindowsServiceCubit>().install);
   }
 
   // —— 页头：品牌、状态、读数。都是文字，不能点 ——
@@ -2654,6 +2684,46 @@ class _SpeedText extends StatelessWidget {
         BytesFormat.format(status.downlink, decimals: 1),
       ),
       child: ExcludeSemantics(child: speedLines(style, strong, speed(status.uplink), speed(status.downlink))),
+    );
+  }
+}
+
+/// 连接失败时内核给的原文：最多 2 行，悬停看全文，旁边一个「复制」把全文放进剪贴板。
+class _RawReason extends StatelessWidget {
+  const _RawReason({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Tooltip(
+            message: text,
+            // 读屏读的是原文本身（不受截断影响）：提示再挂一个同样的全文，会读两遍
+            excludeFromSemantics: true,
+            child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ),
+        const SizedBox(width: 6),
+        TextButton(
+          onPressed: () => copyText(context, text),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(0, 28),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: tone.ink,
+            // 按钮的字样式不接外面的默认样式：从外面接过来，字体才和旁边的原文一样，只加粗
+            textStyle: DefaultTextStyle.of(context).style.merge(style).copyWith(fontWeight: FontWeight.w700),
+          ),
+          // 读屏用 Tab 跳到这里时不一定刚读过原文：名称里说清复制的是什么
+          child: Text(S.of(context).copy, semanticsLabel: S.of(context).a11yCopyRawReason),
+        ),
+      ],
     );
   }
 }

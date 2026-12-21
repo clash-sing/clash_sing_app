@@ -413,10 +413,10 @@ class SZh extends S {
   String get importSubscriptionTip => '点击导入订阅以开始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未检测到系统服务';
+  String get serviceNotInstalledTitle => '没有检测到系统服务';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
+  String get serviceNotInstalledMessage => 'Clash Sing 连接时要用到它。安装时会请求管理员权限。';
 
   @override
   String get desktopSection => '桌面';
@@ -563,11 +563,11 @@ class SZh extends S {
   String get port => '端口';
 
   @override
-  String get helperUpdateDialogTitle => '发现服务组件新版本';
+  String get helperUpdateDialogTitle => '系统服务有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -583,7 +583,7 @@ class SZh extends S {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。';
 
   @override
   String get serviceRestoreStartNow => '启动服务';
@@ -593,6 +593,27 @@ class SZh extends S {
 
   @override
   String get serviceRestoreStarting => '正在启动服务，请稍候…';
+
+  @override
+  String get serviceInstallNow => '安装服务';
+
+  @override
+  String get serviceInstallLater => '以后再说';
+
+  @override
+  String get serviceInstalling => '接下来会弹出管理员权限确认，同意后继续安装。';
+
+  @override
+  String get serviceInstallingTitle => '正在安装系统服务';
+
+  @override
+  String get serviceInstallFailedTitle => '系统服务没有装上';
+
+  @override
+  String get serviceInstallFailed => '没有系统服务就连不上。可能是在管理员权限确认上点了「否」。';
+
+  @override
+  String get close => '关闭';
 
   @override
   String get on => '开启';
@@ -682,6 +703,15 @@ class SZh extends S {
 
   @override
   String get connectFailRuleSet => '规则集下载失败';
+
+  @override
+  String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
+
+  @override
+  String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
+
+  @override
+  String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。';
 
   @override
   String get daysUnit => '天';
@@ -1069,6 +1099,9 @@ class SZh extends S {
   String get a11yOpenSubscriptionSite => '打开订阅主页';
 
   @override
+  String get a11yCopyRawReason => '复制错误原文';
+
+  @override
   String get syncAllSubscriptions => '更新全部订阅';
 
   @override
@@ -1290,6 +1323,9 @@ class SZh extends S {
   String get noMatchingProxies => '没有匹配的节点';
 
   @override
+  String get copy => '复制';
+
+  @override
   String get copied => '已复制';
 
   @override
@@ -1433,7 +1469,7 @@ class SZh extends S {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾上的等级以后才收进来，已经显示的不变；按返回键关闭';
+  String get tvLogFilterNote => '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭';
 
   @override
   String get tvLogLevel => '日志等级';
@@ -1907,10 +1943,10 @@ class SZhHant extends SZh {
   String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未偵測到系統服務';
+  String get serviceNotInstalledTitle => '沒有偵測到系統服務';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
+  String get serviceNotInstalledMessage => 'Clash Sing 連線時要用到它。安裝時會請求管理員權限。';
 
   @override
   String get desktopSection => '桌面';
@@ -2057,11 +2093,11 @@ class SZhHant extends SZh {
   String get port => '連接埠';
 
   @override
-  String get helperUpdateDialogTitle => '發現服務元件新版本';
+  String get helperUpdateDialogTitle => '系統服務有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服務需要更新並重啟後才能套用新版本，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務要更新並重啟，新版本才會生效。更新時會請求管理員權限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -2077,7 +2113,7 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系統服務已被停止，需要先啟動才能連線，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務已經停止，要先啟動它才能連線。啟動時會請求管理員權限。';
 
   @override
   String get serviceRestoreStartNow => '啟動服務';
@@ -2087,6 +2123,27 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreStarting => '正在啟動服務，請稍候…';
+
+  @override
+  String get serviceInstallNow => '安裝服務';
+
+  @override
+  String get serviceInstallLater => '以後再說';
+
+  @override
+  String get serviceInstalling => '接下來會跳出管理員權限確認，同意後繼續安裝。';
+
+  @override
+  String get serviceInstallingTitle => '正在安裝系統服務';
+
+  @override
+  String get serviceInstallFailedTitle => '系統服務沒有裝上';
+
+  @override
+  String get serviceInstallFailed => '沒有系統服務就連不上。可能是在管理員權限確認上點了「否」。';
+
+  @override
+  String get close => '關閉';
 
   @override
   String get on => '開啟';
@@ -2176,6 +2233,15 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailRuleSet => '規則集下載失敗';
+
+  @override
+  String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
+
+  @override
+  String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
+
+  @override
+  String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給提供方。';
 
   @override
   String get daysUnit => '天';
@@ -2563,6 +2629,9 @@ class SZhHant extends SZh {
   String get a11yOpenSubscriptionSite => '開啟訂閱主頁';
 
   @override
+  String get a11yCopyRawReason => '複製錯誤原文';
+
+  @override
   String get syncAllSubscriptions => '更新全部訂閱';
 
   @override
@@ -2784,6 +2853,9 @@ class SZhHant extends SZh {
   String get noMatchingProxies => '沒有符合的節點';
 
   @override
+  String get copy => '複製';
+
+  @override
   String get copied => '已複製';
 
   @override
@@ -2927,7 +2999,7 @@ class SZhHant extends SZh {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉';
+  String get tvLogFilterNote => '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉';
 
   @override
   String get tvLogLevel => '日誌等級';

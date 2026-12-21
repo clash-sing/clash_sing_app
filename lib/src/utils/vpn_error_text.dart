@@ -10,6 +10,15 @@ enum VpnErrorKind {
   other,
 }
 
+/// 归到「其它」的失败里，常见、能告诉用户怎么办的几种（只在界面上多写一句，不改归类）。
+enum VpnErrorHint {
+  /// 本机端口被别的程序占用（内核起不来入站）。
+  portInUse,
+
+  /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）。
+  badConfig,
+}
+
 /// 内核错误文本的识别与归类。
 abstract final class VpnErrorText {
   /// sing-box 首次启动时同步下载远程规则集失败的标志性文本。
@@ -35,11 +44,30 @@ abstract final class VpnErrorText {
 
   /// 可以给人看的原因：去掉 `PlatformException(代码, …, null, null)` 的外壳，
   /// 只留第一行，超过 160 个字符时截断并加「…」。
-  static String reasonOf(String message) {
+  ///
+  /// [truncate] 为 false 时不截断：要留着这一行、之后再识别（[hintOf]）的地方用，
+  /// 识别的特征可能在 160 个字符以后；显示它的地方自己限制行数。
+  static String reasonOf(String message, {bool truncate = true}) {
     var text = message.trim();
     final m = _platformException.firstMatch(text);
     if (m != null) text = m.group(1)!.trim();
     final firstLine = text.split('\n').first.trim();
-    return firstLine.length > 160 ? '${firstLine.substring(0, 160)}…' : firstLine;
+    return truncate && firstLine.length > 160 ? '${firstLine.substring(0, 160)}…' : firstLine;
+  }
+
+  /// [message] 是不是能多写一句「怎么办」的那几种；认不出时返回 null。
+  static VpnErrorHint? hintOf(String message) {
+    final m = message.toLowerCase();
+    // 端口被占用：Linux、macOS 写 address already in use；Windows 是系统的说法（WSAEADDRINUSE），
+    // 系统里没有英文资源时是系统语言（简体中文、繁体中文 Windows 各一种写法）
+    if (m.contains('bind:') &&
+        (m.contains('address already in use') ||
+            m.contains('only one usage of each socket address') ||
+            m.contains('只允许使用一次') ||
+            m.contains('一次只能用一個通訊端位址'))) {
+      return VpnErrorHint.portInUse;
+    }
+    if (m.contains('decode config') || m.contains('initialize outbound')) return VpnErrorHint.badConfig;
+    return null;
   }
 }

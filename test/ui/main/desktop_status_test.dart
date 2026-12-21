@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,7 +51,7 @@ void main() {
       tester,
       DesktopStatus(failure: VpnErrorKind.ruleSetDownload, node: 'node-a', mode: '规则', onLogs: () => opened++),
     );
-    expect(find.text('规则集下载失败'), findsOneWidget);
+    expect(find.text('首次连接要下载分流规则，没有下载下来：检查网络后重试。'), findsOneWidget);
     expect(find.text('node-a'), findsNothing);
     await tester.tap(find.text('看日志'));
     expect(opened, 1);
@@ -65,10 +66,38 @@ void main() {
   testWidgets('没连上、不是有固定说法的那两类：写具体原因，不重复「连接失败」', (tester) async {
     await pump(
       tester,
-      const DesktopStatus(failure: VpnErrorKind.other, reason: 'bind: address already in use'),
+      const DesktopStatus(failure: VpnErrorKind.other, reason: 'dial tcp 203.0.113.7:443: i/o timeout'),
     );
-    expect(find.text('bind: address already in use'), findsOneWidget);
+    expect(find.text('dial tcp 203.0.113.7:443: i/o timeout'), findsOneWidget);
     expect(find.text('连接失败'), findsNothing);
+  });
+
+  testWidgets('英文、侧栏宽度：配置读不了的那一句提示很长，下面的原文至少露出一行（提示让人把原文发给提供方）', (tester) async {
+    const raw = 'decode config: outbounds[4].transport: unknown transport type: xhttp';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('en'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(
+          body: Center(
+            child: SizedBox(width: 216, child: DesktopStatus(failure: VpnErrorKind.other, reason: raw)),
+          ),
+        ),
+      ),
+    );
+    // 画出来的每一段里，原文开头所在的位置是否在最后一个画出来的字之前
+    final paragraphs = tester.renderObjectList<RenderParagraph>(
+      find.descendant(of: find.byKey(const ValueKey('desktop-status-failure')), matching: find.byType(RichText)),
+    );
+    final shown = paragraphs.any((p) {
+      final start = p.text.toPlainText().indexOf(raw);
+      if (start < 0) return false;
+      final lastShown = p.getPositionForOffset(Offset(p.size.width, p.size.height - 1)).offset;
+      return start < lastShown;
+    });
+    expect(shown, isTrue, reason: '提示句把行数占满时，原文一行都看不见');
   });
 
   testWidgets('没连上、拿不到原因：才写「连接失败」', (tester) async {

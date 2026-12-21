@@ -911,11 +911,11 @@ void main() {
         await tester.pumpAndSettle();
         // 出口还在（没连接时它是本机的出口），在这一页的底下
         expect(rectOf(tester, 'home-strip').top, greaterThan(button.bottom));
-        // 连接失败：原因写在中间（有固定说法的类别写固定说法）
+        // 连接失败：原因写在中间（有固定说法的类别写固定说法：规则集下载失败写下一步）
         rig.vpn.push(const VpnState().copyWith(failure: VpnErrorKind.ruleSetDownload));
         await tester.pumpAndSettle();
         expect(find.text('连接失败'), findsOneWidget);
-        expect(find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('规则集下载失败')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('首次连接要下载分流规则，没有下载下来：检查网络后重试。')), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

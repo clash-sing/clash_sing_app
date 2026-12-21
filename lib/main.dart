@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -60,7 +61,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // 捕获 Dart 层未处理的异步异常
   PlatformDispatcher.instance.onError = (error, stack) {
@@ -81,8 +82,6 @@ void main() async {
   // get_it 装配：VpnBloc 等全局对象在此注册
   initDependencies();
 
-  await _initDesktopWindow();
-  await TrayService.instance.init();
   io.Directory? mmkvDir;
   if (io.Platform.isWindows) {
     final storageDir = await CoreStorage().getStorageDirectory();
@@ -90,6 +89,21 @@ void main() async {
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
+  // 窗口在 MMKV 之后：要读上次关掉时窗口的位置和尺寸
+  // 开机自启：窗口不弹出来，只在托盘里。托盘没起来时仍然显示窗口，不然找不到它
+  final startHidden = io.Platform.isWindows && args.contains(autoStartArg);
+  await _initDesktopWindow(show: !startHidden);
+  await TrayService.instance.init();
+  if (startHidden && !TrayService.instance.isReady) {
+    await windowManager.show();
+    // 这时还没注册窗口监听，收不到 show 事件：推迟的最大化在这里做
+    if (_maximizeOnFirstShow) {
+      _maximizeOnFirstShow = false;
+      await windowManager.maximize();
+    }
+  }
+  // 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
+  if (AutoStartService.instance.isEnabled) await AutoStartService.instance.enable();
   await PubspecReader().init();
   await sl<FlutterSingBox>().init();
   // TV 设备形态检测（详见 src/tv/tv_detect.dart）
@@ -166,8 +180,11 @@ Widget appProviders({required Widget child}) => MultiBlocProvider(
   child: child,
 );
 
+/// 隐藏启动时推迟到窗口第一次显示时再做的最大化（见 _initDesktopWindow），只用一次。
+bool _maximizeOnFirstShow = false;
+
 /// 桌面端窗口初始化 — 设置初始大小并允许调整
-Future<void> _initDesktopWindow() async {
+Future<void> _initDesktopWindow({bool show = true}) async {
   if (!io.Platform.isWindows && !io.Platform.isLinux && !io.Platform.isMacOS) {
     return;
   }
@@ -181,12 +198,31 @@ Future<void> _initDesktopWindow() async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
-  final size = fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
+  // 上次关掉时的位置和尺寸：还在某一块屏幕上（Windows 上还要缩放和启动窗口现在的相同）就照着开（见 restoredWindowBounds）
+  Rect? restored;
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    final saved = SettingsStorage().windowBounds;
+    restored = restoredWindowBounds(
+      saved: saved?.bounds,
+      savedScale: saved?.scale,
+      scale: windowManager.getDevicePixelRatio(),
+      displays: [
+        for (final d in displays)
+          if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
+      ],
+      minimum: minimumSize,
+    );
+  } catch (_) {}
+  final size =
+      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumSize, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
   // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
-  final position = available == null || available.isEmpty || origin == null
-      ? null
-      : initialWindowPosition(size: size, origin: origin, available: available);
+  final position =
+      restored?.topLeft ??
+      (available == null || available.isEmpty || origin == null
+          ? null
+          : initialWindowPosition(size: size, origin: origin, available: available));
   final options = WindowOptions(
     size: size,
     minimumSize: minimumSize,
@@ -198,6 +234,16 @@ Future<void> _initDesktopWindow() async {
   );
   await windowManager.waitUntilReadyToShow(options, () async {
     if (position != null) await windowManager.setPosition(position);
+    // 上次退出时是最大化的就最大化开；没有可用的上次位置时先按默认的位置定位，再最大化。
+    // 隐藏启动时不最大化：对隐藏的窗口最大化会把它显示出来。等窗口第一次显示时再最大化
+    if (SettingsStorage().windowMaximized) {
+      if (show) {
+        await windowManager.maximize();
+      } else {
+        _maximizeOnFirstShow = true;
+      }
+    }
+    if (!show) return;
     await windowManager.show();
     await windowManager.focus();
   });
@@ -241,8 +287,51 @@ class _MyAppState extends State<MyApp> with WindowListener {
     super.dispose();
   }
 
+  // 记住窗口的位置和尺寸（拖完、改完大小、最大化和还原时），下次照着开。
+  // 最大化时只记「是最大化的」，位置和尺寸留着还原以后的那一份
+  @override
+  void onWindowMoved() => _saveWindowBounds();
+
+  @override
+  void onWindowResized() => _saveWindowBounds();
+
+  @override
+  void onWindowMaximize() => _saveWindowBounds();
+
+  @override
+  void onWindowUnmaximize() => _saveWindowBounds();
+
+  // 隐藏启动时推迟的最大化：窗口第一次显示出来时（托盘的「显示窗口」、第二个实例唤醒）做一次。
+  // 插件的 show 事件没有单独的回调，只从 onWindowEvent 收到
+  @override
+  void onWindowEvent(String eventName) {
+    if (eventName != 'show' || !_maximizeOnFirstShow) return;
+    _maximizeOnFirstShow = false;
+    windowManager.maximize();
+  }
+
+  Future<void> _saveWindowBounds() async {
+    try {
+      // 最小化时窗口被挪到屏幕外面，那个位置不记
+      if (await windowManager.isMinimized()) return;
+      // macOS 全屏时 isMaximized 是 false：整屏的尺寸不当成普通位置记下，留着全屏之前的那一份
+      if (await windowManager.isFullScreen()) return;
+      final maximized = await windowManager.isMaximized();
+      SettingsStorage().windowMaximized = maximized;
+      if (!maximized) {
+        // 缩放和位置一起存：Windows 上逻辑像素按它换算成物理像素（见 restoredWindowBounds）
+        final scale = windowManager.getDevicePixelRatio();
+        SettingsStorage().windowBounds = (bounds: await windowManager.getBounds(), scale: scale);
+      }
+    } catch (e) {
+      AppLogger.w('记住窗口位置失败: $e');
+    }
+  }
+
   @override
   void onWindowClose() async {
+    // 先记一次位置：Win+方向键贴边不发 moved / resized 事件，不在这里记就丢了
+    await _saveWindowBounds();
     // 每次现读设置,切换开关无需重启即生效。
     // 托盘未就绪时不能隐藏(否则窗口消失后无托盘可恢复),走直接退出降级。
     if (SettingsStorage().minimizeToTray && TrayService.instance.isReady) {
