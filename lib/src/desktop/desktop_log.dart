@@ -22,7 +22,7 @@ abstract final class DesktopLog {
   @visibleForTesting
   static set cubit(LogCubit? value) => _cubit = value;
 
-  /// 上一次没连上的原因（去掉异常外壳的那一行）；连上、重新开始连接、换订阅以后清掉。
+  /// 上一次没连上的原因（去掉异常外壳的第一行，不截断）；连上、重新开始连接、换订阅以后清掉。
   ///
   /// 提示条几秒就消失，这一行留着：侧栏和托盘提示写的就是它。「没有权限」「规则集下载失败」
   /// 这两类有固定的说法，其余的失败只有这一行说得出为什么。
@@ -59,8 +59,9 @@ class _DesktopLogBindingState extends State<DesktopLogBinding> {
     if (previous.proxyState is ProxyStopped && state.proxyState is! ProxyStopped) _startIfActive(state.proxyState);
     final error = state.error;
     if (error != null && state.errorIsFailure && error != previous.error) {
-      // 这一条错误就是连接失败本身：原因留下来，并写进日志（来看日志的人找的就是这一行）
-      final reason = VpnErrorText.reasonOf('$error');
+      // 这一条错误就是连接失败本身：原因留下来，并写进日志（来看日志的人找的就是这一行）。
+      // 不截断：Windows helper 透出的错误很长，认「怎么办」的特征在后半段
+      final reason = VpnErrorText.reasonOf('$error', truncate: false);
       DesktopLog.failureReason.value = reason;
       DesktopLog.cubit.addLocal(reason);
     }

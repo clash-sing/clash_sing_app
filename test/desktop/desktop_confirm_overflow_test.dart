@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
@@ -73,7 +74,7 @@ void main() {
 
   final longMessage = '示例订阅 example.com ' * 100;
 
-  for (final window in const [Size(856, 700), Size(400, 600)]) {
+  for (final window in const [Size(856, 700), minimumWindowSize]) {
     testWidgets('说明很长（${longMessage.length} 个字符）、窗口 ${window.width.toInt()}×${window.height.toInt()}：不溢出，两颗键在窗口里，点得到', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -156,7 +157,7 @@ void main() {
     try {
       await open(
         tester,
-        window: const Size(400, 600),
+        window: minimumWindowSize,
         confirmLabel: 'Delete subscription',
         cancelLabel: 'Keep subscription',
         textScale: 2,

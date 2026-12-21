@@ -8,9 +8,29 @@ import 'package:material_ui/material_ui.dart';
 
 /// 右键菜单里的一项。
 class ContextMenuItem {
-  const ContextMenuItem({required this.label, required this.onSelected, this.checked});
+  const ContextMenuItem({
+    required this.label,
+    required this.onSelected,
+    this.checked,
+    this.note,
+    this.header,
+    this.divider = false,
+    this.destructive = false,
+  });
 
   final String label;
+
+  /// 跟在名字后面的一句说明，淡色。
+  final String? note;
+
+  /// 这一项是一组的第一个：上面写组名。
+  final String? header;
+
+  /// 这一项是另一类动作的第一个：上面隔一条线。
+  final bool divider;
+
+  /// 这一项会删掉东西：字用红色。
+  final bool destructive;
 
   /// 这一项是不是当前选中的那个：给了就在前面留出打勾的位置（一组里选一个时用）。
   final bool? checked;
@@ -29,42 +49,81 @@ RenderBox _rootOverlay(BuildContext context) =>
 
 Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenuItem> items) async {
   final tone = AppTone.of(context);
+  // 有打勾的项时，别的项也空出那个位置：整个菜单的字从同一条线开始
+  final marks = items.any((item) => item.checked != null);
   final picked = await showMenu<int>(
     context: context,
     // 开在最外层的导航器上：菜单开着的时候，下面的页面不再是最上面的一页，
     // 页面级的快捷键（连接、换页、测速）就不会在菜单背后生效
     useRootNavigator: true,
     position: position,
+    // 名字后面带说明时，框架默认的最大宽度（280）放不下两段字：放宽，字号放大时跟着放大。
+    // 比窗口宽时框架会收住。最小宽度是框架的默认值
+    constraints: items.any((item) => item.note != null)
+        ? BoxConstraints(minWidth: 112, maxWidth: 420 * MediaQuery.textScalerOf(context).scale(1))
+        : null,
     items: [
-      for (final (i, item) in items.indexed)
+      for (final (i, item) in items.indexed) ...[
+        if (item.divider) const PopupMenuDivider(height: 9),
+        if (item.header case final header?)
+          PopupMenuItem<int>(
+            enabled: false,
+            height: 28,
+            child: Semantics(
+              header: true,
+              child: Text(
+                header,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+              ),
+            ),
+          ),
         PopupMenuItem<int>(
           value: i,
           // 手指点的一项不小于 48
-          height: isDesktopPlatform ? 40 : 48,
+          height: isDesktopPlatform ? 34 : 48,
           // 一组里选一个：把「是不是当前这一项」读给读屏（对勾只是画出来的）
           child: Semantics(
             selected: item.checked,
             child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (item.checked != null)
+              if (marks)
                 SizedBox(
                   width: 26,
-                  child: item.checked! ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
+                  child: item.checked == true ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
-              // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略
+              // 带可变内容的一项（例如主机名）可能比菜单的最大宽度长：收在菜单之内，放不下就省略。
+              // 后面有说明时名字都是固定的短词：占多少算多少，剩下的全给说明（两段都可伸缩的话
+              // 框架会对半分，名字没用完的那一半空着，说明却被截断）
               Flexible(
+                flex: item.note == null ? 1 : 0,
                 child: Text(
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w600, color: tone.ink),
+                  style: TextStyle(
+                    fontSize: AppType.s13,
+                    fontWeight: FontWeight.w600,
+                    color: item.destructive ? tone.bad : tone.ink,
+                  ),
                 ),
               ),
+              if (item.note case final note?) ...[
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut),
+                  ),
+                ),
+              ],
             ],
           ),
           ),
         ),
+      ],
     ],
   );
   if (picked != null) items[picked].onSelected();
@@ -91,54 +150,67 @@ Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bo
   return _show(anchor, RelativeRect.fromRect(rect, Offset.zero & overlay.size), items);
 }
 
+/// 同一份菜单给读屏的自定义操作（每一项一个）。没有菜单项时是 null。
+///
+/// 要挂在拿读屏焦点的那一块自己的语义节点上（例如 [Pressable] 的 customSemanticsActions）：
+/// 包在外面的、不成节点的语义注解会并到再外面的节点（整张列表）上，读屏停在一行上时找不到，
+/// 几行同名的操作还会互相顶掉。
+Map<CustomSemanticsAction, VoidCallback>? contextMenuSemanticsActions(List<ContextMenuItem> items) =>
+    items.isEmpty ? null : {for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected};
+
 /// 给 [child] 加右键菜单。
 ///
 /// 三种打开方式是同一份菜单：鼠标右键点；键盘焦点在里面时按菜单键或 Shift+F10；
-/// 读屏的自定义操作（每一项一个）。左键、回车仍归 [child] 自己。
+/// 读屏的自定义操作（每一项一个，由 [child] 里拿焦点的那一块挂上，见 [contextMenuSemanticsActions]）。
+/// 左键、回车仍归 [child] 自己。
 /// [items] 为空时什么都不做（但包的层数不变）。
 class ContextMenuRegion extends StatelessWidget {
-  const ContextMenuRegion({super.key, required this.items, required this.child});
+  const ContextMenuRegion({super.key, required this.items, required this.child, this.onOpenChanged});
 
   final List<ContextMenuItem> items;
+
+  /// 菜单打开、关上时各叫一次：菜单开着时 [child] 可以一直画成鼠标停着的样子，看得出是对哪一项的。
+  final ValueChanged<bool>? onOpenChanged;
   final Widget child;
+
+  Future<void> _open(BuildContext context, Offset position) async {
+    onOpenChanged?.call(true);
+    await showContextMenuAt(context, position, items);
+    if (context.mounted) onOpenChanged?.call(false);
+  }
 
   @override
   Widget build(BuildContext context) {
     // 没有菜单项时也包同样的几层（只是什么都不做）：菜单项时有时无的地方（出口地址遮蔽以后
     // 没有「复制地址」），里面的控件不会因为外面多一层少一层而被重建、丢掉键盘焦点
     final none = items.isEmpty;
-    return Semantics(
-      customSemanticsActions: {
-        for (final item in items) CustomSemanticsAction(label: item.label): item.onSelected,
-      },
-      child: Shortcuts(
-        // 没有菜单项时不接这两个键：让它们传给外面
-        shortcuts: none
-            ? const <ShortcutActivator, Intent>{}
-            : const {
-                SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
-                SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
-              },
-        child: Actions(
-          actions: {
-            _OpenContextMenuIntent: CallbackAction<_OpenContextMenuIntent>(
-              onInvoke: (_) {
-                // 键盘打开：菜单出在这一块的中间
-                final box = context.findRenderObject();
-                if (!none && box is RenderBox && box.attached) {
-                  showContextMenuAt(context, box.localToGlobal(box.size.center(Offset.zero)), items);
-                }
-                return null;
-              },
-            ),
-          },
-          child: GestureDetector(
-            behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
-            // 右键不是读屏的操作（读屏走上面的自定义操作）：不在语义树里留一个没有名字的可点节点
-            excludeFromSemantics: true,
-            onSecondaryTapUp: none ? null : (details) => showContextMenuAt(context, details.globalPosition, items),
-            child: child,
+    return Shortcuts(
+      // 没有菜单项时不接这两个键：让它们传给外面
+      shortcuts: none
+          ? const <ShortcutActivator, Intent>{}
+          : const {
+              SingleActivator(LogicalKeyboardKey.contextMenu): _OpenContextMenuIntent(),
+              SingleActivator(LogicalKeyboardKey.f10, shift: true): _OpenContextMenuIntent(),
+            },
+      child: Actions(
+        actions: {
+          _OpenContextMenuIntent: CallbackAction<_OpenContextMenuIntent>(
+            onInvoke: (_) {
+              // 键盘打开：菜单出在这一块的中间
+              final box = context.findRenderObject();
+              if (!none && box is RenderBox && box.attached) {
+                _open(context, box.localToGlobal(box.size.center(Offset.zero)));
+              }
+              return null;
+            },
           ),
+        },
+        child: GestureDetector(
+          behavior: none ? HitTestBehavior.deferToChild : HitTestBehavior.translucent,
+          // 右键不是读屏的操作（读屏走 child 里那一块的自定义操作）：不在语义树里留一个没有名字的可点节点
+          excludeFromSemantics: true,
+          onSecondaryTapUp: none ? null : (details) => _open(context, details.globalPosition),
+          child: child,
         ),
       ),
     );
@@ -148,3 +220,61 @@ class ContextMenuRegion extends StatelessWidget {
 class _OpenContextMenuIntent extends Intent {
   const _OpenContextMenuIntent();
 }
+
+/// 选中文字以后右键出来的菜单（复制、全选），给 [SelectionArea] 和输入框的 contextMenuBuilder 用。
+///
+/// 鼠标操作的平台：和 [showContextMenuAt] 是一个样子。触控的平台用系统的那一种。
+Widget buildTextMenu(BuildContext context, TextSelectionToolbarAnchors anchors, List<ContextMenuButtonItem> items) {
+  if (!isDesktopPlatform) return AdaptiveTextSelectionToolbar.buttonItems(anchors: anchors, buttonItems: items);
+  if (items.isEmpty) return const SizedBox.shrink();
+  final tone = AppTone.of(context);
+  final theme = Theme.of(context);
+  final menu = theme.popupMenuTheme;
+  return SafeArea(
+    minimum: const EdgeInsets.all(8),
+    child: CustomSingleChildLayout(
+      delegate: DesktopTextSelectionToolbarLayoutDelegate(anchor: anchors.primaryAnchor - const Offset(8, 8)),
+      child: Material(
+        key: const ValueKey('text-menu'),
+        color: menu.color,
+        elevation: menu.elevation ?? 2,
+        shape: menu.shape,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final item in items)
+                  InkWell(
+                    onTap: item.onPressed,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 112, minHeight: 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
+                        maxLines: 1,
+                        style: theme.textTheme.labelLarge!.copyWith(
+                          fontSize: AppType.s13,
+                          fontWeight: FontWeight.w600,
+                          color: tone.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 输入框的右键菜单，见 [buildTextMenu]。
+Widget buildFieldMenu(BuildContext context, EditableTextState field) => isDesktopPlatform
+    ? buildTextMenu(context, field.contextMenuAnchors, field.contextMenuButtonItems)
+    : AdaptiveTextSelectionToolbar.editableText(editableTextState: field);

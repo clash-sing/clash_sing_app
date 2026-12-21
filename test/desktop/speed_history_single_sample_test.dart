@@ -99,6 +99,20 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
   return (stroke: stroke, circles: circles);
 }
 
+/// 曲线还在不在滑：再过 50 毫秒，描的线换了样子。曲线每秒只画 30 帧左右，不能看有没有排着的帧。
+Future<bool> _moving(WidgetTester tester) async {
+  final before = _painted(tester).stroke!.getBounds();
+  await tester.pump(const Duration(milliseconds: 50));
+  return _painted(tester).stroke!.getBounds() != before;
+}
+
+/// 有没有排着的帧：先不画帧、越过几个出帧间隔（25 毫秒）再看。滑动开始时第一帧马上画掉，
+/// 之后的帧要等定时器到期才排上，刚画完就看看不出滑动有没有开始。
+Future<bool> _framePending(WidgetTester tester) async {
+  await tester.binding.delayed(const Duration(milliseconds: 100));
+  return tester.binding.hasScheduledFrame;
+}
+
 /// 曲线的右端点（「此刻」那个圆点）的高度对应最新的一秒，只有一个样本时也是。
 void main() {
   // 曲线高 48：基线在 46.5
@@ -119,6 +133,7 @@ void main() {
   testWidgets('只有一个 1 MB/s 的样本：右端点不在基线上，线连到它', (tester) async {
     final tickSecond = await _start(tester);
     await tickSecond(_mb);
+    await tester.pump(const Duration(seconds: 2));
     final dot = nowDot(tester);
     expect(dot, isNotNull);
     expect(dot!.dy, lessThan(base - 10), reason: '只有一个样本时右端点应按这个样本的速度抬高');
@@ -138,10 +153,96 @@ void main() {
   testWidgets('第二个样本到了：右端点从第一个样本的高度接着走', (tester) async {
     final tickSecond = await _start(tester);
     await tickSecond(_mb);
+    await tester.pump(const Duration(seconds: 2));
     final first = nowDot(tester)!;
     await tickSecond(_mb);
     await tester.pump(const Duration(seconds: 2));
     expect(nowDot(tester)!.dy, closeTo(first.dy, 0.01));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('第一个样本到了：右端点从基线平滑地升上去，不是跳上去', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(_mb);
+    expect(nowDot(tester)!.dy, closeTo(base, 0.01));
+    await tester.pump(const Duration(milliseconds: 150));
+    final mid = nowDot(tester)!.dy;
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(mid, inExclusiveRange(nowDot(tester)!.dy, base));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('刚连上、样本还少：连上以前的那一段贴着基线，不画成慢慢涨上来的斜线', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var n = 1; n <= 3; n++) {
+      await tickSecond(_mb);
+      await tester.pump(const Duration(seconds: 2));
+      final line = _painted(tester).stroke!.computeMetrics().single;
+      // 一秒占 582 / 59 ≈ 10 像素：从右端点往左数 n 秒以前都没有数据
+      final before = 600 - SpeedHistory.waveTail - (n + 1) * 10;
+      for (var d = 0.0; d < line.length; d += 4) {
+        final at = line.getTangentForOffset(d)!.position;
+        if (at.dx < before) expect(at.dy, closeTo(base, 0.01), reason: '$n 个样本，x = ${at.dx}');
+      }
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('数据满一分钟：线从左边缘那一秒的高度开始，不从基线竖着画上去', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < SpeedSamples.capacity + 2; i++) {
+      await tickSecond(_mb);
+    }
+    // 滑动中途和停下以后都看
+    for (final wait in [const Duration(milliseconds: 400), const Duration(seconds: 2)]) {
+      await tester.pump(wait);
+      final bounds = _painted(tester).stroke!.getBounds();
+      expect(bounds.left, 0);
+      expect(bounds.bottom, lessThan(base - 10), reason: '速度一直没变：整条线是平的');
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('有流量时：每一秒都匀速滑满，中途不停，连起来是连续的', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < 3; i++) {
+      await tickSecond(_mb * (i + 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：在滑');
+      await tester.pump(const Duration(milliseconds: 734));
+      expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await tester.pump(const Duration(seconds: 2));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('一直没有流量：线贴着基线不动，不为它出帧；有了流量才动', (tester) async {
+    final tickSecond = await _start(tester);
+    for (var i = 0; i < 3; i++) {
+      await tickSecond(0);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(await _framePending(tester), isFalse, reason: '第 ${i + 1} 秒');
+    }
+    await tickSecond(_mb);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await _moving(tester), isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('最后一个有流量的样本移出一分钟以后：量程回落也不为它出帧', (tester) async {
+    final tickSecond = await _start(tester);
+    await tickSecond(_mb);
+    await tester.pump(const Duration(seconds: 2));
+    for (var i = 0; i < SpeedSamples.capacity - 1; i++) {
+      await tickSecond(0);
+      await tester.pump(const Duration(seconds: 2));
+    }
+    // 再来一个 0：1 MB 那一秒移出窗口，一分钟里全是 0，量程从 1 MB 那一档回落
+    await tickSecond(0);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
     debugDefaultTargetPlatformOverride = null;
   });
 }

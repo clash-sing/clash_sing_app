@@ -1,4 +1,8 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,5 +100,93 @@ void main() {
       matchesSemantics(label: '清空', isButton: true, hasEnabledState: true, isEnabled: false),
     );
     handle.dispose();
+  });
+
+  // 实心的胶囊（深蓝、报警红）：底和对话框、页面的底色差得很远，只画一圈里面的反色框，
+  // 浅色主题下白框和白底连成一片。外面再加一圈深蓝，画在形状外侧，不占位置
+  for (final brightness in Brightness.values) {
+    testWidgets('鼠标操作的平台、${brightness.name}：实心胶囊拿到键盘焦点时，里面一圈反色、外面一圈深蓝，大小不变', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final tone = AppTone.resolve(brightness, connected: false);
+        for (final (fill, inner) in [(tone.sel, tone.onSel), (tone.bad, tone.page)]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: appTheme(brightness, connected: false),
+              home: Scaffold(
+                body: Center(
+                  child: Capsule(
+                    size: CapsuleSize.action,
+                    color: fill,
+                    onTap: () {},
+                    child: CapsuleLabel('连接', size: CapsuleSize.action, color: inner),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final before = tester.getSize(find.byType(Pressable));
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(tester.getSize(find.byType(Pressable)), before, reason: '焦点框改变了布局尺寸');
+          final borders = tester
+              .widgetList<DecoratedBox>(find.descendant(of: find.byType(Pressable), matching: find.byType(DecoratedBox)))
+              .map((b) => b.decoration)
+              .whereType<BoxDecoration>()
+              .map((d) => d.border)
+              .whereType<Border>()
+              .toList();
+          expect(
+            borders.where((b) => b.top.color == inner && b.top.width == 2 && b.top.strokeAlign == BorderSide.strokeAlignInside),
+            hasLength(1),
+            reason: '里面那一圈反色的框不在：$borders',
+          );
+          expect(
+            borders.where((b) => b.top.color == tone.sel && b.top.width == 2 && b.top.strokeAlign == BorderSide.strokeAlignOutside),
+            hasLength(1),
+            reason: '外面那一圈深蓝的框不在：$borders',
+          );
+          // 换下一种底色前把焦点放掉，下一轮从头 Tab 进来
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpWidget(const SizedBox());
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('鼠标操作的平台：面板色的胶囊拿到焦点时只有一圈深蓝的框，不加外圈', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final tone = AppTone.resolve(Brightness.light, connected: false);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light, connected: false),
+          home: Scaffold(
+            body: Center(
+              child: Capsule(
+                size: CapsuleSize.action,
+                color: tone.card,
+                onTap: () {},
+                child: CapsuleLabel('取消', size: CapsuleSize.action, color: tone.ink),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final outside = tester
+          .widgetList<DecoratedBox>(find.descendant(of: find.byType(Pressable), matching: find.byType(DecoratedBox)))
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .map((d) => d.border)
+          .whereType<Border>()
+          .where((b) => b.top.strokeAlign == BorderSide.strokeAlignOutside);
+      expect(outside, isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

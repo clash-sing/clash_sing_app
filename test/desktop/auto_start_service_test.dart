@@ -60,14 +60,14 @@ void main() {
       expect(off.isEnabled, isFalse);
     });
 
-    test('enable 写入用双引号包裹的 exe 路径', () async {
+    test('enable 写入用双引号包裹的 exe 路径，后面带 --autostart（开机时不弹出窗口）', () async {
       final fake = _FakeApplier();
       final svc = AutoStartService(isWindows: () => true, applier: fake);
       await svc.enable();
-      // 防止路径含空格被 Run 键错误解析：外层必须有双引号。
+      // 防止路径含空格被 Run 键错误解析：路径外面必须有双引号。
       expect(fake.writtenPath, isNotNull);
       expect(fake.writtenPath!.startsWith('"'), isTrue);
-      expect(fake.writtenPath!.endsWith('"'), isTrue);
+      expect(fake.writtenPath!.endsWith('" $autoStartArg'), isTrue);
     });
 
     test('disable 调用 applier.remove', () async {

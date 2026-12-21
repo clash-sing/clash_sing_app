@@ -15,7 +15,6 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/append_rules_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
-import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/user_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/rule_source.dart';
@@ -145,13 +144,17 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: BlocProvider<ProfileCubit>.value(
+        // 和应用根部一样提供 SubscriptionItemCubit：桌面的规则页从它取当前订阅的名字
+        home: BlocProvider<SubscriptionItemCubit>.value(
+          value: itemCubit,
+          child: BlocProvider<ProfileCubit>.value(
           value: profileCubit,
           child: home ?? (mobileShell
               ? MobileShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
               : sidebarShell
               ? DesktopShellScope(child: AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell))
               : AppendRulesPage(profileId: profileId, switchScope: switchScope, inShell: inShell)),
+          ),
         ),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
@@ -229,7 +232,9 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('add-rule')));
         await tester.pumpAndSettle();
         final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
-        await tester.tap(find.text(l10n.ruleLabelDomainSuffix));
+        await tester.tap(find.byKey(const ValueKey('rule-type')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.ruleLabelDomain));
         await tester.pumpAndSettle();
         final input = find.byKey(const ValueKey('rule-value'));
         await tester.enterText(input, 'example.com');
@@ -240,7 +245,7 @@ void main() {
           await swap(tester);
           expect(input, findsOneWidget, reason: '$step以后，展开的表单没了');
           expect(tester.widget<TextField>(input).controller!.text, 'example.com', reason: '$step以后，输入的内容没了');
-          expect(find.text(l10n.ruleDescDomainSuffix), findsOneWidget, reason: '$step以后，规则类型变回了默认的');
+          expect(find.text('${l10n.ruleLabelDomain} · ${l10n.ruleDescDomain}'), findsOneWidget, reason: '$step以后，规则类型变回了默认的');
         }
       });
 
@@ -413,7 +418,7 @@ void main() {
     expect(radiusOf(0).topRight, inner);
     expect(radiusOf(1).bottomLeft, outer);
 
-    // 展开：表单自己收了尾（去向三格下边是大圆角），后面隔着「取消」「添加」两颗胶囊。
+    // 展开：表单自己收了尾（去向三格下边是大圆角），后面隔着「添加」。
     // 下面的规则是另一组，第一条是这一组的开头
     await tester.tap(find.byKey(const ValueKey('add-rule')));
     await tester.pumpAndSettle();
@@ -429,21 +434,21 @@ void main() {
     expect(radiusOf(0).topRight, inner);
   });
 
-  testWidgets('添加规则：点「取消」收起时，表单留到收完才撤掉', (tester) async {
+  testWidgets('添加规则：点「×」收起时，表单留到收完才撤掉', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester);
     await tester.tap(find.byKey(const ValueKey('add-rule')));
     await tester.pumpAndSettle();
-    final cancel = find.byKey(const ValueKey('rule-cancel'));
-    expect(cancel, findsOneWidget);
+    final confirm = find.byKey(const ValueKey('rule-confirm'));
+    expect(confirm, findsOneWidget);
 
-    await tester.tap(cancel);
+    await tester.tap(find.byKey(const ValueKey('rule-cancel')));
     await tester.pump();
-    expect(cancel, findsOneWidget);
+    expect(confirm, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 140));
-    expect(cancel, findsOneWidget);
+    expect(confirm, findsOneWidget);
     await tester.pumpAndSettle();
-    expect(cancel, findsNothing);
+    expect(confirm, findsNothing);
   });
 
   testWidgets('删除一条规则后自动生效', (tester) async {
@@ -805,10 +810,18 @@ void main() {
       subscriptionItemCubit: itemCubit,
     );
 
-    await waitFor(tester, () => find.text('original.example.com').evaluate().isNotEmpty);
     final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
-    expect(find.text(l10n.builtInRulesCount(1)), findsOneWidget);
-    expect(find.text(l10n.appDefaultRules), findsNothing);
+    final head = find.text(l10n.builtInRulesCount(1));
+    await waitFor(tester, () => head.evaluate().isNotEmpty);
+    // 平时只有一行，点开才列出来；再点收起
+    expect(find.text('original.example.com'), findsNothing);
+    await tester.tap(head);
+    await tester.pumpAndSettle();
+    expect(find.text('original.example.com'), findsOneWidget);
+    await tester.tap(head);
+    await tester.pumpAndSettle();
+    expect(find.text('original.example.com'), findsNothing);
+    expect(find.textContaining(l10n.appDefaultRules(0).split('·').first.trim()), findsNothing);
     expect(find.text(l10n.appDefaultRulesNote), findsNothing);
   });
 
@@ -827,11 +840,15 @@ void main() {
     });
 
     await pumpPage(tester, profileId: profileId, subscriptionItemCubit: itemCubit);
-    await waitFor(tester, () => find.byType(OriginalRuleTile).evaluate().isNotEmpty);
-
     final l10n = S.of(tester.element(find.byType(AppendRulesPageMobile)));
-    expect(find.text(l10n.appDefaultRules), findsOneWidget);
+    final head = find.byKey(const ValueKey('original-rules'));
+    await waitFor(tester, () => head.evaluate().isNotEmpty);
+
+    expect(find.descendant(of: head, matching: find.textContaining(l10n.appDefaultRules(0).split('·').first.trim())), findsOneWidget);
+    // 收着也写明没用上订阅的规则
     expect(find.text(l10n.appDefaultRulesNote), findsOneWidget);
+    await tester.tap(head);
+    await tester.pumpAndSettle();
     expect(find.text(l10n.ruleLabelIpIsPrivate), findsOneWidget, reason: '规则仍然列出来');
     expect(find.textContaining(l10n.builtInRulesCount(0).split('·').first.trim()), findsNothing);
 

@@ -191,7 +191,7 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   }
 
   /// 新增订阅：重抓解析 → 组装行落库 + 配置文件落盘。
-  /// 新订阅的个性化只有一项可能有值：「跳过证书校验」（添加时遇到证书问题，就地选的）；
+  /// 新订阅的个性化只有一项可能有值：「允许不安全连接」（添加时遇到证书问题，就地选的）；
   /// userAgent/testUrl 等列留空回退全局。
   Future<SaveResult> saveSubscription() async {
     // 点保存那一刻的表单：下载和落库都用它。下载期间表单还可能被改（遮罩挡不住已经有焦点的
@@ -200,10 +200,10 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     emit(state.copyWith(isLoading: true));
     try {
       // 新订阅尚无 profile 行：下载策略取全局默认值（语义等同 resolve 链对「未定制」的回退），
-      // 只有「跳过证书校验」按这一页上的选择来；下载结束后恢复全局（与 sync 的单请求收敛一致）。
+      // 只有「允许不安全连接」按这一页上的选择来；下载结束后恢复全局（与 sync 的单请求收敛一致）。
       // 其余个性化要等订阅建立后在编辑页设。
       final result = await withDownloadPolicy(
-        // 添加时证书校验没过，可以就地给这个订阅选「跳过证书校验」再保存：这一次下载按它来
+        // 添加时证书校验没过，可以就地给这个订阅选「允许不安全连接」再保存：这一次下载按它来
         allowInsecure: form.allowInsecure,
         download: () => _fetch(
           // Windows 盘符 / UNC 路径在此归一化为 file URI，其余按普通 URL 解析
@@ -306,7 +306,7 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     final linkChanged = latest.url != form.link;
     final hadFailed = items.state.entryOf(profile.id)?.failure != null;
     // 影响「抓不抓得到」的设置改了没有：上一次失败过、这次改了其中一项（例如打开了这个订阅的
-    // 「跳过证书校验」），保存就是在重试。只改了名字、周期不算
+    // 「允许不安全连接」），保存就是在重试。只改了名字、周期不算
     final fetchSettingsChanged =
         linkChanged || latest.userAgent != form.userAgent || latest.allowInsecure != form.allowInsecure;
     if (isCurrent || linkChanged || (hadFailed && fetchSettingsChanged)) {

@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/process_rule.dart';
 import 'package:clash_sing_app/src/utils/rule_target.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
@@ -296,23 +297,23 @@ class MergeSingboxConfig {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
-      final Object value = _typedRuleValue(entry);
+      final Map<String, dynamic> condition = _ruleCondition(entry);
       final String? group = ruleTargetGroup(entry.target);
       Map<String, dynamic>? ruleMap;
       if (entry.target == 'direct') {
         ruleMap = {
           'outbound': OutboundType.direct,
-          entry.ruleType: [value],
+          ...condition,
         };
       } else if (entry.target == 'reject') {
         ruleMap = {
           'action': RuleAction.reject,
-          entry.ruleType: [value],
+          ...condition,
         };
       } else if (entry.target == 'match' || group != null) {
         ruleMap = {
           'action': RuleAction.route,
-          entry.ruleType: [value],
+          ...isProcessRule(entry.ruleType) ? _exceptLanAndDns(condition) : condition,
           // 指定的组不在订阅里了就走默认代理组；组回来后下次合并又走它
           'outbound': singBox.usableGroupTags.contains(group)
               ? group
@@ -331,6 +332,30 @@ class MergeSingboxConfig {
     );
     rules.insertAll(sniffIndex >= 0 ? sniffIndex + 1 : 0, mergedRules);
   }
+
+  /// 一条规则的匹配条件。按程序匹配的两种写成正则，见 [processRuleRegex]；其余原样用规则类型当字段名。
+  static Map<String, dynamic> _ruleCondition(AppendRuleEntry entry) => isProcessRule(entry.ruleType)
+      ? {
+          'process_path_regex': [processRuleRegex(entry.ruleType, entry.value)],
+        }
+      : {
+          entry.ruleType: [_typedRuleValue(entry)],
+        };
+
+  /// 给匹配条件加上「目标不是局域网地址，也不是 DNS 查询」。
+  ///
+  /// 按程序的规则匹配这个程序的全部连接，又排在配置的 DNS 接管和「局域网直连」前面。不加这两条，
+  /// 走代理的浏览器打不开路由器、NAS 的页面；程序自己发往公网 DNS 的查询也会进代理，
+  /// 节点不支持 UDP 时解析不了域名。这两种连接交给后面的规则。
+  static Map<String, dynamic> _exceptLanAndDns(Map<String, dynamic> condition) => {
+    'type': 'logical',
+    'mode': 'and',
+    'rules': [
+      condition,
+      {'ip_is_private': true, 'invert': true},
+      {'protocol': 'dns', 'invert': true},
+    ],
+  };
 
   /// 按 [RuleRegistry] 的输入类型把规则值还原成 sing-box 要求的 JSON 类型。
   ///

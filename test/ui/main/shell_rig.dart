@@ -28,7 +28,8 @@ class ShellRig {
     await vpn.close();
   }
 
-  Future<void> pump(WidgetTester tester, {required double width}) async {
+  /// [builder] 是 `MaterialApp.builder`：要看窗口最外层的东西时给（见 main.dart）。
+  Future<void> pump(WidgetTester tester, {required double width, TransitionBuilder? builder}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 700);
     addTearDown(tester.view.reset);
@@ -65,6 +66,7 @@ class ShellRig {
           theme: lightTheme,
           scaffoldMessengerKey: scaffoldMessengerKey,
           routerConfig: router,
+          builder: builder,
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,

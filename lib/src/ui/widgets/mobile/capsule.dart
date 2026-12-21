@@ -3,6 +3,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 胶囊只有三档。高度、字号、字重跟着档走，不在各页自己定。
@@ -51,10 +52,19 @@ class Capsule extends StatelessWidget {
     this.semanticLabel,
     this.tapHint,
     this.autofocus = false,
+    this.ghost = true,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作，交给 [Pressable]。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
+
+  /// 鼠标操作的平台上，面板色的动作平时不画底（见 [build]）。对话框右下角的键传 false：
+  /// 那里没有一排色块，有底才看得出是一颗键。
+  final bool ghost;
 
   final CapsuleSize size;
 
@@ -95,6 +105,7 @@ class Capsule extends StatelessWidget {
       semanticLabel: semanticLabel,
       tapHint: tapHint,
       autofocus: autofocus,
+      customSemanticsActions: customSemanticsActions,
       // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
       focusColor: !isDesktopPlatform
           ? null
@@ -102,6 +113,10 @@ class Capsule extends StatelessWidget {
           ? AppTone.of(context).onSel
           : fill == AppTone.of(context).bad
           ? AppTone.of(context).page
+          : null,
+      // 实心的底和对话框、页面的底色差得远（浅色主题下白框连着白底）：外面再加一圈深蓝
+      focusHalo: isDesktopPlatform && (fill == AppTone.of(context).sel || fill == AppTone.of(context).bad)
+          ? AppTone.of(context).sel
           : null,
       onTap: onTap,
       child: Container(
@@ -116,7 +131,7 @@ class Capsule extends StatelessWidget {
     );
     // 鼠标操作的平台：带字的动作（标题栏、行尾那两档）如果用的是面板色，平时不画底，鼠标移上去
     // 才画——一排按钮不再是一排色块。读数那一档（出口地址）照旧有底：它是一块能点的读数
-    final ghost = isDesktopPlatform && size != CapsuleSize.readout && color == AppTone.of(context).card;
+    final ghost = this.ghost && isDesktopPlatform && size != CapsuleSize.readout && color == AppTone.of(context).card;
     if (!ghost) return body(color);
     // 不能点的：一直没有底，鼠标移上去也不画（画了像是能点）
     if (onTap == null) return body(color.withValues(alpha: 0));

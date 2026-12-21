@@ -160,7 +160,7 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   await ensureHelperUpdated(beforePrompt: beforePrompt);
   if (gone() || _abandoned) return false;
   // 服务运行前置门：服务被手动停止（如经 services.msc）则
-  // 引导 UAC 重新启动，成败都放行继续连接
+  // 引导 UAC 重新启动，没有检测到服务则问装不装，成败都放行继续连接
   // （详见 service_running_gate.dart）
   await ensureServiceRunning(beforePrompt: beforePrompt);
   if (gone() || _abandoned) return false;

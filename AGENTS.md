@@ -95,6 +95,7 @@ dependency_overrides:
 - 依赖 Inno Setup ≥ 7.0.2（官方 `ChineseSimplified.isl`）。CI 从官方 GitHub Release 静默安装并锁定 7.1.0——choco 社区包滞留 6.x 不可用。脚本内 `Find-ISCC` 在多版本并存时自动选版本最高者（windows-latest runner 预装 6.x，"命中即返回"会误选旧版导致编译失败）。
 - 直接 `ISCC setup.iss` 也能编译，但版本号会兜底为 `0.0.0` 与 App 不一致——仅限调试安装包脚本本身时使用。
 - `scripts/logo/gen_logo.py`：由 `scripts/logo/` 下的两份矢量源生成应用里的标志和各平台的图标（用法见文件开头）。
+- `scripts/extract_flag_images.py`：从 `assets/fonts/NotoColorEmoji.ttf` 取出国旗图写进 `assets/flags/`，同时生成 `lib/src/ui/widgets/flag_image_codes.dart`（用法与依赖见文件开头和 `assets/fonts/README.md`）。
 - `scripts/app_icon.ps1`：旧脚本，只写两个 Windows ico（`windows/runner/resources/app_icon.ico`、`assets/desktop/logo.ico`）和 Android TV 横幅（`tv_banner.png`），会覆盖 `gen_logo.py` 的产物；入库的图标用 `gen_logo.py` 生成。
 - Android 平台目录另有 `android/AGENTS.md`，记录签名、mmkv 模块替换、ABI splits 等平台细节。
 
@@ -120,9 +121,9 @@ lib/
     └── utils/             # 工具（Clash→sing-box 配置合并、节点排序、网络错误文案、本地网络权限、TUN 协议栈等）
 ```
 
-**UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于两处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）与 `lib/src/ui/split_tunneling/desktop/`（正常拼写）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
+**UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于五处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）、`lib/src/ui/split_tunneling/desktop/`、`lib/src/ui/append_rules/desktop/`、`lib/src/ui/settings/desktop/` 与 `lib/src/ui/subs/desktop/`（正常拼写；后三个按平台分发，窗口多窄都用它；桌面的设置页没有「全局设置」这一层，那几项直接排在页里）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
-**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ 桌面窗口（window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；默认尺寸放不进屏幕时收小并居中）→ `TrayService.init()` → MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` 与 `CjkFontLoader.load()`（并行）→ `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / CjkFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ 桌面窗口（`prepareDesktopWindow`，window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；上次关掉时的位置和尺寸还在某块屏幕上就照着开，否则默认尺寸放不进屏幕时收小并居中；要读 MMKV，所以排在它后面；这一步不显示窗口，runApp 后首帧画出来才显示，开机自启带 `--autostart` 且托盘就绪时保持隐藏）→ `TrayService.init()` → `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` 与 `CjkFontLoader.load()`（并行）→ `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → 首帧后 `showDesktopWindow()` → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / CjkFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
 
 ### Android TV 形态
 
@@ -162,5 +163,5 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 ## 其他约定
 
 - **非构建输入**：`docs/superpowers/`（specs / plans 留档，含 TV 验证清单）入库但仅作参考；`.superpowers/sdd/`（SDD 过程产物）已被 gitignore。二者都不是代码或构建输入，勿当代码重构。
-- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体与中文字体 CsSansSC（该目录资产声明仅给 windows，运行时注册，见 `common/emoji_font_loader.dart`、`common/cjk_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。
+- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`、`assets/flags/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体与中文字体 CsSansSC（该目录资产声明仅给 windows，运行时注册，见 `common/emoji_font_loader.dart`、`common/cjk_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。`assets/flags/` 是从 emoji 字体取出的国旗图，Windows 上节点国旗画它（见 `ui/widgets/flag_badge.dart`），资产声明同样只给 windows。
 - **平台子文档**：`android/AGENTS.md` 记录 Gradle / 签名 / mmkv 模块替换 / ABI splits / Manifest 等 Android 平台细节。

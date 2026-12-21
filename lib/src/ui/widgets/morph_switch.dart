@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 同一页的两种版式之间换（[stateKey] 变了）时的过渡。
 ///
-/// 只做淡出淡入：旧的先淡出，新的随后淡入。没有移动、缩放。
+/// 只做淡出淡入：旧的淡完了，新的才淡入，不会两份叠着看得见。没有移动、缩放。
 ///
 /// 离场的那一份就是原来的那一份（整份搬过去，不重建）：它的滚动位置和里面的状态都留到淡出为止。
 /// 系统关了动画时直接换。途中 [stateKey] 又变了：从当前的新版式重新起步。
@@ -56,11 +56,11 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
   /// 新版式淡入、旧版式淡出各用的曲线。曲线对象在控制器上挂着监听：各建一次，一直用到销毁。
   late final CurvedAnimation _fadeInCurve = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.35, 1, curve: Curves.easeOut),
+    curve: const Interval(0.4, 1, curve: Curves.easeOut),
   );
   late final CurvedAnimation _fadeOutCurve = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0, 0.55, curve: Curves.easeIn),
+    curve: const Interval(0, 0.4, curve: Curves.easeIn),
   );
   late final Animation<double> _fadeOut = ReverseAnimation(_fadeOutCurve);
 

@@ -1,0 +1,133 @@
+import 'dart:math' as math;
+
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ui/main/shell_rig.dart';
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+/// 鼠标操作的平台：窗口的外框（侧栏和顶条）是一整块深色，内容是上面的一张白面。
+void main() {
+  for (final brightness in Brightness.values) {
+    for (final connected in [false, true]) {
+      final name = '${brightness.name}，${connected ? '已连接' : '未连接'}';
+      final look = DesktopTone.resolve(brightness, connected: connected);
+      final frame = look.frame;
+      final colors = WindowFrame.colors(brightness, connected: connected);
+
+      test('$name：外框最亮的地方，上面的字也不低于 4.5:1，选中的那一项同样', () {
+        for (final ground in colors) {
+          final picked = Color.alphaBlend(WindowFrame.slab(brightness), ground);
+          for (final (label, color) in [('字', frame.ink), ('小字', frame.mut)]) {
+            expect(_contrast(color, ground), greaterThanOrEqualTo(4.5), reason: label);
+          }
+          expect(_contrast(frame.sel, picked), greaterThanOrEqualTo(4.5), reason: '选中的那一项');
+          // 失败原因只在没连上时写
+          if (!connected) expect(_contrast(frame.bad, ground), greaterThanOrEqualTo(4.5), reason: '红字');
+        }
+      });
+
+      test('$name：内容面和外框分得开；浅色是近白的面', () {
+        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected), brightness);
+        if (brightness == Brightness.light) {
+          expect(sheet.computeLuminance(), greaterThan(0.97));
+        } else {
+          expect(sheet.computeLuminance(), lessThan(0.02));
+        }
+      });
+
+      test('$name：网速线和「已连接」的蓝在内容面上看得清', () {
+        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected), brightness);
+        expect(_contrast(look.accent, sheet), greaterThanOrEqualTo(3));
+        expect(_contrast(look.accentText, sheet), greaterThanOrEqualTo(4.5));
+      });
+    }
+  }
+
+  test('浅色主题的外框是浅的，深色主题的是深的：连没连上都分得出明暗', () {
+    for (final connected in [false, true]) {
+      for (final c in WindowFrame.colors(Brightness.light, connected: connected)) {
+        expect(c.computeLuminance(), greaterThan(0.5));
+      }
+      for (final c in WindowFrame.colors(Brightness.dark, connected: connected)) {
+        expect(c.computeLuminance(), lessThan(0.1));
+      }
+    }
+  });
+
+  test('连接开关：关着的轨道和外框、和白的滑块都不低于 3:1；开着的轨道和外框同样', () {
+    for (final brightness in Brightness.values) {
+      for (final ground in WindowFrame.colors(brightness, connected: false)) {
+        final track = Color.alphaBlend(WindowFrame.switchOff(brightness), ground);
+        expect(_contrast(track, ground), greaterThanOrEqualTo(3), reason: brightness.name);
+        expect(_contrast(const Color(0xFFFFFFFF), track), greaterThanOrEqualTo(3), reason: brightness.name);
+      }
+      final on = DesktopTone.resolve(brightness, connected: true).frame;
+      for (final ground in WindowFrame.colors(brightness, connected: true)) {
+        expect(_contrast(on.power, ground), greaterThanOrEqualTo(3), reason: brightness.name);
+      }
+    }
+  });
+
+  test('连上是蓝的，没连上是灰的：两种外框一眼分得开', () {
+    for (final brightness in Brightness.values) {
+      double blue(Color c) => HSLColor.fromColor(c).saturation;
+      final on = WindowFrame.colors(brightness, connected: true).first;
+      final off = WindowFrame.colors(brightness, connected: false).last;
+      expect(blue(on), greaterThan(blue(off) + 0.2), reason: brightness.name);
+    }
+  });
+
+  testWidgets('侧栏在外框上：选中的一项是一块白，深蓝的字，不是实心深蓝；触控的平台照旧', (tester) async {
+    for (final (platform, onFrame) in [
+      (TargetPlatform.windows, true),
+      (TargetPlatform.macOS, true),
+      (TargetPlatform.android, false),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      final rig = ShellRig();
+      addTearDown(rig.dispose);
+      try {
+        await rig.pump(tester, width: 1000);
+        final slab =
+            tester.widget<CustomPaint>(find.byKey(const ValueKey('slide-grid-slab'))).painter! as SlideSlabPainter;
+        final light = AppTone.resolve(Brightness.light, connected: false);
+        Color ink(String label) => DefaultTextStyle.of(tester.element(find.text(label).first)).style.color!;
+        expect(slab.color, onFrame ? WindowFrame.slab(Brightness.light) : light.sel, reason: '$platform');
+        expect(ink('主页'), onFrame ? light.sel : light.onSel, reason: '$platform');
+        expect(ink('节点'), light.ink, reason: '$platform');
+        // 内容面里仍是原来的色调
+        expect(AppTone.of(tester.element(find.byKey(pageBodyKey))).ink, light.ink);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('连接开关在外框上：开着是品牌蓝的轨道', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final rig = ShellRig();
+    addTearDown(rig.dispose);
+    try {
+      rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await rig.pump(tester, width: 1000);
+      final track = tester.widget<AnimatedContainer>(find.byKey(const ValueKey('connect-switch-track')));
+      expect((track.decoration! as ShapeDecoration).color, const Color(0xFF2449BE));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}

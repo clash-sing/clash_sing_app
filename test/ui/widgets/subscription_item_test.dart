@@ -32,6 +32,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
+import 'subscription_row_harness.dart' show hoverSubscriptionRow, subscriptionRow;
 
 /// 最小可直解的 sing-box JSON（与其他 cubit 测试同款）。
 const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
@@ -138,7 +139,9 @@ void main() {
           // 放在可滚动的列里（和它在列表里一样，高度不受限）：按内容定高，不被撑满整屏
           home: Scaffold(
             body: SingleChildScrollView(
-              child: SubscriptionItem(profileId: profileId, current: current, onTap: () {}),
+              child: current == null
+                  ? subscriptionRow(profileId)
+                  : SubscriptionItem(profileId: profileId, current: current, onTap: () {}),
             ),
           ),
           // 断言基于渲染文本；delegates 组合与 main.dart 一致（S + Global 系）
@@ -218,6 +221,7 @@ void main() {
       await pumpItem(tester, id);
       await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
       await tester.pumpAndSettle();
+      await hoverSubscriptionRow(tester, find.text('订阅A'));
       await tester.tap(find.byKey(const ValueKey('subscription_more')));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
@@ -268,6 +272,7 @@ void main() {
           .map((text) => text.data)
           .toList();
 
+      await hoverSubscriptionRow(tester, find.text('订阅A'));
       await tester.tap(find.byKey(const ValueKey('subscription_more')));
       await tester.pumpAndSettle();
       final fromMore = menuLabels();
@@ -296,34 +301,6 @@ void main() {
       await tester.tap(find.textContaining('panel.example.com'));
       await tester.pumpAndSettle();
       expect(launchedUrls, ['https://panel.example.com']);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
-
-  testWidgets('鼠标操作的平台：一个订阅是一行——名字在左，用量在中间，更新、编辑、更多三颗小键在行尾', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(760, 600);
-    addTearDown(tester.view.reset);
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    try {
-      final profiles = await bootstrapDb(tester);
-      final id = profiles.getProfiles().single.id;
-      await pumpItem(tester, id);
-      await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
-      await tester.pumpAndSettle();
-      final name = tester.getRect(find.text('订阅A'));
-      final keys = ['subscription_sync', 'subscription_edit', 'subscription_more'].map((k) => tester.getRect(find.byKey(ValueKey(k)))).toList();
-      for (var i = 1; i < keys.length; i++) {
-        expect(keys[i].left, greaterThanOrEqualTo(keys[i - 1].right - 1));
-        expect((keys[i].center.dy - keys[0].center.dy).abs(), lessThan(1));
-      }
-      expect(keys.first.left, greaterThan(name.right));
-      final readout = tester.getRect(find.byType(SubscriptionReadout));
-      expect(readout.left, greaterThan(name.right));
-      expect(readout.right, lessThanOrEqualTo(keys.first.left));
-      // 一行：整条不高
-      expect(tester.getSize(find.byType(SubscriptionItem)).height, lessThan(72));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -545,7 +522,7 @@ void main() {
     expect(tester.getSemantics(action).label, '${l10n.syncActionEdit}，订阅A');
   });
 
-  testWidgets('证书校验没过：给「证书设置」（去这个订阅自己的「跳过证书校验」，不是全局设置）', (tester) async {
+  testWidgets('证书校验没过：给「证书设置」（去这个订阅自己的「允许不安全连接」，不是全局设置）', (tester) async {
     final req = RequestOptions(path: 'https://example.com/sub');
     await failWith(
       tester,
@@ -794,7 +771,7 @@ void main() {
       expect(find.text('edit $id quiet=true cert=false'), findsOneWidget);
     });
 
-    testWidgets('「证书设置」：打开这个订阅的编辑页，并告诉它是为证书来的（滚到「跳过证书校验」）', (tester) async {
+    testWidgets('「证书设置」：打开这个订阅的编辑页，并告诉它是为证书来的（滚到「允许不安全连接」）', (tester) async {
       final profiles = await bootstrapDb(tester);
       final id = profiles.getProfiles().single.id;
       final req = RequestOptions(path: 'https://example.com/sub');

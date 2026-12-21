@@ -37,7 +37,7 @@ class AppRouter {
   /// 「编辑订阅」）。保存后触发的那一次更新失败时不弹提示条——回到订阅页，条目里有那一行。
   static const String fromSubscriptionsPage = 'from-subscriptions-page';
 
-  /// 同上，并且是为了证书问题来的（失败行的「证书设置」）：打开后滚到「跳过证书校验」那一节。
+  /// 同上，并且是为了证书问题来的（失败行的「证书设置」）：打开后滚到「允许不安全连接」那一节。
   static const String fromSubscriptionsPageCertificate = 'from-subscriptions-page-certificate';
 
   /// 打开 [editSub] 添加订阅时 `extra` 里带的一键导入链接（见 `ImportLinkService`）；别的 `extra` 不算。
@@ -142,8 +142,7 @@ class AppRouter {
           final importLink = importLinkOf(state.extra);
           return _formPage(
             state,
-            // 添加只有两三个输入框；编辑的字段多
-            maxHeight: id == null ? 348 : 680,
+            maxHeight: 680,
             // 和页面自己的标题同一句
             label: (context) => id == null ? S.of(context).addSubscription : S.of(context).editSubscription,
             child: SubscriptionPage(

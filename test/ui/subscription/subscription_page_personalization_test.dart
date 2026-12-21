@@ -7,9 +7,11 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -31,7 +33,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
 
-/// 订阅编辑页「个性化设置」区测试（Task 15）：
+/// 订阅编辑页「覆盖订阅的默认值」区测试（Task 15）：
 /// 1. 编辑模式（profileId != null）渲染 UA / 测速 URL / 证书校验三态与
 ///    「本订阅的附加规则」入口，且编辑值回显；
 /// 2. 新建模式不渲染个性化区；
@@ -98,6 +100,8 @@ void main() {
     // 从另一页推进来（能返回）；并且是不是为证书来的
     bool pushed = false,
     bool focusCertificate = false,
+    // 根部挂的全局设置（设置页的默认 User-Agent 从这里来）。不给就不挂
+    GlobalSettingsCubit? globalSettings,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -107,8 +111,7 @@ void main() {
     sl.registerSingleton<ProfileCubit>(profileCubit);
     addTearDown(() => sl.unregister<ProfileCubit>());
 
-    await tester.pumpWidget(
-      MaterialApp(
+    final app = MaterialApp(
         // 与生产一致：提示条经全局 key 找 ScaffoldMessenger
         scaffoldMessengerKey: scaffoldMessengerKey,
         home: pushed
@@ -116,15 +119,17 @@ void main() {
                 builder: (context) => Scaffold(
                   body: TextButton(
                     key: const ValueKey('open-page'),
+                    // 和应用里一样：触控的平台是整页，鼠标操作的平台是一块对话框
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => fetch == null
+                      DesktopDialogPage<void>(
+                        maxHeight: 680,
+                        child: fetch == null
                             ? SubscriptionPage(profileId: profileId, focusCertificate: focusCertificate)
                             : BlocProvider(
                                 create: (_) => AddSubscriptionCubit(fetch: fetch),
                                 child: SubscriptionPageMobile(profileId: profileId),
                               ),
-                      ),
+                      ).createRoute(context),
                     ),
                     child: const Text('open'),
                   ),
@@ -146,7 +151,9 @@ void main() {
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: S.supportedLocales,
-      ),
+      );
+    await tester.pumpWidget(
+      globalSettings == null ? app : BlocProvider<GlobalSettingsCubit>.value(value: globalSettings, child: app),
     );
     await tester.pumpAndSettle();
     if (pushed) {
@@ -181,7 +188,7 @@ void main() {
       await pumpPage(tester, profileId: profileId);
       final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
       expect(toggle, findsOneWidget);
-      expect(find.descendant(of: toggle, matching: find.text('个性化设置')), findsOneWidget);
+      expect(find.descendant(of: toggle, matching: find.text('覆盖订阅的默认值')), findsOneWidget);
       expect(find.text('User-Agent'), findsNothing);
       expect(find.text('本订阅的附加规则'), findsNothing);
       // 读屏：是一颗按钮，报「已收起」
@@ -220,6 +227,104 @@ void main() {
     }
   });
 
+  group('鼠标操作的平台：对话框和里面的内容一样高', () {
+    final desktop = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+    Rect panel(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('desktop-dialog-panel')));
+    final save = find.byKey(const ValueKey('save-subscription'));
+
+    Future<void> openDialog(WidgetTester tester, {bool editing = false, Size size = const Size(856, 700)}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final profiles = await bootstrapDb(tester);
+      int? id;
+      if (editing) {
+        await tester.runAsync(() async {
+          id = await profiles.addProfile(
+            entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+            configJson: '{}',
+          );
+        });
+      }
+      await pumpPage(tester, profileId: id, pushed: true);
+    }
+
+    testWidgets('添加：按钮紧跟在最后一个输入框下面，没有空着的一截', (tester) async {
+      await openDialog(tester);
+      final name = tester.getRect(find.byKey(const ValueKey('subscription-name')));
+      expect(tester.getRect(save).top - name.bottom, inInclusiveRange(8, 40));
+      expect(panel(tester).bottom - tester.getRect(save).bottom, inInclusiveRange(8, 24));
+      expect(panel(tester).center.dy, closeTo(350, 1));
+    }, variant: desktop);
+
+    testWidgets('编辑：展开「覆盖订阅的默认值」时往下长，顶上不动；收起就变回去', (tester) async {
+      await openDialog(tester, editing: true, size: const Size(856, 1200));
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      final before = panel(tester);
+      expect(tester.getRect(save).top - tester.getRect(toggle).bottom, inInclusiveRange(8, 40));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(panel(tester).top, before.top);
+      expect(panel(tester).height, greaterThan(before.height + 80));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(panel(tester), before);
+    }, variant: desktop);
+
+    testWidgets('窗口矮得放不下：对话框不出窗口，里面滚动，按钮一直看得到', (tester) async {
+      await openDialog(tester, editing: true, size: const Size(520, 420));
+      await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+      await tester.pumpAndSettle();
+      expect(panel(tester).top, greaterThanOrEqualTo(24));
+      expect(panel(tester).bottom, lessThanOrEqualTo(420 - 24));
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }, variant: desktop);
+
+    // 默认窗口里展开以后放不下：滚动条一直在，看得出下面还有（「本订阅的附加规则」在可见区下面）
+    testWidgets('编辑、默认窗口、展开以后放不下：滚动条一直看得到', (tester) async {
+      await openDialog(tester, editing: true);
+      // 表单那一层的滚动条：画出来的滑块有多不透明（0 是看不到）
+      double thumb() {
+        final bar = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollbar));
+        final paint = find.descendant(
+          of: bar.first,
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is ScrollbarPainter),
+        );
+        return (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value;
+      }
+
+      await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+      await tester.pumpAndSettle();
+      final form = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollable));
+      expect(tester.state<ScrollableState>(form.first).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
+      // 停着不动、不悬停：滚动条也画着
+      await tester.pump(const Duration(seconds: 3));
+      expect(thumb(), 1);
+    }, variant: desktop);
+
+    testWidgets('提示条出现在对话框里面、按钮上面', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        return call.method == 'Clipboard.getData' ? <String, dynamic>{'text': ''} : null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await openDialog(tester);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pumpAndSettle();
+      final toast = find.descendant(
+        of: find.byKey(const ValueKey('desktop-dialog-panel')),
+        matching: find.text(S.of(tester.element(save)).clipboardEmpty),
+      );
+      expect(toast, findsOneWidget);
+      expect(tester.getRect(toast).bottom, lessThanOrEqualTo(tester.getRect(save).top));
+      // 提示条那一层不挡着表单
+      expect(save.hitTestable(), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 12));
+    }, variant: desktop);
+  });
+
   /// 放一条三项个性化都设过的订阅，返回它的编号。
   Future<int> seedPersonalized(WidgetTester tester, ProfileRepository profiles) async {
     late int profileId;
@@ -249,7 +354,7 @@ void main() {
     await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
   }
 
-  testWidgets('鼠标操作的平台、个性化设置收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
+  testWidgets('鼠标操作的平台、覆盖订阅的默认值收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
     final profiles = await bootstrapDb(tester);
     final profileId = await seedPersonalized(tester, profiles);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -307,6 +412,116 @@ void main() {
     }
   });
 
+  group('鼠标操作的平台：在更新周期、User-Agent、测试 URL 里按回车就保存', () {
+    Future<void> enterAndSubmit(WidgetTester tester, Finder field, String text) async {
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.enterText(field, text);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+
+    testWidgets('更新周期', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(tester, find.byKey(const ValueKey('subscription-interval')), '360');
+        await waitFor(tester, () => profiles.getProfile(profileId)?.autoUpdateInterval == 360);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('User-Agent', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(tester, find.widgetWithText(TextFormField, 'ProfileUA'), 'EditedUA');
+        await waitFor(tester, () => profiles.getProfile(profileId)?.userAgent == 'EditedUA');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('测试 URL', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      final profileId = await seedPersonalized(tester, profiles);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpPage(tester, profileId: profileId);
+        await enterAndSubmit(
+          tester,
+          find.widgetWithText(TextFormField, 'https://example.com/latency'),
+          'https://example.com/edited',
+        );
+        await waitFor(tester, () => profiles.getProfile(profileId)?.testUrl == 'https://example.com/edited');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
+
+  testWidgets('鼠标操作的平台：「允许不安全连接」的标签和 User-Agent、测试 URL 的标签一个样式', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      TextStyle styleOf(String text) => tester.widget<Text>(find.text(text)).style!;
+      final reference = styleOf('User-Agent');
+      expect(styleOf('测试 URL'), reference);
+      final cert = styleOf('允许不安全连接');
+      expect(cert.fontSize, reference.fontSize);
+      expect(cert.fontWeight, reference.fontWeight);
+      expect(cert.color, reference.color);
+      // 和输入框的标签一样，左边和下面的框对齐
+      final certLeft = tester.getRect(find.text('允许不安全连接')).left;
+      expect(certLeft, tester.getRect(find.text('User-Agent')).left);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('更新周期能整除成天或小时：后缀里写出换算；除不尽时只写分钟', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final interval = find.byKey(const ValueKey('subscription-interval'));
+    for (final (minutes, shown) in [
+      ('1440', '分钟 = 1 天'),
+      ('2880', '分钟 = 2 天'),
+      ('360', '分钟 = 6 小时'),
+      ('90', '分钟'),
+    ]) {
+      await tester.enterText(interval, minutes);
+      await tester.pump();
+      expect(find.descendant(of: interval, matching: find.text(shown)), findsOneWidget, reason: '$minutes 分钟');
+    }
+  });
+
+  testWidgets('更新周期的换算：英文按单复数写', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId, locale: const Locale('en'));
+    final interval = find.byKey(const ValueKey('subscription-interval'));
+    for (final (minutes, shown) in [
+      ('1440', 'minutes = 1 day'),
+      ('4320', 'minutes = 3 days'),
+      ('60', 'minutes = 1 hour'),
+      ('720', 'minutes = 12 hours'),
+    ]) {
+      await tester.enterText(interval, minutes);
+      await tester.pump();
+      expect(find.descendant(of: interval, matching: find.text(shown)), findsOneWidget, reason: '$minutes minutes');
+    }
+  });
+
   testWidgets('编辑模式渲染个性化三控件与附加规则入口，编辑值回显', (tester) async {
     final profiles = await bootstrapDb(tester);
     late int profileId;
@@ -327,11 +542,11 @@ void main() {
     await pumpPage(tester, profileId: profileId);
 
     // 个性化区标题 + 三控件标签（文案经 l10n 键渲染，locale 已固定 zh）
-    expect(find.text('个性化设置'), findsOneWidget);
+    expect(find.text('覆盖订阅的默认值'), findsOneWidget);
     expect(find.text('User-Agent'), findsOneWidget);
     // 标签复用全局页的 testUrl 键，措辞统一为「测试 URL」
     expect(find.text('测试 URL'), findsOneWidget);
-    expect(find.text('跳过证书校验'), findsOneWidget);
+    expect(find.text('允许不安全连接'), findsOneWidget);
     // 规则入口
     expect(find.text('本订阅的附加规则'), findsOneWidget);
 
@@ -347,25 +562,133 @@ void main() {
     expect(allowInsecure.count, 3);
     expect(allowInsecure.selected, 1);
     final cubitState = tester
-        .element(find.text('个性化设置'))
+        .element(find.text('覆盖订阅的默认值'))
         .read<AddSubscriptionCubit>()
         .state;
     expect(cubitState.allowInsecure, isTrue);
 
-    // 占位文案显示当前全局回退值：全局未设 UA → 提示「跟随全局」（与单选项
-    // 文案同串，经 InputDecoration 精确断言）；测速 URL → 插件默认值
+    // 占位文案一个写法：「跟随全局」，后面括号里是现在全局的值。全局未设 UA → 只写「跟随全局」
+    //（与单选项文案同串，经 InputDecoration 精确断言）；测速 URL → 括号里是插件默认值
     final uaField = tester.widget<TextField>(
       find.widgetWithText(TextField, 'User-Agent'),
     );
     expect(uaField.decoration?.hintText, '跟随全局');
-    expect(find.text(FlutterSingBoxConstants.defaultTestUrl), findsOneWidget);
+    final urlField = tester.widget<TextField>(
+      find.widgetWithText(TextField, '测试 URL'),
+    );
+    expect(urlField.decoration?.hintText, '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）');
+  });
+
+  testWidgets('全局设了 User-Agent 和测试 URL：两个占位字都写「跟随全局（现在的全局值）」', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    SettingsStorage().userAgent = 'ExampleUA/1.0';
+    SettingsStorage().testUrl = 'https://example.com/generate_204';
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+    String? hint(String label) => tester.widget<TextField>(find.widgetWithText(TextField, label)).decoration?.hintText;
+    expect(hint('User-Agent'), '跟随全局（ExampleUA/1.0）');
+    expect(hint('测试 URL'), '跟随全局（https://example.com/generate_204）');
+  });
+
+  // 设置页的 User-Agent 框里显示着默认值：桌面上编辑订阅里的「跟随全局」也带上它，和测试 URL 一个写法
+  // 两个「跟随全局」的占位字（User-Agent、测试 URL；桌面上标签在框外，按占位字找）
+  Future<List<String?>> followHintsWithDefault(WidgetTester tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(vpnBloc.close);
+    final global = GlobalSettingsCubit(vpnBloc: vpnBloc, defaultUserAgentLoader: () async => 'sing-box/1.0 example');
+    addTearDown(global.close);
+    await pumpPage(tester, profileId: profileId, globalSettings: global);
+    // 桌面上这一节默认收着
+    final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+    if (toggle.evaluate().isNotEmpty) {
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+    return [
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        if (field.decoration?.hintText?.startsWith('跟随') ?? false) field.decoration?.hintText,
+    ];
+  }
+
+  // 桌面的设置页没有「全局设置」这一层，那一组叫「订阅的默认值」：桌面上写「跟随默认值」
+  testWidgets('桌面、全局没设 User-Agent：占位字写「跟随默认值（默认 User-Agent）」；证书那一项也写「跟随默认值」', (tester) async {
+    expect(await followHintsWithDefault(tester), [
+      '跟随默认值（sing-box/1.0 example）',
+      '跟随默认值（${FlutterSingBoxConstants.defaultTestUrl}）',
+    ]);
+    final choice = find.byKey(const ValueKey('allow-insecure'));
+    expect(find.descendant(of: choice, matching: find.text('跟随默认值')), findsWidgets);
+    expect(find.descendant(of: choice, matching: find.text('跟随全局')), findsNothing);
+    expect(tester.widget<SlideGrid>(choice).labelOf!(0), '跟随默认值');
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('手机、全局没设 User-Agent：占位字仍只写「跟随全局」；证书那一项也照旧', (tester) async {
+    expect(await followHintsWithDefault(tester), ['跟随全局', '跟随全局（${FlutterSingBoxConstants.defaultTestUrl}）']);
+    expect(tester.widget<SlideGrid>(find.byKey(const ValueKey('allow-insecure'))).labelOf!(0), '跟随全局');
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  test('「跟随默认值」三种语言都有', () {
+    for (final (locale, plain, withValue) in const [
+      (Locale('zh'), '跟随默认值', '跟随默认值（v）'),
+      (Locale('en'), 'Follow default', 'Follow default (v)'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '跟隨預設值', '跟隨預設值（v）'),
+    ]) {
+      final l10n = lookupS(locale);
+      expect(l10n.followDefault, plain, reason: '$locale');
+      expect(l10n.followDefaultWith('v'), withValue, reason: '$locale');
+    }
+  });
+
+  test('编辑订阅里这一节和证书那一项，用的是设置页的名字（三种语言）', () {
+    for (final locale in const [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
+      final l10n = lookupS(locale);
+      expect(l10n.skipCertificateCheck, l10n.allowInsecure, reason: '$locale');
+      // 设置页的组名去掉后面括号里的说明
+      final group = l10n.settingsSubscriptionDefaults.split(RegExp(r'（| \(')).first.toLowerCase();
+      expect(l10n.subscriptionPersonalizationTitle.toLowerCase(), contains(group), reason: '$locale');
+      expect(l10n.saveFailedCertificate, contains(l10n.allowInsecure), reason: '$locale');
+    }
+  });
+
+  testWidgets('编辑时没有「选择文件」（换不了来源，放着一块点不了的键没有用）；添加时有', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+    expect(find.text('选择文件'), findsNothing);
+    expect(find.text('粘贴'), findsOneWidget);
+  });
+
+  testWidgets('添加时有「选择文件」', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, profileId: null);
+    expect(find.text('选择文件'), findsOneWidget);
   });
 
   testWidgets('新建模式不渲染个性化区', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester, profileId: null);
 
-    expect(find.text('个性化设置'), findsNothing);
+    expect(find.text('覆盖订阅的默认值'), findsNothing);
     expect(find.text('本订阅的附加规则'), findsNothing);
     expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
   });
@@ -390,7 +713,7 @@ void main() {
 
     // 当前三态选中「开启」（行内 allowInsecure=true），切回「跟随全局」后保存
     final cubit = tester
-        .element(find.text('个性化设置'))
+        .element(find.text('覆盖订阅的默认值'))
         .read<AddSubscriptionCubit>();
     expect(cubit.state.allowInsecure, isTrue);
 
@@ -554,7 +877,7 @@ void main() {
       error: const HandshakeException('CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate'),
     );
 
-    testWidgets('证书校验没过：那一行是一句完整的话，指向下面的「跳过证书校验」；再保存一次仍失败时这一行不闪；改了链接才撤掉', (tester) async {
+    testWidgets('证书校验没过：那一行是一句完整的话，指向下面的「允许不安全连接」；再保存一次仍失败时这一行不闪；改了链接才撤掉', (tester) async {
       await bootstrapDb(tester);
       mockClipboard(tester, 'https://bad-cert.example.com/sub');
       var calls = 0;
@@ -576,7 +899,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
-      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      expect(l10n.saveFailedCertificate, contains('允许不安全连接'));
       expect(find.byType(SnackBar), findsNothing);
       final height = tester.getSize(line).height;
 
@@ -659,7 +982,7 @@ void main() {
       expect(profiles.getProfiles().single.allowInsecure, isNull);
     });
 
-    testWidgets('不是证书问题的失败（超时）：不给「跳过证书校验」', (tester) async {
+    testWidgets('不是证书问题的失败（超时）：不给「允许不安全连接」', (tester) async {
       await bootstrapDb(tester);
       mockClipboard(tester, 'https://slow.example.com/sub');
       await pumpPage(
@@ -677,7 +1000,7 @@ void main() {
       expect(find.byKey(const ValueKey('allow-insecure')), findsNothing);
     });
 
-    testWidgets('添加时证书校验没过：就地展开这个订阅的「跳过证书校验」；选「开启」再保存，这一次下载不校验证书，选择存进这个订阅', (tester) async {
+    testWidgets('添加时证书校验没过：就地展开这个订阅的「允许不安全连接」；选「开启」再保存，这一次下载不校验证书，选择存进这个订阅', (tester) async {
       final profiles = await bootstrapDb(tester);
       mockClipboard(tester, 'https://bad-cert.example.com/sub');
       final seen = <bool>[];
@@ -708,9 +1031,8 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
-      // 那一句指向下面的三格，不再让人去开全局开关
-      expect(l10n.saveFailedCertificate, isNot(contains('允许不安全连接')));
-      expect(l10n.saveFailedCertificate, contains('跳过证书校验'));
+      // 那一句指向下面的三格（和设置页同一个名字），不再让人去开全局开关
+      expect(l10n.saveFailedCertificate, contains('下面的「允许不安全连接」'));
       expect(choice, findsOneWidget);
       expect(SettingsStorage().allowInsecureConnections, isFalse);
       await tester.ensureVisible(choice);
@@ -1115,7 +1437,7 @@ void main() {
       expect(profiles.getProfiles().single.url, 'https://example.com/sub');
     });
 
-    testWidgets('只改了「跳过证书校验」也算有修改', (tester) async {
+    testWidgets('只改了「允许不安全连接」也算有修改', (tester) async {
       final profiles = await bootstrapDb(tester);
       final id = await addProfile(tester, profiles);
       await pumpPage(tester, profileId: id, pushed: true);
@@ -1148,7 +1470,7 @@ void main() {
       expect(find.byType(SubscriptionPageMobile), findsNothing);
     });
 
-    testWidgets('平常打开编辑页：停在最上面，「跳过证书校验」那一节在画面下面', (tester) async {
+    testWidgets('平常打开编辑页：停在最上面，「允许不安全连接」那一节在画面下面', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 560);
       addTearDown(tester.view.reset);
@@ -1160,7 +1482,7 @@ void main() {
       expect(tester.getTopLeft(grid).dy, greaterThan(560 - 140));
     });
 
-    testWidgets('为证书来的：打开后「跳过证书校验」那一节整个在画面里；滚过去不算修改', (tester) async {
+    testWidgets('为证书来的：打开后「允许不安全连接」那一节整个在画面里；滚过去不算修改', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 560);
       addTearDown(tester.view.reset);

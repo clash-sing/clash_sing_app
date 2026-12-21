@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -187,6 +188,22 @@ void main() {
     expect(focusOf('tv-log-filter').hasFocus || focusOf('tv-log-toggle').hasFocus || focusOf('tv-log-clear').hasFocus, isTrue);
   });
 
+  // 级别全关掉时行还在：清空照旧能按，不写「还没有日志」
+  testWidgets('级别全关掉：清空还能按，不出现「还没有日志」', (tester) async {
+    final all = _twoLogsState();
+    final vm = _FakeLogCubit(
+      LogState(isListening: false, logs: all.logs, levelFilters: {for (final l in LogLevel.values) l: false}),
+    );
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: vm);
+
+    final context = tester.element(find.byType(LogPage));
+    expect(find.textContaining('日志内容'), findsNothing);
+    expect(find.text(S.of(context).noLogsYet), findsNothing);
+    expect(tester.widget<TvChip>(find.byKey(const ValueKey('tv-log-clear'))).onActivate, isNotNull);
+    // 列表区域写一句「没有匹配的日志」（和手机页一样），不是一块空白
+    expect(find.text(S.of(context).noMatchingLogs), findsOneWidget);
+  });
+
   testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
     final vm = _FakeLogCubit(_twoLogsState());
     await pumpLog(tester, proxyState: const ProxyStopped(), logVM: vm);
@@ -232,6 +249,10 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text(S.of(context).ok), findsNothing);
     expect(find.text(S.of(context).tvLogFilterNote), findsOneWidget);
+    // 筛选只管显示：关掉的等级不显示，重新勾上还在；说明不能再写「已经显示的不变」
+    expect(lookupS(const Locale('zh')).tvLogFilterNote, '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭');
+    expect(lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).tvLogFilterNote, '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉');
+    expect(lookupS(const Locale('en')).tvLogFilterNote, 'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.');
 
     // 遥控器的返回键在 Android 上走系统的「返回」（popRoute），不是按键事件
     await tester.binding.handlePopRoute();
