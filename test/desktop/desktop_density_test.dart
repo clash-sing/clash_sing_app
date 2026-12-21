@@ -73,9 +73,9 @@ void main() {
     final item = find.byKey(const ValueKey('slide-grid-item-1'));
     final card = find.byKey(const ValueKey('slide-grid-card-1'));
 
-    testWidgets('鼠标的平台：行高 36，没选中的平时没有底色，鼠标移上去才有', (tester) async {
+    testWidgets('鼠标的平台：行高 42（比表格的行高），没选中的平时没有底色，鼠标移上去才有', (tester) async {
       await pump(tester, sidebar(dense: true));
-      expect(tester.getSize(item).height, 36);
+      expect(tester.getSize(item).height, 42);
       expect(card, findsNothing);
       await hover(tester, item);
       expect(card, findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
           ),
         ),
       );
-      expect(tester.getSize(item).height, 54);
+      expect(tester.getSize(item).height, 63);
     });
 
     testWidgets('触控的平台：行高不小于 46，每一项都有底色', (tester) async {

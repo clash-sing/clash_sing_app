@@ -54,18 +54,18 @@ void main() {
     expect(toggle.center, offsetMoreOrLessEquals(Offset(center.dx, 700 - center.dy), epsilon: 0.5));
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets('导航项的图标：宽侧栏 20，收成图标时 22（桌面的字放大一号，图标跟着大一号）', (tester) async {
+  testWidgets('导航项的图标：宽侧栏 22，收成图标时 24（没有名字，图标再大一号）', (tester) async {
     List<double?> sizes() => [
       for (final icon in tester.widgetList<Icon>(find.descendant(of: find.byType(SlideGrid), matching: find.byType(Icon))))
         icon.size,
     ];
     await rig.pump(tester, width: 1000);
     expect(sizes(), isNotEmpty);
-    expect(sizes(), everyElement(20));
+    expect(sizes(), everyElement(22));
     tester.view.physicalSize = const Size(600, 700);
     await tester.pump();
     expect(sizes(), isNotEmpty);
-    expect(sizes(), everyElement(22));
+    expect(sizes(), everyElement(24));
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('宽侧栏：底色也是从开关的中心铺开', (tester) async {

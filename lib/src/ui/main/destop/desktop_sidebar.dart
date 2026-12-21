@@ -68,7 +68,7 @@ class DesktopSidebar extends StatelessWidget {
   final Widget? status;
 
   /// 侧栏的宽度。
-  static const double width = 216;
+  static const double width = 232;
 
   /// 侧栏四边的留白。
   static const double margin = 12;
@@ -78,6 +78,13 @@ class DesktopSidebar extends StatelessWidget {
 
   /// 导航项的行高。
   static const double _itemHeight = 48;
+
+  /// 鼠标操作的平台上导航项的行高和间隔：比表格的行（[PointerDensity.row]）高，项与项之间拉开。
+  /// 侧栏一直在、只有五六项，图标和字比页面里的正文大一号。
+  static const double _denseItemHeight = 42;
+  static const double _denseItemGap = 4;
+  static const double _denseIcon = 22;
+  static const double _denseLabel = 15;
 
   /// 电源键中心离侧栏左边、窗口下边的距离：连上时底色从这里铺开。
   static const Offset powerCenter = Offset(
@@ -160,8 +167,8 @@ class DesktopSidebar extends StatelessWidget {
                     if (!rail) const SizedBox(width: 8),
                     SvgPicture.asset(
                       'assets/images/logo.svg',
-                      width: 22,
-                      height: 22,
+                      width: dense ? 24 : 22,
+                      height: dense ? 24 : 22,
                       colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
                       // 装饰：读屏不停在一张没有名字的图上
                       excludeFromSemantics: true,
@@ -172,7 +179,7 @@ class DesktopSidebar extends StatelessWidget {
                         l10n.appTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: AppType.s16, fontWeight: FontWeight.w700, color: tone.ink),
+                        style: TextStyle(fontSize: dense ? 17 : AppType.s16, fontWeight: FontWeight.w700, color: tone.ink),
                       ),
                     ),
                   ],
@@ -190,8 +197,8 @@ class DesktopSidebar extends StatelessWidget {
                     count: items.length,
                     selected: logsSelected && onLogs != null ? items.length - 1 : index,
                     // 系统字号调大时跟着长高
-                    itemHeight: dense ? scaledExtent(context, PointerDensity.row) : _itemHeight,
-                    gap: dense ? PointerDensity.gap : Tiles.gap,
+                    itemHeight: dense ? scaledExtent(context, _denseItemHeight) : _itemHeight,
+                    gap: dense ? _denseItemGap : Tiles.gap,
                     radius: dense ? PointerDensity.radius : null,
                     flat: dense,
                     slabColor: isDesktopPlatform ? WindowFrame.slab(brightness) : null,
@@ -202,21 +209,21 @@ class DesktopSidebar extends StatelessWidget {
                     itemBuilder: (context, i, selected) => rail
                         ? _RailHint(
                             items[i].$3,
-                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: 22)),
+                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: dense ? 24 : 22)),
                           )
                         : Padding(
-                      padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 16),
+                      padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 16),
                       child: Row(
                         children: [
-                          Icon(selected ? items[i].$2 : items[i].$1, size: 20),
-                          SizedBox(width: dense ? 10 : 12),
+                          Icon(selected ? items[i].$2 : items[i].$1, size: dense ? _denseIcon : 20),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               items[i].$3,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: AppType.s14,
+                                fontSize: dense ? _denseLabel : AppType.s14,
                                 fontWeight: dense ? (selected ? FontWeight.w700 : FontWeight.w400) : FontWeight.w700,
                               ),
                             ),

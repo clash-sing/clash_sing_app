@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter/rendering.dart';
@@ -72,14 +73,22 @@ void main() {
 
   TextStyle? styleOf(WidgetTester tester, Finder text) => tester.renderObject<RenderParagraph>(text).text.style;
 
-  testWidgets('鼠标操作的平台：导航项 14 号，没选中的常规字重，选中的粗体', (tester) async {
+  testWidgets('鼠标操作的平台：导航项 15 号，没选中的常规字重，选中的粗体', (tester) async {
     await pump(tester, index: 0);
     expect(styleOf(tester, find.text('主页'))?.fontWeight, FontWeight.w700);
     for (final name in ['节点', '订阅', '规则', '设置']) {
       final style = styleOf(tester, find.text(name));
       expect(style?.fontWeight, FontWeight.w400, reason: name);
-      expect(style?.fontSize, 14, reason: name);
+      expect(style?.fontSize, 15, reason: name);
     }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 42 高、间隔 4）', (tester) async {
+    await pump(tester, index: 0);
+    expect(tester.getSize(find.byType(DesktopSidebar)).width, 232);
+    expect(tester.widget<Icon>(find.byIcon(CsIcons.public)).size, 22);
+    final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
+    expect(step, 46);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
