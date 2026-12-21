@@ -17,6 +17,9 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
   /// 已发起图标请求的包名（去重，避免列表滚动时重复请求）
   final Set<String> _iconRequests = {};
 
+  /// 读到的应用，系统给的顺序
+  List<AppPackageModel> _apps = const [];
+
   SplitTunnelingCubit({MethodChannel? platform})
     : _platform = platform ?? const MethodChannel(appMethodChannel),
       super(const SplitTunnelingState(appList: [])) {
@@ -32,12 +35,12 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
     final selected = CsSettingsStorage().getAppList(mode.value).toSet();
     try {
       final List<dynamic> result = await _platform.invokeMethod(methodLauncherApps);
-      final apps = result
+      _apps = result
           .map((e) => AppPackageModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       emit(
         SplitTunnelingState(
-          appList: apps,
+          appList: _selectedFirst(selected),
           mode: mode,
           selectedPackages: selected,
           icons: state.icons,
@@ -62,9 +65,18 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
     // 还没读完：读完会按已保存的方式覆盖回去，这时选的不算数。
     // 再点一次当前的方式：不重新读名单，没保存的勾选留着。
     if (state.isLoading || mode == state.mode) return;
-    final appList = CsSettingsStorage().getAppList(mode.value);
-    emit(state.copyWith(mode: mode, selectedPackages: appList.toSet()));
+    final selected = CsSettingsStorage().getAppList(mode.value).toSet();
+    emit(state.copyWith(mode: mode, selectedPackages: selected, appList: _selectedFirst(selected)));
   }
+
+  /// 已选的排在最前面，两部分各自保持系统给的顺序。
+  /// 只在读完列表和换方式时排：勾选时就排，正在点的那一行会从手指下跳走。
+  List<AppPackageModel> _selectedFirst(Set<String> selected) => [
+    for (final app in _apps)
+      if (selected.contains(app.packageName)) app,
+    for (final app in _apps)
+      if (!selected.contains(app.packageName)) app,
+  ];
 
   void toggleApp(String packageName) {
     final selected = Set<String>.from(state.selectedPackages);
