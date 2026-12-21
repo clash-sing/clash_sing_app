@@ -31,4 +31,13 @@ void main() {
     expect(sharesPrimaryName(names, '日本 02'), isFalse);
     expect(sharesPrimaryName(const ['香港 | IEPL'], '香港 | IEPL'), isFalse);
   });
+
+  test('名字开头的国旗单独拿出来：只认开头的一面，去掉以后没有字的不拆', () {
+    expect(splitFlag('🇺🇸 美国 洛杉矶 05'), ('🇺🇸', '美国 洛杉矶 05'));
+    expect(splitFlag('🇯🇵日本 01'), ('🇯🇵', '日本 01'));
+    expect(splitFlag('日本 🇯🇵 01'), (null, '日本 🇯🇵 01'));
+    expect(splitFlag('🚀 自动选择'), (null, '🚀 自动选择'));
+    expect(splitFlag('🇺🇸'), (null, '🇺🇸'));
+    expect(splitFlag('node-a'), (null, 'node-a'));
+  });
 }

@@ -49,6 +49,28 @@ class SEn extends S {
   String get minutes => 'minutes';
 
   @override
+  String intervalInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '= $days days',
+      one: '= 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '= $hours hours',
+      one: '= 1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get updateIntervalError => 'At least 15 minutes';
 
   @override
@@ -206,10 +228,76 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String ruleInputHint(String app) {
+    return 'Domain, IP, port or $app';
+  }
+
+  @override
+  String get ruleMatchBy => 'Match by';
+
+  @override
+  String get ruleMatchAuto => 'Auto-detect';
+
+  @override
+  String get ruleMatchPick => 'Choose';
+
+  @override
+  String get ruleMatchUnknown => 'Choose how to match';
+
+  @override
+  String get ruleTypeNeeded =>
+      'Can\'t tell what this is. Choose how to match it.';
+
+  @override
+  String get ruleGroupSites => 'Websites';
+
+  @override
+  String get ruleGroupApps => 'Apps';
+
+  @override
+  String get ruleGroupAddresses => 'Addresses';
+
+  @override
+  String get ruleGroupSources => 'Source';
+
+  @override
   String get pleaseInputRule => 'Please input rule';
 
   @override
   String get ruleFormatError => 'Rule format error';
+
+  @override
+  String get ruleToolHint => 'Press Enter to add. You can paste a web address.';
+
+  @override
+  String get ruleToolHintMac =>
+      'Press Return to add. You can paste a web address.';
+
+  @override
+  String ruleMatchAs(String value) {
+    return 'Matches $value';
+  }
+
+  @override
+  String get ruleContent => 'Value';
+
+  @override
+  String get ruleTarget => 'Target';
+
+  @override
+  String get rulesEmpty =>
+      'No rules yet. A rule can send a website or app direct, through the proxy, or block it.';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return 'Added $value';
+  }
+
+  @override
+  String get copyRuleValue => 'Copy value';
+
+  @override
+  String get rulesClearSelection => 'Clear selection';
 
   @override
   String get applyAppendRulesToast => 'Append rules applied.';
@@ -218,70 +306,86 @@ class SEn extends S {
   String get confirmDeleteRule => 'Delete this rule?';
 
   @override
-  String get ruleLabelDomain => 'Domain';
+  String get ruleLabelDomain => 'Full domain';
 
   @override
-  String get ruleDescDomain => 'Match full domain.';
+  String get ruleDescDomain => 'Only this domain';
 
   @override
   String get ruleLabelDomainSuffix => 'Domain suffix';
 
   @override
-  String get ruleDescDomainSuffix => 'Match domain suffix.';
+  String get ruleDescDomainSuffix => 'Includes all subdomains';
 
   @override
   String get ruleLabelDomainKeyword => 'Domain keyword';
 
   @override
-  String get ruleDescDomainKeyword => 'Match domain using keyword.';
+  String get ruleDescDomainKeyword => 'Domain contains this text';
 
   @override
   String get ruleLabelDomainRegex => 'Domain regular expression';
 
   @override
-  String get ruleDescDomainRegex => 'Match domain using regular expression.';
+  String get ruleDescDomainRegex => 'Domain matches the pattern';
 
   @override
   String get ruleLabelPackageName => 'Package name';
 
   @override
-  String get ruleDescPackageName => 'Match Android app package name.';
+  String get ruleDescPackageName => 'One Android app';
 
   @override
-  String get ruleLabelIpCidr => 'IP Address / CIDR';
+  String get ruleDescProcessName => 'File name, case-insensitive';
 
   @override
-  String get ruleDescIpCidr => 'Match target IP address or CIDR.';
+  String get ruleLabelProcessPath => 'Process path';
 
   @override
-  String get ruleLabelSourceIpCidr => 'Source IP Address / CIDR';
+  String get ruleDescProcessPath => 'Full path, case-insensitive';
 
   @override
-  String get ruleDescSourceIpCidr => 'Match source IP address or CIDR.';
+  String get chooseProgram => 'Choose program';
+
+  @override
+  String get processRuleProxyNote =>
+      'Only affects programs that use the system proxy.';
+
+  @override
+  String get ruleLabelIpCidr => 'IP address / CIDR';
+
+  @override
+  String get ruleDescIpCidr => 'Destination address';
+
+  @override
+  String get ruleLabelSourceIpCidr => 'Source IP address / CIDR';
+
+  @override
+  String get ruleDescSourceIpCidr => 'The device that connects';
 
   @override
   String get ruleLabelPort => 'Port';
 
   @override
-  String get ruleDescPort => 'Match port.';
+  String get ruleDescPort => 'Destination port';
 
   @override
   String get ruleLabelPortRange => 'Port range';
 
   @override
-  String get ruleDescPortRange => 'Match port range.';
+  String get ruleDescPortRange => 'e.g. 1000:2000';
 
   @override
   String get ruleLabelSourcePort => 'Source port';
 
   @override
-  String get ruleDescSourcePort => 'Match source port.';
+  String get ruleDescSourcePort => 'The port that connects';
 
   @override
   String get ruleLabelSourcePortRange => 'Source port range';
 
   @override
-  String get ruleDescSourcePortRange => 'Match source port range.';
+  String get ruleDescSourcePortRange => 'e.g. 1000:2000';
 
   @override
   String get splitTunneling => 'Split tunneling';
@@ -305,10 +409,10 @@ class SEn extends S {
   String get selected => 'Selected';
 
   @override
-  String get activeSubscription => 'Active Subscription';
+  String get activeSubscription => 'Active subscription';
 
   @override
-  String get proxyCount => 'Proxy Count';
+  String get proxyCount => 'Proxy count';
 
   @override
   String get used => 'Used';
@@ -317,13 +421,13 @@ class SEn extends S {
   String get total => 'Total';
 
   @override
-  String get expiryTime => 'Expiry Time';
+  String get expiryTime => 'Expiry time';
 
   @override
-  String get lastUpdated => 'Last Updated';
+  String get lastUpdated => 'Last updated';
 
   @override
-  String get tapToConnect => 'Tap to Connect';
+  String get tapToConnect => 'Tap to connect';
 
   @override
   String get connecting => 'Connecting';
@@ -338,34 +442,34 @@ class SEn extends S {
   String get pleaseWait => 'Please wait...';
 
   @override
-  String get selectedProxy => 'Selected Proxy';
+  String get selectedProxy => 'Selected proxy';
 
   @override
-  String get allProxies => 'All Proxies';
+  String get allProxies => 'All proxies';
 
   @override
-  String get proxyGroup => 'Proxy Group';
+  String get proxyGroup => 'Proxy group';
 
   @override
-  String get proxyManagement => 'Proxy Management';
+  String get proxyManagement => 'Proxy management';
 
   @override
-  String get expandAll => 'Expand All';
+  String get expandAll => 'Expand all';
 
   @override
-  String get collapseAll => 'Collapse All';
+  String get collapseAll => 'Collapse all';
 
   @override
-  String get subscriptionManagement => 'Subscription Management';
+  String get subscriptionManagement => 'Subscription management';
 
   @override
-  String get proxyLogs => 'Proxy Logs';
+  String get proxyLogs => 'Proxy logs';
 
   @override
   String get defaultValue => 'Default';
 
   @override
-  String get noSubscriptions => 'No Subscriptions';
+  String get noSubscriptions => 'No subscriptions';
 
   @override
   String get importSubscriptionTip =>
@@ -376,7 +480,7 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'The clash_sing_service that the proxy feature depends on is not installed.';
+      'Clash Sing needs it to connect. Installing it asks for administrator permission.';
 
   @override
   String get desktopSection => 'Desktop';
@@ -385,8 +489,7 @@ class SEn extends S {
   String get minimizeToTrayTitle => 'Minimize to tray on close';
 
   @override
-  String get minimizeToTraySubtitle =>
-      'Hide to system tray on close; keep running in background';
+  String get minimizeToMenuBarTitle => 'Minimize to menu bar on close';
 
   @override
   String get allowInsecureTitle =>
@@ -398,22 +501,21 @@ class SEn extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.';
+    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings.';
   }
 
   @override
-  String get launchAtLoginTitle => 'Launch at Startup';
+  String get launchAtLoginTitle => 'Launch at startup';
 
   @override
-  String get launchAtLoginSubtitle =>
-      'Launch this app automatically when you sign in to Windows';
+  String get launchAtLoginSubtitle => 'Start when you sign in to Windows';
 
   @override
-  String get keepProxyOnExitTitle => 'Keep Proxy On When Exiting';
+  String get keepProxyOnExitTitle => 'Keep proxy on when exiting';
 
   @override
   String get keepProxyOnExitSubtitle =>
-      'When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy';
+      'The proxy keeps running in the background after you exit';
 
   @override
   String get trayShowWindow => 'Show main window';
@@ -425,25 +527,21 @@ class SEn extends S {
   String get optionalInput => '(Optional)';
 
   @override
-  String get proxyMode => 'Proxy Mode';
+  String get proxyMode => 'Proxy mode';
 
   @override
-  String get proxyModeTun => 'Tun Mode';
+  String get proxyModeTun => 'Tun mode';
 
   @override
-  String get proxyModeSystemProxy => 'System Proxy';
+  String get proxyModeSystemProxy => 'System proxy';
 
   @override
-  String get systemProxyPort => 'System Proxy Port';
+  String get systemProxyPort => 'System proxy port';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred (actual $actual)';
+  String systemProxyPortActual(String actual) {
+    return 'Currently using $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
 
   @override
   String get sortBy => 'Sort';
@@ -458,10 +556,10 @@ class SEn extends S {
   String get sortByDelay => 'Latency';
 
   @override
-  String get checkUpdate => 'Check for Updates';
+  String get checkUpdate => 'Check for updates';
 
   @override
-  String get autoCheckUpdateTitle => 'Auto-check for Updates';
+  String get autoCheckUpdateTitle => 'Auto-check for updates';
 
   @override
   String get autoCheckUpdateSubtitle =>
@@ -471,7 +569,7 @@ class SEn extends S {
   String get checkingUpdate => 'Checking for updates…';
 
   @override
-  String get updateAvailableTitle => 'Update Available';
+  String get updateAvailableTitle => 'Update available';
 
   @override
   String updateAvailableMessage(String latest, String current) {
@@ -531,30 +629,30 @@ class SEn extends S {
   String get port => 'Port';
 
   @override
-  String get helperUpdateDialogTitle => 'Service Update Available';
+  String get helperUpdateDialogTitle => 'System service update available';
 
   @override
   String get helperUpdateDialogMessage =>
-      'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
+      'The Clash Sing system service needs to update and restart before the new version takes effect. Updating asks for administrator permission.';
 
   @override
-  String get helperUpdateRestartNow => 'Update Now';
+  String get helperUpdateRestartNow => 'Update now';
 
   @override
-  String get helperUpdateSkip => 'Skip for Now';
+  String get helperUpdateSkip => 'Skip for now';
 
   @override
   String get helperUpdateRestarting => 'Updating service, please wait…';
 
   @override
-  String get serviceRestoreDialogTitle => 'Service Not Running';
+  String get serviceRestoreDialogTitle => 'System service not running';
 
   @override
   String get serviceRestoreDialogMessage =>
-      'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
+      'The Clash Sing system service has stopped and must be started before connecting. Starting it asks for administrator permission.';
 
   @override
-  String get serviceRestoreStartNow => 'Start Service';
+  String get serviceRestoreStartNow => 'Start service';
 
   @override
   String get serviceRestoreCancel => 'Cancel';
@@ -563,31 +661,60 @@ class SEn extends S {
   String get serviceRestoreStarting => 'Starting service, please wait…';
 
   @override
+  String get serviceInstallNow => 'Install service';
+
+  @override
+  String get serviceInstallLater => 'Not now';
+
+  @override
+  String get serviceInstalling =>
+      'An administrator permission prompt will appear. Approve it to continue.';
+
+  @override
+  String get serviceInstallingTitle => 'Installing system service';
+
+  @override
+  String get serviceInstallFailedTitle => 'System service not installed';
+
+  @override
+  String get serviceInstallFailed =>
+      'Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get on => 'On';
 
   @override
   String get followGlobalDefault => 'Follow global';
 
   @override
-  String get skipCertificateCheck => 'Skip certificate verification';
+  String followGlobalWith(String value) {
+    return 'Follow global ($value)';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => 'Personalization';
+  String get skipCertificateCheck => 'Allow insecure connections';
+
+  @override
+  String get subscriptionPersonalizationTitle =>
+      'Override subscription defaults';
 
   @override
   String get subscriptionAppendRules => 'Append rules for this subscription';
 
   @override
-  String get appendRulesGlobalTitle => 'Global Rules';
+  String get appendRulesGlobalTitle => 'Global rules';
 
   @override
-  String get appendRulesProfileTitle => 'Subscription Rules';
+  String get appendRulesProfileTitle => 'Subscription rules';
 
   @override
   String get globalSettingsDefaultUserAgent => 'Default User-Agent';
 
   @override
-  String get globalSettingsDefaultTestUrl => 'Default Test URL';
+  String get globalSettingsDefaultTestUrl => 'Default test URL';
 
   @override
   String get vpnRuleSetDownloadFailed =>
@@ -630,6 +757,9 @@ class SEn extends S {
   String get navSettings => 'Settings';
 
   @override
+  String get navRules => 'Rules';
+
+  @override
   String get exitShort => 'Exit';
 
   @override
@@ -655,6 +785,18 @@ class SEn extends S {
   @override
   String get connectFailNoConfig =>
       'Can\'t read the current subscription\'s config file. Add the subscription again or switch to another one';
+
+  @override
+  String get connectFailRuleSetHint =>
+      'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
+
+  @override
+  String get connectFailPortInUseCloseApp =>
+      'A local port is taken by another program. Close it, then connect again.';
+
+  @override
+  String get connectFailBadConfig =>
+      'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
 
   @override
   String get daysUnit => 'days';
@@ -706,18 +848,18 @@ class SEn extends S {
 
   @override
   String get nodesNeedSubscription =>
-      'Nodes from your subscription appear here';
+      'Proxies from your subscription appear here';
 
   @override
   String get nodesNeedSubscriptionTip =>
-      'Add a subscription, then pick nodes and test latency here.';
+      'Add a subscription, then pick proxies and test latency here.';
 
   @override
   String get nodesNotConnectedNote =>
-      'Not connected. Connect to switch nodes and test latency.';
+      'Not connected. Connect to switch proxies and test latency.';
 
   @override
-  String get nodesSection => 'Nodes';
+  String get nodesSection => 'Proxies';
 
   @override
   String get addOneToConnect => 'Add one to connect';
@@ -769,6 +911,36 @@ class SEn extends S {
   }
 
   @override
+  String get updateAll => 'Update all';
+
+  @override
+  String get columnName => 'Name';
+
+  @override
+  String get columnTrafficLeft => 'Data left';
+
+  @override
+  String get columnExpiry => 'Expires';
+
+  @override
+  String get columnUpdated => 'Updated';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count proxies';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count proxies · $time';
+  }
+
+  @override
+  String todayAt(String time) {
+    return 'Today $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count proxies · Updated $time';
   }
@@ -778,6 +950,10 @@ class SEn extends S {
 
   @override
   String get syncFailed => 'Update failed';
+
+  @override
+  String get configFileMissing =>
+      'Can\'t read the config file. Update to use it.';
 
   @override
   String get homeSubSyncFailed => 'Last subscription update failed';
@@ -829,31 +1005,32 @@ class SEn extends S {
 
   @override
   String get saveFailedCertificate =>
-      'Couldn\'t save: certificate problem. Set \"Skip certificate verification\" below to \"On\", then save again.';
+      'Couldn\'t save: certificate problem. Set \"Allow insecure connections\" below to \"On\", then save again.';
 
   @override
   String get syncFailureFileUnreadable => 'can\'t read the file';
 
   @override
-  String get syncFailureNoUsableNodes => 'no usable nodes in the subscription';
+  String get syncFailureNoUsableNodes =>
+      'no usable proxies in the subscription';
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'node $name can\'t be used, and the subscription\'s config depends on it';
+    return 'proxy $name can\'t be used, and the subscription\'s config depends on it';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'nodes $names can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names can\'t be used, and the subscription\'s config depends on some of them';
   }
 
   @override
   String get syncFailureNodesRejectedUnnamed =>
-      'some nodes can\'t be used, and the subscription\'s config depends on them';
+      'some proxies can\'t be used, and the subscription\'s config depends on them';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'nodes $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
   }
 
   @override
@@ -864,8 +1041,8 @@ class SEn extends S {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Skipped $count unusable nodes',
-      one: 'Skipped 1 unusable node',
+      other: 'Skipped $count unusable proxies',
+      one: 'Skipped 1 unusable proxy',
     );
     return '$_temp0';
   }
@@ -874,11 +1051,11 @@ class SEn extends S {
   String get skippedNodesView => 'View';
 
   @override
-  String get skippedNodesTitle => 'Skipped nodes';
+  String get skippedNodesTitle => 'Skipped proxies';
 
   @override
   String get skippedNodesNote =>
-      'The core can\'t use these nodes, so they were left out on import. The other nodes work as usual. Each reason is the original text from the import check.';
+      'The core can\'t use these proxies, so they were left out on import. The other proxies work as usual. Each reason is the original text from the import check.';
 
   @override
   String get a11ySyncAllDone => 'All subscriptions updated';
@@ -946,7 +1123,9 @@ class SEn extends S {
   }
 
   @override
-  String get appDefaultRules => 'App default rules';
+  String appDefaultRules(int count) {
+    return 'App default rules · $count';
+  }
 
   @override
   String get appDefaultRulesNote =>
@@ -1060,6 +1239,9 @@ class SEn extends S {
 
   @override
   String get a11yOpenSubscriptionSite => 'Open subscription website';
+
+  @override
+  String get a11yCopyRawReason => 'Copy error message';
 
   @override
   String get syncAllSubscriptions => 'Update all subscriptions';
@@ -1211,11 +1393,11 @@ class SEn extends S {
   String get filterLogLevel => 'Filter log levels';
 
   @override
-  String get noProxies => 'No nodes yet';
+  String get noProxies => 'No proxies yet';
 
   @override
   String get noProxiesTip =>
-      'Nodes appear here after you import a subscription.';
+      'Proxies appear here after you import a subscription.';
 
   @override
   String get vpnPermissionDenied =>
@@ -1291,6 +1473,9 @@ class SEn extends S {
   String get noMatchingProxies => 'No matching proxies';
 
   @override
+  String get copy => 'Copy';
+
+  @override
   String get copied => 'Copied';
 
   @override
@@ -1327,7 +1512,7 @@ class SEn extends S {
   String get viewMulti => 'Columns';
 
   @override
-  String get shortcutSearch => 'Search (proxies, or logs on the log page)';
+  String get shortcutSearch => 'Search proxies or logs';
 
   @override
   String get modeRuleHint => 'Each connection follows the routing rules';
@@ -1340,6 +1525,45 @@ class SEn extends S {
 
   @override
   String get allGroups => 'All groups';
+
+  @override
+  String get quickSwitch => 'Quick switch';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return 'Current and fastest 8 · $count total';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return 'Test to list the fastest 8 · $count total';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '$count proxies';
+  }
+
+  @override
+  String get allNodes => 'All proxies';
+
+  @override
+  String sessionDuration(String duration) {
+    return 'This session $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get sessionUnderMinute => 'under 1 min';
 
   @override
   String get colName => 'Name';
@@ -1363,12 +1587,12 @@ class SEn extends S {
 
   @override
   String nodesCount(int count) {
-    return 'Nodes · $count';
+    return 'Proxies · $count';
   }
 
   @override
   String viewGroupNodes(String name) {
-    return 'Show nodes in $name';
+    return 'Show proxies in $name';
   }
 
   @override
@@ -1432,7 +1656,7 @@ class SEn extends S {
   String get tvAddByPhone => 'Scan with your phone to add';
 
   @override
-  String get tvConnectToSwitchNode => 'Connect to switch nodes';
+  String get tvConnectToSwitchNode => 'Connect to switch proxies';
 
   @override
   String get tvSubUpdate => 'Update';
@@ -1442,7 +1666,7 @@ class SEn extends S {
 
   @override
   String get tvLogFilterNote =>
-      'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
+      'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.';
 
   @override
   String get tvLogLevel => 'Level';
@@ -1512,4 +1736,71 @@ class SEn extends S {
 
   @override
   String get tvUpdateGotIt => 'Got it';
+
+  @override
+  String get settingsConnection => 'Connection';
+
+  @override
+  String get settingsSubscriptionDefaults =>
+      'Subscription defaults (each subscription can override)';
+
+  @override
+  String get proxyModeTunNote => 'Handles all traffic on this computer';
+
+  @override
+  String get proxyModeSystemProxyNote =>
+      'Only apps that use the system proxy settings';
+
+  @override
+  String get systemProxyPortInvalid => 'Enter a number from 1024 to 65535';
+
+  @override
+  String get allowInsecure => 'Allow insecure connections';
+
+  @override
+  String get allowInsecureNote =>
+      'Skip HTTPS certificate checks when downloading subscriptions. Turn on only while a site has certificate problems';
+
+  @override
+  String get officialSite => 'Official website';
+
+  @override
+  String get shortcutPages => 'Pages';
+
+  @override
+  String get shortcutActions => 'Actions';
+
+  @override
+  String get userAgentNote =>
+      'Tells the subscription server which client is downloading';
+
+  @override
+  String get testUrlNote => 'The address visited when testing latency';
+
+  @override
+  String get appendRulesOrderNote =>
+      'Apply before the subscription\'s built-in rules; first match wins';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get shortcutContextMenu => 'Open menu';
+
+  @override
+  String get logsPausedEmpty =>
+      'Paused. Click Resume at the top right to continue';
+
+  @override
+  String get logsPausedNote => 'Paused';
+
+  @override
+  String get followDefault => 'Follow default';
+
+  @override
+  String followDefaultWith(String value) {
+    return 'Follow default ($value)';
+  }
 }

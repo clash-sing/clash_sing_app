@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,14 +9,20 @@ import 'package:material_ui/material_ui.dart';
 /// 页面底色：连上的时候，品牌蓝从电源键的位置铺满整页；断开时收回去。
 ///
 /// 连接中先冒出一小圈停住，等结果。系统里关了动画时改成整页渐变。
+///
+/// 鼠标操作的平台上底色由窗口最底下的 [WindowWash] 画（要盖到窗口的顶条），这里只把阶段和位置
+/// 交给它。
 class WashBackground extends StatefulWidget {
   const WashBackground({
     super.key,
     required this.phase,
     required this.origin,
     required this.child,
-    this.halo = 74,
+    this.halo = powerHalo,
   });
+
+  /// 电源键用的 [halo]。
+  static const double powerHalo = 74;
 
   final ConnectionPhase phase;
 
@@ -67,12 +74,13 @@ class _WashBackgroundState extends State<WashBackground> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopPlatform) {
+      return WindowWashSource(phase: widget.phase, origin: widget.origin, halo: widget.halo, child: widget.child);
+    }
     final brightness = Theme.of(context).brightness;
     final off = AppTone.resolve(brightness, connected: false).page;
     final on = AppTone.resolve(brightness, connected: true).page;
-    // 鼠标操作的平台：底色直接渐变，不从开关的位置铺开（那里的过渡只做淡入淡出；连接中停着的
-    // 那一小圈被内容面盖住一半，看起来像画错了）
-    final still = MediaQuery.disableAnimationsOf(context) || isDesktopPlatform;
+    final still = MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, box) {
         _full = math.sqrt(box.maxWidth * box.maxWidth + box.maxHeight * box.maxHeight);

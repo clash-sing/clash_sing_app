@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -21,14 +22,14 @@ import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/phase_announcer.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
-import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 桌面（宽窗口）的主框架：左边是侧栏（见 [DesktopSidebar]），右边是页面。
+/// 带侧栏的主框架：左边是侧栏（见 [DesktopSidebar]），右边是页面。横屏的平板和鼠标操作的平台用它；
+/// 鼠标操作的平台上窗口再窄也是它，窄于 [desktopBreakpoint] 时侧栏只剩图标。
 ///
 /// 页面用的是和手机同一批；差别在框架：导航从底部栏换成侧栏，电源键跟着进了侧栏，
 /// 所以每一页都在。页面底色由这里统一画（连上时品牌色从电源键铺开，盖满整窗，
@@ -37,17 +38,15 @@ class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
 
-  /// 单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
-  /// 鼠标操作的平台上主页和设置是多栏的，不受它限制；触控的平台上页面区够宽时主页、订阅、
-  /// 设置也排两栏（见 [shellTwoPaneMin]）。
+  /// 触控的平台上单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
+  /// 页面区够宽时主页、订阅、设置排两栏，不受它限制（见 [shellTwoPaneMin]）。
   static const double contentMaxWidth = shellColumnMaxWidth;
 
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
   static const int proxiesBranch = 1;
 
-  /// 主页、设置是导航里的第几页。
+  /// 主页是导航里的第几页。
   static const int homeBranch = 0;
-  static const int settingsBranch = 4;
 
   @override
   State<MainPageDesktop> createState() => _MainPageDesktopState();
@@ -106,10 +105,14 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
-    // 触控的平台上底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
-    // 鼠标操作的平台上底色直接渐变，这个位置用不上。
+    // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
     // 鼠标操作的平台上那里是连接开关，位置不同
-    final center = isDesktopPlatform ? DesktopSidebar.switchCenter : DesktopSidebar.powerCenter;
+    final rail = isDesktopPlatform && width < desktopBreakpoint;
+    final center = rail
+        ? DesktopSidebar.railSwitchCenter
+        : isDesktopPlatform
+        ? DesktopSidebar.switchCenter
+        : DesktopSidebar.powerCenter;
     final pad = MediaQuery.paddingOf(context);
     final fromStart = center.dx + (rtl ? pad.right : pad.left);
     // 底部和侧栏一样用 viewPadding：弹出键盘时电源键不动，起点也不动
@@ -171,11 +174,17 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
           child: WashBackground(
             phase: phase,
             origin: origin,
+            halo: rail
+                ? DesktopSidebar.railSwitchHalo
+                : isDesktopPlatform
+                ? DesktopSidebar.switchHalo
+                : WashBackground.powerHalo,
             child: Row(
               children: [
                 // 侧栏自己一层：换页、电源键转圈时只重画它
                 RepaintBoundary(
                   child: DesktopSidebar(
+                    rail: rail,
                     index: index,
                     onDestination: _go,
                     phase: phase,
@@ -197,20 +206,21 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                 ),
                 Expanded(
                   child: DesktopShellScope(
+                    openLogs: _showLogs,
                     child: _Sheet(
                       child: LayoutBuilder(
                       builder: (context, area) => Align(
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          // 鼠标操作的平台上主页（状态带、一排、整宽的列表）和设置（两栏）也用满宽度；
-                          // 触控的平台上页面区放得下两栏时每一页都拿到整个页面区，排单列的页自己限：
+                          // 鼠标操作的平台上每一页都拿到整个页面区，多宽由页面自己限（表格、设置各不相同，
+                          // 滚动条要在窗口边上）。触控的平台上页面区放得下两栏时也一样，排单列的页自己限：
                           // 按页换宽度的话，盖住的那几页也跟着重排，主页会丢掉两栏的版式
-                          maxWidth: _logs ||
+                          maxWidth:
+                              _logs ||
+                                  isDesktopPlatform ||
                                   index == MainPageDesktop.proxiesBranch ||
-                                  (isDesktopPlatform
-                                      ? index == MainPageDesktop.homeBranch || index == MainPageDesktop.settingsBranch
-                                      : area.maxWidth >= shellTwoPaneMin)
+                                  area.maxWidth >= shellTwoPaneMin
                               ? double.infinity
                               : MainPageDesktop.contentMaxWidth,
                         ),
@@ -219,10 +229,17 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                           index: _logs ? 1 : 0,
                           sizing: StackFit.expand,
                           children: [
-                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点
-                            ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            // 被盖住的那一页留在树里（滚动位置、展开的状态都在），但不接键盘焦点；
+                            // 动画也停下（IndexedStack 只是不画它，不停 Ticker，例如主页的网速曲线）
+                            TickerMode(
+                              enabled: !_logs,
+                              child: ExcludeFocus(excluding: _logs, child: TabFade(index: index, child: _shell)),
+                            ),
                             if (_logsBuilt)
-                              ExcludeFocus(excluding: !_logs, child: const LogPage())
+                              TickerMode(
+                                enabled: _logs,
+                                child: ExcludeFocus(excluding: !_logs, child: const LogPage()),
+                              )
                             else
                               const SizedBox.shrink(),
                           ],
@@ -276,7 +293,7 @@ class _ShellScaffold extends StatelessWidget {
 class _SidebarStatus extends StatelessWidget {
   const _SidebarStatus({required this.phase, required this.failure, required this.onLogs, required this.onHome});
 
-  /// 现在是不是在主页。鼠标操作的平台的主页自己有节点名、出站模式和网速：这一块不重复写。
+  /// 现在是不是在主页。鼠标操作的平台的主页自己都有：这一块不重复写。
   final bool onHome;
 
   final ConnectionPhase phase;
@@ -288,15 +305,19 @@ class _SidebarStatus extends StatelessWidget {
     // 过渡只给鼠标操作的平台；平板走这个框架时这一块直接换
     if (!isDesktopPlatform) return _content(context);
     // 这一块是哪一种：种类换了才做过渡（长出来、收回去、换成另一种），内容在变时不做
-    final kind = phase == ConnectionPhase.failed
+    final kind = onHome
+        ? 'none'
+        : phase == ConnectionPhase.failed
         ? 'failed'
-        : phase == ConnectionPhase.connected && !(onHome && isDesktopPlatform)
+        : phase == ConnectionPhase.connected
         ? 'on'
         : 'none';
-    return StatusReveal(kind: kind, child: _content(context));
+    return StatusReveal(kind: kind, empty: kind == 'none', child: _content(context));
   }
 
   Widget _content(BuildContext context) {
+    // 鼠标操作的平台的主页上不写：连着时的节点、模式、网速，没连上的原因和「看日志」，页面里都有
+    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     if (phase == ConnectionPhase.failed) {
       return ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,
@@ -305,14 +326,10 @@ class _SidebarStatus extends StatelessWidget {
               failure: failure ?? VpnErrorKind.other,
               reason: reason,
               onLogs: onLogs,
-              // 主页中间已经写了原因：这里不重复
-              showReason: !(onHome && isDesktopPlatform),
             ),
       );
     }
     if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
-    // 主页上不写：同样的三样（节点、模式、网速）页面里都有，这一块是给别的页面看现状用的
-    if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
@@ -320,12 +337,13 @@ class _SidebarStatus extends StatelessWidget {
     // 新连接等它自己的第一条流量状态（见 LiveTraffic）
     // 只在鼠标操作的平台看这个标记：平板走这个框架时没有报它的那个绑定，照原样显示
     final traffic = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
-    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
+    // 两个数用同一个单位：「3.2 MB/s」旁边写「0.2 MB/s」，一眼比得出大小
+    final speeds = traffic ? pairSpeedLabels(down: status.downlink, up: status.uplink) : null;
     return DesktopStatus(
       node: node,
       mode: mode == null ? null : clashModeLabel(l10n, mode),
-      uplink: traffic ? speed(status.uplink) : null,
-      downlink: traffic ? speed(status.downlink) : null,
+      uplink: speeds?.$2,
+      downlink: speeds?.$1,
     );
   }
 }
@@ -335,32 +353,35 @@ class _SidebarStatus extends StatelessWidget {
 /// 窗口的底色跟着连接状态换（那是「连没连上」的信号），侧栏直接在它上面；内容在这张面上，
 /// 颜色稳一些，字和细线都更清楚。面的颜色是「窗口底色上盖一层白」，所以它也跟着状态微微
 /// 变，但始终比底色亮。触控的平台（平板走这个框架时）没有这张面。
+///
+/// 面是窗口的一部分，不是浮在窗口上的卡片：右边、下边贴住窗口，只有靠侧栏的上角是圆的
+/// （从侧栏和顶条里切出来的那一角）。窗口自己的圆角由系统裁。
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.child});
 
   final Widget child;
-
-  static const _radius = BorderRadius.all(Radius.circular(18));
 
   @override
   Widget build(BuildContext context) {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light);
+    const radius = BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius));
     return Padding(
-      // 靠侧栏的那一边不留（侧栏自己有留白）
       // Windows 上面是窗口的顶条（WindowCaptionBar，包在应用最外层），已经隔开了：上面不再留
-      padding: EdgeInsetsDirectional.fromSTEB(0, defaultTargetPlatform == TargetPlatform.windows ? 0 : 10, 10, 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: _radius,
-          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+      padding: EdgeInsets.only(top: defaultTargetPlatform == TargetPlatform.windows ? 0 : 10),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          // 细线画在内容的上面，不占地方；贴着窗口的右边和下边没有
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: BorderDirectional(top: DesktopLook.sheetLine(tone), start: DesktopLook.sheetLine(tone)),
+          ),
+          child: ColoredBox(color: DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light), child: child),
         ),
-        child: ClipRRect(borderRadius: _radius, child: child),
       ),
     );
   }
 }
-

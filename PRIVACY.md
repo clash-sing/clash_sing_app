@@ -27,7 +27,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
   - `%LocalAppData%` 不在 `<系统盘>\Users\<用户文件夹>\AppData\Local` 的用户（例如用户目录在别的盘，或 `%LocalAppData%` 被重定向），那个用户的 `%LocalAppData%\com.clashsing`，其中有上面两个日志文件、内核缓存文件、订阅配置文件 `clash_sing_app\profiles\*.json`（含节点地址和凭据）和 App 的全局设置；
   - 开机自启项：卸载时开着「开机自启」的用户，注册表 `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` 下的值 `ClashSing`；
   - 系统代理设置：在「系统代理」模式下连着时卸载，或在这个模式下连着、开着「退出程序时保持代理开启」退出后再卸载，Windows 的系统代理会一直开着，指向已经没有程序监听的端口，浏览器会上不了网。到 Windows 设置的「网络和 Internet」→「代理」里，把手动设置的代理服务器关掉；
-  - `%ProgramData%\ClashSing`：有时删不干净，会留下 `bin\clash_sing_helper.exe`。
+  - `%ProgramData%\ClashSing`：有时不会完全删除，会留下 `bin\clash_sing_helper.exe`；清理中途失败时（例如文件被占用），`bin` 里的其他文件也可能留下。
 - 安卓手机「分应用代理」：打开这个页面时，App 读取有启动图标的应用的名称、包名、首次安装时间和是否系统应用；图标在列表滚到那一行时读取。界面只用名称、包名和图标来显示和搜索。App 保存分应用代理的方式（关闭、白名单或黑名单）和白名单、黑名单各一份包名列表。App 不把这些信息发出设备；保存的设置可能随系统备份上传，见上文「安卓」一条。App 声明了 `QUERY_ALL_PACKAGES` 权限。
 
 ## App 自己会访问的外部地址
@@ -54,7 +54,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 - 安卓连接后（默认是规则模式）：
   - Clash 订阅和分享链接订阅：App 自己的请求也进入 VPN，按当前模式走。规则模式下中国大陆的域名与 IP、私有网段（局域网）IP 直连，其余经节点；全局模式下私有网段 IP 直连（用 v2.3.1 及更早版本生成的配置未更新前仍经节点），其余全部经节点；直连模式全部直连。你加的规则在三种模式下都先于模式生效，会改变走向。切换的模式下次连接沿用。
   - sing-box 原生订阅：App 自己的请求进不进 VPN，看订阅的 `tun` 设置；订阅没有 `tun` 入口、`auto_route` 关着、只把部分网段交给 VPN，或排除了某些网段时，出口 IP 查询等请求可能直接发出，对方会看到你的真实 IP。进入 VPN 的请求按订阅自己的分流规则走；订阅里没写模式对应的规则时，只有规则模式可选。订阅开了 `cache_file` 时，切换的模式下次连接沿用。你加的规则插在订阅第一条嗅探（`sniff`）规则之后；订阅里没有嗅探规则时，插在最前。
-- Windows 连接后，用 Clash 订阅或分享链接订阅时：代理模式选「系统代理」，App 自己的请求（订阅下载、检查更新、出口 IP 查询）不经过系统代理，直接发出，对方看到你的真实 IP，首页显示的出口 IP 也是你的真实 IP；选「Tun 模式」，这些请求进入隧道，按当前的规则、全局或直连模式走。
+- Windows 连接后，用 Clash 订阅或分享链接订阅时：代理模式选「系统代理」，App 自己的请求（订阅下载、检查更新、出口 IP 查询）不经过系统代理，直接发出，对方看到你的真实 IP，首页显示的出口 IP 也是你的真实 IP；选「Tun 模式」，这些请求进入隧道，按当前的规则、全局或直连模式走。选「Tun 模式」时，你加的规则先于模式生效，会改变这些请求的走向。
 
 ## 本机与局域网
 
@@ -103,7 +103,7 @@ Clash Sing has no account and no sign-in. The app does not connect to any server
   - for a user whose `%LocalAppData%` is not `<system drive>\Users\<user folder>\AppData\Local` (for example, the profile is on another drive, or `%LocalAppData%` is redirected), that user's `%LocalAppData%\com.clashsing`, which contains the two log files above, the core's cache file, the subscription config files `clash_sing_app\profiles\*.json` (including node addresses and credentials), and the app's global settings;
   - the start-at-login entry: for users who have "Launch at Startup" turned on when you uninstall, the value `ClashSing` under the registry key `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`;
   - the system proxy setting: if you uninstall while connected in "System Proxy" mode, or after exiting while connected in that mode with "Keep Proxy On When Exiting" turned on, the Windows system proxy stays on and points to a port that nothing listens on, so browsers cannot load pages. Turn off the manual proxy server under "Network & internet" > "Proxy" in Windows Settings;
-  - `%ProgramData%\ClashSing`: it is sometimes not fully removed, and `bin\clash_sing_helper.exe` is left behind.
+  - `%ProgramData%\ClashSing`: it is sometimes not fully removed, and `bin\clash_sing_helper.exe` is left behind. If the cleanup fails partway (for example, a file is in use), other files in `bin` can be left behind too.
 - Android phones, "Split tunneling": when you open this page, the app reads the name, package name, first install time, and system-app flag of each app that has a launcher icon; each app's icon is read when the list scrolls to it. The interface uses only the name, package name, and icon, to show and search the list. The app saves the split tunneling mode (off, allowlist, or blocklist) and one package name list each for the allowlist and the blocklist. The app does not send this information off the device; the saved settings may be uploaded with system backup, see the "Android" item above. The app declares the `QUERY_ALL_PACKAGES` permission.
 
 ## Outside addresses the app connects to
@@ -130,7 +130,7 @@ Links in Settings and in subscriptions (the sing-box website and repository, thi
 - On Android, while connected (Rule mode by default):
   - Clash subscriptions and share-link subscriptions: the app's own requests also enter the VPN and follow the current mode. In Rule mode, mainland China domains and IPs, and private (local network) IPs, go direct and the rest go through the node; in Global mode private IPs go direct (configs generated with v2.3.1 or earlier still send them through the node until the subscription is updated) and everything else goes through the node; in Direct mode everything goes direct. Rules you add take effect before the mode in all three modes and change this. The next connection keeps the mode you switched to.
   - Native sing-box subscriptions: whether the app's own requests enter the VPN depends on the subscription's `tun` settings; if the subscription has no `tun` inbound, has `auto_route` off, routes only some address ranges into the VPN, or excludes some address ranges, requests such as the exit-IP lookups may go out directly, and the other side sees your real IP. Requests that enter the VPN follow the subscription's own routing rules; if the subscription has no rules for the modes, only Rule mode is available. If the subscription turns on `cache_file`, the next connection keeps the mode you switched to. Rules you add are inserted after the subscription's first `sniff` rule, or at the top if the subscription has no `sniff` rule.
-- On Windows, while connected with a Clash or share-link subscription: with "System Proxy", the app's own requests (subscription downloads, the update check, and the exit-IP lookups) do not use the system proxy and go out directly, so the other side sees your real IP, and the exit IP on the home screen is your real IP too. With "Tun Mode", these requests enter the tunnel and follow the current Rule, Global, or Direct mode.
+- On Windows, while connected with a Clash or share-link subscription: with "System Proxy", the app's own requests (subscription downloads, the update check, and the exit-IP lookups) do not use the system proxy and go out directly, so the other side sees your real IP, and the exit IP on the home screen is your real IP too. With "Tun Mode", these requests enter the tunnel and follow the current Rule, Global, or Direct mode. With "Tun Mode", rules you add take effect before the mode and change how these requests are routed.
 
 ## Local machine and local network
 

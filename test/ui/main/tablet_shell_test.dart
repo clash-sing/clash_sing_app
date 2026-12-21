@@ -30,8 +30,8 @@ void main() {
     expect(pageWidth(tester), full, reason: '订阅');
     await goTo(tester, '设置');
     expect(pageWidth(tester), full, reason: '设置');
-    await goTo(tester, '附加规则');
-    expect(pageWidth(tester), full, reason: '附加规则');
+    await goTo(tester, '规则');
+    expect(pageWidth(tester), full, reason: '规则');
   });
 
   testWidgets('页面区放不下两栏（700 以下）：仍限到 640', (tester) async {

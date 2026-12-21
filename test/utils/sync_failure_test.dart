@@ -140,7 +140,7 @@ void main() {
     // 链接本身不对：重试没有用，去改链接
     expect(syncFailureActionFor(SyncFailure.linkInvalid), SyncFailureAction.edit);
     expect(syncFailureActionFor(SyncFailure.notSubscription), SyncFailureAction.edit);
-    // 证书校验没过：去这个订阅的编辑页，那里有它自己的「跳过证书校验」
+    // 证书校验没过：去这个订阅的编辑页，那里有它自己的「允许不安全连接」
     expect(syncFailureActionFor(SyncFailure.certificate), SyncFailureAction.certificate);
   });
 
@@ -166,13 +166,12 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.timeout, detail: 'SocketException: …'), '保存失败：超时');
     });
 
-    test('证书问题：是一句完整的话，指向下面这个订阅自己的「跳过证书校验」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
+    test('证书问题：是一句完整的话，指向下面这个订阅自己的「允许不安全连接」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
       final text = saveFailedText(zh, SyncFailure.certificate);
       expect(text, zh.saveFailedCertificate);
       expect(text, startsWith('保存失败：证书问题'));
-      expect(text, contains('跳过证书校验'));
+      expect(text, contains('下面的「允许不安全连接」'));
       expect(text, contains(zh.on));
-      expect(text, isNot(contains('允许不安全连接')));
       final en = await S.delegate.load(const Locale('en'));
       final english = saveFailedText(en, SyncFailure.certificate);
       // 不是用读屏的分隔符把两段拼起来的：没有「, You」这种逗号后面大写的写法

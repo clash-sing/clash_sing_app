@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +15,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await pumpSubscriptionRow(tester, webPageUrl: 'https://$host/user', locale: locale);
-        final l10n = S.of(tester.element(find.byType(SubscriptionItem)));
+        final l10n = S.of(tester.element(subscriptionRowFinder));
         final gesture = await tester.startGesture(
           tester.getCenter(find.text(kRowName).first),
           kind: PointerDeviceKind.mouse,

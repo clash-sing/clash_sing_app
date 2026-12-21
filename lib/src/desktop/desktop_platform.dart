@@ -33,7 +33,7 @@ class PointerMetrics {
   /// 导航项、列表行的高度。
   final double row;
 
-  /// 多列视图里一格的高度。
+  /// 多列视图里一格的高度：名字一行，下面类型一行。
   final double cell;
 
   /// 工具栏里的控件（搜索框、胶囊）的高度。
@@ -58,9 +58,9 @@ class PointerMetrics {
   }
 
   // 三个平台现在取同样的数。分开写：以后哪个平台要调，只动它自己那一组
-  static const windows = PointerMetrics(row: 36, cell: 34, control: 32, gap: 2);
-  static const macOS = PointerMetrics(row: 36, cell: 34, control: 32, gap: 2);
-  static const linux = PointerMetrics(row: 36, cell: 34, control: 32, gap: 2);
+  static const windows = PointerMetrics(row: 36, cell: 50, control: 32, gap: 2);
+  static const macOS = PointerMetrics(row: 36, cell: 50, control: 32, gap: 2);
+  static const linux = PointerMetrics(row: 36, cell: 50, control: 32, gap: 2);
 
   /// [platform] 用哪一组。不是鼠标操作的平台也给一组（Windows 的），调用方先判断平台。
   static PointerMetrics of(TargetPlatform platform) => switch (platform) {

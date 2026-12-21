@@ -21,6 +21,7 @@ class AppTone extends ThemeExtension<AppTone> {
     required this.dot,
     required this.bad,
     required this.scrim,
+    required this.shadow,
     required this.fast,
     required this.medium,
     required this.slow,
@@ -63,6 +64,10 @@ class AppTone extends ThemeExtension<AppTone> {
   /// 底部面板背后的遮罩。
   final Color scrim;
 
+  /// 阴影的颜色（不透明）。各处按自己要的深浅调透明度。
+  /// 浅色带一点品牌的深蓝；深色用黑：深蓝比深色的页面底色还亮，画出来是一层发灰的光，不是压暗。
+  final Color shadow;
+
   /// 延迟数字的三档；`OnSel` 是压在「选中」底色上时用的那一组。
   final Color fast;
   final Color medium;
@@ -98,6 +103,7 @@ class AppTone extends ThemeExtension<AppTone> {
     dot: Color(0xFF9A9CA8),
     bad: Color(0xFFC5221F),
     scrim: Color(0x6B0A0E1E),
+    shadow: Color(0xFF051A48),
     fast: Color(0xFF176F35),
     medium: Color(0xFF955400),
     slow: Color(0xFFBA1A1A),
@@ -123,6 +129,7 @@ class AppTone extends ThemeExtension<AppTone> {
     dot: Color(0xFF2F5BE0),
     bad: Color(0xFFBC201D),
     scrim: Color(0x6B0A0E1E),
+    shadow: Color(0xFF051A48),
     fast: Color(0xFF176F35),
     medium: Color(0xFF8F5100),
     slow: Color(0xFFBA1A1A),
@@ -149,6 +156,7 @@ class AppTone extends ThemeExtension<AppTone> {
     dot: Color(0xFF6C6E7A),
     bad: Color(0xFFFFB4AB),
     scrim: Color(0x99000000),
+    shadow: Color(0xFF000000),
     fast: Color(0xFF7FE39F),
     medium: Color(0xFFFFC46B),
     slow: Color(0xFFFFB4AB),
@@ -172,6 +180,7 @@ class AppTone extends ThemeExtension<AppTone> {
     dot: Color(0xFF86A2FF),
     bad: Color(0xFFFFB4AB),
     scrim: Color(0x99000000),
+    shadow: Color(0xFF000000),
     fast: Color(0xFF7FE39F),
     medium: Color(0xFFFFC46B),
     slow: Color(0xFFFFB4AB),
@@ -202,6 +211,7 @@ class AppTone extends ThemeExtension<AppTone> {
       dot: c(dot, other.dot),
       bad: c(bad, other.bad),
       scrim: c(scrim, other.scrim),
+      shadow: c(shadow, other.shadow),
       fast: c(fast, other.fast),
       medium: c(medium, other.medium),
       slow: c(slow, other.slow),

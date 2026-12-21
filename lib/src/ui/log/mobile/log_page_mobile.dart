@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -72,6 +74,29 @@ class _LogPageMobileState extends State<LogPageMobile> {
   final _searchFocus = FocusNode();
   String _query = '';
 
+  /// 列表停在最底下（最新一行）时，新行来了跟着往下走；往上翻着看时不拽回去，
+  /// 翻回最底下再接着跟。打开页面时在最底下。
+  final _scroll = ScrollController();
+  var _follow = true;
+
+  void _onScroll() {
+    final p = _scroll.position;
+    _follow = p.pixels >= p.maxScrollExtent - 24;
+  }
+
+  void _followToEnd([int tries = 3]) {
+    if (!mounted || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    // 列表短到一屏以内：已经没有「往上翻着看」的位置，回到跟着最新一行（没有滚动，监听里改不到）
+    if (p.maxScrollExtent <= p.minScrollExtent) _follow = true;
+    // 列表变短、位置被挪到了新的底部（这样挪不通知监听）：和自己滚到底一样，接着跟
+    if (p.pixels >= p.maxScrollExtent - 24) _follow = true;
+    if (!_follow || p.pixels >= p.maxScrollExtent) return;
+    p.jumpTo(p.maxScrollExtent);
+    // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
+    if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries - 1));
+  }
+
   void _focusSearch() {
     if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
   }
@@ -79,6 +104,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   @override
   void dispose() {
     logSearchRequest.removeListener(_focusSearch);
+    _scroll.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -88,6 +114,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   void initState() {
     super.initState();
     logSearchRequest.addListener(_focusSearch);
+    _scroll.addListener(_onScroll);
     // 页面经 ResponsiveLayout 的 LayoutBuilder 在 layout 阶段挂载，
     // 此时同步修改 provider 会触发 Riverpod "building 时修改" 断言，
     // 故延迟到第一帧渲染完成后再开始监听
@@ -104,6 +131,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
   @override
   Widget build(BuildContext context) {
     // 每来一批日志只有列表跟着重建；标题栏只看「有没有日志」「是不是在接收」
+    // 级别全关掉时行还在：清空、搜索照旧在，看的是收下的行，不是显示出来的行
     final hasLogs = context.select<LogCubit, bool>((c) => c.state.logs.isNotEmpty);
     final listening = context.select<LogCubit, bool>((c) => c.state.isListening);
     // 仅 proxyState 变化重建；clientStatus 高频流量更新不触发日志页重建
@@ -143,10 +171,11 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       key: const ValueKey('logs-copy-all'),
                       size: CapsuleSize.header,
                       grow: false,
-                      color: tone.card,
+                      // 画在内容面上：深色下面板色和内容面分不开
+                      color: DesktopLook.fill(tone),
                       semanticLabel: l10n.copyAll,
                       onTap: () {
-                        final rows = filterLogs(cubit.state.logs, _query);
+                        final rows = filterLogs(cubit.visibleLogs, _query);
                         // 筛完一行都没有：不往剪贴板里写空的，也不说「已复制」
                         if (rows.isEmpty) return;
                         copyText(context, logsAsText(rows));
@@ -185,19 +214,27 @@ class _LogPageMobileState extends State<LogPageMobile> {
             if (desk && hasLogs)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: SearchBox(
-                      key: const ValueKey('logs-search'),
-                      controller: _search,
-                      focusNode: _searchFocus,
-                      hint: l10n.searchLogs,
-                      dense: isDesktopPlatform,
-                      onChanged: (v) => setState(() => _query = v),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: SearchBox(
+                          key: const ValueKey('logs-search'),
+                          controller: _search,
+                          focusNode: _searchFocus,
+                          hint: l10n.searchLogs,
+                          dense: isDesktopPlatform,
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
                     ),
-                  ),
+                    // 暂停着：只有右上角的图标换了样子，这里用字再说一句
+                    if (running && !listening) ...[
+                      const SizedBox(width: 12),
+                      Text(l10n.logsPausedNote, style: TextStyle(fontSize: 12, color: tone.mut)),
+                    ],
+                  ],
                 ),
               ),
             Expanded(
@@ -313,19 +350,29 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
-    // 还没有日志：写一句说明，不留一整页空白
+    // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
+    final visible = context.read<LogCubit>().visibleLogs;
+    // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
     if (logState.logs.isEmpty) {
+      _follow = true;
+      // 鼠标操作的平台上暂停着（列表只在连着的时候出来）：写已经暂停、怎么继续，不写「还没有日志」
+      final paused = isDesktopPlatform && !logState.isListening;
+      final line = Text(
+        paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet,
+        style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
+      );
       return Align(
         alignment: const Alignment(0, -0.3),
-        child: Text(
-          S.of(context).noLogsYet,
-          style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
-        ),
+        // 鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫
+        child: isDesktopPlatform
+            ? Column(mainAxisSize: MainAxisSize.min, children: [const EmptyMark(), const SizedBox(height: 16), line])
+            : line,
       );
     }
-    final logs = filterLogs(logState.logs, _query);
-    // 搜索没有结果：说一句，不留一整页空白
+    final logs = filterLogs(visible, _query);
+    // 搜索没有结果：说一句，不留一整页空白。同上，回到跟着最新一行
     if (logs.isEmpty) {
+      _follow = true;
       return Align(
         alignment: const Alignment(0, -0.3),
         child: Text(
@@ -334,8 +381,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    // 列表按新的行排好以后，停在最底下的接着到最底下
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
+      contextMenuBuilder: (context, region) =>
+          buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
       child: ListView.separated(
+        controller: _scroll,
         // 最后一行不落在系统导航键下面
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         // 日志是读数：一条一段，中间一条细线，没有底色

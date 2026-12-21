@@ -122,7 +122,7 @@ void main() {
   group('订阅更新失败的下一步', () {
     final zh = lookupS(const Locale('zh'));
 
-    test('证书问题：去这个订阅的证书设置（它自己的「跳过证书校验」），不是去全局设置', () {
+    test('证书问题：去这个订阅的证书设置（它自己的「允许不安全连接」），不是去全局设置', () {
       expect(syncFailureActionFor(SyncFailure.certificate), SyncFailureAction.certificate);
       expect(syncFailureActionLabel(zh, SyncFailureAction.certificate), zh.syncActionCertificate);
       // 和链接失效的「编辑」不是同一个词：去的是同一页，要做的事不同

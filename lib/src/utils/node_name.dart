@@ -66,6 +66,16 @@ NodeName splitNodeName(String raw) {
   return NodeName(parts.first, rest.isEmpty ? null : rest.join(' · '));
 }
 
+/// 名字开头的那一面国旗单独拿出来：返回（国旗，其余的字）。开头没有国旗、或者去掉以后没有字的，
+/// 国旗是 null，名字原样。传进来的是已经去掉不画的旗的名字（见 [displayNodeName]）。
+(String?, String) splitFlag(String name) {
+  bool indicator(int r) => r >= 0x1F1E6 && r <= 0x1F1FF;
+  final runes = name.runes.toList();
+  if (runes.length < 3 || !indicator(runes[0]) || !indicator(runes[1])) return (null, name);
+  final rest = String.fromCharCodes(runes.skip(2)).trimLeft();
+  return rest.isEmpty ? (null, name) : (String.fromCharCodes(runes.take(2)), rest);
+}
+
 /// [names] 里有没有别的名字主行（「|」前面的部分）和 [name] 的一样。
 /// 例如「香港 | IEPL」和「香港 | 流媒体」：只写主行时分不开。
 bool sharesPrimaryName(Iterable<String> names, String name) {

@@ -49,6 +49,16 @@ class SZh extends S {
   String get minutes => '分钟';
 
   @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小时';
+  }
+
+  @override
   String get updateIntervalError => '至少 15 分钟';
 
   @override
@@ -204,10 +214,73 @@ class SZh extends S {
   String get addRule => '添加规则';
 
   @override
+  String ruleInputHint(String app) {
+    return '域名、IP、端口或$app';
+  }
+
+  @override
+  String get ruleMatchBy => '匹配方式';
+
+  @override
+  String get ruleMatchAuto => '自动识别';
+
+  @override
+  String get ruleMatchPick => '请选择';
+
+  @override
+  String get ruleMatchUnknown => '请选择匹配方式';
+
+  @override
+  String get ruleTypeNeeded => '认不出这是什么，选一个匹配方式';
+
+  @override
+  String get ruleGroupSites => '网站';
+
+  @override
+  String get ruleGroupApps => '应用';
+
+  @override
+  String get ruleGroupAddresses => '地址';
+
+  @override
+  String get ruleGroupSources => '来源';
+
+  @override
   String get pleaseInputRule => '请输入规则';
 
   @override
   String get ruleFormatError => '规则格式错误';
+
+  @override
+  String get ruleToolHint => '按 Enter 添加。可以直接粘贴网址。';
+
+  @override
+  String get ruleToolHintMac => '按 Return 添加。可以直接粘贴网址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 匹配';
+  }
+
+  @override
+  String get ruleContent => '内容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return '已添加 $value';
+  }
+
+  @override
+  String get copyRuleValue => '复制内容';
+
+  @override
+  String get rulesClearSelection => '取消选择';
 
   @override
   String get applyAppendRulesToast => '附加规则已生效。';
@@ -216,70 +289,85 @@ class SZh extends S {
   String get confirmDeleteRule => '确认删除这条规则吗？';
 
   @override
-  String get ruleLabelDomain => '域名';
+  String get ruleLabelDomain => '完整域名';
 
   @override
-  String get ruleDescDomain => '匹配完整域名。';
+  String get ruleDescDomain => '只有这一个域名';
 
   @override
   String get ruleLabelDomainSuffix => '域名后缀';
 
   @override
-  String get ruleDescDomainSuffix => '匹配域名后缀。';
+  String get ruleDescDomainSuffix => '含全部子域名';
 
   @override
   String get ruleLabelDomainKeyword => '域名关键字';
 
   @override
-  String get ruleDescDomainKeyword => '匹配域名关键字。';
+  String get ruleDescDomainKeyword => '域名里有这几个字';
 
   @override
   String get ruleLabelDomainRegex => '域名正则表达式';
 
   @override
-  String get ruleDescDomainRegex => '匹配域名正则表达式。';
+  String get ruleDescDomainRegex => '按正则匹配域名';
 
   @override
   String get ruleLabelPackageName => '包名';
 
   @override
-  String get ruleDescPackageName => '匹配 Android 应用包名。';
+  String get ruleDescPackageName => '一个 Android 应用';
+
+  @override
+  String get ruleDescProcessName => '文件名，不分大小写';
+
+  @override
+  String get ruleLabelProcessPath => '进程路径';
+
+  @override
+  String get ruleDescProcessPath => '完整路径，不分大小写';
+
+  @override
+  String get chooseProgram => '选择程序';
+
+  @override
+  String get processRuleProxyNote => '只对使用系统代理的程序有效。';
 
   @override
   String get ruleLabelIpCidr => 'IP 地址 / CIDR 网段';
 
   @override
-  String get ruleDescIpCidr => '匹配目标 IP 地址或 CIDR 网段。';
+  String get ruleDescIpCidr => '目标地址';
 
   @override
   String get ruleLabelSourceIpCidr => '源 IP 地址 / CIDR 网段';
 
   @override
-  String get ruleDescSourceIpCidr => '匹配源 IP 地址或 CIDR 网段。';
+  String get ruleDescSourceIpCidr => '发起连接的设备';
 
   @override
   String get ruleLabelPort => '端口';
 
   @override
-  String get ruleDescPort => '匹配端口号。';
+  String get ruleDescPort => '目标端口';
 
   @override
   String get ruleLabelPortRange => '端口范围';
 
   @override
-  String get ruleDescPortRange => '匹配端口范围。';
+  String get ruleDescPortRange => '例如 1000:2000';
 
   @override
   String get ruleLabelSourcePort => '源端口';
 
   @override
-  String get ruleDescSourcePort => '匹配源端口号。';
+  String get ruleDescSourcePort => '发起连接的端口';
 
   @override
   String get ruleLabelSourcePortRange => '源端口范围';
 
   @override
-  String get ruleDescSourcePortRange => '匹配源端口范围。';
+  String get ruleDescSourcePortRange => '例如 1000:2000';
 
   @override
   String get splitTunneling => '分应用代理';
@@ -369,10 +457,10 @@ class SZh extends S {
   String get importSubscriptionTip => '点击导入订阅以开始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未检测到系统服务';
+  String get serviceNotInstalledTitle => '没有检测到系统服务';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依赖的 clash_sing_service 尚未安装。';
+  String get serviceNotInstalledMessage => 'Clash Sing 连接时要用到它。安装时会请求管理员权限。';
 
   @override
   String get desktopSection => '桌面';
@@ -381,7 +469,7 @@ class SZh extends S {
   String get minimizeToTrayTitle => '关闭时最小化到托盘';
 
   @override
-  String get minimizeToTraySubtitle => '关闭窗口时隐藏到系统托盘，后台继续运行';
+  String get minimizeToMenuBarTitle => '关闭时最小化到菜单栏';
 
   @override
   String get allowInsecureTitle => '允许不安全连接（全局默认）';
@@ -392,20 +480,20 @@ class SZh extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」';
+    return '$host 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」';
   }
 
   @override
   String get launchAtLoginTitle => '开机自启';
 
   @override
-  String get launchAtLoginSubtitle => '登录 Windows 时自动启动本应用';
+  String get launchAtLoginSubtitle => '登录 Windows 时自动启动';
 
   @override
-  String get keepProxyOnExitTitle => '退出程序时保持代理开启';
+  String get keepProxyOnExitTitle => '退出时保持代理开启';
 
   @override
-  String get keepProxyOnExitSubtitle => '开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理';
+  String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
   String get trayShowWindow => '显示主窗口';
@@ -429,13 +517,9 @@ class SZh extends S {
   String get systemProxyPort => '系统代理端口';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（实际 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '现在实际用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -519,11 +603,11 @@ class SZh extends S {
   String get port => '端口';
 
   @override
-  String get helperUpdateDialogTitle => '发现服务组件新版本';
+  String get helperUpdateDialogTitle => '系统服务有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -539,7 +623,7 @@ class SZh extends S {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。';
+      'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。';
 
   @override
   String get serviceRestoreStartNow => '启动服务';
@@ -551,16 +635,42 @@ class SZh extends S {
   String get serviceRestoreStarting => '正在启动服务，请稍候…';
 
   @override
+  String get serviceInstallNow => '安装服务';
+
+  @override
+  String get serviceInstallLater => '以后再说';
+
+  @override
+  String get serviceInstalling => '接下来会弹出管理员权限确认，同意后继续安装。';
+
+  @override
+  String get serviceInstallingTitle => '正在安装系统服务';
+
+  @override
+  String get serviceInstallFailedTitle => '系统服务没有装上';
+
+  @override
+  String get serviceInstallFailed => '没有系统服务就连不上。可能是在管理员权限确认上点了「否」。';
+
+  @override
+  String get close => '关闭';
+
+  @override
   String get on => '开启';
 
   @override
   String get followGlobalDefault => '跟随全局';
 
   @override
-  String get skipCertificateCheck => '跳过证书校验';
+  String followGlobalWith(String value) {
+    return '跟随全局（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '个性化设置';
+  String get skipCertificateCheck => '允许不安全连接';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆盖订阅的默认值';
 
   @override
   String get subscriptionAppendRules => '本订阅的附加规则';
@@ -617,6 +727,9 @@ class SZh extends S {
   String get navSettings => '设置';
 
   @override
+  String get navRules => '规则';
+
+  @override
   String get exitShort => '出口';
 
   @override
@@ -641,6 +754,15 @@ class SZh extends S {
 
   @override
   String get connectFailNoConfig => '读不到当前订阅的配置文件，请重新添加订阅或换一个订阅';
+
+  @override
+  String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
+
+  @override
+  String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
+
+  @override
+  String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。';
 
   @override
   String get daysUnit => '天';
@@ -751,6 +873,36 @@ class SZh extends S {
   }
 
   @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名称';
+
+  @override
+  String get columnTrafficLeft => '剩余流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 个节点';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 个节点 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count 个节点 · 上次更新 $time';
   }
@@ -760,6 +912,9 @@ class SZh extends S {
 
   @override
   String get syncFailed => '更新失败';
+
+  @override
+  String get configFileMissing => '配置文件读不到，更新后可用';
 
   @override
   String get homeSubSyncFailed => '订阅上次更新失败';
@@ -810,7 +965,7 @@ class SZh extends S {
   }
 
   @override
-  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存';
+  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存';
 
   @override
   String get syncFailureFileUnreadable => '文件读不了';
@@ -911,7 +1066,9 @@ class SZh extends S {
   }
 
   @override
-  String get appDefaultRules => 'App 默认规则';
+  String appDefaultRules(int count) {
+    return 'App 默认规则 · $count 条';
+  }
 
   @override
   String get appDefaultRulesNote => '没有使用订阅自带的规则，需要的在上面添加。';
@@ -1024,6 +1181,9 @@ class SZh extends S {
 
   @override
   String get a11yOpenSubscriptionSite => '打开订阅主页';
+
+  @override
+  String get a11yCopyRawReason => '复制错误原文';
 
   @override
   String get syncAllSubscriptions => '更新全部订阅';
@@ -1247,6 +1407,9 @@ class SZh extends S {
   String get noMatchingProxies => '没有匹配的节点';
 
   @override
+  String get copy => '复制';
+
+  @override
   String get copied => '已复制';
 
   @override
@@ -1283,7 +1446,7 @@ class SZh extends S {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜索（节点页搜节点，日志页搜日志）';
+  String get shortcutSearch => '搜索节点或日志';
 
   @override
   String get modeRuleHint => '按规则决定每个连接走哪里';
@@ -1296,6 +1459,45 @@ class SZh extends S {
 
   @override
   String get allGroups => '全部代理组';
+
+  @override
+  String get quickSwitch => '快速切换';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '当前的和最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '测速后列出最快的 8 个 · 共 $count 个';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 个节点';
+  }
+
+  @override
+  String get allNodes => '全部节点';
+
+  @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分钟';
 
   @override
   String get colName => '名称';
@@ -1390,7 +1592,7 @@ class SZh extends S {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾上的等级以后才收进来，已经显示的不变；按返回键关闭';
+  String get tvLogFilterNote => '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭';
 
   @override
   String get tvLogLevel => '日志等级';
@@ -1454,6 +1656,67 @@ class SZh extends S {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '连接';
+
+  @override
+  String get settingsSubscriptionDefaults => '订阅的默认值（单个订阅可以另设）';
+
+  @override
+  String get proxyModeTunNote => '接管整台电脑的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管浏览器等遵守系统设置的程序';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之间的数';
+
+  @override
+  String get allowInsecure => '允许不安全连接';
+
+  @override
+  String get allowInsecureNote => '下载订阅时不校验 HTTPS 证书。只在站点证书异常时临时打开';
+
+  @override
+  String get officialSite => '官网';
+
+  @override
+  String get shortcutPages => '换页';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下载订阅时用它说明自己是哪种客户端';
+
+  @override
+  String get testUrlNote => '测节点延迟时访问的网址';
+
+  @override
+  String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
+
+  @override
+  String get shortcutContextMenu => '打开菜单';
+
+  @override
+  String get logsPausedEmpty => '已暂停接收日志，点右上角的「继续」接着收';
+
+  @override
+  String get logsPausedNote => '已暂停接收';
+
+  @override
+  String get followDefault => '跟随默认值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟随默认值（$value）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -1498,6 +1761,16 @@ class SZhHant extends SZh {
 
   @override
   String get minutes => '分鐘';
+
+  @override
+  String intervalInDays(int days) {
+    return '= $days 天';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    return '= $hours 小時';
+  }
 
   @override
   String get updateIntervalError => '至少 15 分鐘';
@@ -1655,10 +1928,73 @@ class SZhHant extends SZh {
   String get addRule => '新增規則';
 
   @override
+  String ruleInputHint(String app) {
+    return '域名、IP、連接埠或$app';
+  }
+
+  @override
+  String get ruleMatchBy => '匹配方式';
+
+  @override
+  String get ruleMatchAuto => '自動識別';
+
+  @override
+  String get ruleMatchPick => '請選擇';
+
+  @override
+  String get ruleMatchUnknown => '請選擇匹配方式';
+
+  @override
+  String get ruleTypeNeeded => '認不出這是什麼，選一個匹配方式';
+
+  @override
+  String get ruleGroupSites => '網站';
+
+  @override
+  String get ruleGroupApps => '應用程式';
+
+  @override
+  String get ruleGroupAddresses => '位址';
+
+  @override
+  String get ruleGroupSources => '來源';
+
+  @override
   String get pleaseInputRule => '請輸入規則';
 
   @override
   String get ruleFormatError => '規則格式錯誤';
+
+  @override
+  String get ruleToolHint => '按 Enter 新增。可以直接貼上網址。';
+
+  @override
+  String get ruleToolHintMac => '按 Return 新增。可以直接貼上網址。';
+
+  @override
+  String ruleMatchAs(String value) {
+    return '按 $value 比對';
+  }
+
+  @override
+  String get ruleContent => '內容';
+
+  @override
+  String get ruleTarget => '去向';
+
+  @override
+  String get rulesEmpty => '還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return '已新增 $value';
+  }
+
+  @override
+  String get copyRuleValue => '複製內容';
+
+  @override
+  String get rulesClearSelection => '取消選擇';
 
   @override
   String get applyAppendRulesToast => '附加規則已生效。';
@@ -1667,70 +2003,85 @@ class SZhHant extends SZh {
   String get confirmDeleteRule => '確認刪除這條規則嗎？';
 
   @override
-  String get ruleLabelDomain => '域名';
+  String get ruleLabelDomain => '完整域名';
 
   @override
-  String get ruleDescDomain => '匹配完整域名。';
+  String get ruleDescDomain => '只有這一個域名';
 
   @override
   String get ruleLabelDomainSuffix => '域名後綴';
 
   @override
-  String get ruleDescDomainSuffix => '匹配域名後綴。';
+  String get ruleDescDomainSuffix => '含全部子域名';
 
   @override
   String get ruleLabelDomainKeyword => '域名關鍵字';
 
   @override
-  String get ruleDescDomainKeyword => '匹配域名關鍵字。';
+  String get ruleDescDomainKeyword => '域名裡有這幾個字';
 
   @override
   String get ruleLabelDomainRegex => '域名正規表達式';
 
   @override
-  String get ruleDescDomainRegex => '匹配域名正規表達式。';
+  String get ruleDescDomainRegex => '按正規表達式匹配域名';
 
   @override
-  String get ruleLabelPackageName => '報名';
+  String get ruleLabelPackageName => '套件名稱';
 
   @override
-  String get ruleDescPackageName => '匹配 Android 應用程式報名。';
+  String get ruleDescPackageName => '一個 Android 應用程式';
+
+  @override
+  String get ruleDescProcessName => '檔案名稱，不分大小寫';
+
+  @override
+  String get ruleLabelProcessPath => '程序路徑';
+
+  @override
+  String get ruleDescProcessPath => '完整路徑，不分大小寫';
+
+  @override
+  String get chooseProgram => '選擇程式';
+
+  @override
+  String get processRuleProxyNote => '只對使用系統代理的程式有效。';
 
   @override
   String get ruleLabelIpCidr => 'IP 位址 / CIDR 網段';
 
   @override
-  String get ruleDescIpCidr => '匹配目標 IP 位址或 CIDR 網段。';
+  String get ruleDescIpCidr => '目標位址';
 
   @override
   String get ruleLabelSourceIpCidr => '來源 IP 位址 / CIDR 網段';
 
   @override
-  String get ruleDescSourceIpCidr => '匹配來源 IP 位址或 CIDR 網段。';
+  String get ruleDescSourceIpCidr => '發起連線的裝置';
 
   @override
   String get ruleLabelPort => '連接埠';
 
   @override
-  String get ruleDescPort => '匹配連接埠。';
+  String get ruleDescPort => '目標連接埠';
 
   @override
   String get ruleLabelPortRange => '連接埠範圍';
 
   @override
-  String get ruleDescPortRange => '匹配連接埠範圍。';
+  String get ruleDescPortRange => '例如 1000:2000';
 
   @override
   String get ruleLabelSourcePort => '來源連接埠';
 
   @override
-  String get ruleDescSourcePort => '匹配來源連接埠號。';
+  String get ruleDescSourcePort => '發起連線的連接埠';
 
   @override
   String get ruleLabelSourcePortRange => '來源連接埠範圍';
 
   @override
-  String get ruleDescSourcePortRange => '匹配來源連接埠範圍。';
+  String get ruleDescSourcePortRange => '例如 1000:2000';
 
   @override
   String get splitTunneling => '應用程式分流';
@@ -1820,10 +2171,10 @@ class SZhHant extends SZh {
   String get importSubscriptionTip => '點擊匯入訂閱以開始使用';
 
   @override
-  String get serviceNotInstalledTitle => '未偵測到系統服務';
+  String get serviceNotInstalledTitle => '沒有偵測到系統服務';
 
   @override
-  String get serviceNotInstalledMessage => '代理功能依賴的 clash_sing_service 尚未安裝。';
+  String get serviceNotInstalledMessage => 'Clash Sing 連線時要用到它。安裝時會請求管理員權限。';
 
   @override
   String get desktopSection => '桌面';
@@ -1832,7 +2183,7 @@ class SZhHant extends SZh {
   String get minimizeToTrayTitle => '關閉時最小化到系統匣';
 
   @override
-  String get minimizeToTraySubtitle => '關閉視窗時隱藏到系統匣，背景繼續執行';
+  String get minimizeToMenuBarTitle => '關閉時最小化到選單列';
 
   @override
   String get allowInsecureTitle => '允許不安全連線（全域預設）';
@@ -1843,20 +2194,20 @@ class SZhHant extends SZh {
 
   @override
   String errCertVerifyFailed(String host) {
-    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 → 進階配置 中開啟「允許不安全連線」';
+    return '$host 的憑證校驗失敗：站點憑證鏈可能不完整或不受信任。若確認可信，可在 設定 中開啟「允許不安全連線」';
   }
 
   @override
   String get launchAtLoginTitle => '開機自啟';
 
   @override
-  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動本應用';
+  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動';
 
   @override
-  String get keepProxyOnExitTitle => '結束程式時保持代理開啟';
+  String get keepProxyOnExitTitle => '結束時保持代理開啟';
 
   @override
-  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式時代理繼續在背景執行；預設關閉，結束時會一併停止代理';
+  String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
 
   @override
   String get trayShowWindow => '顯示主視窗';
@@ -1880,13 +2231,9 @@ class SZhHant extends SZh {
   String get systemProxyPort => '系統代理連接埠';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred（實際 $actual）';
+  String systemProxyPortActual(String actual) {
+    return '現在實際用的是 $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      '系統代理僅覆蓋遵守系統代理設定的應用程式（如瀏覽器），命令列工具/UWP 應用程式可能不走代理。';
 
   @override
   String get sortBy => '排序';
@@ -1970,11 +2317,11 @@ class SZhHant extends SZh {
   String get port => '連接埠';
 
   @override
-  String get helperUpdateDialogTitle => '發現服務元件新版本';
+  String get helperUpdateDialogTitle => '系統服務有新版本';
 
   @override
   String get helperUpdateDialogMessage =>
-      'Clash Sing 服務需要更新並重啟後才能套用新版本，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務要更新並重啟，新版本才會生效。更新時會請求管理員權限。';
 
   @override
   String get helperUpdateRestartNow => '立即更新';
@@ -1990,7 +2337,7 @@ class SZhHant extends SZh {
 
   @override
   String get serviceRestoreDialogMessage =>
-      'Clash Sing 系統服務已被停止，需要先啟動才能連線，期間將短暫請求管理員權限。';
+      'Clash Sing 的系統服務已經停止，要先啟動它才能連線。啟動時會請求管理員權限。';
 
   @override
   String get serviceRestoreStartNow => '啟動服務';
@@ -2002,16 +2349,42 @@ class SZhHant extends SZh {
   String get serviceRestoreStarting => '正在啟動服務，請稍候…';
 
   @override
+  String get serviceInstallNow => '安裝服務';
+
+  @override
+  String get serviceInstallLater => '以後再說';
+
+  @override
+  String get serviceInstalling => '接下來會跳出管理員權限確認，同意後繼續安裝。';
+
+  @override
+  String get serviceInstallingTitle => '正在安裝系統服務';
+
+  @override
+  String get serviceInstallFailedTitle => '系統服務沒有裝上';
+
+  @override
+  String get serviceInstallFailed => '沒有系統服務就連不上。可能是在管理員權限確認上點了「否」。';
+
+  @override
+  String get close => '關閉';
+
+  @override
   String get on => '開啟';
 
   @override
   String get followGlobalDefault => '跟隨全域';
 
   @override
-  String get skipCertificateCheck => '跳過憑證校驗';
+  String followGlobalWith(String value) {
+    return '跟隨全域（$value）';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => '個人化設定';
+  String get skipCertificateCheck => '允許不安全連線';
+
+  @override
+  String get subscriptionPersonalizationTitle => '覆寫訂閱的預設值';
 
   @override
   String get subscriptionAppendRules => '本訂閱的附加規則';
@@ -2068,6 +2441,9 @@ class SZhHant extends SZh {
   String get navSettings => '設定';
 
   @override
+  String get navRules => '規則';
+
+  @override
   String get exitShort => '出口';
 
   @override
@@ -2092,6 +2468,15 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailNoConfig => '讀不到目前訂閱的配置檔案，請重新新增訂閱或換一個訂閱';
+
+  @override
+  String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
+
+  @override
+  String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
+
+  @override
+  String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給提供方。';
 
   @override
   String get daysUnit => '天';
@@ -2202,6 +2587,36 @@ class SZhHant extends SZh {
   }
 
   @override
+  String get updateAll => '全部更新';
+
+  @override
+  String get columnName => '名稱';
+
+  @override
+  String get columnTrafficLeft => '剩餘流量';
+
+  @override
+  String get columnExpiry => '到期';
+
+  @override
+  String get columnUpdated => '上次更新';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count 個節點';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count 個節點 · $time 更新';
+  }
+
+  @override
+  String todayAt(String time) {
+    return '今天 $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count 個節點 · 上次更新 $time';
   }
@@ -2211,6 +2626,9 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailed => '更新失敗';
+
+  @override
+  String get configFileMissing => '讀不到設定檔，更新後可用';
 
   @override
   String get homeSubSyncFailed => '訂閱上次更新失敗';
@@ -2261,7 +2679,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「跳過憑證校驗」設為「開啟」，再儲存';
+  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「允許不安全連線」設為「開啟」，再儲存';
 
   @override
   String get syncFailureFileUnreadable => '檔案讀不了';
@@ -2362,7 +2780,9 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get appDefaultRules => 'App 預設規則';
+  String appDefaultRules(int count) {
+    return 'App 預設規則 · $count 條';
+  }
 
   @override
   String get appDefaultRulesNote => '沒有使用訂閱自帶的規則，需要的在上面新增。';
@@ -2475,6 +2895,9 @@ class SZhHant extends SZh {
 
   @override
   String get a11yOpenSubscriptionSite => '開啟訂閱主頁';
+
+  @override
+  String get a11yCopyRawReason => '複製錯誤原文';
 
   @override
   String get syncAllSubscriptions => '更新全部訂閱';
@@ -2698,6 +3121,9 @@ class SZhHant extends SZh {
   String get noMatchingProxies => '沒有符合的節點';
 
   @override
+  String get copy => '複製';
+
+  @override
   String get copied => '已複製';
 
   @override
@@ -2734,7 +3160,7 @@ class SZhHant extends SZh {
   String get viewMulti => '多列';
 
   @override
-  String get shortcutSearch => '搜尋（節點頁搜節點，日誌頁搜日誌）';
+  String get shortcutSearch => '搜尋節點或日誌';
 
   @override
   String get modeRuleHint => '按規則決定每個連線走哪裡';
@@ -2747,6 +3173,45 @@ class SZhHant extends SZh {
 
   @override
   String get allGroups => '全部代理組';
+
+  @override
+  String get quickSwitch => '快速切換';
+
+  @override
+  String quickSwitchFastest(int count) {
+    return '目前的和最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return '測速後列出最快的 8 個 · 共 $count 個';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '共 $count 個節點';
+  }
+
+  @override
+  String get allNodes => '全部節點';
+
+  @override
+  String sessionDuration(String duration) {
+    return '本次 $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes 分鐘';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours 小時 $minutes 分鐘';
+  }
+
+  @override
+  String get sessionUnderMinute => '不到 1 分鐘';
 
   @override
   String get colName => '名稱';
@@ -2841,7 +3306,7 @@ class SZhHant extends SZh {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '勾選的等級之後才收進來，已經顯示的不變；按返回鍵關閉';
+  String get tvLogFilterNote => '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉';
 
   @override
   String get tvLogLevel => '日誌等級';
@@ -2905,4 +3370,65 @@ class SZhHant extends SZh {
 
   @override
   String get tvUpdateGotIt => '知道了';
+
+  @override
+  String get settingsConnection => '連線';
+
+  @override
+  String get settingsSubscriptionDefaults => '訂閱的預設值（單一訂閱可以另設）';
+
+  @override
+  String get proxyModeTunNote => '接管整台電腦的流量';
+
+  @override
+  String get proxyModeSystemProxyNote => '只管瀏覽器等遵守系統設定的程式';
+
+  @override
+  String get systemProxyPortInvalid => '填 1024 到 65535 之間的數';
+
+  @override
+  String get allowInsecure => '允許不安全連線';
+
+  @override
+  String get allowInsecureNote => '下載訂閱時不校驗 HTTPS 憑證。只在站點憑證異常時臨時開啟';
+
+  @override
+  String get officialSite => '官網';
+
+  @override
+  String get shortcutPages => '換頁';
+
+  @override
+  String get shortcutActions => '操作';
+
+  @override
+  String get userAgentNote => '下載訂閱時用它說明自己是哪種用戶端';
+
+  @override
+  String get testUrlNote => '測節點延遲時存取的網址';
+
+  @override
+  String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label $value';
+  }
+
+  @override
+  String get shortcutContextMenu => '打開選單';
+
+  @override
+  String get logsPausedEmpty => '已暫停接收日誌，點右上角的「繼續」接著收';
+
+  @override
+  String get logsPausedNote => '已暫停接收';
+
+  @override
+  String get followDefault => '跟隨預設值';
+
+  @override
+  String followDefaultWith(String value) {
+    return '跟隨預設值（$value）';
+  }
 }

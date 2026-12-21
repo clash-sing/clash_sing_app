@@ -244,6 +244,44 @@ void main() {
       expect(rules.cast<Map<String, dynamic>>().map((r) => r['action']), everyElement(RuleAction.route));
     });
 
+    test('进程名、进程路径规则:写成不分大小写的路径正则;走代理的不含局域网地址和 DNS 查询', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+            '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
+            '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
+            '{"type":"direct","tag":"direct"}],'
+            '"route":{"final":"proxy","rules":[]}}',
+      );
+      for (final target in ['direct', 'reject', 'match', 'match:auto']) {
+        await ruleRepo.add(profileId: id, target: target, ruleType: 'process_name', value: 'Example.exe');
+      }
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'process_path', value: r'C:\Tools (x86)\a.exe');
+
+      final merged = await mergeAndRead();
+      final rules = ((merged['route'] as Map<String, dynamic>)['rules'] as List).cast<Map<String, dynamic>>();
+      const name = r'(?i)(^|[\\/])Example\.exe$';
+      expect(rules, [
+        {'process_path_regex': [name], 'outbound': 'direct'},
+        {'process_path_regex': [name], 'action': 'reject'},
+        for (final group in ['proxy', 'auto'])
+          {
+            'type': 'logical',
+            'mode': 'and',
+            'rules': [
+              {'process_path_regex': [name]},
+              {'ip_is_private': true, 'invert': true},
+              {'protocol': 'dns', 'invert': true},
+            ],
+            'action': 'route',
+            'outbound': group,
+          },
+        {'process_path_regex': [r'(?i)^C:[\\/]Tools \(x86\)[\\/]a\.exe$'], 'outbound': 'direct'},
+      ]);
+      // 库里留着用户写的原文
+      expect(ruleRepo.effectiveRules(id).first.value, 'Example.exe');
+    });
+
     test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),

@@ -26,7 +26,7 @@ class DesktopDialogPage<T> extends Page<T> {
   /// 写成函数：名字是界面语言的文案，到对话框自己构建时才取。
   final String Function(BuildContext context)? label;
 
-  /// 对话框最高多高。字段少的表单给小一点，不留一大片空白。
+  /// 对话框最高多高。里面的页面按内容定高时就和内容一样高，撑满的页面（规则列表）是这么高。
   final double maxHeight;
 
   static const double maxWidth = 520;
@@ -101,8 +101,8 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   /// 过渡用的曲线：它在父动画上挂着监听，所以只建一次（父动画换了才重建），路由销毁时释放。
   CurvedAnimation? _curved;
 
-  /// 压暗后面界面的那一层颜色。顶条用同一个。
-  static const Color scrim = Color(0x520A0E1E);
+  /// 压暗后面界面的那一层颜色：按当前主题取（深色下浅色那一层几乎看不出）。顶条用同一个。
+  static Color scrimOf(BuildContext context) => AppTone.of(context).scrim;
 
   DesktopDialogPage<T> get _page => settings as DesktopDialogPage<T>;
 
@@ -112,8 +112,12 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => null;
 
+  // 导航器在根部的主题下面：取它那里的主题
   @override
-  Color? get barrierColor => scrim;
+  Color? get barrierColor {
+    final context = navigator?.context;
+    return context == null ? null : scrimOf(context);
+  }
 
   @override
   Duration get transitionDuration => Motion.fade;
@@ -129,9 +133,9 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
       label: label,
       explicitChildNodes: true,
       child: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: _PinnedCenter(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: DesktopDialogPage.maxWidth, maxHeight: _page.maxHeight),
             child: DecoratedBox(
@@ -140,7 +144,9 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
                 color: DesktopLook.sheet(tone, Theme.of(context).brightness),
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
                 border: Border.fromBorderSide(DesktopLook.edge(tone)),
-                boxShadow: const [BoxShadow(color: Color(0x40051A48), blurRadius: 60, offset: Offset(0, 24))],
+                boxShadow: [
+                  BoxShadow(color: tone.shadow.withValues(alpha: 0.25), blurRadius: 60, offset: const Offset(0, 24)),
+                ],
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
@@ -170,4 +176,56 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
       child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(curved), child: child),
     );
   }
+}
+
+/// 打开时在正中；之后内容变高、变矮时上边不动，往下长。
+///
+/// 一直居中的话，点开表单里的一节，那一节的标题会从鼠标底下跑开。往下放不下时才往上让；
+/// 窗口改了大小就重新居中。
+class _PinnedCenter extends StatefulWidget {
+  const _PinnedCenter({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PinnedCenter> createState() => _PinnedCenterState();
+}
+
+class _PinnedCenterState extends State<_PinnedCenter> {
+  final _pin = _Pin();
+
+  @override
+  Widget build(BuildContext context) => CustomSingleChildLayout(
+    delegate: _PinnedCenterDelegate(_pin),
+    child: widget.child,
+  );
+}
+
+/// 上边钉在哪里，和当时的地方有多大。
+class _Pin {
+  Size? area;
+  double top = 0;
+}
+
+class _PinnedCenterDelegate extends SingleChildLayoutDelegate {
+  const _PinnedCenterDelegate(this.pin);
+
+  final _Pin pin;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    if (pin.area != size) {
+      pin
+        ..area = size
+        ..top = (size.height - childSize.height) / 2;
+    }
+    final lowest = size.height - childSize.height;
+    return Offset((size.width - childSize.width) / 2, pin.top > lowest ? lowest : pin.top);
+  }
+
+  @override
+  bool shouldRelayout(_PinnedCenterDelegate old) => old.pin != pin;
 }

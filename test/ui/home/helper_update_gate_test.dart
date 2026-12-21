@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -54,6 +55,11 @@ class SpyServiceCubit extends WindowsServiceCubit {
   }
 }
 
+/// 这块对话框和它的两颗键。
+const panel = ValueKey('helper-panel');
+const ok = ValueKey('panel-ok');
+const cancel = ValueKey('panel-cancel');
+
 void main() {
   late FakeSingBox fakeSingBox;
   late SpyServiceCubit spyCubit;
@@ -62,6 +68,8 @@ void main() {
     // get_it 的 reset() 返回 Future：不 await 的话清理动作会排程到注册之后
     // 执行，把刚注册的 fake 清掉（曾导致 gate 静默失败、用例假通过/假失败）
     await sl.reset();
+    // 上一个用例可能开着对话框就结束了
+    DesktopDialogRoute.open.value = 0;
     fakeSingBox = FakeSingBox();
     sl.registerSingleton<FlutterSingBox>(fakeSingBox);
     // WindowsServiceCubit 构造内部即 refresh 一次，构造后清零再交给测试断言；
@@ -110,7 +118,7 @@ void main() {
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
     expect(fakeSingBox.restartCalls, 0);
     expect(spyCubit.refreshCalls, 0);
   });
@@ -121,27 +129,19 @@ void main() {
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    // 对话框 actions：TextButton=本次跳过、FilledButton=立即重启（类型定位，
-    // 避免依赖具体 locale 文案）
-    await tester.tap(find.byType(FilledButton).last);
+    expect(find.byKey(panel), findsOneWidget);
+    expect(DesktopDialogRoute.open.value, 1, reason: '顶条看这个数跟着压暗');
+    await tester.tap(find.byKey(ok));
     await tester.pump();
-    // 重启进行中：对话框保持打开、进入等待态（按钮消失；宿主 trigger 本身
-    // 也是 FilledButton，断言限定在对话框内）
+    // 重启进行中：对话框保持打开、进入等待态（按钮消失）
     expect(fakeSingBox.restartCalls, 1);
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)),
-      findsNothing,
-    );
+    expect(find.byKey(panel), findsOneWidget);
+    expect(find.byKey(ok), findsNothing);
+    expect(find.byKey(cancel), findsNothing);
     // 重启完成：对话框关闭
     fakeSingBox.restartGate!.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
     expect(spyCubit.refreshCalls, 1);
   });
 
@@ -151,16 +151,16 @@ void main() {
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byKey(ok));
     await tester.pump();
     // 点 barrier（对话框外区域）
     await tester.tapAt(const Offset(10, 10));
     await tester.pump();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byKey(panel), findsOneWidget);
     // 完成后正常关闭
     fakeSingBox.restartGate!.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(panel), findsNothing);
   });
 
   testWidgets('命中但点跳过：不重启、不刷新，连接放行', (tester) async {
@@ -168,7 +168,7 @@ void main() {
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(TextButton).first);
+    await tester.tap(find.byKey(cancel));
     await tester.pumpAndSettle();
     expect(fakeSingBox.restartCalls, 0);
     expect(spyCubit.refreshCalls, 0);
@@ -180,7 +180,7 @@ void main() {
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byKey(ok));
     await tester.pumpAndSettle();
     expect(fakeSingBox.restartCalls, 1);
     expect(spyCubit.refreshCalls, 1);
@@ -209,8 +209,8 @@ void main() {
     );
     fakeSingBox.pendingGate!.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.byType(FilledButton).last);
+    expect(find.byKey(panel), findsOneWidget);
+    await tester.tap(find.byKey(ok));
     await tester.pumpAndSettle();
     expect(fakeSingBox.restartCalls, 1);
   });

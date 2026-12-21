@@ -148,9 +148,10 @@ void main() {
           return fetch.future;
         },
       );
-      final l10n = S.of(tester.element(find.byType(SubscriptionItem)));
+      final l10n = S.of(tester.element(subscriptionRowFinder));
 
       // 「更多」键在更新期间不画，所以菜单在更新开始之前打开
+      await hoverSubscriptionRow(tester, find.text(kRowName));
       await tester.tap(more);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
