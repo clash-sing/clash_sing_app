@@ -811,15 +811,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       gap,
                       Row(
                         children: [
+                          // 编辑时换不了来源：不放一块点不了的「选择文件」
+                          if (!editing)
                           _slot(
                             child: _action(
                               mid,
                               CsIcons.folderOpen,
                               l10n.selectFile,
                               // from local file
-                              editing
-                                  ? null
-                                  : () async {
+                              () async {
                                       // Android 上不按扩展名过滤（.yaml 会变灰、点不了，见
                                       // isLocalSubscriptionFileName），选完再判断
                                       final filter = !io.Platform.isAndroid;
@@ -844,7 +844,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                           if (canScan) ...[
-                            const SizedBox(width: Tiles.gap),
+                            if (!editing) const SizedBox(width: Tiles.gap),
                             _slot(
                             child: _action(
                                 mid,
@@ -855,7 +855,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                               ),
                             ),
                           ],
-                          const SizedBox(width: Tiles.gap),
+                          if (!editing || canScan) const SizedBox(width: Tiles.gap),
                           _slot(
                             child: _action(
                               mid,

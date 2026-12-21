@@ -52,7 +52,7 @@ void main() {
       final rig = await open(tester);
       // 没有在准备中：失败的标题和原因照常显示
       expect(find.text('连接失败'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(reason)).data, '规则集下载失败');
+      expect(tester.widget<Text>(find.byKey(reason)).data, '首次连接要下载分流规则，没有下载下来：检查网络后重试。');
       expect(buttonText(tester), '重试');
       expect(find.byKey(progress), findsNothing);
 
@@ -77,7 +77,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(connectPreparing.value, isFalse);
       expect(find.text('连接失败'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(reason)).data, isNot('规则集下载失败'));
+      expect(tester.widget<Text>(find.byKey(reason)).data, isNot('首次连接要下载分流规则，没有下载下来：检查网络后重试。'));
       expect(buttonText(tester), '重试');
       expect(find.byKey(progress), findsNothing);
       await tester.pump(const Duration(seconds: 4));
@@ -130,7 +130,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('连接失败'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(reason)).data, '规则集下载失败');
+      expect(tester.widget<Text>(find.byKey(reason)).data, '首次连接要下载分流规则，没有下载下来：检查网络后重试。');
       expect(buttonText(tester), '重试');
       gate.complete();
       await tester.pump();

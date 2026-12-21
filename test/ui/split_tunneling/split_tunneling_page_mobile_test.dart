@@ -169,6 +169,40 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('列表滚下去以后换方式：回到最上面，那一种方式已选的应用看得见；勾选时停在原处', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'getLauncherApps'
+          ? [
+              for (var i = 10; i < 60; i++)
+                {'appName': '应用$i', 'packageName': 'com.example.a$i', 'firstInstallTime': 1, 'isSystemApp': false},
+            ]
+          : null,
+    );
+    // 写名单时会连方式一起写：打开时要的方式最后写
+    CsSettingsStorage().setAppList(['com.example.a55'], SplitTunnelingMode.blacklist.value);
+    CsSettingsStorage().setAppList(['com.example.a50'], SplitTunnelingMode.whitelist.value);
+    await open(tester);
+    expect(find.text('应用50').hitTestable(), findsOneWidget);
+
+    await tester.drag(find.text('应用12'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('应用50'), findsNothing);
+    // 记下名字再按名字找：按序号找，每次取到的是当时排在那里的应用，换了一个也看不出来
+    final name = tester.widget<Text>(find.textContaining(RegExp(r'^应用\d\d$')).hitTestable().at(2)).data!;
+    final app = find.text(name);
+    final before = tester.getTopLeft(app);
+    await tester.tap(app);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(app), before);
+
+    await pickMode(tester, '黑名单');
+    expect(find.text('应用55').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('勾了又取消、只在搜索框里输入：都不算有修改，返回不问', (tester) async {
     CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.blacklist.value);
     await open(tester);

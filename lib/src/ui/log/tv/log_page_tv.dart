@@ -119,6 +119,8 @@ class _LogPageTvState extends State<LogPageTv> {
 
   Widget _buildPage(BuildContext context) {
     final logState = context.watch<LogCubit>().state;
+    // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
+    final visible = context.read<LogCubit>().visibleLogs;
     // ProxyState 密封类，用 is 判断代替存量 == 常量比较；仅 proxyState 变化重建
     final running =
         context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
@@ -178,10 +180,11 @@ class _LogPageTvState extends State<LogPageTv> {
               style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
             ),
           ),
-          if (logState.logs.isEmpty)
+          if (logState.logs.isEmpty || visible.isEmpty)
             Center(
               child: Text(
-                l10n.noLogsYet,
+                // 行都在、只是全被筛掉：写「没有匹配的日志」（和手机页一样），不是一块空白
+                logState.logs.isEmpty ? l10n.noLogsYet : l10n.noMatchingLogs,
                 style: TextStyle(fontSize: TvStyle.title, color: tone.mut),
               ),
             )
@@ -205,8 +208,8 @@ class _LogPageTvState extends State<LogPageTv> {
                   child: ListView.builder(
                     controller: _controller,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    itemCount: logState.logs.length,
-                    itemBuilder: (context, index) => _buildLogLine(context, logState.logs[index]),
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) => _buildLogLine(context, visible[index]),
                   ),
                 ),
               ),
@@ -252,7 +255,7 @@ class _LogPageTvState extends State<LogPageTv> {
   }
 
   /// 级别过滤对话框：每个等级一行，确认键勾上或去掉，马上写进过滤表，不关对话框
-  /// （mobile 版同款即时生效语义）。过滤表只管以后收进来的日志，已经显示的行不变。
+  /// （mobile 版同款即时生效语义）。过滤表决定显示哪些行：关掉的等级不显示，也不再收新行；重新勾上，之前收下的行回来。
   /// 没有「确定」：勾选已经写进去了，按返回键关掉。
   /// 不列 OFF：内核给的等级换算过来不会落到 OFF 上，勾不勾都不影响显示什么。
   void _showFilterDialog(BuildContext context) {

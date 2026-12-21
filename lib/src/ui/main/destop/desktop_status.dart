@@ -31,8 +31,18 @@ class DesktopStatus extends StatelessWidget {
   /// 没连上时写给人看的原因。[detail] 是内核给的那一行；拿不到时为 null（由调用的地方决定写什么）。
   static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
     VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
-    VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-    VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
+    // 写下一步（检查网络后重试），下面接原文：是哪一份规则、卡在哪一步
+    VpnErrorKind.ruleSetDownload =>
+      detail == null || detail.isEmpty ? l10n.connectFailRuleSetHint : '${l10n.connectFailRuleSetHint}\n$detail',
+    // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
+    VpnErrorKind.other =>
+      detail == null || detail.isEmpty
+          ? null
+          : switch (VpnErrorText.hintOf(detail)) {
+              VpnErrorHint.portInUse => '${l10n.connectFailPortInUseCloseApp}\n$detail',
+              VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
+              null => detail,
+            },
   };
 
   /// 当前节点的名字。
@@ -48,7 +58,8 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
-  /// 没连上的具体原因（一行）。有固定说法的两类不用它；其余的失败写它，没有才写「连接失败」。
+  /// 没连上的具体原因（一行）。没有权限不用它；规则集下载失败写在说明句下面；其余的失败写它，
+  /// 没有才写「连接失败」。
   final String? reason;
 
   /// 失败时「看日志」点了做什么。
@@ -63,6 +74,10 @@ class DesktopStatus extends StatelessWidget {
     if (failure != null) {
       // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
       final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
+      final style = small.copyWith(color: tone.bad, fontWeight: FontWeight.w600);
+      // 前面有一句「怎么办」时（见 [reasonText]）分开排：那一句最多 3 行，下面的原文至少露出 1 行
+      // （那一句可能让人把原文发出去），加起来仍是 4 行
+      final cut = reason.indexOf('\n');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -70,13 +85,23 @@ class DesktopStatus extends StatelessWidget {
           // 出现时读给读屏：提示条消失以后，原因留在这里
           Semantics(
             liveRegion: true,
-            child: Text(
-              reason,
-              key: const ValueKey('desktop-status-failure'),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: small.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
-            ),
+            child: cut < 0
+                ? Text(
+                    reason,
+                    key: const ValueKey('desktop-status-failure'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  )
+                : Column(
+                    key: const ValueKey('desktop-status-failure'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(reason.substring(0, cut), maxLines: 3, overflow: TextOverflow.ellipsis, style: style),
+                      Text(reason.substring(cut + 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                    ],
+                  ),
           ),
           if (onLogs != null)
             TextButton(

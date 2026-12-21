@@ -319,11 +319,13 @@ class SubscriptionFailureLine extends StatelessWidget {
 /// 这个订阅正在更新时不再多抓一次，加入在途的那一次（排着编辑保存后的重抓时加入重抓，告诉的是重抓的结果）。
 /// 那一次已经登记过结果（页面发起的；「更新全部」发起的，它结束后说一句汇总）就不再登记；没有登记过
 /// （自动更新、编辑保存后的重抓，它们不播报）就登记一次：一次更新只告诉一次结果。
-void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
+///
+/// 返回这一次更新成没成功（主页上「更新订阅」更新好了要接着连接）。
+Future<bool> syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit, int profileId, S l10n) {
   final view = View.of(context);
   final direction = Directionality.of(context);
   final done = cubit.sync(profileId, toast: false);
-  if (!cubit.claimResult(profileId, done)) return;
+  if (!cubit.claimResult(profileId, done)) return done;
   done.then((ok) {
     final entry = cubit.state.entryOf(profileId);
     SemanticsService.sendAnnouncement(
@@ -332,6 +334,7 @@ void syncFromSubscriptionsPage(BuildContext context, SubscriptionItemCubit cubit
       direction,
     );
   });
+  return done;
 }
 
 /// 在订阅页上更新全部订阅（标题栏的「更新全部」）。

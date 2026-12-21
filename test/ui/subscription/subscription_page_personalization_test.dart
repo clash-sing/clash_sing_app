@@ -664,6 +664,26 @@ void main() {
     }
   });
 
+  testWidgets('编辑时没有「选择文件」（换不了来源，放着一块点不了的键没有用）；添加时有', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    late int profileId;
+    await tester.runAsync(() async {
+      profileId = await profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, profileId: profileId);
+    expect(find.text('选择文件'), findsNothing);
+    expect(find.text('粘贴'), findsOneWidget);
+  });
+
+  testWidgets('添加时有「选择文件」', (tester) async {
+    await bootstrapDb(tester);
+    await pumpPage(tester, profileId: null);
+    expect(find.text('选择文件'), findsOneWidget);
+  });
+
   testWidgets('新建模式不渲染个性化区', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester, profileId: null);

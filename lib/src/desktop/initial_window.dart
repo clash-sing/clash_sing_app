@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+
 /// 窗口能拖到的最小尺寸。再窄，去掉图标侧栏（72）以后主页那一排——出站模式、出口 IP——写不全。
 const minimumWindowSize = Size(520, 600);
 
@@ -28,4 +30,42 @@ Offset initialWindowPosition({required Size size, required Offset origin, requir
     origin.dx + math.max(0.0, (available.width - size.width) / 2),
     origin.dy + math.max(0.0, (available.height - size.height) / 2),
   );
+}
+
+/// 上次关掉时窗口的位置和尺寸 [saved]（逻辑像素）还能不能照着用。[displays] 是现在每块屏幕的
+/// 可用区域。
+///
+/// 换了显示器、拔掉了第二块屏幕以后，上次的位置可能落在所有屏幕外面：窗口开出来看不见。
+/// 所以标题栏那一条（窗口最上面 40 像素）要有至少 100 像素宽露在某一块屏幕里，拖得回来，
+/// 才照着用；否则返回 null，按第一次打开的规则开。没存过、存的比最小尺寸 [minimum] 还小的
+/// 也返回 null。换到更小的屏幕以后，标题栏还在屏幕上，但上次的尺寸比那块屏幕的可用区域大：
+/// 窗口下面伸到屏幕外，也返回 null（Windows 上只大出看不见的边框的不算）。
+///
+/// [savedScale] 是存的时候窗口的缩放，[scale] 是启动窗口现在的缩放。Windows 上逻辑像素按窗口
+/// 当时的缩放换算成物理像素：两块屏缩放不同时，存在副屏上的逻辑坐标按主屏的缩放换回去，物理位置
+/// 和上次的不一样，可能落在所有屏幕外面。所以 Windows 上两者不同（或没存过缩放）时也返回 null。
+/// macOS 的窗口坐标是点，和屏幕的缩放无关，不比较缩放。
+Rect? restoredWindowBounds({
+  required Rect? saved,
+  required double? savedScale,
+  required double scale,
+  required List<Rect> displays,
+  required Size minimum,
+}) {
+  if (saved == null || saved.width < minimum.width || saved.height < minimum.height) return null;
+  if (defaultTargetPlatform == TargetPlatform.windows && savedScale != scale) return null;
+  final titleBar = Rect.fromLTWH(saved.left, saved.top, saved.width, 40);
+  for (final d in displays) {
+    final shown = titleBar.intersect(d);
+    // Windows 上尺寸留一点余量：窗口的范围包含左右和下边看不见的边框（各约 7 像素），贴边后的窗口比可用区域
+    // 大一点。宽高用同一个整数值 16，高度方向因此多放过几个像素
+    final slack = defaultTargetPlatform == TargetPlatform.windows ? 16.0 : 0.0;
+    if (shown.width >= 100 &&
+        shown.height >= 20 &&
+        saved.width <= d.width + slack &&
+        saved.height <= d.height + slack) {
+      return saved;
+    }
+  }
+  return null;
 }

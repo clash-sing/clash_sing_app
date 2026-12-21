@@ -962,13 +962,13 @@ abstract class S {
   /// No description provided for @serviceNotInstalledTitle.
   ///
   /// In zh, this message translates to:
-  /// **'未检测到系统服务'**
+  /// **'没有检测到系统服务'**
   String get serviceNotInstalledTitle;
 
   /// No description provided for @serviceNotInstalledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
+  /// **'Clash Sing 连接时要用到它。安装时会请求管理员权限。'**
   String get serviceNotInstalledMessage;
 
   /// No description provided for @desktopSection.
@@ -1238,13 +1238,13 @@ abstract class S {
   /// No description provided for @helperUpdateDialogTitle.
   ///
   /// In zh, this message translates to:
-  /// **'发现服务组件新版本'**
+  /// **'系统服务有新版本'**
   String get helperUpdateDialogTitle;
 
   /// No description provided for @helperUpdateDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。'**
   String get helperUpdateDialogMessage;
 
   /// No description provided for @helperUpdateRestartNow.
@@ -1274,7 +1274,7 @@ abstract class S {
   /// No description provided for @serviceRestoreDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。'**
   String get serviceRestoreDialogMessage;
 
   /// No description provided for @serviceRestoreStartNow.
@@ -1294,6 +1294,48 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'正在启动服务，请稍候…'**
   String get serviceRestoreStarting;
+
+  /// No description provided for @serviceInstallNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装服务'**
+  String get serviceInstallNow;
+
+  /// No description provided for @serviceInstallLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'以后再说'**
+  String get serviceInstallLater;
+
+  /// No description provided for @serviceInstalling.
+  ///
+  /// In zh, this message translates to:
+  /// **'接下来会弹出管理员权限确认，同意后继续安装。'**
+  String get serviceInstalling;
+
+  /// No description provided for @serviceInstallingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在安装系统服务'**
+  String get serviceInstallingTitle;
+
+  /// No description provided for @serviceInstallFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务没有装上'**
+  String get serviceInstallFailedTitle;
+
+  /// No description provided for @serviceInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有系统服务就连不上。可能是在管理员权限确认上点了「否」。'**
+  String get serviceInstallFailed;
+
+  /// No description provided for @close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get close;
 
   /// No description provided for @on.
   ///
@@ -1480,6 +1522,24 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
+
+  /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'首次连接要下载分流规则，没有下载下来：检查网络后重试。'**
+  String get connectFailRuleSetHint;
+
+  /// 桌面端：连接失败的原因认出是本机端口被占用时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**
+  String get connectFailPortInUseCloseApp;
+
+  /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。'**
+  String get connectFailBadConfig;
 
   /// No description provided for @daysUnit.
   ///
@@ -2189,6 +2249,12 @@ abstract class S {
   /// **'打开订阅主页'**
   String get a11yOpenSubscriptionSite;
 
+  /// 桌面端：连接失败时内核原文旁边「复制」按钮的读屏名称，看得见的字仍是「复制」
+  ///
+  /// In zh, this message translates to:
+  /// **'复制错误原文'**
+  String get a11yCopyRawReason;
+
   /// No description provided for @syncAllSubscriptions.
   ///
   /// In zh, this message translates to:
@@ -2573,6 +2639,12 @@ abstract class S {
   /// **'没有匹配的节点'**
   String get noMatchingProxies;
 
+  /// No description provided for @copy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get copy;
+
   /// No description provided for @copied.
   ///
   /// In zh, this message translates to:
@@ -2885,10 +2957,10 @@ abstract class S {
   /// **'更新中'**
   String get tvSubUpdating;
 
-  /// 电视日志页：筛选对话框标题下的说明（筛选只管以后收进来的日志；对话框没有「确定」，按返回键关）
+  /// 电视日志页：筛选对话框标题下的说明（筛选决定显示哪些行，关掉的等级也不再收新行；对话框没有「确定」，按返回键关）
   ///
   /// In zh, this message translates to:
-  /// **'勾上的等级以后才收进来，已经显示的不变；按返回键关闭'**
+  /// **'关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭'**
   String get tvLogFilterNote;
 
   /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）

@@ -1,9 +1,12 @@
 import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('上次的窗口位置', restoredBoundsTests);
+
   const preferred = Size(856, 700);
   const minimum = minimumWindowSize;
 
@@ -82,5 +85,108 @@ void main() {
       initialWindowPosition(size: minimum, origin: const Offset(10, 30), available: const Size(360, 500)),
       const Offset(10, 30),
     );
+  });
+}
+
+/// 上次关掉时窗口在哪、多大：下次照着开。上次的位置现在落在所有屏幕外面（换了显示器）时不用。
+void restoredBoundsTests() {
+  const minimum = Size(400, 600);
+  const screen = Rect.fromLTWH(0, 0, 1920, 1040);
+  const right = Rect.fromLTWH(1920, 0, 1920, 1040);
+
+  Rect? restore(Rect? saved, List<Rect> displays, {double savedScale = 1.0, double scale = 1.0}) =>
+      restoredWindowBounds(saved: saved, savedScale: savedScale, scale: scale, displays: displays, minimum: minimum);
+
+  test('上次的位置在屏幕里：照着开', () {
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(restore(saved, [screen]), saved);
+  });
+
+  test('上次在第二块屏幕上，现在只剩一块：不用，回到默认', () {
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restore(saved, [screen]), isNull);
+    expect(restore(saved, [screen, right]), saved);
+  });
+
+  test('标题栏落在屏幕上边外面（拖不回来）：不用', () {
+    const saved = Rect.fromLTWH(300, -200, 900, 700);
+    expect(restore(saved, [screen]), isNull);
+  });
+
+  test('比最小尺寸还小（存坏了）：不用；没存过：不用', () {
+    expect(restore(const Rect.fromLTWH(0, 0, 100, 100), [screen]), isNull);
+    expect(restore(null, [screen]), isNull);
+  });
+
+  test('窗口一大半在屏幕外、标题栏还露着一截能拖：照着开', () {
+    const saved = Rect.fromLTWH(1700, 300, 900, 700);
+    expect(restore(saved, [screen]), saved);
+  });
+
+  // 接着大屏时存下的大窗口，换到小屏幕以后标题栏还在屏幕上，但窗口比屏幕大，下面伸到屏幕外
+  test('上次的尺寸比标题栏所在那块屏幕的可用区域大：不用，回到默认', () {
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    expect(restore(const Rect.fromLTWH(0, 0, 1600, 1000), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1000, 1000), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1600, 700), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 728), [small]), const Rect.fromLTWH(0, 0, 1366, 728));
+  });
+
+  void onPlatform(TargetPlatform platform) {
+    debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  }
+
+  // Windows 上窗口的范围包含左右和下边看不见的边框（约 7 像素）：贴边成整屏高的窗口，存下来的
+  // 尺寸比可用区域大一点，仍是放得下的窗口
+  test('Windows 上只比可用区域大出看不见的边框（贴边后的窗口）：照着开；再大就不用', () {
+    onPlatform(TargetPlatform.windows);
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    const snapped = Rect.fromLTWH(-7, 0, 697, 735);
+    expect(restore(snapped, [small]), snapped);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366 + 16, 728 + 16), [small]), const Rect.fromLTWH(0, 0, 1366 + 16, 728 + 16));
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 728 + 17), [small]), isNull);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366 + 17, 728), [small]), isNull);
+  });
+
+  // 余量只给 Windows：别的平台窗口范围里没有那圈边框，大出一点也是放不下
+  test('macOS 上比可用区域大出几像素：不用', () {
+    onPlatform(TargetPlatform.macOS);
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    expect(restore(const Rect.fromLTWH(0, 0, 1366, 738), [small]), isNull);
+  });
+
+  // Windows：逻辑像素按存的时候窗口所在屏幕的缩放换算；启动窗口的缩放不同时，同样的逻辑像素
+  // 换回物理像素落在别的地方，可能在所有屏幕外面
+  test('Windows 上存的时候的缩放和现在的不同：不用，回到默认', () {
+    onPlatform(TargetPlatform.windows);
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restore(saved, [screen, right], savedScale: 1.0, scale: 1.5), isNull);
+    expect(restore(saved, [screen, right], savedScale: 1.5, scale: 1.0), isNull);
+  });
+
+  test('Windows 上存的时候的缩放和现在的相同：照着开', () {
+    onPlatform(TargetPlatform.windows);
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(restore(saved, [screen], savedScale: 1.5, scale: 1.5), saved);
+  });
+
+  test('Windows 上没存过缩放：不用', () {
+    onPlatform(TargetPlatform.windows);
+    const saved = Rect.fromLTWH(300, 120, 900, 700);
+    expect(
+      restoredWindowBounds(saved: saved, savedScale: null, scale: 1.0, displays: [screen], minimum: minimum),
+      isNull,
+    );
+  });
+
+  // macOS 的窗口坐标是点，和屏幕的缩放无关：内置 2x 屏加外接 1x 屏时两个缩放总是不同，也要照着开
+  test('macOS 上存的时候的缩放和现在的不同：照着开', () {
+    onPlatform(TargetPlatform.macOS);
+    const saved = Rect.fromLTWH(2200, 100, 900, 700);
+    expect(restore(saved, [screen, right], savedScale: 1.0, scale: 2.0), saved);
+    expect(restore(saved, [screen, right], savedScale: 2.0, scale: 1.0), saved);
+    // 位置落在所有屏幕外面时照旧不用
+    expect(restore(saved, [screen], savedScale: 1.0, scale: 2.0), isNull);
   });
 }

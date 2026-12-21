@@ -18,10 +18,15 @@ Website: [clashsing.com](https://clashsing.com)
   <img src="docs/screenshots/android-nodes.png" width="230" alt="Node list: switch nodes">
 </p>
 
+<p>
+  <img src="docs/screenshots/android-tablet.png" width="345" alt="Android tablet in landscape: nodes listed on the home screen">
+  <img src="docs/screenshots/android-tv.png" width="345" alt="Android TV: home screen designed for the remote">
+</p>
+
 ## What it does
 
 - **Import subscriptions**: subscription links in three formats: Clash (YAML), sing-box (JSON), and V2Ray share links (a list of links in standard Base64, padded with `=` to a multiple of 4; the URL-safe variant and Base64 without padding are not supported; vless, vmess, trojan, ss, hysteria2 (including hy2), hysteria, and anytls are supported). Clash and V2Ray subscriptions are converted to a sing-box config on import (routing uses the app's default rules rather than the rules in a Clash subscription); individual nodes that cannot be used are skipped automatically, with the reasons listed on the subscription entry. A single share link (such as `vless://…`) cannot be imported directly. On Android phones, tablets, and Windows you can also import a local file (json, yaml, yml, or txt); on Android TV you can scan a QR code on the "Add from phone" page to send a subscription link from a phone on the same local network.
-- **One-tap connect**: accept the system permission prompts (on first connect on Android, on first launch on Windows); once connected, traffic goes through the node or direct, according to the selected mode.
+- **One-tap connect**: accept the system permission prompts (on first connect on Android, on first launch on Windows; on Windows, again when you connect after an upgrade if the background service needs updating); once connected, traffic goes through the node or direct, according to the selected mode.
 - **Switch nodes**: change the node on the home screen (tablets and Windows list nodes directly on the home screen); traffic moves to the new node right away.
 - **Custom rules**: on Android phones, tablets, and Windows, add global or per-subscription routing rules (matching domain, domain suffix, keyword, or regex, IP CIDR, or port; also Android package name on Android, and process name or path on Windows) to send traffic direct, block it, or route it through a proxy; per-subscription rules can also target a specific proxy group in that subscription.
 - **Disconnect cleanly**: on disconnect the virtual network interface is removed and the phone goes back to a direct connection.
