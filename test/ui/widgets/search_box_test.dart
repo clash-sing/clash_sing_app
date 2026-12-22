@@ -97,4 +97,24 @@ void main() {
     );
     expect(tester.getSize(find.byType(SearchBox)).height, 48);
   });
+
+  // 占位字是粗体时看着像已经填好的值。桌面上和别处的输入框一样用常规字重；手机不变
+  testWidgets('桌面上占位字是常规字重，输入的字是粗体', (tester) async {
+    await pump(tester);
+    final hint = DefaultTextStyle.of(tester.element(find.text('search'))).style.merge(
+      tester.widget<Text>(find.text('search')).style,
+    );
+    expect(hint.fontWeight, FontWeight.w400);
+    await tester.enterText(find.byType(TextField), 'node');
+    await tester.pump();
+    expect(tester.widget<EditableText>(find.byType(EditableText)).style.fontWeight, FontWeight.w600);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('手机上占位字的字重不变', (tester) async {
+    await pump(tester);
+    final hint = DefaultTextStyle.of(tester.element(find.text('search'))).style.merge(
+      tester.widget<Text>(find.text('search')).style,
+    );
+    expect(hint.fontWeight, FontWeight.w600);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }

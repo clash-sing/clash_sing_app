@@ -212,8 +212,10 @@ begin
   end;
 end;
 
-// 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing。
-// 不用 [UninstallDelete]+{localappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
+// 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing（订阅配置文件、MMKV）
+// 和 %AppData%\com.clashsing（Roaming，数据库 clash_sing.db；目录名来自 Runner.rc 的 CompanyName）。
+// 只删 Local 的话，重装后数据库里仍选着旧订阅，它的配置文件却已经没了。
+// 不用 [UninstallDelete]+{localappdata}/{userappdata}：后者在 admin 卸载模式下解析到管理员账户目录，
 // 而非实际使用 App 的用户目录（Inno Setup 的 UsedUserAreasWarning）。遍历所有用户最彻底。
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
@@ -248,6 +250,9 @@ begin
          (FindRec.Name <> '.') and (FindRec.Name <> '..') then
       begin
         Target := UsersDir + FindRec.Name + '\AppData\Local\com.clashsing';
+        if DirExists(Target) then
+          DelTree(Target, True, True, True);
+        Target := UsersDir + FindRec.Name + '\AppData\Roaming\com.clashsing';
         if DirExists(Target) then
           DelTree(Target, True, True, True);
       end;

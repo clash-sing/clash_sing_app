@@ -256,7 +256,12 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
               itemHeight: pointerExtent(48),
               selected: _modes.indexOf(state.mode).clamp(0, 2),
               labelOf: (i) => labels[i],
-              onSelect: (i) => cubit.updateMode(_modes[i]),
+              onSelect: (i) {
+                if (_modes[i] == state.mode) return;
+                cubit.updateMode(_modes[i]);
+                // 换了方式，列表按那一种方式的名单重新排过：回到最上面，先看到已选的应用
+                _pinnedCover()?.state.position.jumpTo(0);
+              },
               itemBuilder: (context, i, selected) =>
                   FitLabel(labels[i], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             ),
@@ -448,7 +453,7 @@ class _AppItem extends StatelessWidget {
   static const double _packageSize = 11;
   static const double _padding = 8;
 
-  // 一行字的高度按字号的 1.5 倍估：汉字落到系统字体，一行比拉丁字母高，估得宽一点
+  // 一行字的高度按字号的 1.5 倍估：汉字用中文字体，一行比拉丁字母高，估得宽一点
   static const double _lineHeight = 1.5;
 
   /// 按系统字号估一行应用的高度：两行字各自按系统字号放大，加上不缩放的上下内边距。

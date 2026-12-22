@@ -1,7 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +20,7 @@ void main() {
     bool logsSelected = false,
     Widget? status,
     double height = 700,
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(900, height);
@@ -25,7 +28,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
-        locale: const Locale('zh'),
+        locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
         home: Scaffold(
@@ -53,10 +56,45 @@ void main() {
 
   const power = ValueKey('power-button');
 
+  testWidgets('英文界面：订阅那一项写 Subscriptions，和订阅页的标题、按钮同一个词', (tester) async {
+    await pump(tester, locale: const Locale('en'));
+    expect(find.text('Subscriptions'), findsOneWidget);
+    expect(find.text('Profiles'), findsNothing);
+  });
+
+  testWidgets('规则那一项和别的导航项一样是两个字：写「规则」，英文 Rules', (tester) async {
+    await pump(tester);
+    expect(find.text('规则'), findsOneWidget);
+    expect(find.text('附加规则'), findsNothing);
+    await pump(tester, locale: const Locale('en'));
+    expect(find.text('Rules'), findsOneWidget);
+    expect(find.text('Append rules'), findsNothing);
+  });
+
+  TextStyle? styleOf(WidgetTester tester, Finder text) => tester.renderObject<RenderParagraph>(text).text.style;
+
+  testWidgets('鼠标操作的平台：导航项 15 号，没选中的常规字重，选中的粗体', (tester) async {
+    await pump(tester, index: 0);
+    expect(styleOf(tester, find.text('主页'))?.fontWeight, FontWeight.w700);
+    for (final name in ['节点', '订阅', '规则', '设置']) {
+      final style = styleOf(tester, find.text(name));
+      expect(style?.fontWeight, FontWeight.w400, reason: name);
+      expect(style?.fontSize, 15, reason: name);
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 42 高、间隔 4）', (tester) async {
+    await pump(tester, index: 0);
+    expect(tester.getSize(find.byType(DesktopSidebar)).width, 232);
+    expect(tester.widget<Icon>(find.byIcon(CsIcons.public)).size, 22);
+    final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
+    expect(step, 46);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
     final picked = <int>[];
     await pump(tester, onDestination: picked.add);
-    for (final (i, name) in ['主页', '节点', '订阅', '附加规则', '设置'].indexed) {
+    for (final (i, name) in ['主页', '节点', '订阅', '规则', '设置'].indexed) {
       expect(find.text(name), findsOneWidget, reason: name);
       await tester.tap(find.text(name));
       await tester.pump(const Duration(milliseconds: 400));
@@ -106,6 +144,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(opened, 1);
     expect(picked, isEmpty);
+  });
+
+  testWidgets('日志的图标是一张文档，和附加规则（几条横线加「+」）一眼分得开；选没选中都是它', (tester) async {
+    IconData iconOf(String label) => tester
+        .widget<Icon>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Icon)))
+        .icon!;
+    for (final selected in [false, true]) {
+      await pump(tester, onLogs: () {}, logsSelected: selected);
+      final logs = iconOf('日志');
+      expect(logs, Icons.description_outlined, reason: selected ? '选中' : '没选中');
+      expect(logs, isNot(iconOf('规则')));
+    }
   });
 
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {

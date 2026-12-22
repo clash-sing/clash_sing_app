@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -5,8 +7,10 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 节点列表里的一块。
@@ -32,11 +36,19 @@ class ProxyTile extends StatelessWidget {
     this.reserveOpen = false,
     this.inert = false,
     this.inUse = false,
+    this.willUse = false,
     this.onTap,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作（右键菜单的那几项）：挂在这一行自己的节点上。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 现在的流量实际走的是这个节点，但选中的不是它（选中的是一个组，组落到了它）。
   final bool inUse;
+
+  /// 没连接：连上以后会用这个节点（上次用的那一个，主页写的「连接后使用」）。
+  final bool willUse;
 
   /// 按鼠标的尺寸排：一行（单列高 36，多列高 34），没选中时平时没有底色、鼠标移上去才有。
   final bool dense;
@@ -105,6 +117,7 @@ class ProxyTile extends StatelessWidget {
       spokenNodeName(name, l10n.a11ySeparator),
       if (via != null) l10n.a11yVia(via!),
       if (inUse) l10n.nodeInUse,
+      if (willUse) l10n.willUse,
       spokenLatency(l10n, delay: delay, tested: tested),
     ].join(l10n.a11ySeparator);
     if (dense) {
@@ -113,6 +126,7 @@ class ProxyTile extends StatelessWidget {
         builder: (context, hovered) => Tile(
           radius: radius,
           semanticLabel: label,
+          customSemanticsActions: customSemanticsActions,
           // 选中：品牌的面板色（实心深蓝留给侧栏和分段选择）；鼠标停着：淡一档
           color: selected
               ? DesktopLook.selectedFill(tone)
@@ -201,6 +215,7 @@ class ProxyTile extends StatelessWidget {
     return Tile(
       radius: radius,
       semanticLabel: label,
+      customSemanticsActions: customSemanticsActions,
       color: dark ? tone.sel : tone.card,
       // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
       padding: EdgeInsets.fromLTRB(
@@ -223,6 +238,7 @@ class ProxyTile extends StatelessWidget {
     // 这一行的底是淡的（选中也是）：字不反白
     final muted = tone.mut;
     final parts = splitNodeName(name);
+    final (flag, primary) = splitFlag(parts.primary);
     final tail = via != null
         ? '→ ${splitNodeName(via!).primary}'
         : compact && !showSuffix
@@ -230,8 +246,8 @@ class ProxyTile extends StatelessWidget {
         : parts.secondary;
     return Row(
       children: [
-        // 嵌套的代理组：名字前面一个小方块，和节点分开
-        if (isGroup && !compact)
+        // 嵌套的代理组：名字前面一个小方块，和节点分开。多列的格子里也画：主页的快速切换里组和节点排在一起
+        if (isGroup)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: Container(
@@ -243,35 +259,24 @@ class ProxyTile extends StatelessWidget {
               ),
             ),
           ),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: parts.primary,
-              children: [
-                if (tail != null && tail.isNotEmpty)
-                  TextSpan(
-                    text: '  $tail',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: muted),
-                  ),
-                // 实际在用的那一行：行首的圆点之外，字里也写出来
-                if (inUse)
-                  TextSpan(
-                    text: '  ${S.of(context).nodeInUse}',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
-                  ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
-            strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.3,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? tone.sel : tone.ink,
-            ),
+        // 名字自己带的国旗：单独一格，比字大一点，一列对齐
+        if (flag != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FlagBadge(flag, fontSize: 17),
           ),
+        Expanded(
+          child: compact && type != null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _nameWithMark(context, tone, primary: primary, tail: tail),
+                    const SizedBox(height: 3),
+                    Text(type!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted)),
+                  ],
+                )
+              : _nameWithMark(context, tone, primary: primary, tail: tail),
         ),
         if (!compact && showType && type != null) ...[
           const SizedBox(width: 12),
@@ -310,6 +315,65 @@ class ProxyTile extends StatelessWidget {
         // 行尾留给「›」的地方（它画在这一行的上面一层，见 build）
         if (reserveOpen && !compact) const SizedBox(width: openWidth),
       ],
+    );
+  }
+
+  /// 名字（后面跟副行或落点）和「正在使用」「连接后使用」标记。名字放不下时先截名字，标记留着；
+  /// 名字写不全时鼠标停着的提示里也写上标记。
+  Widget _nameWithMark(BuildContext context, AppTone tone, {required String primary, required String? tail}) {
+    final l10n = S.of(context);
+    final mark = [if (inUse) l10n.nodeInUse, if (willUse) l10n.willUse];
+    // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
+    const strut = StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true);
+    final nameText = Text.rich(
+      TextSpan(
+        text: primary,
+        children: [
+          if (tail != null && tail.isNotEmpty)
+            TextSpan(
+              text: '  $tail',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut),
+            ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      strutStyle: strut,
+      style: TextStyle(
+        fontSize: 13,
+        height: 1.3,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? tone.sel : tone.ink,
+      ),
+    );
+    final full = via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}';
+    if (mark.isEmpty) return FullTextTip(message: full, child: nameText);
+    return FullTextTip(
+      message: [full, ...mark].join('  '),
+      // 实际在用的那一行：行首的圆点之外，字里也写出来。没连接时上次用的那一行：和主页的「连接后使用」对上
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final markText = '  ${mark.join('  ')}';
+          final markStyle = TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600, color: tone.mut);
+          // 标记一般整段留着、先截名字；字号放大、列表又窄，连标记都放不下时，标记也跟着截，不溢出
+          final markWidth = textLineWidth(context, markText, markStyle);
+          final markWidget = Text(
+            markText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            strutStyle: strut,
+            style: markStyle,
+          );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(child: nameText),
+              if (markWidth <= box.maxWidth) markWidget else Flexible(child: markWidget),
+            ],
+          );
+        },
+      ),
     );
   }
 

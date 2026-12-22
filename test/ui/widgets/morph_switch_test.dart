@@ -55,6 +55,18 @@ void main() {
     expect(opacityOf(tester, 'only-b'), 1);
   });
 
+  testWidgets('旧的淡完了新的才出现：任何一帧都不会两份叠着看得见', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    while (find.text('only-a').evaluate().isNotEmpty) {
+      final both = [opacityOf(tester, 'only-a'), opacityOf(tester, 'only-b')];
+      expect(both, contains(0));
+      await step(tester, 10);
+    }
+    expect(opacityOf(tester, 'only-b'), 1);
+  });
+
   testWidgets('离场的那一份是原来的那一份（不重建：滚动位置、里面的状态都还在）', (tester) async {
     var inits = 0;
     Widget probe(bool second) => MaterialApp(

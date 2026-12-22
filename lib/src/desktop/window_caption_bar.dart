@@ -17,7 +17,7 @@ bool ownsTitleBar(TargetPlatform platform) =>
 /// Windows：窗口顶上的一条。右边是最小化、最大化（或还原）、关闭，其余整条能拖动窗口，
 /// 双击最大化。别的平台原样返回 [child]。
 ///
-/// 这一条没有自己的底色：透出下面的界面底色，窗口的顶和界面之间没有色差。
+/// 这一条没有自己的底色：透出下面的窗口外框，和侧栏是同一块。
 class WindowCaptionBar extends StatefulWidget {
   const WindowCaptionBar({super.key, required this.child});
 
@@ -62,6 +62,19 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
     }
   }
 
+  /// 窗口在不在前台。不在前台时右边三个按钮变淡，和系统画的窗口一样。
+  bool _focused = true;
+
+  @override
+  void onWindowFocus() {
+    if (mounted && !_focused) setState(() => _focused = true);
+  }
+
+  @override
+  void onWindowBlur() {
+    if (mounted && _focused) setState(() => _focused = false);
+  }
+
   @override
   void onWindowMaximize() => _sync();
 
@@ -96,16 +109,17 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
         // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
         ValueListenableBuilder<int>(
           valueListenable: DesktopDialogRoute.open,
-          builder: (context, open, child) => AnimatedContainer(
-            duration: Motion.fade,
-            foregroundDecoration: BoxDecoration(
-              // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
-              color: DesktopDialogRoute.scrim.withValues(
-                alpha: 1 - math.pow(1 - DesktopDialogRoute.scrim.a, open.clamp(0, 4)).toDouble(),
+          builder: (context, open, child) {
+            final scrim = DesktopDialogRoute.scrimOf(context);
+            return AnimatedContainer(
+              duration: Motion.fade,
+              foregroundDecoration: BoxDecoration(
+                // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
+                color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
               ),
-            ),
-            child: child,
-          ),
+              child: child,
+            );
+          },
           child: SizedBox(
           key: const ValueKey('window-caption'),
           height: WindowCaptionBar.height,
@@ -122,27 +136,37 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
                   child: const DragToMoveArea(child: SizedBox.expand()),
                 ),
               ),
-              _named(
-                l10n?.windowMinimize,
-                () => _run(windowManager.minimize),
-                (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
-              ),
-              if (_maximized)
-                _named(
-                  l10n?.windowRestore,
-                  () => _run(windowManager.unmaximize),
-                  (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
-                )
-              else
-                _named(
-                  l10n?.windowMaximize,
-                  () => _run(windowManager.maximize),
-                  (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+              // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
+              AnimatedOpacity(
+                opacity: _focused ? 1 : 0.45,
+                duration: Motion.fade,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _named(
+                      l10n?.windowMinimize,
+                      () => _run(windowManager.minimize),
+                      (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
+                    ),
+                    if (_maximized)
+                      _named(
+                        l10n?.windowRestore,
+                        () => _run(windowManager.unmaximize),
+                        (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
+                      )
+                    else
+                      _named(
+                        l10n?.windowMaximize,
+                        () => _run(windowManager.maximize),
+                        (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+                      ),
+                    _named(
+                      l10n?.windowClose,
+                      () => _run(windowManager.close),
+                      (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
+                    ),
+                  ],
                 ),
-              _named(
-                l10n?.windowClose,
-                () => _run(windowManager.close),
-                (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
               ),
             ],
           ),

@@ -59,11 +59,15 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.settings => withPrimary('5'),
     DesktopCommand.addSubscription => withPrimary('N'),
     DesktopCommand.search => withPrimary('F'),
-    DesktopCommand.openLogs => withPrimary('L'),
-    DesktopCommand.togglePower => withPrimary('Enter'),
+    DesktopCommand.openLogs => withPrimary('6'),
+    // Mac 键盘上回车那颗键叫 Return
+    DesktopCommand.togglePower => withPrimary(mac ? 'Return' : 'Enter'),
     DesktopCommand.testLatency => 'F5',
   };
 }
+
+/// 用键盘打开右键菜单的写法（右键菜单那一层自己听这个键，见 ContextMenuRegion；不是 [DesktopCommand]）。
+String contextMenuShortcutLabel({bool? macOS}) => (macOS ?? io.Platform.isMacOS) ? '⇧F10' : 'Shift+F10';
 
 /// 在桌面主框架上听键盘命令。
 ///

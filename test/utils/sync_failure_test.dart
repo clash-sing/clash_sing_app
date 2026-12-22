@@ -140,7 +140,7 @@ void main() {
     // 链接本身不对：重试没有用，去改链接
     expect(syncFailureActionFor(SyncFailure.linkInvalid), SyncFailureAction.edit);
     expect(syncFailureActionFor(SyncFailure.notSubscription), SyncFailureAction.edit);
-    // 证书校验没过：去这个订阅的编辑页，那里有它自己的「跳过证书校验」
+    // 证书校验没过：去这个订阅的编辑页，那里有它自己的「允许不安全连接」
     expect(syncFailureActionFor(SyncFailure.certificate), SyncFailureAction.certificate);
   });
 
@@ -149,10 +149,85 @@ void main() {
     setUpAll(() async => zh = await S.delegate.load(const Locale('zh')));
 
     test('写中文的原因类别', () {
-      expect(saveFailedText(zh, SyncFailure.timeout), '保存失败：超时');
       expect(saveFailedText(zh, SyncFailure.linkInvalid), '保存失败：链接失效');
-      expect(saveFailedText(zh, SyncFailure.notSubscription), '保存失败：内容不是订阅');
+      expect(saveFailedText(zh, SyncFailure.serverError), '保存失败：服务器出错');
       expect(saveFailedText(zh, SyncFailure.fileUnreadable), '保存失败：文件读不了');
+    });
+
+    test('连不上、超时：写清楚是订阅服务器，下一步是检查网络；网络没问题时找服务商', () {
+      expect(saveFailedText(zh, SyncFailure.timeout), '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。');
+      expect(saveFailedText(zh, SyncFailure.unreachable), '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。');
+    });
+
+    test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
+      expect(
+        saveFailedText(zh, SyncFailure.notSubscription),
+        '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。',
+      );
+      expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
+    });
+
+    test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
+      String code(SyncFailure f, int status) => saveFailedText(zh, f, statusCode: status);
+      expect(code(SyncFailure.linkInvalid, 404), '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 410), '保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 401), '保存失败：订阅地址拒绝访问（401）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 403), '保存失败：订阅地址拒绝访问（403）。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.linkInvalid, 400), '保存失败：订阅地址返回 400。请到服务商那里重新复制订阅链接。');
+      expect(code(SyncFailure.serverError, 429), '保存失败：请求太频繁（429）。请过几分钟再保存。');
+    });
+
+    test('服务器出错（5xx）：写出状态码，下一步是过几分钟再保存；一直这样找服务商', () {
+      expect(
+        saveFailedText(zh, SyncFailure.serverError, statusCode: 502),
+        '保存失败：订阅服务器出错（502）。请过几分钟再保存；一直这样请联系服务商。',
+      );
+    });
+
+    test('单个节点链接：说清楚不是订阅链接，下一步是导入服务商给的订阅链接', () {
+      expect(saveFailedText(zh, SyncFailure.nodeLink), '保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。');
+    });
+
+    test('英文与繁体也是完整的句子，带状态码', () async {
+      final en = await S.delegate.load(const Locale('en'));
+      final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+      expect(
+        saveFailedText(en, SyncFailure.linkInvalid, statusCode: 403),
+        "Couldn't save: The subscription URL denied access (403). Copy the subscription link from your provider again.",
+      );
+      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。');
+      expect(
+        saveFailedText(en, SyncFailure.notSubscription),
+        "Couldn't save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.",
+      );
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。');
+      for (final l10n in [en, hant]) {
+        expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
+        expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
+        expect(saveFailedText(l10n, SyncFailure.notSubscription), l10n.saveFailedNoNodes);
+        expect(saveFailedText(l10n, SyncFailure.nodeLink), l10n.saveFailedNodeLink);
+        // 繁体继承简体：某句漏译时会回退成简体，上面的比较认不出来。
+        for (final f in [SyncFailure.timeout, SyncFailure.unreachable, SyncFailure.notSubscription, SyncFailure.nodeLink]) {
+          expect(saveFailedText(l10n, f), isNot(saveFailedText(zh, f)), reason: '$f');
+        }
+      }
+      // 带状态码的几句：等于本语言自己的句子；繁体另外不能和简体一样（漏译回退成简体时会相同）。
+      for (final l10n in [en, hant]) {
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 410), l10n.saveFailedGone);
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 403), l10n.saveFailedAccessDenied(403));
+        expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 429), l10n.saveFailedTooManyRequests);
+        expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 400), l10n.saveFailedHttpStatus(400));
+        expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 502), l10n.saveFailedServerError(502));
+      }
+      for (final (f, code) in [
+        (SyncFailure.linkInvalid, 410),
+        (SyncFailure.linkInvalid, 403),
+        (SyncFailure.serverError, 429),
+        (SyncFailure.linkInvalid, 400),
+        (SyncFailure.serverError, 502),
+      ]) {
+        expect(saveFailedText(hant, f, statusCode: code), isNot(saveFailedText(zh, f, statusCode: code)), reason: '$code');
+      }
     });
 
     test('原因不明：没有别的线索，带上原文的第一行（最多 80 个字符）；连原文也没有才只写「保存失败」', () {
@@ -163,16 +238,15 @@ void main() {
       final long = saveFailedText(zh, SyncFailure.other, detail: 'x' * 200);
       expect(long, '保存失败：${'x' * 80}…');
       // 认得出原因时不带原文
-      expect(saveFailedText(zh, SyncFailure.timeout, detail: 'SocketException: …'), '保存失败：超时');
+      expect(saveFailedText(zh, SyncFailure.linkInvalid, detail: 'SocketException: …'), '保存失败：链接失效');
     });
 
-    test('证书问题：是一句完整的话，指向下面这个订阅自己的「跳过证书校验」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
+    test('证书问题：是一句完整的话，指向下面这个订阅自己的「允许不安全连接」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
       final text = saveFailedText(zh, SyncFailure.certificate);
       expect(text, zh.saveFailedCertificate);
       expect(text, startsWith('保存失败：证书问题'));
-      expect(text, contains('跳过证书校验'));
+      expect(text, contains('下面的「允许不安全连接」'));
       expect(text, contains(zh.on));
-      expect(text, isNot(contains('允许不安全连接')));
       final en = await S.delegate.load(const Locale('en'));
       final english = saveFailedText(en, SyncFailure.certificate);
       // 不是用读屏的分隔符把两段拼起来的：没有「, You」这种逗号后面大写的写法

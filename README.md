@@ -4,13 +4,17 @@
 
 sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box、V2Ray），一键连接，随时切换节点。
 
+- 安卓手机、平板、安卓电视与电视盒子用同一个 App，不用另装电视版；安卓 8.0 及以上
+- Windows 10、11 另有安装包
+- 没有账号，不用登录
+
 [![Release](https://img.shields.io/github/v/release/clash-sing/clash_sing_app)](https://github.com/clash-sing/clash_sing_app/releases/latest)
 [![License](https://img.shields.io/github/license/clash-sing/clash_sing_app)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%E8%AE%A8%E8%AE%BA%E7%BE%A4-2CA5E0?logo=telegram)](https://t.me/clash_sing)
 
-**[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**
+**[下载最新版本 →](https://github.com/clash-sing/clash_sing_app/releases/latest)**（选哪个安装包见[下载与安装](#下载与安装)） · 官网：[clashsing.com](https://clashsing.com)
 
-官网：[clashsing.com](https://clashsing.com)
+好用的话给它点个 ⭐ Star，让更多人找到它。
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="首页：已连接，显示当前节点">
@@ -18,12 +22,17 @@ sing-box 内核的开源代理客户端。粘贴订阅链接（Clash、sing-box�
   <img src="docs/screenshots/android-nodes.png" width="230" alt="节点列表：切换节点">
 </p>
 
+<p>
+  <img src="docs/screenshots/android-tablet.png" width="345" alt="安卓平板横屏：首页直接列出节点">
+  <img src="docs/screenshots/android-tv.png" width="345" alt="安卓 TV：按遥控器设计的首页">
+</p>
+
 ## 能做什么
 
 - **导入订阅**：支持三种格式的订阅链接：Clash（YAML）、sing-box（JSON）、V2Ray 分享链接（标准 Base64 编码的链接列表，按标准用 `=` 补齐到 4 的倍数；不支持 URL-safe 写法，也不支持省略补齐；支持 vless、vmess、trojan、ss、hysteria2（含 hy2）、hysteria、anytls）。Clash 和 V2Ray 订阅导入时转成 sing-box 配置（分流使用 App 默认规则，不使用 Clash 订阅自带的规则）；订阅里个别不能用的节点会自动跳过，并在订阅条目里列出原因。单个分享链接（如 `vless://…`）不能直接导入。安卓手机、平板与 Windows 也能导入本地文件（json、yaml、yml、txt）；安卓 TV 可在「用手机添加订阅」页扫码，从同一局域网的手机发送订阅链接。
-- **一键连接**：按系统提示授权（安卓在第一次连接时，Windows 在第一次启动时）；连接后，流量按所选模式经节点或直连。
+- **一键连接**：按系统提示授权（安卓在第一次连接时，Windows 在第一次启动时；Windows 升级后如果后台服务也要更新，连接时会再请求）；连接后，流量按所选模式经节点或直连。
 - **切换节点**：在首页直接换节点（平板与桌面端首页直接列出节点），流量随即改走新节点。
-- **自定义规则**：在安卓手机、平板与 Windows 上可添加全局或单个订阅的分流规则（按域名、域名后缀/关键字/正则、IP 网段、端口、安卓应用包名匹配），指定直连、阻断或走代理；单个订阅的规则还可指定走该订阅里的哪个代理组。
+- **自定义规则**：在安卓手机、平板与 Windows 上可添加全局或单个订阅的分流规则（按域名、域名后缀/关键字/正则、IP 网段、端口匹配；安卓上还可按应用包名，Windows 上还可按进程名、进程路径），指定直连、阻断或走代理；单个订阅的规则还可指定走该订阅里的哪个代理组。
 - **断开即恢复直连**：断开后虚拟网卡随之移除，手机回到直连上网。
 - **网络切换后自动恢复**：Wi-Fi 与移动数据互相切换、开关飞行模式之后，连接自动恢复，流量继续走节点。
 

@@ -14,6 +14,12 @@ const double kDesignMaxScale = 1.25;
 const double kDesignScaleHold = 480;
 const double kDesignScaleEnd = 600;
 
+/// 桌面系统（Windows / macOS / Linux）上的字号比例，乘在系统的字号设置之上。
+///
+/// 稿子的字号按手机定（正文 13、小字 11），桌面显示器的观看距离更远，照搬显得小一号。
+/// 只放大字，图标和间距在各自的桌面尺寸里定（见 DesktopLook）。
+const double kDesktopTextScale = 1.1;
+
 /// 屏高不到这个值（手机横屏）不放大：内容区本来就矮，放大后更放不下。
 const double kDesignMinHeight = 480;
 
@@ -55,6 +61,7 @@ double _taper(double width) {
 /// 这里让子树以为屏幕就是 340 宽（MediaQuery 的尺寸、安全区、键盘高度一起换算），
 /// 再整体放大到真实屏宽。弹窗、底部面板、二级页面都在子树里，一起放大。
 /// 宽屏（桌面布局）不处理；桌面系统上的窄窗口也不处理。
+/// 桌面系统上只把字放大 [kDesktopTextScale] 倍。
 class DesignScale extends StatelessWidget {
   const DesignScale({super.key, required this.child, this.stableDevicePixelRatio});
 
@@ -83,6 +90,7 @@ class DesignScale extends StatelessWidget {
         viewPadding: mq.viewPadding / scale,
         viewInsets: mq.viewInsets / scale,
         systemGestureInsets: mq.systemGestureInsets / scale,
+        textScaler: phoneOs ? mq.textScaler : TextScaler.linear(mq.textScaler.scale(1) * kDesktopTextScale),
       ),
       child: FittedBox(
         fit: BoxFit.fill,

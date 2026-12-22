@@ -61,4 +61,9 @@ void speedCurveTests() {
     expect(s[3], greaterThan(0));
     expect(s.length, 5);
   });
+
+  test('侧栏的两个网速：带单位写，用同一个单位', () {
+    expect(pairSpeedLabels(down: 3355443, up: 234906), ('3.2 MB/s', '0.2 MB/s'));
+    expect(pairSpeedLabels(down: 0, up: 0), ('0 B/s', '0 B/s'));
+  });
 }

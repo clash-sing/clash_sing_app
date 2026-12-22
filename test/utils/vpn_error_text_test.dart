@@ -36,6 +36,22 @@ void main() {
     });
   });
 
+  group('VpnErrorText.kindOf：生效配置读不出来', () {
+    test('Windows helper 透出的 sing-box「read config at」：归为配置文件不在', () {
+      const raw =
+          'start failed: sing-box exited: exit status 1; recent output: '
+        r'FATAL[0000] read config at C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        r'open C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        'The system cannot find the file specified.';
+
+      expect(VpnErrorText.kindOf(raw), VpnErrorKind.configMissing);
+    });
+
+    test('配置能读、内容有错（decode config）：不归为配置文件不在', () {
+      expect(VpnErrorText.kindOf('start service: decode config: EOF'), VpnErrorKind.other);
+    });
+  });
+
   group('VpnErrorText.isVpnPermissionDenied', () {
     test('识别 Android 插件在用户拒绝 VPN 授权时抛出的 PlatformException 文本', () {
       const raw = 'PlatformException(VPN_PERMISSION_DENIED, 用户拒绝了VPN权限, null, null)';
@@ -76,5 +92,17 @@ void friendlyErrorTests() {
     final long = 'x' * 400;
     expect(VpnErrorText.reasonOf(long).length, lessThanOrEqualTo(161));
     expect(VpnErrorText.reasonOf(long).endsWith('…'), isTrue);
+  });
+
+  // Go 在 Windows 上取系统错误文本时先要英文，系统里没有英文资源就用系统语言
+  test('端口被占用：英文、简体中文、繁体中文 Windows 的系统说法都认得出', () {
+    for (final raw in [
+      'listen tcp 127.0.0.1:7890: bind: address already in use',
+      'listen tcp 127.0.0.1:7890: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.',
+      'listen tcp 127.0.0.1:7890: bind: 通常每个套接字地址(协议/网络地址/端口)只允许使用一次。',
+      'listen tcp 127.0.0.1:7890: bind: 一次只能用一個通訊端位址 (通訊協定/網路位址/連接埠)。',
+    ]) {
+      expect(VpnErrorText.hintOf(raw), VpnErrorHint.portInUse, reason: raw);
+    }
   });
 }

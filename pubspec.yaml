@@ -80,7 +80,12 @@ flutter:
     - assets/icons/
     - assets/images/
     - assets/desktop/
+    # 只给 Windows：彩色 emoji 字体和中文字体 CsSansSC 在这个目录里，启动时运行时注册（见 assets/fonts/README.md）
     - path: assets/fonts/
+      platforms:
+        - windows
+    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：同样只给 Windows
+    - path: assets/flags/
       platforms:
         - windows
     # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包
@@ -89,7 +94,7 @@ flutter:
     - assets/fonts/MaterialSymbols-LICENSE.txt
 
   # 手机端新界面的字体（均为裁剪后的子集，许可证在 assets/fonts/ 下）：
-  # RobotoFlex 只含拉丁字符和数字，中文走系统字体；CsSymbols 是 40 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
+  # RobotoFlex 只含拉丁字符和数字，中文落到回退表里的中文字体（Windows 简体先用随包的 CsSansSC）；CsSymbols 是 40 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
   fonts:
     - family: RobotoFlex
       fonts:

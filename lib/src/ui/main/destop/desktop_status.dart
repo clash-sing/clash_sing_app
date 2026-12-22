@@ -1,10 +1,15 @@
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 侧栏网速那一行最宽的写法（读数最多三位整数，见 speed_history.dart 的 pairSpeeds）。
+const String _widestSpeedLine = '↓ 999.9 MB/s   ↑ 999.9 MB/s';
 
 /// 侧栏里电源键上面的读数。读数不带底色，直接写在侧栏上，不能点。
 ///
@@ -21,17 +26,24 @@ class DesktopStatus extends StatelessWidget {
     this.failure,
     this.reason,
     this.onLogs,
-    this.showReason = true,
   });
-
-  /// 失败时写不写原因。原因已经写在页面中间时（主页）传 false：这里只留「看日志」。
-  final bool showReason;
 
   /// 没连上时写给人看的原因。[detail] 是内核给的那一行；拿不到时为 null（由调用的地方决定写什么）。
   static String? reasonText(S l10n, VpnErrorKind failure, String? detail) => switch (failure) {
     VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
-    VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
-    VpnErrorKind.other => detail == null || detail.isEmpty ? null : detail,
+    // 写下一步（检查网络后重试），下面接原文：是哪一份规则、卡在哪一步
+    VpnErrorKind.ruleSetDownload =>
+      detail == null || detail.isEmpty ? l10n.connectFailRuleSetHint : '${l10n.connectFailRuleSetHint}\n$detail',
+    VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+    // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
+    VpnErrorKind.other =>
+      detail == null || detail.isEmpty
+          ? null
+          : switch (VpnErrorText.hintOf(detail)) {
+              VpnErrorHint.portInUse => '${l10n.connectFailPortInUseCloseApp}\n$detail',
+              VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
+              null => detail,
+            },
   };
 
   /// 当前节点的名字。
@@ -47,7 +59,8 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
-  /// 没连上的具体原因（一行）。有固定说法的两类不用它；其余的失败写它，没有才写「连接失败」。
+  /// 没连上的具体原因（一行）。没有权限、读不到配置不用它（见 [reasonText]）；规则集下载失败写在说明句下面；
+  /// 其余的失败写它，没有才写「连接失败」。
   final String? reason;
 
   /// 失败时「看日志」点了做什么。
@@ -62,21 +75,34 @@ class DesktopStatus extends StatelessWidget {
     if (failure != null) {
       // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
       final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
+      final style = small.copyWith(color: tone.bad, fontWeight: FontWeight.w600);
+      // 前面有一句「怎么办」时（见 [reasonText]）分开排：那一句最多 3 行，下面的原文至少露出 1 行
+      // （那一句可能让人把原文发出去），加起来仍是 4 行
+      final cut = reason.indexOf('\n');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 出现时读给读屏：提示条消失以后，原因留在这里（主页上留在页面中间，这里不写）
-          if (showReason)
+          // 出现时读给读屏：提示条消失以后，原因留在这里
           Semantics(
             liveRegion: true,
-            child: Text(
-              reason,
-              key: const ValueKey('desktop-status-failure'),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: small.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
-            ),
+            child: cut < 0
+                ? Text(
+                    reason,
+                    key: const ValueKey('desktop-status-failure'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  )
+                : Column(
+                    key: const ValueKey('desktop-status-failure'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(reason.substring(0, cut), maxLines: 3, overflow: TextOverflow.ellipsis, style: style),
+                      Text(reason.substring(cut + 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                    ],
+                  ),
           ),
           if (onLogs != null)
             TextButton(
@@ -88,7 +114,8 @@ class DesktopStatus extends StatelessWidget {
                 // 可点的高度按 48 算（平板也走这个框架）
                 tapTargetSize: MaterialTapTargetSize.padded,
                 foregroundColor: tone.ink,
-                textStyle: const TextStyle(fontSize: AppType.s12, fontWeight: FontWeight.w700),
+                // 按钮的字样不和主题合并：从主题的这一档改字号，字体和汉字的回退表才和别处一样
+                textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: AppType.s12, fontWeight: FontWeight.w700),
               ),
               child: Text(l10n.viewLogs),
             ),
@@ -103,27 +130,47 @@ class DesktopStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (node != null)
-          Text(
-            splitNodeName(node).primary,
-            key: const ValueKey('desktop-status-node'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            semanticsLabel: '${l10n.selectedProxy}${l10n.a11ySeparator}${spokenNodeName(node, l10n.a11ySeparator)}',
-            style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+          FullTextTip(
+            message: displayNodeName(node),
+            child: Text(
+              splitNodeName(node).primary,
+              key: const ValueKey('desktop-status-node'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              semanticsLabel: '${l10n.selectedProxy}${l10n.a11ySeparator}${spokenNodeName(node, l10n.a11ySeparator)}',
+              style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w700, color: tone.ink),
+            ),
           ),
         if (mode != null)
-          Text(mode!, key: const ValueKey('desktop-status-mode'), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
-        if (up != null && down != null)
-          // 下行在前：放不下时被省略的是上行。读屏不读箭头
+          // 只写一个值分不出是什么（侧栏里还有「代理模式」）：前面写上「出站模式」。
+          // 一行放不下时（英文、字号调大）换到第二行，不让省略号把模式值吃掉
+          Text(
+            l10n.labeledValue(l10n.clashMode, mode!),
+            key: const ValueKey('desktop-status-mode'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: small,
+          ),
+        if (mode != null)
+          // 下行在前：放不下时被省略的是上行。读屏不读箭头。
+          // 第一个数还没到时这一行也占着：数到了才长出来的话，会把上面的节点名顶一下
           Semantics(
-            label: l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
+            label: up == null || down == null ? null : l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
             child: ExcludeSemantics(
-              child: Text(
-                '↓ $down   ↑ $up',
-                key: const ValueKey('desktop-status-speed'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final style = small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+                  // 一行写不下最宽的读数时（字号调大、窗口默认宽），下行、上行各占一行。
+                  // 按最宽的读数定，不按此刻的数：数变长变短时这一块不跟着长高变矮
+                  final oneLine = textLineWidth(context, _widestSpeedLine, style) <= box.maxWidth;
+                  return Text(
+                    oneLine ? '↓ ${down ?? '--'}   ↑ ${up ?? '--'}' : '↓ ${down ?? '--'}\n↑ ${up ?? '--'}',
+                    key: const ValueKey('desktop-status-speed'),
+                    maxLines: oneLine ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  );
+                },
               ),
             ),
           ),
@@ -134,14 +181,18 @@ class DesktopStatus extends StatelessWidget {
 
 /// 侧栏底部那一块（[DesktopStatus]）出现、撤掉、换成另一种时的过渡。
 ///
-/// 连上以后节点名和出站模式出现在状态词的上面：高度平滑地长出来，内容淡入，不是一下子把
-/// 上面的导航顶开。断开、连接失败时沿原路收回或换成另一种。[kind] 是这一块现在是哪一种
-/// （没有、读数、失败原因）：种类没变、只是内容在变（节点换了、网速在跳）时不做过渡。
+/// 连上以后节点名和出站模式出现在状态词的上面：高度先平滑地长出来（不是一下子把上面的导航
+/// 顶开），位置够了内容再淡入。断开时反过来：内容先淡出，再收回高度。哪一边都不会露出被切了
+/// 一半的字。[kind] 是这一块现在是哪一种（没有、读数、失败原因）：种类没变、只是内容在变
+/// （节点换了、网速在跳）时不做过渡。
 /// 系统关了动画时直接换。
 class StatusReveal extends StatelessWidget {
-  const StatusReveal({super.key, required this.kind, required this.child});
+  const StatusReveal({super.key, required this.kind, this.empty = false, required this.child});
 
   final Object kind;
+
+  /// [child] 是不是什么都没有（这一块正在收起来）。
+  final bool empty;
   final Widget child;
 
   @override
@@ -152,12 +203,16 @@ class StatusReveal extends StatelessWidget {
     return ClipRect(
       child: AnimatedSize(
         duration: Motion.select,
-        curve: Motion.slide,
+        // 长出来用前六成，收回去用后六成
+        curve: empty ? const Interval(0.4, 1, curve: Motion.slide) : const Interval(0, 0.6, curve: Motion.slide),
         // 这一块贴着下面的状态词：从下沿往上长
         alignment: AlignmentDirectional.bottomStart,
         clipBehavior: Clip.hardEdge,
         child: AnimatedSwitcher(
-          duration: Motion.fade,
+          duration: Motion.select,
+          // 淡入在后四成；退场的倒着走，在前四成淡完
+          switchInCurve: const Interval(0.6, 1),
+          switchOutCurve: const Interval(0.6, 1),
           // 高度只跟着新的那一份走；退场的那一份贴着下沿原位淡出，不撑着高度
           layoutBuilder: (current, previous) => Stack(
             alignment: AlignmentDirectional.bottomStart,

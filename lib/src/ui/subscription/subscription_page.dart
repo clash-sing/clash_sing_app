@@ -19,7 +19,7 @@ class SubscriptionPage extends StatelessWidget {
     super.key,
   });
 
-  /// 打开后滚到「跳过证书校验」那一节（从订阅页失败行的「证书设置」进来）。
+  /// 打开后滚到「允许不安全连接」那一节（从订阅页失败行的「证书设置」进来）。
   final bool focusCertificate;
 
   /// 添加时预先填进链接和名称（订阅面板的一键导入）。

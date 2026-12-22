@@ -173,6 +173,18 @@ abstract class S {
   /// **'分钟'**
   String get minutes;
 
+  /// No description provided for @intervalInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'= {days} 天'**
+  String intervalInDays(int days);
+
+  /// No description provided for @intervalInHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'= {hours} 小时'**
+  String intervalInHours(int hours);
+
   /// No description provided for @updateIntervalError.
   ///
   /// In zh, this message translates to:
@@ -473,6 +485,66 @@ abstract class S {
   /// **'添加规则'**
   String get addRule;
 
+  /// No description provided for @ruleInputHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名、IP、端口或{app}'**
+  String ruleInputHint(String app);
+
+  /// No description provided for @ruleMatchBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配方式'**
+  String get ruleMatchBy;
+
+  /// No description provided for @ruleMatchAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别'**
+  String get ruleMatchAuto;
+
+  /// No description provided for @ruleMatchPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择'**
+  String get ruleMatchPick;
+
+  /// No description provided for @ruleMatchUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择匹配方式'**
+  String get ruleMatchUnknown;
+
+  /// 桌面规则页：内容认不出、要自己选匹配方式时的说明和报错
+  ///
+  /// In zh, this message translates to:
+  /// **'认不出这是什么，选一个匹配方式'**
+  String get ruleTypeNeeded;
+
+  /// No description provided for @ruleGroupSites.
+  ///
+  /// In zh, this message translates to:
+  /// **'网站'**
+  String get ruleGroupSites;
+
+  /// No description provided for @ruleGroupApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用'**
+  String get ruleGroupApps;
+
+  /// No description provided for @ruleGroupAddresses.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址'**
+  String get ruleGroupAddresses;
+
+  /// No description provided for @ruleGroupSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get ruleGroupSources;
+
   /// No description provided for @pleaseInputRule.
   ///
   /// In zh, this message translates to:
@@ -484,6 +556,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'规则格式错误'**
   String get ruleFormatError;
+
+  /// No description provided for @ruleToolHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 Enter 添加。可以直接粘贴网址。'**
+  String get ruleToolHint;
+
+  /// No description provided for @ruleToolHintMac.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 Return 添加。可以直接粘贴网址。'**
+  String get ruleToolHintMac;
+
+  /// No description provided for @ruleMatchAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'按 {value} 匹配'**
+  String ruleMatchAs(String value);
+
+  /// No description provided for @ruleContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容'**
+  String get ruleContent;
+
+  /// No description provided for @ruleTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'去向'**
+  String get ruleTarget;
+
+  /// No description provided for @rulesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'**
+  String get rulesEmpty;
+
+  /// 桌面附加规则页：加好一条规则后读屏播报，value 是规则的内容
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加 {value}'**
+  String a11yRuleAdded(String value);
+
+  /// No description provided for @copyRuleValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制内容'**
+  String get copyRuleValue;
+
+  /// No description provided for @rulesClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消选择'**
+  String get rulesClearSelection;
 
   /// No description provided for @applyAppendRulesToast.
   ///
@@ -500,13 +626,13 @@ abstract class S {
   /// No description provided for @ruleLabelDomain.
   ///
   /// In zh, this message translates to:
-  /// **'域名'**
+  /// **'完整域名'**
   String get ruleLabelDomain;
 
   /// No description provided for @ruleDescDomain.
   ///
   /// In zh, this message translates to:
-  /// **'匹配完整域名。'**
+  /// **'只有这一个域名'**
   String get ruleDescDomain;
 
   /// No description provided for @ruleLabelDomainSuffix.
@@ -518,7 +644,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainSuffix.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名后缀。'**
+  /// **'含全部子域名'**
   String get ruleDescDomainSuffix;
 
   /// No description provided for @ruleLabelDomainKeyword.
@@ -530,7 +656,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainKeyword.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名关键字。'**
+  /// **'域名里有这几个字'**
   String get ruleDescDomainKeyword;
 
   /// No description provided for @ruleLabelDomainRegex.
@@ -542,7 +668,7 @@ abstract class S {
   /// No description provided for @ruleDescDomainRegex.
   ///
   /// In zh, this message translates to:
-  /// **'匹配域名正则表达式。'**
+  /// **'按正则匹配域名'**
   String get ruleDescDomainRegex;
 
   /// No description provided for @ruleLabelPackageName.
@@ -554,8 +680,38 @@ abstract class S {
   /// No description provided for @ruleDescPackageName.
   ///
   /// In zh, this message translates to:
-  /// **'匹配 Android 应用包名。'**
+  /// **'一个 Android 应用'**
   String get ruleDescPackageName;
+
+  /// No description provided for @ruleDescProcessName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名，不分大小写'**
+  String get ruleDescProcessName;
+
+  /// No description provided for @ruleLabelProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'进程路径'**
+  String get ruleLabelProcessPath;
+
+  /// No description provided for @ruleDescProcessPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整路径，不分大小写'**
+  String get ruleDescProcessPath;
+
+  /// No description provided for @chooseProgram.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择程序'**
+  String get chooseProgram;
+
+  /// No description provided for @processRuleProxyNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'只对使用系统代理的程序有效。'**
+  String get processRuleProxyNote;
 
   /// No description provided for @ruleLabelIpCidr.
   ///
@@ -566,7 +722,7 @@ abstract class S {
   /// No description provided for @ruleDescIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'匹配目标 IP 地址或 CIDR 网段。'**
+  /// **'目标地址'**
   String get ruleDescIpCidr;
 
   /// No description provided for @ruleLabelSourceIpCidr.
@@ -578,7 +734,7 @@ abstract class S {
   /// No description provided for @ruleDescSourceIpCidr.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源 IP 地址或 CIDR 网段。'**
+  /// **'发起连接的设备'**
   String get ruleDescSourceIpCidr;
 
   /// No description provided for @ruleLabelPort.
@@ -590,7 +746,7 @@ abstract class S {
   /// No description provided for @ruleDescPort.
   ///
   /// In zh, this message translates to:
-  /// **'匹配端口号。'**
+  /// **'目标端口'**
   String get ruleDescPort;
 
   /// No description provided for @ruleLabelPortRange.
@@ -602,7 +758,7 @@ abstract class S {
   /// No description provided for @ruleDescPortRange.
   ///
   /// In zh, this message translates to:
-  /// **'匹配端口范围。'**
+  /// **'例如 1000:2000'**
   String get ruleDescPortRange;
 
   /// No description provided for @ruleLabelSourcePort.
@@ -614,7 +770,7 @@ abstract class S {
   /// No description provided for @ruleDescSourcePort.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源端口号。'**
+  /// **'发起连接的端口'**
   String get ruleDescSourcePort;
 
   /// No description provided for @ruleLabelSourcePortRange.
@@ -626,7 +782,7 @@ abstract class S {
   /// No description provided for @ruleDescSourcePortRange.
   ///
   /// In zh, this message translates to:
-  /// **'匹配源端口范围。'**
+  /// **'例如 1000:2000'**
   String get ruleDescSourcePortRange;
 
   /// No description provided for @splitTunneling.
@@ -806,13 +962,13 @@ abstract class S {
   /// No description provided for @serviceNotInstalledTitle.
   ///
   /// In zh, this message translates to:
-  /// **'未检测到系统服务'**
+  /// **'没有检测到系统服务'**
   String get serviceNotInstalledTitle;
 
   /// No description provided for @serviceNotInstalledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'代理功能依赖的 clash_sing_service 尚未安装。'**
+  /// **'Clash Sing 连接时要用到它。安装时会请求管理员权限。'**
   String get serviceNotInstalledMessage;
 
   /// No description provided for @desktopSection.
@@ -827,11 +983,11 @@ abstract class S {
   /// **'关闭时最小化到托盘'**
   String get minimizeToTrayTitle;
 
-  /// No description provided for @minimizeToTraySubtitle.
+  /// No description provided for @minimizeToMenuBarTitle.
   ///
   /// In zh, this message translates to:
-  /// **'关闭窗口时隐藏到系统托盘，后台继续运行'**
-  String get minimizeToTraySubtitle;
+  /// **'关闭时最小化到菜单栏'**
+  String get minimizeToMenuBarTitle;
 
   /// No description provided for @allowInsecureTitle.
   ///
@@ -848,7 +1004,7 @@ abstract class S {
   /// No description provided for @errCertVerifyFailed.
   ///
   /// In zh, this message translates to:
-  /// **'{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 → 进阶配置 中开启「允许不安全连接」'**
+  /// **'{host} 的证书校验失败：站点证书链可能不完整或不受信任。若确认可信，可在 设置 中开启「允许不安全连接」'**
   String errCertVerifyFailed(String host);
 
   /// No description provided for @launchAtLoginTitle.
@@ -860,19 +1016,19 @@ abstract class S {
   /// No description provided for @launchAtLoginSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'登录 Windows 时自动启动本应用'**
+  /// **'登录 Windows 时自动启动'**
   String get launchAtLoginSubtitle;
 
   /// No description provided for @keepProxyOnExitTitle.
   ///
   /// In zh, this message translates to:
-  /// **'退出程序时保持代理开启'**
+  /// **'退出时保持代理开启'**
   String get keepProxyOnExitTitle;
 
   /// No description provided for @keepProxyOnExitSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'开启后，退出应用时代理继续在后台运行；默认关闭，退出时会一并停止代理'**
+  /// **'打开后，退出应用代理仍在后台运行'**
   String get keepProxyOnExitSubtitle;
 
   /// No description provided for @trayShowWindow.
@@ -920,14 +1076,8 @@ abstract class S {
   /// No description provided for @systemProxyPortActual.
   ///
   /// In zh, this message translates to:
-  /// **'{preferred}（实际 {actual}）'**
-  String systemProxyPortActual(String preferred, String actual);
-
-  /// No description provided for @systemProxyModeTip.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统代理仅覆盖遵守系统代理设置的应用（如浏览器），命令行工具/UWP 应用可能不走代理。'**
-  String get systemProxyModeTip;
+  /// **'现在实际用的是 {actual}'**
+  String systemProxyPortActual(String actual);
 
   /// No description provided for @sortBy.
   ///
@@ -1088,13 +1238,13 @@ abstract class S {
   /// No description provided for @helperUpdateDialogTitle.
   ///
   /// In zh, this message translates to:
-  /// **'发现服务组件新版本'**
+  /// **'系统服务有新版本'**
   String get helperUpdateDialogTitle;
 
   /// No description provided for @helperUpdateDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 服务需要更新并重启后才能应用新版本，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务要更新并重启，新版本才会生效。更新时会请求管理员权限。'**
   String get helperUpdateDialogMessage;
 
   /// No description provided for @helperUpdateRestartNow.
@@ -1124,7 +1274,7 @@ abstract class S {
   /// No description provided for @serviceRestoreDialogMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 系统服务已被停止，需要先启动才能连接，期间将短暂请求管理员权限。'**
+  /// **'Clash Sing 的系统服务已经停止，要先启动它才能连接。启动时会请求管理员权限。'**
   String get serviceRestoreDialogMessage;
 
   /// No description provided for @serviceRestoreStartNow.
@@ -1145,6 +1295,48 @@ abstract class S {
   /// **'正在启动服务，请稍候…'**
   String get serviceRestoreStarting;
 
+  /// No description provided for @serviceInstallNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装服务'**
+  String get serviceInstallNow;
+
+  /// No description provided for @serviceInstallLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'以后再说'**
+  String get serviceInstallLater;
+
+  /// No description provided for @serviceInstalling.
+  ///
+  /// In zh, this message translates to:
+  /// **'接下来会弹出管理员权限确认，同意后继续安装。'**
+  String get serviceInstalling;
+
+  /// No description provided for @serviceInstallingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在安装系统服务'**
+  String get serviceInstallingTitle;
+
+  /// No description provided for @serviceInstallFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务没有装上'**
+  String get serviceInstallFailedTitle;
+
+  /// No description provided for @serviceInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有系统服务就连不上。可能是在管理员权限确认上点了「否」。'**
+  String get serviceInstallFailed;
+
+  /// No description provided for @close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get close;
+
   /// No description provided for @on.
   ///
   /// In zh, this message translates to:
@@ -1157,16 +1349,22 @@ abstract class S {
   /// **'跟随全局'**
   String get followGlobalDefault;
 
+  /// 编辑订阅：输入框空着时的占位字，括号里是现在全局的值
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随全局（{value}）'**
+  String followGlobalWith(String value);
+
   /// No description provided for @skipCertificateCheck.
   ///
   /// In zh, this message translates to:
-  /// **'跳过证书校验'**
+  /// **'允许不安全连接'**
   String get skipCertificateCheck;
 
   /// No description provided for @subscriptionPersonalizationTitle.
   ///
   /// In zh, this message translates to:
-  /// **'个性化设置'**
+  /// **'覆盖订阅的默认值'**
   String get subscriptionPersonalizationTitle;
 
   /// No description provided for @subscriptionAppendRules.
@@ -1277,6 +1475,12 @@ abstract class S {
   /// **'设置'**
   String get navSettings;
 
+  /// 桌面侧栏和快捷键表里附加规则页的名称：和别的导航项一样两个字。手机设置页里那一行仍叫 appendRules
+  ///
+  /// In zh, this message translates to:
+  /// **'规则'**
+  String get navRules;
+
   /// No description provided for @exitShort.
   ///
   /// In zh, this message translates to:
@@ -1318,6 +1522,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
+
+  /// 连接失败的原因和怎么办：内核读不到当前订阅的生效配置（侧栏、托盘提示、提示条、电源键上方）。原因可能是文件不在，也可能是读不了，所以写「读不到」
+  ///
+  /// In zh, this message translates to:
+  /// **'读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'**
+  String get connectFailNoConfig;
+
+  /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'首次连接要下载分流规则，没有下载下来：检查网络后重试。'**
+  String get connectFailRuleSetHint;
+
+  /// 桌面端：连接失败的原因认出是本机端口被占用时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**
+  String get connectFailPortInUseCloseApp;
+
+  /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。'**
+  String get connectFailBadConfig;
 
   /// No description provided for @daysUnit.
   ///
@@ -1511,6 +1739,54 @@ abstract class S {
   /// **'代理组 · 共 {count} 项'**
   String proxyGroupCount(int count);
 
+  /// No description provided for @updateAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部更新'**
+  String get updateAll;
+
+  /// No description provided for @columnName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get columnName;
+
+  /// No description provided for @columnTrafficLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余流量'**
+  String get columnTrafficLeft;
+
+  /// No description provided for @columnExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期'**
+  String get columnExpiry;
+
+  /// No description provided for @columnUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次更新'**
+  String get columnUpdated;
+
+  /// No description provided for @nodeTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个节点'**
+  String nodeTotal(String count);
+
+  /// No description provided for @nodeTotalAndUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个节点 · {time} 更新'**
+  String nodeTotalAndUpdated(String count, String time);
+
+  /// No description provided for @todayAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天 {time}'**
+  String todayAt(String time);
+
   /// No description provided for @proxiesAndUpdated.
   ///
   /// In zh, this message translates to:
@@ -1528,6 +1804,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'更新失败'**
   String get syncFailed;
+
+  /// No description provided for @configFileMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置文件读不到，更新后可用'**
+  String get configFileMissing;
 
   /// No description provided for @homeSubSyncFailed.
   ///
@@ -1616,8 +1898,74 @@ abstract class S {
   /// No description provided for @saveFailedCertificate.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：证书问题。可把下面的「跳过证书校验」设为「开启」，再保存'**
+  /// **'保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存'**
   String get saveFailedCertificate;
+
+  /// No description provided for @saveFailedTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。'**
+  String get saveFailedTimeout;
+
+  /// No description provided for @saveFailedUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。'**
+  String get saveFailedUnreachable;
+
+  /// No description provided for @saveFailedNoNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。'**
+  String get saveFailedNoNodes;
+
+  /// No description provided for @saveFailedNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'**
+  String get saveFailedNotFound;
+
+  /// No description provided for @saveFailedGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。'**
+  String get saveFailedGone;
+
+  /// No description provided for @saveFailedAccessDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址拒绝访问（{code}）。请到服务商那里重新复制订阅链接。'**
+  String saveFailedAccessDenied(int code);
+
+  /// No description provided for @saveFailedTooManyRequests.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：请求太频繁（429）。请过几分钟再保存。'**
+  String get saveFailedTooManyRequests;
+
+  /// No description provided for @saveFailedHttpStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 {code}。请到服务商那里重新复制订阅链接。'**
+  String saveFailedHttpStatus(int code);
+
+  /// No description provided for @saveFailedServerError.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅服务器出错（{code}）。请过几分钟再保存；一直这样请联系服务商。'**
+  String saveFailedServerError(int code);
+
+  /// No description provided for @saveFailedNodeLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。'**
+  String get saveFailedNodeLink;
+
+  /// No description provided for @syncFailureNodeLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个节点链接，不是订阅链接'**
+  String get syncFailureNodeLink;
 
   /// No description provided for @syncFailureFileUnreadable.
   ///
@@ -1790,8 +2138,8 @@ abstract class S {
   /// No description provided for @appDefaultRules.
   ///
   /// In zh, this message translates to:
-  /// **'App 默认规则'**
-  String get appDefaultRules;
+  /// **'App 默认规则 · {count} 条'**
+  String appDefaultRules(int count);
 
   /// No description provided for @appDefaultRulesNote.
   ///
@@ -1972,6 +2320,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'打开订阅主页'**
   String get a11yOpenSubscriptionSite;
+
+  /// 桌面端：连接失败时内核原文旁边「复制」按钮的读屏名称，看得见的字仍是「复制」
+  ///
+  /// In zh, this message translates to:
+  /// **'复制错误原文'**
+  String get a11yCopyRawReason;
 
   /// No description provided for @syncAllSubscriptions.
   ///
@@ -2357,6 +2711,12 @@ abstract class S {
   /// **'没有匹配的节点'**
   String get noMatchingProxies;
 
+  /// No description provided for @copy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get copy;
+
   /// No description provided for @copied.
   ///
   /// In zh, this message translates to:
@@ -2432,7 +2792,7 @@ abstract class S {
   /// No description provided for @shortcutSearch.
   ///
   /// In zh, this message translates to:
-  /// **'搜索（节点页搜节点，日志页搜日志）'**
+  /// **'搜索节点或日志'**
   String get shortcutSearch;
 
   /// No description provided for @modeRuleHint.
@@ -2458,6 +2818,60 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'全部代理组'**
   String get allGroups;
+
+  /// No description provided for @quickSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速切换'**
+  String get quickSwitch;
+
+  /// No description provided for @quickSwitchFastest.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前的和最快的 8 个 · 共 {count} 个'**
+  String quickSwitchFastest(int count);
+
+  /// No description provided for @quickSwitchUntested.
+  ///
+  /// In zh, this message translates to:
+  /// **'测速后列出最快的 8 个 · 共 {count} 个'**
+  String quickSwitchUntested(int count);
+
+  /// No description provided for @quickSwitchTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个节点'**
+  String quickSwitchTotal(int count);
+
+  /// No description provided for @allNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部节点'**
+  String get allNodes;
+
+  /// No description provided for @sessionDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次 {duration}'**
+  String sessionDuration(String duration);
+
+  /// No description provided for @sessionMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String sessionMinutes(int minutes);
+
+  /// No description provided for @sessionHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'{hours} 小时 {minutes} 分钟'**
+  String sessionHours(int hours, int minutes);
+
+  /// No description provided for @sessionUnderMinute.
+  ///
+  /// In zh, this message translates to:
+  /// **'不到 1 分钟'**
+  String get sessionUnderMinute;
 
   /// No description provided for @colName.
   ///
@@ -2615,10 +3029,10 @@ abstract class S {
   /// **'更新中'**
   String get tvSubUpdating;
 
-  /// 电视日志页：筛选对话框标题下的说明（筛选只管以后收进来的日志；对话框没有「确定」，按返回键关）
+  /// 电视日志页：筛选对话框标题下的说明（筛选决定显示哪些行，关掉的等级也不再收新行；对话框没有「确定」，按返回键关）
   ///
   /// In zh, this message translates to:
-  /// **'勾上的等级以后才收进来，已经显示的不变；按返回键关闭'**
+  /// **'关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭'**
   String get tvLogFilterNote;
 
   /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
@@ -2728,6 +3142,120 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'知道了'**
   String get tvUpdateGotIt;
+
+  /// 桌面设置页的组名：代理模式和系统代理端口
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get settingsConnection;
+
+  /// 桌面设置页的组名：User-Agent、测试 URL、允许不安全连接
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅的默认值（单个订阅可以另设）'**
+  String get settingsSubscriptionDefaults;
+
+  /// Tun 模式管哪些程序
+  ///
+  /// In zh, this message translates to:
+  /// **'接管整台电脑的流量'**
+  String get proxyModeTunNote;
+
+  /// 系统代理模式管哪些程序
+  ///
+  /// In zh, this message translates to:
+  /// **'只管浏览器等遵守系统设置的程序'**
+  String get proxyModeSystemProxyNote;
+
+  /// 系统代理端口填得不对
+  ///
+  /// In zh, this message translates to:
+  /// **'填 1024 到 65535 之间的数'**
+  String get systemProxyPortInvalid;
+
+  /// 桌面设置页：组名已经写明是默认值，这里不再写
+  ///
+  /// In zh, this message translates to:
+  /// **'允许不安全连接'**
+  String get allowInsecure;
+
+  /// 桌面设置页：「允许不安全连接」关着时的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时不校验 HTTPS 证书。只在站点证书异常时临时打开'**
+  String get allowInsecureNote;
+
+  /// 桌面设置页：打开官网
+  ///
+  /// In zh, this message translates to:
+  /// **'官网'**
+  String get officialSite;
+
+  /// 快捷键清单里换页那一栏的小标题
+  ///
+  /// In zh, this message translates to:
+  /// **'换页'**
+  String get shortcutPages;
+
+  /// 快捷键清单里操作那一栏的小标题
+  ///
+  /// In zh, this message translates to:
+  /// **'操作'**
+  String get shortcutActions;
+
+  /// 桌面设置页：User-Agent 一行的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'下载订阅时用它说明自己是哪种客户端'**
+  String get userAgentNote;
+
+  /// 桌面设置页：测试 URL 一行的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'测节点延迟时访问的网址'**
+  String get testUrlNote;
+
+  /// 桌面规则页：附加规则排在哪里
+  ///
+  /// In zh, this message translates to:
+  /// **'排在订阅自带规则前面，先匹配的先生效'**
+  String get appendRulesOrderNote;
+
+  /// 工具栏上「名称 + 现在的值」的一颗，例如「排序 默认」
+  ///
+  /// In zh, this message translates to:
+  /// **'{label} {value}'**
+  String labeledValue(String label, String value);
+
+  /// 快捷键清单：用键盘打开右键菜单（Shift+F10）
+  ///
+  /// In zh, this message translates to:
+  /// **'打开菜单'**
+  String get shortcutContextMenu;
+
+  /// 桌面日志页：暂停接收、列表还是空的时那一句
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停接收日志，点右上角的「继续」接着收'**
+  String get logsPausedEmpty;
+
+  /// 桌面日志页：暂停接收、列表有行时写在搜索框旁边的小字
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停接收'**
+  String get logsPausedNote;
+
+  /// 桌面编辑订阅：用设置页里「订阅的默认值」那一组的值（桌面的设置页没有「全局设置」这一层）
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随默认值'**
+  String get followDefault;
+
+  /// 桌面编辑订阅：输入框空着时的占位字，括号里是现在的默认值
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随默认值（{value}）'**
+  String followDefaultWith(String value);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
