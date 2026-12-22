@@ -101,4 +101,25 @@ void main() {
     expect(uninstall, contains(r"'\AppData\Local\com.clashsing'"));
     expect(uninstall, contains(r"'\AppData\Roaming\com.clashsing'"));
   });
+
+  test('系统代理模式下没断开就卸载：关掉 App 开的系统代理，别的代理不动', () {
+    final uninstall =
+        RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(uninstall, contains('DisableLeftoverSystemProxy();'));
+    final disable =
+        RegExp(r'procedure DisableLeftoverSystemProxy\(\);.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    // 只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
+    expect(disable, contains('(Enabled = 0)'));
+    expect(disable, contains("(Pos('127.0.0.1:', Server) <> 1)"));
+    expect(disable, contains("(Bypass <> '<local>')"));
+    // 只关开关。删值再通知系统时，WinINet 会把 ProxyEnable=1 写回来
+    expect(RegExp(r'RegWrite\w+\([^)]*\)').allMatches(disable).map((m) => m.group(0)), [
+      "RegWriteDWordValue(HKCU, Key, 'ProxyEnable', 0)",
+    ]);
+    expect(disable, isNot(contains('RegDelete')));
+    // 写完通知 WinINet（39 是设置已变，37 是刷新），开着的浏览器才会马上改成直连
+    final notify = disable.substring(disable.indexOf('RegWriteDWordValue'));
+    expect(notify, contains('InternetSetOption(0, 39, 0, 0)'));
+    expect(notify, contains('InternetSetOption(0, 37, 0, 0)'));
+  });
 }
