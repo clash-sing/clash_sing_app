@@ -2,12 +2,12 @@
 **/Flutter/ephemeral/
 **/Pods/
 
-# Xcode SwiftPM 解析结果（仅忽略 project.xcworkspace 副本；workspace 级 Package.resolved 入库固定依赖）
-Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-
 # Xcode-related
 **/dgph
 **/xcuserdata/
+
+# Xcode SwiftPM 解析结果（仅忽略 project.xcworkspace 副本；workspace 级 Package.resolved 入库固定依赖）
+Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
 # 本地个人开发者签名覆盖（避免将个人 Team ID 与临时 Bundle ID 提交到公司仓库）
 Runner/Configs/Signing.local.xcconfig
