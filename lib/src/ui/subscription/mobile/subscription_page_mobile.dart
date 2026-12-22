@@ -541,7 +541,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTone.of(context).mut)),
+            child: Text(label, style: _deskLabel(AppTone.of(context))),
           ),
           framed,
         ],
@@ -562,7 +562,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 输入框之间隔多少。鼠标操作的平台上每个框是单独的一条，隔开一些。
   static SizedBox get _fieldGap => SizedBox(height: isDesktopPlatform ? 14 : Tiles.gap);
 
-  static const _text = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+  /// 输入框里的字。鼠标操作的平台上用常规字重，和规则页、设置页的输入框一样（Windows 的微软雅黑 UI
+  /// 没有半粗，w600 会画成粗体）。
+  static TextStyle get _text => TextStyle(fontSize: 14, fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w600);
+
+  /// 鼠标操作的平台上的小标签：输入框上面的标签（见 [_framed]）和「允许不安全连接」那一栏的标签共用。
+  static TextStyle _deskLabel(AppTone tone) => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut);
 
   /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
   static Widget _slot({required Widget child}) => isDesktopPlatform ? child : Expanded(child: child);
@@ -1017,9 +1022,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           header: true,
           child: Text(
             l10n.skipCertificateCheck,
-            style: isDesktopPlatform
-                ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone.mut)
-                : TextStyle(fontSize: 11, color: tone.mut),
+            style: isDesktopPlatform ? _deskLabel(tone) : TextStyle(fontSize: 11, color: tone.mut),
           ),
         ),
       ),
@@ -1170,7 +1173,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
               Expanded(
                 child: Text(
                   l10n.subscriptionAppendRules,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                  // 鼠标操作的平台：和设置页的行名一样用常规字重
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w700,
+                    color: tone.ink,
+                  ),
                 ),
               ),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
