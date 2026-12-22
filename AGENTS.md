@@ -113,7 +113,7 @@ lib/
     ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（json_serializable 数据模型）
-    ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按设置停代理）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、speed_history（网速曲线）
+    ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按代理状态与设置停代理）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、speed_history（网速曲线）
     ├── storage/           # 持久化：SettingsStorage（MMKV 偏好）、SettingsResolver（按订阅回退解析 UA / 测试 URL / 证书校验）、db/（drift：AppDatabase、ProfileRepository、AppendRuleRepository、LegacyMigrator / migration_runner）
     ├── theme/             # Material 3 主题（明暗模式）、桌面配色 app_tone、设计尺寸 design_scale、出厂屏幕密度 stable_density、TV 主题
     ├── tv/                # TV 形态检测 TvDetectService、局域网 Web 导入服务（见「Android TV 形态」）
@@ -144,6 +144,7 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
 - **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
 - **系统代理端口回退（仅 Windows）**：Windows 端系统代理端口支持自动回退，设置页在首选与实际不同时显示实际端口。
+- **断开途中退出与关机（仅 Windows）**：正在断开时退出不看「保持代理开启」设置，都等内核停完、系统代理写回再退出（`desktop/exit_proxy_service.dart`）。重启、关机、注销时由主窗口（`windows/runner/flutter_window.cpp` 处理 `WM_ENDSESSION`）关掉 App 开的系统代理。
 - **Android 17 适配**：目标版本 37。Android 17 及以上写配置时给 tun 入站写 `stack=gvisor`，订阅自带的 `stack` 也换掉（`utils/tun_stack.dart`），绕开本地网络保护导致的隧道 TCP 无声超时；连接前申请 `ACCESS_LOCAL_NETWORK`（`utils/local_network_permission.dart`，手机与 TV 两条入口都接），拒绝只影响局域网访问。原生侧直接启动（开机自启 / 系统「始终开启的 VPN」）不经过 Dart 重写配置，升级后首次自启可能仍用旧配置。
 - **持久化**：结构化数据用 **SQLite（drift）**：`src/storage/db/` 下 `profiles` / `append_rules` / `app_state` 三表，`ProfileRepository` / `AppendRuleRepository` 是唯一读写入口（选中态事务、配置文件原子写）；键值偏好仍用 **MMKV**（`SettingsStorage`），不使用 SharedPreferences；订阅配置文件本体存 `<存储根>/profiles/profile_<id>.json`（存储根与路径契约由插件 `CoreStorage` 持有；merge 末尾写 `using_config` / `selected_profile_name` 交接键供原生侧定位配置）。旧版本的 profile JSON 与附加规则由 `LegacyMigrator` 在启动时一次性迁入（门槛常量 `kV1MigrationBuild`，发布后冻结；迁移失败不写门槛、下次启动重试，本次不阻断启动）。按订阅个性化（UA / 测试 URL / 证书校验）经 `SettingsResolver` 解析：订阅值优先，空值回退全局。
 - **状态管理**：**已统一为 `flutter_bloc` + `get_it`**：状态类放 `lib/src/blocs/<feature>/`（`XxxCubit` + `XxxState`，手写 Equatable/copyWith），依赖经 `sl<T>()` 注入（`src/injection.dart`），根级 `MultiBlocProvider` 在 `main.dart` 挂载；UI 用 `context.watch/select/read` 与 `BlocBuilder` 消费。新增状态先建 Cubit，不要再引入其它状态管理库。迁移设计见 `docs/superpowers/specs/2026-10-25-riverpod-to-bloc-migration-design.md`。

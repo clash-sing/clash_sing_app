@@ -140,7 +140,7 @@ class TrayService {
     }
   }
 
-  /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
+  /// 真正退出:先按代理状态与设置停止代理(默认停止,见 ExitProxyService),
   /// 再销毁托盘(避免图标残留),最后销毁窗口。
   Future<void> quit() async {
     await ExitProxyService.instance.stopIfConfigured();
