@@ -1523,6 +1523,12 @@ abstract class S {
   /// **'规则集下载失败'**
   String get connectFailRuleSet;
 
+  /// 连接失败的原因和怎么办：内核读不到当前订阅的生效配置（侧栏、托盘提示、提示条、电源键上方）。原因可能是文件不在，也可能是读不了，所以写「读不到」
+  ///
+  /// In zh, this message translates to:
+  /// **'读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'**
+  String get connectFailNoConfig;
+
   /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
   ///
   /// In zh, this message translates to:
@@ -1894,6 +1900,72 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存'**
   String get saveFailedCertificate;
+
+  /// No description provided for @saveFailedTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。'**
+  String get saveFailedTimeout;
+
+  /// No description provided for @saveFailedUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。'**
+  String get saveFailedUnreachable;
+
+  /// No description provided for @saveFailedNoNodes.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。'**
+  String get saveFailedNoNodes;
+
+  /// No description provided for @saveFailedNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'**
+  String get saveFailedNotFound;
+
+  /// No description provided for @saveFailedGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。'**
+  String get saveFailedGone;
+
+  /// No description provided for @saveFailedAccessDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址拒绝访问（{code}）。请到服务商那里重新复制订阅链接。'**
+  String saveFailedAccessDenied(int code);
+
+  /// No description provided for @saveFailedTooManyRequests.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：请求太频繁（429）。请过几分钟再保存。'**
+  String get saveFailedTooManyRequests;
+
+  /// No description provided for @saveFailedHttpStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅地址返回 {code}。请到服务商那里重新复制订阅链接。'**
+  String saveFailedHttpStatus(int code);
+
+  /// No description provided for @saveFailedServerError.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：订阅服务器出错（{code}）。请过几分钟再保存；一直这样请联系服务商。'**
+  String saveFailedServerError(int code);
+
+  /// No description provided for @saveFailedNodeLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。'**
+  String get saveFailedNodeLink;
+
+  /// No description provided for @syncFailureNodeLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个节点链接，不是订阅链接'**
+  String get syncFailureNodeLink;
 
   /// No description provided for @syncFailureFileUnreadable.
   ///

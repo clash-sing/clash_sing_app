@@ -753,6 +753,9 @@ class SZh extends S {
   String get connectFailRuleSet => '规则集下载失败';
 
   @override
+  String get connectFailNoConfig => '读不到当前订阅的配置文件，请更新这个订阅或换一个订阅';
+
+  @override
   String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
 
   @override
@@ -963,6 +966,45 @@ class SZh extends S {
 
   @override
   String get saveFailedCertificate => '保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存';
+
+  @override
+  String get saveFailedTimeout => '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。';
+
+  @override
+  String get saveFailedUnreachable => '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。';
+
+  @override
+  String get saveFailedNoNodes => '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。';
+
+  @override
+  String get saveFailedNotFound => '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。';
+
+  @override
+  String get saveFailedGone => '保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。';
+
+  @override
+  String saveFailedAccessDenied(int code) {
+    return '保存失败：订阅地址拒绝访问（$code）。请到服务商那里重新复制订阅链接。';
+  }
+
+  @override
+  String get saveFailedTooManyRequests => '保存失败：请求太频繁（429）。请过几分钟再保存。';
+
+  @override
+  String saveFailedHttpStatus(int code) {
+    return '保存失败：订阅地址返回 $code。请到服务商那里重新复制订阅链接。';
+  }
+
+  @override
+  String saveFailedServerError(int code) {
+    return '保存失败：订阅服务器出错（$code）。请过几分钟再保存；一直这样请联系服务商。';
+  }
+
+  @override
+  String get saveFailedNodeLink => '保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。';
+
+  @override
+  String get syncFailureNodeLink => '单个节点链接，不是订阅链接';
 
   @override
   String get syncFailureFileUnreadable => '文件读不了';
@@ -2464,6 +2506,9 @@ class SZhHant extends SZh {
   String get connectFailRuleSet => '規則集下載失敗';
 
   @override
+  String get connectFailNoConfig => '讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱';
+
+  @override
   String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
 
   @override
@@ -2674,6 +2719,45 @@ class SZhHant extends SZh {
 
   @override
   String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「允許不安全連線」設為「開啟」，再儲存';
+
+  @override
+  String get saveFailedTimeout => '儲存失敗：訂閱伺服器沒有回應。請檢查網路後再儲存；網路正常時請聯絡服務商。';
+
+  @override
+  String get saveFailedUnreachable => '儲存失敗：無法連線到訂閱伺服器。請檢查網路後再儲存；網路正常時請聯絡服務商。';
+
+  @override
+  String get saveFailedNoNodes => '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。';
+
+  @override
+  String get saveFailedNotFound => '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。';
+
+  @override
+  String get saveFailedGone => '儲存失敗：訂閱網址回傳 410（已失效）。請到服務商那裡重新複製訂閱連結。';
+
+  @override
+  String saveFailedAccessDenied(int code) {
+    return '儲存失敗：訂閱網址拒絕存取（$code）。請到服務商那裡重新複製訂閱連結。';
+  }
+
+  @override
+  String get saveFailedTooManyRequests => '儲存失敗：請求太頻繁（429）。請過幾分鐘再儲存。';
+
+  @override
+  String saveFailedHttpStatus(int code) {
+    return '儲存失敗：訂閱網址回傳 $code。請到服務商那裡重新複製訂閱連結。';
+  }
+
+  @override
+  String saveFailedServerError(int code) {
+    return '儲存失敗：訂閱伺服器出錯（$code）。請過幾分鐘再儲存；一直這樣請聯絡服務商。';
+  }
+
+  @override
+  String get saveFailedNodeLink => '儲存失敗：這是單一節點連結，不是訂閱連結。請匯入服務商提供的訂閱連結。';
+
+  @override
+  String get syncFailureNodeLink => '單一節點連結，不是訂閱連結';
 
   @override
   String get syncFailureFileUnreadable => '檔案讀不了';

@@ -37,13 +37,16 @@ class ContextMenuItem {
   final VoidCallback onSelected;
 }
 
-/// 在 [position]（屏幕坐标）弹出一个菜单；选了哪一项就调它的回调。
+/// 在 [position]（窗口坐标，例如鼠标事件的 globalPosition）弹出一个菜单；选了哪一项就调它的回调。
 Future<void> showContextMenuAt(BuildContext context, Offset position, List<ContextMenuItem> items) {
   final overlay = _rootOverlay(context);
-  return _show(context, RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size), items);
+  // 菜单的位置按这一层算。这一层不一定从窗口的左上角开始：Windows 上导航器在自己画的
+  // 标题栏下面，不换算的话菜单会往下偏一个标题栏的高度
+  final at = overlay.globalToLocal(position);
+  return _show(context, RelativeRect.fromRect(at & Size.zero, Offset.zero & overlay.size), items);
 }
 
-/// 最外层导航器的那一层：菜单开在它上面，位置也按它算（给的都是屏幕坐标）。
+/// 最外层导航器的那一层：菜单开在它上面，位置也按它算。
 RenderBox _rootOverlay(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
 

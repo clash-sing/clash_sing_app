@@ -58,7 +58,7 @@ class VpnErrorListener extends StatelessWidget {
         if (TvDetectService.instance.isTv &&
             tvHomeShowsFailure.value &&
             state.errorIsFailure &&
-            kind != VpnErrorKind.other &&
+            (kind == VpnErrorKind.permissionDenied || kind == VpnErrorKind.ruleSetDownload) &&
             localizationsContext != null) {
           final l10n = S.of(localizationsContext);
           SemanticsService.sendAnnouncement(
@@ -78,6 +78,7 @@ class VpnErrorListener extends StatelessWidget {
                   S.of(localizationsContext).vpnPermissionDenied,
                 VpnErrorKind.ruleSetDownload =>
                   S.of(localizationsContext).vpnRuleSetDownloadFailed,
+                VpnErrorKind.configMissing => S.of(localizationsContext).connectFailNoConfig,
                 // 这一条错误就是连接失败本身才写「连接失败：」。别的命令出错（切节点、切模式、
                 // 断开失败）只写原因；上一次连接失败的记录还留着时也一样
                 VpnErrorKind.other =>

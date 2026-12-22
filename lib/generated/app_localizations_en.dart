@@ -783,6 +783,10 @@ class SEn extends S {
   String get connectFailRuleSet => 'Rules not loaded';
 
   @override
+  String get connectFailNoConfig =>
+      'Can\'t read this subscription\'s config file. Update it or switch to another one';
+
+  @override
   String get connectFailRuleSetHint =>
       'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
 
@@ -1002,6 +1006,53 @@ class SEn extends S {
   @override
   String get saveFailedCertificate =>
       'Couldn\'t save: certificate problem. Set \"Allow insecure connections\" below to \"On\", then save again.';
+
+  @override
+  String get saveFailedTimeout =>
+      'Couldn\'t save: The subscription server did not respond. Check your network and save again. If your network works, contact your provider.';
+
+  @override
+  String get saveFailedUnreachable =>
+      'Couldn\'t save: Cannot connect to the subscription server. Check your network and save again. If your network works, contact your provider.';
+
+  @override
+  String get saveFailedNoNodes =>
+      'Couldn\'t save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.';
+
+  @override
+  String get saveFailedNotFound =>
+      'Couldn\'t save: The subscription URL returned 404 (Not Found). Copy the subscription link from your provider again.';
+
+  @override
+  String get saveFailedGone =>
+      'Couldn\'t save: The subscription URL returned 410 (Gone). Copy the subscription link from your provider again.';
+
+  @override
+  String saveFailedAccessDenied(int code) {
+    return 'Couldn\'t save: The subscription URL denied access ($code). Copy the subscription link from your provider again.';
+  }
+
+  @override
+  String get saveFailedTooManyRequests =>
+      'Couldn\'t save: Too many requests (429). Wait a few minutes and save again.';
+
+  @override
+  String saveFailedHttpStatus(int code) {
+    return 'Couldn\'t save: The subscription URL returned $code. Copy the subscription link from your provider again.';
+  }
+
+  @override
+  String saveFailedServerError(int code) {
+    return 'Couldn\'t save: The subscription server returned an error ($code). Wait a few minutes and save again. If this keeps happening, contact your provider.';
+  }
+
+  @override
+  String get saveFailedNodeLink =>
+      'Couldn\'t save: This is a single-proxy link, not a subscription link. Import the subscription link from your provider.';
+
+  @override
+  String get syncFailureNodeLink =>
+      'a single-proxy link, not a subscription link';
 
   @override
   String get syncFailureFileUnreadable => 'can\'t read the file';

@@ -293,6 +293,34 @@ void main() {
     }
   });
 
+  /// 输入框里那一段字的字重。
+  FontWeight? fieldWeight(WidgetTester tester, Finder field) =>
+      tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).style.fontWeight;
+
+  /// 一段文字实际画出来的字重。
+  FontWeight? textWeight(WidgetTester tester, Finder text) =>
+      tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText), matchRoot: true)).text.style?.fontWeight;
+
+  testWidgets('鼠标操作的平台：输入框里的字和框上面的标签用常规字重（和规则页、设置页的输入框一样）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpAddPage(tester);
+      final link = find.byKey(const ValueKey('subscription-link'));
+      await tester.enterText(link, 'https://example.com/sub');
+      await tester.pump();
+      expect(fieldWeight(tester, link), FontWeight.w400);
+      expect(fieldWeight(tester, find.byKey(const ValueKey('subscription-name'))), FontWeight.w400);
+      expect(textWeight(tester, find.text('订阅链接')), FontWeight.w400);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('触控的平台：输入框里的字仍是手机界面的半粗', (tester) async {
+    await pumpAddPage(tester);
+    expect(fieldWeight(tester, find.byKey(const ValueKey('subscription-link'))), FontWeight.w600);
+  });
+
   bool linkFocused(WidgetTester tester) => tester
       .widget<EditableText>(
         find.descendant(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(EditableText)),
