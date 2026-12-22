@@ -204,6 +204,22 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃修改？」。
   bool _saving = false;
 
+  /// 取消正在进行的添加保存：不再转圈，留在这一页，链接留着；上一次失败的那一句也撤掉，
+  /// 免得被当成这一次的结果。迟到的下载结果由 cubit 丢掉。
+  ///
+  /// 下载已经回来、正在写库时取消不了：说一句「正在保存」，等它保存完关页。
+  void _cancelSave(AddSubscriptionCubit cubit) {
+    if (!cubit.cancelSave()) {
+      SnackBarUtil.show(S.of(context).a11ySaving);
+      return;
+    }
+    _linkInvalid.value = false;
+    setState(() {
+      _saving = false;
+      _saveFailed = false;
+    });
+  }
+
   /// 有没保存的修改时返回：先问一句。
   Future<void> _confirmLeave() async {
     final l10n = S.of(context);
@@ -232,9 +248,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           onPopInvokedWithResult: (didPop, result) {
             // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问「放弃修改？」
             if (didPop || showScanner || closingOwnRoute) return;
-            // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
-            // 但要说一句：网慢时要等一会儿，按了返回没有任何反应会以为卡住了
-            if (_saving || state.isLoading) {
+            // 添加时正在下载（盖着转圈）：返回就是取消这次保存，留在这一页
+            if (state.isLoading) {
+              _cancelSave(cubit);
+              return;
+            }
+            // 编辑时正在写库：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
+            // 但要说一句，按了返回没有任何反应会以为卡住了
+            if (_saving) {
               SnackBarUtil.show(S.of(context).a11ySaving);
               return;
             }
@@ -347,7 +368,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       color: Theme.of(context).colorScheme.surface
                           .withValues(alpha: 0.5),
                       alignment: Alignment.center,
-                      child: CircularProgressIndicator(),
+                      // 服务器不回应时要等到超时（二十来秒）：给一个看得见的出口，返回键也能取消
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          TextButton(
+                            key: const ValueKey('cancel-save'),
+                            onPressed: () => _cancelSave(cubit),
+                            child: Text(S.of(context).cancel),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -393,6 +426,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       } else {
         saveResult = await cubit.saveSubscription();
       }
+      // 取消了：页面已经回到能编辑的样子，什么都不写
+      if (saveResult.cancelled) return;
       if (mounted) {
         if (saveResult.isSuccess) {
           // 关掉的是这一页自己：保存期间上面要是盖了面板，连它一起关；盖的是另一页就等它关掉再关
