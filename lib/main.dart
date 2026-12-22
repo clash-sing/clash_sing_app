@@ -21,6 +21,7 @@ import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
@@ -106,8 +107,8 @@ void main(List<String> args) async {
   if (TvDetectService.instance.isTv) await TvIntro.armFromDevice();
   // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
   await StableDensity.instance.init();
-  // 注册 Windows 彩色 emoji 字体
-  await EmojiFontLoader.load();
+  // 注册 Windows 彩色 emoji 字体和随包的中文字体（两者互不依赖，一起读）
+  await Future.wait([EmojiFontLoader.load(), CjkFontLoader.load()]);
 
   // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
   // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)
@@ -385,7 +386,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
               data: appTheme(
                 Theme.of(context).brightness,
                 connected: connected,
-                // 鼠标操作的平台上汉字写明用哪个系统字体：繁体界面用繁体的那一个
+                // 鼠标操作的平台上汉字写明用哪个字体：繁体界面用繁体的系统字体
                 traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
               ),
               duration: Motion.tone,

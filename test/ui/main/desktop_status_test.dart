@@ -111,6 +111,15 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('没连上、当前订阅的配置文件不在：写怎么办，不写内核原文', (tester) async {
+    await pump(
+      tester,
+      DesktopStatus(failure: VpnErrorKind.configMissing, reason: 'read config at using_config.json', onLogs: () {}),
+    );
+    expect(find.text('读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'), findsOneWidget);
+    expect(find.textContaining('read config at'), findsNothing);
+  });
+
   testWidgets('「看日志」的字体和别处一样：用主题的字体和回退表', (tester) async {
     await pump(tester, DesktopStatus(failure: VpnErrorKind.other, onLogs: () {}));
     final style = tester.renderObject<RenderParagraph>(find.text('看日志')).text.style!;

@@ -20,7 +20,7 @@ import '../../helpers/recording_vpn_bloc.dart';
 class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   _FixedSubscriptionItemCubit(this._state);
 
-  final SubscriptionItemsState _state;
+  SubscriptionItemsState _state;
 
   /// 每次更新的订阅 id，按先后。
   final List<int> syncCalls = [];
@@ -37,7 +37,18 @@ class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   @override
   Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
     syncCalls.add(profileId);
-    return onSync == null ? true : await onSync!();
+    // 更新期间这一条的状态是 loading（条目原来有没有 profile 都照旧），和真的一样；
+    // 更新完放回原来的条目，这一点和真的不同（真的成功时换成新条目，失败时记下原因）
+    final before = _state.items[profileId];
+    if (before != null) _put(profileId, before.copyWith(syncStatus: SyncStatus.loading));
+    final ok = onSync == null ? true : await onSync!();
+    if (before != null && !isClosed) _put(profileId, before);
+    return ok;
+  }
+
+  void _put(int profileId, SubscriptionItemEntry entry) {
+    _state = SubscriptionItemsState(items: {..._state.items, profileId: entry});
+    emit(_state);
   }
 }
 

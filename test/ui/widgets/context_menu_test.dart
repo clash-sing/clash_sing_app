@@ -148,6 +148,54 @@ void main() {
     expect(contextMenuSemanticsActions(const []), isNull);
   });
 
+  group('导航器上面还有一条（Windows 自己画的标题栏，32 高）：菜单仍出在鼠标或这一块的位置', () {
+    Widget barApp() => MaterialApp(
+      theme: lightTheme,
+      locale: const Locale('zh'),
+      localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: S.supportedLocales,
+      // 和桌面上一样：导航器整个在这一条下面
+      builder: (context, child) => Column(
+        children: [
+          const SizedBox(height: 32),
+          Expanded(child: child!),
+        ],
+      ),
+      home: Scaffold(
+        body: Center(
+          child: ContextMenuRegion(
+            items: [ContextMenuItem(label: '复制名称', onSelected: () {})],
+            child: TextButton(autofocus: true, onPressed: () {}, child: const Text('target')),
+          ),
+        ),
+      ),
+    );
+
+    /// 菜单第一项的左上角。
+    Offset menuTopLeft(WidgetTester tester) => tester.getRect(find.byType(PopupMenuItem<int>).first).topLeft;
+
+    testWidgets('右键点：菜单的左上角就在鼠标那里（只隔菜单自己的内边距）', (tester) async {
+      await tester.pumpWidget(barApp());
+      final at = tester.getCenter(find.text('target'));
+      await tester.tapAt(at, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = menuTopLeft(tester);
+      expect(menu.dy - at.dy, inInclusiveRange(0, 12));
+      expect(menu.dx - at.dx, inInclusiveRange(0, 12));
+    });
+
+    testWidgets('键盘打开（Shift+F10）：菜单出在这一块的中间', (tester) async {
+      await tester.pumpWidget(barApp());
+      await tester.pump();
+      final at = tester.getCenter(find.byType(TextButton));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(menuTopLeft(tester).dy - at.dy, inInclusiveRange(0, 12));
+    });
+  });
+
   testWidgets('没有菜单项（内容被遮蔽、还没取到）：右键什么都不出', (tester) async {
     await tester.pumpWidget(app(withItems: false));
     await tester.tap(find.text('target'), buttons: kSecondaryButton);

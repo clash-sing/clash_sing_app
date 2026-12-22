@@ -425,8 +425,8 @@ class SubscriptionReadout extends StatelessWidget {
             fontSize: wordSize,
             height: 1,
             color: color,
-            // 系统的中文字体最粗只到粗体，笔画比旁边特粗的数字细一档。这几个词用随包带的
-            // 字形（和数字同一档字重；只含 kDisplayCjkGlyphs 里的字；别的字会落回系统字体）
+            // 回退表里的中文字体最粗只到粗体，笔画比旁边特粗的数字细一档。这几个词用随包带的
+            // 字形（和数字同一档字重；只含 kDisplayCjkGlyphs 里的字；别的字落到回退表里的中文字体）
             fontFamily: cjk ? 'CsDisplayCjk' : null,
             fontWeight: FontWeight.w800,
             letterSpacing: cjk ? wordSize * 0.06 : -0.3,

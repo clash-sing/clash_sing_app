@@ -269,6 +269,193 @@ void main() {
     expect(row.autoUpdateInterval, 1440);
   });
 
+  test('保存期间取消：马上停止等待；下载迟到回来也不写库、不选中，结果标为已取消', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-cancel.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        started.complete();
+        await gate.future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink(subFile.uri.toString());
+    final saving = cubit.saveSubscription();
+    expect(cubit.state.isLoading, isTrue);
+
+    // 下载已经发出再取消
+    await started.future;
+    expect(cubit.cancelSave(), isTrue);
+    // 不等下载：取消那一刻就不再转圈
+    expect(cubit.state.isLoading, isFalse);
+
+    gate.complete();
+    final result = await saving;
+    expect(result.isSuccess, isFalse);
+    expect(result.cancelled, isTrue);
+    expect(result.failure, isNull);
+    expect(repo.getProfiles(), isEmpty);
+    expect(profileCubit.state.profileId, lessThanOrEqualTo(0));
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('取消以后再保存一次：前一次迟到的结果不影响这一次', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-again.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gates = [Completer<void>(), Completer<void>()];
+    final started = Completer<void>();
+    var calls = 0;
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        if (!started.isCompleted) started.complete();
+        await gates[calls++].future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink(subFile.uri.toString());
+    final first = cubit.saveSubscription();
+    // 前一次的下载已经发出再取消
+    await started.future;
+    cubit.cancelSave();
+    final second = cubit.saveSubscription();
+    gates[0].complete();
+    expect((await first).cancelled, isTrue);
+    // 前一次回来了，这一次还在等：仍在转圈
+    expect(cubit.state.isLoading, isTrue);
+    expect(repo.getProfiles(), isEmpty);
+
+    gates[1].complete();
+    final result = await second;
+    expect(result.isSuccess, isTrue);
+    expect(result.cancelled, isFalse);
+    expect(repo.getProfiles(), hasLength(1));
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('排队等前一个下载时取消：轮到它时不再发出请求，结果标为已取消', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-queued.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    var calls = 0;
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        calls++;
+        if (!started.isCompleted) started.complete();
+        await gate.future;
+        return ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent);
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink(subFile.uri.toString());
+    final first = cubit.saveSubscription();
+    await started.future;
+    cubit.cancelSave();
+    // 前一次的下载还没回来：这一次排在后面等
+    final second = cubit.saveSubscription();
+    cubit.cancelSave();
+    gate.complete();
+    expect((await first).cancelled, isTrue);
+
+    final result = await second;
+    expect(result.isSuccess, isFalse);
+    expect(result.cancelled, isTrue);
+    expect(result.failure, isNull);
+    expect(calls, 1, reason: '已经取消、还没开始的保存不应再发出下载请求');
+    expect(repo.getProfiles(), isEmpty);
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('下载已经发出后取消、下载失败回来：结果标为已取消，不带失败原因', () async {
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) async {
+        started.complete();
+        await gate.future;
+        throw Exception('connection refused');
+      },
+    );
+    addTearDown(cubit.close);
+
+    cubit.updateLink('https://example.com/sub');
+    final saving = cubit.saveSubscription();
+    await started.future;
+    cubit.cancelSave();
+    gate.complete();
+
+    final result = await saving;
+    expect(result.isSuccess, isFalse);
+    expect(result.cancelled, isTrue);
+    expect(result.failure, isNull);
+    expect(result.errorMsg, isNull);
+    expect(repo.getProfiles(), isEmpty);
+    expect(cubit.state.isLoading, isFalse);
+  });
+
+  test('取消有没有起作用：没有在保存时返回 false；下载已经回来、正在写库时返回 false，仍在转圈，保存照常完成', () async {
+    final subFile = File('${tmpDir.path}${Platform.pathSeparator}source-late-cancel.json');
+    await subFile.writeAsString(kMinimalConfigJson);
+    // 换一个在写配置文件时停住的仓库（同一个库）：第一次取配置文件路径时报「正在写」，
+    // 等放行后才往下写。这时行已经进库，保存还没结束
+    final writing = Completer<void>();
+    final release = Completer<void>();
+    final basePathOf = testProfilePathOf(tmpDir.path);
+    final gatedRepo = ProfileRepository(
+      db: db,
+      pathOf: (id) async {
+        if (!writing.isCompleted) {
+          writing.complete();
+          await release.future;
+        }
+        return basePathOf(id);
+      },
+    );
+    await gatedRepo.ready;
+    sl.unregister<ProfileRepository>();
+    sl.registerSingleton<ProfileRepository>(gatedRepo);
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = AddSubscriptionCubit(
+      fetch: ({required link, name, userAgent}) =>
+          ProfileService().fetchAndParse(link: link, name: name, userAgent: userAgent),
+    );
+    addTearDown(cubit.close);
+    // 没有在保存：没有可取消的
+    expect(cubit.cancelSave(), isFalse);
+
+    cubit.updateLink(subFile.uri.toString());
+    final saving = cubit.saveSubscription();
+    // 停在写库中途：下载已经回来，保存还没结束
+    await writing.future;
+    expect(cubit.cancelSave(), isFalse);
+    expect(cubit.state.isLoading, isTrue);
+
+    release.complete();
+    final result = await saving;
+    expect(result.isSuccess, isTrue);
+    expect(result.cancelled, isFalse);
+    expect(gatedRepo.getProfiles(), hasLength(1));
+    expect(cubit.state.isLoading, isFalse);
+  });
+
   test('保存单个节点链接（ss://、vmess:// 等）：不去下载，直接报「单个节点链接」', () async {
     var calls = 0;
     final cubit = AddSubscriptionCubit(
@@ -549,6 +736,69 @@ void main() {
     expect(row.uploadBytes, 111);
     expect(row.downloadBytes, 222);
     expect(row.totalBytes, 333);
+  });
+
+  /// 下载结果固定为 [kMinimalConfigJson] 的添加入口。
+  AddSubscriptionCubit fixedFetchCubit() => AddSubscriptionCubit(
+    fetch: ({required link, name, userAgent}) async => SubscriptionFetchResult(
+      singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+      name: name ?? 'fetched',
+      outboundsCount: 1,
+      lastUpdated: 1700000000000,
+      subscribeUrl: link.toString(),
+      webPageUrl: '',
+      isLocalFile: false,
+    ),
+  );
+
+  test('当前订阅的配置文件已经不在（数据库还留着这一行）：新加的订阅成为当前，生效配置按它写', () async {
+    // Windows 上数据库在 Roaming，配置文件在 Local；卸载程序以前只删 Local，数据库留下时
+    // 重装后就是这个样子：行还在、仍是当前，配置文件没了。手机上这一行读不出配置、不显示，桌面的订阅表写「配置文件读不到」
+    final oldId = await repo.addProfile(
+      entry: _entryOf('旧订阅', url: 'https://example.com/old'),
+      configJson: kMinimalConfigJson,
+    );
+    await File(testProfilePath(tmpDir.path, oldId)).delete();
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    expect(profileCubit.state.profileId, oldId);
+    final cubit = fixedFetchCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('示例订阅')
+      ..updateLink('https://example.com/sub');
+    final result = await cubit.saveSubscription();
+
+    expect(result.isSuccess, isTrue);
+    final newId = repo.getProfiles().singleWhere((p) => p.name == '示例订阅').id;
+    expect(profileCubit.state.profileId, newId);
+    expect(repo.selectedProfileId, newId);
+    // 连接时内核读的就是这份：没写出来，连接会报「找不到文件」
+    final usingConfig = await CoreStorage().getUsingConfig();
+    expect(await usingConfig.exists(), isTrue);
+    expect(await usingConfig.readAsString(), contains('"tag":"proxy"'));
+  });
+
+  test('当前订阅能用：再加一个订阅，当前的不变', () async {
+    final oldId = await repo.addProfile(
+      entry: _entryOf('旧订阅', url: 'https://example.com/old'),
+      configJson: kMinimalConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = fixedFetchCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('示例订阅')
+      ..updateLink('https://example.com/sub');
+    expect((await cubit.saveSubscription()).isSuccess, isTrue);
+
+    expect(profileCubit.state.profileId, oldId);
+    expect(repo.selectedProfileId, oldId);
   });
 }
 
