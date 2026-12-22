@@ -1523,6 +1523,43 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('添加时服务器回 404：链接下面写出状态码和下一步', (tester) async {
+      await bootstrapDb(tester);
+      final options = RequestOptions(path: 'https://example.com/gone');
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(
+            requestOptions: options,
+            type: DioExceptionType.badResponse,
+            response: Response<dynamic>(requestOptions: options, statusCode: 404),
+          ),
+        ),
+      );
+      await tester.enterText(link, 'https://example.com/gone');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text('保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'), findsOneWidget);
+    });
+
+    testWidgets('添加本地文件、内容读不懂：仍写「内容不是订阅」（本地文件没有服务商可找）', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(const FormatException('x')),
+      );
+      await tester.enterText(link, 'file:///sdcard/Download/sub.yaml');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text('保存失败：内容不是订阅'), findsOneWidget);
+    });
+
     testWidgets('添加时只敲了空白：不算填了东西，返回不问', (tester) async {
       await bootstrapDb(tester);
       await pumpPage(tester, pushed: true);

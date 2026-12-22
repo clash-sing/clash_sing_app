@@ -75,6 +75,15 @@ bool looksLikeSubscriptionLink(String text) {
   }
 }
 
+/// 单个节点的分享链接用的协议头（不分大小写）。这类链接不是订阅：保存时不去下载，直接说明。
+const _nodeLinkSchemes = {'ss', 'ssr', 'vmess', 'vless', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls'};
+
+/// 填的是不是单个节点的分享链接（ss://、vmess:// 等）。
+bool isNodeShareLink(String text) {
+  final match = RegExp(r'^([A-Za-z][A-Za-z0-9+.-]*)://').firstMatch(text.trim());
+  return match != null && _nodeLinkSchemes.contains(match.group(1)!.toLowerCase());
+}
+
 /// 下载并解析一份订阅（可注入：测试用它决定保存的结果）。
 typedef SubscriptionFetch =
     Future<SubscriptionFetchResult> Function({required Uri link, String? name, String? userAgent});
@@ -212,6 +221,10 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     // 点保存那一刻的表单：下载和落库都用它。下载期间表单还可能被改（遮罩挡不住已经有焦点的
     // 键盘输入），不能让下载用一份、落库用另一份
     final form = state;
+    // 单个节点链接：下载也是失败，报出来的原因还会像网络问题。不去下载，直接说明
+    if (isNodeShareLink(form.link ?? '')) {
+      return SaveResult(isSuccess: false, failure: SyncFailure.nodeLink);
+    }
     final token = _pendingSave = Object();
     // 下载回来、没被取消：从这里起不能再取消（cancelSave 不起作用），之后写库出错照常算失败
     var committed = false;
@@ -285,7 +298,12 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
       AppLogger.w('保存订阅失败', tag: 'AddSubscriptionCubit', error: e);
       // 页面可能已经关了（Cubit 跟着页面走）：结果照样返回，只是不再发状态
       if (!isClosed) emit(state.copyWith(isLoading: false));
-      return SaveResult(isSuccess: false, errorMsg: errorMsg, failure: classifySyncFailure(e));
+      return SaveResult(
+        isSuccess: false,
+        errorMsg: errorMsg,
+        failure: classifySyncFailure(e),
+        statusCode: e.response?.statusCode,
+      );
     } catch (e) {
       if (cancelled()) return SaveResult(isSuccess: false, cancelled: true);
       commit();

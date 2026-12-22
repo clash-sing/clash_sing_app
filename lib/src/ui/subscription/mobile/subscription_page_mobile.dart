@@ -451,7 +451,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看
-          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg, nodes: saveResult.nodes);
+          _showSaveFailure(
+            saveResult.failure,
+            detail: saveResult.errorMsg,
+            nodes: saveResult.nodes,
+            statusCode: saveResult.statusCode,
+          );
         }
       }
     } catch (e) {
@@ -537,11 +542,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
   List<String> _saveFailureNodes = const [];
 
-  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
+  /// 服务器回的错误状态码（见 `saveFailedText`）。
+  int? _saveFailureStatus;
+
+  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const [], int? statusCode}) {
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
       _saveFailureNodes = nodes;
+      _saveFailureStatus = statusCode;
       if (_profile == null && failure == SyncFailure.certificate) _certOffered = true;
       _saveFailureDetail = detail;
       _failedLink = _controllerSubscriptionLink.text;
@@ -674,7 +683,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
     final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
     if (_saveFailed) {
-      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail, nodes: _saveFailureNodes);
+      _linkNote = saveFailedText(
+        l10n,
+        _saveFailure,
+        detail: _saveFailureDetail,
+        nodes: _saveFailureNodes,
+        statusCode: _saveFailureStatus,
+        localFile: isLocalFileSubscription(_failedLink.trim()),
+      );
       _linkNoteKey = const ValueKey('save-failure');
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
