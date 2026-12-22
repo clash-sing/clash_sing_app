@@ -513,6 +513,69 @@ void main() {
     expect(row.downloadBytes, 222);
     expect(row.totalBytes, 333);
   });
+
+  /// 下载结果固定为 [kMinimalConfigJson] 的添加入口。
+  AddSubscriptionCubit fixedFetchCubit() => AddSubscriptionCubit(
+    fetch: ({required link, name, userAgent}) async => SubscriptionFetchResult(
+      singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+      name: name ?? 'fetched',
+      outboundsCount: 1,
+      lastUpdated: 1700000000000,
+      subscribeUrl: link.toString(),
+      webPageUrl: '',
+      isLocalFile: false,
+    ),
+  );
+
+  test('当前订阅的配置文件已经不在（数据库还留着这一行）：新加的订阅成为当前，生效配置按它写', () async {
+    // Windows 上数据库在 Roaming，配置文件在 Local；卸载程序以前只删 Local，数据库留下时
+    // 重装后就是这个样子：行还在、仍是当前，配置文件没了。手机上这一行读不出配置、不显示，桌面的订阅表写「配置文件读不到」
+    final oldId = await repo.addProfile(
+      entry: _entryOf('旧订阅', url: 'https://example.com/old'),
+      configJson: kMinimalConfigJson,
+    );
+    await File(testProfilePath(tmpDir.path, oldId)).delete();
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    expect(profileCubit.state.profileId, oldId);
+    final cubit = fixedFetchCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('示例订阅')
+      ..updateLink('https://example.com/sub');
+    final result = await cubit.saveSubscription();
+
+    expect(result.isSuccess, isTrue);
+    final newId = repo.getProfiles().singleWhere((p) => p.name == '示例订阅').id;
+    expect(profileCubit.state.profileId, newId);
+    expect(repo.selectedProfileId, newId);
+    // 连接时内核读的就是这份：没写出来，连接会报「找不到文件」
+    final usingConfig = await CoreStorage().getUsingConfig();
+    expect(await usingConfig.exists(), isTrue);
+    expect(await usingConfig.readAsString(), contains('"tag":"proxy"'));
+  });
+
+  test('当前订阅能用：再加一个订阅，当前的不变', () async {
+    final oldId = await repo.addProfile(
+      entry: _entryOf('旧订阅', url: 'https://example.com/old'),
+      configJson: kMinimalConfigJson,
+    );
+    final profileCubit = ProfileCubit();
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = fixedFetchCubit();
+    addTearDown(cubit.close);
+
+    cubit
+      ..updateName('示例订阅')
+      ..updateLink('https://example.com/sub');
+    expect((await cubit.saveSubscription()).isSuccess, isTrue);
+
+    expect(profileCubit.state.profileId, oldId);
+    expect(repo.selectedProfileId, oldId);
+  });
 }
 
 ProfileEntry _entryOf(String name, {required String url}) =>

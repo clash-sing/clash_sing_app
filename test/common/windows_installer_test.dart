@@ -93,4 +93,12 @@ void main() {
       expect(iss, contains("'$scheme'"));
     }
   });
+
+  test('卸载时每个用户的 Local 和 Roaming 下的 com.clashsing 都删：配置文件在 Local，数据库在 Roaming', () {
+    final uninstall =
+        RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    // 只删 Local 的话，重装后数据库里还选着旧订阅，它的配置文件却已经没了
+    expect(uninstall, contains(r"'\AppData\Local\com.clashsing'"));
+    expect(uninstall, contains(r"'\AppData\Roaming\com.clashsing'"));
+  });
 }
