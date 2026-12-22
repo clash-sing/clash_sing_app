@@ -802,7 +802,8 @@ void main() {
   test('sync 尾部 select 失败只记日志：不产生未处理异步错误，同步结果不变', () async {
     final aId = await repo.addProfile(
       entry: _entryOf('A', url: 'https://old.example.com/sub'),
-      configJson: kMinimalConfigJson,
+      // 和抓取结果不同：内容变了才会走到尾部的 select
+      configJson: kMinimalConfigJson.replaceAll('proxy', 'old'),
     );
     // 让 sync 尾部的 select 必失败（模拟 merge/落库异常）
     final throwingCubit = _ThrowingSelectProfileCubit(aId);
@@ -825,6 +826,169 @@ void main() {
     expect(results, [true]); // 同步结果不受 select 失败影响
     expect(unhandled, isEmpty); // 失败已被 catchError 吸收
   });
+  group('更新成功后要不要重新合并配置、重载内核', () {
+    // 写进配置文件的和更新时写的是同一种：抓取结果 jsonEncode(singBox.toJson())
+    String fileJsonOf(SubscriptionFetchResult r) => jsonEncode(r.singBox.toJson());
+
+    test('内容和配置文件里的一样：不调 select（连接中不重载内核），行照常更新', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, isEmpty);
+      expect(
+        repo.getProfile(aId)!.lastUpdated,
+        DateTime.fromMillisecondsSinceEpoch(kFetchedEpochMillis),
+      );
+    });
+
+    test('内容变了：照旧调 select，合并新配置', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: kMinimalConfigJson.replaceAll('proxy', 'old'));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+
+    test('配置文件不在了：当作变了，照旧调 select', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      await File(await testProfilePathOf(tmpDir.path)(aId)).delete();
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+
+    // 编辑保存可能只改了名称、测速地址：合并配置要读它们，内容没变也要重新合并
+    test('编辑保存的重抓：内容不变也调 select', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      expect(await cubit.sync(aId, rerunIfInFlight: true), isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [aId]);
+    });
+
+    test('编辑保存的重抓排在在途更新后面：内容不变也调 select，只调一次', () async {
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await repo.addProfile(entry: _entryOf('A'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final firstEntered = Completer<void>();
+      final releaseFirst = Completer<void>();
+      var calls = 0;
+      final cubit = SubscriptionItemCubit(
+        fetcher: (profile) async {
+          calls++;
+          if (calls == 1) {
+            firstEntered.complete();
+            await releaseFirst.future;
+          }
+          return fetched;
+        },
+      );
+      addTearDown(cubit.close);
+
+      final first = cubit.sync(aId);
+      await firstEntered.future;
+      final rerun = cubit.sync(aId, rerunIfInFlight: true);
+
+      releaseFirst.complete();
+      expect(await first, isTrue);
+      expect(await rerun, isTrue);
+      await pumpEventQueue();
+
+      expect(calls, 2);
+      expect(profileCubit.selected, [aId]);
+    });
+
+    test('写配置文件时用户正好选中了这个订阅：写完照旧调 select，用上新内容', () async {
+      // 换一个能在写配置文件前停住的仓库（同一个库、同一个目录）
+      Completer<void>? gate;
+      // 停在写配置文件之前时完成：这时 configChanged 已经算完
+      final reachedWrite = Completer<void>();
+      final basePath = testProfilePathOf(tmpDir.path);
+      final gated = ProfileRepository(
+        db: db,
+        pathOf: (id) async {
+          final g = gate;
+          if (g != null) {
+            if (!reachedWrite.isCompleted) reachedWrite.complete();
+            await g.future;
+          }
+          return basePath(id);
+        },
+      );
+      await gated.ready;
+      sl.unregister<ProfileRepository>();
+      sl.registerSingleton<ProfileRepository>(gated);
+      final fetched = _fetchResultOf(subscribeUrl: 'https://example.com/sub');
+      final aId = await gated.addProfile(entry: _entryOf('A'), configJson: kMinimalConfigJson);
+      final pId = await gated.addProfile(entry: _entryOf('P'), configJson: fileJsonOf(fetched));
+      final profileCubit = _CountingSelectProfileCubit(aId);
+      addTearDown(profileCubit.close);
+      sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+      final cubit = SubscriptionItemCubit(fetcher: (profile) async => fetched);
+      addTearDown(cubit.close);
+
+      gate = Completer<void>();
+      final done = cubit.sync(pId);
+      await reachedWrite.future;
+      // 停在写配置文件之前：这时用户选中了 P
+      profileCubit.pick(pId);
+      gate.complete();
+      gate = null;
+      expect(await done, isTrue);
+      await pumpEventQueue();
+
+      expect(profileCubit.selected, [pId]);
+    });
+  });
+}
+
+/// 记下 select 被调用了几次、选的是哪个订阅；不真的合并配置。
+class _CountingSelectProfileCubit extends ProfileCubit {
+  _CountingSelectProfileCubit(int profileId)
+    : super(
+        initialProfileId: profileId,
+        vpnBloc: VpnBloc(singBox: NoopFlutterSingBox()),
+      );
+
+  final selected = <int>[];
+
+  @override
+  Future<void> select(int profileId) async => selected.add(profileId);
+
+  /// 只换选中的订阅，不记进 [selected]（模拟别处已经选中、合并过）。
+  void pick(int profileId) => emit(state.copyWith(profileId: profileId));
 }
 
 /// select 必失败的 ProfileCubit 替身：验证 sync 尾部的 fire-and-forget
