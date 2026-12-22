@@ -82,6 +82,19 @@ void main() {
     );
   });
 
+  test('提示文字：当前订阅的配置文件不在，写怎么办', () {
+    expect(
+      trayMenuModelOf(
+        phase: ConnectionPhase.failed,
+        hasSubscription: true,
+        clashMode: null,
+        l10n: l10n,
+        failure: VpnErrorKind.configMissing,
+      ).tooltip,
+      'Clash Sing · 读不到当前订阅的配置文件，请更新这个订阅或换一个订阅',
+    );
+  });
+
   test('提示文字：别的失败写具体原因；太长就截短（系统对提示文字有长度上限）', () {
     String tip(String? reason) => trayMenuModelOf(
       phase: ConnectionPhase.failed,

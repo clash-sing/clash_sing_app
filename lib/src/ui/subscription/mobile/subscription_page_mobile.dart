@@ -204,6 +204,22 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃修改？」。
   bool _saving = false;
 
+  /// 取消正在进行的添加保存：不再转圈，留在这一页，链接留着；上一次失败的那一句也撤掉，
+  /// 免得被当成这一次的结果。迟到的下载结果由 cubit 丢掉。
+  ///
+  /// 下载已经回来、正在写库时取消不了：说一句「正在保存」，等它保存完关页。
+  void _cancelSave(AddSubscriptionCubit cubit) {
+    if (!cubit.cancelSave()) {
+      SnackBarUtil.show(S.of(context).a11ySaving);
+      return;
+    }
+    _linkInvalid.value = false;
+    setState(() {
+      _saving = false;
+      _saveFailed = false;
+    });
+  }
+
   /// 有没保存的修改时返回：先问一句。
   Future<void> _confirmLeave() async {
     final l10n = S.of(context);
@@ -232,9 +248,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           onPopInvokedWithResult: (didPop, result) {
             // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问「放弃修改？」
             if (didPop || showScanner || closingOwnRoute) return;
-            // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
-            // 但要说一句：网慢时要等一会儿，按了返回没有任何反应会以为卡住了
-            if (_saving || state.isLoading) {
+            // 添加时正在下载（盖着转圈）：返回就是取消这次保存，留在这一页
+            if (state.isLoading) {
+              _cancelSave(cubit);
+              return;
+            }
+            // 编辑时正在写库：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
+            // 但要说一句，按了返回没有任何反应会以为卡住了
+            if (_saving) {
               SnackBarUtil.show(S.of(context).a11ySaving);
               return;
             }
@@ -347,7 +368,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       color: Theme.of(context).colorScheme.surface
                           .withValues(alpha: 0.5),
                       alignment: Alignment.center,
-                      child: CircularProgressIndicator(),
+                      // 服务器不回应时要等到超时（二十来秒）：给一个看得见的出口，返回键也能取消
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          TextButton(
+                            key: const ValueKey('cancel-save'),
+                            onPressed: () => _cancelSave(cubit),
+                            child: Text(S.of(context).cancel),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -393,6 +426,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       } else {
         saveResult = await cubit.saveSubscription();
       }
+      // 取消了：页面已经回到能编辑的样子，什么都不写
+      if (saveResult.cancelled) return;
       if (mounted) {
         if (saveResult.isSuccess) {
           // 关掉的是这一页自己：保存期间上面要是盖了面板，连它一起关；盖的是另一页就等它关掉再关
@@ -416,7 +451,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看
-          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg, nodes: saveResult.nodes);
+          _showSaveFailure(
+            saveResult.failure,
+            detail: saveResult.errorMsg,
+            nodes: saveResult.nodes,
+            statusCode: saveResult.statusCode,
+          );
         }
       }
     } catch (e) {
@@ -502,11 +542,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
   List<String> _saveFailureNodes = const [];
 
-  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
+  /// 服务器回的错误状态码（见 `saveFailedText`）。
+  int? _saveFailureStatus;
+
+  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const [], int? statusCode}) {
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
       _saveFailureNodes = nodes;
+      _saveFailureStatus = statusCode;
       if (_profile == null && failure == SyncFailure.certificate) _certOffered = true;
       _saveFailureDetail = detail;
       _failedLink = _controllerSubscriptionLink.text;
@@ -541,7 +585,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTone.of(context).mut)),
+            child: Text(label, style: _deskLabel(AppTone.of(context))),
           ),
           framed,
         ],
@@ -562,7 +606,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 输入框之间隔多少。鼠标操作的平台上每个框是单独的一条，隔开一些。
   static SizedBox get _fieldGap => SizedBox(height: isDesktopPlatform ? 14 : Tiles.gap);
 
-  static const _text = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+  /// 输入框里的字。鼠标操作的平台上用常规字重，和规则页、设置页的输入框一样（Windows 的微软雅黑 UI
+  /// 没有半粗，w600 会画成粗体）。
+  static TextStyle get _text => TextStyle(fontSize: 14, fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w600);
+
+  /// 鼠标操作的平台上的小标签：输入框上面的标签（见 [_framed]）和「允许不安全连接」那一栏的标签共用。
+  static TextStyle _deskLabel(AppTone tone) => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut);
 
   /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
   static Widget _slot({required Widget child}) => isDesktopPlatform ? child : Expanded(child: child);
@@ -634,7 +683,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
     final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
     if (_saveFailed) {
-      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail, nodes: _saveFailureNodes);
+      _linkNote = saveFailedText(
+        l10n,
+        _saveFailure,
+        detail: _saveFailureDetail,
+        nodes: _saveFailureNodes,
+        statusCode: _saveFailureStatus,
+        localFile: isLocalFileSubscription(_failedLink.trim()),
+      );
       _linkNoteKey = const ValueKey('save-failure');
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
@@ -1017,9 +1073,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           header: true,
           child: Text(
             l10n.skipCertificateCheck,
-            style: isDesktopPlatform
-                ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone.mut)
-                : TextStyle(fontSize: 11, color: tone.mut),
+            style: isDesktopPlatform ? _deskLabel(tone) : TextStyle(fontSize: 11, color: tone.mut),
           ),
         ),
       ),
@@ -1170,7 +1224,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
               Expanded(
                 child: Text(
                   l10n.subscriptionAppendRules,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                  // 鼠标操作的平台：和设置页的行名一样用常规字重
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w700,
+                    color: tone.ink,
+                  ),
                 ),
               ),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),

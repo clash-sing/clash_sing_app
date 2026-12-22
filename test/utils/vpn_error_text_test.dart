@@ -36,6 +36,22 @@ void main() {
     });
   });
 
+  group('VpnErrorText.kindOf：生效配置读不出来', () {
+    test('Windows helper 透出的 sing-box「read config at」：归为配置文件不在', () {
+      const raw =
+          'start failed: sing-box exited: exit status 1; recent output: '
+        r'FATAL[0000] read config at C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        r'open C:\Users\example\AppData\Local\com.clashsing\clash_sing_app\using_config.json: '
+        'The system cannot find the file specified.';
+
+      expect(VpnErrorText.kindOf(raw), VpnErrorKind.configMissing);
+    });
+
+    test('配置能读、内容有错（decode config）：不归为配置文件不在', () {
+      expect(VpnErrorText.kindOf('start service: decode config: EOF'), VpnErrorKind.other);
+    });
+  });
+
   group('VpnErrorText.isVpnPermissionDenied', () {
     test('识别 Android 插件在用户拒绝 VPN 授权时抛出的 PlatformException 文本', () {
       const raw = 'PlatformException(VPN_PERMISSION_DENIED, 用户拒绝了VPN权限, null, null)';
