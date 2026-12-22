@@ -38,7 +38,11 @@ void main() {
   });
   tearDown(() => DioClient().dio.interceptors.remove(hook));
 
-  Future<BuildContext> pumpApp(WidgetTester tester, ThemeData theme) async {
+  Future<BuildContext> pumpApp(
+    WidgetTester tester,
+    ThemeData theme, {
+    Locale locale = const Locale('zh'),
+  }) async {
     tester.view.physicalSize = const Size(960, 540);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -46,7 +50,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
-        locale: const Locale('zh'),
+        locale: locale,
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
         home: const Scaffold(body: SizedBox.expand(key: ValueKey('home'))),
@@ -86,6 +90,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     });
+
+    for (final (locale, page) in const [
+      (Locale('zh'), 'https://clashsing.com/docs/download/'),
+      (Locale('en'), 'https://clashsing.com/en/docs/download/'),
+    ]) {
+      testWidgets('版本号从官网读到：二维码是官网下载页（$locale）', (tester) async {
+        // 官网读到的版本号
+        final site = InterceptorsWrapper(
+          onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
+        );
+        DioClient().dio.interceptors.insert(0, site);
+        addTearDown(() => DioClient().dio.interceptors.remove(site));
+        final context = await pumpApp(tester, tvLightTheme, locale: locale);
+        await openDialog(tester, context);
+        expect(tester.widget<QrCodeView>(find.byType(QrCodeView)).data, page);
+      });
+    }
 
     testWidgets('按返回键关掉', (tester) async {
       final context = await pumpApp(tester, tvDarkTheme);

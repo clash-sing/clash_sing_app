@@ -195,6 +195,34 @@ void main() {
       expect(find.byKey(const ValueKey('confirm-panel')), findsNothing);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    for (final (locale, page) in const [
+      (Locale('zh'), 'https://clashsing.com/docs/download/'),
+      (Locale('en'), 'https://clashsing.com/en/docs/download/'),
+    ]) {
+      testWidgets('版本号从官网读到：「前往下载」打开官网下载页（手机和桌面，$locale）', (tester) async {
+        // 官网读到的版本号
+        final site = InterceptorsWrapper(
+          onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
+        );
+        DioClient().dio.interceptors.insert(0, site);
+        addTearDown(() => DioClient().dio.interceptors.remove(site));
+        final opened = <String>[];
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+          if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, null));
+        final context = await host(tester, locale: locale);
+        unawaited(checkForUpdatesAndNotify(context, userTriggered: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(S.of(context).goToDownload));
+        await tester.pumpAndSettle();
+        expect(opened, [page]);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
+    }
+
     testWidgets('手机：仍是原来的对话框', (tester) async {
       final context = await host(tester, size: const Size(400, 800));
       unawaited(checkForUpdatesAndNotify(context, userTriggered: false));

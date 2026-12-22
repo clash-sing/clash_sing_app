@@ -6,7 +6,7 @@
 
 ## 不用账号
 
-Clash Sing 没有账号，不用登录。App 只在检查更新时连接本项目的官网，读最新版本号；官网读不到或内容不对时改读 GitHub 上的发版页（见下表）。
+Clash Sing 没有账号，不用登录。除了你点开的链接，App 只在检查更新时连接本项目的官网，读最新版本号；官网读不到或内容不对时改读 GitHub 上的发版页（见下表）。
 
 ## 统计与上报
 
@@ -49,7 +49,7 @@ Clash Sing 没有账号，不用登录。App 只在检查更新时连接本项�
 
 官网 `clashsing.com` 由 Cloudflare 托管。本项目没有开启 Cloudflare 的原始请求日志，只读 Cloudflare 提供的抽样汇总统计：按天、地址、User-Agent 和国家或地区统计官网的请求数，其中 `version.json` 的请求数用来估计 App 的使用量；不保存 IP 或单条请求。Cloudflare 自己处理哪些数据，按 [Cloudflare 的隐私政策](https://www.cloudflare.com/privacypolicy/)。
 
-另有设置页和订阅里的链接（sing-box 官网与仓库、本项目仓库、订阅自带的主页、Releases 页），只在你点击时打开。安卓上，链接交给设备的浏览器打开（浏览器支持时，显示成 App 上层弹出的浏览器页面），请求由浏览器发出；设备上没有浏览器时（电视上常见），链接在 App 内置的网页窗口里打开，请求由 App 发出，连接期间和 App 自己的请求走法相同（见下文「这些请求走不走节点」）。Windows 上，链接用系统默认浏览器打开。
+另有设置页和订阅里的链接（sing-box 官网与仓库、本项目仓库、订阅自带的主页、官网下载页、Releases 页），只在你点击时打开。安卓上，链接交给设备的浏览器打开（浏览器支持时，显示成 App 上层弹出的浏览器页面），请求由浏览器发出；设备上没有浏览器时（电视上常见），链接在 App 内置的网页窗口里打开，请求由 App 发出，连接期间和 App 自己的请求走法相同（见下文「这些请求走不走节点」）。Windows 上，链接用系统默认浏览器打开。
 
 ### 这些请求走不走节点
 
@@ -85,7 +85,7 @@ Applies to: Clash Sing v2.4.0 (Android and Windows).
 
 ## No account
 
-Clash Sing has no account and no sign-in. The app connects to this project's website only to check for updates, reading the latest version number; if the website cannot be read or its content is not valid, it reads the release page on GitHub instead (see the table below).
+Clash Sing has no account and no sign-in. Apart from links you open, the app connects to this project's website only to check for updates, reading the latest version number; if the website cannot be read or its content is not valid, it reads the release page on GitHub instead (see the table below).
 
 ## Analytics and reporting
 
@@ -128,7 +128,7 @@ The update check, the exit-IP lookups, and the rule set downloads request the fi
 
 The website `clashsing.com` is hosted on Cloudflare. This project has not turned on Cloudflare's raw request logs and reads only the sampled, aggregated statistics that Cloudflare provides: daily counts of requests to the website by URL, User-Agent, and country or region; the counts for `version.json` are used to estimate how widely the app is used. This project does not store IP addresses or individual requests. What Cloudflare itself does with the data is governed by [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
-Links in Settings and in subscriptions (the sing-box website and repository, this project's repository, a subscription's home page, the Releases page) open only when you tap them. On Android, the link is handed to the device's browser (shown as a browser page over the app when the browser supports it), and the browser makes the request. If the device has no browser (common on TVs), the link opens in a web view inside the app, and the app makes the request; while connected, that request is handled the same way as the app's own requests (see "Do these requests go through a node?" below). On Windows, the link opens in your default browser.
+Links in Settings and in subscriptions (the sing-box website and repository, this project's repository, a subscription's home page, the website's download page, the Releases page) open only when you tap them. On Android, the link is handed to the device's browser (shown as a browser page over the app when the browser supports it), and the browser makes the request. If the device has no browser (common on TVs), the link opens in a web view inside the app, and the app makes the request; while connected, that request is handled the same way as the app's own requests (see "Do these requests go through a node?" below). On Windows, the link opens in your default browser.
 
 ### Do these requests go through a node?
 

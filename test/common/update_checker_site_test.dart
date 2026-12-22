@@ -111,6 +111,27 @@ void main() {
     expect(await checker().fetchLatestTagName(), 'v2.3.0');
   });
 
+  test('去哪里下载跟着版本号的来源走：官网读到的去官网下载页，GitHub 读到的去 Releases', () async {
+    var siteUp = true;
+    answer(
+      (o) => siteUp
+          ? Response(requestOptions: o, statusCode: 200, data: '{"tag":"v2.5.0"}')
+          : DioException(requestOptions: o, type: DioExceptionType.connectionTimeout),
+    );
+
+    final fromSite = await checker().fetchLatestRelease();
+    expect(fromSite.tag, 'v2.5.0');
+    expect(fromSite.downloadPageUrl('zh'), 'https://clashsing.com/docs/download/');
+    expect(fromSite.downloadPageUrl('zh_Hant'), 'https://clashsing.com/docs/download/');
+    expect(fromSite.downloadPageUrl('en'), 'https://clashsing.com/en/docs/download/');
+
+    siteUp = false;
+    final fromGitHub = await checker().fetchLatestRelease();
+    expect(fromGitHub.tag, 'v2.3.0');
+    expect(fromGitHub.downloadPageUrl('zh'), releasesPageUrl);
+    expect(fromGitHub.downloadPageUrl('en'), releasesPageUrl);
+  });
+
   test('官网那次请求只带版本和平台的 User-Agent，没有查询参数，超时 5 秒', () async {
     answer(
       (o) => Response(

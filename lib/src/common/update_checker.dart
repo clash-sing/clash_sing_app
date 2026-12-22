@@ -19,7 +19,7 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 String get _repoBaseUrl =>
     PubspecReader().repository.replaceFirst(RegExp(r'\.git$'), '').replaceFirst(RegExp(r'/+$'), '');
 
-/// 对外发布门户的 Release 页面,「检查更新」引导用户跳转到此页面下载新版本安装包。
+/// 对外发布门户的 Release 页面,版本号从 GitHub 读到时,「检查更新」引导用户到此页面下载新版本安装包。
 String get releasesPageUrl => '$_repoBaseUrl/releases';
 
 /// releases/latest 网页端点:GitHub 会将其 302 重定向到
@@ -29,6 +29,25 @@ String get _latestReleasePageUrl => '$_repoBaseUrl/releases/latest';
 /// 官网上的最新版本号（`{"tag":"v1.4.1"}`），官网构建时从 GitHub 的最新 Release 同步。
 /// 国内访问 GitHub 不稳定，检查更新先读这里，读不到再读 GitHub。
 const String siteVersionUrl = 'https://clashsing.com/version.json';
+
+/// 最新版本号，以及它是从官网还是从 GitHub 读到的。
+class LatestRelease {
+  const LatestRelease(this.tag, {required this.fromSite});
+
+  /// 原始 tag（形如 "v1.4.1"）。
+  final String tag;
+
+  final bool fromSite;
+
+  /// 引导用户去哪个页面下载：能读到官网的去官网下载页（安装包不经过 GitHub），
+  /// 读不到官网、从 GitHub 读到的去 [releasesPageUrl]。官网下载页只有中文和英文，[localeName] 是界面语言。
+  String downloadPageUrl(String localeName) {
+    if (!fromSite) return releasesPageUrl;
+    return localeName.startsWith('en')
+        ? 'https://clashsing.com/en/docs/download/'
+        : 'https://clashsing.com/docs/download/';
+  }
+}
 
 /// 检查更新请求的 User-Agent：只有 App 版本和平台，不带设备或安装的编号。
 String updateCheckUserAgent({required String version, required String platform}) => 'ClashSing/$version ($platform)';
@@ -67,17 +86,20 @@ class UpdateChecker {
   /// 当前 App 版本号(来自 pubspec.yaml,形如 "1.4.1",不含 build 号)。
   String get currentVersion => PubspecReader().version;
 
-  /// 拉取最新 Release 的原始 tag(形如 "v1.4.1")：先读官网的 [siteVersionUrl]，
+  /// 拉取最新 Release：先读官网的 [siteVersionUrl]，
   /// 读不到、不是 200 或内容不对时，再读 GitHub releases/latest 的跳转。
   /// 两边都失败时抛出异常,由调用方决定提示方式。
-  Future<String> fetchLatestTagName() async {
+  Future<LatestRelease> fetchLatestRelease() async {
     try {
-      return await _fetchSiteTag();
+      return LatestRelease(await _fetchSiteTag(), fromSite: true);
     } catch (e) {
       AppLogger.w('官网 version.json 读取失败，改查 GitHub', error: e);
-      return _fetchGitHubTag();
+      return LatestRelease(await _fetchGitHubTag(), fromSite: false);
     }
   }
+
+  /// 只要最新 Release 的原始 tag，见 [fetchLatestRelease]。
+  Future<String> fetchLatestTagName() async => (await fetchLatestRelease()).tag;
 
   Future<String> _fetchSiteTag() async {
     final resp = await _dio.get<dynamic>(
