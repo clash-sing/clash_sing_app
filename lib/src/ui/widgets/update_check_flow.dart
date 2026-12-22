@@ -24,8 +24,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// 电视上发现新版本时换成电视的对话框(见 [_TvUpdateDialog]):写版本号、放下载页的二维码,
 /// 只有一颗「知道了」。
 ///
-/// 供设置页「检查更新」与启动时自动检查两个入口共用。
-Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
+/// 供设置页「检查更新」与启动时自动检查两个入口共用。拿到了最新版本号返回 true（不论有没有
+/// 新版本），读不到、或有新版本却因页面已关掉没能提醒时返回 false：启动时的自动检查据此记下今天已经检查过。
+Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
   // l10n 与错误文案在 await 之前取好,避免跨 async gap 使用 context
   final l10n = S.of(context);
   final checker = UpdateChecker.instance;
@@ -36,9 +37,10 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
       if (userTriggered) {
         SnackBarUtil.showSuccess(l10n.alreadyLatest);
       }
-      return;
+      return true;
     }
-    if (!context.mounted) return;
+    // 有新版本但没提醒到：不算检查过，下次启动再查
+    if (!context.mounted) return false;
     if (isDesktopPlatform) {
       final download = await showConfirmSheet(
         context,
@@ -49,7 +51,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         cancelLabel: l10n.cancel,
       );
       if (download) unawaited(launchUrl(Uri.parse(releasesPageUrl)));
-      return;
+      return true;
     }
     await showDialog<void>(
       context: context,
@@ -76,12 +78,14 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         );
       },
     );
+    return true;
   } catch (e) {
     if (userTriggered) {
       SnackBarUtil.showError('${l10n.checkUpdateFailed}: \n$e');
     } else {
       AppLogger.w('自动检查更新失败', error: e);
     }
+    return false;
   }
 }
 

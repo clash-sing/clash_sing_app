@@ -6,11 +6,12 @@
 
 ## 不用账号
 
-Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务器；检查更新读的是 GitHub 上的发版页（见下表）。
+Clash Sing 没有账号，不用登录。App 只在检查更新时连接本项目的官网，读最新版本号；官网读不到或内容不对时改读 GitHub 上的发版页（见下表）。
 
 ## 统计与上报
 
 - App 和 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 自己的代码里没有统计、遥测或崩溃上报。
+- 检查更新请求官网时，本项目按天统计这类请求的数量，用来估计 App 的使用量；统计方法见「App 自己会访问的外部地址」一节表下的说明。
 - 安卓版扫二维码用的是 Google ML Kit：
   - v2.3.0 起，App 关掉了 ML Kit 的使用统计上报：ML Kit 的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；扫码不受影响。
   - 有一条 App 这边关不掉：ML Kit 每次加载扫码器时，经 Google Play 服务记一条接口调用事件，事件里有结果码和耗时，没有扫到的内容；由 Google Play 服务上传给 Google。
@@ -37,7 +38,7 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 | 地址 | 用途 | 什么时候 |
 | :-- | :-- | :-- |
 | 你填的订阅地址 | 下载订阅。默认的 User-Agent 请求头是 `sing-box/<内核版本> mihomo/1.19.32 v2ray/5.22.0`，不含设备型号或系统信息；安卓手机与 Windows 可以在全局设置或单个订阅里改成别的，安卓 TV 用默认值 | 添加、手动更新订阅时；按订阅的更新周期自动更新时；连接时，选中的订阅已过更新周期的先更新（最多等 8 秒，没更新完就用旧配置连接）。安卓 TV 在「用手机添加订阅」页面加的订阅，更新周期是 24 小时，电视上不能改；用 v2.3.1 及更早版本加的没有更新周期，只在你手动更新时再下载 |
-| `https://github.com/clash-sing/clash_sing_app/releases/latest`（检查更新用的发布仓库；v2.0.0～v2.2.0 查 `https://github.com/clash-sing/clash-sing/releases/latest`） | 检查更新：只读跳转里的版本号，不调用 GitHub API | App 启动时（安卓手机与 Windows 可以在设置里关掉「自动检查更新」；安卓 TV 的设置里没有这个开关，默认每次启动都检查）；安卓手机与 Windows 在设置里手动检查时 |
+| `https://clashsing.com/version.json`（本项目官网；读不到或内容不对时改查 `https://github.com/clash-sing/clash_sing_app/releases/latest`。v2.4.0 及更早的版本只查 GitHub，其中 v2.0.0～v2.2.0 查 `https://github.com/clash-sing/clash-sing/releases/latest`） | 检查更新：只读最新版本号。请求官网时 User-Agent 请求头是 `ClashSing/<App 版本> (<平台>)`，平台是 `android`、`android-tv`、`windows` 这类，不含设备型号、系统版本或任何标识，地址不带参数；请求 GitHub 时只读跳转里的版本号，不调用 GitHub API | 自动检查：App 启动时检查，同一天（按设备的日期）自动检查成功过就不再查；安卓手机与 Windows 可以在设置里关掉「自动检查更新」，安卓 TV 的设置里没有这个开关。手动检查：安卓手机与 Windows 在设置里手动检查时，每次都查。v2.4.0 及更早：每次启动都检查 |
 | `https://api.ip.sb/geoip`、`https://ipinfo.io/json`、`https://ipapi.co/json` | 安卓手机与 Windows 的首页显示出口 IP，依次尝试，一个不通换下一个。点首页的出口 IP 可以遮住它（显示「已隐藏」），只影响显示，照样查询 | 每次启动 App 后，首页第一次显示出口 IP 时（加了订阅后才显示，没连接时也查）；点刷新时；连接状态变为已连接或已停止时（含连接失败）；连接中换了节点时，包括自动选择节点的组自己换节点（App 在后台时等回到前台再查）。失败后隔 5、15、45 秒各重试一次 |
 | `https://testingcf.jsdelivr.net`（SagerNet 的 `geoip-cn`、`geosite-cn` 规则集） | 更新分流规则集 | 连接后由内核在后台更新（默认每天一次）；第一次连接用 App 自带的规则集 |
 | `https://www.gstatic.com/generate_204`（安卓手机与 Windows 可以在全局设置或单个订阅里换成别的地址，测速和自动选择节点都用它；填的地址不是 `https://` 开头时，手动选择节点的组可能仍用 `generate_204`） | 测节点延迟、自动选择节点 | 你测速时；自动选择节点的组，连上后马上测，之后定时测 |
@@ -45,6 +46,8 @@ Clash Sing 没有账号，不用登录。App 不连接本项目自己的服务�
 | `223.5.5.5`（阿里 DNS，DoH） | 订阅指定的 DNS 服务器写的是域名时，用它解析那个域名 | 只在这类订阅下 |
 
 检查更新、出口 IP 查询、规则集下载请求的是上表的固定地址，不带订阅或节点信息。App 把出口 IP 查询的结果打印到调试输出（`debugPrint`；安卓上进系统日志 logcat），其中 ip.sb 和 ipapi.co 的是整份返回内容。App 不把它写进文件，也不发出设备。
+
+官网 `clashsing.com` 由 Cloudflare 托管。本项目没有开启 Cloudflare 的原始请求日志，只读 Cloudflare 提供的抽样汇总统计：按天、地址、User-Agent 和国家或地区统计官网的请求数，其中 `version.json` 的请求数用来估计 App 的使用量；不保存 IP 或单条请求。Cloudflare 自己处理哪些数据，按 [Cloudflare 的隐私政策](https://www.cloudflare.com/privacypolicy/)。
 
 另有设置页和订阅里的链接（sing-box 官网与仓库、本项目仓库、订阅自带的主页、Releases 页），只在你点击时打开。安卓上，链接交给设备的浏览器打开（浏览器支持时，显示成 App 上层弹出的浏览器页面），请求由浏览器发出；设备上没有浏览器时（电视上常见），链接在 App 内置的网页窗口里打开，请求由 App 发出，连接期间和 App 自己的请求走法相同（见下文「这些请求走不走节点」）。Windows 上，链接用系统默认浏览器打开。
 
@@ -82,11 +85,12 @@ Applies to: Clash Sing v2.4.0 (Android and Windows).
 
 ## No account
 
-Clash Sing has no account and no sign-in. The app does not connect to any server run by this project; the update check reads the release page on GitHub (see the table below).
+Clash Sing has no account and no sign-in. The app connects to this project's website only to check for updates, reading the latest version number; if the website cannot be read or its content is not valid, it reads the release page on GitHub instead (see the table below).
 
 ## Analytics and reporting
 
 - The code of the app and of [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) has no analytics, telemetry, or crash reporting.
+- When the app checks the website for updates, this project counts these requests per day to estimate how widely the app is used; see the note below the table in "Outside addresses the app connects to".
 - The Android build uses Google ML Kit to scan QR codes:
   - From v2.3.0, the app turns off ML Kit's usage statistics: they are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`. Scanning is not affected.
   - One report cannot be turned off from the app: each time ML Kit loads the scanner, it logs one API call event through Google Play services; the event has the result code and the time taken, and none of the scanned content. Google Play services uploads it to Google.
@@ -113,7 +117,7 @@ This table is for Clash subscriptions and share-link subscriptions. A native sin
 | Address | Purpose | When |
 | :-- | :-- | :-- |
 | The subscription URL you enter | Download the subscription. The default User-Agent header is `sing-box/<core version> mihomo/1.19.32 v2ray/5.22.0`, with no device model or OS information; on Android phones and Windows you can change it in global settings or for a single subscription; Android TV uses the default | When you add or manually update a subscription; on the subscription's automatic update interval; when you connect and the selected subscription is past its update interval, it is updated first (the app waits up to 8 seconds, then connects with the old config if the update has not finished). Subscriptions added on Android TV on the "Add from phone" page have an update interval of 24 hours, which cannot be changed on the TV; those added with v2.3.1 or earlier have no update interval and are downloaded again only when you update them by hand |
-| `https://github.com/clash-sing/clash_sing_app/releases/latest` (the release repository checked for updates; v2.0.0 through v2.2.0 check `https://github.com/clash-sing/clash-sing/releases/latest`) | Check for updates: reads only the version number from the redirect, no GitHub API call | On launch (on Android phones and Windows you can turn off "Auto-check for Updates" in Settings; Android TV has no such setting and by default checks on every launch); when you check manually in Settings on Android phones and Windows |
+| `https://clashsing.com/version.json` (this project's website; if it cannot be read or its content is not valid, the app checks `https://github.com/clash-sing/clash_sing_app/releases/latest` instead. v2.4.0 and earlier check GitHub only, and v2.0.0 through v2.2.0 check `https://github.com/clash-sing/clash-sing/releases/latest`) | Check for updates: reads only the latest version number. Requests to the website send the User-Agent header `ClashSing/<app version> (<platform>)`, where the platform is a value such as `android`, `android-tv`, or `windows`, with no device model, OS version, or identifier, and the URL has no parameters; requests to GitHub read only the version number from the redirect, no GitHub API call | Automatic check: on launch, skipped if an automatic check already succeeded on the same day (by the device's date); on Android phones and Windows you can turn off "Auto-check for Updates" in Settings, and Android TV has no such setting. Manual check: every time you check manually in Settings on Android phones and Windows. v2.4.0 and earlier: on every launch |
 | `https://api.ip.sb/geoip`, `https://ipinfo.io/json`, `https://ipapi.co/json` | Show your exit IP on the home screen on Android phones and Windows, tried in turn until one responds. Tap the exit IP on the home screen to hide it (it then shows "Hidden"); this changes only the display, and the lookup still runs | The first time the home screen shows the exit IP after the app starts (shown once you have a subscription, also when not connected); when you tap refresh; when the connection state becomes connected or stopped (including a failed connection); when the current node changes while connected, including when an auto-select group switches by itself (if the app is in the background, the lookup waits until you return to it). On failure, retried after 5, 15, and 45 seconds |
 | `https://testingcf.jsdelivr.net` (SagerNet's `geoip-cn` and `geosite-cn` rule sets) | Update the routing rule sets | While connected, the core updates them in the background (once a day by default); the first connection uses the rule sets bundled with the app |
 | `https://www.gstatic.com/generate_204` (on Android phones and Windows you can set a different URL in global settings or for a single subscription; it is used for speed tests and for auto-select groups. If the URL does not start with `https://`, manual-select groups may still be tested with `generate_204`) | Test node latency and pick nodes automatically | When you run a speed test; for auto-select groups, right after connecting and then on a timer |
@@ -121,6 +125,8 @@ This table is for Clash subscriptions and share-link subscriptions. A native sin
 | `223.5.5.5` (Alibaba DNS, DoH) | When a subscription names a DNS server by domain name, resolve that name | Only for such subscriptions |
 
 The update check, the exit-IP lookups, and the rule set downloads request the fixed addresses above and carry no subscription or node information. The app prints the exit-IP lookup results to its debug output (`debugPrint`; on Android this goes to the system log, logcat); for ip.sb and ipapi.co this is the whole response. The app does not write them to a file or send them off the device.
+
+The website `clashsing.com` is hosted on Cloudflare. This project has not turned on Cloudflare's raw request logs and reads only the sampled, aggregated statistics that Cloudflare provides: daily counts of requests to the website by URL, User-Agent, and country or region; the counts for `version.json` are used to estimate how widely the app is used. This project does not store IP addresses or individual requests. What Cloudflare itself does with the data is governed by [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 Links in Settings and in subscriptions (the sing-box website and repository, this project's repository, a subscription's home page, the Releases page) open only when you tap them. On Android, the link is handed to the device's browser (shown as a browser page over the app when the browser supports it), and the browser makes the request. If the device has no browser (common on TVs), the link opens in a web view inside the app, and the app makes the request; while connected, that request is handled the same way as the app's own requests (see "Do these requests go through a node?" below). On Windows, the link opens in your default browser.
 

@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io' show Platform;
+
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -21,28 +26,87 @@ String get releasesPageUrl => '$_repoBaseUrl/releases';
 /// /releases/tag/版本号,从 Location 头即可解析最新 tag。
 String get _latestReleasePageUrl => '$_repoBaseUrl/releases/latest';
 
+/// 官网上的最新版本号（`{"tag":"v1.4.1"}`），官网构建时从 GitHub 的最新 Release 同步。
+/// 国内访问 GitHub 不稳定，检查更新先读这里，读不到再读 GitHub。
+const String siteVersionUrl = 'https://clashsing.com/version.json';
+
+/// 检查更新请求的 User-Agent：只有 App 版本和平台，不带设备或安装的编号。
+String updateCheckUserAgent({required String version, required String platform}) => 'ClashSing/$version ($platform)';
+
+/// [updateCheckUserAgent] 里的平台名。
+String currentUpdateCheckPlatform() {
+  if (Platform.isAndroid) return TvDetectService.instance.isTv ? 'android-tv' : 'android';
+  return Platform.operatingSystem;
+}
+
+/// 本地日期，形如 2026-01-02。
+String localDayKey(DateTime time) =>
+    '${time.year.toString().padLeft(4, '0')}-${time.month.toString().padLeft(2, '0')}-'
+    '${time.day.toString().padLeft(2, '0')}';
+
+/// 启动时的自动检查是否到期：同一个本地日只自动检查一次。[lastDay] 是上次自动检查成功的
+/// [localDayKey]，没有记录时为 null。
+bool autoUpdateCheckDue(String? lastDay, DateTime now) => lastDay != localDayKey(now);
+
 /// App 更新检查服务:拉取公开仓库的最新 Release tag,与本地版本比较。
 class UpdateChecker {
-  UpdateChecker._(this._dio);
+  UpdateChecker._(this._dio, {String Function()? userAgent})
+    : _userAgent =
+          userAgent ??
+          (() => updateCheckUserAgent(version: PubspecReader().version, platform: currentUpdateCheckPlatform()));
 
   static final UpdateChecker _instance = UpdateChecker._(DioClient().dio);
   static UpdateChecker get instance => _instance;
 
-  /// 仅供单元测试注入自定义 [Dio] 使用。
-  UpdateChecker.forTest(Dio dio) : this._(dio);
+  /// 仅供单元测试注入自定义 [Dio] 与 User-Agent 使用。
+  UpdateChecker.forTest(Dio dio, {String Function()? userAgent}) : this._(dio, userAgent: userAgent);
 
   final Dio _dio;
+  final String Function() _userAgent;
 
   /// 当前 App 版本号(来自 pubspec.yaml,形如 "1.4.1",不含 build 号)。
   String get currentVersion => PubspecReader().version;
 
-  /// 拉取最新 Release 的原始 tag(形如 "v1.4.1")。
-  ///
+  /// 拉取最新 Release 的原始 tag(形如 "v1.4.1")：先读官网的 [siteVersionUrl]，
+  /// 读不到、不是 200 或内容不对时，再读 GitHub releases/latest 的跳转。
+  /// 两边都失败时抛出异常,由调用方决定提示方式。
+  Future<String> fetchLatestTagName() async {
+    try {
+      return await _fetchSiteTag();
+    } catch (e) {
+      AppLogger.w('官网 version.json 读取失败，改查 GitHub', error: e);
+      return _fetchGitHubTag();
+    }
+  }
+
+  Future<String> _fetchSiteTag() async {
+    final resp = await _dio.get<dynamic>(
+      siteVersionUrl,
+      options: Options(
+        connectTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+        headers: {'User-Agent': _userAgent()},
+        responseType: ResponseType.plain,
+      ),
+    );
+    if (resp.statusCode != 200) {
+      throw FormatException('version.json: HTTP ${resp.statusCode}');
+    }
+    final data = resp.data;
+    final json = data is String ? jsonDecode(data) : data;
+    final tag = json is Map ? json['tag'] : null;
+    // 整串只能是版本号（可带 -预发布、+构建号）：弹窗会原样显示 tag，不能带别的文字
+    if (tag is! String || !RegExp(r'^[vV]?\d+(\.\d+)*(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$').hasMatch(tag)) {
+      throw FormatException('version.json: 没有可用的 tag: $data');
+    }
+    return tag;
+  }
+
   /// 不走 GitHub API:其未认证限额仅 60 次/小时/IP,共享出口 IP 极易
   /// 触发 403 rate limit exceeded。改为请求 releases/latest 页面并读取
   /// 302 重定向的 Location 头,网页端点无 API 限额。
-  /// 网络失败或无法解析时抛出异常,由调用方决定提示方式。
-  Future<String> fetchLatestTagName() async {
+  /// 网络失败或无法解析时抛出异常。
+  Future<String> _fetchGitHubTag() async {
     final resp = await _dio.get<dynamic>(
       _latestReleasePageUrl,
       options: Options(

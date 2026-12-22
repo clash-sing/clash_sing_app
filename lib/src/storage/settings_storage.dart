@@ -178,6 +178,10 @@ class SettingsStorage {
   bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
   set autoCheckUpdate(bool value) => storage.setBool(_Keys.autoCheckUpdate, value);
 
+  /// 上次启动时自动检查更新成功的本地日期（`localDayKey`），同一天不再自动检查。
+  String? get lastAutoUpdateCheckDay => storage.getString(_Keys.lastAutoUpdateCheckDay);
+  set lastAutoUpdateCheckDay(String day) => storage.setString(_Keys.lastAutoUpdateCheckDay, day);
+
   /// 上次运行时的构建号(来自 PubspecReader.buildNumber)。
   /// null = 从未记录(首次安装或早于引入本键的版本),
   /// 供"一次性结构迁移"判定:与当前 buildNumber 不一致即需要跑迁移。
@@ -210,6 +214,7 @@ class _Keys {
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
+  static const String lastAutoUpdateCheckDay = 'last_auto_update_check_day';
   static const String hideExitIp = 'hide_exit_ip';
   static const String everConnected = 'ever_connected';
   static const String keepProxyOnExit = 'keep_proxy_on_exit';
