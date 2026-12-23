@@ -110,7 +110,7 @@ lib/
 ├── l10n/                  # ARB 国际化文件（app_zh.arb 为模板，另有 en / zh_Hant）
 └── src/
     ├── blocs/             # 状态中枢：每个 feature 一个 Cubit（vpn 为事件驱动 Bloc），见「状态管理」
-    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
+    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、background_subscription_update（安卓：界面进程不在时由系统任务更新订阅）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（json_serializable 数据模型）
     ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按设置停代理）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、speed_history（网速曲线）

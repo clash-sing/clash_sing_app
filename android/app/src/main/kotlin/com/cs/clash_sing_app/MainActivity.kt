@@ -53,6 +53,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStart() {
+        SubscriptionUpdateJob.yieldToUi(this)
+        super.onStart()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(STATE_PENDING_IMPORT_LINKS, ArrayList(pendingImportLinks))
@@ -87,6 +92,17 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.notImplemented()
                 }
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SubscriptionUpdateJob.CHANNEL
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "schedule") {
+                SubscriptionUpdateJob.schedule(this, (call.arguments as Number?)?.toLong())
+                result.success(null)
+            } else {
+                result.notImplemented()
             }
         }
         MethodChannel(
