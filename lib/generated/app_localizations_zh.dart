@@ -563,6 +563,38 @@ class SZh extends S {
   String get goToDownload => '前往下载';
 
   @override
+  String get updateNow => '更新';
+
+  @override
+  String updateDownloading(String version) {
+    return '正在下载 $version';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '已下载 $version';
+  }
+
+  @override
+  String get updateInstallNote => '安装时连接会断开。装好后打开 App，重新连接。';
+
+  @override
+  String get updateInstall => '安装';
+
+  @override
+  String get updateAllowInstallTitle => '允许安装应用';
+
+  @override
+  String get updateAllowInstallMessage =>
+      '新版本已下载。安装前，系统要你允许 Clash Sing 安装应用：在下一页打开开关，再返回这里。这个权限只用来更新 Clash Sing。\n\n打开开关时，有的系统会关掉 App、断开连接：重新打开 App，再更新一次就行，不用重新下载。';
+
+  @override
+  String get updateFailedTitle => '没有完成更新';
+
+  @override
+  String get updateFailedMessage => '可以到下载页下载安装包，再手动安装。';
+
+  @override
   String get webImport => '用手机添加订阅';
 
   @override
@@ -2314,6 +2346,38 @@ class SZhHant extends SZh {
 
   @override
   String get goToDownload => '前往下載';
+
+  @override
+  String get updateNow => '更新';
+
+  @override
+  String updateDownloading(String version) {
+    return '正在下載 $version';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '已下載 $version';
+  }
+
+  @override
+  String get updateInstallNote => '安裝時連線會斷開。裝好後開啟 App，重新連線。';
+
+  @override
+  String get updateInstall => '安裝';
+
+  @override
+  String get updateAllowInstallTitle => '允許安裝應用程式';
+
+  @override
+  String get updateAllowInstallMessage =>
+      '新版本已下載。安裝前，系統要你允許 Clash Sing 安裝應用程式：在下一頁開啟開關，再返回這裡。這個權限只用來更新 Clash Sing。\n\n開啟開關時，有的系統會關掉 App、中斷連線：重新開啟 App，再更新一次就行，不用重新下載。';
+
+  @override
+  String get updateFailedTitle => '沒有完成更新';
+
+  @override
+  String get updateFailedMessage => '可以到下載頁下載安裝檔，再手動安裝。';
 
   @override
   String get webImport => '用手機新增訂閱';

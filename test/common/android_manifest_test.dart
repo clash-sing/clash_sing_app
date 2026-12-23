@@ -74,4 +74,17 @@ void main() {
         .singleWhere((tag) => tag.contains('android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"'));
     expect(cct, contains('tools:node="remove"'));
   });
+
+  test('App 内更新：系统安装界面读得到 update/ 下的安装包，别的 App 打不开这个 provider', () {
+    // 目录和 app_updater.dart 一致，authority 和 MainActivity.kt 一致
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android.permission.REQUEST_INSTALL_PACKAGES'));
+    final provider = RegExp(r'<provider\b(.*?)</provider>', dotAll: true).firstMatch(manifest)!.group(1)!;
+    expect(provider, contains(r'android:authorities="${applicationId}.update"'));
+    expect(provider, contains('android:exported="false"'));
+    expect(
+      File('android/app/src/main/res/xml/update_paths.xml').readAsStringSync(),
+      contains('<cache-path name="update" path="update/" />'),
+    );
+  });
 }

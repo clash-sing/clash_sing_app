@@ -1157,6 +1157,60 @@ abstract class S {
   /// **'前往下载'**
   String get goToDownload;
 
+  /// 「发现新版本」对话框：在 App 内下载并安装
+  ///
+  /// In zh, this message translates to:
+  /// **'更新'**
+  String get updateNow;
+
+  /// App 内更新对话框的标题：下载中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载 {version}'**
+  String updateDownloading(String version);
+
+  /// App 内更新对话框的标题：下载好了，等安装
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载 {version}'**
+  String updateReady(String version);
+
+  /// App 内更新对话框：下载中和安装前都写
+  ///
+  /// In zh, this message translates to:
+  /// **'安装时连接会断开。装好后打开 App，重新连接。'**
+  String get updateInstallNote;
+
+  /// App 内更新对话框的按钮：打开系统的安装界面
+  ///
+  /// In zh, this message translates to:
+  /// **'安装'**
+  String get updateInstall;
+
+  /// App 内更新对话框的标题：系统还不允许这个 App 安装应用
+  ///
+  /// In zh, this message translates to:
+  /// **'允许安装应用'**
+  String get updateAllowInstallTitle;
+
+  /// App 内更新对话框：说明为什么要开「安装未知应用」
+  ///
+  /// In zh, this message translates to:
+  /// **'新版本已下载。安装前，系统要你允许 Clash Sing 安装应用：在下一页打开开关，再返回这里。这个权限只用来更新 Clash Sing。\n\n打开开关时，有的系统会关掉 App、断开连接：重新打开 App，再更新一次就行，不用重新下载。'**
+  String get updateAllowInstallMessage;
+
+  /// App 内更新对话框的标题：下载或安装没有成功
+  ///
+  /// In zh, this message translates to:
+  /// **'没有完成更新'**
+  String get updateFailedTitle;
+
+  /// App 内更新对话框：下载或安装没有成功时怎么办
+  ///
+  /// In zh, this message translates to:
+  /// **'可以到下载页下载安装包，再手动安装。'**
+  String get updateFailedMessage;
+
   /// No description provided for @webImport.
   ///
   /// In zh, this message translates to:
@@ -3131,13 +3185,13 @@ abstract class S {
   /// **'没有本地网络权限：手机可能打不开电视上的导入页。在电视的系统设置 >「应用」里找到 Clash Sing，允许「附近的设备」。'**
   String get tvWebImportLocalNetworkTip;
 
-  /// 电视「发现新版本」对话框：二维码左边的说明
+  /// 电视上没有完成更新时：二维码左边的说明
   ///
   /// In zh, this message translates to:
   /// **'用手机扫右边的二维码，打开下载页'**
   String get tvUpdateScanTip;
 
-  /// 电视「发现新版本」对话框：唯一的按钮
+  /// 电视上没有完成更新时：关掉对话框的按钮
   ///
   /// In zh, this message translates to:
   /// **'知道了'**

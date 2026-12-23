@@ -1,0 +1,328 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_updater.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
+import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/bytes_format.dart';
+import 'package:dio/dio.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+enum _Phase {
+  /// 发现新版本，等用户点「更新」
+  ask,
+  downloading,
+
+  /// 下载好了，系统还不允许这个 App 安装应用
+  allowInstall,
+
+  /// 下载好了，可以安装
+  ready,
+
+  /// 哪一步没有成功：引导去下载页
+  failed,
+}
+
+/// 安卓的「发现新版本」：点「更新」后在 App 内下载，下载好了打开系统的安装界面。
+///
+/// 哪一步没有成功，手机上给「前往下载」，电视上放下载页的二维码（很多电视盒子没有浏览器）；
+/// 没有下载成功时还能「重试」，从断开的地方接着下。
+/// 点「取消」或按返回键关掉对话框，下载也停下。
+class AppUpdateDialog extends StatefulWidget {
+  const AppUpdateDialog({super.key, required this.tag, required this.message, required this.downloadUrl});
+
+  /// 新版本的 tag。
+  final String tag;
+
+  /// 新旧版本号那句话。
+  final String message;
+
+  /// 下载页地址。
+  final String downloadUrl;
+
+  @override
+  State<AppUpdateDialog> createState() => _AppUpdateDialogState();
+}
+
+class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingObserver {
+  final CancelToken _cancelToken = CancelToken();
+  _Phase _phase = _Phase.ask;
+  File? _apk;
+
+  /// 已下载和总共的字节数；还没开始收到安装包时为 null
+  (int, int)? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _doublePress?.cancel();
+    _cancelToken.cancel();
+    super.dispose();
+  }
+
+  /// 开始下载后的半秒：连按两下「更新」时，第二下会落在换上来的「取消」上，不算
+  Timer? _doublePress;
+
+  /// 这一次下载期间 App 是否到过后台
+  bool _leftApp = false;
+
+  /// 等回到前台；没有在等时为 null
+  Completer<void>? _resumed;
+
+  bool get _inForeground => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed => true,
+    _ => false,
+  };
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _leftApp = true;
+    if (state != AppLifecycleState.resumed) return;
+    _resumed?.complete();
+    _resumed = null;
+    // 从系统的设置页回来：已经允许了就接着装
+    if (_phase == _Phase.allowInstall) _install();
+  }
+
+  Future<void> _download() async {
+    _doublePress = Timer(const Duration(milliseconds: 500), () {});
+    setState(() {
+      _phase = _Phase.downloading;
+      // 重试时不显示上一次的进度
+      _progress = null;
+    });
+    while (_apk == null) {
+      _leftApp = false;
+      try {
+        _apk = await AppUpdater.instance.download(
+          widget.tag,
+          onProgress: (received, total) {
+            if (mounted) setState(() => _progress = (received, total));
+          },
+          cancelToken: _cancelToken,
+        );
+      } catch (e) {
+        if (!mounted || !_leftApp) return _fail(e);
+        // App 在后台时系统会断开它的网络：不算失败，回到前台接着下
+        if (!_inForeground) await (_resumed = Completer<void>()).future;
+      }
+      if (!mounted) return;
+    }
+    setState(() => _phase = _Phase.ready);
+    // App 在后台时系统不让打开安装界面：停在「安装」，等用户回来点
+    if (_inForeground) await _install();
+  }
+
+  Future<void> _install() async {
+    try {
+      final allowed = await AppUpdater.instance.canInstall();
+      if (!mounted) return;
+      setState(() => _phase = allowed ? _Phase.ready : _Phase.allowInstall);
+      if (allowed) await AppUpdater.instance.install(_apk!);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  Future<void> _openInstallSettings() async {
+    try {
+      await AppUpdater.instance.openInstallSettings();
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  void _fail(Object error) {
+    if (!mounted) return;
+    AppLogger.w('App 内更新没有完成', error: error);
+    setState(() => _phase = _Phase.failed);
+  }
+
+  void _close() => Navigator.of(context).pop();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final isTv = TvDetectService.instance.isTv;
+    final cancel = (l10n.cancel, _close);
+    // 安装包已经下载好的，是设置页或安装界面打不开，重新下载没有用
+    final retry = _apk == null ? (l10n.retry, _download) : null;
+    // 每一步的标题、说明、按钮（主动作在前）
+    final (String title, String message, List<(String, VoidCallback)> actions) = switch (_phase) {
+      _Phase.ask => (l10n.updateAvailableTitle, widget.message, [(l10n.updateNow, _download), cancel]),
+      _Phase.downloading => (
+        l10n.updateDownloading(widget.tag),
+        l10n.updateInstallNote,
+        [
+          (
+            l10n.cancel,
+            () {
+              if (!_doublePress!.isActive) _close();
+            },
+          ),
+        ],
+      ),
+      _Phase.allowInstall => (
+        l10n.updateAllowInstallTitle,
+        l10n.updateAllowInstallMessage,
+        [(l10n.goToSettings, _openInstallSettings), cancel],
+      ),
+      _Phase.ready => (l10n.updateReady(widget.tag), l10n.updateInstallNote, [(l10n.updateInstall, _install), cancel]),
+      _Phase.failed when isTv => (l10n.updateFailedTitle, l10n.tvUpdateScanTip, [?retry, (l10n.tvUpdateGotIt, _close)]),
+      _Phase.failed => (
+        l10n.updateFailedTitle,
+        l10n.updateFailedMessage,
+        [
+          ?retry,
+          (
+            l10n.goToDownload,
+            () {
+              _close();
+              launchUrl(Uri.parse(widget.downloadUrl));
+            },
+          ),
+          cancel,
+        ],
+      ),
+    };
+    final progress = _phase == _Phase.downloading ? _DownloadProgress(_progress, isTv: isTv) : null;
+    if (isTv) {
+      return _TvFrame(
+        title: title,
+        message: message,
+        progress: progress,
+        qrData: _phase == _Phase.failed ? widget.downloadUrl : null,
+        actions: actions,
+      );
+    }
+    return AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      // 宽度固定：换到下一步时对话框不忽宽忽窄（窄屏上占满能占的宽度）
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (progress != null) ...[progress, const SizedBox(height: 16)],
+            Text(message),
+          ],
+        ),
+      ),
+      actions: [
+        for (final (label, onPressed) in actions.reversed) TextButton(onPressed: onPressed, child: Text(label)),
+      ],
+    );
+  }
+}
+
+/// 进度条，下面写「已下载 / 总共」。还没开始收到安装包时进度条来回走，下面空着一行。
+class _DownloadProgress extends StatelessWidget {
+  const _DownloadProgress(this.progress, {required this.isTv});
+
+  final (int, int)? progress;
+  final bool isTv;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final (received, total) = progress ?? (0, 0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(
+          value: total > 0 ? received / total : null,
+          minHeight: isTv ? 8 : 4,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          total > 0 ? '${BytesFormat.format(received, decimals: 1)} / ${BytesFormat.format(total, decimals: 1)}' : '',
+          style: TextStyle(
+            fontSize: isTv ? TvStyle.label : 12,
+            height: 1.5,
+            color: tone.mut,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 电视上的样子：文字放不下时自己滚动，按钮是下面的一组拼块，第一颗打开时就拿着焦点。
+class _TvFrame extends StatelessWidget {
+  const _TvFrame({
+    required this.title,
+    required this.message,
+    required this.progress,
+    required this.qrData,
+    required this.actions,
+  });
+
+  final String title;
+  final String message;
+  final Widget? progress;
+  final String? qrData;
+  final List<(String, VoidCallback)> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (progress != null) ...[progress!, const SizedBox(height: 12)],
+            Flexible(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TvScrollText(
+                      child: Text(
+                        message,
+                        style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.ink),
+                      ),
+                    ),
+                  ),
+                  if (qrData != null) ...[
+                    const SizedBox(width: 20),
+                    // 纯白底黑模块：跟随主题配色会扫不出（见 QrCodeView 的说明）
+                    QrCodeView(data: qrData!, size: 160),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: TvStyle.gap),
+            TvTileColumn(
+              tiles: [
+                for (final (i, (label, onActivate)) in actions.indexed)
+                  (r) => TvListItem(autofocus: i == 0, radius: r, title: Text(label), onActivate: onActivate),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
@@ -16,8 +18,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/tv_mode_helper.dart';
 
-/// 启动时发现新版本的对话框。电视上换成电视的样子：写版本号、放下载页的二维码（下载、安装要在
-/// 手机或电脑上做），只有一颗「知道了」，打开时焦点就在它上面。
+class _FailingUpdater extends AppUpdater {
+  @override
+  Future<File> download(
+    String tag, {
+    required void Function(int received, int total) onProgress,
+    CancelToken? cancelToken,
+  }) async => throw const FormatException();
+}
+
+/// 启动时发现新版本的对话框。下载和安装的每一步见 app_update_dialog_test.dart。
 void main() {
   late InterceptorsWrapper hook;
 
@@ -69,41 +79,44 @@ void main() {
     setUp(() => setTvMode(true));
     tearDown(resetTvMode);
 
-    testWidgets('写新版本号、扫码去下载页；只有「知道了」，打开时焦点就在它上面', (tester) async {
+    testWidgets('写新版本号；「更新」「取消」两行，打开时焦点在「更新」上', (tester) async {
       final context = await pumpApp(tester, tvLightTheme);
       final l10n = S.of(context);
       await openDialog(tester, context);
 
-      expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('v9.9.9'), findsOneWidget);
-      expect(find.text(l10n.tvUpdateScanTip), findsOneWidget);
-      expect(tester.widget<QrCodeView>(find.byType(QrCodeView)).data, releasesPageUrl);
+      expect(find.byType(QrCodeView), findsNothing);
       expect(find.text(l10n.goToDownload), findsNothing, reason: '很多电视盒子没有浏览器');
-      expect(find.text(l10n.cancel), findsNothing);
+      expect(find.text(l10n.cancel), findsOneWidget);
 
-      final gotIt = find.ancestor(of: find.text(l10n.tvUpdateGotIt), matching: find.byType(TvListItem));
-      expect(gotIt, findsOneWidget);
-      final surface = find.descendant(of: gotIt, matching: find.byType(TvSurface));
-      expect(Focus.of(tester.element(surface)).hasFocus, isTrue, reason: '打开时焦点在「知道了」上');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      final update = find.ancestor(of: find.text(l10n.updateNow), matching: find.byType(TvListItem));
+      expect(update, findsOneWidget);
+      final surface = find.descendant(of: update, matching: find.byType(TvSurface));
+      expect(Focus.of(tester.element(surface)).hasFocus, isTrue);
     });
 
-    for (final (locale, page) in const [
-      (Locale('zh'), 'https://clashsing.com/docs/download/'),
-      (Locale('en'), 'https://clashsing.com/en/docs/download/'),
+    for (final (locale, site, page) in [
+      (const Locale('zh'), true, 'https://clashsing.com/docs/download/'),
+      (const Locale('en'), true, 'https://clashsing.com/en/docs/download/'),
+      (const Locale('zh'), false, releasesPageUrl),
     ]) {
-      testWidgets('版本号从官网读到：二维码是官网下载页（$locale）', (tester) async {
-        // 官网读到的版本号
-        final site = InterceptorsWrapper(
-          onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
-        );
-        DioClient().dio.interceptors.insert(0, site);
-        addTearDown(() => DioClient().dio.interceptors.remove(site));
+      testWidgets('App 内更新没有成功：二维码是下载页（版本号从${site ? '官网' : ' GitHub '}读到，$locale）', (tester) async {
+        final original = AppUpdater.instance;
+        AppUpdater.instance = _FailingUpdater();
+        addTearDown(() => AppUpdater.instance = original);
+        if (site) {
+          final hook = InterceptorsWrapper(
+            onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
+          );
+          DioClient().dio.interceptors.insert(0, hook);
+          addTearDown(() => DioClient().dio.interceptors.remove(hook));
+        }
         final context = await pumpApp(tester, tvLightTheme, locale: locale);
+        final l10n = S.of(context);
         await openDialog(tester, context);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.tvUpdateScanTip), findsOneWidget);
         expect(tester.widget<QrCodeView>(find.byType(QrCodeView)).data, page);
       });
     }
@@ -118,11 +131,11 @@ void main() {
     });
   });
 
-  testWidgets('手机上不变：「取消」和「前往下载」', (tester) async {
+  testWidgets('手机上：「取消」和「更新」', (tester) async {
     final context = await pumpApp(tester, lightTheme);
     final l10n = S.of(context);
     await openDialog(tester, context);
-    expect(find.text(l10n.goToDownload), findsOneWidget);
+    expect(find.text(l10n.updateNow), findsOneWidget);
     expect(find.text(l10n.cancel), findsOneWidget);
     expect(find.byType(QrCodeView), findsNothing);
   });

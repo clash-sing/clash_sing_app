@@ -7,6 +7,9 @@
          声明后还需在运行时申请（lib/src/utils/local_network_permission.dart） -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- App 内更新：把下载好的新版本交给系统安装界面（lib/src/common/app_updater.dart）。
+         上架 Google Play 的版本要去掉这个权限和 App 内更新 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android TV 支持：不强制要求 leanback（required=false 不影响手机侧载安装） -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- TV 无触摸屏：不声明 required 会被部分 TV 环境拒绝安装 -->
@@ -86,6 +89,16 @@
                 <data android:scheme="sing-box" android:host="import-remote-profile"/>
             </intent-filter>
         </activity>
+        <!-- App 内更新：系统安装界面经它读缓存目录 update/ 下的安装包 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
