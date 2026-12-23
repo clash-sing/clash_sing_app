@@ -5,7 +5,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/singbox-libbox/libbox-apple.git",
       "state" : {
-        "revision" : "1793a5ad65a5ea309b4967de031f6fb3804a1858",
+        "revision" : "fd42d49f9161e365d5bb4caf5a3ca66299df0e6b",
         "version" : "1.14.10"
       }
     },
