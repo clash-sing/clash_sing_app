@@ -382,14 +382,22 @@ class MergeSingboxConfig {
 
   static Future<void> _writeUsingConfig(SingBox singBox, ProfileEntry entry) async {
     final io.File file = await CoreStorage().getUsingConfig();
-    if (!await file.exists()) {
-      await file.create(recursive: true);
-    }
+    await file.parent.create(recursive: true);
     // Android 17 及以上隧道改用 gvisor 协议栈，订阅自带的也换掉：system / mixed 的 TCP 转发
     // 会被系统的本地网络保护拦住（见 tun_stack.dart）
     final Map<String, dynamic> config = singBox.toJson();
     applyTunStack(config, await resolveTunStack());
-    await file.writeAsString(jsonEncode(config));
+    final json = jsonEncode(config);
+    if (io.Platform.isWindows) {
+      // 内核正在读这个文件时，Windows 不让改名覆盖
+      await file.writeAsString(json);
+    } else {
+      // 写完再替换：进程可能中途被系统结束，不留下半截文件。
+      // 用同步的：几次合并可能同时在跑，不让它们交叉写同一个临时文件
+      io.File('${file.path}.tmp')
+        ..writeAsStringSync(json)
+        ..renameSync(file.path);
+    }
     // 两键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
     try {
       CoreStorage().setUsingConfig(file.parent.path);

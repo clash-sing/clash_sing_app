@@ -30,7 +30,10 @@ void initDependencies() {
 
   // 订阅自动更新调度器：周期轮询 + 生命周期补齐（实现见 subscription_auto_updater.dart）
   sl.registerLazySingleton<SubscriptionAutoUpdater>(
-    () => SubscriptionAutoUpdater(scheduleNext: Platform.isAndroid ? scheduleBackgroundUpdate : null),
+    () => SubscriptionAutoUpdater(
+      scheduleNext: Platform.isAndroid ? scheduleBackgroundUpdate : null,
+      catchUp: Platform.isAndroid ? catchUpWithBackground : null,
+    ),
   );
 
   // SQLite 全局数据库单例:订阅/追加规则/选中态三表,访问即连接与建表。
