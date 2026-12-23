@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_test/flutter_test.dart';
 
 ProfileEntry _entry({
@@ -20,6 +21,8 @@ ProfileEntry _entry({
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final now = DateTime(2026, 11, 11, 12, 0, 0);
 
   group('isProfileDue', () {
@@ -252,6 +255,125 @@ void main() {
         syncProfile: (id, {silent = true}) async => true,
       );
       await expectLater(updater.checkDue(), completes);
+    });
+  });
+
+  group('nextUpdateAt：界面不在时，系统任务按它排时间', () {
+    SubscriptionAutoUpdater build(List<ProfileEntry> profiles, {ProfileSync? sync}) => SubscriptionAutoUpdater(
+          now: () => now,
+          profiles: () => profiles,
+          syncProfile: sync ?? (id, {silent = true}) async => true,
+          failureBackoff: const Duration(minutes: 5),
+        );
+
+    test('没有开自动更新的订阅时为空', () {
+      expect(build([_entry(), _entry(id: 2, url: 'file:///tmp/a.json', interval: 15)]).nextUpdateAt(), isNull);
+    });
+
+    test('取最早到期的那一个', () {
+      final updater = build([
+        _entry(id: 1, interval: 60, lastUpdated: now.subtract(const Duration(minutes: 10))),
+        _entry(id: 2, interval: 60, lastUpdated: now.subtract(const Duration(minutes: 40))),
+      ]);
+      expect(updater.nextUpdateAt(), now.add(const Duration(minutes: 20)));
+    });
+
+    test('已经过期或从未更新的是现在，不是过去的时刻', () {
+      expect(build([_entry(interval: 60, lastUpdated: DateTime(2020))]).nextUpdateAt(), now);
+      expect(build([_entry(interval: 60)]).nextUpdateAt(), now);
+    });
+
+    test('周期小于 15 分钟按 15 分钟算，和到期判定一致', () {
+      expect(build([_entry(interval: 1, lastUpdated: now)]).nextUpdateAt(), now.add(const Duration(minutes: 15)));
+    });
+
+    test('刚失败过的等退避期过后', () async {
+      final updater = build(
+        [_entry(interval: 15, lastUpdated: now.subtract(const Duration(hours: 1)))],
+        sync: (id, {silent = true}) async => false,
+      );
+      await updater.checkDue();
+      expect(updater.nextUpdateAt(), now.add(const Duration(minutes: 5)));
+    });
+  });
+
+  group('把下一次更新的时间交给系统任务', () {
+    test('离开前台时交一次；没有订阅要更新时交空值', () {
+      final scheduled = <DateTime?>[];
+      var profiles = [_entry(interval: 60, lastUpdated: now)];
+      final updater = SubscriptionAutoUpdater(
+        now: () => now,
+        profiles: () => profiles,
+        syncProfile: (id, {silent = true}) async => true,
+        scheduleNext: scheduled.add,
+      );
+
+      updater.didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(scheduled, [now.add(const Duration(hours: 1))]);
+
+      profiles = [_entry()];
+      updater.didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(scheduled, [now.add(const Duration(hours: 1)), null]);
+    });
+
+    test('在后台更新过以后重新交一次，没有东西到期时不交；在前台时都不交，由界面更新', () async {
+      final scheduled = <DateTime?>[];
+      var profiles = [_entry(interval: 60, lastUpdated: now)];
+      final updater = SubscriptionAutoUpdater(
+        now: () => now,
+        profiles: () => profiles,
+        syncProfile: (id, {silent = true}) async {
+          profiles = [_entry(interval: 60, lastUpdated: now)];
+          return true;
+        },
+        scheduleNext: scheduled.add,
+      );
+      final due = [_entry(interval: 60, lastUpdated: now.subtract(const Duration(hours: 2)))];
+      profiles = due;
+      await updater.checkDue();
+      expect(scheduled, isEmpty, reason: '在前台');
+
+      updater.didChangeAppLifecycleState(AppLifecycleState.paused);
+      scheduled.clear();
+      await updater.checkDue();
+      expect(scheduled, isEmpty, reason: '没有东西到期');
+
+      profiles = due;
+      await updater.checkDue();
+      expect(scheduled, [now.add(const Duration(hours: 1))]);
+
+      updater.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      addTearDown(updater.stop);
+      profiles = due;
+      await updater.checkDue();
+      expect(scheduled, hasLength(1), reason: '回到前台');
+    });
+  });
+
+  group('启动调度时', () {
+    // 生命周期状态是整个测试绑定共用的
+    setUp(WidgetsBinding.instance.resetInternalState);
+    tearDown(WidgetsBinding.instance.resetInternalState);
+
+    List<DateTime?> startWhile(AppLifecycleState state) {
+      final scheduled = <DateTime?>[];
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(state);
+      final updater = SubscriptionAutoUpdater(
+        now: () => now,
+        profiles: () => [_entry(interval: 60, lastUpdated: now)],
+        syncProfile: (id, {silent = true}) async => true,
+        scheduleNext: scheduled.add,
+      )..start();
+      addTearDown(updater.stop);
+      return scheduled;
+    }
+
+    test('App 已经在后台（冷启动后马上回到主屏幕）：把下一次更新的时间交给系统任务', () {
+      expect(startWhile(AppLifecycleState.paused), [now.add(const Duration(hours: 1))]);
+    });
+
+    test('App 在前台：不交', () {
+      expect(startWhile(AppLifecycleState.resumed), isEmpty);
     });
   });
 }

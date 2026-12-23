@@ -19,11 +19,12 @@ bool isProfileDue(ProfileEntry p, DateTime now) {
   final interval = p.autoUpdateInterval;
   if (interval == null) return false;
   if (_isLocalFile(p.url)) return false;
-  final minutes = interval < 15 ? 15 : interval;
   final last = p.lastUpdated;
   if (last == null) return true;
-  return !now.isBefore(last.add(Duration(minutes: minutes)));
+  return !now.isBefore(last.add(Duration(minutes: _effectiveInterval(interval))));
 }
+
+int _effectiveInterval(int minutes) => minutes < 15 ? 15 : minutes;
 
 /// URL 是否为本地文件订阅；无法解析的 URL 视为非本地（交由周期判定）。
 bool _isLocalFile(String url) {
@@ -49,6 +50,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     this.tick = const Duration(seconds: 60),
     this.failureBackoff = const Duration(minutes: 5),
     this.initialDelay = const Duration(seconds: 10),
+    this.scheduleNext,
   })  : _now = now ?? DateTime.now,
         _profiles = profiles ?? (() => sl<ProfileRepository>().getProfiles()),
         _syncProfile = syncProfile ??
@@ -68,6 +70,10 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   /// 启动后首次检查的延迟（与首帧后的版本检查错开，避免启动峰值叠加）。
   final Duration initialDelay;
 
+  /// 把下一次更新的时间交给系统任务（安卓：界面进程不在时由它更新，见 background_subscription_update.dart）；
+  /// null = 没有开自动更新的订阅。离开前台时（或启动调度时已经在后台）交一次，在后台每次更新以后再交一次。
+  final void Function(DateTime? next)? scheduleNext;
+
   /// 在途同步表：同一订阅的自动检查与连接前检查共享同一 future。
   final Map<int, Future<bool>> _inFlight = {};
 
@@ -78,12 +84,17 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   Timer? _resumeTimer;
   bool _checking = false;
   bool _started = false;
+  bool _inBackground = false;
 
   /// 启动调度：注册生命周期观察者、首帧后延迟补齐、开始周期轮询。幂等。
   void start() {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
+    // 冷启动后马上回到主屏幕时，进入后台发生在注册观察者以前，不会再通知
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      didChangeAppLifecycleState(AppLifecycleState.paused);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(initialDelay, () {
         if (_started) unawaited(checkDue());
@@ -102,10 +113,42 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
   }
 
+  /// 下一次该更新的时间：各订阅到期时间里最早的，已经到期的算现在，刚失败过的等退避期过后。
+  /// 没有开自动更新的订阅时为 null。
+  DateTime? nextUpdateAt() {
+    final now = _now();
+    DateTime? next;
+    for (final p in _profiles()) {
+      final interval = p.autoUpdateInterval;
+      if (interval == null || _isLocalFile(p.url)) continue;
+      var at = p.lastUpdated?.add(Duration(minutes: _effectiveInterval(interval))) ?? now;
+      final retryAfter = _retryAfter[p.id];
+      if (retryAfter != null && retryAfter.isAfter(at)) at = retryAfter;
+      if (at.isBefore(now)) at = now;
+      if (next == null || at.isBefore(next)) next = at;
+    }
+    return next;
+  }
+
+  void _handOver() {
+    final scheduleNext = this.scheduleNext;
+    if (scheduleNext == null) return;
+    try {
+      scheduleNext(nextUpdateAt());
+    } catch (e) {
+      AppLogger.w('排后台更新任务失败', tag: 'SubscriptionAutoUpdater', error: e);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _inBackground = true;
+      _handOver();
+    }
     // 回前台补齐后台期间被 Doze 延迟或暂停的周期；2 秒防抖避免频繁切换抖动
     if (state != AppLifecycleState.resumed) return;
+    _inBackground = false;
     _resumeTimer?.cancel();
     _resumeTimer = Timer(const Duration(seconds: 2), () {
       unawaited(checkDue());
@@ -113,7 +156,9 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   }
 
   /// 自动检查：受退避约束，串行更新全部到期订阅；绝不向调用方抛出。
-  Future<void> checkDue() async {
+  ///
+  /// 最旧的先更新；[last] 是要放到最后的那个订阅。
+  Future<void> checkDue({int? last}) async {
     // 上一轮尚未结束时直接返回（网络慢时一轮可能超过轮询周期）
     if (_checking) return;
     _checking = true;
@@ -138,6 +183,8 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
       }
       // 最旧的先更新（null = 从未更新，排最前）
       candidates.sort((a, b) {
+        if (a.id == last) return 1;
+        if (b.id == last) return -1;
         final aLast = a.lastUpdated;
         final bLast = b.lastUpdated;
         if (aLast == null && bLast == null) return 0;
@@ -149,6 +196,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
       for (final p in candidates) {
         await _update(p.id);
       }
+      if (_inBackground && candidates.isNotEmpty) _handOver();
     } catch (e, stackTrace) {
       AppLogger.e(
         '自动更新检查异常',

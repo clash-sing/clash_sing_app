@@ -48,6 +48,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     );
   }
 
+  /// 最近一次更新有没有把新内容合并进生效配置：不是选中的订阅、内容没变、更新或合并失败都为假。
+  /// 不抛出。[sync] 不等合并，后台更新订阅在结束进程之前要等它。
+  Future<bool> applied = Future<bool>.value(false);
+
   final Set<int> _loading = {};
 
   /// 添加订阅时跳过的节点，条目还没加载时先放在这里，加载完记到条目上。
@@ -251,6 +255,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     required bool toast,
     required bool forceMerge,
   }) async {
+    applied = Future<bool>.value(false);
     // 兜底：ensureLoaded/getProfile 抛错时 catch 里仍可组装错误态条目
     ProfileEntry? profile;
     SubscriptionItemEntry? entry;
@@ -342,19 +347,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
         // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
         // 也不影响本次同步结果——仅记日志。
-        unawaited(
-          profileCubit.select(updatedProfile.id).catchError((
-            Object e,
-            StackTrace s,
-          ) {
-            AppLogger.w(
-              '刷新选中订阅配置失败(忽略): profile=${updatedProfile.id}',
-              tag: 'SubscriptionItemCubit',
-              error: e,
-              stackTrace: s,
-            );
-          }),
-        );
+        applied = profileCubit.select(updatedProfile.id).then((_) => true, onError: (
+          Object e,
+          StackTrace s,
+        ) {
+          AppLogger.w(
+            '刷新选中订阅配置失败(忽略): profile=${updatedProfile.id}',
+            tag: 'SubscriptionItemCubit',
+            error: e,
+            stackTrace: s,
+          );
+          return false;
+        });
       }
       return true;
     } catch (e) {

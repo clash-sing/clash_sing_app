@@ -86,6 +86,12 @@
                 <data android:scheme="sing-box" android:host="import-remote-profile"/>
             </intent-filter>
         </activity>
+        <!-- 界面进程不在、VPN 连着时更新到期的订阅（SubscriptionUpdateJob.kt）。单独一个进程，做完就结束 -->
+        <service
+            android:name=".SubscriptionUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":update" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
