@@ -7,7 +7,7 @@ repository: https://github.com/clash-sing/clash_sing_app.git
 version: 2.4.0+86
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   flutter:
@@ -34,7 +34,7 @@ dependencies:
   collection: ^1.19.1
   flutter_svg: ^2.2.4
   path: ^1.9.1
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
   screen_retriever: ^0.2.0
   win32: ^6.3.0
   ffi: ^2.1.0

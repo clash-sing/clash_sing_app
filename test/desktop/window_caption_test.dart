@@ -1,9 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
           )
           .opacity;
       expect(opacity(), 1);
-      final listener = tester.state(find.byType(WindowCaptionBar)) as WindowListener;
+      final listener = tester.state(find.byType(WindowCaptionBar)) as DesktopWindowListener;
       listener.onWindowBlur();
       await tester.pumpAndSettle();
       expect(opacity(), lessThan(1));

@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
 
 /// 桌面端系统托盘服务:封装托盘生命周期、窗口显隐与退出。
 ///
@@ -131,14 +131,14 @@ class TrayService {
 
   /// 隐藏窗口到系统托盘(应用不退出)。
   Future<void> hideWindow() async {
-    await windowManager.hide();
+    DesktopWindow.instance.hide();
   }
 
   /// 恢复并聚焦窗口。失败只记日志：调它的地方（从托盘发起连接）不该因为窗口没叫出来就中断。
   Future<void> showWindow() async {
     try {
-      await windowManager.show();
-      await windowManager.focus();
+      DesktopWindow.instance.show();
+      DesktopWindow.instance.focus();
     } catch (error, stackTrace) {
       AppLogger.w('恢复窗口失败', error: error, stackTrace: stackTrace);
     }
@@ -159,7 +159,7 @@ class TrayService {
         _initialized = false;
       }
     }
-    await windowManager.destroy();
+    DesktopWindow.instance.destroy();
   }
 
   /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。

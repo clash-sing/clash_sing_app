@@ -59,9 +59,10 @@ import 'package:mmkv/mmkv.dart';
 
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
@@ -204,7 +205,6 @@ Future<void> prepareDesktopWindow() async {
     return;
   }
   _maximizeOnFirstShow = false;
-  await windowManager.ensureInitialized();
   // 屏幕的可用区域取不到时（插件报错）照默认尺寸开
   Size? available;
   Offset? origin;
@@ -221,7 +221,7 @@ Future<void> prepareDesktopWindow() async {
     restored = restoredWindowBounds(
       saved: saved?.bounds,
       savedScale: saved?.scale,
-      scale: windowManager.getDevicePixelRatio(),
+      scale: DesktopWindow.instance.devicePixelRatio,
       displays: [
         for (final d in displays)
           if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
@@ -235,14 +235,13 @@ Future<void> prepareDesktopWindow() async {
   }
   final size =
       restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumWindowSize, available: available);
-  // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。不用 WindowOptions 的 center：
-  // 它按光标所在的屏幕居中，和算尺寸的屏幕可能不是同一块。取不到可用区域时不定位，位置交给系统
+  // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。取不到可用区域时不定位，位置交给系统
   final position =
       restored?.topLeft ??
       (available == null || available.isEmpty || origin == null
           ? null
           : initialWindowPosition(size: size, origin: origin, available: available));
-  final options = WindowOptions(
+  DesktopWindow.instance.configure(
     size: size,
     minimumSize: minimumWindowSize,
     title: 'Clash Sing',
@@ -250,9 +249,8 @@ Future<void> prepareDesktopWindow() async {
     // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
     // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
+    position: position,
   );
-  await windowManager.waitUntilReadyToShow(options);
-  if (position != null) await windowManager.setPosition(position);
 }
 
 /// 显示窗口并放到最前面（上次退出时是最大化的就先最大化）。
@@ -260,10 +258,10 @@ Future<void> prepareDesktopWindow() async {
 Future<void> showDesktopWindow() async {
   if (_maximizeOnFirstShow) {
     _maximizeOnFirstShow = false;
-    await windowManager.maximize();
+    DesktopWindow.instance.maximize();
   }
-  await windowManager.show();
-  await windowManager.focus();
+  DesktopWindow.instance.show();
+  DesktopWindow.instance.focus();
 }
 
 class MyApp extends StatefulWidget {
@@ -273,15 +271,15 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WindowListener, WidgetsBindingObserver {
+class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // 仅桌面平台启用窗口关闭拦截;移动端无窗口关闭事件。
     if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
-      windowManager.addListener(this);
-      windowManager.setPreventClose(true);
+      DesktopWindow.instance.addListener(this);
+      DesktopWindow.instance.setPreventClose(true);
     }
     // 首帧渲染完成后再触发启动时的自动更新检查,不与初始化链抢资源。
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoCheckUpdate());
@@ -301,7 +299,7 @@ class _MyAppState extends State<MyApp> with WindowListener, WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
-      windowManager.removeListener(this);
+      DesktopWindow.instance.removeListener(this);
     }
     super.dispose();
   }
@@ -320,28 +318,27 @@ class _MyAppState extends State<MyApp> with WindowListener, WidgetsBindingObserv
   @override
   void onWindowUnmaximize() => _saveWindowBounds();
 
-  // 隐藏启动时推迟的最大化：窗口第一次显示出来时（托盘的「显示窗口」、第二个实例唤醒）做一次。
-  // 插件的 show 事件没有单独的回调，只从 onWindowEvent 收到
+  // 隐藏启动时推迟的最大化：窗口第一次显示出来时（托盘的「显示窗口」、第二个实例唤醒、Dock 点击）做一次。
   @override
-  void onWindowEvent(String eventName) {
-    if (eventName != 'show' || !_maximizeOnFirstShow) return;
+  void onWindowShown() {
+    if (!_maximizeOnFirstShow) return;
     _maximizeOnFirstShow = false;
-    windowManager.maximize();
+    DesktopWindow.instance.maximize();
   }
 
-  Future<void> _saveWindowBounds() async {
+  void _saveWindowBounds() {
     if (_maximizeOnFirstShow) return;
     try {
       // 最小化时窗口被挪到屏幕外面，那个位置不记
-      if (await windowManager.isMinimized()) return;
+      if (DesktopWindow.instance.isMinimized) return;
       // macOS 全屏时 isMaximized 是 false：整屏的尺寸不当成普通位置记下，留着全屏之前的那一份
-      if (await windowManager.isFullScreen()) return;
-      final maximized = await windowManager.isMaximized();
+      if (DesktopWindow.instance.isFullScreen) return;
+      final maximized = DesktopWindow.instance.isMaximized;
       SettingsStorage().windowMaximized = maximized;
       if (!maximized) {
         // 缩放和位置一起存：Windows 上逻辑像素按它换算成物理像素（见 restoredWindowBounds）
-        final scale = windowManager.getDevicePixelRatio();
-        SettingsStorage().windowBounds = (bounds: await windowManager.getBounds(), scale: scale);
+        final scale = DesktopWindow.instance.devicePixelRatio;
+        SettingsStorage().windowBounds = (bounds: DesktopWindow.instance.bounds, scale: scale);
       }
     } catch (e) {
       AppLogger.w('记住窗口位置失败: $e');
@@ -360,7 +357,7 @@ class _MyAppState extends State<MyApp> with WindowListener, WidgetsBindingObserv
   @override
   void onWindowClose() async {
     // 先记一次位置：Win+方向键贴边不发 moved / resized 事件，不在这里记就丢了
-    await _saveWindowBounds();
+    _saveWindowBounds();
     // 每次现读设置,切换开关无需重启即生效。
     // 托盘未就绪时不能隐藏(否则窗口消失后无托盘可恢复),走直接退出降级。
     if (SettingsStorage().minimizeToTray && TrayService.instance.isReady) {
