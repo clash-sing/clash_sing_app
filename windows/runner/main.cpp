@@ -129,7 +129,14 @@ void ActivateExistingWindow() {
   if (existing == nullptr) {
     return;
   }
-  ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
+  if (::IsIconic(existing)) {
+    ::ShowWindow(existing, SW_RESTORE);
+  } else {
+    // 不用 ShowWindow(SW_SHOW)：本进程第一次调用它时，系统会换成启动方指定的显示方式
+    // （双击图标是 SW_SHOWNORMAL），最大化和贴边的窗口会被还原成普通尺寸
+    ::SetWindowPos(existing, nullptr, 0, 0, 0, 0,
+                   SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+  }
   ::SetForegroundWindow(existing);
 }
 

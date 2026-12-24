@@ -34,6 +34,7 @@ class ShellRig {
     tester.view.physicalSize = Size(width, 700);
     addTearDown(tester.view.reset);
     final router = GoRouter(
+      navigatorKey: navigatorKey,
       initialLocation: '/',
       routes: [
         StatefulShellRoute.indexedStack(

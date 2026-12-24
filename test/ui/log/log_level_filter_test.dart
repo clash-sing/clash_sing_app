@@ -156,4 +156,44 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  // 「服务未运行」在桌面上指系统服务的故障：没连接时和别处一样写「未连接」。手机照旧
+  for (final (platform, text) in const [
+    (TargetPlatform.windows, '未连接'),
+    (TargetPlatform.macOS, '未连接'),
+    (TargetPlatform.android, '服务未运行'),
+  ]) {
+    testWidgets('没连接也没有日志：$platform 写「$text」', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        tester.view.physicalSize = const Size(800, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final box = _LogSingBox();
+        addTearDown(box.logs.close);
+        final vpn = _StoppedVpnBloc();
+        addTearDown(vpn.close);
+        sl.registerSingleton<VpnBloc>(vpn);
+        addTearDown(() => sl.unregister<VpnBloc>());
+        final cubit = LogCubit(singBox: box);
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          BlocProvider<VpnBloc>.value(
+            value: vpn,
+            child: MaterialApp(
+              theme: lightTheme,
+              locale: const Locale('zh'),
+              home: LogPage(cubit: cubit),
+              localizationsDelegates: S.localizationsDelegates,
+              supportedLocales: S.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 }

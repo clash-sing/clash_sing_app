@@ -436,6 +436,17 @@ class _NativeDesktopWindowAdapter implements DesktopWindowAdapter {
         if (destroying) break;
         if (_preventClose) request.cancel();
         _onEvent?.call(DesktopWindowEvent.closeRequested);
+      case WindowCreatedEvent():
+        // 窗口第一次显示出来。Windows 上这时已经最大化的话，窗口库只记下状态，不发最大化事件；
+        // 由第二个实例显示出来的也不经过 [show]。在这里补上，标题栏的按钮才和实际状态一致
+        if (_wasHidden && (_window?.isVisible ?? false)) {
+          _wasHidden = false;
+          _onEvent?.call(DesktopWindowEvent.shown);
+        }
+        if (!_wasMaximized && isMaximized) {
+          _wasMaximized = true;
+          _onEvent?.call(DesktopWindowEvent.maximized);
+        }
       case WindowFocusedEvent():
         // macOS 从 Dock 点击或外部唤醒隐藏窗口时补发一次 shown 事件，触发推迟的最大化
         if (_wasHidden && (_window?.isVisible ?? false)) {

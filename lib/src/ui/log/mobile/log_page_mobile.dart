@@ -239,12 +239,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
               ),
             Expanded(
               child: IndexedStack(
-                // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写「服务未运行」
+                // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写没连接
                 index: running || (desk && hasLogs) ? 1 : 0,
                 children: [
                   Center(
                     child: Text(
-                      l10n.serviceNotRunning,
+                      // 桌面上「服务未运行」指系统服务的故障：这里和侧栏一样写「未连接」
+                      isDesktopPlatform ? l10n.notConnected : l10n.serviceNotRunning,
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.mut),
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'dart:io' as io;
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -5,6 +6,7 @@ import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.d
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -129,6 +131,35 @@ void main() {
       expect(find.text('关闭时最小化到菜单栏'), findsOneWidget);
       expect(find.text('关闭时最小化到托盘'), findsNothing);
     }, variant: macOS);
+
+    testWidgets('macOS：设置页上不提 Windows', (tester) async {
+      await open(tester, size: const Size(664, 1400));
+      expect(find.textContaining('Windows', findRichText: true), findsNothing);
+      expect(find.text('登录系统时自动启动'), findsOneWidget);
+    }, variant: macOS);
+
+    // 桥接只在 macOS 主机上真的发出去，别的主机上跑不了
+    testWidgets('macOS：在系统设置里改了登录项，回到窗口时开关跟着变', (tester) async {
+      const channel = MethodChannel('com.clashsing.desktop');
+      var on = true;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => on);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      await AutoStartService.instance.refresh();
+      await open(tester, size: const Size(664, 1400));
+      bool shown() => tester
+          .widget<CsSwitch>(
+            find.descendant(
+              of: find.ancestor(of: find.text('开机自启'), matching: find.byType(ListTile)),
+              matching: find.byType(CsSwitch),
+            ),
+          )
+          .value;
+      expect(shown(), isTrue);
+      on = false;
+      await AutoStartService.instance.refresh();
+      await tester.pumpAndSettle();
+      expect(shown(), isFalse);
+    }, variant: macOS, skip: !io.Platform.isMacOS);
 
     testWidgets('Windows：写「关闭时最小化到托盘」', (tester) async {
       await open(tester, size: const Size(664, 1400));

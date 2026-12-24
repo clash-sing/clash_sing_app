@@ -79,10 +79,22 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     super.dispose();
   }
 
-  /// 响应原生菜单栏「Settings… (⌘,)」：关掉顶层弹框并切到设置页。
-  void _onOpenSettingsRequest() {
+  /// 响应原生菜单栏「Settings… (⌘,)」：一层一层关掉上面盖着的页或弹框，切到设置页。
+  /// 用 maybePop：没保存的表单会先问「放弃修改？」，这时留在原处，不切页。
+  Future<void> _onOpenSettingsRequest() async {
+    final navigator = navigatorKey.currentState;
+    while (navigator != null && navigator.canPop()) {
+      late Route<dynamic> top;
+      // 谓词第一次就返回 true：只取到最上面那个路由，不关任何东西
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      await navigator.maybePop();
+      // 不让关的页也会让 maybePop 返回 true，所以看它还在不在
+      if (top.isActive) return;
+    }
     if (!mounted) return;
-    navigatorKey.currentState?.popUntil((route) => route.isFirst);
     _go(DesktopCommand.settings.branch!);
   }
 

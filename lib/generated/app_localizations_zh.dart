@@ -275,6 +275,9 @@ class SZh extends S {
   String get rulesEmpty => '还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。';
 
   @override
+  String get rulesEmptyNoApps => '还没有规则。规则可以让指定的网站直连、走代理或阻断。';
+
+  @override
   String a11yRuleAdded(String value) {
     return '已添加 $value';
   }
@@ -490,7 +493,7 @@ class SZh extends S {
   String get launchAtLoginTitle => '开机自启';
 
   @override
-  String get launchAtLoginSubtitle => '登录 Windows 时自动启动';
+  String get launchAtLoginSubtitle => '登录系统时自动启动';
 
   @override
   String get keepProxyOnExitTitle => '退出时保持代理开启';
@@ -768,10 +771,12 @@ class SZh extends S {
   String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
 
   @override
-  String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。';
+  String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。';
 
   @override
-  String get daysUnit => '天';
+  String daysUnit(int days) {
+    return '天';
+  }
 
   @override
   String get neverExpires => '长期';
@@ -1232,6 +1237,11 @@ class SZh extends S {
 
   @override
   String get a11yOpenSubscriptionSite => '打开订阅主页';
+
+  @override
+  String openSubscriptionSiteAt(String host) {
+    return '打开订阅主页（$host）';
+  }
 
   @override
   String get a11yCopyRawReason => '复制错误原文';
@@ -2062,6 +2072,9 @@ class SZhHant extends SZh {
   String get rulesEmpty => '還沒有規則。規則可以讓指定的網站或程式直連、走代理或阻擋。';
 
   @override
+  String get rulesEmptyNoApps => '還沒有規則。規則可以讓指定的網站直連、走代理或阻擋。';
+
+  @override
   String a11yRuleAdded(String value) {
     return '已新增 $value';
   }
@@ -2277,7 +2290,7 @@ class SZhHant extends SZh {
   String get launchAtLoginTitle => '開機自啟';
 
   @override
-  String get launchAtLoginSubtitle => '登入 Windows 時自動啟動';
+  String get launchAtLoginSubtitle => '登入系統時自動啟動';
 
   @override
   String get keepProxyOnExitTitle => '結束時保持代理開啟';
@@ -2555,10 +2568,12 @@ class SZhHant extends SZh {
   String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
 
   @override
-  String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給提供方。';
+  String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給服務商。';
 
   @override
-  String get daysUnit => '天';
+  String daysUnit(int days) {
+    return '天';
+  }
 
   @override
   String get neverExpires => '長期';
@@ -3019,6 +3034,11 @@ class SZhHant extends SZh {
 
   @override
   String get a11yOpenSubscriptionSite => '開啟訂閱主頁';
+
+  @override
+  String openSubscriptionSiteAt(String host) {
+    return '開啟訂閱主頁（$host）';
+  }
 
   @override
   String get a11yCopyRawReason => '複製錯誤原文';

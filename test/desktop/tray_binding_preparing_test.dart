@@ -125,6 +125,34 @@ void main() {
     }
   });
 
+  testWidgets('macOS 窗口收起时界面不重建：菜单照样跟着连接状态和准备中的标记变', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await pump(tester);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(tester.binding.framesEnabled, isFalse);
+
+      // 下面都不调 pump：窗口隐藏时没有帧
+      connectPreparing.value = true;
+      await tester.idle();
+      expect(model!.powerLabel, '取消连接');
+      connectPreparing.value = false;
+      vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await tester.idle();
+      expect(model!.powerLabel, '断开');
+      vpn.push(const VpnState());
+      await tester.idle();
+      expect(model!.powerLabel, '连接');
+    } finally {
+      connectPreparing.value = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('触控的平台：菜单只跟内核的状态，不看准备中的标记，也不多一层监听', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {

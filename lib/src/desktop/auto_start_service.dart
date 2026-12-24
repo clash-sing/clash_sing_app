@@ -58,7 +58,7 @@ class AutoStartService {
   final Future<bool> Function() _macStatusLoader;
   final Future<bool> Function(bool enabled) _macStatusSetter;
 
-  bool _macEnabled = false;
+  final ValueNotifier<bool> _macEnabled = ValueNotifier(false);
   bool _launchedAtLogin = false;
 
   AutoStartApplier get _applier =>
@@ -72,7 +72,7 @@ class AutoStartService {
     if (!_isMacOS()) return;
     try {
       final info = await _macStartupLoader();
-      _macEnabled = info.autoStartEnabled;
+      _macEnabled.value = info.autoStartEnabled;
       _launchedAtLogin = info.launchedAsLoginItem;
     } catch (e) {
       debugPrint('初始化 macOS 开机自启状态失败: $e');
@@ -83,11 +83,14 @@ class AutoStartService {
   Future<void> refresh() async {
     if (!_isMacOS()) return;
     try {
-      _macEnabled = await _macStatusLoader();
+      _macEnabled.value = await _macStatusLoader();
     } catch (e) {
       debugPrint('刷新 macOS 开机自启状态失败: $e');
     }
   }
+
+  /// [isEnabled] 在 macOS 上变了就通知：系统设置里改了登录项，回到窗口时 [refresh] 才知道。
+  Listenable get changes => _macEnabled;
 
   /// 当前是否已注册开机自启。
   bool get isEnabled {
@@ -100,7 +103,7 @@ class AutoStartService {
       }
     }
     if (_isMacOS()) {
-      return _macEnabled;
+      return _macEnabled.value;
     }
     return false;
   }
@@ -119,7 +122,7 @@ class AutoStartService {
     }
     if (_isMacOS()) {
       try {
-        _macEnabled = await _macStatusSetter(true);
+        _macEnabled.value = await _macStatusSetter(true);
       } catch (e) {
         debugPrint('启用 macOS 开机自启失败: $e');
       }
@@ -138,7 +141,7 @@ class AutoStartService {
     }
     if (_isMacOS()) {
       try {
-        _macEnabled = await _macStatusSetter(false);
+        _macEnabled.value = await _macStatusSetter(false);
       } catch (e) {
         debugPrint('关闭 macOS 开机自启失败: $e');
       }

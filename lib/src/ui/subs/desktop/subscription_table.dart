@@ -603,7 +603,7 @@ class _Expiry extends StatelessWidget {
     final summary = this.summary;
     if (summary == null) return const _NoInfo();
     final text = switch (summary.expiry) {
-      ExpiryKind.days => '${summary.days} ${l10n.daysUnit}',
+      ExpiryKind.days => '${summary.days} ${l10n.daysUnit(summary.days)}',
       ExpiryKind.today => l10n.todayWord,
       ExpiryKind.expired => l10n.expiredWord,
       ExpiryKind.never => l10n.neverExpires,
@@ -640,7 +640,7 @@ void _editSubscription(BuildContext context, int profileId) =>
 /// 「打开订阅主页（example.com）」。取不出主机名时不带括号。
 String _openSiteLabel(S l10n, String url) {
   final host = Uri.tryParse(url)?.host ?? '';
-  return host.isEmpty ? l10n.a11yOpenSubscriptionSite : '${l10n.a11yOpenSubscriptionSite}（$host）';
+  return host.isEmpty ? l10n.a11yOpenSubscriptionSite : l10n.openSubscriptionSiteAt(host);
 }
 
 /// 一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页（有的话）、删除。
