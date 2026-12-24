@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -12,8 +14,10 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -241,29 +245,61 @@ class SubscriptionFailureLine extends StatelessWidget {
       localFile: isLocalFileSubscription(profile.url),
     );
     final actionLabel = syncFailureActionLabel(l10n, action);
+    final helpUrl = subscriptionHelpUrl(Localizations.localeOf(context), entry.failure, link: profile.url);
+    // 手机上这两类的说明一行常常写不下
+    final longNote = entry.failure == SyncFailure.nodesRejected || entry.failure == SyncFailure.noUsableNodes;
     return Row(
       key: const ValueKey('subscription_failure'),
+      // 说明单独在上面时，右边那颗键和「查看解决办法」对齐
+      crossAxisAlignment: longNote && helpUrl != null ? CrossAxisAlignment.end : CrossAxisAlignment.center,
       children: [
-        // 失败的标志（和主页订阅块里的一样）
-        ExcludeSemantics(
-          child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
-        ),
-        const SizedBox(width: 4),
         Expanded(
-          // 读屏：原因已经在这一块的一句话名称里
-          child: ExcludeSemantics(
-            child: Text(
-              syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
-              // 最多两行：英文、字号调大时一行放不下，被截掉的不能是原因。
-              // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
-              //（名字最多写两个，见 syncFailureLabel）
-              maxLines: entry.failure == SyncFailure.nodesRejected ? null : 2,
-              overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                // 深蓝底上用选中态的红（对比度有测试守着）
-                color: onDark ? tone.slowOnSel : tone.bad,
+          // 靠左、按字的宽度：可点的只有字，右边空着的地方仍是整块的「设为当前」
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: FailureHelp(
+              linkKey: const ValueKey('subscription_failure_help'),
+              url: helpUrl,
+              longNote: longNote,
+              linkBesideButton: true,
+              color: ink,
+              semanticLabel: '${l10n.viewHelp}${l10n.a11ySeparator}${profile.name}',
+              // 读屏：原因已经在这一块的一句话名称里
+              note: ExcludeSemantics(
+                child: Padding(
+                  // 没有链接时，三行说明会高过这一行的 48：上下留一点，不贴着上一行
+                  padding: EdgeInsets.symmetric(vertical: helpUrl == null ? 4 : 0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 失败的标志（和主页订阅块里的一样）。说明有几行时在第一行旁边：
+                      // 一行字约 17 高，标志 14 高，差的一半留在上面
+                      Padding(
+                        padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
+                        child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
+                          // 最多三行：英文、字号调大时一两行放不下，被截掉的不能是原因。
+                          // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
+                          //（名字最多写两个，见 syncFailureLabel）
+                          maxLines: entry.failure == SyncFailure.nodesRejected ? null : 3,
+                          overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            // 深蓝底上用选中态的红（对比度有测试守着）
+                            color: onDark ? tone.slowOnSel : tone.bad,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -282,7 +318,10 @@ class SubscriptionFailureLine extends StatelessWidget {
           semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
           onTap: busy ? null : () => _act(context, action, profileId, l10n),
           child: CapsuleLabel(
-            actionLabel,
+            // 手机窄，原因要留得下：英文写短的，读屏念完整的
+            action == SyncFailureAction.certificate && !isDesktopPlatform
+                ? l10n.syncActionCertificateShort
+                : actionLabel,
             size: CapsuleSize.action,
             maxScale: 1.3,
             // 重试期间变淡：正在重试，不能再点

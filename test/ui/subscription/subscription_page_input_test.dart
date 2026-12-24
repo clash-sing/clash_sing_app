@@ -435,6 +435,66 @@ void main() {
     expect(find.text('订阅链接'), findsOneWidget);
   });
 
+  group('失败的说明下面有「查看解决办法」', () {
+    final help = find.byKey(const ValueKey('link-note-help'));
+    final launched = <String>[];
+
+    setUp(() {
+      launched.clear();
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(launcher, (call) async {
+        final args = call.arguments;
+        if (call.method == 'launch') launched.add((args as Map)['url'].toString());
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+    });
+
+    testWidgets('写着「这不像订阅链接」时点它：打开对应的帮助页，填的内容还在', (tester) async {
+      await pumpAddPage(tester);
+      expect(help, findsNothing);
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+      // 读屏：说明和入口是一个按钮，出现时播报
+      final node = tester.getSemantics(help);
+      expect(node.label, allOf(contains('这不像订阅链接'), contains('查看解决办法')));
+      expect(node, isSemantics(isLiveRegion: true, isButton: true));
+      // 和上面输入框里的字左边对齐
+      final typed = find.descendant(of: linkField(), matching: find.byType(EditableText));
+      expect(tester.getRect(find.text('这不像订阅链接')).left, closeTo(tester.getRect(typed).left, 0.5));
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      expect(launched, ['https://clashsing.com/docs/help/not-a-subscription-link/']);
+      expect(find.text('example.com/sub'), findsOneWidget);
+    });
+
+    testWidgets('链接改对以后，说明和「查看解决办法」一起收起', (tester) async {
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      expect(help, findsOneWidget);
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(help, findsNothing);
+    });
+
+    testWidgets('鼠标操作的平台：只有说明，没有「查看解决办法」', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pumpAddPage(tester);
+        await tester.enterText(find.byType(TextField).first, 'example.com/sub');
+        await tester.pumpAndSettle();
+        expect(find.text('这不像订阅链接'), findsOneWidget);
+        expect(help, findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
+
   testWidgets('链接为空时点「保存」：输入框下面写「请输入订阅链接」，不提交', (tester) async {
     await pumpAddPage(tester);
 

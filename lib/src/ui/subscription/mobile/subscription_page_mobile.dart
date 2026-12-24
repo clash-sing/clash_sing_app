@@ -2,8 +2,10 @@ import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'dart:io' as io;
@@ -677,6 +679,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 那一行的标识，和文字一起只在打开时更新：收起的途中文字没换，标识也不换。
   Key _linkNoteKey = const ValueKey('save-failure');
 
+  /// 那句话下面「查看解决办法」打开的地址，和文字一起更新；没有对应的帮助页时为 null。
+  String? _linkHelpUrl;
+
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
     final editing = widget.profileId != null;
@@ -692,8 +697,17 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         localFile: isLocalFileSubscription(_failedLink.trim()),
       );
       _linkNoteKey = const ValueKey('save-failure');
+      // 编辑时的失败是写库、写配置文件出错，帮助页没有写
+      _linkHelpUrl = editing
+          ? null
+          : subscriptionHelpUrl(Localizations.localeOf(context), _saveFailure, link: _failedLink);
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
+      _linkHelpUrl = subscriptionHelpUrl(
+        Localizations.localeOf(context),
+        null,
+        link: _controllerSubscriptionLink.text,
+      );
       _linkNoteKey = const ValueKey('not-a-link');
     }
     final canScan = io.Platform.isAndroid || io.Platform.isIOS;
@@ -835,19 +849,30 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       Unfold(
                         open: _saveFailed || notLink,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 6, 14, 4),
+                          // 左边：输入框的内边距，加上描边样式在框里多留的 4
+                          // 有「查看解决办法」时那一块自己有 48 高，上下不再留白
+                          padding: _linkHelpUrl == null
+                              ? EdgeInsets.fromLTRB(isDesktopPlatform ? 18 : 22, 6, 14, 4)
+                              : const EdgeInsets.only(left: 22, right: 14),
                           // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
-                            child: Semantics(
-                            key: _linkNoteKey,
-                            // 出现时给读屏播报一次
-                            liveRegion: true,
-                            child: Text(
-                              _linkNote,
-                              style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+                            child: FailureHelp(
+                              linkKey: const ValueKey('link-note-help'),
+                              url: _linkHelpUrl,
+                              // 保存失败的说明有好几行；另一句（不像链接）只有一行
+                              longNote: _linkNoteKey == const ValueKey('save-failure'),
+                              color: AppTone.of(context).ink,
+                              note: Semantics(
+                                key: _linkNoteKey,
+                                // 出现时给读屏播报一次
+                                liveRegion: true,
+                                child: Text(
+                                  _linkNote,
+                                  style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+                                ),
+                              ),
                             ),
-                          ),
                           ),
                         ),
                       ),
