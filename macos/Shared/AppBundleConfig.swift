@@ -61,14 +61,24 @@ enum AppBundleConfig {
     base.appendingPathComponent("Logs", isDirectory: true)
   }
 
-  /// 当前 sing-box / 扩展日志文件路径（`<AppGroup>/Logs/box.log`）
+  /// 当前 sing-box 内核独占日志文件路径（`<AppGroup>/Logs/box.log`）
   static func boxLogFileURL(base: URL) -> URL {
     logsDirectoryURL(base: base).appendingPathComponent("box.log", isDirectory: false)
   }
 
-  /// 轮转保留的上一份日志路径（`<AppGroup>/Logs/box.prev.log`）
+  /// 轮转保留的上一份内核日志路径（`<AppGroup>/Logs/box.prev.log`）
   static func prevBoxLogFileURL(base: URL) -> URL {
     logsDirectoryURL(base: base).appendingPathComponent("box.prev.log", isDirectory: false)
+  }
+
+  /// PacketTunnel 扩展生命周期日志文件路径（`<AppGroup>/Logs/extension.log`，与内核 `box.log` 分离）
+  static func extensionLogFileURL(base: URL) -> URL {
+    logsDirectoryURL(base: base).appendingPathComponent("extension.log", isDirectory: false)
+  }
+
+  /// 轮转保留的上一份扩展日志路径（`<AppGroup>/Logs/extension.prev.log`）
+  static func prevExtensionLogFileURL(base: URL) -> URL {
+    logsDirectoryURL(base: base).appendingPathComponent("extension.prev.log", isDirectory: false)
   }
 
   /// Dart 端生成的当前生效配置路径（`<AppGroup>/using_config.json`，与 `CoreStorage` 保持一致）
@@ -79,6 +89,11 @@ enum AppBundleConfig {
   /// 扩展侧写入的结构化启动/运行错误文件路径（`<AppGroup>/last_tunnel_error.json`）
   static func lastTunnelErrorFileURL(base: URL) -> URL {
     base.appendingPathComponent("last_tunnel_error.json", isDirectory: false)
+  }
+
+  /// 扩展侧写入的当前实际生效端口快照路径（`<AppGroup>/effective_ports.json`）
+  static func effectivePortsFileURL(base: URL) -> URL {
+    base.appendingPathComponent("effective_ports.json", isDirectory: false)
   }
 
   @discardableResult

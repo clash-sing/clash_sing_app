@@ -22,6 +22,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   bool _initialized = false;
 
+  /// 当前这一轮连接是否曾进入过 [ProxyStarted]。
+  /// 用于区分「已连上后断开途中报错」与「启动阶段未经连接直接经过 ProxyStopping 失败」（如 macOS）。
+  bool _wasConnected = false;
+
   /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉。
   ///
   /// 被打断的启动随后会自己给一次结果：通常是报错（内核进程是被停掉的，启动的一方看到的是
@@ -148,6 +152,12 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     Emitter<VpnState> emit,
   ) {
     final status = event.status;
+    final stoppingFromConnected = state.proxyState is ProxyStopping && _wasConnected;
+    if (status is ProxyStarted) {
+      _wasConnected = true;
+    } else if (status is ProxyStarting || status is ProxyStopped) {
+      _wasConnected = false;
+    }
     if (_echoPending) {
       if (status is ProxyStarted) {
         _cancelledAt = null;
@@ -167,10 +177,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     }
     if (status is ProxyStopped && status.errMessage?.isNotEmpty == true) {
       // 保留原始错误文案，避免 UI 展示时多出 "Exception: " 前缀
-      // 断开途中带错停下是「断开出错」，不是连接失败：只弹提示，不记 failure
-      final stopping = state.proxyState is ProxyStopping;
+      // 仅「已连上后的断开途中带错停下」算断开出错（只弹提示，不记 failure）；
+      // 从连接中未经已连接直接经过 ProxyStopping 停下（如 macOS 启动失败）仍算连接失败。
       emit(
-        stopping
+        stoppingFromConnected
             ? state.copyWith(proxyState: status, error: status.errMessage)
             : state.copyWith(
               proxyState: status,

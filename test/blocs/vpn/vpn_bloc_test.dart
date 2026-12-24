@@ -207,6 +207,19 @@ void main() {
       expect(bloc.state.failure, isNull);
     });
 
+    test('启动失败经由断开中（macOS：连接中 → 断开中 → 带 errMessage 的已停止）：仍记为连接失败', () async {
+      final bloc = await createInitializedBloc();
+      const err = 'listen tcp 127.0.0.1:8890: bind: address already in use';
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped(errMessage: err));
+      await pumpEventQueue();
+      expect(bloc.state.error, err);
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.errorIsFailure, isTrue);
+    });
+
     test('运行中内核自己停了（已连接 → 带 errMessage 的已停止）：记', () async {
       final bloc = await createInitializedBloc();
       fake.proxyStateController

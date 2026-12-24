@@ -478,8 +478,9 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
   }
 
   func writeDebugMessage(_ message: String?) {
-    guard let message, !message.isEmpty else { return }
-    TunnelFileLogger.appendExtensionLog("INFO", message, baseDir: baseDir)
+    // 内核日志已由 sing-box 经 `log.output` 独占写入 `<AppGroup>/Logs/box.log`
+    // 并经 CommandServer 推送实时流；此处不再重复写文件或向系统 os.Logger 输出，
+    // 避免双句柄并发写盘及向 macOS Unified Log 泄露访问域名。
   }
 
   // MARK: - Private Helpers

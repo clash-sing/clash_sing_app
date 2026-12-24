@@ -204,6 +204,7 @@ void main() {
 
     tearDown(() async {
       MergeSingboxConfig.debugKernelRunsAsService = null;
+      MergeSingboxConfig.debugSupportsProcessRules = null;
       sl.reset();
       await db.close();
       try {
@@ -280,6 +281,25 @@ void main() {
       ]);
       // 库里留着用户写的原文
       expect(ruleRepo.effectiveRules(id).first.value, 'Example.exe');
+    });
+
+    test('不支持进程规则的平台（如 macOS 沙盒）：合并时跳过 process_name / process_path，其余规则照常保留', () async {
+      MergeSingboxConfig.debugSupportsProcessRules = false;
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('macOS 订阅'),
+        configJson: kMergeConfigJson,
+      );
+      await ruleRepo.add(profileId: id, target: 'reject', ruleType: 'process_name', value: 'clash_sing_app');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'process_path', value: '/usr/bin/curl');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'domain', value: 'keep.example.com');
+
+      final merged = await mergeAndRead();
+      final rules = ((merged['route'] as Map<String, dynamic>)['rules'] as List).cast<Map<String, dynamic>>();
+
+      expect(rules.any((r) => r.containsKey('process_path_regex') || r.containsKey('process_name') || r.containsKey('process_path')), isFalse);
+      expect(rules.first['domain'], ['keep.example.com']);
+      // 数据库中存量规则不被静默删除
+      expect(ruleRepo.effectiveRules(id), hasLength(3));
     });
 
     test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {

@@ -19,37 +19,47 @@ enum TunnelFileLogger {
     let timestamp: TimeInterval
   }
 
-  /// 确保 `<AppGroup>/Logs/` 存在，并在 `box.log` 超过 2 MB 时轮转为 `box.prev.log`。
-  static func rotateIfNeeded(baseDir: URL) {
+  /// 确保 `<AppGroup>/Logs/` 存在，并在 `box.log` / `extension.log` 超过阈值（默认 2 MB）时分别轮转为 `.prev.log`。
+  static func rotateIfNeeded(baseDir: URL, maxBytes: UInt64 = maxLogBytes) {
     lock.lock()
     defer { lock.unlock() }
 
-    let fm = FileManager.default
     let logsDir = AppBundleConfig.logsDirectoryURL(base: baseDir)
     _ = AppBundleConfig.ensureWritableDirectory(logsDir)
 
-    let currentLog = AppBundleConfig.boxLogFileURL(base: baseDir)
-    let prevLog = AppBundleConfig.prevBoxLogFileURL(base: baseDir)
-
-    guard let attrs = try? fm.attributesOfItem(atPath: currentLog.path),
-          let fileSize = attrs[.size] as? UInt64,
-          fileSize > maxLogBytes else {
-      return
-    }
-
-    try? fm.removeItem(at: prevLog)
-    try? fm.moveItem(at: currentLog, to: prevLog)
+    rotateFileIfNeeded(
+      current: AppBundleConfig.boxLogFileURL(base: baseDir),
+      previous: AppBundleConfig.prevBoxLogFileURL(base: baseDir),
+      maxBytes: maxBytes
+    )
+    rotateFileIfNeeded(
+      current: AppBundleConfig.extensionLogFileURL(base: baseDir),
+      previous: AppBundleConfig.prevExtensionLogFileURL(base: baseDir),
+      maxBytes: maxBytes
+    )
   }
 
-  /// 追加一条扩展生命周期日志到 `<AppGroup>/Logs/box.log` 并同步输出到 `os.Logger`。
+  private static func rotateFileIfNeeded(current: URL, previous: URL, maxBytes: UInt64) {
+    let fm = FileManager.default
+    guard let attrs = try? fm.attributesOfItem(atPath: current.path),
+          let fileSize = attrs[.size] as? UInt64,
+          fileSize > maxBytes else {
+      return
+    }
+    try? fm.removeItem(at: previous)
+    try? fm.moveItem(at: current, to: previous)
+  }
+
+  /// 追加一条扩展生命周期日志到 `<AppGroup>/Logs/extension.log`（与内核独占的 `box.log` 分离）
+  /// 并以默认私密级别输出到 `os.Logger`，避免路径、节点或域名明文写入系统日志。
   static func appendExtensionLog(_ level: String, _ message: String, baseDir: URL) {
     switch level.uppercased() {
     case "ERROR":
-      osLogger.error("\(message, privacy: .public)")
+      osLogger.error("\(message, privacy: .private)")
     case "WARN":
-      osLogger.warning("\(message, privacy: .public)")
+      osLogger.warning("\(message, privacy: .private)")
     default:
-      osLogger.info("\(message, privacy: .public)")
+      osLogger.info("\(message, privacy: .private)")
     }
 
     lock.lock()
@@ -59,7 +69,7 @@ enum TunnelFileLogger {
     let logsDir = AppBundleConfig.logsDirectoryURL(base: baseDir)
     _ = AppBundleConfig.ensureWritableDirectory(logsDir)
 
-    let logURL = AppBundleConfig.boxLogFileURL(base: baseDir)
+    let logURL = AppBundleConfig.extensionLogFileURL(base: baseDir)
     let timestamp = ISO8601DateFormatter().string(from: Date())
     let line = "[\(timestamp)] [PacketTunnel][\(level.uppercased())] \(message)\n"
     guard let data = line.data(using: .utf8) else { return }

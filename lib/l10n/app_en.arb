@@ -76,6 +76,7 @@
   "appendRules": "Append rules",
   "addRule": "Add rule",
   "ruleInputHint": "Domain, IP, port or {app}",
+  "ruleInputHintNoApp": "Domain, IP or port",
   "ruleMatchBy": "Match by",
   "ruleMatchAuto": "Auto-detect",
   "ruleMatchPick": "Choose",
@@ -179,6 +180,8 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "System proxy port",
   "@systemProxyPort": {},
+  "localProxyPort": "Local proxy port",
+  "@localProxyPort": {},
   "systemProxyPortActual": "Currently using {actual}",
   "@systemProxyPortActual": {
     "placeholders": {

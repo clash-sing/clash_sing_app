@@ -10,6 +10,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   private var commandServer: LibboxCommandServer?
   private var platformInterface: PacketTunnelPlatformInterface?
   private var sharedDirectoryURL: URL?
+  private var activePorts: EffectivePorts?
 
   override func startTunnel(options: [String: NSObject]?) async throws {
     let sharedDir = AppBundleConfig.resolveSharedDirectoryURL()
@@ -24,8 +25,6 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     TunnelFileLogger.appendExtensionLog("INFO", "开始启动 PacketTunnel，sharedDir=\(sharedDir.path)", baseDir: sharedDir)
 
     do {
-      let patchedConfig = try loadPatchedConfig(baseDir: sharedDir)
-
       let setupOptions = LibboxSetupOptions()
       setupOptions.basePath = sharedDir.path
       setupOptions.workingPath = workingDir.path
@@ -60,13 +59,21 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         self.commandServer = server
       }
 
-      let overrideOptions = LibboxOverrideOptions()
-      try server.startOrReloadService(patchedConfig, options: overrideOptions)
-      TunnelFileLogger.appendExtensionLog("INFO", "sing-box 内核启动成功", baseDir: sharedDir)
+      let effective = try startOrReloadWithPortFallback(
+        server: server,
+        baseDir: sharedDir,
+        activePorts: nil
+      )
+      TunnelFileLogger.appendExtensionLog(
+        "INFO",
+        "sing-box 内核启动成功（mixed=\(effective.mixed.map(String.init) ?? "-"), clashApi=\(effective.clashApi.map(String.init) ?? "-")）",
+        baseDir: sharedDir
+      )
     } catch {
       let message = error.localizedDescription
       TunnelFileLogger.appendExtensionLog("ERROR", "启动失败：\(message)", baseDir: sharedDir)
       TunnelFileLogger.writeLastError(code: "START_FAILED", message: message, baseDir: sharedDir)
+      TunnelPortResolver.clearEffectivePorts(baseDir: sharedDir)
       teardownKernel()
       throw error
     }
@@ -108,10 +115,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       throw makeError("CommandServer 未运行，无法重载配置")
     }
     do {
-      let patchedConfig = try loadPatchedConfig(baseDir: sharedDir)
-      let overrideOptions = LibboxOverrideOptions()
-      try server.startOrReloadService(patchedConfig, options: overrideOptions)
-      TunnelFileLogger.appendExtensionLog("INFO", "sing-box 配置热重载成功", baseDir: sharedDir)
+      let currentActive = withLock { activePorts }
+      let effective = try startOrReloadWithPortFallback(
+        server: server,
+        baseDir: sharedDir,
+        activePorts: currentActive
+      )
+      TunnelFileLogger.appendExtensionLog(
+        "INFO",
+        "sing-box 配置热重载成功（mixed=\(effective.mixed.map(String.init) ?? "-"), clashApi=\(effective.clashApi.map(String.init) ?? "-")）",
+        baseDir: sharedDir
+      )
     } catch {
       let message = error.localizedDescription
       TunnelFileLogger.appendExtensionLog("ERROR", "配置热重载失败：\(message)", baseDir: sharedDir)
@@ -126,7 +140,54 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     cancelTunnelWithError(nil)
   }
 
-  private func loadPatchedConfig(baseDir: URL) throws -> String {
+  private func startOrReloadWithPortFallback(
+    server: LibboxCommandServer,
+    baseDir: URL,
+    activePorts: EffectivePorts?
+  ) throws -> EffectivePorts {
+    let rawConfig = try loadRawConfig(baseDir: baseDir)
+    let logURL = AppBundleConfig.boxLogFileURL(base: baseDir)
+    let lastEffective = TunnelPortResolver.readEffectivePorts(baseDir: baseDir)
+    var excludedPorts = Set<Int>()
+    let maxAttempts = 3
+
+    for attempt in 1...maxAttempts {
+      let resolved = try TunnelPortResolver.resolveAndPatch(
+        configContent: rawConfig,
+        logFileURL: logURL,
+        lastEffective: lastEffective,
+        activePorts: activePorts,
+        excludedPorts: excludedPorts
+      )
+      do {
+        let overrideOptions = LibboxOverrideOptions()
+        try server.startOrReloadService(resolved.patchedConfig, options: overrideOptions)
+        withLock {
+          self.activePorts = resolved.effectivePorts
+        }
+        TunnelPortResolver.writeEffectivePorts(resolved.effectivePorts, baseDir: baseDir)
+        return resolved.effectivePorts
+      } catch {
+        guard TunnelPortResolver.isPortBindError(error), attempt < maxAttempts else {
+          throw error
+        }
+        if let failedPort = TunnelPortResolver.extractFailedPort(from: error.localizedDescription) {
+          excludedPorts.insert(failedPort)
+        } else {
+          if let mixed = resolved.effectivePorts.mixed { excludedPorts.insert(mixed) }
+          if let clashApi = resolved.effectivePorts.clashApi { excludedPorts.insert(clashApi) }
+        }
+        TunnelFileLogger.appendExtensionLog(
+          "WARN",
+          "端口绑定冲突，第 \(attempt) 次尝试失败，排除 \(excludedPorts.sorted()) 后重试",
+          baseDir: baseDir
+        )
+      }
+    }
+    throw makeError("端口自动回退失败")
+  }
+
+  private func loadRawConfig(baseDir: URL) throws -> String {
     let configURL = AppBundleConfig.activeConfigFileURL(base: baseDir)
     guard FileManager.default.fileExists(atPath: configURL.path) else {
       throw makeError("未找到生效配置文件：\(configURL.path)")
@@ -135,8 +196,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     guard !rawConfig.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       throw makeError("生效配置文件内容为空")
     }
-    let logURL = AppBundleConfig.boxLogFileURL(base: baseDir)
-    return try TunnelFileLogger.injectLogOutput(into: rawConfig, logFileURL: logURL)
+    return rawConfig
   }
 
   private func teardownKernel() {
@@ -145,6 +205,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       let i = platformInterface
       commandServer = nil
       platformInterface = nil
+      activePorts = nil
       return (s, i)
     }
     try? server?.closeService()

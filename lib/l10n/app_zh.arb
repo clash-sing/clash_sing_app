@@ -76,6 +76,8 @@
   "appendRules": "附加规则",
   "addRule": "添加规则",
   "ruleInputHint": "域名、IP、端口或{app}",
+  "ruleInputHintNoApp": "域名、IP 或端口",
+  "@ruleInputHintNoApp": {"description": "不支持按应用/进程匹配规则的平台（如 macOS）输入框占位提示"},
   "ruleMatchBy": "匹配方式",
   "ruleMatchAuto": "自动识别",
   "ruleMatchPick": "请选择",
@@ -188,6 +190,8 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "系统代理端口",
   "@systemProxyPort": {},
+  "localProxyPort": "本地代理端口",
+  "@localProxyPort": {"description": "macOS 设置页：本地 mixed 代理监听端口名称"},
   "systemProxyPortActual": "现在实际用的是 {actual}",
   "@systemProxyPortActual": {
     "placeholders": {

@@ -84,7 +84,11 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
     final isMacOS = defaultTargetPlatform == TargetPlatform.macOS;
     final settings = context.watch<SettingsCubit>().state;
     final global = context.watch<GlobalSettingsCubit>().state;
-    final connected = context.select((VpnBloc b) => b.state.proxyState is ProxyStarted);
+    final (connected, actualPort) = context.select(
+      (VpnBloc b) => b.state.proxyState is ProxyStarted
+          ? (true, CsSettingsStorage().effectiveMixedPort)
+          : (false, null),
+    );
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -98,10 +102,17 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
             // 长值的输入框一样宽；窄的时候跟着收，名字放得下
             final fieldWidth = math.min(300.0, (width - _Group.inset * 2) * 0.45);
             final start = [
-              if (isWindows)
+              if (isWindows || isMacOS)
                 _Group(
                   title: l10n.settingsConnection,
-                  rows: _connection(l10n, global, connected: connected),
+                  rows: _connection(
+                    l10n,
+                    global,
+                    connected: connected,
+                    actualPort: actualPort,
+                    isWindows: isWindows,
+                    isMacOS: isMacOS,
+                  ),
                 ),
               _Group(
                 title: l10n.settingsSubscriptionDefaults,
@@ -152,33 +163,41 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
     );
   }
 
-  List<Widget> _connection(S l10n, GlobalSettingsState state, {required bool connected}) {
+  List<Widget> _connection(
+    S l10n,
+    GlobalSettingsState state, {
+    required bool connected,
+    required int? actualPort,
+    required bool isWindows,
+    required bool isMacOS,
+  }) {
     // 填的端口被占用时内核换一个用；记录的是最近一次连接的，没连接时不写
-    final actual = connected ? CsSettingsStorage().effectiveMixedPort : null;
+    final actual = connected ? actualPort : null;
     final notes = {ProxyMode.tun: l10n.proxyModeTunNote, ProxyMode.systemProxy: l10n.proxyModeSystemProxyNote};
     final names = {ProxyMode.tun: l10n.proxyModeTun, ProxyMode.systemProxy: l10n.proxyModeSystemProxy};
     return [
-      _ChoiceRow(
-        title: l10n.proxyMode,
-        note: notes[state.proxyMode],
-        value: names[state.proxyMode]!,
-        onPick: (anchor) async {
-          final cubit = context.read<GlobalSettingsCubit>();
-          final picked = await showChoiceSheet<ProxyMode>(
-            context,
-            anchor: anchor,
-            title: l10n.proxyMode,
-            options: [for (final MapEntry(:key, :value) in names.entries) (key, value)],
-            notes: notes,
-            selected: cubit.state.proxyMode,
-          );
-          // 选的还是现在这个就不动：已连接时换模式会让内核重载
-          if (picked != null && picked.$1 != cubit.state.proxyMode) await cubit.updateProxyMode(picked.$1);
-        },
-      ),
+      if (isWindows)
+        _ChoiceRow(
+          title: l10n.proxyMode,
+          note: notes[state.proxyMode],
+          value: names[state.proxyMode]!,
+          onPick: (anchor) async {
+            final cubit = context.read<GlobalSettingsCubit>();
+            final picked = await showChoiceSheet<ProxyMode>(
+              context,
+              anchor: anchor,
+              title: l10n.proxyMode,
+              options: [for (final MapEntry(:key, :value) in names.entries) (key, value)],
+              notes: notes,
+              selected: cubit.state.proxyMode,
+            );
+            // 选的还是现在这个就不动：已连接时换模式会让内核重载
+            if (picked != null && picked.$1 != cubit.state.proxyMode) await cubit.updateProxyMode(picked.$1);
+          },
+        ),
       SettingField(
         fieldKey: const ValueKey('settings-port'),
-        title: l10n.systemProxyPort,
+        title: isMacOS ? l10n.localProxyPort : l10n.systemProxyPort,
         note: actual == null || actual == state.mixedPort ? null : l10n.systemProxyPortActual('$actual'),
         value: '${state.mixedPort}',
         width: scaledExtent(context, 92),

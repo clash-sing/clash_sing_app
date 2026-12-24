@@ -43,6 +43,10 @@
 		A1B2C3D42F0000020000000D /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000E /* UserNotifications.framework */; };
 		A1B2C3D42F0000020000000E /* IOUSBHost.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F0000010000000F /* IOUSBHost.framework */; };
 		A1B2C3D42F0000020000000F /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000010 /* AppKit.framework */; };
+		A1B2C3D42F00000200000010 /* AppBundleConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000003 /* AppBundleConfig.swift */; };
+		A1B2C3D42F00000200000011 /* TunnelFileLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000009 /* TunnelFileLogger.swift */; };
+		A1B2C3D42F00000200000012 /* TunnelPortResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000011 /* TunnelPortResolver.swift */; };
+		A1B2C3D42F00000200000013 /* TunnelPortResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000011 /* TunnelPortResolver.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,6 +133,7 @@
 		A1B2C3D42F0000010000000E /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
 		A1B2C3D42F0000010000000F /* IOUSBHost.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOUSBHost.framework; path = System/Library/Frameworks/IOUSBHost.framework; sourceTree = SDKROOT; };
 		A1B2C3D42F00000100000010 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		A1B2C3D42F00000100000011 /* TunnelPortResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelPortResolver.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -259,6 +264,7 @@
 			children = (
 				A1B2C3D42F00000100000005 /* PacketTunnelProvider.swift */,
 				A1B2C3D42F00000100000009 /* TunnelFileLogger.swift */,
+				A1B2C3D42F00000100000011 /* TunnelPortResolver.swift */,
 				A1B2C3D42F0000010000000A /* PacketTunnelPlatformInterface.swift */,
 				A1B2C3D42F00000100000006 /* Info.plist */,
 				A1B2C3D42F00000100000007 /* PacketTunnel.entitlements */,
@@ -479,6 +485,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
+				A1B2C3D42F00000200000010 /* AppBundleConfig.swift in Sources */,
+				A1B2C3D42F00000200000011 /* TunnelFileLogger.swift in Sources */,
+				A1B2C3D42F00000200000013 /* TunnelPortResolver.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -500,6 +509,7 @@
 				A1B2C3D42F00000200000002 /* AppBundleConfig.swift in Sources */,
 				A1B2C3D42F00000200000003 /* PacketTunnelProvider.swift in Sources */,
 				A1B2C3D42F00000200000007 /* TunnelFileLogger.swift in Sources */,
+				A1B2C3D42F00000200000012 /* TunnelPortResolver.swift in Sources */,
 				A1B2C3D42F00000200000008 /* PacketTunnelPlatformInterface.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

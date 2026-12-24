@@ -134,7 +134,9 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
                   key: const ValueKey('window-caption-drag'),
                   behavior: HitTestBehavior.translucent,
                   onSecondaryTapUp: (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition)),
-                  child: const DragToMoveArea(child: SizedBox.expand()),
+                  // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
+                  // ignore: prefer_const_constructors
+                  child: DragToMoveArea(child: const SizedBox.expand()),
                 ),
               ),
               // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）

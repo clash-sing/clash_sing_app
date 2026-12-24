@@ -76,6 +76,7 @@
   "appendRules": "附加規則",
   "addRule": "新增規則",
   "ruleInputHint": "域名、IP、連接埠或{app}",
+  "ruleInputHintNoApp": "域名、IP 或連接埠",
   "ruleMatchBy": "匹配方式",
   "ruleMatchAuto": "自動識別",
   "ruleMatchPick": "請選擇",
@@ -179,6 +180,8 @@
   "@proxyModeSystemProxy": {},
   "systemProxyPort": "系統代理連接埠",
   "@systemProxyPort": {},
+  "localProxyPort": "本機代理連接埠",
+  "@localProxyPort": {},
   "systemProxyPortActual": "現在實際用的是 {actual}",
   "@systemProxyPortActual": {
     "placeholders": {
