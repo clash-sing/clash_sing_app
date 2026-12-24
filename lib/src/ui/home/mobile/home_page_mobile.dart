@@ -2327,7 +2327,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       selectedOf.putIfAbsent(g.tag, () => g.selected);
     }
     return [
-      for (final item in state.allOutbounds)
+      for (final item in state.groupMembers)
         GroupOption(
           tag: item.tag,
           label: item.groupOutbounds?.isNotEmpty == true
@@ -2346,7 +2346,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 代理组选项和选中值：有就用现在的并记下来；清空了而且还在收起，就用记下的。
   (List<GroupOption>, String?) _groupView(HomeProxiesState state) {
     final options = _groupOptions(state);
-    final value = context.read<HomeProxiesCubit>().getSelectedGroupOrOutbound();
+    final value = context.read<HomeProxiesCubit>().getSelectedMember();
     if (options.isNotEmpty) {
       _lastOptions = options;
       _lastGroupValue = value;
