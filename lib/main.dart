@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
@@ -143,6 +144,7 @@ void main(List<String> args) async {
 
   // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
   // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)
+  if (io.Platform.isAndroid) await waitForBackgroundUpdate();
   final db = AppDatabase.instance;
   try {
     await migrateIfNeeded(db: db, currentBuild: PubspecReader().buildNumber);

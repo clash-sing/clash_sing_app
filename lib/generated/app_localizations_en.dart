@@ -1010,8 +1010,13 @@ class SEn extends S {
   }
 
   @override
-  String get saveFailedCertificate =>
-      'Couldn\'t save: certificate problem. Set \"Allow insecure connections\" below to \"On\", then save again.';
+  String saveFailedCertificate(String device) {
+    String _temp0 = intl.Intl.selectLogic(device, {
+      'phone': 'phone',
+      'other': 'device',
+    });
+    return 'Couldn\'t save: certificate problem. Check the date and time on this $_temp0, then save again. If it still fails, contact your provider. If they confirm it is safe to skip the check, set \"Allow insecure connections\" below to \"On\".';
+  }
 
   @override
   String get saveFailedTimeout =>
@@ -1372,6 +1377,28 @@ class SEn extends S {
 
   @override
   String get notALinkHint => 'This doesn\'t look like a subscription link';
+
+  @override
+  String get viewHelp => 'How to fix this';
+
+  @override
+  String get opensInBrowser => 'Open in browser';
+
+  @override
+  String get syncActionCertificateShort => 'Certificate';
+
+  @override
+  String tvOpenForHelp(String address) {
+    return 'or open $address';
+  }
+
+  @override
+  String tvImportCertificateFailed(String host) {
+    return 'The certificate for $host did not pass verification. Check the date and time on this TV, then try again. If it still fails, contact your provider.';
+  }
+
+  @override
+  String get tvScanForHelp => 'Scan for help';
 
   @override
   String get discardChangesTitle => 'Discard changes?';

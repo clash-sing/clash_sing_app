@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Directory, File;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data' show ByteData;
 
 import 'package:clash_sing_app/src/injection.dart';
@@ -218,6 +218,22 @@ void main() {
       final file = await CoreStorage().getUsingConfig();
       return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     }
+
+    test('重写生效配置时，新的写完之前旧的一直完整：中途进程被结束也不会留下半截文件', () async {
+      await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: kMergeConfigJson);
+      await MergeSingboxConfig.merge();
+      final file = await CoreStorage().getUsingConfig();
+      final before = await file.readAsString();
+      // 一直开着旧文件：直接在原文件上清空再写的话，从这里读到的就不是原来的内容了
+      final old = await file.open();
+      addTearDown(old.close);
+
+      SettingsStorage().testUrl = 'https://example.com/changed';
+      await MergeSingboxConfig.merge();
+
+      expect(utf8.decode(await old.read(before.length * 4)), before);
+      expect(await file.readAsString(), contains('https://example.com/changed'));
+    }, skip: Platform.isWindows ? 'Windows 上直接写原文件（内核可能正在读，换不了）' : false);
 
     test('指定了代理组的规则:走那个组;组不在了、没有成员、同名的不是组时走默认代理', () async {
       final id = await profileRepo.addProfile(

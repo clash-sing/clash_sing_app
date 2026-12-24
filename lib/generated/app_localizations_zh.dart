@@ -971,7 +971,13 @@ class SZh extends S {
   }
 
   @override
-  String get saveFailedCertificate => '保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存';
+  String saveFailedCertificate(String device) {
+    String _temp0 = intl.Intl.selectLogic(device, {
+      'phone': '手机',
+      'other': '设备',
+    });
+    return '保存失败：证书问题。请先核对$_temp0的日期和时间再保存；仍不行请联系服务商。服务商确认可以跳过时，再把下面的「允许不安全连接」设为「开启」。';
+  }
 
   @override
   String get saveFailedTimeout => '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。';
@@ -1306,6 +1312,28 @@ class SZh extends S {
 
   @override
   String get notALinkHint => '这不像订阅链接';
+
+  @override
+  String get viewHelp => '查看解决办法';
+
+  @override
+  String get opensInBrowser => '用浏览器打开';
+
+  @override
+  String get syncActionCertificateShort => '证书设置';
+
+  @override
+  String tvOpenForHelp(String address) {
+    return '或打开 $address';
+  }
+
+  @override
+  String tvImportCertificateFailed(String host) {
+    return '$host 的证书没有通过校验。先核对电视的日期和时间，再重试；仍不行请联系服务商';
+  }
+
+  @override
+  String get tvScanForHelp => '用手机扫码，查看解决办法';
 
   @override
   String get discardChangesTitle => '放弃修改？';
@@ -2730,7 +2758,13 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get saveFailedCertificate => '儲存失敗：憑證問題。可把下面的「允許不安全連線」設為「開啟」，再儲存';
+  String saveFailedCertificate(String device) {
+    String _temp0 = intl.Intl.selectLogic(device, {
+      'phone': '手機',
+      'other': '裝置',
+    });
+    return '儲存失敗：憑證問題。請先核對$_temp0的日期和時間再儲存；仍不行請聯絡服務商。服務商確認可以跳過時，再把下面的「允許不安全連線」設為「開啟」。';
+  }
 
   @override
   String get saveFailedTimeout => '儲存失敗：訂閱伺服器沒有回應。請檢查網路後再儲存；網路正常時請聯絡服務商。';
@@ -3065,6 +3099,28 @@ class SZhHant extends SZh {
 
   @override
   String get notALinkHint => '這不像訂閱連結';
+
+  @override
+  String get viewHelp => '查看解決辦法';
+
+  @override
+  String get opensInBrowser => '用瀏覽器開啟';
+
+  @override
+  String get syncActionCertificateShort => '憑證設定';
+
+  @override
+  String tvOpenForHelp(String address) {
+    return '或開啟 $address';
+  }
+
+  @override
+  String tvImportCertificateFailed(String host) {
+    return '$host 的憑證沒有通過校驗。先核對電視的日期和時間，再重試；仍不行請聯絡服務商';
+  }
+
+  @override
+  String get tvScanForHelp => '用手機掃碼，查看解決辦法';
 
   @override
   String get discardChangesTitle => '放棄修改？';

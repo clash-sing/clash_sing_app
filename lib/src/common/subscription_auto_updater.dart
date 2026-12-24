@@ -51,6 +51,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     this.failureBackoff = const Duration(minutes: 5),
     this.initialDelay = const Duration(seconds: 10),
     this.scheduleNext,
+    this.catchUp,
   })  : _now = now ?? DateTime.now,
         _profiles = profiles ?? (() => sl<ProfileRepository>().getProfiles()),
         _syncProfile = syncProfile ??
@@ -74,6 +75,11 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   /// null = 没有开自动更新的订阅。离开前台时（或启动调度时已经在后台）交一次，在后台每次更新以后再交一次。
   final void Function(DateTime? next)? scheduleNext;
 
+  /// 读后台更新的结果（安卓：后台更新是另一个进程做的）。启动调度时、回到前台时各调用一次，
+  /// 在后台检查发现有到期的订阅时也调用；读完才判定到期，后台刚更新过的不再下载一次。
+  final Future<void> Function()? catchUp;
+  Future<void> _caughtUp = Future<void>.value();
+
   /// 在途同步表：同一订阅的自动检查与连接前检查共享同一 future。
   final Map<int, Future<bool>> _inFlight = {};
 
@@ -91,6 +97,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
+    _catchUp();
     // 冷启动后马上回到主屏幕时，进入后台发生在注册观察者以前，不会再通知
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
       didChangeAppLifecycleState(AppLifecycleState.paused);
@@ -130,6 +137,15 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     return next;
   }
 
+  void _catchUp() {
+    final catchUp = this.catchUp;
+    if (catchUp == null) return;
+    // 排着做：启动和回到前台可能挨得很近，不让被打断的更新补做两次
+    _caughtUp = _caughtUp.then((_) => catchUp()).catchError((Object e) {
+      AppLogger.w('读后台更新的结果失败', tag: 'SubscriptionAutoUpdater', error: e);
+    });
+  }
+
   void _handOver() {
     final scheduleNext = this.scheduleNext;
     if (scheduleNext == null) return;
@@ -149,6 +165,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     // 回前台补齐后台期间被 Doze 延迟或暂停的周期；2 秒防抖避免频繁切换抖动
     if (state != AppLifecycleState.resumed) return;
     _inBackground = false;
+    _catchUp();
     _resumeTimer?.cancel();
     _resumeTimer = Timer(const Duration(seconds: 2), () {
       unawaited(checkDue());
@@ -163,23 +180,13 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     if (_checking) return;
     _checking = true;
     try {
-      final now = _now();
-      final candidates = <ProfileEntry>[];
-      for (final p in _profiles()) {
-        // 单个订阅的判定异常按「不参与本轮」处理，不影响其余订阅
-        try {
-          if (!isProfileDue(p, now)) continue;
-          final retryAfter = _retryAfter[p.id];
-          if (retryAfter != null && now.isBefore(retryAfter)) continue;
-          if (_inFlight.containsKey(p.id)) continue;
-          candidates.add(p);
-        } catch (e) {
-          AppLogger.w(
-            '自动更新到期判定失败: profile=${p.id}',
-            tag: 'SubscriptionAutoUpdater',
-            error: e,
-          );
-        }
+      await _caughtUp;
+      var candidates = _dueProfiles();
+      // 界面进程解冻后，这里可能比「回到前台」的通知先执行：先读后台更新的结果再判定
+      if (_inBackground && catchUp != null && candidates.isNotEmpty) {
+        _catchUp();
+        await _caughtUp;
+        candidates = _dueProfiles();
       }
       // 最旧的先更新（null = 从未更新，排最前）
       candidates.sort((a, b) {
@@ -207,6 +214,29 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     } finally {
       _checking = false;
     }
+  }
+
+  /// 现在该自动更新的订阅：已到期、不在退避期、没有在途的更新。
+  List<ProfileEntry> _dueProfiles() {
+    final now = _now();
+    final due = <ProfileEntry>[];
+    for (final p in _profiles()) {
+      // 单个订阅的判定异常按「不参与本轮」处理，不影响其余订阅
+      try {
+        if (!isProfileDue(p, now)) continue;
+        final retryAfter = _retryAfter[p.id];
+        if (retryAfter != null && now.isBefore(retryAfter)) continue;
+        if (_inFlight.containsKey(p.id)) continue;
+        due.add(p);
+      } catch (e) {
+        AppLogger.w(
+          '自动更新到期判定失败: profile=${p.id}',
+          tag: 'SubscriptionAutoUpdater',
+          error: e,
+        );
+      }
+    }
+    return due;
   }
 
   /// 立即更新（连接前置门用）：忽略退避，但仍在途去重并记录成败与退避。
