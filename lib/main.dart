@@ -27,7 +27,10 @@ import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
+import 'package:clash_sing_app/src/ui/main/destop/main_page_desktop.dart'
+    show desktopSettingsRequest;
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -96,13 +99,33 @@ void main(List<String> args) async {
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
+  // macOS 原生桌面桥接：注册顶栏 Settings… (⌘,) 与 .terminateLater 异步退出清理回调，
+  // 并在窗口初始化前读取 SMAppService 开机自启状态与登录项启动标记。
+  if (io.Platform.isMacOS) {
+    MacDesktopChannel.instance.attach(
+      onOpenSettings: () async {
+        await TrayService.instance.showWindow();
+        desktopSettingsRequest.value++;
+      },
+      onPrepareForTerminate: () async {
+        await TrayService.instance.prepareQuit();
+        return {'keepProxyOnExit': SettingsStorage().keepProxyOnExit};
+      },
+    );
+    await AutoStartService.instance.init();
+  }
   // 窗口在 MMKV 之后：要读上次关掉时窗口的位置和尺寸
-  // 开机自启：窗口不弹出来，只在托盘里。托盘没起来时仍然显示窗口，不然找不到它
-  final startHidden = io.Platform.isWindows && args.contains(autoStartArg);
+  // 开机自启：窗口不弹出来，只在托盘/菜单栏里。托盘没起来时仍然显示窗口，不然找不到它
+  final startHidden =
+      (io.Platform.isWindows && args.contains(autoStartArg)) ||
+      (io.Platform.isMacOS &&
+          (args.contains(autoStartArg) || AutoStartService.instance.launchedAtLogin));
   await prepareDesktopWindow();
   await TrayService.instance.init();
-  // 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
-  if (AutoStartService.instance.isEnabled) await AutoStartService.instance.enable();
+  // Windows 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
+  if (io.Platform.isWindows && AutoStartService.instance.isEnabled) {
+    await AutoStartService.instance.enable();
+  }
   await PubspecReader().init();
   // 仅 Android / Windows / macOS 有可用的内核实现；iOS 原生侧仍是 stub，
   // 调用 init 会抛 MissingPluginException 并中断启动链（runApp 不会执行）。
@@ -160,7 +183,13 @@ void main(List<String> args) async {
   // 界面画出来以后才显示窗口：上面的初始化还在走的时候不先摆一个空窗口；
   // 开机自启且托盘已就绪时留在托盘里不显示
   if (isDesktopPlatform && (!startHidden || !TrayService.instance.isReady)) {
-    unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => showDesktopWindow()));
+    if (io.Platform.isMacOS) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => showDesktopWindow());
+    } else {
+      unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => showDesktopWindow()));
+    }
+  } else if (io.Platform.isMacOS && startHidden && TrayService.instance.isReady) {
+    DesktopWindow.instance.hide();
   }
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
@@ -306,6 +335,13 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
 
   // 记住窗口的位置和尺寸（拖完、改完大小、最大化和还原时），下次照着开。
   // 最大化时只记「是最大化的」，位置和尺寸留着还原以后的那一份
+  @override
+  void onWindowFocus() {
+    if (io.Platform.isMacOS) {
+      unawaited(AutoStartService.instance.refresh());
+    }
+  }
+
   @override
   void onWindowMoved() => _saveWindowBounds();
 

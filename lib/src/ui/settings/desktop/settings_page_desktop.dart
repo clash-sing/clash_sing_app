@@ -265,7 +265,7 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
   List<Widget> _desktop(S l10n, {required bool isWindows, required bool isMacOS}) {
     final storage = SettingsStorage();
     return [
-      if (isWindows)
+      if (isWindows || isMacOS)
         _SwitchRow(
           title: l10n.launchAtLoginTitle,
           note: l10n.launchAtLoginSubtitle,

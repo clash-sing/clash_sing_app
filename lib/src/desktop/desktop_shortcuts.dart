@@ -37,7 +37,7 @@ DesktopCommand? desktopCommandFor(
     LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => DesktopCommand.proxies,
     LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => DesktopCommand.subscriptions,
     LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => DesktopCommand.rules,
-    LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => DesktopCommand.settings,
+    LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 || LogicalKeyboardKey.comma => DesktopCommand.settings,
     LogicalKeyboardKey.keyN => DesktopCommand.addSubscription,
     LogicalKeyboardKey.keyF => DesktopCommand.search,
     // 日志是侧栏的第六项，也认 6

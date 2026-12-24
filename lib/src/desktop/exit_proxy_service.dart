@@ -52,15 +52,23 @@ class ExitProxyService {
   /// 退出前调用：按设置停止代理（见类注释的判定规则）。
   Future<void> stopIfConfigured() async {
     if (!_isWindows() && !_isMacOS()) return;
-    if (_keepProxyOnExit()) return;
+    if (_keepProxyOnExit()) {
+      debugPrint('ExitProxyService: keepProxyOnExit=true，保持代理运行');
+      return;
+    }
     try {
       final state = await _applier.currentState();
       final running = switch (state) {
         ProxyStarted() || ProxyStarting() => true,
         _ => false,
       };
-      if (!running) return;
+      if (!running) {
+        debugPrint('ExitProxyService: 当前代理未运行 (state=$state)，跳过停止');
+        return;
+      }
+      debugPrint('ExitProxyService: 正在停止代理 (state=$state)');
       await _applier.stop();
+      debugPrint('ExitProxyService: 代理已停止');
     } catch (e) {
       // 停止失败不应阻断退出：仅记日志，交由下次启动的崩溃自愈兜底。
       debugPrint('退出时停止代理失败: $e');
@@ -72,12 +80,26 @@ class ExitProxyService {
 class _SingBoxExitProxyApplier implements ExitProxyApplier {
   @override
   Future<ProxyState> currentState() {
-    // Windows 实现的 proxyStateStream 首个事件即缓存的最近状态。
+    // Windows 与 macOS 的 proxyStateStream 首个事件即缓存的最近状态。
     return FlutterSingBox().proxyStateStream.first;
   }
 
   @override
-  Future<void> stop() {
-    return FlutterSingBox().stopVpn();
+  Future<void> stop() async {
+    // macOS stopVPNTunnel 为异步 XPC 调用，需等待状态回落至 ProxyStopped（最多 3 秒），
+    // 防止宿主进程先退出导致停止指令尚未完成交接。
+    final Future<ProxyState>? waitStopped = io.Platform.isMacOS
+        ? FlutterSingBox()
+            .proxyStateStream
+            .firstWhere((s) => s is ProxyStopped)
+            .timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => const ProxyStopped(),
+            )
+        : null;
+    await FlutterSingBox().stopVpn();
+    if (waitStopped != null) {
+      await waitStopped;
+    }
   }
 }

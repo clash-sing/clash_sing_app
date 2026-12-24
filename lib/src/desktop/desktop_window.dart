@@ -3,6 +3,7 @@ import 'dart:ffi' hide Size;
 import 'dart:io' as io;
 import 'dart:ui' show AppExitType, Offset, PlatformDispatcher, Rect, Size;
 
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show ServicesBinding;
@@ -222,7 +223,10 @@ class _NativeDesktopWindowAdapter implements DesktopWindowAdapter {
     final cached = _window;
     if (cached != null) return cached;
     final resolved = _tryNative<Window?>(
-      () => WindowManager.instance.getCurrent() ?? _findHiddenWindowOnWindows(),
+      () =>
+          WindowManager.instance.getCurrent() ??
+          _findHiddenWindowOnWindows() ??
+          _findHiddenWindowOnMacOS(),
     );
     if (resolved != null) {
       _window = resolved;
@@ -322,6 +326,9 @@ class _NativeDesktopWindowAdapter implements DesktopWindowAdapter {
         window.restore();
       }
       window.show();
+      if (io.Platform.isMacOS) {
+        unawaited(MacDesktopChannel.instance.showWindow());
+      }
       if (window.isVisible) {
         _wasHidden = false;
         if (!wasVisible) {
@@ -460,6 +467,15 @@ class _NativeDesktopWindowAdapter implements DesktopWindowAdapter {
         break;
     }
   }
+}
+
+/// macOS 隐藏启动（登录项 / `--autostart`）或后台启动时，`WindowManager.getCurrent()`
+/// 取不到非 key 窗口；用 `AppDelegate` 在启动期传回的主 `NSWindow*` 地址兜底绑定。
+Window? _findHiddenWindowOnMacOS() {
+  if (!io.Platform.isMacOS) return null;
+  final addr = MacDesktopChannel.instance.mainWindowAddress;
+  if (addr == 0) return null;
+  return Window.createWithNativeWindow(Pointer<Void>.fromAddress(addr));
 }
 
 /// Windows 隐藏启动（`--autostart`）时，`WindowManager.getCurrent()` 基于 `GetActiveWindow()`

@@ -11,3 +11,6 @@ Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
 # 本地个人开发者签名覆盖（避免将个人 Team ID 与临时 Bundle ID 提交到公司仓库）
 Runner/Configs/Signing.local.xcconfig
+
+# scripts/build_macos.sh 单架构构建临时覆盖（退出自动清理）
+Runner/Configs/BuildOverrides.local.xcconfig

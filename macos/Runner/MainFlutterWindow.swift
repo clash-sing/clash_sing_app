@@ -9,6 +9,10 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    (NSApp.delegate as? AppDelegate)?.configureDesktopChannel(
+      messenger: flutterViewController.engine.binaryMessenger,
+      window: self
+    )
 
     super.awakeFromNib()
   }

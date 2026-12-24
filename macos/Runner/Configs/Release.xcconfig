@@ -1,3 +1,4 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
 #include "Signing.xcconfig"
+#include? "BuildOverrides.local.xcconfig"

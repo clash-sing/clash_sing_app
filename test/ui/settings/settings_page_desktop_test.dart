@@ -114,13 +114,14 @@ void main() {
       expect(find.text('退出时保持代理开启'), findsOneWidget);
     }, variant: windows);
 
-    testWidgets('macOS：有「连接」和「本地代理端口」以及「退出时保持代理开启」；没有代理模式、系统代理端口、开机自启', (tester) async {
+    testWidgets('macOS：有「连接」「本地代理端口」「开机自启」「退出时保持代理开启」；没有代理模式、系统代理端口', (tester) async {
       await open(tester, size: const Size(664, 1400));
-      for (final t in ['代理模式', '系统代理端口', '开机自启']) {
+      for (final t in ['代理模式', '系统代理端口']) {
         expect(find.text(t), findsNothing, reason: t);
       }
       expect(find.text('连接'), findsOneWidget);
       expect(find.text('本地代理端口'), findsOneWidget);
+      expect(find.text('开机自启'), findsOneWidget);
       expect(port, findsOneWidget);
       expect(ua, findsOneWidget);
       expect(find.text('退出时保持代理开启'), findsOneWidget);

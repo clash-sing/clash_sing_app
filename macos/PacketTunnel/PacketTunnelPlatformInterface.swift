@@ -13,6 +13,9 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
   private var networkSettings: NEPacketTunnelNetworkSettings?
   private var nwMonitor: NWPathMonitor?
   private var lastNetworkPath: String?
+  private let monitorLock = NSLock()
+  private var startupMonitorSemaphore: DispatchSemaphore?
+  private var startupAborted = false
 
   init(tunnel: PacketTunnelProvider, baseDir: URL) {
     self.tunnel = tunnel
@@ -20,10 +23,23 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
     super.init()
   }
 
+  /// 收到停止/取消指令时立即中断启动期等待中的 `NWPathMonitor` 信号量，避免额外阻塞。
+  func abortPendingStartup() {
+    monitorLock.lock()
+    startupAborted = true
+    let sem = startupMonitorSemaphore
+    startupMonitorSemaphore = nil
+    let monitor = nwMonitor
+    nwMonitor = nil
+    monitorLock.unlock()
+
+    monitor?.cancel()
+    sem?.signal()
+  }
+
   func reset() {
     networkSettings = nil
-    nwMonitor?.cancel()
-    nwMonitor = nil
+    abortPendingStartup()
     lastNetworkPath = nil
   }
 
@@ -238,8 +254,14 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
       settings.proxySettings = proxySettings
     }
 
+    if tunnel.isStopRequested {
+      throw makeError("连接已取消")
+    }
     networkSettings = settings
     try await tunnel.setTunnelNetworkSettings(settings)
+    if tunnel.isStopRequested {
+      throw makeError("连接已取消")
+    }
 
     if let tunFd = tunnel.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32, tunFd >= 0 {
       ret0_.pointee = tunFd
@@ -271,9 +293,20 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
 
   func startDefaultInterfaceMonitor(_ listener: (any LibboxInterfaceUpdateListenerProtocol)?) throws {
     guard let listener else { return }
+    if tunnel?.isStopRequested == true {
+      throw makeError("连接已取消")
+    }
     let monitor = NWPathMonitor()
-    nwMonitor = monitor
     let semaphore = DispatchSemaphore(value: 0)
+    monitorLock.lock()
+    if startupAborted {
+      monitorLock.unlock()
+      throw makeError("连接已取消")
+    }
+    nwMonitor = monitor
+    startupMonitorSemaphore = semaphore
+    monitorLock.unlock()
+
     var signaled = false
     monitor.pathUpdateHandler = { [weak self] path in
       self?.onUpdateDefaultInterface(listener, path)
@@ -284,11 +317,23 @@ final class PacketTunnelPlatformInterface: NSObject, LibboxPlatformInterfaceProt
     }
     monitor.start(queue: DispatchQueue.global(qos: .utility))
     _ = semaphore.wait(timeout: .now() + 5)
+
+    monitorLock.lock()
+    if startupMonitorSemaphore === semaphore {
+      startupMonitorSemaphore = nil
+    }
+    monitorLock.unlock()
   }
 
   func closeDefaultInterfaceMonitor(_ listener: (any LibboxInterfaceUpdateListenerProtocol)?) throws {
-    nwMonitor?.cancel()
+    monitorLock.lock()
+    let monitor = nwMonitor
     nwMonitor = nil
+    let sem = startupMonitorSemaphore
+    startupMonitorSemaphore = nil
+    monitorLock.unlock()
+    monitor?.cancel()
+    sem?.signal()
     lastNetworkPath = nil
   }
 

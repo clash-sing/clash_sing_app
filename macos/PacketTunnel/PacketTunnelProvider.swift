@@ -11,8 +11,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   private var platformInterface: PacketTunnelPlatformInterface?
   private var sharedDirectoryURL: URL?
   private var activePorts: EffectivePorts?
+  private var stopRequested = false
+
+  /// 当前是否已收到停止/取消请求（包含宿主 `"abort"` 消息、`stopTunnel` 或任务取消）。
+  var isStopRequested: Bool {
+    withLock { stopRequested } || Task.isCancelled
+  }
 
   override func startTunnel(options: [String: NSObject]?) async throws {
+    withLock { stopRequested = false }
     let sharedDir = AppBundleConfig.resolveSharedDirectoryURL()
     sharedDirectoryURL = sharedDir
 
@@ -42,6 +49,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       if let setupError {
         throw setupError
       }
+      if isStopRequested {
+        throw makeError("连接已取消")
+      }
 
       let interface = PacketTunnelPlatformInterface(tunnel: self, baseDir: sharedDir)
       var serverError: NSError?
@@ -58,6 +68,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         self.platformInterface = interface
         self.commandServer = server
       }
+      if isStopRequested {
+        throw makeError("连接已取消")
+      }
 
       let effective = try startOrReloadWithPortFallback(
         server: server,
@@ -71,8 +84,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       )
     } catch {
       let message = error.localizedDescription
-      TunnelFileLogger.appendExtensionLog("ERROR", "启动失败：\(message)", baseDir: sharedDir)
-      TunnelFileLogger.writeLastError(code: "START_FAILED", message: message, baseDir: sharedDir)
+      if isStopRequested {
+        TunnelFileLogger.appendExtensionLog("INFO", "启动已取消：\(message)", baseDir: sharedDir)
+      } else {
+        TunnelFileLogger.appendExtensionLog("ERROR", "启动失败：\(message)", baseDir: sharedDir)
+        TunnelFileLogger.writeLastError(code: "START_FAILED", message: message, baseDir: sharedDir)
+      }
       TunnelPortResolver.clearEffectivePorts(baseDir: sharedDir)
       teardownKernel()
       throw error
@@ -80,6 +97,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   }
 
   override func stopTunnel(with reason: NEProviderStopReason) async {
+    withLock { stopRequested = true }
+    withLock { platformInterface }?.abortPendingStartup()
     let sharedDir = sharedDirectoryURL ?? AppBundleConfig.resolveSharedDirectoryURL()
     TunnelFileLogger.appendExtensionLog("INFO", "停止 PacketTunnel，reason=\(reason.rawValue)", baseDir: sharedDir)
     teardownKernel()
@@ -88,6 +107,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   override func handleAppMessage(_ messageData: Data) async -> Data? {
     let command = String(data: messageData, encoding: .utf8)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if command == "abort" {
+      withLock { stopRequested = true }
+      withLock { platformInterface }?.abortPendingStartup()
+      teardownKernel()
+      return "OK".data(using: .utf8)
+    }
     if command == "reload" {
       do {
         try await reloadService()
@@ -152,6 +177,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     let maxAttempts = 3
 
     for attempt in 1...maxAttempts {
+      if isStopRequested {
+        throw makeError("连接已取消")
+      }
       let resolved = try TunnelPortResolver.resolveAndPatch(
         configContent: rawConfig,
         logFileURL: logURL,
@@ -159,6 +187,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         activePorts: activePorts,
         excludedPorts: excludedPorts
       )
+      // 启动/热重载前先做毫秒级配置校验，遇到越界端口或非法字段立即抛精确错误，
+      // 避免进入 Go 启动期异常退出导致耗时数秒后回退到系统模糊兜底文案。
+      var checkError: NSError?
+      if !LibboxCheckConfig(resolved.patchedConfig, &checkError) {
+        throw checkError ?? makeError("sing-box 配置校验失败")
+      }
+      if isStopRequested {
+        throw makeError("连接已取消")
+      }
       do {
         let overrideOptions = LibboxOverrideOptions()
         try server.startOrReloadService(resolved.patchedConfig, options: overrideOptions)
