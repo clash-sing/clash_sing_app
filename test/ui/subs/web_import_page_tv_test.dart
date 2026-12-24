@@ -452,7 +452,7 @@ void main() {
     await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
     await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
     // 原因写在页面上（电视上的提示条一闪就过，离得远看不清）
-    expect(find.text(l10n.syncFailureTimeout), findsOneWidget);
+    expect(find.text(l10n.errSubscriptionTimeout), findsOneWidget);
     expect(service.isRunning, isFalse);
 
     await tester.tap(find.text(l10n.retry));
@@ -574,7 +574,7 @@ void main() {
       final posted = await submit(tester, shownUrl(tester));
       await driveUntil(tester, () => posted.isCompleted, what: 'POST 完成');
       await driveUntil(tester, () => tester.any(find.text(l10n.webImportFailed)), what: 'failed 态');
-      expect(find.text(l10n.syncFailureTimeout), findsOneWidget);
+      expect(find.text(l10n.errSubscriptionTimeout), findsOneWidget);
       expect(service.isRunning, isFalse);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -869,8 +869,9 @@ void main() {
       expect(service.isRunning, isFalse);
     });
 
-    testWidgets('证书校验没过：提示条写完整的一句，带着站点名', (tester) async {
+    testWidgets('证书校验没过：提示条写和页面上一样的一句，带着站点名', (tester) async {
       final gate = await openSubmitAndPop(tester);
+      final l10n = S.of(tester.element(find.byType(WebImportPageTv)));
       await finishExit(tester);
 
       final error = DioException(
@@ -879,8 +880,9 @@ void main() {
       );
       await tester.runAsync(() async => gate.completeError(error));
       await settle(tester, rounds: 10);
-      expect(translateSubscriptionError(error), contains('example.com'));
-      expect(snackBarText(translateSubscriptionError(error)), findsWidgets);
+      final reason = l10n.tvImportCertificateFailed('example.com');
+      expect(reason, contains('example.com'));
+      expect(snackBarText(l10n.tvImportFailedBecause(reason)), findsWidgets);
     });
 
     testWidgets('服务器出错：提示条写归类后的原因，不叫人去查链接', (tester) async {
@@ -973,6 +975,7 @@ void main() {
       await pumpPage(tester, importProfile: landing(profiles, calls), selectFailures: 1);
       final l10n = await submitUntilFailed(tester);
       expect(find.text('Exception: merge failed'), findsOneWidget);
+      expect(find.byType(QrCodeView), findsNothing, reason: '订阅已经加好，失败和订阅无关');
 
       await retryAndDrive(tester, l10n);
       expect(calls.length, 1, reason: '按重试又导入了一遍');

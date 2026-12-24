@@ -1895,11 +1895,11 @@ abstract class S {
   /// **'保存失败：{reason}'**
   String saveFailedBecause(String reason);
 
-  /// No description provided for @saveFailedCertificate.
+  /// 保存订阅时证书没有通过校验；device：手机、平板写 phone，电脑写 other
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：证书问题。可把下面的「允许不安全连接」设为「开启」，再保存'**
-  String get saveFailedCertificate;
+  /// **'保存失败：证书问题。请先核对{device, select, phone{手机} other{设备}}的日期和时间再保存；仍不行请联系服务商。服务商确认可以跳过时，再把下面的「允许不安全连接」设为「开启」。'**
+  String saveFailedCertificate(String device);
 
   /// No description provided for @saveFailedTimeout.
   ///
@@ -2464,6 +2464,42 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'这不像订阅链接'**
   String get notALinkHint;
+
+  /// 失败说明下面的一行文字链接：用浏览器打开官网上对应的帮助页
+  ///
+  /// In zh, this message translates to:
+  /// **'查看解决办法'**
+  String get viewHelp;
+
+  /// 读屏：「查看解决办法」点了会怎样
+  ///
+  /// In zh, this message translates to:
+  /// **'用浏览器打开'**
+  String get opensInBrowser;
+
+  /// No description provided for @syncActionCertificateShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'证书设置'**
+  String get syncActionCertificateShort;
+
+  /// No description provided for @tvOpenForHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'或打开 {address}'**
+  String tvOpenForHelp(String address);
+
+  /// No description provided for @tvImportCertificateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{host} 的证书没有通过校验。先核对电视的日期和时间，再重试；仍不行请联系服务商'**
+  String tvImportCertificateFailed(String host);
+
+  /// 电视：导入失败时帮助页二维码上面的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机扫码，查看解决办法'**
+  String get tvScanForHelp;
 
   /// No description provided for @discardChangesTitle.
   ///
