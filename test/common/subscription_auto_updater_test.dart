@@ -350,6 +350,135 @@ void main() {
     });
   });
 
+  test('回到前台：先读后台更新的结果，读完才检查到期，不把后台刚更新过的再下载一次', () async {
+    var profiles = [_entry(interval: 60, lastUpdated: now.subtract(const Duration(hours: 2)))];
+    final read = Completer<void>();
+    var reading = 0;
+    var synced = 0;
+    final updater = SubscriptionAutoUpdater(
+      now: () => now,
+      profiles: () => profiles,
+      syncProfile: (id, {silent = true}) async {
+        synced++;
+        return true;
+      },
+      catchUp: () {
+        reading++;
+        return read.future;
+      },
+    );
+    addTearDown(updater.stop);
+
+    updater.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(reading, 1, reason: '马上读，不等 2 秒防抖');
+    final check = updater.checkDue();
+    await pumpEventQueue();
+    expect(synced, 0, reason: '还没读完');
+
+    profiles = [_entry(interval: 60, lastUpdated: now)];
+    read.complete();
+    await check;
+    expect(synced, 0, reason: '后台刚更新过');
+  });
+
+  group('在后台检查到期（界面进程解冻后，周期检查可能先于「回到前台」的通知）', () {
+    final due = _entry(interval: 60, lastUpdated: now.subtract(const Duration(hours: 2)));
+    final fresh = _entry(interval: 60, lastUpdated: now);
+    late List<ProfileEntry> profiles;
+    late int reading;
+    late int synced;
+    late List<DateTime?> scheduled;
+
+    setUp(() {
+      profiles = [due];
+      reading = 0;
+      synced = 0;
+      scheduled = [];
+    });
+
+    SubscriptionAutoUpdater paused({Future<void> Function()? catchUp}) => SubscriptionAutoUpdater(
+          now: () => now,
+          profiles: () => profiles,
+          syncProfile: (id, {silent = true}) async {
+            synced++;
+            profiles = [fresh];
+            return true;
+          },
+          scheduleNext: scheduled.add,
+          catchUp: catchUp,
+        )
+          ..didChangeAppLifecycleState(AppLifecycleState.paused)
+          ..stop();
+
+    test('有到期的：先读后台更新的结果，后台刚更新过的不再下载一次', () async {
+      await paused(catchUp: () async {
+        reading++;
+        profiles = [fresh];
+      }).checkDue();
+      expect(synced, 0, reason: '后台刚更新过，不应该再下载');
+      expect(reading, 1);
+    });
+
+    test('后台没有更新过：照常下载一次，再把下一次的时间交给系统任务', () async {
+      final updater = paused(catchUp: () async => reading++);
+      scheduled.clear();
+      await updater.checkDue();
+      expect(reading, 1);
+      expect(synced, 1);
+      expect(scheduled, [now.add(const Duration(hours: 1))]);
+    });
+
+    test('没有到期的：不读', () async {
+      profiles = [fresh];
+      await paused(catchUp: () async => reading++).checkDue();
+      expect(reading, 0);
+      expect(synced, 0);
+    });
+
+    test('读的时候出错：照常下载', () async {
+      await paused(catchUp: () async => throw StateError('读不了')).checkDue();
+      expect(synced, 1);
+    });
+
+    test('没有传 catchUp（桌面、后台任务自己的调度器）：照常下载', () async {
+      await paused().checkDue();
+      expect(synced, 1);
+    });
+
+    test('在前台：检查时不另外读', () async {
+      final updater = SubscriptionAutoUpdater(
+        now: () => now,
+        profiles: () => profiles,
+        syncProfile: (id, {silent = true}) async {
+          synced++;
+          return true;
+        },
+        catchUp: () async => reading++,
+      );
+      await updater.checkDue();
+      expect(reading, 0);
+      expect(synced, 1);
+    });
+  });
+
+  test('读后台更新的结果时出错：照常检查到期', () async {
+    var synced = 0;
+    final updater = SubscriptionAutoUpdater(
+      now: () => now,
+      profiles: () => [_entry(interval: 60, lastUpdated: now.subtract(const Duration(hours: 2)))],
+      syncProfile: (id, {silent = true}) async {
+        synced++;
+        return true;
+      },
+      catchUp: () async => throw StateError('读不了'),
+    );
+    addTearDown(updater.stop);
+    updater.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await updater.checkDue();
+    expect(synced, 1);
+  });
+
   group('启动调度时', () {
     // 生命周期状态是整个测试绑定共用的
     setUp(WidgetsBinding.instance.resetInternalState);
