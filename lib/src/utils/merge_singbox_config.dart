@@ -24,10 +24,18 @@ class MergeSingboxConfig {
   @visibleForTesting
   static bool? debugKernelRunsAsService;
 
+  /// 测试用：覆盖 [_supportsProcessRules] 的平台判断；为 null 时按平台判断。
+  @visibleForTesting
+  static bool? debugSupportsProcessRules;
+
   /// 内核是否由系统服务（clash_sing_service）以 LocalSystem / root 身份启动。
   /// Windows、Linux 是；Android 上内核在 App 自己的权限下运行。
   static bool get _kernelRunsAsService =>
       debugKernelRunsAsService ?? (io.Platform.isWindows || io.Platform.isLinux);
+
+  /// 当前平台内核是否支持按进程匹配（macOS NetworkExtension 沙盒不支持 findConnectionOwner）。
+  static bool get _supportsProcessRules =>
+      debugSupportsProcessRules ?? (debugKernelRunsAsService ?? !io.Platform.isMacOS);
 
   static Future<void> merge() async {
     final repository = sl<ProfileRepository>();
@@ -297,6 +305,9 @@ class MergeSingboxConfig {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
+      if (!_supportsProcessRules && isProcessRule(entry.ruleType)) {
+        continue;
+      }
       final Map<String, dynamic> condition = _ruleCondition(entry);
       final String? group = ruleTargetGroup(entry.target);
       Map<String, dynamic>? ruleMap;

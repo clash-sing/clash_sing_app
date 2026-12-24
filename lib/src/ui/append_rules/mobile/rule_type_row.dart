@@ -33,7 +33,8 @@ class RuleTypeRow extends StatelessWidget {
           [RuleRegistry.sourceIpCidr, RuleRegistry.sourcePort, RuleRegistry.sourcePortRange],
         ),
       ])
-        (title, [for (final name in names) ?selectable[name]]),
+        if ([for (final name in names) ?selectable[name]] case final configs when configs.isNotEmpty)
+          (title, configs),
     ];
   }
 

@@ -219,6 +219,9 @@ class SZh extends S {
   }
 
   @override
+  String get ruleInputHintNoApp => '域名、IP 或端口';
+
+  @override
   String get ruleMatchBy => '匹配方式';
 
   @override
@@ -515,6 +518,9 @@ class SZh extends S {
 
   @override
   String get systemProxyPort => '系统代理端口';
+
+  @override
+  String get localProxyPort => '本地代理端口';
 
   @override
   String systemProxyPortActual(String actual) {
@@ -2000,6 +2006,9 @@ class SZhHant extends SZh {
   }
 
   @override
+  String get ruleInputHintNoApp => '域名、IP 或連接埠';
+
+  @override
   String get ruleMatchBy => '匹配方式';
 
   @override
@@ -2296,6 +2305,9 @@ class SZhHant extends SZh {
 
   @override
   String get systemProxyPort => '系統代理連接埠';
+
+  @override
+  String get localProxyPort => '本機代理連接埠';
 
   @override
   String systemProxyPortActual(String actual) {

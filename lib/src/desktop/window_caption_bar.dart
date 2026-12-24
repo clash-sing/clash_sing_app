@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -30,7 +31,7 @@ class WindowCaptionBar extends StatefulWidget {
   State<WindowCaptionBar> createState() => _WindowCaptionBarState();
 }
 
-class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener {
+class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowListener {
   bool _maximized = false;
 
   bool get _active => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -39,7 +40,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
   void initState() {
     super.initState();
     if (!_active) return;
-    windowManager.addListener(this);
+    DesktopWindow.instance.addListener(this);
     _listening = true;
     _sync();
   }
@@ -49,13 +50,13 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
 
   @override
   void dispose() {
-    if (_listening) windowManager.removeListener(this);
+    if (_listening) DesktopWindow.instance.removeListener(this);
     super.dispose();
   }
 
-  Future<void> _sync() async {
+  void _sync() {
     try {
-      final value = await windowManager.isMaximized();
+      final value = DesktopWindow.instance.isMaximized;
       if (mounted && value != _maximized) setState(() => _maximized = value);
     } catch (_) {
       // 没有窗口（测试里）：保持原样
@@ -81,9 +82,9 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
   @override
   void onWindowUnmaximize() => _sync();
 
-  Future<void> _run(Future<void> Function() action) async {
+  void _run(VoidCallback action) {
     try {
-      await action();
+      action();
     } catch (_) {
       // 没有窗口（测试里）：不做
     }
@@ -132,8 +133,10 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
                 child: GestureDetector(
                   key: const ValueKey('window-caption-drag'),
                   behavior: HitTestBehavior.translucent,
-                  onSecondaryTap: () => _run(windowManager.popUpWindowMenu),
-                  child: const DragToMoveArea(child: SizedBox.expand()),
+                  onSecondaryTapUp: (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition)),
+                  // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
+                  // ignore: prefer_const_constructors
+                  child: DragToMoveArea(child: const SizedBox.expand()),
                 ),
               ),
               // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
@@ -145,24 +148,24 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with WindowListener
                   children: [
                     _named(
                       l10n?.windowMinimize,
-                      () => _run(windowManager.minimize),
+                      () => _run(DesktopWindow.instance.minimize),
                       (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
                     ),
                     if (_maximized)
                       _named(
                         l10n?.windowRestore,
-                        () => _run(windowManager.unmaximize),
+                        () => _run(DesktopWindow.instance.unmaximize),
                         (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
                       )
                     else
                       _named(
                         l10n?.windowMaximize,
-                        () => _run(windowManager.maximize),
+                        () => _run(DesktopWindow.instance.maximize),
                         (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
                       ),
                     _named(
                       l10n?.windowClose,
-                      () => _run(windowManager.close),
+                      () => _run(DesktopWindow.instance.requestClose),
                       (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
                     ),
                   ],

@@ -233,6 +233,9 @@ class SEn extends S {
   }
 
   @override
+  String get ruleInputHintNoApp => 'Domain, IP or port';
+
+  @override
   String get ruleMatchBy => 'Match by';
 
   @override
@@ -537,6 +540,9 @@ class SEn extends S {
 
   @override
   String get systemProxyPort => 'System proxy port';
+
+  @override
+  String get localProxyPort => 'Local proxy port';
 
   @override
   String systemProxyPortActual(String actual) {

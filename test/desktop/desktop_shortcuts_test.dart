@@ -10,6 +10,7 @@ void main() {
       expect(desktopCommandFor(LogicalKeyboardKey.digit1, primary: true), DesktopCommand.home);
       expect(desktopCommandFor(LogicalKeyboardKey.digit2, primary: true), DesktopCommand.proxies);
       expect(desktopCommandFor(LogicalKeyboardKey.digit5, primary: true), DesktopCommand.settings);
+      expect(desktopCommandFor(LogicalKeyboardKey.comma, primary: true), DesktopCommand.settings);
       expect(DesktopCommand.proxies.branch, 1);
       expect(DesktopCommand.settings.branch, 4);
       expect(DesktopCommand.openLogs.branch, isNull);

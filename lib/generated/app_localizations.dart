@@ -491,6 +491,12 @@ abstract class S {
   /// **'域名、IP、端口或{app}'**
   String ruleInputHint(String app);
 
+  /// 不支持按应用/进程匹配规则的平台（如 macOS）输入框占位提示
+  ///
+  /// In zh, this message translates to:
+  /// **'域名、IP 或端口'**
+  String get ruleInputHintNoApp;
+
   /// No description provided for @ruleMatchBy.
   ///
   /// In zh, this message translates to:
@@ -1072,6 +1078,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'系统代理端口'**
   String get systemProxyPort;
+
+  /// macOS 设置页：本地 mixed 代理监听端口名称
+  ///
+  /// In zh, this message translates to:
+  /// **'本地代理端口'**
+  String get localProxyPort;
 
   /// No description provided for @systemProxyPortActual.
   ///
