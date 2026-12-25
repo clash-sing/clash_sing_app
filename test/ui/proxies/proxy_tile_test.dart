@@ -20,11 +20,11 @@ void main() {
     expect(proxiesGridFits(1.3), isFalse);
   });
 
-  Future<void> pump(WidgetTester tester, Widget child, {ThemeData? theme}) async {
+  Future<void> pump(WidgetTester tester, Widget child, {ThemeData? theme, Locale locale = const Locale('zh')}) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? lightTheme,
-        locale: const Locale('zh'),
+        locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
         home: Scaffold(body: child),
@@ -118,6 +118,7 @@ void main() {
       String? via,
       int delay = 83,
       bool tested = true,
+      Locale locale = const Locale('zh'),
     }) async {
       await pump(
         tester,
@@ -138,6 +139,7 @@ void main() {
           ),
         ),
         theme: lightTheme.copyWith(textTheme: lightTheme.textTheme.apply(fontFamilyFallback: ['CsSansSC'])),
+        locale: locale,
       );
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(ProxyTile)).height, 48);
@@ -276,6 +278,26 @@ void main() {
       final [first, second] = await lines(tester, '香港 01 高级 流媒体解锁节点 01 2x');
       expect('$first$second', '香港 01 高级 流媒体解锁节点 01 2x');
       expect(second, isNot(startsWith('…')));
+    });
+
+    testWidgets('英文名在空格处换行会让第二行放不下时：也放满第一行', (tester) async {
+      final [first, second] = await lines(tester, 'Singapore 01 Streaming Premium 2x');
+      expect('$first$second', 'Singapore 01 Streaming Premium 2x');
+      expect(cut(tester, first), isFalse);
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('放满第一行也写不全时：在空格处断开，不切断英文词', (tester) async {
+      expect(
+        await lines(tester, '🇩🇪 德国 法兰克福 Premium 专线 原生 IP 流媒体 07 1.5x'),
+        ['🇩🇪 德国 法兰克福', '…流媒体 07 1.5x'],
+      );
+    });
+
+    testWidgets('英文界面：测速超时（Timeout）前后，两行的字都不变', (tester) async {
+      const name = '美国 05 | 高级专线 解锁节点 VIP 2x';
+      final before = await lines(tester, name, delay: 0, tested: false, locale: const Locale('en'));
+      expect(await lines(tester, name, delay: 0, locale: const Locale('en')), before);
     });
 
     testWidgets('有落点的分组：第二行仍写落点', (tester) async {

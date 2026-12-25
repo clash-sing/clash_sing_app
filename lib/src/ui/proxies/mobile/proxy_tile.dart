@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -410,6 +412,9 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
+  // 双列的名字在哪里断开（第一行、其余部分）和延迟占多宽
+  static final Map<(String, bool, double, TextScaler, bool, String), (String, String, double)> _breaks = {};
+
   Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
     const nameStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
@@ -420,22 +425,35 @@ class ProxyTile extends StatelessWidget {
       height: 1.35,
       fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
     );
-    // 延迟至少占「186 ms」那么宽：没测过、测完、超时，左边的字都不变
-    final latencyWidth = MediaQuery.textScalerOf(context).scale(36);
+    final scaler = MediaQuery.textScalerOf(context);
+    final timeout = S.of(context).latencyTimeout;
     final parts = splitNodeName(name);
     String tail(String rest) => [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
     return LayoutBuilder(
       builder: (context, box) {
-        // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
-        final (first, rest) = via != null
-            ? (parts.primary, '')
-            : _breakLine(
-                context,
-                parts.primary,
-                nameStyle.copyWith(fontWeight: FontWeight.w700),
-                box.maxWidth,
-                restFits: (rest) => textLineWidth(context, tail(rest), tailStyle) <= box.maxWidth - 6 - latencyWidth,
-              );
+        // 要排好几次版才知道在哪里断开：同一个名字、同样的宽度只量一次。连接、断开时颜色渐变，
+        // 每一帧都会重建所有的格子
+        if (_breaks.length > 500) _breaks.clear();
+        final (first, rest, latencyWidth) = _breaks.putIfAbsent(
+          (name, via != null, box.maxWidth, scaler, MediaQuery.boldTextOf(context), timeout),
+          () {
+            // 延迟至少占「186 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
+            final latencyWidth = math.max(
+              scaler.scale(36),
+              textLineWidth(context, timeout, const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            );
+            if (via != null) return (parts.primary, '', latencyWidth);
+            // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
+            final (first, rest) = _breakLine(
+              context,
+              parts.primary,
+              nameStyle.copyWith(fontWeight: FontWeight.w700),
+              box.maxWidth,
+              restFits: (rest) => textLineWidth(context, tail(rest), tailStyle) <= box.maxWidth - 6 - latencyWidth,
+            );
+            return (first, rest, latencyWidth);
+          },
+        );
         final second = via != null ? '→ ${splitNodeName(via!).primary}' : tail(rest);
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -456,7 +474,7 @@ class ProxyTile extends StatelessWidget {
             // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
             // 名字都留在同一条线上
             SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(16),
+              height: scaler.scale(16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -499,9 +517,9 @@ class ProxyTile extends StatelessWidget {
   }
 }
 
-/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。有空格时在空格处断开，词不拆成两半；
-/// 那样断第一行会空出一半以上（例如国旗后面是一个长词），或者其余部分第二行放不下
-/// （[restFits] 为 false）时，放满一行再断开。
+/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。有空格时在空格处断开，词不拆成两半。
+/// 两种情况放满一行再断开：那样断第一行会空出一半以上（例如国旗后面是一个长词）；其余部分
+/// 第二行放不下（[restFits] 为 false），放满以后就放得下。
 (String, String) _breakLine(
   BuildContext context,
   String text,
@@ -516,9 +534,16 @@ class ProxyTile extends StatelessWidget {
   )..layout(maxWidth: width);
   var end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
   painter.dispose();
+  if (end >= text.length) return (text, '');
   // 按宽度算，不按下标：一面国旗占四个码元，汉字比字母宽
   bool halfFull(int end) => textLineWidth(context, text.substring(0, end).trimRight(), style) >= width / 2;
-  if (end < text.length && !halfFull(end)) {
+  String rest(int end) => text.substring(end).trimLeft();
+  if (text[end] != ' ') {
+    final space = text.substring(0, end).lastIndexOf(' ');
+    if (space > 0 && halfFull(space)) end = space;
+  }
+  final half = halfFull(end);
+  if (!half || !restFits(rest(end))) {
     final chars = text.characters;
     var low = 1, high = chars.length;
     while (low < high) {
@@ -529,13 +554,10 @@ class ProxyTile extends StatelessWidget {
         high = middle - 1;
       }
     }
-    end = chars.take(low).string.length;
+    final full = chars.take(low).string.length;
+    if (!half || restFits(rest(full))) end = full;
   }
-  if (end < text.length && text[end] != ' ') {
-    final space = text.substring(0, end).lastIndexOf(' ');
-    if (space > 0 && halfFull(space) && restFits(text.substring(space).trimLeft())) end = space;
-  }
-  return (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
+  return (text.substring(0, end).trimRight(), rest(end));
 }
 
 /// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾，尽量从一个词的开头写起：
