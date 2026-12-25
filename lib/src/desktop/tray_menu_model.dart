@@ -60,7 +60,7 @@ class TrayMenuModel {
   /// 出站模式。只在连着时有。
   final List<TrayModeItem> modes;
 
-  /// 换节点那一项写什么：能直接换时是「换一个」，不能时是「选节点」。null 是没有这一项。
+  /// 换节点那一项写什么：能直接换时是「下一个节点」，不能时是「选节点」。null 是没有这一项。
   final String? nodeLabel;
 
   /// 换节点那一项上面写的节点名，不能点：换完再打开菜单就能确认。只在能直接换时有。
@@ -148,7 +148,7 @@ TrayMenuModel trayMenuModelOf({
     powerAction: action,
     modes: modes,
     connected: phase == ConnectionPhase.connected,
-    nodeLabel: connectedNode == null
+    nodeLabel: connectedNode == null || direct
         ? null
         : connectedNode.canSwitch
         ? l10n.trayNextNode

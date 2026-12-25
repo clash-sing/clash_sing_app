@@ -116,9 +116,14 @@ void main() {
     TrayMenuModel make(ConnectionPhase phase, {TrayNode? node, ClientClashMode? mode}) =>
         trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: mode ?? modes('Rule'), l10n: l10n, node: node);
 
-    test('连着、有下一个节点：「换一个」；没有下一个：「选节点」', () {
-      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true)).nodeLabel, '换一个');
+    test('连着、有下一个节点：「下一个节点」；没有下一个：「选节点」', () {
+      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true)).nodeLabel, '下一个节点');
       expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false)).nodeLabel, '选节点');
+    });
+
+    test('直连模式不经过节点：没有这一项，也不写节点名', () {
+      final m = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false), mode: modes('Direct'));
+      expect((m.nodeLabel, m.currentNode), (null, null));
     });
 
     test('没连上时没有这一项；不给节点（别的平台）时也没有', () {

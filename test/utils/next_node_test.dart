@@ -2,7 +2,7 @@ import 'package:clash_sing_app/src/utils/next_node.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 「换一个」换到哪个节点：默认组里按订阅顺序的下一个真实节点。
+/// 「下一个节点」换到哪个节点：默认组里按订阅顺序的下一个真实节点。
 void main() {
   ClientGroup group(String selected, List<(String, String)> items, {bool selectable = true}) => ClientGroup(
     tag: 'proxy',
@@ -50,6 +50,19 @@ void main() {
       expect(nextNodeOf(group(selected, mixed), clashMode: 'Rule'), isNull, reason: '选中的是「$selected」');
     }
     expect(nextNodeOf(group('node-a', [('auto', 'urltest'), ('node-a', 'vmess')]), clashMode: 'Rule'), isNull);
+  });
+
+  test('跳过写着流量和到期的条目：它们在订阅里也是普通节点；跳过后只剩一个就没有下一个', () {
+    const infos = [
+      ('剩余流量：87.3 GB', 'shadowsocks'),
+      ('套餐到期：长期有效', 'vmess'),
+      ('EXPIRE 示例', 'trojan'),
+      ('距离下次重置剩余：3 天', 'vmess'),
+    ];
+    final items = [...infos, ('node-a', 'vmess'), ('node-b', 'vmess')];
+    expect(nextNodeOf(group('node-b', items), clashMode: 'Rule'), 'node-a');
+    expect(nextNodeOf(group(infos.first.$1, items), clashMode: 'Rule'), isNull, reason: '现在选的就是说明条目');
+    expect(nextNodeOf(group('node-a', [...infos, ('node-a', 'vmess')]), clashMode: 'Rule'), isNull);
   });
 
   test('没有下一个可换：直连模式（大小写不同也算）、默认组不能手动选、还没拿到分组', () {

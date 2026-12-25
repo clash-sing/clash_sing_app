@@ -38,7 +38,7 @@ bool windowOnScreen() => DesktopWindow.instance.isVisible && !DesktopWindow.inst
 bool Function() trayWindowVisible = windowOnScreen;
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
-/// Windows 上另有「换一个 / 选节点」，还跟着正在用的节点走。
+/// Windows 上另有「下一个节点 / 选节点」，还跟着正在用的节点走。
 ///
 /// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
 /// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。
@@ -59,7 +59,7 @@ class _TrayBindingState extends State<TrayBinding> {
   /// 菜单里有没有换节点这一项。
   final bool _switchesNode = defaultTargetPlatform == TargetPlatform.windows;
 
-  /// 从托盘点了「换一个」、内核还没换过去：从哪个节点换到哪个。
+  /// 从托盘点了「下一个节点」、内核还没换过去：从哪个节点换到哪个。
   ({String from, String to})? _switching;
 
   /// 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字。
@@ -111,7 +111,7 @@ class _TrayBindingState extends State<TrayBinding> {
     }
   }
 
-  /// 点了「换一个 / 选节点」。能不能换按点的这一刻算：菜单开着的时候状态可能变过。
+  /// 点了「下一个节点 / 选节点」。能不能换按点的这一刻算：菜单开着的时候状态可能变过。
   Future<void> _onNode() async {
     if (!mounted) return;
     final groups = context.read<GroupCubit>();

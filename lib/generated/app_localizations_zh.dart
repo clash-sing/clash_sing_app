@@ -506,7 +506,7 @@ class SZh extends S {
   String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
-  String get trayNextNode => '换一个';
+  String get trayNextNode => '下一个节点';
 
   @override
   String get trayChooseNode => '选节点';
@@ -2321,7 +2321,7 @@ class SZhHant extends SZh {
   String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
 
   @override
-  String get trayNextNode => '換一個';
+  String get trayNextNode => '下一個節點';
 
   @override
   String get trayChooseNode => '選節點';

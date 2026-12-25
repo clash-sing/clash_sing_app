@@ -1052,7 +1052,7 @@ abstract class S {
   /// No description provided for @trayNextNode.
   ///
   /// In zh, this message translates to:
-  /// **'换一个'**
+  /// **'下一个节点'**
   String get trayNextNode;
 
   /// No description provided for @trayChooseNode.

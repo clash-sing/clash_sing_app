@@ -171,7 +171,7 @@
   "launchAtLoginNotAllowed": "開機自啟沒有開啟\n請到「系統設定 › 一般 › 登入項目」裡允許",
   "keepProxyOnExitTitle": "結束時保持代理開啟",
   "keepProxyOnExitSubtitle": "開啟後，結束應用程式代理仍在背景執行",
-  "trayNextNode": "換一個",
+  "trayNextNode": "下一個節點",
   "trayChooseNode": "選節點",
   "switchedToNode": "已換到 {name}",
   "@switchedToNode": {"placeholders": {"name": {"type": "String"}}},

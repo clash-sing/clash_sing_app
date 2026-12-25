@@ -29,7 +29,7 @@ class _FakeGroupCubit extends Cubit<GroupState> implements GroupCubit {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Windows 托盘菜单的「换一个 / 选节点」：点了做什么，换成以后在哪里说。
+/// Windows 托盘菜单的「下一个节点 / 选节点」：点了做什么，换成以后在哪里说。
 void main() {
   late RecordingVpnBloc vpn;
   late ProfileCubit profile;
@@ -115,9 +115,9 @@ void main() {
 
   final windows = TargetPlatformVariant.only(TargetPlatform.windows);
 
-  testWidgets('点「换一个」：换默认组的下一个节点；内核换好以后才说「已换到」，提示文字跟着变', (tester) async {
+  testWidgets('点「下一个节点」：换默认组的下一个节点；内核换好以后才说「已换到」，提示文字跟着变', (tester) async {
     await pump(tester);
-    expect(model!.nodeLabel, '换一个');
+    expect(model!.nodeLabel, '下一个节点');
     expect(model!.tooltip, endsWith('node-a'));
     await tapNode!();
     await settle(tester);
