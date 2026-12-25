@@ -49,6 +49,7 @@ class TrayMenuModel {
     required this.modes,
     required this.tooltip,
     required this.connected,
+    this.failed,
     this.nodeLabel,
     this.currentNode,
   });
@@ -56,6 +57,10 @@ class TrayMenuModel {
   final String powerLabel;
   final bool powerEnabled;
   final TrayPowerAction powerAction;
+
+  /// 上次没连上时，「连接」上面写「连接失败」，不能点：不写的话，点完再打开菜单和没点过一样。
+  /// 原因在提示文字和窗口里。
+  final String? failed;
 
   /// 出站模式。只在连着时有。
   final List<TrayModeItem> modes;
@@ -79,6 +84,7 @@ class TrayMenuModel {
       other.powerLabel == powerLabel &&
       other.powerEnabled == powerEnabled &&
       other.powerAction == powerAction &&
+      other.failed == failed &&
       other.nodeLabel == nodeLabel &&
       other.currentNode == currentNode &&
       listEquals(other.modes, modes);
@@ -89,7 +95,7 @@ class TrayMenuModel {
 
   @override
   int get hashCode =>
-      Object.hash(powerLabel, powerEnabled, powerAction, nodeLabel, currentNode, tooltip, connected, Object.hashAll(modes));
+      Object.hash(powerLabel, powerEnabled, powerAction, failed, nodeLabel, currentNode, tooltip, connected, Object.hashAll(modes));
 }
 
 /// 按连接阶段算托盘菜单。
@@ -148,6 +154,7 @@ TrayMenuModel trayMenuModelOf({
     powerAction: action,
     modes: modes,
     connected: phase == ConnectionPhase.connected,
+    failed: phase == ConnectionPhase.failed ? l10n.connectFailed : null,
     nodeLabel: connectedNode == null || direct
         ? null
         : connectedNode.canSwitch

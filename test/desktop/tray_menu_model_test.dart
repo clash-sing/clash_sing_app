@@ -49,6 +49,14 @@ void main() {
   test('上次没连上：仍是「连接」，可以再试', () {
     final m = trayMenuModelOf(phase: ConnectionPhase.failed, hasSubscription: true, clashMode: null, l10n: l10n);
     expect((m.powerLabel, m.powerEnabled, m.powerAction), ('连接', true, TrayPowerAction.connect));
+    // 窗口收起时点的连接：再打开菜单要看得出刚才没连上，不是没点到
+    expect(m.failed, '连接失败');
+    for (final phase in ConnectionPhase.values.where((p) => p != ConnectionPhase.failed)) {
+      final other = trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      expect(other.failed, isNull, reason: '$phase');
+    }
+    final idle = trayMenuModelOf(phase: ConnectionPhase.idle, hasSubscription: true, clashMode: null, l10n: l10n);
+    expect(m.sameMenu(idle), isFalse, reason: '菜单要跟着重建');
   });
 
   test('内容一样的两份相等（状态没变时不重建原生菜单）', () {

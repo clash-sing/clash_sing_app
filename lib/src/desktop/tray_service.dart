@@ -256,8 +256,8 @@ class TrayService {
     DesktopWindow.instance.destroy();
   }
 
-  /// 构造托盘右键菜单：连接 / 断开、换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、
-  /// 显示窗口、退出。
+  /// 构造托盘右键菜单：上次没连上（见 [TrayMenuModel.failed]）、连接 / 断开、
+  /// 换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、显示窗口、退出。
   /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
   Menu _buildMenu() {
     final menu = Menu.create();
@@ -268,6 +268,8 @@ class TrayService {
     if (Platform.isMacOS) menu.addListener(_onMenuEvent);
     final model = _model;
     if (model != null) {
+      final failed = model.failed;
+      if (failed != null) _addItem(menu, failed, enabled: false, onClick: () async {});
       _addItem(
         menu,
         model.powerLabel,
