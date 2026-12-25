@@ -1023,12 +1023,12 @@ class SZh extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '节点 $name 不能用';
+    return '节点 $name 不能用，请联系服务商';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '节点 $names 不能用';
+    return '节点 $names 不能用，请联系服务商';
   }
 
   @override
@@ -1036,7 +1036,7 @@ class SZh extends S {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '节点 $names 等 $count 个不能用';
+    return '节点 $names 等 $count 个不能用，请联系服务商';
   }
 
   @override
@@ -1069,6 +1069,9 @@ class SZh extends S {
 
   @override
   String get clipboardEmpty => '剪贴板里没有内容';
+
+  @override
+  String get clipboardHasProblem => '剪贴板里是刚复制的问题，请先复制订阅链接';
 
   @override
   String get unsupportedSubscriptionFile => '只能选 json、yaml、yml、txt 文件';
@@ -2813,12 +2816,12 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '節點 $name 不能用';
+    return '節點 $name 不能用，請聯絡服務商';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '節點 $names 不能用';
+    return '節點 $names 不能用，請聯絡服務商';
   }
 
   @override
@@ -2826,7 +2829,7 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '節點 $names 等 $count 個不能用';
+    return '節點 $names 等 $count 個不能用，請聯絡服務商';
   }
 
   @override
@@ -2859,6 +2862,9 @@ class SZhHant extends SZh {
 
   @override
   String get clipboardEmpty => '剪貼簿裡沒有內容';
+
+  @override
+  String get clipboardHasProblem => '剪貼簿裡是剛複製的問題，請先複製訂閱連結';
 
   @override
   String get unsupportedSubscriptionFile => '只能選 json、yaml、yml、txt 檔案';

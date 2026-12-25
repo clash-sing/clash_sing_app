@@ -85,14 +85,14 @@ void main() {
     ], routeFinal: 'node-bad'));
     expect(classifySyncFailure(e), SyncFailure.nodesRejected, reason: '$e');
     expect(rejectedNodesOf(e), ['node-bad']);
-    expect(saveFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '保存失败：节点 node-bad 不能用');
-    expect(syncFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '更新失败：节点 node-bad 不能用');
+    expect(saveFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '保存失败：节点 node-bad 不能用，请联系服务商');
+    expect(syncFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '更新失败：节点 node-bad 不能用，请联系服务商');
   });
 
   test('节点名多于两个时只写前两个和总数', () {
     final e = Exception('Invalid nodes cannot be skipped: route.final references a: x (skipped: a (shadowsocks): x; b (vmess): y; c (vless): z)');
     expect(rejectedNodesOf(e), ['a', 'b', 'c']);
-    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用');
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用，请联系服务商');
   });
 
   test('节点的原因里带着「no usable proxy outbound left」：仍按真正的原因分类', () {
@@ -117,7 +117,7 @@ void main() {
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', hiddenFlag]), unnamed);
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', 'node-b', ' ']), unnamed);
     // 全部非空：照常写名字
-    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['$hiddenFlag node-a']), '节点 node-a 不能用');
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['$hiddenFlag node-a']), '节点 node-a 不能用，请联系服务商');
   });
 
   test('节点名带换行：仍认得出这一项，名字个数和插件列出的一样', () {

@@ -1183,6 +1183,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('手打链接后保存失败：键盘收起，说明和两颗胶囊不被它挡住；输入框的焦点还在', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      final field = find.byKey(const ValueKey('subscription-link'));
+      await tester.enterText(field, 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).focusNode.hasFocus, isTrue);
+    });
+
     testWidgets('系统字号 2 倍：胶囊长高、折成两行，和说明、彼此、下面的按钮之间都还有空隙', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 900);
@@ -1399,7 +1420,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用')),
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，请联系服务商')),
         findsOneWidget,
       );
     });

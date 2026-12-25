@@ -631,6 +631,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 添加时失败多半是链接的问题：链接那一块标红。编辑时的失败是写库、写配置文件出错，
     // 和链接无关：只写那一行，不标红
     if (_profile == null) _linkInvalid.value = true;
+    // 手打链接后保存的：小屏上键盘会挡住说明下面的动作。只收键盘，焦点留在输入框里
+    if (!isDesktopPlatform) SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
     _reveal(_linkBox);
   }
 
@@ -755,7 +757,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     if (!mounted) return;
     // 「复制问题」复制的那段话不是链接，填进去会冲掉原来的
     if (copied != null && isProblemText(copied)) {
-      SnackBarUtil.show(l10n.notALinkHint);
+      SnackBarUtil.show(l10n.clipboardHasProblem);
       return;
     }
     // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段

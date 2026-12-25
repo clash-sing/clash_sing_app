@@ -1071,12 +1071,12 @@ class SEn extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'proxy $name can\'t be used';
+    return 'proxy $name can\'t be used. Contact your provider';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'proxies $names can\'t be used';
+    return 'proxies $names can\'t be used. Contact your provider';
   }
 
   @override
@@ -1085,7 +1085,7 @@ class SEn extends S {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'proxies $names and others ($count in all) can\'t be used';
+    return 'proxies $names and others ($count in all) can\'t be used. Contact your provider';
   }
 
   @override
@@ -1131,6 +1131,10 @@ class SEn extends S {
 
   @override
   String get clipboardEmpty => 'Nothing on the clipboard';
+
+  @override
+  String get clipboardHasProblem =>
+      'The clipboard has the question you copied. Copy the subscription link first';
 
   @override
   String get unsupportedSubscriptionFile =>

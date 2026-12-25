@@ -1988,13 +1988,13 @@ abstract class S {
   /// No description provided for @syncFailureNodeRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {name} 不能用'**
+  /// **'节点 {name} 不能用，请联系服务商'**
   String syncFailureNodeRejected(String name);
 
   /// No description provided for @syncFailureNodesRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 不能用'**
+  /// **'节点 {names} 不能用，请联系服务商'**
   String syncFailureNodesRejected(String names);
 
   /// No description provided for @syncFailureNodesRejectedUnnamed.
@@ -2006,7 +2006,7 @@ abstract class S {
   /// No description provided for @syncFailureNodesRejectedMore.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 等 {count} 个不能用'**
+  /// **'节点 {names} 等 {count} 个不能用，请联系服务商'**
   String syncFailureNodesRejectedMore(String names, int count);
 
   /// No description provided for @nodeNameSeparator.
@@ -2062,6 +2062,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'剪贴板里没有内容'**
   String get clipboardEmpty;
+
+  /// 点「粘贴」时剪贴板里还是「复制问题」复制的那段话：没有填进链接框
+  ///
+  /// In zh, this message translates to:
+  /// **'剪贴板里是刚复制的问题，请先复制订阅链接'**
+  String get clipboardHasProblem;
 
   /// No description provided for @unsupportedSubscriptionFile.
   ///

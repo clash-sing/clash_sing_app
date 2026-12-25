@@ -539,7 +539,7 @@ void main() {
       });
     }
 
-    testWidgets('粘贴的是问题文字：提示「这不像订阅链接」，不说剪贴板里没有内容', (tester) async {
+    testWidgets('粘贴的是问题文字：提示剪贴板里是刚复制的问题，不说「这不像订阅链接」（框里可能正填着对的链接）', (tester) async {
       String? clipboard;
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -563,7 +563,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
       await paste();
       expect(find.text('剪贴板里没有内容'), findsNothing, reason: '剪贴板里有问题文字，却提示没有内容');
-      expect(toast('这不像订阅链接'), findsOneWidget);
+      expect(toast('剪贴板里是刚复制的问题，请先复制订阅链接'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
       // 链接改对、页面上的说明收起以后也一样
@@ -572,7 +572,7 @@ void main() {
       expect(find.text('这不像订阅链接'), findsNothing);
       await paste();
       expect(find.text('剪贴板里没有内容'), findsNothing);
-      expect(toast('这不像订阅链接'), findsOneWidget);
+      expect(toast('剪贴板里是刚复制的问题，请先复制订阅链接'), findsOneWidget);
       expect(tester.widget<TextField>(linkField()).controller!.text, 'https://example.com/sub');
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });
@@ -771,7 +771,7 @@ void main() {
       await pumpAddPage(tester, theme: lightTheme);
       final ring = find.descendant(
         of: find.ancestor(of: linkField(), matching: find.byType(FieldFrame)),
-        matching: find.byKey(const ValueKey('field-frame')),
+        matching: find.byKey(const ValueKey('field-frame-error')),
       );
       Color color() => ((tester.widget<DecoratedBox>(ring).decoration as BoxDecoration).border! as Border).top.color;
       // 框透明以后仍在树上、颜色不变，所以另看它实际的透明度（离框最近的那一层）
@@ -794,7 +794,7 @@ void main() {
       // 之后点进输入框，仍是平时聚焦的深蓝框
       await tester.tap(linkField());
       await tester.pumpAndSettle();
-      expect(color(), isNot(red));
+      expect(opacity(), 0);
     });
 
     testWidgets('一句换成另一句：字在同一个高度上换，不上下错开', (tester) async {
