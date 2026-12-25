@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,10 +20,10 @@ void main() {
     expect(proxiesGridFits(1.3), isFalse);
   });
 
-  Future<void> pump(WidgetTester tester, Widget child) async {
+  Future<void> pump(WidgetTester tester, Widget child, {ThemeData? theme}) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: lightTheme,
+        theme: theme ?? lightTheme,
         locale: const Locale('zh'),
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
@@ -91,33 +95,70 @@ void main() {
   });
 
   group('双列：倍率常写在名字最后，格子窄也要看得到', () {
+    // 用 App 自己的字体量：一行放得下几个字，和手机上接近
+    setUpAll(() async {
+      for (final (family, weights) in [
+        ('RobotoFlex', [400, 500, 600, 700, 800]),
+        ('RobotoFlexWide', [800]),
+        ('CsSansSC', [400, 700]),
+      ]) {
+        final loader = FontLoader(family);
+        for (final weight in weights) {
+          loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$family-$weight.ttf').readAsBytesSync())));
+        }
+        await loader.load();
+      }
+    });
+
     // 手机上一格的宽度；高度和页面里一样钉死
-    Future<List<String>> lines(WidgetTester tester, String name, {bool selected = false, String? via}) async {
+    Future<List<String>> lines(
+      WidgetTester tester,
+      String name, {
+      bool selected = false,
+      String? via,
+      int delay = 83,
+      bool tested = true,
+    }) async {
       await pump(
         tester,
         Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
-            width: 168,
+            width: 154,
             height: 48,
-            child: ProxyTile(name: name, delay: 83, tested: true, compact: true, selected: selected, via: via, radius: r),
+            child: ProxyTile(
+              name: name,
+              delay: delay,
+              tested: tested,
+              compact: true,
+              selected: selected,
+              via: via,
+              radius: r,
+            ),
           ),
         ),
+        theme: lightTheme.copyWith(textTheme: lightTheme.textTheme.apply(fontFamilyFallback: ['CsSansSC'])),
       );
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(ProxyTile)).height, 48);
-      final texts = find.descendant(of: find.byType(ProxyTile), matching: find.byType(Text));
+      final texts = find.descendant(of: find.byType(ProxyTile), matching: find.byType(Text)).evaluate();
+      final latency = find.descendant(of: find.byType(LatencyText), matching: find.byType(Text)).evaluate().toSet();
       return [
-        for (final e in texts.evaluate())
-          ?(e.widget as Text).data,
+        for (final e in texts)
+          if (!latency.contains(e)) ?(e.widget as Text).data,
       ];
     }
 
     bool cut(WidgetTester tester, String text) => tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines;
 
+    double widthOf(WidgetTester tester, String text) =>
+        tester.renderObject<RenderParagraph>(find.text(text)).getMaxIntrinsicWidth(double.infinity);
+    double lineWidth(WidgetTester tester, String text) =>
+        tester.renderObject<RenderParagraph>(find.text(text)).constraints.maxWidth;
+
     testWidgets('没有「|」的长名字：第一行放不下的接到第二行', (tester) async {
-      final [first, second] = await lines(tester, '香港 高级专线 01 2x');
-      expect('$first $second', '香港 高级专线 01 2x');
+      final [first, second] = await lines(tester, '香港 高级专线 流媒体 01 2x');
+      expect('$first $second', '香港 高级专线 流媒体 01 2x');
       expect(second, endsWith('2x'));
       expect(cut(tester, first), isFalse);
       expect(cut(tester, second), isFalse);
@@ -137,10 +178,10 @@ void main() {
     });
 
     testWidgets('有空格时在空格处断开，不把词拆成两半', (tester) async {
-      // 一行放得下 11 个字：硬断会断在「高级专线」中间
-      expect(await lines(tester, '香港 IEPL 高级专线 2x'), ['香港 IEPL', '高级专线 2x']);
+      // 按字断会断在「高级专线」中间
+      expect(await lines(tester, '香港 IEPL 01 高级专线 2x'), ['香港 IEPL 01', '高级专线 2x']);
       final [_, second] = await lines(tester, '美国 05 | 专线 | 流媒体解锁 | 2x');
-      expect(second, matches(RegExp(r'^…(流媒体解锁 · )?2x$')));
+      expect(second, '…流媒体解锁 · 2x');
     });
 
     testWidgets('没有空格的长名字：放满一行再断开', (tester) async {
@@ -149,15 +190,92 @@ void main() {
       expect('$first$second', '香港高级专线流媒体解锁节点01');
     });
 
+    testWidgets('空格前的内容不到半行宽：不在那里断开，放满一行', (tester) async {
+      // 国旗一个字占四个码元：按码元数「🇭🇰 HK」过半，按宽度不到一半
+      const name = '🇭🇰 HK 香港高级专线流媒体 2x';
+      final [first, second] = await lines(tester, name);
+      expect(widthOf(tester, first), greaterThan(lineWidth(tester, first) / 2), reason: '第一行「$first」空出一半以上');
+      expect('$first$second', name);
+      expect(cut(tester, first), isFalse);
+      expect(await lines(tester, name, selected: true), [first, second]);
+      expect(cut(tester, first), isFalse);
+    });
+
+    testWidgets('空格前的内容占到半行宽：国旗开头的名字也在空格处断开', (tester) async {
+      expect(await lines(tester, '🇭🇰 香港 A01 原生高级专线 2x'), ['🇭🇰 香港 A01', '原生高级专线 2x']);
+    });
+
+    testWidgets('国旗后面是一个长词：第一行不能只剩国旗', (tester) async {
+      for (final name in ['🇭🇰 HongKong_VIP_001 2x', '🇭🇰 HongKongVIP_0001 2x', '👨‍👩‍👧‍👦 HongKongVIP001 2x']) {
+        final [first, second] = await lines(tester, name);
+        expect(widthOf(tester, first), greaterThan(lineWidth(tester, first) / 2), reason: '第一行只有「$first」');
+        expect(cut(tester, first), isFalse);
+        expect('$first$second', name);
+        expect(cut(tester, second), isFalse);
+      }
+    });
+
+    testWidgets('第一行已经过半：仍在连字符后面断开', (tester) async {
+      expect(await lines(tester, '🇭🇰 HongKong-Premium-01 2x'), ['🇭🇰 HongKong-', 'Premium-01 2x']);
+    });
+
+    testWidgets('放满一行时按字断开，不切断国旗', (tester) async {
+      // 引号和里面的国旗连成一个词：第一行剩下的宽度放得下引号，放不下第二面国旗
+      final [first, second] = await lines(tester, '🇭🇰 HongKongAbcde"🇯🇵" 2x');
+      expect([first, second], ['🇭🇰 HongKongAbcde"', '🇯🇵" 2x']);
+      expect(cut(tester, first), isFalse);
+    });
+
+    testWidgets('第二行省略到正好从一个词写起：保留这个词', (tester) async {
+      // 「…解锁节点 VIP 2x」正好放得下，再多一个空格就放不下
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 解锁节点 VIP 2x');
+      expect(second, '…解锁节点 VIP 2x');
+      expect(widthOf(tester, second), greaterThan(lineWidth(tester, second) - 2.5));
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('第二行省略到词中间：从下一个词写起', (tester) async {
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 流媒体 解锁节点 2x');
+      expect(second, '…解锁节点 2x');
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('第二行省略到长词的中间：留着后半个词，不只剩倍率', (tester) async {
+      final [_, second] = await lines(tester, '美国 05 | 高级专线流媒体解锁 01 2x');
+      expect(second, '…媒体解锁 01 2x');
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('第二行省略到空格：去掉开头的空格', (tester) async {
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 流媒体解锁 2x');
+      expect(second, '…流媒体解锁 2x');
+      expect(cut(tester, second), isFalse);
+    });
+
     testWidgets('放得下的短名字：只有第一行', (tester) async {
       expect(await lines(tester, '香港 01 2x'), ['香港 01 2x']);
     });
 
     testWidgets('选中前后在同一个地方换行', (tester) async {
       expect(
-        await lines(tester, '香港 高级专线 01 2x', selected: true),
-        await lines(tester, '香港 高级专线 01 2x'),
+        await lines(tester, '香港 高级专线 流媒体 01 2x', selected: true),
+        await lines(tester, '香港 高级专线 流媒体 01 2x'),
       );
+    });
+
+    testWidgets('测速前后（没测过、两位数、三位数、超时）两行的字都不变', (tester) async {
+      for (final name in ['香港 高级专线 流媒体解锁 01 2x', '美国 05 | 高级专线 解锁节点 VIP 2x']) {
+        final before = await lines(tester, name, delay: 0, tested: false);
+        for (final delay in [83, 186, 0]) {
+          expect(await lines(tester, name, delay: delay), before, reason: '$name · $delay');
+        }
+      }
+    });
+
+    testWidgets('在空格处断开会让第二行放不下时：放满第一行，不省略', (tester) async {
+      final [first, second] = await lines(tester, '香港 01 高级 流媒体解锁节点 01 2x');
+      expect('$first$second', '香港 01 高级 流媒体解锁节点 01 2x');
+      expect(second, isNot(startsWith('…')));
     });
 
     testWidgets('有落点的分组：第二行仍写落点', (tester) async {
