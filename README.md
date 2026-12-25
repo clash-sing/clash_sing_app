@@ -100,7 +100,7 @@ Clash Sing 用到这些开源项目：
   - `testingcf.jsdelivr.net`：更新分流规则集（geoip-cn、geosite-cn）。
   - `www.gstatic.com/generate_204`：测节点延迟（安卓手机、平板与 Windows 可以在全局设置或单个订阅里换成别的地址）。
   - DNS：连接期间，规则模式下中国大陆的域名等、直连模式下所有域名，同时发给 `180.184.2.2`（字节跳动公共 DNS，明文 UDP）和系统 DNS 解析；全局模式下，中国大陆的域名等只有地址记录以外的查询（如 TXT、MX）这样发；订阅指定的 DNS 服务器写的是域名时，用 `223.5.5.5`（阿里 DNS）解析这个域名。以上按 Clash 订阅和分享链接订阅；sing-box 原生订阅的 DNS 与规则集按订阅自己的设置（App 读不了、改用模板重建的除外，见 [PRIVACY.md](PRIVACY.md)）。
-- 检查更新请求官网时，本项目按天统计这类请求的数量，用来估计 App 的使用量；不保存 IP 或单条请求，见 [PRIVACY.md](PRIVACY.md#app-自己会访问的外部地址)。
+- 检查更新请求官网时（v2.4.0 之后的版本），本项目按天统计这类请求的数量，用来估计 App 的使用量；不保存 IP 或单条请求，见 [PRIVACY.md](PRIVACY.md#app-自己会访问的外部地址)。
 
 完整说明见 [PRIVACY.md](PRIVACY.md)。
 

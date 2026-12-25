@@ -100,7 +100,7 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
   - `www.gstatic.com/generate_204`: to test node latency (on Android phones, tablets, and Windows you can set a different URL in global settings or for a single subscription).
   - DNS: while connected, mainland China domains and a few others in Rule mode, and all domains in Direct mode, are sent to both `180.184.2.2` (ByteDance public DNS, plain UDP) and the system DNS; in Global mode, only queries other than address records (such as TXT or MX) for those domains are sent this way. If a subscription names a DNS server by domain name, `223.5.5.5` (Alibaba DNS) resolves that name. This applies to Clash and share-link subscriptions; a native sing-box subscription uses its own DNS and rule set settings (except one the app cannot read and rebuilds from its template; see [PRIVACY.md](PRIVACY.md)).
-- When the app checks the website for updates, this project counts these requests per day to estimate how widely the app is used; this project does not store IP addresses or individual requests; see [PRIVACY.md](PRIVACY.md#outside-addresses-the-app-connects-to).
+- When the app checks the website for updates (versions after v2.4.0), this project counts these requests per day to estimate how widely the app is used; this project does not store IP addresses or individual requests; see [PRIVACY.md](PRIVACY.md#outside-addresses-the-app-connects-to).
 
 Full details: [PRIVACY.md](PRIVACY.md).
 

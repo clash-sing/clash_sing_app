@@ -6,12 +6,12 @@
 
 ## 不用账号
 
-Clash Sing 没有账号，不用登录。除了你点开的链接，App 只在检查更新时连接本项目的官网，读最新版本号；官网读不到或内容不对时改读 GitHub 上的发版页。安卓上点「更新」后（v2.4.0 之后的版本），App 从本项目的下载站下载安装包（见下表）。
+Clash Sing 没有账号，不用登录。除了你点开的链接，App 只在检查更新时连接本项目的官网（v2.4.0 之后的版本），读最新版本号；官网读不到或内容不对时改读 GitHub 上的发版页。安卓上点「更新」后（v2.4.0 之后的版本），App 从本项目的下载站下载安装包（见下表）。
 
 ## 统计与上报
 
 - App 和 [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) 自己的代码里没有统计、遥测或崩溃上报。
-- 检查更新请求官网时，本项目按天统计这类请求的数量，用来估计 App 的使用量；统计方法见「App 自己会访问的外部地址」一节表下的说明。
+- 检查更新请求官网时（v2.4.0 之后的版本），本项目按天统计这类请求的数量，用来估计 App 的使用量；统计方法见「App 自己会访问的外部地址」一节表下的说明。
 - 安卓版扫二维码用的是 Google ML Kit：
   - v2.3.0 起，App 关掉了 ML Kit 的使用统计上报：ML Kit 的使用统计不再发往 `firebaselogging.googleapis.com` 和 `firebaselogging-pa.googleapis.com`；扫码不受影响。
   - 有一条 App 这边关不掉：ML Kit 每次加载扫码器时，经 Google Play 服务记一条接口调用事件，事件里有结果码和耗时，没有扫到的内容；由 Google Play 服务上传给 Google。
@@ -87,12 +87,12 @@ Applies to: Clash Sing v2.4.0 (Android and Windows).
 
 ## No account
 
-Clash Sing has no account and no sign-in. Apart from links you open, the app connects to this project's website only to check for updates, reading the latest version number; if the website cannot be read or its content is not valid, it reads the release page on GitHub instead. On Android (versions after v2.4.0), after you tap "Update", the app downloads the installer from this project's download site (see the table below).
+Clash Sing has no account and no sign-in. Apart from links you open, the app connects to this project's website only to check for updates (versions after v2.4.0), reading the latest version number; if the website cannot be read or its content is not valid, it reads the release page on GitHub instead. On Android (versions after v2.4.0), after you tap "Update", the app downloads the installer from this project's download site (see the table below).
 
 ## Analytics and reporting
 
 - The code of the app and of [flutter_sing_box](https://github.com/clash-sing/flutter_sing_box) has no analytics, telemetry, or crash reporting.
-- When the app checks the website for updates, this project counts these requests per day to estimate how widely the app is used; see the note below the table in "Outside addresses the app connects to".
+- When the app checks the website for updates (versions after v2.4.0), this project counts these requests per day to estimate how widely the app is used; see the note below the table in "Outside addresses the app connects to".
 - The Android build uses Google ML Kit to scan QR codes:
   - From v2.3.0, the app turns off ML Kit's usage statistics: they are no longer sent to `firebaselogging.googleapis.com` or `firebaselogging-pa.googleapis.com`. Scanning is not affected.
   - One report cannot be turned off from the app: each time ML Kit loads the scanner, it logs one API call event through Google Play services; the event has the result code and the time taken, and none of the scanned content. Google Play services uploads it to Google.
