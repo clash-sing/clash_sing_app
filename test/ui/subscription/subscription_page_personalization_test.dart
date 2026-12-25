@@ -1183,7 +1183,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('手打链接后保存失败：键盘收起，说明和两颗胶囊不被它挡住；输入框的焦点还在', (tester) async {
+    testWidgets('手打链接后保存失败：键盘收起，输入框的焦点还在；再点输入框，键盘又出来', (tester) async {
       await bootstrapDb(tester);
       await pumpPage(
         tester,
@@ -1202,6 +1202,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.testTextInput.isVisible, isFalse);
       expect(tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).focusNode.hasFocus, isTrue);
+      await tester.tap(field);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue, reason: '再点输入框，键盘应当出来');
     });
 
     testWidgets('系统字号 2 倍：胶囊长高、折成两行，和说明、彼此、下面的按钮之间都还有空隙', (tester) async {

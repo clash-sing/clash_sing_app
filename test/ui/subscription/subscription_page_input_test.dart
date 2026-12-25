@@ -769,32 +769,35 @@ void main() {
 
     testWidgets('粘贴了对的链接：红框淡出的途中一直是红的，不先变成深蓝', (tester) async {
       await pumpAddPage(tester, theme: lightTheme);
-      final ring = find.descendant(
+      Finder ring(String key) => find.descendant(
         of: find.ancestor(of: linkField(), matching: find.byType(FieldFrame)),
-        matching: find.byKey(const ValueKey('field-frame-error')),
+        matching: find.byKey(ValueKey(key)),
       );
-      Color color() => ((tester.widget<DecoratedBox>(ring).decoration as BoxDecoration).border! as Border).top.color;
+      final red = ring('field-frame-error');
+      final blue = ring('field-frame');
+      Color color() => ((tester.widget<DecoratedBox>(red).decoration as BoxDecoration).border! as Border).top.color;
       // 框透明以后仍在树上、颜色不变，所以另看它实际的透明度（离框最近的那一层）
-      double opacity() => tester
+      double opacity(Finder ring) => tester
           .widget<FadeTransition>(find.ancestor(of: ring, matching: find.byType(FadeTransition)).first)
           .opacity
           .value;
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
-      final red = color();
+      final errorColor = color();
       mockClipboard(tester, 'https://example.com/sub');
       await tester.tap(paste());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
       expect(find.text('https://example.com/sub'), findsOneWidget);
-      expect(color(), red);
-      expect(opacity(), inExclusiveRange(0, 1), reason: '红框应当正在淡出');
+      expect(color(), errorColor);
+      expect(opacity(red), inExclusiveRange(0, 1), reason: '红框应当正在淡出');
       await tester.pumpAndSettle();
-      expect(opacity(), 0, reason: '淡出走完，红框应当消失');
+      expect(opacity(red), 0, reason: '淡出走完，红框应当消失');
       // 之后点进输入框，仍是平时聚焦的深蓝框
       await tester.tap(linkField());
       await tester.pumpAndSettle();
-      expect(opacity(), 0);
+      expect(opacity(red), 0);
+      expect(opacity(blue), 1, reason: '聚焦的深蓝框应当出现');
     });
 
     testWidgets('一句换成另一句：字在同一个高度上换，不上下错开', (tester) async {
