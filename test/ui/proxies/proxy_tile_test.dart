@@ -305,6 +305,25 @@ void main() {
       expect(await lines(tester, 'Singapore IEPL-Premium-01 2x'), ['Singapore IEPL-', 'Premium-01 2x']);
     });
 
+    testWidgets('放满一行时不从数字中间切开：「0.5x」不能写成「0.」和「5x」', (tester) async {
+      for (final (name, end) in [
+        ('🇭🇰 HongKong_IEPL_0.5x', '0.5x'),
+        ('🇭🇰 HongKong_IEPL_A0.5x', '0.5x'),
+        ('HongKong_IEPL_01_1.5x', '1.5x'),
+        ('HongKong_IEPL_01_A1.5x', '1.5x'),
+      ]) {
+        final [first, second] = await lines(tester, name);
+        expect('$first$second', name);
+        expect(second, endsWith(end), reason: '$first / $second');
+      }
+    });
+
+    testWidgets('没测速时，落点能用的宽度不因为给延迟留位置而变窄', (tester) async {
+      final [_, second] = await lines(tester, '自动', via: '美国 洛杉矶 高级 05', delay: 0, tested: false);
+      expect(second, '→ 美国 洛杉矶 高级 05');
+      expect(cut(tester, second), isFalse);
+    });
+
     testWidgets('英文界面：测速超时（Timeout）前后，两行的字都不变', (tester) async {
       const name = '美国 05 | 高级专线 流媒体 IEPL 2x';
       final before = await lines(tester, name, delay: 0, tested: false, locale: const Locale('en'));

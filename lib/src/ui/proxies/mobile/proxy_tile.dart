@@ -435,13 +435,13 @@ class ProxyTile extends StatelessWidget {
         final (first, second, latencyWidth) = _compactLines.putIfAbsent(
           (name, via, box.maxWidth, scaler, MediaQuery.boldTextOf(context), timeout),
           () {
+            final parts = splitNodeName(name);
+            if (via != null) return (parts.primary, '→ ${splitNodeName(via!).primary}', 0);
             // 延迟至少占「1234 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
             final latencyWidth = math.max(
               scaler.scale(42),
               textLineWidth(context, timeout, const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             );
-            final parts = splitNodeName(name);
-            if (via != null) return (parts.primary, '→ ${splitNodeName(via!).primary}', latencyWidth);
             // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
             final width = box.maxWidth - 6 - latencyWidth;
             String tail(String rest) => [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
@@ -527,9 +527,18 @@ class ProxyTile extends StatelessWidget {
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   )..layout(maxWidth: width);
-  final natural = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+  final boundary = painter.getLineBoundary(const TextPosition(offset: 0)).end;
   painter.dispose();
-  if (natural >= text.length) return (text, '');
+  if (boundary >= text.length) return (text, '');
+  // 不从数字中间断开：「0.5x」断成「0.」和「5x」，会看成 5 倍
+  int beforeNumber(int end) {
+    final head = text.substring(0, end);
+    if (!text.substring(end).startsWith(RegExp(r'[\d.xX×倍]'))) return end;
+    final start = head.length - RegExp(r'[\d.]*$').stringMatch(head)!.length;
+    return start > 0 ? start : end;
+  }
+
+  final natural = beforeNumber(boundary);
   // 按宽度算，不按下标：一面国旗占四个码元，汉字比字母宽
   bool halfFull(int end) => textLineWidth(context, text.substring(0, end).trimRight(), style) >= width / 2;
   (String, String) split(int end) => (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
@@ -548,7 +557,7 @@ class ProxyTile extends StatelessWidget {
       high = middle - 1;
     }
   }
-  final full = split(chars.take(low).string.length);
+  final full = split(beforeNumber(chars.take(low).string.length));
   return restFits(full.$2) || !halfFull(natural) ? full : split(natural);
 }
 
