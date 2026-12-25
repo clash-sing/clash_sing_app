@@ -1320,6 +1320,12 @@ class SZh extends S {
   String get opensInBrowser => '用浏览器打开';
 
   @override
+  String get copyProblem => '复制问题';
+
+  @override
+  String get problemCopied => '已复制，可以粘贴去问 AI';
+
+  @override
   String get syncActionCertificateShort => '证书设置';
 
   @override
@@ -3105,6 +3111,12 @@ class SZhHant extends SZh {
 
   @override
   String get opensInBrowser => '用瀏覽器開啟';
+
+  @override
+  String get copyProblem => '複製問題';
+
+  @override
+  String get problemCopied => '已複製，可以貼上去問 AI';
 
   @override
   String get syncActionCertificateShort => '憑證設定';

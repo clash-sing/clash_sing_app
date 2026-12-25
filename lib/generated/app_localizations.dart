@@ -2489,6 +2489,18 @@ abstract class S {
   /// **'用浏览器打开'**
   String get opensInBrowser;
 
+  /// 「查看解决办法」旁边的文字：把失败的说明、帮助页地址和要点复制成一段，贴给 AI 问
+  ///
+  /// In zh, this message translates to:
+  /// **'复制问题'**
+  String get copyProblem;
+
+  /// No description provided for @problemCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制，可以粘贴去问 AI'**
+  String get problemCopied;
+
   /// No description provided for @syncActionCertificateShort.
   ///
   /// In zh, this message translates to:

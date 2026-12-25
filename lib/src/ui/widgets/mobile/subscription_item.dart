@@ -14,6 +14,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
@@ -246,12 +247,10 @@ class SubscriptionFailureLine extends StatelessWidget {
     );
     final actionLabel = syncFailureActionLabel(l10n, action);
     final helpUrl = subscriptionHelpUrl(Localizations.localeOf(context), entry.failure, link: profile.url);
-    // 手机上这两类的说明一行常常写不下
-    final longNote = entry.failure == SyncFailure.nodesRejected || entry.failure == SyncFailure.noUsableNodes;
     return Row(
       key: const ValueKey('subscription_failure'),
-      // 说明单独在上面时，右边那颗键和「查看解决办法」对齐
-      crossAxisAlignment: longNote && helpUrl != null ? CrossAxisAlignment.end : CrossAxisAlignment.center,
+      // 有「查看解决办法」那一行时，右边那颗键和它对齐
+      crossAxisAlignment: helpUrl != null ? CrossAxisAlignment.end : CrossAxisAlignment.center,
       children: [
         Expanded(
           // 靠左、按字的宽度：可点的只有字，右边空着的地方仍是整块的「设为当前」
@@ -260,11 +259,19 @@ class SubscriptionFailureLine extends StatelessWidget {
             heightFactor: 1,
             child: FailureHelp(
               linkKey: const ValueKey('subscription_failure_help'),
+              copyKey: const ValueKey('subscription_failure_copy'),
               url: helpUrl,
-              longNote: longNote,
-              linkBesideButton: true,
+              problem: subscriptionProblemText(
+                Localizations.localeOf(context),
+                entry.failure,
+                // 不带节点名
+                message: syncFailedText(l10n, entry.failure),
+                version: PubspecReader().version,
+                link: profile.url,
+              ),
+              besideButton: true,
               color: ink,
-              semanticLabel: '${l10n.viewHelp}${l10n.a11ySeparator}${profile.name}',
+              subject: profile.name,
               // 读屏：原因已经在这一块的一句话名称里
               note: ExcludeSemantics(
                 child: Padding(
@@ -306,12 +313,12 @@ class SubscriptionFailureLine extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
-        // 看得见的胶囊高 32，上下各 8 正好是它和上一行、和块底之间的距离
+        // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离
         Capsule(
           key: const ValueKey('subscription_failure_action'),
           bodyKey: const ValueKey('subscription_failure_capsule'),
           size: CapsuleSize.action,
-          // 这一行的高度写死 48：胶囊不跟着系统字号长高，字号另外封顶
+          // 它所在的一行按 48 高排：胶囊不跟着系统字号长高，字号另外封顶
           grow: false,
           // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
           color: ink.withValues(alpha: onDark ? 0.2 : 0.08),

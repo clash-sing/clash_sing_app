@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
@@ -656,7 +657,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     String text;
     try {
       // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
-      text = pastedLink((await Clipboard.getData(Clipboard.kTextPlain))?.text);
+      final copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      // 刚在这一页点了「复制问题」：那段话不是链接，填进去会冲掉原来的
+      text = copied != null && copied == _linkProblem ? '' : pastedLink(copied);
     } catch (e, s) {
       // 读不了剪贴板（系统不给、平台通道出错）：当作没有内容
       AppLogger.w('读剪贴板失败', tag: 'SubscriptionPage', error: e, stackTrace: s);
@@ -682,32 +685,53 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 那句话下面「查看解决办法」打开的地址，和文字一起更新；没有对应的帮助页时为 null。
   String? _linkHelpUrl;
 
+  /// 「复制问题」复制的文字，和 [_linkHelpUrl] 一起更新、一起为 null。
+  String? _linkProblem;
+
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
     final editing = widget.profileId != null;
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
     final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
+    final locale = Localizations.localeOf(context);
+    final version = PubspecReader().version;
     if (_saveFailed) {
+      final localFile = isLocalFileSubscription(_failedLink.trim());
       _linkNote = saveFailedText(
         l10n,
         _saveFailure,
         detail: _saveFailureDetail,
         nodes: _saveFailureNodes,
         statusCode: _saveFailureStatus,
-        localFile: isLocalFileSubscription(_failedLink.trim()),
+        localFile: localFile,
       );
       _linkNoteKey = const ValueKey('save-failure');
       // 编辑时的失败是写库、写配置文件出错，帮助页没有写
       _linkHelpUrl = editing
           ? null
-          : subscriptionHelpUrl(Localizations.localeOf(context), _saveFailure, link: _failedLink);
+          : subscriptionHelpUrl(locale, _saveFailure, link: _failedLink);
+      _linkProblem = editing
+          ? null
+          : subscriptionProblemText(
+              locale,
+              _saveFailure,
+              // 不带节点名。原因不明时页面上带着报错的第一行：是 App 自己写的那一句才照抄，
+              // 系统或网络库返回的原文不带
+              message: saveFailedText(
+                l10n,
+                _saveFailure,
+                detail: _saveFailureDetail == l10n.errSubscriptionDownloadFailed ? _saveFailureDetail : null,
+                statusCode: _saveFailureStatus,
+                localFile: localFile,
+              ),
+              version: version,
+              link: _failedLink,
+            );
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
-      _linkHelpUrl = subscriptionHelpUrl(
-        Localizations.localeOf(context),
-        null,
-        link: _controllerSubscriptionLink.text,
-      );
+      final link = _controllerSubscriptionLink.text;
+      _linkHelpUrl = subscriptionHelpUrl(locale, null, link: link);
+      _linkProblem = subscriptionProblemText(locale, null, message: _linkNote, version: version, link: link);
       _linkNoteKey = const ValueKey('not-a-link');
     }
     final canScan = io.Platform.isAndroid || io.Platform.isIOS;
@@ -850,7 +874,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         open: _saveFailed || notLink,
                         child: Padding(
                           // 左边：输入框的内边距，加上描边样式在框里多留的 4
-                          // 有「查看解决办法」时那一块自己有 48 高，上下不再留白
+                          // 有「查看解决办法」那一行时，它自己带着上下的留白
                           padding: _linkHelpUrl == null
                               ? EdgeInsets.fromLTRB(isDesktopPlatform ? 18 : 22, 6, 14, 4)
                               : const EdgeInsets.only(left: 22, right: 14),
@@ -859,9 +883,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             alignment: AlignmentDirectional.centerStart,
                             child: FailureHelp(
                               linkKey: const ValueKey('link-note-help'),
+                              copyKey: const ValueKey('link-note-copy'),
                               url: _linkHelpUrl,
-                              // 保存失败的说明有好几行；另一句（不像链接）只有一行
-                              longNote: _linkNoteKey == const ValueKey('save-failure'),
+                              problem: _linkProblem,
                               color: AppTone.of(context).ink,
                               note: Semantics(
                                 key: _linkNoteKey,

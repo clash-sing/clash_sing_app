@@ -118,6 +118,8 @@ void main() {
     final app = MaterialApp(
         // 与生产一致：提示条经全局 key 找 ScaffoldMessenger
         scaffoldMessengerKey: scaffoldMessengerKey,
+        // 与生产一致：下载错误经全局 key 找界面语言
+        navigatorKey: navigatorKey,
         home: pushed
             ? Builder(
                 builder: (context) => Scaffold(
@@ -1045,6 +1047,70 @@ void main() {
         expect(launched.last, 'https://clashsing.com/docs/help/$page/', reason: url);
       }
     });
+
+    testWidgets('原因不明的保存失败：页面写着报错原文，「复制问题」只写「保存失败」', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(StateError('odd detail secret')),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('odd detail secret'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pump();
+      expect(copied.single, contains('写着「保存失败」'));
+      expect(copied.single, isNot(contains('secret')));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    for (final (locale, said) in [
+      (const Locale('zh'), '写着「保存失败：订阅下载失败，请稍后重试」'),
+      (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '写着「儲存失敗：訂閱下載失敗，請稍後重試」'),
+      (const Locale('en'), "it says “Couldn't save: Failed to download the subscription. Try again later”"),
+    ]) {
+      testWidgets('贴错了内容、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+        await bootstrapDb(tester);
+        await pumpPage(
+          tester,
+          locale: locale,
+          // 没有主机名的地址，网络库在发出请求之前就这样报错
+          fetch: ({required link, name, userAgent}) => Future.error(
+            DioException(
+              requestOptions: RequestOptions(path: '$link'),
+              error: ArgumentError('No host specified in URI $link'),
+            ),
+          ),
+        );
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'abc-pasted');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('save-subscription')));
+        await tester.pump();
+        await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+        await tester.pump();
+        expect(copied.single, allOf(contains(said), contains('/docs/help/not-a-subscription-link/')));
+        expect(copied.single, isNot(contains('abc-pasted')));
+        await tester.pumpAndSettle(const Duration(seconds: 8));
+      });
+    }
 
     testWidgets('不是证书问题的失败（超时）：不给「允许不安全连接」', (tester) async {
       await bootstrapDb(tester);

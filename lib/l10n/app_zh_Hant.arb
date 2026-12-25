@@ -497,6 +497,8 @@
   "notALinkHint": "這不像訂閱連結",
   "viewHelp": "查看解決辦法",
   "opensInBrowser": "用瀏覽器開啟",
+  "copyProblem": "複製問題",
+  "problemCopied": "已複製，可以貼上去問 AI",
   "syncActionCertificateShort": "憑證設定",
   "tvOpenForHelp": "或開啟 {address}",
   "@tvOpenForHelp": {"placeholders": {"address": {"type": "String"}}},

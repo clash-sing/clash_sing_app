@@ -91,7 +91,7 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.text(text)),
       );
       expect(paragraph.didExceedMaxLines, isFalse, reason: '「$text」被截掉了');
-      // 红字不是链接的样子，说明又占好几行：只有「How to fix this」那一行可点
+      // 红字不是链接的样子，说明又占好几行：只有下面一行的两处动作可点
       final help = find.byKey(const ValueKey('subscription_failure_help'));
       expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(tester.getRect(help).top), reason: text);
       expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
@@ -99,6 +99,10 @@ void main() {
       final action = find.byKey(const ValueKey('subscription_failure_capsule'));
       final link = find.descendant(of: help, matching: find.text(en.viewHelp));
       expect(tester.getCenter(action).dy, closeTo(tester.getCenter(link).dy, 1), reason: text);
+      // 340 宽的英文界面，两个动作仍在同一行，不和右边的键重叠
+      final copy = tester.getRect(find.byKey(const ValueKey('subscription_failure_copy')));
+      expect(copy.center.dy, closeTo(tester.getCenter(help).dy, 0.5), reason: text);
+      expect(copy.right, lessThanOrEqualTo(tester.getRect(action).left), reason: text);
       // 说明有几行时，失败标志在第一行旁边，不在正中间
       final icon = find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.byIcon(CsIcons.syncProblem));
       expect(tester.getRect(icon).center.dy - tester.getRect(find.text(text)).top, lessThan(12), reason: text);

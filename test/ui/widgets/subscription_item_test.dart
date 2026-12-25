@@ -508,8 +508,9 @@ void main() {
     final capsule = find.descendant(of: action, matching: find.byKey(const ValueKey('subscription_failure_capsule')));
     expect(tester.getSize(capsule).height, closeTo(32, 1));
     expect(tester.getRect(item).bottom - tester.getRect(capsule).bottom, closeTo(14, 0.5));
-    // 多出来的高度是「8 的缝 + 胶囊 32」，不是整整一个 48 的可点范围再加留白
-    expect(tester.getSize(item).height - before, closeTo(40, 0.5));
+    // 多出来的是一行说明和一行动作：动作的可点范围伸进条目原来的内边距，不再另加留白
+    final reason = tester.getRect(find.text('更新失败：超时'));
+    expect(tester.getSize(item).height - before, closeTo(reason.height + 48, 0.5));
   });
 
   final help = find.byKey(const ValueKey('subscription_failure_help'));
@@ -528,19 +529,19 @@ void main() {
     expect(cubit.state.items.values.single.syncStatus, status);
     expect(selected, 0);
 
-    // 可点的只有字：右边空着的地方仍是整块的「设为当前」
-    final blank = Offset(
-      (tester.getRect(help).right + tester.getRect(action).left) / 2,
-      tester.getCenter(help).dy,
-    );
-    expect(blank.dx - tester.getRect(help).right, greaterThan(8));
-    await tester.tapAt(blank);
+    // 可点的只有这一行字：红字不是链接的样子，点它仍是整块的「设为当前」；动作右边空着的地方也是
+    await tester.tap(find.text('更新失败：超时'));
     await tester.pumpAndSettle();
     expect(selected, 1);
+    final right = tester.getRect(find.byKey(const ValueKey('subscription_failure_copy'))).right;
+    expect(tester.getRect(action).left - right, greaterThan(16));
+    await tester.tapAt(Offset((right + tester.getRect(action).left) / 2, tester.getCenter(help).dy));
+    await tester.pumpAndSettle();
+    expect(selected, 2);
     expect(launchedUrls, hasLength(1));
   });
 
-  testWidgets('订阅里没有能用的节点：说明会折行，只有「查看解决办法」那一行可点；点红字仍是设为当前', (tester) async {
+  testWidgets('订阅里没有能用的节点：说明会折行，只有「查看解决办法」「复制问题」可点；点红字仍是设为当前', (tester) async {
     var selected = 0;
     await failWith(tester, Exception('Invalid nodes cannot be skipped: no usable proxy outbound left (skipped: node-a (vless): invalid uuid)'), onTap: () => selected++);
     await tester.pumpAndSettle();
@@ -548,6 +549,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(launchedUrls, isEmpty);
     expect(selected, 1);
+  });
+
+  final copy = find.byKey(const ValueKey('subscription_failure_copy'));
+
+  testWidgets('失败行里有「复制问题」：复制这一次失败的说明，不带订阅的链接和名字；不打开网页、不设为当前', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    var selected = 0;
+    await failWith(tester, TimeoutException('slow'), onTap: () => selected++);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: copy, matching: find.text('复制问题')), findsOneWidget);
+    expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(copy).width, greaterThanOrEqualTo(48));
+    // 和「查看解决办法」同一行，不挨在一起
+    expect(tester.getCenter(copy).dy, tester.getCenter(help).dy);
+    final link = tester.getRect(find.descendant(of: help, matching: find.byIcon(CsIcons.openInNew)));
+    final label = tester.getRect(find.text('复制问题'));
+    expect(label.left - link.right, greaterThanOrEqualTo(12));
+    // 手指落在两处中间，不会把这个订阅设为当前
+    await tester.tapAt(Offset((link.right + label.left) / 2, label.center.dy));
+    await tester.pump();
+    expect(selected, 0);
+    launchedUrls.clear();
+
+    await tester.tap(copy);
+    await tester.pump();
+    expect(copied.single, allOf(contains('写着「更新失败：超时」'), contains('/docs/help/server-no-response/')));
+    expect(copied.single, isNot(contains('example.com')));
+    expect(copied.single, isNot(contains('订阅A')));
+    expect(find.text('已复制，可以粘贴去问 AI'), findsOneWidget);
+    expect(launchedUrls, isEmpty);
+    expect(selected, 0);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('节点不能用：复制的文字里没有节点名', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await failWith(
+      tester,
+      Exception('Invalid nodes cannot be skipped: route.final references node: node-a (skipped: node-a (vless): invalid uuid)'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('node-a'), findsOneWidget);
+    await tester.tap(copy);
+    await tester.pump();
+    expect(copied.single, contains('更新失败：'));
+    expect(copied.single, isNot(contains('node-a')));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('读屏：「复制问题」是单独的一项，名称里带订阅名；键盘焦点的描边用字色', (tester) async {
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(copy), isSemantics(label: '复制问题，订阅A', hasTapAction: true, isButton: true));
+    expect(tester.widget<Pressable>(copy).focusColor, tester.widget<Text>(find.text('复制问题')).style!.color);
   });
 
   testWidgets('键盘焦点停在「查看解决办法」上时描边用字色：深蓝块的底色和默认的描边同色，看不见', (tester) async {
@@ -564,7 +629,7 @@ void main() {
     await tester.pumpAndSettle();
     final reason = tester.getRect(find.text('更新失败：超时'));
     expect(reason.top - tester.getRect(find.textContaining('个节点')).bottom, greaterThanOrEqualTo(8));
-    final icon = tester.getRect(find.descendant(of: help, matching: find.byIcon(CsIcons.syncProblem)));
+    final icon = tester.getRect(find.byIcon(CsIcons.syncProblem));
     expect(icon.center.dy, closeTo(reason.center.dy, 0.5));
   });
 
@@ -585,6 +650,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('更新失败：超时'), findsOneWidget);
       expect(help, findsNothing);
+      expect(find.text('复制问题'), findsNothing);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

@@ -1385,6 +1385,12 @@ class SEn extends S {
   String get opensInBrowser => 'Open in browser';
 
   @override
+  String get copyProblem => 'Copy question';
+
+  @override
+  String get problemCopied => 'Copied. Paste it into an AI chat to ask.';
+
+  @override
   String get syncActionCertificateShort => 'Certificate';
 
   @override

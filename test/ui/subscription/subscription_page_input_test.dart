@@ -458,10 +458,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('这不像订阅链接'), findsOneWidget);
       expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
-      // 读屏：说明和入口是一个按钮，出现时播报
-      final node = tester.getSemantics(help);
-      expect(node.label, allOf(contains('这不像订阅链接'), contains('查看解决办法')));
-      expect(node, isSemantics(isLiveRegion: true, isButton: true));
+      // 读屏：说明出现时播报；入口是单独的按钮
+      expect(tester.getSemantics(find.text('这不像订阅链接')), isSemantics(label: '这不像订阅链接', isLiveRegion: true));
+      expect(tester.getSemantics(help), isSemantics(label: '查看解决办法', isButton: true));
       // 和上面输入框里的字左边对齐
       final typed = find.descendant(of: linkField(), matching: find.byType(EditableText));
       expect(tester.getRect(find.text('这不像订阅链接')).left, closeTo(tester.getRect(typed).left, 0.5));
@@ -469,6 +468,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(launched, ['https://clashsing.com/docs/help/not-a-subscription-link/']);
       expect(find.text('example.com/sub'), findsOneWidget);
+    });
+
+    testWidgets('写着「这不像订阅链接」时点「复制问题」：复制的文字里没有填的内容', (tester) async {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), 'ss://example-node');
+      await tester.pumpAndSettle();
+      final copy = find.byKey(const ValueKey('link-note-copy'));
+      expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+      await tester.tap(copy);
+      await tester.pump();
+      expect(copied.single, allOf(contains('写着「这不像订阅链接」'), contains('/docs/help/not-a-subscription-link/')));
+      expect(copied.single, isNot(contains('example-node')));
+      expect(find.text('ss://example-node'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('点了「复制问题」再点「粘贴」：不把那段话填进链接，原来填的还在', (tester) async {
+      String? clipboard;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') clipboard = (call.arguments as Map)['text'] as String;
+        if (call.method == 'Clipboard.getData') return <String, dynamic>{'text': clipboard};
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pump();
+      expect(clipboard, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pump();
+      expect(find.text('example.com/sub'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 
     testWidgets('链接改对以后，说明和「查看解决办法」一起收起', (tester) async {

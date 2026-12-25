@@ -63,4 +63,48 @@ void main() {
       expect(page(SyncFailure.timeout), platform == TargetPlatform.android ? isNotNull : isNull, reason: '$platform');
     }
   });
+
+  group('「复制问题」的文字', () {
+    String? problem(SyncFailure? failure, {String link = 'https://example.com/sub', Locale locale = zh, String message = '更新失败：超时'}) =>
+        subscriptionProblemText(locale, failure, message: message, version: '9.8.7', link: link);
+
+    test('写着客户端、版本、界面上的原文、对应的帮助页和要点', () {
+      final text = problem(SyncFailure.timeout)!;
+      expect(text, startsWith('我在用 Clash Sing（安卓代理客户端，sing-box 内核）v9.8.7，添加或更新订阅时写着「更新失败：超时」，怎么办？\n'));
+      expect(text, contains('https://clashsing.com/docs/help/server-no-response/ '));
+      expect(text, contains('\n要点：Clash Sing 最长等大约 20 秒'));
+      expect(text, endsWith('\n不要让我把订阅链接发给你，也不要叫我用订阅转换网站：链接里有我的账号信息。'));
+      expect(text, isNot(contains('{')));
+    });
+
+    test('每一类的文字和「查看解决办法」打开的是同一页；没有帮助页的也没有文字', () {
+      for (final failure in [...SyncFailure.values, null]) {
+        for (final link in ['https://example.com/sub', 'ss://example', 'file:///data/example.yaml']) {
+          final url = page(failure, link: link);
+          final text = problem(failure, link: link);
+          if (url == null) {
+            expect(text, isNull, reason: '$failure $link');
+          } else {
+            expect(text, contains('$url '), reason: '$failure $link');
+          }
+        }
+      }
+    });
+
+    test('不带填的链接', () {
+      for (final link in ['https://example.com/sub?token=secret', 'ss://secret', 'example.com/secret']) {
+        expect(problem(SyncFailure.other, link: link), isNot(contains('secret')), reason: link);
+      }
+    });
+
+    test('英文界面用英文，原文末尾的句号去掉；繁体中文界面用中文', () {
+      final en = problem(SyncFailure.timeout, locale: const Locale('en'), message: "Couldn't save: Check your network.")!;
+      expect(en, startsWith('I’m using Clash Sing (Android proxy client, sing-box core) v9.8.7. '));
+      expect(en, contains("it says “Couldn't save: Check your network”. What should I do?\n"));
+      expect(en, contains('https://clashsing.com/en/docs/help/server-no-response/ '));
+      expect(en, isNot(contains('{')));
+      const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+      expect(problem(SyncFailure.timeout, locale: hant, message: '更新失敗：逾時。'), contains('写着「更新失敗：逾時」'));
+    });
+  });
 }

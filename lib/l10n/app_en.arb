@@ -497,6 +497,8 @@
   "notALinkHint": "This doesn't look like a subscription link",
   "viewHelp": "How to fix this",
   "opensInBrowser": "Open in browser",
+  "copyProblem": "Copy question",
+  "problemCopied": "Copied. Paste it into an AI chat to ask.",
   "syncActionCertificateShort": "Certificate",
   "tvOpenForHelp": "or open {address}",
   "@tvOpenForHelp": {"placeholders": {"address": {"type": "String"}}},
