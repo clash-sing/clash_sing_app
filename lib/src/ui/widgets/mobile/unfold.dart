@@ -9,9 +9,12 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 时长和曲线跟主页的代理组展开区一样（展开 340ms，收起 280ms）。
 class Unfold extends StatefulWidget {
-  const Unfold({super.key, required this.open, required this.child});
+  const Unfold({super.key, required this.open, this.fade = false, required this.child});
 
   final bool open;
+
+  /// 内容跟着高度淡入、淡出。只有一两行字时用：不淡的话，字像是被横着切开一样露出来。
+  final bool fade;
 
   /// 展开时显示的内容。收起着的时候不会被构建。
   final Widget child;
@@ -62,7 +65,10 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
             alignment: Alignment.topCenter,
             heightFactor: _t.value,
             // 正在收起的内容不再接点击（例如收到一半的「删除」）
-            child: IgnorePointer(ignoring: !widget.open, child: widget.child),
+            child: IgnorePointer(
+              ignoring: !widget.open,
+              child: widget.fade ? FadeTransition(opacity: _t, child: widget.child) : widget.child,
+            ),
           ),
         );
       },

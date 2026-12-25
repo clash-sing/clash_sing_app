@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
@@ -924,21 +925,26 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       // 或者填的内容明显不是链接时提醒一句（不拦保存）。几句不同时出现
                       Unfold(
                         open: _saveFailed || notLink || _linkError != null,
-                        child: Padding(
-                          // 有「查看解决办法」那一行时，它自己带着上下的留白
-                          padding: _linkHelpUrl == null
-                              ? EdgeInsets.fromLTRB(_noteLeft, 6, 14, 4)
-                              : const EdgeInsets.only(left: 22, right: 14),
-                          // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: FailureHelp(
-                              linkKey: const ValueKey('link-note-help'),
-                              copyKey: const ValueKey('link-note-copy'),
-                              url: _linkHelpUrl,
-                              problem: _linkProblem,
-                              color: AppTone.of(context).ink,
-                              note: _note(_linkNote, key: _linkNoteKey),
+                        fade: true,
+                        // 已经写着一句、换成另一句：几句的高度不同，下面的几块平滑地让开
+                        child: ContentSwap(
+                          id: (_linkNoteKey, _linkNote, _linkHelpUrl == null),
+                          child: Padding(
+                            // 有「查看解决办法」那一行时，它自己带着上下的留白
+                            padding: _linkHelpUrl == null
+                                ? EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4)
+                                : const EdgeInsets.only(left: 22, right: 14),
+                            // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: FailureHelp(
+                                linkKey: const ValueKey('link-note-help'),
+                                copyKey: const ValueKey('link-note-copy'),
+                                url: _linkHelpUrl,
+                                problem: _linkProblem,
+                                color: AppTone.of(context).ink,
+                                note: _note(_linkNote, key: _linkNoteKey),
+                              ),
                             ),
                           ),
                         ),
@@ -1075,8 +1081,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           valueListenable: _intervalInvalid,
                           builder: (context, bad, _) => Unfold(
                             open: bad,
+                            fade: true,
                             child: Padding(
-                              padding: EdgeInsets.fromLTRB(_noteLeft, 6, 14, 4),
+                              padding: EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4),
                               child: Align(alignment: AlignmentDirectional.centerStart, child: _note(_intervalNote)),
                             ),
                           ),

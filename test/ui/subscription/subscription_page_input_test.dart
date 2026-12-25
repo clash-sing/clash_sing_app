@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -632,6 +633,119 @@ void main() {
       expect(find.text(said).hitTestable(), findsNothing);
     });
   }
+
+  group('链接下面那一句出现、换一句、撤掉时，下面的几块', () {
+    Finder paste() => find.byKey(const ValueKey('paste-link'));
+
+    /// 一帧一帧走到停下，记下「粘贴」那一块每一帧的上沿（第一个数是动之前的）。
+    Future<List<double>> track(WidgetTester tester, double from) async {
+      final tops = [from];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(i == 0 ? Duration.zero : const Duration(milliseconds: 16));
+        tops.add(tester.getTopLeft(paste()).dy);
+      }
+      return tops;
+    }
+
+    /// 朝一个方向走完全程，中间没有一帧跳过一大截（全程的三成以上）。
+    void expectSmooth(List<double> tops, {required bool down}) {
+      final total = (tops.last - tops.first).abs();
+      expect(down ? tops.last - tops.first : tops.first - tops.last, greaterThan(15));
+      for (var i = 1; i < tops.length; i++) {
+        final step = down ? tops[i] - tops[i - 1] : tops[i - 1] - tops[i];
+        expect(step, greaterThanOrEqualTo(-0.01), reason: '第 $i 帧往回走：$tops');
+        expect(step, lessThan(total * 0.3), reason: '第 $i 帧跳了一截：$tops');
+      }
+    }
+
+    testWidgets('平滑地让开、平滑地收回，没有一帧跳过去', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      var top = tester.getTopLeft(paste()).dy;
+      // 出现
+      await tester.tap(find.text('保存'));
+      expectSmooth(await track(tester, top), down: true);
+
+      // 一句换成另一句，多出「查看解决办法」那一行
+      top = tester.getTopLeft(paste()).dy;
+      await tester.enterText(linkField(), 'abc');
+      final swapped = await track(tester, top);
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expectSmooth(swapped, down: true);
+
+      // 撤掉
+      top = tester.getTopLeft(paste()).dy;
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      expectSmooth(await track(tester, top), down: false);
+    });
+
+    testWidgets('那一句跟着高度淡入', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.tap(find.text('保存'));
+      await tester.pump();
+      double opacity() => tester
+          .widgetList<FadeTransition>(
+            find.ancestor(
+              of: find.text('请输入订阅链接'),
+              matching: find.descendant(of: find.byType(Unfold), matching: find.byType(FadeTransition)),
+            ),
+          )
+          .fold(1, (all, f) => all * f.opacity.value);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(opacity(), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+    });
+
+    testWidgets('粘贴了对的链接：红框淡出的途中一直是红的，不先变成深蓝', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      final ring = find.descendant(
+        of: find.ancestor(of: linkField(), matching: find.byType(FieldFrame)),
+        matching: find.byKey(const ValueKey('field-frame')),
+      );
+      Color color() => ((tester.widget<DecoratedBox>(ring).decoration as BoxDecoration).border! as Border).top.color;
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final red = color();
+      mockClipboard(tester, 'https://example.com/sub');
+      await tester.tap(paste());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.text('https://example.com/sub'), findsOneWidget);
+      expect(color(), red);
+      // 之后点进输入框，仍是平时聚焦的深蓝框
+      await tester.pumpAndSettle();
+      await tester.tap(linkField());
+      await tester.pumpAndSettle();
+      expect(color(), isNot(red));
+    });
+
+    testWidgets('一句换成另一句：字在同一个高度上换，不上下错开', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(find.text('请输入订阅链接')).dy;
+      await tester.enterText(linkField(), 'abc');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('这不像订阅链接')).dy, top);
+    });
+
+    testWidgets('系统关了动画：一步到位', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpAddPage(tester, theme: lightTheme);
+      for (final act in [
+        () => tester.tap(find.text('保存')),
+        () => tester.enterText(linkField(), 'abc'),
+        () => tester.enterText(linkField(), 'https://example.com/sub'),
+      ]) {
+        final top = tester.getTopLeft(paste()).dy;
+        await act();
+        final tops = await track(tester, top);
+        expect(tops.last, isNot(top));
+        expect(tops.skip(1).toSet(), hasLength(1), reason: '$tops');
+      }
+    });
+  });
 
   testWidgets('盘符路径里的非法字符（Uri.file 抛 ArgumentError）也不在构建时崩', (tester) async {
     await pumpAddPage(tester);

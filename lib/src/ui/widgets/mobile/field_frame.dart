@@ -27,10 +27,14 @@ class FieldFrame extends StatefulWidget {
 class _FieldFrameState extends State<FieldFrame> {
   bool _focused = false;
 
+  /// 框现在（或者正在淡出时，刚才）是不是红的：撤掉红框时它红着淡出，不先变成聚焦的颜色。
+  bool _red = false;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final shown = _focused || widget.error;
+    if (shown) _red = widget.error;
     return Focus(
       // 只用来知道里面有没有焦点：自己不接焦点，也不在 Tab 的顺序里
       canRequestFocus: false,
@@ -49,7 +53,7 @@ class _FieldFrameState extends State<FieldFrame> {
                   key: const ValueKey('field-frame'),
                   decoration: BoxDecoration(
                     borderRadius: widget.radius,
-                    border: Border.all(color: widget.error ? tone.bad : tone.sel, width: 2),
+                    border: Border.all(color: _red ? tone.bad : tone.sel, width: 2),
                   ),
                 ),
               ),
