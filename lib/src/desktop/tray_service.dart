@@ -65,6 +65,7 @@ class TrayService {
 
   Future<void> Function(TrayPowerAction action)? _onPower;
   Future<void> Function(String mode)? _onMode;
+  Future<void> Function()? _onNode;
 
   /// macOS：菜单正开着。
   bool _menuOpen = false;
@@ -128,17 +129,20 @@ class TrayService {
     }
   }
 
-  /// 把菜单里的「连接 / 断开」和出站模式换成 [model] 的样子。
+  /// 把菜单里的「连接 / 断开」、换节点和出站模式换成 [model] 的样子。
   ///
   /// 窗口收进托盘以后，这两件最常做的事不用先把窗口叫出来。内容没变时什么都不做；
-  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有）。失败只记日志，不影响应用。
+  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有），只有提示文字变时不动菜单。
+  /// 失败只记日志，不影响应用。
   void sync(
     TrayMenuModel model, {
     required Future<void> Function(TrayPowerAction action) onPower,
     required Future<void> Function(String mode) onMode,
+    required Future<void> Function() onNode,
   }) {
     _onPower = onPower;
     _onMode = onMode;
+    _onNode = onNode;
     if (!_initialized) return;
     // 和已经装上的一样也要记下：菜单开着时变了又变回来，关上以后不能装中途那一份
     _model = model;
@@ -153,8 +157,11 @@ class TrayService {
       // 提示文字和菜单一起换
       if (_menuOpen) return;
       _trayIcon?.setTooltip(model.tooltip);
-      _disposeMenu();
-      _trayIcon?.setContextMenu(_buildMenu());
+      final synced = _synced;
+      if (synced == null || !model.sameMenu(synced)) {
+        _disposeMenu();
+        _trayIcon?.setContextMenu(_buildMenu());
+      }
       // 成功了才记下：失败的话下一次同样的状态还会再试
       _synced = model;
     } catch (error, stackTrace) {
@@ -212,7 +219,8 @@ class TrayService {
     DesktopWindow.instance.destroy();
   }
 
-  /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。
+  /// 构造托盘右键菜单：连接 / 断开、换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、
+  /// 显示窗口、退出。
   /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
   Menu _buildMenu() {
     final menu = Menu.create();
@@ -229,6 +237,8 @@ class TrayService {
         enabled: model.powerEnabled,
         onClick: () async => _onPower?.call(model.powerAction),
       );
+      final nodeLabel = model.nodeLabel;
+      if (nodeLabel != null) _addItem(menu, nodeLabel, onClick: () async => _onNode?.call());
       if (model.modes.isNotEmpty) {
         menu.addSeparator();
         for (final mode in model.modes) {

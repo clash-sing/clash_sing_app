@@ -506,6 +506,17 @@ class SZh extends S {
   String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
+  String get trayNextNode => '换一个';
+
+  @override
+  String get trayChooseNode => '选节点';
+
+  @override
+  String switchedToNode(String name) {
+    return '已换到 $name';
+  }
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -2308,6 +2319,17 @@ class SZhHant extends SZh {
 
   @override
   String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
+
+  @override
+  String get trayNextNode => '換一個';
+
+  @override
+  String get trayChooseNode => '選節點';
+
+  @override
+  String switchedToNode(String name) {
+    return '已換到 $name';
+  }
 
   @override
   String get trayShowWindow => '顯示主視窗';

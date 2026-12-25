@@ -38,6 +38,9 @@ import 'package:material_ui/material_ui.dart';
 /// 原生菜单栏「Settings… (⌘,)」触发切到设置页的信号（值递增即触发）。
 final ValueNotifier<int> desktopSettingsRequest = ValueNotifier<int>(0);
 
+/// 托盘菜单「选节点」触发切到节点页的信号（值递增即触发）。
+final ValueNotifier<int> desktopProxiesRequest = ValueNotifier<int>(0);
+
 class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
@@ -70,18 +73,24 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     super.initState();
     connectPreparing.addListener(_onPreparing);
     desktopSettingsRequest.addListener(_onOpenSettingsRequest);
+    desktopProxiesRequest.addListener(_onOpenProxiesRequest);
   }
 
   @override
   void dispose() {
     connectPreparing.removeListener(_onPreparing);
     desktopSettingsRequest.removeListener(_onOpenSettingsRequest);
+    desktopProxiesRequest.removeListener(_onOpenProxiesRequest);
     super.dispose();
   }
 
-  /// 响应原生菜单栏「Settings… (⌘,)」：一层一层关掉上面盖着的页或弹框，切到设置页。
+  Future<void> _onOpenSettingsRequest() => _openFromOutside(DesktopCommand.settings);
+
+  Future<void> _onOpenProxiesRequest() => _openFromOutside(DesktopCommand.proxies);
+
+  /// 响应窗口外面的菜单（原生菜单栏、托盘）：一层一层关掉上面盖着的页或弹框，切到 [page]。
   /// 用 maybePop：没保存的表单会先问「放弃修改？」。选「放弃」接着切，选「继续编辑」留在原处。
-  Future<void> _onOpenSettingsRequest() async {
+  Future<void> _openFromOutside(DesktopCommand page) async {
     final navigator = navigatorKey.currentState;
     while (navigator != null && navigator.canPop()) {
       final top = _topRoute(navigator);
@@ -96,7 +105,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       if (top.isActive) return;
     }
     if (!mounted) return;
-    _go(DesktopCommand.settings.branch!);
+    _go(page.branch!);
   }
 
   /// 最上面的路由。谓词第一次就返回 true，不关任何东西。

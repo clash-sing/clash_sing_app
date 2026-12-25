@@ -15,7 +15,7 @@ void main() {
   );
 
   void sync(TrayService tray, TrayMenuModel model) =>
-      tray.sync(model, onPower: (_) async {}, onMode: (_) async {});
+      tray.sync(model, onPower: (_) async {}, onMode: (_) async {}, onNode: () async {});
 
   const opened = MenuOpenedEvent(menuId: 1);
   const closed = MenuClosedEvent(menuId: 1);

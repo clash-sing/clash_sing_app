@@ -110,4 +110,45 @@ void main() {
     expect(long.length, lessThan(127));
     expect(long, endsWith('…'));
   });
+
+  group('换节点那一项', () {
+    TrayMenuModel make(ConnectionPhase phase, {TrayNode? node, ClientClashMode? mode}) =>
+        trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: mode ?? modes('Rule'), l10n: l10n, node: node);
+
+    test('连着、有下一个节点：「换一个」；没有下一个：「选节点」', () {
+      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true)).nodeLabel, '换一个');
+      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false)).nodeLabel, '选节点');
+    });
+
+    test('没连上时没有这一项；不给节点（别的平台）时也没有', () {
+      const node = TrayNode(current: 'node-a', canSwitch: true);
+      for (final phase in ConnectionPhase.values.where((p) => p != ConnectionPhase.connected)) {
+        expect(make(phase, node: node).nodeLabel, isNull, reason: '$phase');
+      }
+      expect(make(ConnectionPhase.connected).nodeLabel, isNull);
+    });
+
+    test('提示文字最后写现在用的节点，不显示的旗去掉；直连模式不写', () {
+      const node = TrayNode(current: '🇹🇼 node-a', canSwitch: true);
+      expect(make(ConnectionPhase.connected, node: node).tooltip, 'Clash Sing · 已连接 · 规则 · node-a');
+      expect(
+        make(ConnectionPhase.connected, node: node, mode: modes('Direct')).tooltip,
+        'Clash Sing · 已连接 · 直连',
+      );
+    });
+
+    test('节点名很长：提示文字不超过系统上限，也不切坏表情', () {
+      final tip = make(ConnectionPhase.connected, node: TrayNode(current: '🚀' * 200, canSwitch: true)).tooltip;
+      expect(tip.length, lessThan(127));
+      expect(tip, endsWith('🚀…'));
+    });
+
+    test('只换了节点：菜单内容没变，只有提示文字变', () {
+      final a = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true));
+      final b = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-b', canSwitch: true));
+      expect(a == b, isFalse);
+      expect(a.sameMenu(b), isTrue);
+      expect(a.sameMenu(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false))), isFalse);
+    });
+  });
 }

@@ -144,4 +144,15 @@ void main() {
       expect(branch(tester), 0);
     }, variant: macOS);
   });
+
+  testWidgets('托盘的「选节点」：同一套规则，关掉上面的页，切到节点页', (tester) async {
+    final rig = ShellRig();
+    addTearDown(rig.dispose);
+    await rig.pump(tester, width: 1000);
+    await cover(tester, const Scaffold(body: Text('二级页')));
+    desktopProxiesRequest.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('二级页'), findsNothing);
+    expect(branch(tester), 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
