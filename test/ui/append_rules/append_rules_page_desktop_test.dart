@@ -614,7 +614,7 @@ void main() {
       expect(stored(), ['process_name=example.exe>direct']);
     }, variant: windows);
 
-    testWidgets('macOS：没有「选择程序」；进程路径带着终端的反斜杠转义，换成「进程名」时是程序真正的名字', (tester) async {
+    testWidgets('Linux：没有「选择程序」；进程路径带着终端的反斜杠转义，换成「进程名」时是程序真正的名字', (tester) async {
       await pump(tester);
       expect(button, findsNothing);
       await pick(tester, 'rule-type', '进程路径');
@@ -622,6 +622,24 @@ void main() {
       await tester.enterText(input, r'/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome');
       await pick(tester, 'rule-type', '进程名');
       expect(text(tester).text, 'Google Chrome');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('macOS：沙盒不支持进程规则，不展示选择程序及应用分组，占位不含进程路径，粘贴路径不识别为进程规则', (tester) async {
+      await pump(tester);
+      expect(button, findsNothing);
+      expect(tester.widget<TextField>(input).decoration!.hintText, '域名、IP 或端口');
+
+      await tester.tap(key('rule-type'));
+      await tester.pumpAndSettle();
+      for (final label in ['应用', '进程名', '进程路径', '包名']) {
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(input, '/Applications/Example.app/Contents/MacOS/Example');
+      await tester.pumpAndSettle();
+      expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
     }, variant: macOS);
 
     testWidgets('保存：去引号、补 .exe；只有一对引号按没填处理；进程路径只写了文件名报格式错误', (tester) async {

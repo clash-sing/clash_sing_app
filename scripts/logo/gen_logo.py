@@ -21,6 +21,7 @@
 - android/.../mipmap-*/ic_launcher.png          旧版 Android 的启动图标
 - android/.../drawable-xhdpi/tv_banner.png      Android TV 桌面横幅
 - windows/runner/resources/app_icon.ico、assets/desktop/logo.ico   Windows 的应用、安装器、托盘图标
+- assets/desktop/tray_icon_macos.png            macOS 菜单栏单色 Template 图标（18×18pt @2x，36×36px / 144 DPI）
 - macos/.../AppIcon.appiconset/app_icon_*.png   macOS 的应用图标（圆角方块，四周留白）
 - ios/.../AppIcon.appiconset/Icon-App-*.png     iOS 的应用图标（满版方块，系统自己裁圆角）
 """
@@ -186,6 +187,14 @@ def main():
     frames = [render(icon, n) for n in [256, 128, 64, 48, 32, 24, 16]]
     for target in ["windows/runner/resources/app_icon.ico", "assets/desktop/logo.ico"]:
         write_ico(ROOT / target, frames)
+
+    # macOS 菜单栏 Template 图标：全身猫剪影（纯黑 + 透明底），36×36px 写入 144 DPI（18×18pt @2x），
+    # AppKit 开启 isIconTemplate 后随系统浅色/深色顶栏与点击高亮自动反色
+    tray_view = square_view(full, 0.06)
+    render(svg(full, "#000000", tray_view), 36).save(
+        ROOT / "assets/desktop/tray_icon_macos.png",
+        dpi=(144, 144),
+    )
 
     # macOS：圆角方块，四周留白（系统不替应用裁形状）
     mac = ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset"

@@ -1,13 +1,228 @@
 import Cocoa
 import FlutterMacOS
+import ServiceManagement
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  private static let desktopChannelName = "com.clashsing.desktop"
+
+  private var mainWindowCloseObserver: NSObjectProtocol?
+  private var desktopChannel: FlutterMethodChannel?
+  private var launchedAsLoginItem = false
+  private var readyToTerminate = false
+  private var terminatingInProgress = false
+  private var terminateTimeoutWorkItem: DispatchWorkItem?
+
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    detectLoginItemLaunch()
+    super.applicationWillFinishLaunching(notification)
+  }
+
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    detectLoginItemLaunch()
+    super.applicationDidFinishLaunching(notification)
+    if launchedAsLoginItem {
+      mainFlutterWindow?.orderOut(nil)
+    }
+    installMainWindowCloseObserver()
+    if let window = mainFlutterWindow,
+       let controller = window.contentViewController as? FlutterViewController {
+      configureDesktopChannel(
+        messenger: controller.engine.binaryMessenger,
+        window: window
+      )
+    }
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    terminateTimeoutWorkItem?.cancel()
+    terminateTimeoutWorkItem = nil
+    removeMainWindowCloseObserver()
+    super.applicationWillTerminate(notification)
+  }
+
+  deinit {
+    removeMainWindowCloseObserver()
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    return false
+  }
+
+  /// 使用 AppKit 标准的 `.terminateLater` + `reply(toApplicationShouldTerminate: true)`
+  /// 处理退出前停代理清理，避免 `FlutterAppDelegate` 首次返回 `.terminateCancel`
+  /// 导致外部 AppleEvent `quit` 收到 `userCanceledErr (-128)` 或打断系统重启/关机。
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if readyToTerminate {
+      return .terminateNow
+    }
+    guard let channel = desktopChannel else {
+      return .terminateNow
+    }
+    if terminatingInProgress {
+      return .terminateLater
+    }
+
+    terminatingInProgress = true
+
+    let finishTermination: () -> Void = { [weak self, weak sender] in
+      guard let self, !self.readyToTerminate else { return }
+      self.readyToTerminate = true
+      self.terminateTimeoutWorkItem?.cancel()
+      self.terminateTimeoutWorkItem = nil
+      sender?.reply(toApplicationShouldTerminate: true)
+    }
+
+    let timeout = DispatchWorkItem(block: finishTermination)
+    terminateTimeoutWorkItem = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: timeout)
+
+    channel.invokeMethod("prepareForTerminate", arguments: nil) { _ in
+      DispatchQueue.main.async(execute: finishTermination)
+    }
+    return .terminateLater
+  }
+
+  override func applicationShouldHandleReopen(
+    _ sender: NSApplication,
+    hasVisibleWindows flag: Bool
+  ) -> Bool {
+    if !flag {
+      revealMainWindow()
+    }
     return true
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+
+  /// 响应顶部菜单栏 `Settings… (⌘,)`：唤起主窗口并通知 Dart 层切至设置页。
+  @IBAction func openSettings(_ sender: Any?) {
+    revealMainWindow()
+    desktopChannel?.invokeMethod("onOpenSettings", arguments: nil)
+  }
+
+  private func revealMainWindow() {
+    guard let window = mainFlutterWindow else { return }
+    if window.isMiniaturized {
+      window.deminiaturize(self)
+    }
+    window.makeKeyAndOrderFront(self)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  private func detectLoginItemLaunch() {
+    if launchedAsLoginItem { return }
+    if ProcessInfo.processInfo.arguments.contains("--autostart") {
+      launchedAsLoginItem = true
+      return
+    }
+    guard let event = NSAppleEventManager.shared().currentAppleEvent,
+          event.eventID == AEEventID(kAEOpenApplication),
+          let propData = event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData)) else {
+      return
+    }
+    if propData.enumCodeValue == DescType(keyAELaunchedAsLogInItem) {
+      launchedAsLoginItem = true
+    }
+  }
+
+  func configureDesktopChannel(messenger: FlutterBinaryMessenger, window: NSWindow) {
+    if mainFlutterWindow == nil {
+      mainFlutterWindow = window
+    }
+    guard desktopChannel == nil else {
+      return
+    }
+    let channel = FlutterMethodChannel(
+      name: Self.desktopChannelName,
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(nil)
+        return
+      }
+      self.handleDesktopMethodCall(call, result: result)
+    }
+    desktopChannel = channel
+  }
+
+  private func handleDesktopMethodCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "getStartupInfo":
+      let windowAddr = mainFlutterWindow.map {
+        Int(bitPattern: Unmanaged.passUnretained($0).toOpaque())
+      } ?? 0
+      result([
+        "autoStartEnabled": SMAppService.mainApp.status == .enabled,
+        "launchedAsLoginItem": launchedAsLoginItem,
+        "mainWindowAddress": windowAddr,
+      ])
+    case "showWindow":
+      revealMainWindow()
+      result(nil)
+    case "getAutoStartEnabled":
+      result(SMAppService.mainApp.status == .enabled)
+    case "setAutoStartEnabled":
+      let enabled: Bool
+      if let dict = call.arguments as? [String: Any], let flag = dict["enabled"] as? Bool {
+        enabled = flag
+      } else if let flag = call.arguments as? Bool {
+        enabled = flag
+      } else {
+        enabled = false
+      }
+      do {
+        if enabled {
+          if SMAppService.mainApp.status != .enabled {
+            try SMAppService.mainApp.register()
+          }
+        } else {
+          if SMAppService.mainApp.status != .notRegistered {
+            try SMAppService.mainApp.unregister()
+          }
+        }
+        result(SMAppService.mainApp.status == .enabled)
+      } catch {
+        result(FlutterError(
+          code: "AUTO_START_FAILED",
+          message: error.localizedDescription,
+          details: nil
+        ))
+      }
+    case "terminateNow":
+      readyToTerminate = true
+      terminateTimeoutWorkItem?.cancel()
+      terminateTimeoutWorkItem = nil
+      result(nil)
+      DispatchQueue.main.async {
+        NSApp.terminate(nil)
+      }
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func installMainWindowCloseObserver() {
+    guard mainWindowCloseObserver == nil, let window = mainFlutterWindow else {
+      return
+    }
+    mainWindowCloseObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification,
+      object: window,
+      queue: .main
+    ) { [weak self] _ in
+      guard let self, !self.terminatingInProgress, !self.readyToTerminate else { return }
+      NSApp.terminate(nil)
+    }
+  }
+
+  private func removeMainWindowCloseObserver() {
+    if let observer = mainWindowCloseObserver {
+      NotificationCenter.default.removeObserver(observer)
+      mainWindowCloseObserver = nil
+    }
   }
 }

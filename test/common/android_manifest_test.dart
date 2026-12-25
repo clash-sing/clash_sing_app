@@ -87,4 +87,16 @@ void main() {
       contains('<cache-path name="update" path="update/" />'),
     );
   });
+
+  test('后台更新订阅的任务在单独的进程里跑：做完就结束，不和界面、内核共用', () {
+    // 和界面同一个进程时，会有两个 Flutter 引擎同时打开数据库；和内核（:remote）同一个进程时，
+    // 做完以后结束进程会断开 VPN
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
+    final job = RegExp(r'<service[^>]*android:name="\.SubscriptionUpdateJob"[^>]*>').firstMatch(manifest)?.group(0);
+    expect(job, isNotNull);
+    expect(job, contains('android:process=":update"'));
+    expect(job, contains('android:permission="android.permission.BIND_JOB_SERVICE"'));
+  });
 }

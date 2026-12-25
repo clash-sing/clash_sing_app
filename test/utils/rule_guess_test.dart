@@ -140,11 +140,21 @@ void main() {
     });
   });
 
-  test('macOS：斜杠开头的是进程路径，终端的转义去掉', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+  test('Linux：斜杠开头的是进程路径，终端的转义去掉', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expectGuess({
       r'/Applications/Example\ App.app/Contents/MacOS/Example\ App':
           'process_path=/Applications/Example App.app/Contents/MacOS/Example App',
+      'example.com/path': 'domain_suffix=example.com',
+    });
+  });
+
+  test('macOS：沙盒不支持按进程匹配，路径不误判为进程规则，包名不误判为 Android 包名', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expectGuess({
+      r'/Applications/Example\ App.app/Contents/MacOS/Example\ App': null,
+      '/usr/bin/curl': null,
+      'com.android.vending': 'domain_suffix=com.android.vending',
       'example.com/path': 'domain_suffix=example.com',
     });
   });

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -31,30 +32,32 @@ void main() {
     await roboto.load();
   });
 
-  test('「Certificate settings」的胶囊加上原因那一句，在 340 宽的屏上放得下（原因最多两行）', () {
+  for (final (screen, scale) in [(340.0, 1.0), (320.0, 1.3)]) {
+  test('证书问题的胶囊加上原因那一句，在 $screen 宽、字号 $scale 倍的屏上放得下（原因最多三行）', () {
     final en = lookupS(const Locale('en'));
-    expect(en.syncActionCertificate, 'Certificate settings');
+    expect(en.syncActionCertificateShort, 'Certificate');
     TextPainter paint(String text, double size, {double maxWidth = double.infinity, int? maxLines}) => TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontFamily: 'RobotoFlex', fontSize: size, fontWeight: FontWeight.w700),
+        style: TextStyle(fontFamily: 'RobotoFlex', fontSize: size * scale, fontWeight: FontWeight.w700),
       ),
       textDirection: TextDirection.ltr,
       maxLines: maxLines,
     )..layout(maxWidth: maxWidth);
 
     // 胶囊：字 13 号，左右各 14
-    final capsule = paint(en.syncActionCertificate, 13).width + 28;
-    // 这一行的宽：屏宽 340，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的）
-    const row = 340.0 - 28 - 26;
+    final capsule = paint(en.syncActionCertificateShort, 13).width + 28;
+    // 这一行的宽：屏宽，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的）
+    final row = screen - 28 - 26;
     // 失败标志 14 + 4，原因和胶囊之间 8
     final room = row - 14 - 4 - 8 - capsule;
     expect(room, greaterThan(80), reason: '胶囊宽 $capsule，原因只剩 $room');
-    final reason = paint(syncFailedText(en, SyncFailure.certificate), 12, maxWidth: room, maxLines: 2);
-    expect(reason.didExceedMaxLines, isFalse, reason: '原因在 $room 宽里要超过两行');
+    final reason = paint(syncFailedText(en, SyncFailure.certificate), 12, maxWidth: room, maxLines: 3);
+    expect(reason.didExceedMaxLines, isFalse, reason: '原因在 $room 宽里要超过三行');
   });
+  }
 
-  testWidgets('节点不能用的失败行：节点名长时原因也不被截掉；别的类别仍最多两行', (tester) async {
+  testWidgets('节点不能用的失败行：节点名长时原因也不被截掉；别的类别仍最多三行', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(340, 700);
     addTearDown(tester.view.reset);
@@ -88,14 +91,29 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.text(text)),
       );
       expect(paragraph.didExceedMaxLines, isFalse, reason: '「$text」被截掉了');
+      // 红字不是链接的样子，说明又占好几行：只有「How to fix this」那一行可点
+      final help = find.byKey(const ValueKey('subscription_failure_help'));
+      expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(tester.getRect(help).top), reason: text);
+      expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+      // 右边那颗键和这一行对齐，不悬在说明和它中间
+      final action = find.byKey(const ValueKey('subscription_failure_capsule'));
+      final link = find.descendant(of: help, matching: find.text(en.viewHelp));
+      expect(tester.getCenter(action).dy, closeTo(tester.getCenter(link).dy, 1), reason: text);
+      // 说明有几行时，失败标志在第一行旁边，不在正中间
+      final icon = find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.byIcon(CsIcons.syncProblem));
+      expect(tester.getRect(icon).center.dy - tester.getRect(find.text(text)).top, lessThan(12), reason: text);
     }
 
-    // 证书问题：仍最多两行，放不下时加省略号
+    // 证书问题：仍最多三行，放不下时加省略号
     error = DioException(type: DioExceptionType.badCertificate, requestOptions: RequestOptions());
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
     final certificate = tester.widget<Text>(find.text(syncFailedText(en, SyncFailure.certificate)));
-    expect(certificate.maxLines, 2);
+    expect(certificate.maxLines, 3);
     expect(certificate.overflow, TextOverflow.ellipsis);
+    // 屏幕窄，键上写短的；读屏念完整的
+    final action = find.byKey(const ValueKey('subscription_failure_action'));
+    expect(find.descendant(of: action, matching: find.text('Certificate')), findsOneWidget);
+    expect(tester.getSemantics(action).label, 'Certificate settings, $kRowName');
   });
 }

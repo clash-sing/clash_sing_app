@@ -24,10 +24,18 @@ class MergeSingboxConfig {
   @visibleForTesting
   static bool? debugKernelRunsAsService;
 
+  /// 测试用：覆盖 [_supportsProcessRules] 的平台判断；为 null 时按平台判断。
+  @visibleForTesting
+  static bool? debugSupportsProcessRules;
+
   /// 内核是否由系统服务（clash_sing_service）以 LocalSystem / root 身份启动。
   /// Windows、Linux 是；Android 上内核在 App 自己的权限下运行。
   static bool get _kernelRunsAsService =>
       debugKernelRunsAsService ?? (io.Platform.isWindows || io.Platform.isLinux);
+
+  /// 当前平台内核是否支持按进程匹配（macOS NetworkExtension 沙盒不支持 findConnectionOwner）。
+  static bool get _supportsProcessRules =>
+      debugSupportsProcessRules ?? (debugKernelRunsAsService ?? !io.Platform.isMacOS);
 
   static Future<void> merge() async {
     final repository = sl<ProfileRepository>();
@@ -297,6 +305,9 @@ class MergeSingboxConfig {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
     for (final entry in appendRules) {
+      if (!_supportsProcessRules && isProcessRule(entry.ruleType)) {
+        continue;
+      }
       final Map<String, dynamic> condition = _ruleCondition(entry);
       final String? group = ruleTargetGroup(entry.target);
       Map<String, dynamic>? ruleMap;
@@ -382,14 +393,22 @@ class MergeSingboxConfig {
 
   static Future<void> _writeUsingConfig(SingBox singBox, ProfileEntry entry) async {
     final io.File file = await CoreStorage().getUsingConfig();
-    if (!await file.exists()) {
-      await file.create(recursive: true);
-    }
+    await file.parent.create(recursive: true);
     // Android 17 及以上隧道改用 gvisor 协议栈，订阅自带的也换掉：system / mixed 的 TCP 转发
     // 会被系统的本地网络保护拦住（见 tun_stack.dart）
     final Map<String, dynamic> config = singBox.toJson();
     applyTunStack(config, await resolveTunStack());
-    await file.writeAsString(jsonEncode(config));
+    final json = jsonEncode(config);
+    if (io.Platform.isWindows) {
+      // 内核正在读这个文件时，Windows 不让改名覆盖
+      await file.writeAsString(json);
+    } else {
+      // 写完再替换：进程可能中途被系统结束，不留下半截文件。
+      // 用同步的：几次合并可能同时在跑，不让它们交叉写同一个临时文件
+      io.File('${file.path}.tmp')
+        ..writeAsStringSync(json)
+        ..renameSync(file.path);
+    }
     // 两键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
     try {
       CoreStorage().setUsingConfig(file.parent.path);

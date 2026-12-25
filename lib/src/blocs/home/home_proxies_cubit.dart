@@ -98,12 +98,18 @@ class HomeProxiesCubit extends Cubit<HomeProxiesState> {
               outbound.tag != singBox.defaultGroup,
         ),
       );
+      // 只列默认组的成员：内核不接受在一个组里选它没有收的分组或节点
+      final byTag = {for (final outbound in allOutbounds) outbound.tag: outbound};
+      final members = singBox.outbounds
+          .firstWhereOrNull((outbound) => outbound.tag == singBox.defaultGroup)
+          ?.groupOutbounds;
       _emitIfChanged(
         HomeProxiesState(
           defaultGroup: singBox.defaultGroup,
           selectedGroupItem: selectedGroupItem,
           outboundGroups: outboundGroups,
           allOutbounds: allOutbounds,
+          groupMembers: [for (final tag in members ?? const <String>[]) ?byTag[tag]],
         ),
       );
     } else {
@@ -118,12 +124,8 @@ class HomeProxiesCubit extends Cubit<HomeProxiesState> {
     return state.defaultGroup;
   }
 
-  String? getSelectedGroupOrOutbound() {
-    if (state.outboundGroups.isNotEmpty) {
-      return state.outboundGroups.last.tag;
-    }
-    return state.selectedGroupItem?.tag;
-  }
+  /// 默认组里选中的成员。选中的是分组时就是这个分组，不管它里面又选中了哪个分组。
+  String? getSelectedMember() => state.outboundGroups.firstOrNull?.tag ?? state.selectedGroupItem?.tag;
 
   void changeOutbound(String outboundTag) {
     final defaultGroup = state.defaultGroup;

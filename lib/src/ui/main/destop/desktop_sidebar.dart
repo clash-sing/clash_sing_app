@@ -155,7 +155,8 @@ class DesktopSidebar extends StatelessWidget {
               if (titleBarInset)
                 // macOS：这一条是窗口的顶，红黄绿三个按钮在它的左边。不写应用名（系统菜单栏里有），
                 // 整条能拖动窗口
-                const DragToMoveArea(child: SizedBox(height: 30, width: double.infinity))
+                // ignore: prefer_const_constructors
+                DragToMoveArea(child: const SizedBox(height: 30, width: double.infinity))
               else
               // 品牌一行：和页面标题同一条基线。没有系统标题栏的平台（Windows）上这一行能拖动窗口
               _Draggable(

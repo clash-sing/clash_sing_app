@@ -1863,6 +1863,7 @@ void main() {
       selectedGroupItem: node,
       outboundGroups: s.outboundGroups,
       allOutbounds: s.allOutbounds,
+      groupMembers: s.groupMembers,
     );
     ClientGroupItem node(String tag) => ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
 
@@ -2148,6 +2149,21 @@ void main() {
 
     /// 节点块的读屏名称。
     String spoken(WidgetTester tester) => tester.getSemantics(find.byKey(const ValueKey('node-tile'))).label;
+
+    testWidgets('代理组列表只列默认组的成员，选中的是默认组自己的那个成员', (tester) async {
+      final c = nested(OutboundType.selector, inner: true);
+      await openWith(tester, c);
+      await tester.tap(find.byKey(const ValueKey('group-tile')));
+      await tester.pumpAndSettle();
+
+      final picker = tester.widget<HomeGroupPicker>(find.byType(HomeGroupPicker));
+      expect(picker.options.map((o) => o.tag), ['inner', 'node-0', 'node-1'], reason: 'auto 是 inner 的成员，在默认组里选不了');
+      expect(picker.options[picker.selected].tag, 'inner');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('group-tile')), matching: find.text('inner (3)')),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('读屏名称和看得见的小字一致：能换节点时读提示、节点名和「超时」', (tester) async {
       await openWith(tester, nested(OutboundType.selector));

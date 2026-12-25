@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import androidx.core.content.FileProvider
@@ -57,6 +58,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStart() {
+        SubscriptionUpdateJob.yieldToUi(this)
+        super.onStart()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(STATE_PENDING_IMPORT_LINKS, ArrayList(pendingImportLinks))
@@ -91,6 +97,19 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.notImplemented()
                 }
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SubscriptionUpdateJob.CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> {
+                    SubscriptionUpdateJob.schedule(this, (call.arguments as Number?)?.toLong())
+                    result.success(null)
+                }
+                "waitForUpdateToStop" -> waitForUpdateToStop(result)
+                else -> result.notImplemented()
             }
         }
         MethodChannel(
@@ -153,6 +172,17 @@ class MainActivity : FlutterActivity() {
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    // 更新进程只要写完手上的内容，通常很快；最多等 10 秒，不让界面一直等
+    private fun waitForUpdateToStop(result: MethodChannel.Result) {
+        thread {
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            while (SubscriptionUpdateJob.isUpdating(this) && SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(50)
+            }
+            runOnUiThread { result.success(null) }
+        }
     }
 
     private fun getAllApps(result: MethodChannel.Result) {

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Directory, File;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data' show ByteData;
 
 import 'package:clash_sing_app/src/injection.dart';
@@ -204,6 +204,7 @@ void main() {
 
     tearDown(() async {
       MergeSingboxConfig.debugKernelRunsAsService = null;
+      MergeSingboxConfig.debugSupportsProcessRules = null;
       sl.reset();
       await db.close();
       try {
@@ -217,6 +218,22 @@ void main() {
       final file = await CoreStorage().getUsingConfig();
       return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     }
+
+    test('重写生效配置时，新的写完之前旧的一直完整：中途进程被结束也不会留下半截文件', () async {
+      await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: kMergeConfigJson);
+      await MergeSingboxConfig.merge();
+      final file = await CoreStorage().getUsingConfig();
+      final before = await file.readAsString();
+      // 一直开着旧文件：直接在原文件上清空再写的话，从这里读到的就不是原来的内容了
+      final old = await file.open();
+      addTearDown(old.close);
+
+      SettingsStorage().testUrl = 'https://example.com/changed';
+      await MergeSingboxConfig.merge();
+
+      expect(utf8.decode(await old.read(before.length * 4)), before);
+      expect(await file.readAsString(), contains('https://example.com/changed'));
+    }, skip: Platform.isWindows ? 'Windows 上直接写原文件（内核可能正在读，换不了）' : false);
 
     test('指定了代理组的规则:走那个组;组不在了、没有成员、同名的不是组时走默认代理', () async {
       final id = await profileRepo.addProfile(
@@ -280,6 +297,25 @@ void main() {
       ]);
       // 库里留着用户写的原文
       expect(ruleRepo.effectiveRules(id).first.value, 'Example.exe');
+    });
+
+    test('不支持进程规则的平台（如 macOS 沙盒）：合并时跳过 process_name / process_path，其余规则照常保留', () async {
+      MergeSingboxConfig.debugSupportsProcessRules = false;
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('macOS 订阅'),
+        configJson: kMergeConfigJson,
+      );
+      await ruleRepo.add(profileId: id, target: 'reject', ruleType: 'process_name', value: 'clash_sing_app');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'process_path', value: '/usr/bin/curl');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'domain', value: 'keep.example.com');
+
+      final merged = await mergeAndRead();
+      final rules = ((merged['route'] as Map<String, dynamic>)['rules'] as List).cast<Map<String, dynamic>>();
+
+      expect(rules.any((r) => r.containsKey('process_path_regex') || r.containsKey('process_name') || r.containsKey('process_path')), isFalse);
+      expect(rules.first['domain'], ['keep.example.com']);
+      // 数据库中存量规则不被静默删除
+      expect(ruleRepo.effectiveRules(id), hasLength(3));
     });
 
     test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {

@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
@@ -681,7 +682,7 @@ void main() {
       // 设置页的组名去掉后面括号里的说明
       final group = l10n.settingsSubscriptionDefaults.split(RegExp(r'（| \(')).first.toLowerCase();
       expect(l10n.subscriptionPersonalizationTitle.toLowerCase(), contains(group), reason: '$locale');
-      expect(l10n.saveFailedCertificate, contains(l10n.allowInsecure), reason: '$locale');
+      expect(saveFailedText(l10n, SyncFailure.certificate), contains(l10n.allowInsecure), reason: '$locale');
     }
   });
 
@@ -919,8 +920,8 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
-      expect(l10n.saveFailedCertificate, contains('允许不安全连接'));
+      expect(find.descendant(of: line, matching: find.text(saveFailedText(l10n, SyncFailure.certificate))), findsOneWidget);
+      expect(saveFailedText(l10n, SyncFailure.certificate), contains('允许不安全连接'));
       expect(find.byType(SnackBar), findsNothing);
       final height = tester.getSize(line).height;
 
@@ -939,7 +940,7 @@ void main() {
       });
       await waitFor(tester, () => !tester.element(find.byKey(const ValueKey('subscription-link'))).read<AddSubscriptionCubit>().state.isLoading);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
+      expect(find.descendant(of: line, matching: find.text(saveFailedText(l10n, SyncFailure.certificate))), findsOneWidget);
       expect(tester.getSize(line).height, height);
 
       // 改了链接：撤掉
@@ -1003,6 +1004,48 @@ void main() {
       expect(profiles.getProfiles().single.allowInsecure, isNull);
     });
 
+    testWidgets('保存失败的说明下面有「查看解决办法」：打开和这一次失败对应的帮助页', (tester) async {
+      final launched = <String>[];
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+        if (call.method == 'launch') launched.add((call.arguments as Map)['url'].toString());
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, null));
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      final line = find.byKey(const ValueKey('save-failure'));
+      final help = find.byKey(const ValueKey('link-note-help'));
+      for (final (url, page) in [
+        ('https://slow.example.com/sub', 'server-no-response'),
+        ('ss://example', 'not-a-subscription-link'),
+      ]) {
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), url);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('save-subscription')));
+        await tester.pump();
+        await waitFor(tester, () => line.evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        // 「查看解决办法」挨着上面的说明，离下面的按钮远
+        final link = tester.getRect(find.descendant(of: help, matching: find.text('查看解决办法')));
+        expect(link.top - tester.getRect(line).bottom, lessThanOrEqualTo(8), reason: url);
+        expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+        // 说明有好几行，红字看不出能点：点它不打开网页
+        final before = launched.length;
+        await tester.tap(find.descendant(of: line, matching: find.byType(Text)));
+        await tester.pump();
+        expect(launched, hasLength(before), reason: url);
+        await tester.tap(help);
+        await tester.pump();
+        expect(launched.last, 'https://clashsing.com/docs/help/$page/', reason: url);
+      }
+    });
+
     testWidgets('不是证书问题的失败（超时）：不给「允许不安全连接」', (tester) async {
       await bootstrapDb(tester);
       mockClipboard(tester, 'https://slow.example.com/sub');
@@ -1053,7 +1096,7 @@ void main() {
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       // 那一句指向下面的三格（和设置页同一个名字），不再让人去开全局开关
-      expect(l10n.saveFailedCertificate, contains('下面的「允许不安全连接」'));
+      expect(saveFailedText(l10n, SyncFailure.certificate), contains('下面的「允许不安全连接」'));
       expect(choice, findsOneWidget);
       expect(SettingsStorage().allowInsecureConnections, isFalse);
       await tester.ensureVisible(choice);
@@ -1166,8 +1209,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
       final l10n = S.of(tester.element(line));
-      expect(find.descendant(of: line, matching: find.text(l10n.saveFailedCertificate)), findsOneWidget);
-      expect(l10n.saveFailedCertificate, isNot(contains(', You')));
+      expect(find.descendant(of: line, matching: find.text(saveFailedText(l10n, SyncFailure.certificate))), findsOneWidget);
+      expect(saveFailedText(l10n, SyncFailure.certificate), isNot(contains(', You')));
       // 在屏幕宽度以内
       expect(tester.getRect(line).right, lessThanOrEqualTo(320));
     });
@@ -1189,6 +1232,8 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(line, findsOneWidget);
+      // 帮助页没有写这种失败
+      expect(find.byKey(const ValueKey('link-note-help')), findsNothing);
       final frame = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(FieldFrame));
       expect(tester.widget<FieldFrame>(frame).error, isFalse);
     });
@@ -1558,6 +1603,8 @@ void main() {
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
       expect(find.text('保存失败：内容不是订阅'), findsOneWidget);
+      // 帮助页没有写这种失败
+      expect(find.byKey(const ValueKey('link-note-help')), findsNothing);
     });
 
     testWidgets('添加时只敲了空白：不算填了东西，返回不问', (tester) async {
