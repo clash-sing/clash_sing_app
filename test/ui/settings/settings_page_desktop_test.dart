@@ -138,6 +138,15 @@ void main() {
       expect(find.text('登录系统时自动启动'), findsOneWidget);
     }, variant: macOS);
 
+    bool autoStartShown(WidgetTester tester) => tester
+        .widget<CsSwitch>(
+          find.descendant(
+            of: find.ancestor(of: find.text('开机自启'), matching: find.byType(ListTile)),
+            matching: find.byType(CsSwitch),
+          ),
+        )
+        .value;
+
     // 桥接只在 macOS 主机上真的发出去，别的主机上跑不了
     testWidgets('macOS：在系统设置里改了登录项，回到窗口时开关跟着变', (tester) async {
       const channel = MethodChannel('com.clashsing.desktop');
@@ -146,19 +155,11 @@ void main() {
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
       await AutoStartService.instance.refresh();
       await open(tester, size: const Size(664, 1400));
-      bool shown() => tester
-          .widget<CsSwitch>(
-            find.descendant(
-              of: find.ancestor(of: find.text('开机自启'), matching: find.byType(ListTile)),
-              matching: find.byType(CsSwitch),
-            ),
-          )
-          .value;
-      expect(shown(), isTrue);
+      expect(autoStartShown(tester), isTrue);
       on = false;
       await AutoStartService.instance.refresh();
       await tester.pumpAndSettle();
-      expect(shown(), isFalse);
+      expect(autoStartShown(tester), isFalse);
     }, variant: macOS, skip: !io.Platform.isMacOS);
 
     testWidgets('macOS：打开自启、系统不让：开关仍是关，写去哪里允许；关掉自启不写', (tester) async {
@@ -177,12 +178,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text(hint), findsOneWidget, reason: '系统报错：$throws');
+        expect(autoStartShown(tester), isFalse, reason: '系统报错：$throws');
         // 要照着去另一个 App 里找，留的时间比一般的提示长
         await tester.pump(const Duration(seconds: 6));
         expect(find.text(hint), findsOneWidget);
-        await tester.pumpAndSettle(const Duration(seconds: 1));
-        await tester.pump(const Duration(seconds: 10));
+        // 7 秒到了就收起
+        await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
+        expect(find.text(hint), findsNothing, reason: '系统报错：$throws');
       }
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => call.method == 'getAutoStartEnabled');
       await AutoStartService.instance.refresh();
