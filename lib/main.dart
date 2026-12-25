@@ -22,6 +22,7 @@ import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.d
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/common/background_traffic.dart';
 import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
@@ -196,6 +197,8 @@ void main(List<String> args) async {
 
   // 订阅自动更新：runApp 后启动；首帧后延迟首次补齐，之后按周期轮询
   sl<SubscriptionAutoUpdater>().start();
+
+  if (io.Platform.isAndroid) BackgroundTraffic(sl<VpnBloc>()).start();
 
   // 订阅面板的一键导入：首帧之后再取启动 App 的那个链接，路由这时已经建好。
   // 只打开填好链接的添加订阅页，保存由用户点

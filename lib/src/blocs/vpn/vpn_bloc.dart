@@ -55,6 +55,9 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   StreamSubscription<List<ClientGroup>>? _groupSub;
   StreamSubscription<ClientStatus>? _clientStatusSub;
 
+  /// 要不要接收流量状态（见 [VpnTrafficWatchChanged]）。
+  bool _watchTraffic = true;
+
   VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _clock = clock ?? DateTime.now,
@@ -73,6 +76,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     on<_VpnClientStatusUpdated>(_onClientStatusUpdated);
     on<_VpnErrorOccurred>(_onError);
     on<VpnFailureCleared>(_onFailureCleared);
+    on<VpnTrafficWatchChanged>(_onTrafficWatchChanged);
   }
 
   Future<void> _onInit(VpnInitRequested event, Emitter<VpnState> emit) async {
@@ -94,11 +98,29 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
       (groups) => add(_VpnGroupUpdated(groups)),
       'groupStream',
     );
+    if (_watchTraffic) _subscribeTraffic();
+  }
+
+  /// [skipFirst]：内核对新的监听先发一条网速为 0 的状态，下一秒才是真实网速。
+  void _subscribeTraffic({bool skipFirst = false}) {
     _clientStatusSub = _subscribeSafely(
-      () => _singBox.connectedStatusStream,
+      () => skipFirst ? _singBox.connectedStatusStream.skip(1) : _singBox.connectedStatusStream,
       (status) => add(_VpnClientStatusUpdated(status)),
       'connectedStatusStream',
     );
+  }
+
+  void _onTrafficWatchChanged(VpnTrafficWatchChanged event, Emitter<VpnState> emit) {
+    if (event.watching == _watchTraffic) return;
+    _watchTraffic = event.watching;
+    if (!_initialized) return;
+    if (_watchTraffic) {
+      // 连着时跳过那条 0，否则每次回到 App 网速都先变成 0
+      _subscribeTraffic(skipFirst: state.proxyState is ProxyStarted);
+    } else {
+      _clientStatusSub?.cancel();
+      _clientStatusSub = null;
+    }
   }
 
   Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) {
