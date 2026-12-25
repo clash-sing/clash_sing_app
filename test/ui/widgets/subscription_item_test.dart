@@ -632,6 +632,13 @@ void main() {
     expect(tester.widget<Capsule>(help).focusColor, text.style!.color);
   });
 
+  testWidgets('键盘焦点停在「重试」上时描边也用字色，和同一行的另外两颗一样', (tester) async {
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    final text = tester.widget<Text>(find.text('重试'));
+    expect(tester.widget<Capsule>(find.byKey(const ValueKey('subscription_failure_action'))).focusColor, text.style!.color);
+  });
+
   testWidgets('字号 1.3 倍：失败的红字和上面那一行之间仍有空隙；失败标志和红字在同一行', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

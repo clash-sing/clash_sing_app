@@ -294,6 +294,7 @@ class SubscriptionFailureLine extends StatelessWidget {
       // 它所在的一行按 48 高排：胶囊不跟着系统字号长高，字号另外封顶
       grow: false,
       color: fill,
+      focusColor: ink,
       semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
       onTap: busy ? null : () => _act(context, action, profileId, l10n),
       child: CapsuleLabel(
