@@ -18,10 +18,10 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -570,6 +570,12 @@ void main() {
     expect(tester.getRect(copyIcon).left, greaterThan(tester.getRect(find.text('复制问题')).right));
     expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
     expect(tester.getSize(copy).width, greaterThanOrEqualTo(48));
+    // 有底色的胶囊，和「重试」同一种底、同一个高度：看得出能点
+    Finder body(Finder of) => find.descendant(of: of, matching: find.byWidgetPredicate((w) => w is Container && w.decoration is ShapeDecoration));
+    Color fill(Finder of) => (tester.widget<Container>(body(of)).decoration! as ShapeDecoration).color!;
+    expect(fill(copy), fill(action));
+    expect(fill(copy).a, greaterThan(0));
+    expect(tester.getSize(body(copy)).height, tester.getSize(body(action)).height);
     // 和「查看解决办法」同一行，不挨在一起
     expect(tester.getCenter(copy).dy, tester.getCenter(help).dy);
     final link = tester.getRect(find.descendant(of: help, matching: find.byIcon(CsIcons.openInNew)));
@@ -616,14 +622,14 @@ void main() {
     await failWith(tester, TimeoutException('slow'));
     await tester.pumpAndSettle();
     expect(tester.getSemantics(copy), isSemantics(label: '复制问题，订阅A', hasTapAction: true, isButton: true));
-    expect(tester.widget<Pressable>(copy).focusColor, tester.widget<Text>(find.text('复制问题')).style!.color);
+    expect(tester.widget<Capsule>(copy).focusColor, tester.widget<Text>(find.text('复制问题')).style!.color);
   });
 
   testWidgets('键盘焦点停在「查看解决办法」上时描边用字色：深蓝块的底色和默认的描边同色，看不见', (tester) async {
     await failWith(tester, TimeoutException('slow'));
     await tester.pumpAndSettle();
     final text = tester.widget<Text>(find.text('查看解决办法'));
-    expect(tester.widget<Pressable>(help).focusColor, text.style!.color);
+    expect(tester.widget<Capsule>(help).focusColor, text.style!.color);
   });
 
   testWidgets('字号 1.3 倍：失败的红字和上面那一行之间仍有空隙；失败标志和红字在同一行', (tester) async {

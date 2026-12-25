@@ -654,7 +654,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     liveRegion: true,
     child: Text(
       text,
-      style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+      style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
     ),
   );
 
@@ -985,6 +985,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                                 url: _linkHelpUrl,
                                 problem: _linkProblem,
                                 color: AppTone.of(context).ink,
+                                fill: AppTone.of(context).card,
                                 note: _note(_linkNote, key: _linkNoteKey),
                               ),
                             ),

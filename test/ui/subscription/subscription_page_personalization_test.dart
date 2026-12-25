@@ -28,6 +28,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1113,19 +1114,73 @@ void main() {
         await tester.pump();
         await waitFor(tester, () => line.evaluate().isNotEmpty);
         await tester.pumpAndSettle();
-        // 「查看解决办法」挨着上面的说明，离下面的按钮远
-        final link = tester.getRect(find.descendant(of: help, matching: find.text('查看解决办法')));
-        expect(link.top - tester.getRect(line).bottom, lessThanOrEqualTo(8), reason: url);
         expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
-        // 说明有好几行，红字看不出能点：点它不打开网页
-        final before = launched.length;
-        await tester.tap(find.descendant(of: line, matching: find.byType(Text)));
-        await tester.pump();
-        expect(launched, hasLength(before), reason: url);
         await tester.tap(help);
         await tester.pump();
         expect(launched.last, 'https://clashsing.com/docs/help/$page/', reason: url);
       }
+    });
+
+    testWidgets('保存失败占的地方小：说明一行、动作一行，下面的几块只让开 72 以内；两个动作是有底色的胶囊，看得出能点', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      final below = find.byKey(const ValueKey('paste-link'));
+      final before = tester.getRect(below).top;
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(below).top - before, lessThanOrEqualTo(72));
+      for (final (key, icon) in [('link-note-help', CsIcons.openInNew), ('link-note-copy', CsIcons.contentCopy)]) {
+        final action = find.byKey(ValueKey(key));
+        expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+        expect(find.descendant(of: action, matching: find.byIcon(icon)), findsOneWidget);
+        // 看得见的那一块：和「粘贴」那一块同一种底色，不压着说明，也不挨着下面的按钮
+        final body = find.descendant(
+          of: action,
+          matching: find.byWidgetPredicate((w) => w is Container && w.decoration is ShapeDecoration),
+        );
+        expect((tester.widget<Container>(body).decoration! as ShapeDecoration).color, AppTone.of(tester.element(body)).card);
+        expect(tester.getSize(body).height, 32);
+        expect(tester.getRect(body).top, greaterThanOrEqualTo(tester.getRect(line).bottom + 4));
+        expect(tester.getRect(below).top, greaterThanOrEqualTo(tester.getRect(body).bottom + 8));
+      }
+    });
+
+    testWidgets('屏窄、字长，两颗胶囊一行放不下时先去掉图标，仍是一行', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(260, 640);
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      final help = find.byKey(const ValueKey('link-note-help'));
+      final copy = find.byKey(const ValueKey('link-note-copy'));
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => help.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(copy).dy, tester.getCenter(help).dy);
+      expect(find.descendant(of: help, matching: find.byType(Icon)), findsNothing);
+      expect(find.descendant(of: copy, matching: find.byType(Icon)), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('原因不明的保存失败：页面写着报错原文，「复制问题」只写「保存失败」', (tester) async {
@@ -1311,7 +1366,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，订阅的配置离不开它')),
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用')),
         findsOneWidget,
       );
     });
@@ -1741,7 +1796,7 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      expect(find.text('保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'), findsOneWidget);
+      expect(find.text('订阅地址找不到（404），到服务商重新复制'), findsOneWidget);
     });
 
     testWidgets('添加本地文件、内容读不懂：仍写「内容不是订阅」（本地文件没有服务商可找）', (tester) async {

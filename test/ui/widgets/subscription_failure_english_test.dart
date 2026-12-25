@@ -93,8 +93,13 @@ void main() {
       expect(paragraph.didExceedMaxLines, isFalse, reason: '「$text」被截掉了');
       // 红字不是链接的样子，说明又占好几行：只有下面一行的两处动作可点
       final help = find.byKey(const ValueKey('subscription_failure_help'));
-      expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(tester.getRect(help).top), reason: text);
+      final words = tester.getRect(find.descendant(of: help, matching: find.text(en.viewHelp)));
+      expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(words.top - 4), reason: text);
       expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+      // 说明用满这一行的宽度，不给下面那颗键让位置
+      final box = tester.renderObject<RenderBox>(find.text(text));
+      final line = tester.getRect(find.byKey(const ValueKey('subscription_failure')));
+      expect(box.constraints.maxWidth, closeTo(line.width - 18, 1), reason: text);
       // 右边那颗键和这一行对齐，不悬在说明和它中间
       final action = find.byKey(const ValueKey('subscription_failure_capsule'));
       final link = find.descendant(of: help, matching: find.text(en.viewHelp));

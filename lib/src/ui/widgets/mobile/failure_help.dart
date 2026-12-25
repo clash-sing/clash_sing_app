@@ -1,15 +1,16 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// 留在页面上的失败说明 [note]，下面一行两个动作：「查看解决办法」用浏览器打开 [url]，
+/// 留在页面上的失败说明 [note]，下面一行两颗小胶囊：「查看解决办法」用浏览器打开 [url]，
 /// 「复制问题」把 [problem] 放进剪贴板，贴给 AI 问。
 ///
-/// 可点的只有这两处字：说明是红字，看不出能点，它所在的那一块点了可能是别的事（例如设为当前）。
-/// [url] 是 null（没有对应的帮助页）时只有说明。
+/// 能点的只有胶囊：说明是红字，看不出能点，它所在的那一块点了可能是别的事（例如设为当前）。
+/// [url] 是 null（没有对应的帮助页）时只有说明，[trailing] 也不画：由外面自己排。
 class FailureHelp extends StatelessWidget {
   const FailureHelp({
     super.key,
@@ -17,26 +18,30 @@ class FailureHelp extends StatelessWidget {
     required this.url,
     required this.problem,
     required this.color,
+    required this.fill,
     this.linkKey,
     this.copyKey,
     this.subject,
-    this.besideButton = false,
+    this.trailing,
   });
 
   final Widget note;
   final String? url;
   final String? problem;
 
-  /// 两个动作的字色。
+  /// 两颗胶囊的字色。
   final Color color;
+
+  /// 胶囊的底色。
+  final Color fill;
   final Key? linkKey;
   final Key? copyKey;
 
   /// 是谁的失败（订阅名）：一页上有好几处时，读屏在动作后面念它。
   final String? subject;
 
-  /// 右边有一颗键和这一行并排：字在 48 高的正中间，和键对齐。没有时字靠上，挨着它说的那段说明。
-  final bool besideButton;
+  /// 和动作同一行、靠右的一颗键（订阅条目的「重试」）。
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -44,32 +49,73 @@ class FailureHelp extends StatelessWidget {
     final problem = this.problem;
     if (url == null) return note;
     final l10n = S.of(context);
-    final style = TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: color);
-    Widget action(String label, {Key? key, String? tapHint, required VoidCallback onTap, Widget? icon, double gap = 0}) => Pressable(
+    final trailing = this.trailing;
+    // 右边有键时，这一行的高度写死，字号和那颗键一样封顶
+    final scaler = trailing == null ? MediaQuery.textScalerOf(context) : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final style = CapsuleLabel.styleOf(CapsuleSize.action, color).copyWith(fontSize: _fontSize);
+    Widget action(String label, IconData? icon, {Key? key, String? tapHint, required VoidCallback onTap}) => Capsule(
       key: key,
-      link: true,
+      size: CapsuleSize.action,
+      padding: const EdgeInsets.symmetric(horizontal: _side),
+      grow: trailing == null,
+      color: fill,
+      focusColor: color,
       semanticLabel: subject == null ? label : '$label${l10n.a11ySeparator}$subject',
       tapHint: tapHint,
-      // 默认的描边色和当前订阅那一块的底色相同
-      focusColor: color,
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Align(
-          alignment: besideButton ? AlignmentDirectional.centerStart : AlignmentDirectional.topStart,
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(top: besideButton ? 0 : 6, end: gap),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: Text(label, style: style)),
-                if (icon != null) ...[const SizedBox(width: 4), ExcludeSemantics(child: icon)],
-              ],
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CjkLift(
+            text: label,
+            fontSize: _fontSize,
+            child: Text(label, maxLines: 1, textScaler: scaler, style: style),
           ),
-        ),
+          if (icon != null) ...[const SizedBox(width: _iconGap), Icon(icon, size: _icon, color: color)],
+        ],
+      ),
+    );
+    double widthOf(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width + _side * 2 + _iconGap + _icon;
+      painter.dispose();
+      return width;
+    }
+
+    // 两颗胶囊之间的空隙不算点中外面的那一块（例如设为当前）
+    final actions = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () {},
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // 屏窄、字长，一行放不下时先去掉图标，再放不下才折行
+          final icons = widthOf(l10n.viewHelp) + _between + widthOf(l10n.copyProblem) <= box.maxWidth;
+          return Wrap(
+            spacing: _between,
+            children: [
+              action(
+                l10n.viewHelp,
+                // 打开的是网页
+                icons ? CsIcons.openInNew : null,
+                key: linkKey,
+                tapHint: l10n.opensInBrowser,
+                onTap: () => launchUrl(Uri.parse(url)),
+              ),
+              if (problem != null)
+                action(
+                  l10n.copyProblem,
+                  icons ? CsIcons.contentCopy : null,
+                  key: copyKey,
+                  onTap: () => copyText(context, problem, message: l10n.problemCopied),
+                ),
+            ],
+          );
+        },
       ),
     );
     return Padding(
@@ -79,30 +125,26 @@ class FailureHelp extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           note,
-          // 字号调大、放不下时，「复制问题」折到下一行。两处之间的空隙算在前一处里：
-          // 这一行外面整块可点，手指落在空隙里不该点中别的事
-          Wrap(
-            children: [
-              action(
-                l10n.viewHelp,
-                key: linkKey,
-                tapHint: l10n.opensInBrowser,
-                onTap: () => launchUrl(Uri.parse(url)),
-                // 打开的是网页
-                icon: Icon(CsIcons.openInNew, size: 13, color: color),
-                gap: 16,
-              ),
-              if (problem != null)
-                action(
-                  l10n.copyProblem,
-                  key: copyKey,
-                  onTap: () => copyText(context, problem, message: l10n.problemCopied),
-                  icon: Icon(CsIcons.contentCopy, size: 13, color: color),
-                ),
-            ],
-          ),
+          if (trailing == null)
+            actions
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // 靠左、按胶囊的宽度：右边空着的地方不归这两个动作
+                Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: actions)),
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ),
         ],
       ),
     );
   }
+
+  static const double _fontSize = 12;
+  static const double _side = 10;
+  static const double _icon = 13;
+  static const double _iconGap = 4;
+  static const double _between = 6;
 }

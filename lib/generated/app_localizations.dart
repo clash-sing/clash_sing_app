@@ -1904,67 +1904,67 @@ abstract class S {
   /// 保存订阅时证书没有通过校验；device：手机、平板写 phone，电脑写 other
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：证书问题。请先核对{device, select, phone{手机} other{设备}}的日期和时间再保存；仍不行请联系服务商。服务商确认可以跳过时，再把下面的「允许不安全连接」设为「开启」。'**
+  /// **'证书问题：先核对{device, select, phone{手机} other{设备}}的日期和时间。服务商确认可以跳过时，再开启下面的「允许不安全连接」'**
   String saveFailedCertificate(String device);
 
   /// No description provided for @saveFailedTimeout.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。'**
+  /// **'服务器没有回应，检查网络后再试'**
   String get saveFailedTimeout;
 
   /// No description provided for @saveFailedUnreachable.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。'**
+  /// **'连不上服务器，检查网络后再试'**
   String get saveFailedUnreachable;
 
   /// No description provided for @saveFailedNoNodes.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。'**
+  /// **'返回的内容里读不出节点，确认是不是订阅链接'**
   String get saveFailedNoNodes;
 
   /// No description provided for @saveFailedNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'**
+  /// **'订阅地址找不到（404），到服务商重新复制'**
   String get saveFailedNotFound;
 
   /// No description provided for @saveFailedGone.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。'**
+  /// **'订阅地址已失效（410），到服务商重新复制'**
   String get saveFailedGone;
 
   /// No description provided for @saveFailedAccessDenied.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅地址拒绝访问（{code}）。请到服务商那里重新复制订阅链接。'**
+  /// **'订阅地址拒绝访问（{code}），到服务商重新复制'**
   String saveFailedAccessDenied(int code);
 
   /// No description provided for @saveFailedTooManyRequests.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：请求太频繁（429）。请过几分钟再保存。'**
+  /// **'请求太频繁（429），过几分钟再试'**
   String get saveFailedTooManyRequests;
 
   /// No description provided for @saveFailedHttpStatus.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅地址返回 {code}。请到服务商那里重新复制订阅链接。'**
+  /// **'订阅地址返回 {code}，到服务商重新复制'**
   String saveFailedHttpStatus(int code);
 
   /// No description provided for @saveFailedServerError.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：订阅服务器出错（{code}）。请过几分钟再保存；一直这样请联系服务商。'**
+  /// **'服务器出错（{code}），过几分钟再试'**
   String saveFailedServerError(int code);
 
   /// No description provided for @saveFailedNodeLink.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。'**
+  /// **'这是单个节点链接，请填服务商给的订阅链接'**
   String get saveFailedNodeLink;
 
   /// No description provided for @syncFailureNodeLink.
@@ -1988,25 +1988,25 @@ abstract class S {
   /// No description provided for @syncFailureNodeRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {name} 不能用，订阅的配置离不开它'**
+  /// **'节点 {name} 不能用'**
   String syncFailureNodeRejected(String name);
 
   /// No description provided for @syncFailureNodesRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 不能用，订阅的配置离不开其中的节点'**
+  /// **'节点 {names} 不能用'**
   String syncFailureNodesRejected(String names);
 
   /// No description provided for @syncFailureNodesRejectedUnnamed.
   ///
   /// In zh, this message translates to:
-  /// **'订阅里有不能用的节点，订阅的配置离不开它们'**
+  /// **'订阅里有不能用的节点'**
   String get syncFailureNodesRejectedUnnamed;
 
   /// No description provided for @syncFailureNodesRejectedMore.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 等 {count} 个不能用，订阅的配置离不开其中的节点'**
+  /// **'节点 {names} 等 {count} 个不能用'**
   String syncFailureNodesRejectedMore(String names, int count);
 
   /// No description provided for @nodeNameSeparator.

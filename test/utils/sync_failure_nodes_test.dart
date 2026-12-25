@@ -85,14 +85,14 @@ void main() {
     ], routeFinal: 'node-bad'));
     expect(classifySyncFailure(e), SyncFailure.nodesRejected, reason: '$e');
     expect(rejectedNodesOf(e), ['node-bad']);
-    expect(saveFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '保存失败：节点 node-bad 不能用，订阅的配置离不开它');
-    expect(syncFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '更新失败：节点 node-bad 不能用，订阅的配置离不开它');
+    expect(saveFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '保存失败：节点 node-bad 不能用');
+    expect(syncFailedText(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '更新失败：节点 node-bad 不能用');
   });
 
   test('节点名多于两个时只写前两个和总数', () {
     final e = Exception('Invalid nodes cannot be skipped: route.final references a: x (skipped: a (shadowsocks): x; b (vmess): y; c (vless): z)');
     expect(rejectedNodesOf(e), ['a', 'b', 'c']);
-    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用，订阅的配置离不开其中的节点');
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(e)), '节点 a、b 等 3 个不能用');
   });
 
   test('节点的原因里带着「no usable proxy outbound left」：仍按真正的原因分类', () {
@@ -103,13 +103,13 @@ void main() {
   });
 
   test('认不出节点名时写不带名字的一句', () {
-    expect(syncFailureLabel(zh, SyncFailure.nodesRejected), '订阅里有不能用的节点，订阅的配置离不开它们');
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected), '订阅里有不能用的节点');
   });
 
   test('显示名为空的节点：写不带名字的一句，不写空名字，也不少算个数', () {
     // 两个区域指示符拼成一面显示时不画的旗：T + W
     const hiddenFlag = '\u{1F1F9}\u{1F1FC}';
-    const unnamed = '订阅里有不能用的节点，订阅的配置离不开它们';
+    const unnamed = '订阅里有不能用的节点';
     // 全部为空：只有不画的旗 / 只有空白
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: [hiddenFlag]), unnamed);
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['  ']), unnamed);
@@ -117,7 +117,7 @@ void main() {
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', hiddenFlag]), unnamed);
     expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['node-a', 'node-b', ' ']), unnamed);
     // 全部非空：照常写名字
-    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['$hiddenFlag node-a']), '节点 node-a 不能用，订阅的配置离不开它');
+    expect(syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: ['$hiddenFlag node-a']), '节点 node-a 不能用');
   });
 
   test('节点名带换行：仍认得出这一项，名字个数和插件列出的一样', () {
@@ -167,7 +167,7 @@ void main() {
     expect(rejectedNodesOf(partly), isEmpty);
     expect(
       syncFailureLabel(zh, SyncFailure.nodesRejected, nodes: rejectedNodesOf(partly)),
-      '订阅里有不能用的节点，订阅的配置离不开它们',
+      '订阅里有不能用的节点',
     );
     // 全部认不出
     final none = Exception('Invalid nodes cannot be skipped: route.final references x: y (skipped:  (vless): invalid uuid)');

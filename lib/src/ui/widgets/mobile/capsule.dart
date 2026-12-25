@@ -53,6 +53,7 @@ class Capsule extends StatelessWidget {
     this.tapHint,
     this.autofocus = false,
     this.ghost = true,
+    this.focusColor,
     this.customSemanticsActions,
   });
 
@@ -65,6 +66,9 @@ class Capsule extends StatelessWidget {
   /// 鼠标操作的平台上，面板色的动作平时不画底（见 [build]）。对话框右下角的键传 false：
   /// 那里没有一排色块，有底才看得出是一颗键。
   final bool ghost;
+
+  /// 焦点框的颜色；不给就按底色定。胶囊放在深蓝的块上时传块上的字色。
+  final Color? focusColor;
 
   final CapsuleSize size;
 
@@ -107,13 +111,13 @@ class Capsule extends StatelessWidget {
       autofocus: autofocus,
       customSemanticsActions: customSemanticsActions,
       // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
-      focusColor: !isDesktopPlatform
+      focusColor: focusColor ?? (!isDesktopPlatform
           ? null
           : fill == AppTone.of(context).sel
           ? AppTone.of(context).onSel
           : fill == AppTone.of(context).bad
           ? AppTone.of(context).page
-          : null,
+          : null),
       // 实心的底和对话框、页面的底色差得远（浅色主题下白框连着白底）：外面再加一圈深蓝
       focusHalo: isDesktopPlatform && (fill == AppTone.of(context).sel || fill == AppTone.of(context).bad)
           ? AppTone.of(context).sel
