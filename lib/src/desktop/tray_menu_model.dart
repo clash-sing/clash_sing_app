@@ -63,7 +63,7 @@ class TrayMenuModel {
   /// 换节点那一项写什么：能直接换时是「下一个节点」，不能时是「选节点」。null 是没有这一项。
   final String? nodeLabel;
 
-  /// 换节点那一项上面写的节点名，不能点：换完再打开菜单就能确认。只在能直接换时有。
+  /// 换节点那一项上面写「当前使用 …」，不能点：换完再打开菜单就能确认。只在能直接换时有。
   /// 用自动选择时不写：节点会自己变，菜单要跟着重建，提示文字里有。
   final String? currentNode;
 
@@ -156,7 +156,7 @@ TrayMenuModel trayMenuModelOf({
     // Windows 菜单里单个 & 是快捷键标记，写两个才显示出来
     currentNode: connectedNode == null || !connectedNode.canSwitch
         ? null
-        : _shorten(displayNodeName(connectedNode.current), 40).replaceAll('&', '&&'),
+        : l10n.a11yVia(_shorten(displayNodeName(connectedNode.current), 40).replaceAll('&', '&&')),
     // 直连模式不经过节点，不写节点名
     tooltip: connectedNode == null || direct ? tooltip : _withNode(tooltip, displayNodeName(connectedNode.current)),
   );

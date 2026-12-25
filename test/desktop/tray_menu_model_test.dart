@@ -152,12 +152,12 @@ void main() {
     test('能直接换时，菜单里写现在用的节点；提示文字要停在图标上才看得到', () {
       String? current(String name, {bool canSwitch = true, ClientClashMode? mode}) =>
           make(ConnectionPhase.connected, node: TrayNode(current: name, canSwitch: canSwitch), mode: mode).currentNode;
-      expect(current('🇹🇼 node-a'), 'node-a');
+      expect(current('🇹🇼 node-a'), '当前使用 node-a');
       expect(current('node-a', canSwitch: false), isNull);
       // Windows 菜单里单个 & 是快捷键标记，不显示出来
-      expect(current('a & b'), 'a && b');
+      expect(current('a & b'), '当前使用 a && b');
       final long = current('🚀' * 200)!;
-      expect(long.characters.length, lessThanOrEqualTo(40));
+      expect(long.characters.length, lessThanOrEqualTo(40 + '当前使用 '.length));
       expect(long, endsWith('🚀…'));
     });
 
