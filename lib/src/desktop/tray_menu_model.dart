@@ -50,6 +50,7 @@ class TrayMenuModel {
     required this.tooltip,
     required this.connected,
     this.nodeLabel,
+    this.currentNode,
   });
 
   final String powerLabel;
@@ -61,6 +62,10 @@ class TrayMenuModel {
 
   /// 换节点那一项写什么：能直接换时是「换一个」，不能时是「选节点」。null 是没有这一项。
   final String? nodeLabel;
+
+  /// 换节点那一项上面写的节点名，不能点：换完再打开菜单就能确认。只在能直接换时有。
+  /// 用自动选择时不写：节点会自己变，菜单要跟着重建，提示文字里有。
+  final String? currentNode;
 
   /// 鼠标停在托盘图标上显示的文字：应用名、连没连上、什么模式、哪个节点。窗口收起以后，
   /// 这是不开菜单就能看到状态的唯一地方。
@@ -75,6 +80,7 @@ class TrayMenuModel {
       other.powerEnabled == powerEnabled &&
       other.powerAction == powerAction &&
       other.nodeLabel == nodeLabel &&
+      other.currentNode == currentNode &&
       listEquals(other.modes, modes);
 
   @override
@@ -83,7 +89,7 @@ class TrayMenuModel {
 
   @override
   int get hashCode =>
-      Object.hash(powerLabel, powerEnabled, powerAction, nodeLabel, tooltip, connected, Object.hashAll(modes));
+      Object.hash(powerLabel, powerEnabled, powerAction, nodeLabel, currentNode, tooltip, connected, Object.hashAll(modes));
 }
 
 /// 按连接阶段算托盘菜单。
@@ -147,19 +153,25 @@ TrayMenuModel trayMenuModelOf({
         : connectedNode.canSwitch
         ? l10n.trayNextNode
         : l10n.trayChooseNode,
+    // Windows 菜单里单个 & 是快捷键标记，写两个才显示出来
+    currentNode: connectedNode == null || !connectedNode.canSwitch
+        ? null
+        : _shorten(displayNodeName(connectedNode.current), 40).replaceAll('&', '&&'),
     // 直连模式不经过节点，不写节点名
     tooltip: connectedNode == null || direct ? tooltip : _withNode(tooltip, displayNodeName(connectedNode.current)),
   );
 }
 
 /// 提示文字后面加上节点名。系统对提示文字有长度上限（Windows 是 127 个字符），放不下就截短。
-String _withNode(String tooltip, String node) {
-  if (node.isEmpty) return tooltip;
-  final full = '$tooltip · $node';
-  if (full.length < 127) return full;
-  final out = StringBuffer('$tooltip · ');
-  for (final char in node.characters) {
-    if (out.length + char.length > 125) break;
+String _withNode(String tooltip, String node) =>
+    node.isEmpty ? tooltip : '$tooltip · ${_shorten(node, 123 - tooltip.length)}';
+
+/// 超过 [max] 个字符就截短，末尾加省略号；表情不会从中间切开。
+String _shorten(String text, int max) {
+  if (text.length <= max) return text;
+  final out = StringBuffer();
+  for (final char in text.characters) {
+    if (out.length + char.length > max - 1) break;
     out.write(char);
   }
   return '$out…';

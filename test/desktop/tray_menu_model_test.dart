@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations_zh.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,12 +144,26 @@ void main() {
       expect(tip, endsWith('🚀…'));
     });
 
-    test('只换了节点：菜单内容没变，只有提示文字变', () {
-      final a = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true));
-      final b = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-b', canSwitch: true));
-      expect(a == b, isFalse);
-      expect(a.sameMenu(b), isTrue);
-      expect(a.sameMenu(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false))), isFalse);
+    test('能直接换时，菜单里写现在用的节点；提示文字要停在图标上才看得到', () {
+      String? current(String name, {bool canSwitch = true, ClientClashMode? mode}) =>
+          make(ConnectionPhase.connected, node: TrayNode(current: name, canSwitch: canSwitch), mode: mode).currentNode;
+      expect(current('🇹🇼 node-a'), 'node-a');
+      expect(current('node-a', canSwitch: false), isNull);
+      // Windows 菜单里单个 & 是快捷键标记，不显示出来
+      expect(current('a & b'), 'a && b');
+      final long = current('🚀' * 200)!;
+      expect(long.characters.length, lessThanOrEqualTo(40));
+      expect(long, endsWith('🚀…'));
+    });
+
+    test('换了节点：菜单跟着换；用自动选择时节点自己变，菜单不重建', () {
+      TrayMenuModel at(String name, {required bool canSwitch}) =>
+          make(ConnectionPhase.connected, node: TrayNode(current: name, canSwitch: canSwitch));
+      expect(at('node-a', canSwitch: true).sameMenu(at('node-b', canSwitch: true)), isFalse);
+      final auto = at('node-a', canSwitch: false);
+      expect(auto == at('node-b', canSwitch: false), isFalse);
+      expect(auto.sameMenu(at('node-b', canSwitch: false)), isTrue);
+      expect(auto.sameMenu(at('node-a', canSwitch: true)), isFalse);
     });
   });
 

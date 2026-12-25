@@ -274,6 +274,11 @@ class TrayService {
         enabled: model.powerEnabled,
         onClick: () async => _onPower?.call(model.powerAction),
       );
+      final currentNode = model.currentNode;
+      if (currentNode != null) {
+        menu.addSeparator();
+        _addItem(menu, currentNode, enabled: false, onClick: () async {});
+      }
       final nodeLabel = model.nodeLabel;
       if (nodeLabel != null) _addItem(menu, nodeLabel, onClick: () async => _onNode?.call());
       if (model.modes.isNotEmpty) {
