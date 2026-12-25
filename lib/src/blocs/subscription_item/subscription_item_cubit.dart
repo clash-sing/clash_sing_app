@@ -27,11 +27,12 @@ typedef ProfileFetcher =
 /// `subscriptionItemVMProvider(profileId)`。跨页共享同一缓存。
 class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   SubscriptionItemCubit({ProfileFetcher? fetcher})
-    : _fetcher = fetcher ?? _defaultFetcher,
+    : fetcher = fetcher ?? _defaultFetcher,
       super(const SubscriptionItemsState());
 
   /// 实际抓取入口；默认实现与直接调用 [ProfileService.fetchAndParse] 等价。
-  final ProfileFetcher _fetcher;
+  /// 后台更新在外面包一层，让下载可以中途停下。
+  ProfileFetcher fetcher;
 
   /// 默认抓取：下载策略按订阅 resolve 且单请求收敛——证书校验开关仅在该次
   /// 抓取期间为该订阅的有效值，结束后（无论成败）恢复全局默认。
@@ -47,6 +48,13 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       ),
     );
   }
+
+  /// 最近一次更新有没有把新内容合并进生效配置：不是选中的订阅、内容没变、更新或合并失败都为假。
+  /// 不抛出。[sync] 不等合并，后台更新订阅在结束进程之前要等它。
+  Future<bool> applied = Future<bool>.value(false);
+
+  /// 选中订阅的新内容马上要写进数据库时调用。后台更新用它记下「内核还没有用上」。
+  void Function()? beforeSelectedChange;
 
   final Set<int> _loading = {};
 
@@ -116,6 +124,32 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     } finally {
       _loading.remove(profileId);
       _pendingSkipped.remove(profileId);
+    }
+  }
+
+  /// 数据库里的订阅行和条目上的不一样时，重新读这个条目：安卓的后台更新是另一个进程做的，
+  /// 这里收不到通知。先由调用方刷新 [ProfileRepository]。正在加载、正在更新的条目不动。
+  /// 后台那一次跳过了哪些节点这里不知道，重读出来的条目上不留上一次的。
+  Future<void> reloadChanged() async {
+    bool busy(int id) => _loading.contains(id) || _syncing.containsKey(id);
+    for (final id in state.items.keys.toList()) {
+      final latest = sl<ProfileRepository>().getProfile(id);
+      if (latest == null || busy(id) || latest == state.entryOf(id)?.profile) continue;
+      // 文件读不了的条目留着原样，不影响别的
+      try {
+        final singBox = await _getSingBox(latest);
+        if (singBox == null || busy(id)) continue;
+        _put(
+          id,
+          SubscriptionItemEntry(
+            profile: latest,
+            singBox: singBox,
+            syncStatus: SyncStatus.success,
+          ),
+        );
+      } catch (e) {
+        AppLogger.w('重新读订阅失败: profile=$id', tag: 'SubscriptionItemCubit', error: e);
+      }
     }
   }
 
@@ -251,6 +285,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     required bool toast,
     required bool forceMerge,
   }) async {
+    applied = Future<bool>.value(false);
     // 兜底：ensureLoaded/getProfile 抛错时 catch 里仍可组装错误态条目
     ProfileEntry? profile;
     SubscriptionItemEntry? entry;
@@ -270,7 +305,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         (entry ?? const SubscriptionItemEntry())
             .copyWith(syncStatus: SyncStatus.loading),
       );
-      final result = await _fetcher(snapshot);
+      final result = await fetcher(snapshot);
       // 抓取期间用户可能已编辑/删除该行：以抓取结束时的最新行为准，
       // 不能用抓取前的快照整行回写（会静默回滚期间保存的编辑）。
       final latest = repository.getProfile(profileId);
@@ -305,6 +340,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       final configChanged = forceMerge ||
           sl<ProfileCubit>().state.profileId != profileId ||
           configJson != await _readConfigFile(profileId);
+      if (configChanged && sl<ProfileCubit>().state.profileId == profileId) beforeSelectedChange?.call();
       await repository.updateProfile(
         // 以最新行为基底：仅覆盖抓取派生字段，期间保存的 name/周期/UA 等保留
         latest.copyWith(
@@ -342,19 +378,18 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
         // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
         // 也不影响本次同步结果——仅记日志。
-        unawaited(
-          profileCubit.select(updatedProfile.id).catchError((
-            Object e,
-            StackTrace s,
-          ) {
-            AppLogger.w(
-              '刷新选中订阅配置失败(忽略): profile=${updatedProfile.id}',
-              tag: 'SubscriptionItemCubit',
-              error: e,
-              stackTrace: s,
-            );
-          }),
-        );
+        applied = profileCubit.select(updatedProfile.id).then((_) => true, onError: (
+          Object e,
+          StackTrace s,
+        ) {
+          AppLogger.w(
+            '刷新选中订阅配置失败(忽略): profile=${updatedProfile.id}',
+            tag: 'SubscriptionItemCubit',
+            error: e,
+            stackTrace: s,
+          );
+          return false;
+        });
       }
       return true;
     } catch (e) {

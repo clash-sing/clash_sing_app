@@ -1,0 +1,17 @@
+// 默认构建标识与签名配置（入库；个人开发请在同目录创建 Signing.local.xcconfig 覆盖）
+// 切到公司正式账号时，只需修改此处默认值（并删除本地 Signing.local.xcconfig）即可。
+
+// 基础 Bundle ID（主 App 直接复用，扩展与测试在其后追加后缀）
+BASE_BUNDLE_IDENTIFIER = com.cs.dev.clashSingApp
+PACKET_TUNNEL_BUNDLE_IDENTIFIER = $(BASE_BUNDLE_IDENTIFIER).PacketTunnel
+
+// Info.plist 供 Swift 运行时读取的 App Group 标识（与 .entitlements 中的 $(TeamIdentifierPrefix)$(BASE_BUNDLE_IDENTIFIER) 保持一致）
+APP_GROUP_IDENTIFIER = $(DEVELOPMENT_TEAM).$(BASE_BUNDLE_IDENTIFIER)
+
+// 默认留空并保持 Ad-hoc 签名，便于无开发者账号的本地/CI 编译验证；
+// 调试 NEPacketTunnelProvider 时，在 Signing.local.xcconfig 中填入个人 DEVELOPMENT_TEAM 并将 CODE_SIGN_IDENTITY 设为 Apple Development。
+DEVELOPMENT_TEAM =
+CODE_SIGN_IDENTITY = -
+
+// 可选本地覆盖文件（已被 macos/.gitignore 忽略，不提交到公司仓库）
+#include? "Signing.local.xcconfig"

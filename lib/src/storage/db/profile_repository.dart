@@ -35,6 +35,9 @@ class ProfileRepository {
   /// 启动链 await 它即可确定性保证后续同步读已就绪(不经变更也能拿到最新缓存)。
   Future<void> get ready => _initialLoad;
 
+  /// 重新读数据库:另一个进程(安卓的后台更新)写过以后,这里的缓存还是旧的。
+  Future<void> refresh() => _initialLoad.then((_) => _reload());
+
   /// 内存缓存:profiles 按 userOrder 升序;选中态镜像 app_state 行的选中列。
   List<ProfileEntry> _profilesCache = const [];
   int? _selectedCache;
@@ -96,17 +99,20 @@ class ProfileRepository {
   }
 
   /// 整行更新订阅:null 列写回 NULL(= 清除该按订阅个性化,回退全局);
-  /// [configJson] 非空时原子重写配置文件。
+  /// [configJson] 非空时原子重写配置文件。换好文件才提交行:中途失败或进程被结束时,
+  /// 不会留下「更新时间是新的、内容是旧的」。
   Future<void> updateProfile(ProfileEntry entry, {String? configJson}) async {
     await _initialLoad;
-    // 行更新与文件写任一失败均上抛;finally 保证缓存刷新,不与已提交的行脱节
+    // 行更新与文件写任一失败,行都回滚并上抛;finally 保证缓存与数据库一致
     try {
-      // toCompanion(false):null 列保留为 Value(null) → 整行替换语义
-      await (_db.update(_db.profiles)..where((t) => t.id.equals(entry.id)))
-          .write(entry.toCompanion(false).copyWith(id: const Value.absent()));
-      if (configJson != null) {
-        await _atomicWrite(await _pathOf(entry.id), configJson);
-      }
+      await _db.transaction(() async {
+        // toCompanion(false):null 列保留为 Value(null) → 整行替换语义
+        await (_db.update(_db.profiles)..where((t) => t.id.equals(entry.id)))
+            .write(entry.toCompanion(false).copyWith(id: const Value.absent()));
+        if (configJson != null) {
+          await _atomicWrite(await _pathOf(entry.id), configJson);
+        }
+      });
     } finally {
       await _reload();
     }

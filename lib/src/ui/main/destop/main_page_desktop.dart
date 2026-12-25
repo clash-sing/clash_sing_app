@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -34,6 +35,9 @@ import 'package:material_ui/material_ui.dart';
 /// 页面用的是和手机同一批；差别在框架：导航从底部栏换成侧栏，电源键跟着进了侧栏，
 /// 所以每一页都在。页面底色由这里统一画（连上时品牌色从电源键铺开，盖满整窗，
 /// 侧栏一起换色）。日志在这里是并排的一页，不是盖住整窗的二级页面：看着日志也能重连。
+/// 原生菜单栏「Settings… (⌘,)」触发切到设置页的信号（值递增即触发）。
+final ValueNotifier<int> desktopSettingsRequest = ValueNotifier<int>(0);
+
 class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
@@ -65,12 +69,21 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   void initState() {
     super.initState();
     connectPreparing.addListener(_onPreparing);
+    desktopSettingsRequest.addListener(_onOpenSettingsRequest);
   }
 
   @override
   void dispose() {
     connectPreparing.removeListener(_onPreparing);
+    desktopSettingsRequest.removeListener(_onOpenSettingsRequest);
     super.dispose();
+  }
+
+  /// 响应原生菜单栏「Settings… (⌘,)」：关掉顶层弹框并切到设置页。
+  void _onOpenSettingsRequest() {
+    if (!mounted) return;
+    navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _go(DesktopCommand.settings.branch!);
   }
 
   /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。

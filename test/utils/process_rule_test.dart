@@ -94,13 +94,18 @@ void main() {
     }
   });
 
-  test('添加规则能选的类型：电脑上是进程名和进程路径，没有包名；别的平台反过来', () {
+  test('添加规则能选的类型：Windows / Linux 是进程名和进程路径；macOS 不提供进程或包名规则；移动端是包名', () {
     List<String> types() => [for (final r in RuleRegistry.selectable) r.name];
-    for (final p in [TargetPlatform.windows, TargetPlatform.macOS]) {
+    for (final p in [TargetPlatform.windows, TargetPlatform.linux]) {
       debugDefaultTargetPlatformOverride = p;
       expect(types(), containsAll(['process_name', 'process_path']));
       expect(types(), isNot(contains('package_name')));
     }
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(types(), isNot(contains('package_name')));
+    expect(types(), isNot(contains('process_name')));
+    expect(types(), isNot(contains('process_path')));
+
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(types(), contains('package_name'));
     expect(types(), isNot(contains('process_name')));

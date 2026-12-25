@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/home/home_connect_cubit.dart';
@@ -9,6 +11,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -27,7 +30,10 @@ void initDependencies() {
 
   // 订阅自动更新调度器：周期轮询 + 生命周期补齐（实现见 subscription_auto_updater.dart）
   sl.registerLazySingleton<SubscriptionAutoUpdater>(
-    () => SubscriptionAutoUpdater(),
+    () => SubscriptionAutoUpdater(
+      scheduleNext: Platform.isAndroid ? scheduleBackgroundUpdate : null,
+      catchUp: Platform.isAndroid ? catchUpWithBackground : null,
+    ),
   );
 
   // SQLite 全局数据库单例:订阅/追加规则/选中态三表,访问即连接与建表。

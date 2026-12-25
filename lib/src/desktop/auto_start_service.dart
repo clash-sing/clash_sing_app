@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart';
@@ -21,60 +22,126 @@ abstract class AutoStartApplier {
   Future<void> remove();
 }
 
-/// Windows「开机自启」服务：在 `HKCU\…\Run` 读写名为 `ClashSing` 的值。
+/// 桌面端「开机自启」服务：
+/// - Windows：在 `HKCU\…\Run` 读写名为 `ClashSing` 的值（同步查询注册表作为权威状态）；
+/// - macOS 13+：经原生桥接读写 `SMAppService.mainApp`（启动时 [init] 预同步系统真实状态，
+///   切换开关及窗口重新聚焦时 [refresh] 同步，保证外部在「系统设置 → 登录项」改动后自动校准）；
+/// - 其它平台：[isEnabled] 恒 `false`，[enable]/[disable] 空操作；
+/// - best-effort：平台异常仅 `debugPrint`，不抛、不阻断 UI。
 ///
-/// - 注册表既是机制也是**权威状态**：[isEnabled] 直接查注册表，不另存 MMKV，
-///   保证开关与系统真实状态始终一致（外部用任务管理器/regedit 改动后自动校准）。
-/// - 非 Windows：[isEnabled] 恒 `false`，[enable]/[disable] 空操作。
-/// - best-effort：FFI 异常仅 `debugPrint`，不抛、不阻断 UI。
-///
-/// 单例通过 [instance] 访问；测试用构造函数注入 [isWindows] / [applier]。
+/// 单例通过 [instance] 访问；测试用构造函数注入平台判定与替身实现。
 class AutoStartService {
-  AutoStartService({bool Function()? isWindows, AutoStartApplier? applier})
-      : _isWindows = isWindows ?? _defaultIsWindows,
-        _injectedApplier = applier;
+  AutoStartService({
+    bool Function()? isWindows,
+    bool Function()? isMacOS,
+    AutoStartApplier? applier,
+    Future<({bool autoStartEnabled, bool launchedAsLoginItem})> Function()? macStartupLoader,
+    Future<bool> Function()? macStatusLoader,
+    Future<bool> Function(bool enabled)? macStatusSetter,
+  }) : _isWindows = isWindows ?? _defaultIsWindows,
+       _isMacOS = isMacOS ?? _defaultIsMacOS,
+       _injectedApplier = applier,
+       _macStartupLoader = macStartupLoader ?? MacDesktopChannel.instance.getStartupInfo,
+       _macStatusLoader = macStatusLoader ?? MacDesktopChannel.instance.getAutoStartEnabled,
+       _macStatusSetter = macStatusSetter ?? MacDesktopChannel.instance.setAutoStartEnabled;
 
   static bool _defaultIsWindows() => io.Platform.isWindows;
+  static bool _defaultIsMacOS() => io.Platform.isMacOS;
 
-  /// 单例：使用真实平台判定与真实 FFI applier。
+  /// 单例：使用真实平台判定与真实平台实现。
   static final AutoStartService instance = AutoStartService();
 
   final bool Function() _isWindows;
+  final bool Function() _isMacOS;
   final AutoStartApplier? _injectedApplier;
+  final Future<({bool autoStartEnabled, bool launchedAsLoginItem})> Function() _macStartupLoader;
+  final Future<bool> Function() _macStatusLoader;
+  final Future<bool> Function(bool enabled) _macStatusSetter;
+
+  bool _macEnabled = false;
+  bool _launchedAtLogin = false;
 
   AutoStartApplier get _applier =>
       _injectedApplier ?? _WindowsAutoStartApplier();
 
-  /// 当前是否已注册开机自启：直接查注册表（权威状态）。
+  /// 本次 macOS 启动是否由系统登录项（`SMAppService` / `--autostart`）拉起。
+  bool get launchedAtLogin => _isMacOS() ? _launchedAtLogin : false;
+
+  /// 启动期初始化（仅 macOS 需异步拉取 `SMAppService` 状态与登录项启动标记）。
+  Future<void> init() async {
+    if (!_isMacOS()) return;
+    try {
+      final info = await _macStartupLoader();
+      _macEnabled = info.autoStartEnabled;
+      _launchedAtLogin = info.launchedAsLoginItem;
+    } catch (e) {
+      debugPrint('初始化 macOS 开机自启状态失败: $e');
+    }
+  }
+
+  /// 从系统重新同步 macOS 开机自启状态（应对用户在系统设置里手动开关登录项）。
+  Future<void> refresh() async {
+    if (!_isMacOS()) return;
+    try {
+      _macEnabled = await _macStatusLoader();
+    } catch (e) {
+      debugPrint('刷新 macOS 开机自启状态失败: $e');
+    }
+  }
+
+  /// 当前是否已注册开机自启。
   bool get isEnabled {
-    if (!_isWindows()) return false;
-    try {
-      return _applier.valueExists();
-    } catch (e) {
-      debugPrint('查询开机自启状态失败: $e');
-      return false;
+    if (_isWindows()) {
+      try {
+        return _applier.valueExists();
+      } catch (e) {
+        debugPrint('查询开机自启状态失败: $e');
+        return false;
+      }
     }
+    if (_isMacOS()) {
+      return _macEnabled;
+    }
+    return false;
   }
 
-  /// 启用开机自启：向 Run 键写入用双引号包裹的 exe 路径。
+  /// 启用开机自启。
   Future<void> enable() async {
-    if (!_isWindows()) return;
-    try {
-      // 路径外面加双引号，防止 exe 路径含空格时被 Run 键错误解析。
-      // 带上 [autoStartArg]：开机时只在托盘里，不弹出窗口
-      await _applier.write('"${io.Platform.resolvedExecutable}" $autoStartArg');
-    } catch (e) {
-      debugPrint('启用开机自启失败: $e');
+    if (_isWindows()) {
+      try {
+        // 路径外面加双引号，防止 exe 路径含空格时被 Run 键错误解析。
+        // 带上 [autoStartArg]：开机时只在托盘里，不弹出窗口
+        await _applier.write('"${io.Platform.resolvedExecutable}" $autoStartArg');
+      } catch (e) {
+        debugPrint('启用开机自启失败: $e');
+      }
+      return;
+    }
+    if (_isMacOS()) {
+      try {
+        _macEnabled = await _macStatusSetter(true);
+      } catch (e) {
+        debugPrint('启用 macOS 开机自启失败: $e');
+      }
     }
   }
 
-  /// 关闭开机自启：删除 Run 键中的值。
+  /// 关闭开机自启。
   Future<void> disable() async {
-    if (!_isWindows()) return;
-    try {
-      await _applier.remove();
-    } catch (e) {
-      debugPrint('关闭开机自启失败: $e');
+    if (_isWindows()) {
+      try {
+        await _applier.remove();
+      } catch (e) {
+        debugPrint('关闭开机自启失败: $e');
+      }
+      return;
+    }
+    if (_isMacOS()) {
+      try {
+        _macEnabled = await _macStatusSetter(false);
+      } catch (e) {
+        debugPrint('关闭 macOS 开机自启失败: $e');
+      }
     }
   }
 }

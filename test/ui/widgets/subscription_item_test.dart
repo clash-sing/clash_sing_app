@@ -21,6 +21,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -118,6 +119,7 @@ void main() {
     int profileId, {
     ProfileFetcher? fetcher,
     bool? current,
+    VoidCallback? onTap,
   }) async {
     final vpnBloc = VpnBloc(singBox: NoopFlutterSingBox());
     addTearDown(vpnBloc.close);
@@ -140,7 +142,7 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: current == null
-                  ? subscriptionRow(profileId)
+                  ? subscriptionRow(profileId, onTap: onTap)
                   : SubscriptionItem(profileId: profileId, current: current, onTap: () {}),
             ),
           ),
@@ -454,10 +456,15 @@ void main() {
   });
 
   /// 让这一个订阅的更新以 [error] 失败，回到稳定的画面。
-  Future<SubscriptionItemCubit> failWith(WidgetTester tester, Object error, {bool toast = false}) async {
+  Future<SubscriptionItemCubit> failWith(
+    WidgetTester tester,
+    Object error, {
+    bool toast = false,
+    VoidCallback? onTap,
+  }) async {
     final profiles = await bootstrapDb(tester);
     final id = profiles.getProfiles().single.id;
-    final cubit = await pumpItem(tester, id, fetcher: (profile) async => throw error);
+    final cubit = await pumpItem(tester, id, fetcher: (profile) async => throw error, onTap: onTap);
     await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
     await tester.runAsync(() => cubit.sync(id, toast: toast));
     await tester.pump();
@@ -503,6 +510,84 @@ void main() {
     expect(tester.getRect(item).bottom - tester.getRect(capsule).bottom, closeTo(14, 0.5));
     // 多出来的高度是「8 的缝 + 胶囊 32」，不是整整一个 48 的可点范围再加留白
     expect(tester.getSize(item).height - before, closeTo(40, 0.5));
+  });
+
+  final help = find.byKey(const ValueKey('subscription_failure_help'));
+
+  testWidgets('失败行里有「查看解决办法」：点它打开对应的帮助页，不把这个订阅设为当前、也不重新更新', (tester) async {
+    var selected = 0;
+    final cubit = await failWith(tester, TimeoutException('slow'), onTap: () => selected++);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: help, matching: find.text('查看解决办法')), findsOneWidget);
+    expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+    final status = cubit.state.items.values.single.syncStatus;
+
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(launchedUrls, ['https://clashsing.com/docs/help/server-no-response/']);
+    expect(cubit.state.items.values.single.syncStatus, status);
+    expect(selected, 0);
+
+    // 可点的只有字：右边空着的地方仍是整块的「设为当前」
+    final blank = Offset(
+      (tester.getRect(help).right + tester.getRect(action).left) / 2,
+      tester.getCenter(help).dy,
+    );
+    expect(blank.dx - tester.getRect(help).right, greaterThan(8));
+    await tester.tapAt(blank);
+    await tester.pumpAndSettle();
+    expect(selected, 1);
+    expect(launchedUrls, hasLength(1));
+  });
+
+  testWidgets('订阅里没有能用的节点：说明会折行，只有「查看解决办法」那一行可点；点红字仍是设为当前', (tester) async {
+    var selected = 0;
+    await failWith(tester, Exception('Invalid nodes cannot be skipped: no usable proxy outbound left (skipped: node-a (vless): invalid uuid)'), onTap: () => selected++);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('没有能用的节点'));
+    await tester.pumpAndSettle();
+    expect(launchedUrls, isEmpty);
+    expect(selected, 1);
+  });
+
+  testWidgets('键盘焦点停在「查看解决办法」上时描边用字色：深蓝块的底色和默认的描边同色，看不见', (tester) async {
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    final text = tester.widget<Text>(find.text('查看解决办法'));
+    expect(tester.widget<Pressable>(help).focusColor, text.style!.color);
+  });
+
+  testWidgets('字号 1.3 倍：失败的红字和上面那一行之间仍有空隙；失败标志和红字在同一行', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    final reason = tester.getRect(find.text('更新失败：超时'));
+    expect(reason.top - tester.getRect(find.textContaining('个节点')).bottom, greaterThanOrEqualTo(8));
+    final icon = tester.getRect(find.descendant(of: help, matching: find.byIcon(CsIcons.syncProblem)));
+    expect(icon.center.dy, closeTo(reason.center.dy, 0.5));
+  });
+
+  testWidgets('读屏：「查看解决办法」是单独的一项，名称里带订阅名', (tester) async {
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    // 看得见的人有外链图标；读屏说出点了会去浏览器
+    expect(
+      tester.getSemantics(help),
+      isSemantics(label: '查看解决办法，订阅A', hasTapAction: true, onTapHint: '用浏览器打开'),
+    );
+  });
+
+  testWidgets('鼠标操作的平台：失败行里没有「查看解决办法」（帮助页写的是安卓上的步骤）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await failWith(tester, TimeoutException('slow'));
+      await tester.pumpAndSettle();
+      expect(find.text('更新失败：超时'), findsOneWidget);
+      expect(help, findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('链接失效（404）：给「编辑」（超时给「重试」、证书校验没过给「证书设置」各有一条）', (tester) async {

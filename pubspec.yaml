@@ -7,7 +7,7 @@ repository: https://github.com/clash-sing/clash_sing_app.git
 version: 2.4.0+86
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   flutter:
@@ -34,7 +34,7 @@ dependencies:
   collection: ^1.19.1
   flutter_svg: ^2.2.4
   path: ^1.9.1
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
   screen_retriever: ^0.2.0
   win32: ^6.3.0
   ffi: ^2.1.0
@@ -48,7 +48,7 @@ dependencies:
   logger: ^2.8.0
   qr: ^4.0.0
   # fl_chart: ^1.2.0
-  flutter_sing_box: ^4.2.2
+  flutter_sing_box: ^4.3.0
   # SQLite 持久化(drift):原生 sqlite3 库由传递依赖 sqlite3 3.x 经 native assets
   # 编译打包(旧方案 sqlite3_flutter_libs 已发布 EOL 空包,无需再依赖)
   drift: ^2.35.3

@@ -183,6 +183,95 @@ void main() {
     });
   });
 
+  group('流量状态', () {
+    test('不看时停止监听，再看时接着收；连接状态不受影响', () async {
+      final bloc = await createInitializedBloc();
+      expect(fake.clientStatusController.hasListener, isTrue);
+
+      bloc.add(const VpnTrafficWatchChanged(false));
+      await pumpEventQueue();
+      expect(fake.clientStatusController.hasListener, isFalse);
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStarted>());
+
+      bloc.add(const VpnTrafficWatchChanged(true));
+      await pumpEventQueue();
+      fake.clientStatusController.add(_clientStatus());
+      fake.clientStatusController.add(_clientStatus(uplink: 100));
+      await pumpEventQueue();
+      expect(bloc.state.clientStatus?.uplink, 100);
+    });
+
+    test('连着时重新接收：内核先发的那条 0 不显示，网速不会先变成 0', () async {
+      final bloc = await createInitializedBloc();
+      fake.proxyStateController.add(const ProxyStarted());
+      fake.clientStatusController.add(_clientStatus(downlink: 500));
+      await pumpEventQueue();
+      final seen = <int>[];
+      final sub = bloc.stream.listen((s) => seen.add(s.clientStatus!.downlink));
+      addTearDown(sub.cancel);
+
+      bloc.add(const VpnTrafficWatchChanged(false));
+      await pumpEventQueue();
+      bloc.add(const VpnTrafficWatchChanged(true));
+      await pumpEventQueue();
+      fake.clientStatusController.add(_clientStatus());
+      await pumpEventQueue();
+      expect(bloc.state.clientStatus?.downlink, 500);
+
+      fake.clientStatusController.add(_clientStatus(downlink: 800));
+      await pumpEventQueue();
+      expect(seen, [800]);
+      // 之后真的没有流量，照样显示 0
+      fake.clientStatusController.add(_clientStatus());
+      await pumpEventQueue();
+      expect(bloc.state.clientStatus?.downlink, 0);
+    });
+
+    test('没连接时重新接收：之后连上，第一条就用', () async {
+      final bloc = await createInitializedBloc();
+      bloc
+        ..add(const VpnTrafficWatchChanged(false))
+        ..add(const VpnTrafficWatchChanged(true));
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStarted());
+      fake.clientStatusController.add(_clientStatus());
+      await pumpEventQueue();
+      expect(bloc.state.clientStatus?.downlink, 0);
+    });
+
+    test('马上又回来：仍在监听；重复通知不会多监听一次', () async {
+      final bloc = await createInitializedBloc();
+      bloc
+        ..add(const VpnTrafficWatchChanged(false))
+        ..add(const VpnTrafficWatchChanged(true))
+        ..add(const VpnTrafficWatchChanged(true));
+      await pumpEventQueue();
+      final seen = <int>[];
+      final sub = bloc.stream.listen((s) => seen.add(s.clientStatus!.uplink));
+      addTearDown(sub.cancel);
+      fake.clientStatusController.add(_clientStatus(uplink: 100));
+      await pumpEventQueue();
+      expect(seen, [100]);
+
+      bloc.add(const VpnTrafficWatchChanged(false));
+      await pumpEventQueue();
+      expect(fake.clientStatusController.hasListener, isFalse);
+    });
+
+    test('初始化之前就已经不看：初始化时不监听', () async {
+      final bloc = VpnBloc(singBox: fake);
+      addTearDown(bloc.close);
+      bloc
+        ..add(const VpnTrafficWatchChanged(false))
+        ..add(const VpnInitRequested());
+      await pumpEventQueue();
+      expect(fake.clientStatusController.hasListener, isFalse);
+      expect(fake.proxyStateController.hasListener, isTrue);
+    });
+  });
+
   group('failure：只有连接失败才记', () {
     test('启动失败（连接中 → 带 errMessage 的已停止）：记下类别；error 清掉以后还在；再开始连接才清', () async {
       final bloc = await createInitializedBloc();
@@ -205,6 +294,19 @@ void main() {
       fake.proxyStateController.add(const ProxyStarting());
       await pumpEventQueue();
       expect(bloc.state.failure, isNull);
+    });
+
+    test('启动失败经由断开中（macOS：连接中 → 断开中 → 带 errMessage 的已停止）：仍记为连接失败', () async {
+      final bloc = await createInitializedBloc();
+      const err = 'listen tcp 127.0.0.1:8890: bind: address already in use';
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped(errMessage: err));
+      await pumpEventQueue();
+      expect(bloc.state.error, err);
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.errorIsFailure, isTrue);
     });
 
     test('运行中内核自己停了（已连接 → 带 errMessage 的已停止）：记', () async {

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 
 /// 订阅更新为什么失败，归成几类。
 ///
@@ -231,8 +232,8 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
 /// 保存订阅失败时写在链接输入框下面的那一句：「保存失败：链接失效」。
 ///
 /// 这一行没有按钮，下一步只能写进句子里：
-/// - 证书校验没过：一句完整的话，带上下一步（把下面这个订阅自己的「允许不安全连接」打开）
-///   ——这一页上没有别的地方说。
+/// - 证书校验没过：先核对这台设备的日期和时间，不行再找服务商；服务商确认可以跳过时，才打开
+///   下面这个订阅自己的「允许不安全连接」——这一页上没有别的地方说。
 /// - 连不上、超时：下一步是检查网络；网络没问题时是订阅服务器本身的问题，去找服务商。
 /// - 内容不是订阅：插件对网页（例如登录页）、没有节点的订阅、节点字段类型不对的订阅报同一类错，
 ///   分不出来，写事实「返回的内容里读不出节点」加下一步。本地文件（[localFile]）没有服务商可找，
@@ -251,7 +252,10 @@ String saveFailedText(
   int? statusCode,
   bool localFile = false,
 }) {
-  if (failure == SyncFailure.certificate) return l10n.saveFailedCertificate;
+  if (failure == SyncFailure.certificate) {
+    final phone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+    return l10n.saveFailedCertificate(phone ? 'phone' : 'other');
+  }
   if (failure == SyncFailure.nodeLink) return l10n.saveFailedNodeLink;
   if (failure == SyncFailure.timeout) return l10n.saveFailedTimeout;
   if (failure == SyncFailure.unreachable) return l10n.saveFailedUnreachable;

@@ -24,10 +24,12 @@ final _exe = RegExp(r'^[^\\/]+\.exe$', caseSensitive: false);
   bool fits(String type, String value) => RegExp(RuleRegistry.rules[type]!.regex!).hasMatch(value);
 
   if (isDesktopPlatform) {
-    final windows = defaultTargetPlatform == TargetPlatform.windows;
-    final program = tidyProcessRule(RuleRegistry.processPath, raw);
-    if (program.startsWith(windows ? _drive : '/')) return (type: RuleRegistry.processPath, value: program);
-    if (windows && _exe.hasMatch(program)) return (type: RuleRegistry.processName, value: program);
+    if (defaultTargetPlatform != TargetPlatform.macOS) {
+      final windows = defaultTargetPlatform == TargetPlatform.windows;
+      final program = tidyProcessRule(RuleRegistry.processPath, raw);
+      if (program.startsWith(windows ? _drive : '/')) return (type: RuleRegistry.processPath, value: program);
+      if (windows && _exe.hasMatch(program)) return (type: RuleRegistry.processName, value: program);
+    }
   } else if (_package.hasMatch(raw) || _otherPackage.hasMatch(raw)) {
     return (type: RuleRegistry.packageName, value: raw);
   }

@@ -101,6 +101,9 @@ mixin AddRuleForm<T extends StatefulWidget> on State<T> {
 
   /// 输入框里的提示：列出认得出的几种。
   String ruleInputHint(BuildContext context) {
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      return S.of(context).ruleInputHintNoApp;
+    }
     final app = switch (defaultTargetPlatform) {
       _ when !isDesktopPlatform => RuleRegistry.packageName,
       TargetPlatform.windows => RuleRegistry.processName,

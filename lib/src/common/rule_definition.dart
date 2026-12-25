@@ -25,13 +25,14 @@ class RuleRegistry {
   /// 域名的一部分：不含空格、逗号、顿号、斜杠、冒号和星号。一次填几个域名、填的是网址或通配写法，都不会命中。
   static const _domainPart = r'^[^\s,，、/:*]+$';
 
-  /// 当前平台「添加规则」能选的类型：电脑上是进程名和进程路径，没有包名；别的平台反过来。
+  /// 当前平台「添加规则」能选的类型：Windows / Linux 上是进程名和进程路径，没有包名；
+  /// macOS 采用 App Sandbox 网络扩展，无法按进程匹配，因此不提供进程规则；移动端提供包名。
   /// 已经加过的规则不管哪种类型都照常显示，见 [rules]。
   static List<RuleConfig> get selectable => [
     for (final rule in rules.values)
       if (switch (rule.name) {
         packageName => !isDesktopPlatform,
-        processName || processPath => isDesktopPlatform,
+        processName || processPath => isDesktopPlatform && defaultTargetPlatform != TargetPlatform.macOS,
         _ => true,
       })
         rule,

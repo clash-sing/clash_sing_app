@@ -18,9 +18,13 @@ import '../helpers/noop_flutter_sing_box.dart';
 
 class _FakeSingBox extends NoopFlutterSingBox {
   final logController = StreamController<List<ClientLog>>.broadcast();
+  final proxyStateController = StreamController<ProxyState>.broadcast();
 
   @override
   Stream<List<ClientLog>> get logStream => logController.stream;
+
+  @override
+  Stream<ProxyState> get proxyStateStream => proxyStateController.stream;
 }
 
 class _FakeVpnBloc extends VpnBloc {
@@ -51,6 +55,7 @@ void main() {
     await vpn.close();
     await cubit.close();
     await singBox.logController.close();
+    await singBox.proxyStateController.close();
     DesktopLog.cubit = null;
     DesktopLog.failureReason.value = null;
   });
@@ -107,6 +112,33 @@ void main() {
     expect(text.split('\n').first, zh.connectFailPortInUseCloseApp);
     expect(cubit.state.logs.last.log, contains('normally permitted'), reason: '日志里那一行是完整的');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('macOS 启动失败经过 ProxyStopping：DesktopLog 保留 failureReason 并写入日志', (tester) async {
+    final realVpn = VpnBloc(singBox: singBox);
+    addTearDown(realVpn.close);
+    realVpn.add(const VpnInitRequested());
+    await tester.pump();
+    await tester.pumpWidget(
+      BlocProvider<VpnBloc>.value(
+        value: realVpn,
+        child: const DesktopLogBinding(enabled: true, child: SizedBox()),
+      ),
+    );
+    await tester.pump();
+
+    const err = 'listen tcp 127.0.0.1:8890: bind: address already in use';
+    singBox.proxyStateController
+      ..add(const ProxyStarting())
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped(errMessage: err));
+    await tester.pump();
+    await tester.pump();
+
+    expect(realVpn.state.failure, VpnErrorKind.other);
+    expect(DesktopLog.failureReason.value, err);
+    expect(cubit.state.logs.last.log, err);
+    expect(cubit.state.logs.last.level, LogLevel.error);
+  });
 
   testWidgets('断开以后日志留着；失败的记录清掉时（重新开始连接）原因也清掉', (tester) async {
     await pump(tester);
