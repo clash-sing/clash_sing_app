@@ -1910,7 +1910,7 @@ abstract class S {
   /// 保存订阅时证书没有通过校验；device：手机、平板写 phone，电脑写 other
   ///
   /// In zh, this message translates to:
-  /// **'证书问题：先核对{device, select, phone{手机} other{设备}}的日期和时间。服务商确认可以不验证书时，再开启下面的「允许不安全连接」'**
+  /// **'证书问题：先核对{device, select, phone{手机} other{设备}}的日期和时间。服务商说可以不验证书，才开启下面的「允许不安全连接」'**
   String saveFailedCertificate(String device);
 
   /// No description provided for @saveFailedTimeout.
@@ -1928,7 +1928,7 @@ abstract class S {
   /// No description provided for @saveFailedNoNodes.
   ///
   /// In zh, this message translates to:
-  /// **'返回的内容里读不出节点，核对链接和套餐到期时间'**
+  /// **'返回的内容里读不出节点，核对链接和套餐期限'**
   String get saveFailedNoNodes;
 
   /// No description provided for @saveFailedNotFound.

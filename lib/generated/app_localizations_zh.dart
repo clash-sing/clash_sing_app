@@ -978,7 +978,7 @@ class SZh extends S {
       'phone': '手机',
       'other': '设备',
     });
-    return '证书问题：先核对$_temp0的日期和时间。服务商确认可以不验证书时，再开启下面的「允许不安全连接」';
+    return '证书问题：先核对$_temp0的日期和时间。服务商说可以不验证书，才开启下面的「允许不安全连接」';
   }
 
   @override
@@ -988,7 +988,7 @@ class SZh extends S {
   String get saveFailedUnreachable => '连不上服务器，检查网络后再试';
 
   @override
-  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和套餐到期时间';
+  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和套餐期限';
 
   @override
   String get saveFailedNotFound => '链接找不到（404），到服务商那里重新复制';
@@ -2776,7 +2776,7 @@ class SZhHant extends SZh {
       'phone': '手機',
       'other': '裝置',
     });
-    return '憑證問題：先核對$_temp0的日期和時間。服務商確認可以不驗證憑證時，再開啟下面的「允許不安全連線」';
+    return '憑證問題：先核對$_temp0的日期和時間。服務商說可以不驗證憑證，才開啟下面的「允許不安全連線」';
   }
 
   @override
@@ -2786,7 +2786,7 @@ class SZhHant extends SZh {
   String get saveFailedUnreachable => '無法連線到伺服器，檢查網路後再試';
 
   @override
-  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和方案到期時間';
+  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和方案期限';
 
   @override
   String get saveFailedNotFound => '連結找不到（404），到服務商那裡重新複製';

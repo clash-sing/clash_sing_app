@@ -163,7 +163,7 @@ void main() {
     test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
       expect(
         saveFailedText(zh, SyncFailure.notSubscription),
-        '返回的内容里读不出节点，核对链接和套餐到期时间',
+        '返回的内容里读不出节点，核对链接和套餐期限',
       );
       expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
     });
@@ -177,6 +177,30 @@ void main() {
         saveFailedText(en, SyncFailure.noUsableNodes),
         "Couldn't save: no usable proxies in the subscription. Contact your provider",
       );
+    });
+
+    test('中文写得短：360 宽的手机上一行放得下（22 个字宽），证书那一句两行', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      // 数字和半角字符按 0.6 个字宽算
+      double width(String text) => text.runes.fold(0, (w, r) => w + (r < 0x80 ? 0.6 : 1));
+      final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+      for (final l10n in [zh, hant]) {
+        for (final text in [
+          saveFailedText(l10n, SyncFailure.timeout),
+          saveFailedText(l10n, SyncFailure.unreachable),
+          saveFailedText(l10n, SyncFailure.notSubscription),
+          saveFailedText(l10n, SyncFailure.noUsableNodes),
+          saveFailedText(l10n, SyncFailure.nodesRejected),
+          saveFailedText(l10n, SyncFailure.nodeLink),
+          for (final code in [400, 404, 410, 429, 502]) saveFailedText(l10n, SyncFailure.other, statusCode: code),
+        ]) {
+          expect(width(text), lessThanOrEqualTo(22), reason: text);
+        }
+        final certificate = saveFailedText(l10n, SyncFailure.certificate);
+        expect(width(certificate), lessThanOrEqualTo(44), reason: certificate);
+      }
+      debugDefaultTargetPlatformOverride = null;
     });
 
     test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
@@ -212,7 +236,7 @@ void main() {
         saveFailedText(en, SyncFailure.notSubscription),
         'No proxies could be read from the response. Check the link and the plan expiry date',
       );
-      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和方案到期時間');
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和方案期限');
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
@@ -279,8 +303,8 @@ void main() {
       final text = saveFailedText(zh, SyncFailure.certificate);
       expect(text, startsWith('证书问题'));
       expect(text, contains('下面的「允许不安全连接」'));
-      // 不验证书是有代价的：要服务商确认过才开，不写成随手可做的一步
-      expect(text, contains('服务商确认可以不验证书时'));
+      // 不验证书是有代价的：要服务商说可以才开，不写成随手可做的一步
+      expect(text, contains('服务商说可以不验证书，才开启'));
       final en = await S.delegate.load(const Locale('en'));
       final english = saveFailedText(en, SyncFailure.certificate);
       // 不是用读屏的分隔符把两段拼起来的：没有「, You」这种逗号后面大写的写法
