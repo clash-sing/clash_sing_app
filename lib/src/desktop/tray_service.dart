@@ -43,6 +43,15 @@ class TrayService {
     return 'assets/desktop/tray/cat-${connected ? 'connected' : 'disconnected'}-$file.png';
   }
 
+  /// Windows：托盘库会不会按任务栏的深浅正确上色。它读系统的「浅色任务栏」设置，读不到就当成浅色、
+  /// 涂成黑色；这个设置从 18362 版才有，更早的系统任务栏只有深色。[osVersion] 是
+  /// [Platform.operatingSystemVersion]。
+  @visibleForTesting
+  static bool windowsTintsIcon(String osVersion) {
+    final build = int.tryParse(RegExp(r'Build (\d+)').firstMatch(osVersion)?.group(1) ?? '');
+    return build == null || build >= 18362;
+  }
+
   /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，Linux 使用多尺寸 ICO。
   /// Windows 见 [windowsIconFor]。
   @visibleForTesting
@@ -114,7 +123,7 @@ class TrayService {
       _trayIconListenerId = trayIcon.addListener(_onTrayIconEvent);
       trayIcon.icon = icon;
       // 单色图标由系统或托盘库按菜单栏、任务栏的深浅上色
-      if (Platform.isMacOS || Platform.isWindows) {
+      if (Platform.isMacOS || (Platform.isWindows && windowsTintsIcon(Platform.operatingSystemVersion))) {
         trayIcon.isIconTemplate = true;
       }
       trayIcon

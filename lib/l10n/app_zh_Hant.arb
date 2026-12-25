@@ -591,8 +591,8 @@
       }
     }
   },
-  "actionConnect": "連接",
-  "actionDisconnect": "斷開",
+  "actionConnect": "連線",
+  "actionDisconnect": "中斷連線",
   "actionCancelConnect": "取消連線",
   "searchProxies": "搜尋節點",
   "noMatchingProxies": "沒有符合的節點",
@@ -602,7 +602,7 @@
   "copyAll": "複製全部",
   "searchLogs": "搜尋日誌",
   "keyboardShortcuts": "鍵盤快速鍵",
-  "shortcutToggle": "連接或斷開",
+  "shortcutToggle": "連線或中斷連線",
   "shortcutBack": "返回上一頁",
   "noMatchingLogs": "沒有符合的日誌",
   "viewLogs": "查看日誌",

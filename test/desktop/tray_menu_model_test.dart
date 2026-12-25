@@ -46,6 +46,12 @@ void main() {
     expect(m.modes, isEmpty);
   });
 
+  test('繁体：同一项随状态换字时，「连线」只用一种说法', () {
+    String label(ConnectionPhase phase) =>
+        trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: SZhHant()).powerLabel;
+    expect([for (final phase in ConnectionPhase.values) label(phase)], everyElement(contains('連線')));
+  });
+
   test('上次没连上：仍是「连接」，可以再试', () {
     final m = trayMenuModelOf(phase: ConnectionPhase.failed, hasSubscription: true, clashMode: null, l10n: l10n);
     expect((m.powerLabel, m.powerEnabled, m.powerAction), ('连接', true, TrayPowerAction.connect));

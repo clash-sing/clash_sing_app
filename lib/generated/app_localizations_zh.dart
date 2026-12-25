@@ -3308,10 +3308,10 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get actionConnect => '連接';
+  String get actionConnect => '連線';
 
   @override
-  String get actionDisconnect => '斷開';
+  String get actionDisconnect => '中斷連線';
 
   @override
   String get actionCancelConnect => '取消連線';
@@ -3341,7 +3341,7 @@ class SZhHant extends SZh {
   String get keyboardShortcuts => '鍵盤快速鍵';
 
   @override
-  String get shortcutToggle => '連接或斷開';
+  String get shortcutToggle => '連線或中斷連線';
 
   @override
   String get shortcutBack => '返回上一頁';

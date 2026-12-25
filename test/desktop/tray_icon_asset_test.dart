@@ -23,6 +23,14 @@ void main() {
     expect(TrayService.windowsIconFor(connected: true, size: 0), endsWith('-16.png'));
   });
 
+  test('Windows 10 的 18362 版以前任务栏只有深色，也没有记深浅的设置：不让托盘库上色，直接用白色的原图', () {
+    expect(TrayService.windowsTintsIcon('"Windows 10 Enterprise LTSC 2019" 10.0 (Build 17763)'), isFalse);
+    expect(TrayService.windowsTintsIcon('"Windows 10 Pro" 10.0 (Build 18362)'), isTrue);
+    expect(TrayService.windowsTintsIcon('"Windows 11 Home" 10.0 (Build 26100)'), isTrue);
+    // 认不出版本：按新系统
+    expect(TrayService.windowsTintsIcon('Windows'), isTrue);
+  });
+
   test('每一张都随包，大小和名字一致，背景是透明的', () async {
     for (final connected in [true, false]) {
       for (final size in [16, 20, 24, 32, 64]) {
