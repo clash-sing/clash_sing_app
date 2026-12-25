@@ -412,8 +412,8 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
-  // 双列的名字在哪里断开（第一行、其余部分）和延迟占多宽
-  static final Map<(String, bool, double, TextScaler, bool, String), (String, String, double)> _breaks = {};
+  // 双列的两行各写什么，和延迟占多宽
+  static final Map<(String, String?, double, TextScaler, bool, String), (String, String, double)> _compactLines = {};
 
   Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
@@ -427,34 +427,35 @@ class ProxyTile extends StatelessWidget {
     );
     final scaler = MediaQuery.textScalerOf(context);
     final timeout = S.of(context).latencyTimeout;
-    final parts = splitNodeName(name);
-    String tail(String rest) => [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
     return LayoutBuilder(
       builder: (context, box) {
-        // 要排好几次版才知道在哪里断开：同一个名字、同样的宽度只量一次。连接、断开时颜色渐变，
+        // 要排好几次版才知道怎么写：同一个名字、同样的宽度只量一次。连接、断开时颜色渐变，
         // 每一帧都会重建所有的格子
-        if (_breaks.length > 500) _breaks.clear();
-        final (first, rest, latencyWidth) = _breaks.putIfAbsent(
-          (name, via != null, box.maxWidth, scaler, MediaQuery.boldTextOf(context), timeout),
+        if (_compactLines.length > 500) _compactLines.clear();
+        final (first, second, latencyWidth) = _compactLines.putIfAbsent(
+          (name, via, box.maxWidth, scaler, MediaQuery.boldTextOf(context), timeout),
           () {
-            // 延迟至少占「186 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
+            // 延迟至少占「1234 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
             final latencyWidth = math.max(
-              scaler.scale(36),
+              scaler.scale(42),
               textLineWidth(context, timeout, const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             );
-            if (via != null) return (parts.primary, '', latencyWidth);
+            final parts = splitNodeName(name);
+            if (via != null) return (parts.primary, '→ ${splitNodeName(via!).primary}', latencyWidth);
             // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
+            final width = box.maxWidth - 6 - latencyWidth;
+            String tail(String rest) => [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
             final (first, rest) = _breakLine(
               context,
               parts.primary,
               nameStyle.copyWith(fontWeight: FontWeight.w700),
               box.maxWidth,
-              restFits: (rest) => textLineWidth(context, tail(rest), tailStyle) <= box.maxWidth - 6 - latencyWidth,
+              restFits: (rest) => textLineWidth(context, tail(rest), tailStyle) <= width,
             );
-            return (first, rest, latencyWidth);
+            // 倍率常写在名字最后：放不下时省略前面，留住末尾
+            return (first, _keepEnd(context, tail(rest), tailStyle, width), latencyWidth);
           },
         );
-        final second = via != null ? '→ ${splitNodeName(via!).primary}' : tail(rest);
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -481,15 +482,7 @@ class ProxyTile extends StatelessWidget {
                   Expanded(
                     child: second.isEmpty
                         ? const SizedBox.shrink()
-                        : LayoutBuilder(
-                            builder: (context, box) => Text(
-                              // 倍率常写在名字最后：放不下时省略前面，留住末尾。落点照旧省略后面
-                              via != null ? second : _keepEnd(context, second, tailStyle, box.maxWidth),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tailStyle,
-                            ),
-                          ),
+                        : Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
                   ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
@@ -517,9 +510,11 @@ class ProxyTile extends StatelessWidget {
   }
 }
 
-/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。有空格时在空格处断开，词不拆成两半。
-/// 两种情况放满一行再断开：那样断第一行会空出一半以上（例如国旗后面是一个长词）；其余部分
-/// 第二行放不下（[restFits] 为 false），放满以后就放得下。
+/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。[restFits]：其余部分第二行放不放得下。
+///
+/// 依次试：在空格处断开；在排版器自己换行的地方断开（汉字之间、连字符后面）；放满一行再断开
+/// （会把词拆成两半）。前两处要第一行过半、第二行放得下才用。都写不全时用排版器换行的地方，
+/// 那样第一行会空出一半以上（例如国旗后面是一个长词）才放满一行。
 (String, String) _breakLine(
   BuildContext context,
   String text,
@@ -532,32 +527,29 @@ class ProxyTile extends StatelessWidget {
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   )..layout(maxWidth: width);
-  var end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+  final natural = painter.getLineBoundary(const TextPosition(offset: 0)).end;
   painter.dispose();
-  if (end >= text.length) return (text, '');
+  if (natural >= text.length) return (text, '');
   // 按宽度算，不按下标：一面国旗占四个码元，汉字比字母宽
   bool halfFull(int end) => textLineWidth(context, text.substring(0, end).trimRight(), style) >= width / 2;
-  String rest(int end) => text.substring(end).trimLeft();
-  if (text[end] != ' ') {
-    final space = text.substring(0, end).lastIndexOf(' ');
-    if (space > 0 && halfFull(space)) end = space;
+  (String, String) split(int end) => (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
+
+  final space = text[natural] == ' ' ? natural : text.substring(0, natural).lastIndexOf(' ');
+  for (final end in [if (space > 0) space, natural]) {
+    if (halfFull(end) && restFits(split(end).$2)) return split(end);
   }
-  final half = halfFull(end);
-  if (!half || !restFits(rest(end))) {
-    final chars = text.characters;
-    var low = 1, high = chars.length;
-    while (low < high) {
-      final middle = (low + high + 1) ~/ 2;
-      if (textLineWidth(context, chars.take(middle).string, style) <= width) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
+  final chars = text.characters;
+  var low = 1, high = chars.length;
+  while (low < high) {
+    final middle = (low + high + 1) ~/ 2;
+    if (textLineWidth(context, chars.take(middle).string, style) <= width) {
+      low = middle;
+    } else {
+      high = middle - 1;
     }
-    final full = chars.take(low).string.length;
-    if (!half || restFits(rest(full))) end = full;
   }
-  return (text.substring(0, end).trimRight(), rest(end));
+  final full = split(chars.take(low).string.length);
+  return restFits(full.$2) || !halfFull(natural) ? full : split(natural);
 }
 
 /// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾，尽量从一个词的开头写起：

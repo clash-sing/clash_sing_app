@@ -182,8 +182,8 @@ void main() {
     testWidgets('有空格时在空格处断开，不把词拆成两半', (tester) async {
       // 按字断会断在「高级专线」中间
       expect(await lines(tester, '香港 IEPL 01 高级专线 2x'), ['香港 IEPL 01', '高级专线 2x']);
-      final [_, second] = await lines(tester, '美国 05 | 专线 | 流媒体解锁 | 2x');
-      expect(second, '…流媒体解锁 · 2x');
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 | 流媒体 | 2x');
+      expect(second, '…流媒体 · 2x');
     });
 
     testWidgets('没有空格的长名字：放满一行再断开', (tester) async {
@@ -229,9 +229,9 @@ void main() {
     });
 
     testWidgets('第二行省略到正好从一个词写起：保留这个词', (tester) async {
-      // 「…解锁节点 VIP 2x」正好放得下，再多一个空格就放不下
-      final [_, second] = await lines(tester, '美国 05 | 高级专线 解锁节点 VIP 2x');
-      expect(second, '…解锁节点 VIP 2x');
+      // 「…流媒体 IEPL 2x」正好放得下，再多一个空格就放不下
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 流媒体 IEPL 2x');
+      expect(second, '…流媒体 IEPL 2x');
       expect(widthOf(tester, second), greaterThan(lineWidth(tester, second) - 2.5));
       expect(cut(tester, second), isFalse);
     });
@@ -243,8 +243,8 @@ void main() {
     });
 
     testWidgets('第二行省略到长词的中间：留着后半个词，不只剩倍率', (tester) async {
-      final [_, second] = await lines(tester, '美国 05 | 高级专线流媒体解锁 01 2x');
-      expect(second, '…媒体解锁 01 2x');
+      final [_, second] = await lines(tester, '美国 05 | 高级专线流媒体解锁 2x');
+      expect(second, '…流媒体解锁 2x');
       expect(cut(tester, second), isFalse);
     });
 
@@ -265,10 +265,10 @@ void main() {
       );
     });
 
-    testWidgets('测速前后（没测过、两位数、三位数、超时）两行的字都不变', (tester) async {
-      for (final name in ['香港 高级专线 流媒体解锁 01 2x', '美国 05 | 高级专线 解锁节点 VIP 2x']) {
+    testWidgets('测速前后（没测过、两位数到四位数、超时）两行的字都不变', (tester) async {
+      for (final name in ['香港 高级专线 流媒体解锁 01 2x', '美国 05 | 高级专线 流媒体 IEPL 2x']) {
         final before = await lines(tester, name, delay: 0, tested: false);
-        for (final delay in [83, 186, 0]) {
+        for (final delay in [83, 186, 1234, 0]) {
           expect(await lines(tester, name, delay: delay), before, reason: '$name · $delay');
         }
       }
@@ -294,8 +294,19 @@ void main() {
       );
     });
 
+    testWidgets('放满第一行也写不全的中文长名字：第一行不在前面的空格处断开，不空出一半', (tester) async {
+      final [first, second] = await lines(tester, '美国 洛杉矶 高级专线流媒体解锁节点原生 05 2x');
+      expect(first, '美国 洛杉矶 高级专线');
+      expect(second, startsWith('…'));
+      expect(second, endsWith('05 2x'));
+    });
+
+    testWidgets('在连字符后面断开就写得全时：不从词中间切开', (tester) async {
+      expect(await lines(tester, 'Singapore IEPL-Premium-01 2x'), ['Singapore IEPL-', 'Premium-01 2x']);
+    });
+
     testWidgets('英文界面：测速超时（Timeout）前后，两行的字都不变', (tester) async {
-      const name = '美国 05 | 高级专线 解锁节点 VIP 2x';
+      const name = '美国 05 | 高级专线 流媒体 IEPL 2x';
       final before = await lines(tester, name, delay: 0, tested: false, locale: const Locale('en'));
       expect(await lines(tester, name, delay: 0, locale: const Locale('en')), before);
     });
