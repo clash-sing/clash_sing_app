@@ -1067,6 +1067,12 @@ abstract class S {
   /// **'已换到 {name}'**
   String switchedToNode(String name);
 
+  /// No description provided for @notificationChannelName.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接状态'**
+  String get notificationChannelName;
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:

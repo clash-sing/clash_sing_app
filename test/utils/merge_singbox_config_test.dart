@@ -561,7 +561,7 @@ void main() {
       await MergeSingboxConfig.merge();
 
       expect(CoreStorage.storage.getString('selected_profile_name'), '选中订阅');
-      // 通知栏「换一个」在哪个组里换
+      // 通知栏「下一个节点」在哪个组里换
       expect(CoreStorage.storage.getString('default_group'), 'proxy');
       // using_config 目录键同点写入,产物文件确实落盘
       final file = await CoreStorage().getUsingConfig();

@@ -22,10 +22,14 @@ void main() {
     syncNotificationLabels(SZh());
     expect(written(), {
       'stop': '断开',
-      'nextNode': '换一个',
+      'nextNode': '下一个节点',
       'chooseNode': '选节点',
       'switchedTo': '已换到 {node}',
+      'starting': '连接中',
+      'started': '已连接',
+      'channel': '连接状态',
       'hiddenInNodeName': ['🇹🇼'],
+      'notNodeWords': contains('剩余流量'),
     });
     syncNotificationLabels(SEn());
     expect(written(), containsPair('stop', 'Disconnect'));

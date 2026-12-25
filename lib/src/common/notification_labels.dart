@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/utils/next_node.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -12,8 +13,12 @@ void syncNotificationLabels(S s) {
       nextNode: s.trayNextNode,
       chooseNode: s.trayChooseNode,
       switchedTo: s.switchedToNode('{node}'),
-      // 和界面上显示节点名的规则一样，见 displayNodeName
+      starting: s.connecting,
+      started: s.connected,
+      channel: s.notificationChannelName,
+      // 要去掉的旗和 displayNodeName 相同，那边加一面时这里也要加
       hiddenInNodeName: const ['🇹🇼'],
+      notNodeWords: notNodeWords,
     ),
   );
 }

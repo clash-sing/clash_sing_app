@@ -517,6 +517,9 @@ class SZh extends S {
   }
 
   @override
+  String get notificationChannelName => '连接状态';
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -2330,6 +2333,9 @@ class SZhHant extends SZh {
   String switchedToNode(String name) {
     return '已換到 $name';
   }
+
+  @override
+  String get notificationChannelName => '連線狀態';
 
   @override
   String get trayShowWindow => '顯示主視窗';

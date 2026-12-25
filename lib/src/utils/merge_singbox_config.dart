@@ -421,7 +421,7 @@ class MergeSingboxConfig {
       AppLogger.w('写入 selected_profile_name 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);
     }
     try {
-      // 通知栏「换一个」在这个组里换
+      // 通知栏「下一个节点」在这个组里换
       CoreStorage().setDefaultGroup(singBox.defaultGroup);
     } catch (error) {
       AppLogger.w('写入 default_group 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);

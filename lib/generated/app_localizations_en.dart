@@ -540,6 +540,9 @@ class SEn extends S {
   }
 
   @override
+  String get notificationChannelName => 'Connection status';
+
+  @override
   String get trayShowWindow => 'Show main window';
 
   @override

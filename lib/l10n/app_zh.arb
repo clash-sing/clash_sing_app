@@ -185,6 +185,7 @@
   "trayChooseNode": "选节点",
   "switchedToNode": "已换到 {name}",
   "@switchedToNode": {"placeholders": {"name": {"type": "String"}}},
+  "notificationChannelName": "连接状态",
   "trayShowWindow": "显示主窗口",
   "trayExit": "退出",
   "optionalInput": "（选填）",
