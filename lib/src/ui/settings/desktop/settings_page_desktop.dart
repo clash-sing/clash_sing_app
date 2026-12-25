@@ -284,8 +284,8 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
                 SnackBarUtil.showError(
                   l10n.launchAtLoginNotAllowed,
                   context: context,
-                  // 要照着去系统设置里找：按字数算的时间不够
-                  duration: const Duration(seconds: 7),
+                  // 要照着去系统设置里找：用出错提示最长的时间（中文字少，按字数算的不够）
+                  duration: const Duration(seconds: 8),
                 );
               }
             },

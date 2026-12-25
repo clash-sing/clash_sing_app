@@ -180,9 +180,10 @@ void main() {
         expect(find.text(hint), findsOneWidget, reason: '系统报错：$throws');
         expect(autoStartShown(tester), isFalse, reason: '系统报错：$throws');
         // 要照着去另一个 App 里找，留的时间比一般的提示长
-        await tester.pump(const Duration(seconds: 6));
+        await tester.pump(const Duration(milliseconds: 7500));
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text(hint), findsOneWidget);
-        // 7 秒到了就收起
+        // 8 秒到了就收起
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
         expect(find.text(hint), findsNothing, reason: '系统报错：$throws');
