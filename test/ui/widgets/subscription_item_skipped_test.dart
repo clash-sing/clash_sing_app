@@ -247,7 +247,7 @@ void main() {
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
     final failure = find.byKey(const ValueKey('subscription_failure'));
-    expect(failure.hitTestable(), findsOneWidget);
+    expect(find.descendant(of: failure, matching: find.text('更新失败')).hitTestable(), findsOneWidget);
     expect(row.hitTestable(), findsOneWidget);
     expect(tester.getRect(failure).bottom, lessThanOrEqualTo(tester.getRect(row).top + 0.5));
     final capsule = find.byKey(const ValueKey('subscription_skipped_capsule'));

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/common/subscription_auto_updater.dart' show isProfileDue;
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 // hide isNull: drift 的表达式辅助函数与 flutter_test 匹配器同名冲突
@@ -159,6 +160,57 @@ void main() {
       '{"cfg":"v1"}',
     );
     expect(repo.getProfile(aId)!.name, '改名');
+  });
+
+  test('updateProfile:写配置文件失败时行也保持原样,仍算到期;恢复后再更新一次就好', () async {
+    final now = DateTime(2026, 11, 11, 12);
+    final old = now.subtract(const Duration(hours: 2));
+    final id = await repo.addProfile(
+      entry: entryOf('A').copyWith(
+        autoUpdateInterval: const Value(60),
+        lastUpdated: Value(old),
+        outboundsCount: const Value(1),
+        totalBytes: const Value(100),
+      ),
+      configJson: '{"cfg":"v1"}',
+    );
+    final before = repo.getProfile(id)!;
+    final updated = before.copyWith(
+      lastUpdated: Value(now),
+      outboundsCount: const Value(2),
+      totalBytes: const Value(200),
+    );
+    final file = File(p.join(tmpDir.path, 'profile_$id.json'));
+    // 临时文件的位置上放一个目录:写不进去
+    final blocker = await Directory('${file.path}.tmp').create();
+
+    await expectLater(repo.updateProfile(updated, configJson: '{"cfg":"v2"}'), throwsA(isA<FileSystemException>()));
+    expect((await db.select(db.profiles).getSingle()).lastUpdated, old, reason: '数据库里的时间仍是旧的');
+    expect(await db.select(db.profiles).getSingle(), before);
+    expect(repo.getProfile(id), before);
+    expect(isProfileDue(repo.getProfile(id)!, now), isTrue);
+    expect(await file.readAsString(), '{"cfg":"v1"}');
+
+    await blocker.delete();
+    await repo.updateProfile(updated, configJson: '{"cfg":"v2"}');
+    expect(await db.select(db.profiles).getSingle(), updated);
+    expect(repo.getProfile(id), updated);
+    expect(isProfileDue(repo.getProfile(id)!, now), isFalse);
+    expect(await file.readAsString(), '{"cfg":"v2"}');
+  });
+
+  test('updateProfile:写行失败时配置文件也保持原样', () async {
+    final id = await repo.addProfile(entry: entryOf('A'), configJson: '{"cfg":"v1"}');
+    await db.customStatement(
+      "CREATE TRIGGER reject_update BEFORE UPDATE ON profiles BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+    );
+
+    await expectLater(
+      repo.updateProfile(repo.getProfile(id)!.copyWith(name: 'A2'), configJson: '{"cfg":"v2"}'),
+      throwsA(anything),
+    );
+    expect(repo.getProfile(id)!.name, 'A');
+    expect(await File(p.join(tmpDir.path, 'profile_$id.json')).readAsString(), '{"cfg":"v1"}');
   });
 
   test('updateProfile:null 列写回,清除按订阅个性化', () async {

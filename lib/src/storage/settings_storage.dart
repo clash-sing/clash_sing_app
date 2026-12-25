@@ -178,6 +178,11 @@ class SettingsStorage {
   bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
   set autoCheckUpdate(bool value) => storage.setBool(_Keys.autoCheckUpdate, value);
 
+  /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。内核用上以后清掉；进程中途被系统结束时
+  /// 留着，由下一次后台更新或打开 App 时补做（见 background_subscription_update.dart）。
+  bool get backgroundUpdateUnapplied => storage.getBool(_Keys.backgroundUpdateUnapplied);
+  set backgroundUpdateUnapplied(bool value) => storage.setBool(_Keys.backgroundUpdateUnapplied, value);
+
   /// 上次运行时的构建号(来自 PubspecReader.buildNumber)。
   /// null = 从未记录(首次安装或早于引入本键的版本),
   /// 供"一次性结构迁移"判定:与当前 buildNumber 不一致即需要跑迁移。
@@ -210,6 +215,7 @@ class _Keys {
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
+  static const String backgroundUpdateUnapplied = 'background_update_unapplied';
   static const String hideExitIp = 'hide_exit_ip';
   static const String everConnected = 'ever_connected';
   static const String keepProxyOnExit = 'keep_proxy_on_exit';

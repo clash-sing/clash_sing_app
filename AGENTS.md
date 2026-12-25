@@ -62,6 +62,14 @@ dependency_overrides:
 
 > **提交前必查**：CI（release.yml）不会拉取上级目录的插件源码，override 处于启用态时构建必然失败。该段的当前状态以 `pubspec.yaml` 实际内容为准（不在此处静态断言，防与仓库实际漂移）：联调期间保持启用，**提交/发版前务必注释还原**并 `flutter pub get` 验证。
 
+### macOS 本地测试环境（Swiftly + Xcode 27）
+
+- 现象：本机跑 `flutter test` / `dart run` 时，Dart 的 native build hook 编译 `objective_c`（经 `path_provider_foundation` 引入）报 `KernelKit requires -fdefine_target_os_macros`。
+- 原因：hook 不读 `CC`，回退到 PATH 上的 `clang`；Swiftly 默认 5.7.3 自带的 clang 13 无法编译 Xcode 27 SDK。
+- 修复：`swiftly use xcode --global-default`（一次性；Xcode 版本以 `xcode-select -p` 为准）。只想影响单条命令时用 `swiftly run <cmd> +xcode`。
+- 需要固定 Swift 5.7.3 的仓库（如 `sing-box-for-apple`）用仓库内 `.swift-version` 隔离，不受全局默认影响。
+- 回退：`swiftly use 5.7.3 --global-default`。切换后已打开的终端可能需要 `hash -r` 或重开。
+
 ### 分支
 
 日常开发在 `develop` 分支进行；`main` 是默认分支，仅作 PR 合并目标。
@@ -110,7 +118,7 @@ lib/
 ├── l10n/                  # ARB 国际化文件（app_zh.arb 为模板，另有 en / zh_Hant）
 └── src/
     ├── blocs/             # 状态中枢：每个 feature 一个 Cubit（vpn 为事件驱动 Bloc），见「状态管理」
-    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
+    ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、subscription_auto_updater（订阅自动更新调度）、background_subscription_update（安卓：界面进程不在时由系统任务更新订阅）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（json_serializable 数据模型）
     ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按代理状态与设置停代理）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、speed_history（网速曲线）
@@ -123,7 +131,7 @@ lib/
 
 **UI 层约定**：每个 feature 目录下 `<feature>_page.dart` 是跨平台壳，经 `ResponsiveLayout` 分发到三种形态实现：`mobile/`（默认分支，多数 feature 的桌面端也复用它）、`tv/`（Android TV）、桌面专属实现。桌面专属实现只存在于五处，且拼写不一致——`lib/src/ui/main/destop/`（目录名即此拼写，**不是** desktop）、`lib/src/ui/split_tunneling/desktop/`、`lib/src/ui/append_rules/desktop/`、`lib/src/ui/settings/desktop/` 与 `lib/src/ui/subs/desktop/`（正常拼写；后三个按平台分发，窗口多窄都用它；桌面的设置页没有「全局设置」这一层，那几项直接排在页里）。所有状态类（Cubit/Bloc + State）统一放 `lib/src/blocs/<feature>/`，`vm/` 目录已随 riverpod 迁移废弃。
 
-**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ 桌面窗口（`prepareDesktopWindow`，window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；上次关掉时的位置和尺寸还在某块屏幕上就照着开，否则默认尺寸放不进屏幕时收小并居中；要读 MMKV，所以排在它后面；这一步不显示窗口，runApp 后首帧画出来才显示，开机自启带 `--autostart` 且托盘就绪时保持隐藏）→ `TrayService.init()` → `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` 与 `CjkFontLoader.load()`（并行）→ `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `fillMissingUpdateInterval`（仅 TV：把早先导入、更新周期为空的订阅补成每天一次）→ `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → 首帧后 `showDesktopWindow()` → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / CjkFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
+**入口初始化链**（main.dart）：全局异常捕获（`PlatformDispatcher.onError` + `FlutterError.onError` → AppLogger 记日志）→ `initDependencies()`（get_it 装配）→ MMKV 初始化（Windows 下根目录在 CoreStorage 存储根的 `mmkv/`）→ 桌面窗口（`prepareDesktopWindow`，window_manager：Windows / macOS 隐藏系统标题栏，Linux 保留；上次关掉时的位置和尺寸还在某块屏幕上就照着开，否则默认尺寸放不进屏幕时收小并居中；要读 MMKV，所以排在它后面；这一步不显示窗口，runApp 后首帧画出来才显示，开机自启带 `--autostart` 且托盘就绪时保持隐藏）→ `TrayService.init()` → `PubspecReader.init()` → `sl<FlutterSingBox>().init()` → `TvDetectService.init()` → `TvIntro.armFromDevice()`（仅 TV：读系统版本定开场里标志的大小，最多等 300 ms）→ `StableDensity.init()` → `EmojiFontLoader.load()` 与 `CjkFontLoader.load()`（并行）→ `waitForBackgroundUpdate()`（仅安卓：等后台更新订阅的进程退出，最多 10 秒；必须在打开数据库之前，两个进程不同时写）→ `AppDatabase` + `migrateIfNeeded()`（一次性 SQLite 迁移，必须在 MMKV 与 PubspecReader 之后）→ `await ProfileRepository.ready` / `AppendRuleRepository.ready` → `fillMissingUpdateInterval`（仅 TV：把早先导入、更新周期为空的订阅补成每天一次）→ `MergeSingboxConfig.merge()`（幂等补规则集 `initial_path`）→ runApp → 首帧后 `showDesktopWindow()` → `SubscriptionAutoUpdater.start()`。其中 MMKV / FlutterSingBox / TvDetect / StableDensity / EmojiFontLoader / CjkFontLoader / 数据库迁移与两个 Repository 的首次加载都必须在 runApp **之前** await；「允许不安全连接」不再在启动时全局同步，下载时按订阅经 `SettingsResolver` 单请求覆盖。
 
 ### Android TV 形态
 
@@ -138,11 +146,11 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 
 ## Key Patterns
 
-- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error / failure），启停等命令经 Bloc 事件入口；其余状态由各 feature 的 Cubit 派生（`GroupCubit`/`SubscriptionItemCubit` 等）。原 `sing_box_providers.dart` 已删除。移动端走 VPN Service；Windows 端经 helper（工作区兄弟仓库 `../clash_sing_service`）托管的系统服务，机制详见该仓库的 AGENTS.md。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
+- **内核通信**：通过 `flutter_sing_box` 插件与 sing-box 交互。内核层已由 `src/blocs/vpn/vpn_bloc.dart` 的 `VpnBloc` 统一订阅（`VpnState` 暴露 proxyState / clashMode / groups / clientStatus / error / failure），启停等命令经 Bloc 事件入口；其余状态由各 feature 的 Cubit 派生（`GroupCubit`/`SubscriptionItemCubit` 等）。原 `sing_box_providers.dart` 已删除。移动端走 VPN Service；Windows 端经 helper（工作区兄弟仓库 `../clash_sing_service`）托管的系统服务，机制详见该仓库的 AGENTS.md；macOS 端通过宿主内置 `PacketTunnel` App Extension（`macos/PacketTunnel/`，deployment target 13.0，经 SPM 引入 `https://github.com/singbox-libbox/libbox-apple.git` 的 `Libbox.xcframework`）托管 sing-box 内核，与主 App 通过 App Group 共享目录交换 `using_config.json`、`command.sock`、`Logs/box.log`（超过 2 MB 轮转为 `box.prev.log`）与 `last_tunnel_error.json`。内核代理状态 `ProxyState` 为**密封类**（flutter_sing_box 2.0.0 起：`ProxyStopped()` / `ProxyStarting()` / `ProxyStopping()` / `ProxyStarted()`），判断状态用 switch 模式匹配，不要比较枚举常量。
 - **服务单例 + 测试注入**：跨平台服务（`TvDetectService` / `WebImportService` / `ExitProxyService` / `AutoStartService`）统一采用「静态 `instance` 单例 + 另开一条供测试构造隔离实例的入口」的写法：无状态依赖的用工厂命名构造（`TvDetectService.fresh()` / `WebImportService.forTest()`），有平台依赖的用构造函数注入可替换项（`ExitProxyService(isWindows:, keepProxyOnExit:, applier:)`，`AutoStartService` 同思路注入注册表读写接口）。新增此类服务时沿用该模式，单测才不必碰真实平台 API；`TrayService` 是纯单例（无测试构造入口）。
 - **日志**：统一走 `AppLogger`（`src/utils/app_logger.dart`，基于 logger 包的 d/i/w/e 分级输出，可选 tag、自动附加错误堆栈）；全局未处理异常已在 main.dart 入口捕获并交给 AppLogger 记录。
 - **更新检查**：逻辑在 `common/update_checker.dart`，UI 在 `ui/widgets/update_check_flow.dart`。启动后延迟数秒静默检查（仅发现新版本才弹窗，失败只记日志不打扰），设置页可手动触发；由设置项开关控制。
-- **退出行为（仅 Windows）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（helper `/stop` → 清系统代理），开启则留给系统服务继续托管；best-effort，异常只记日志不阻断退出。
+- **退出行为（Windows / macOS）**：`desktop/exit_proxy_service.dart` 在退出时按「保持代理开启」设置决定是否停内核——关闭（默认）则走与手动关闭同一路径（Windows helper `/stop` → 清系统代理；macOS `stopVPNTunnel`），开启则留给后台服务或 `PacketTunnel` 继续托管；macOS 另在 `_MyAppState.didRequestAppExit` 拦截 `⌘Q` / Dock Quit 并与 `TrayService.isQuitting` 去重；best-effort，异常只记日志不阻断退出。
 - **系统代理端口回退（仅 Windows）**：Windows 端系统代理端口支持自动回退，设置页在首选与实际不同时显示实际端口。
 - **断开途中退出与关机（仅 Windows）**：正在断开时退出不看「保持代理开启」设置，都等内核停完、系统代理写回再退出（`desktop/exit_proxy_service.dart`）。重启、关机、注销时由主窗口（`windows/runner/flutter_window.cpp` 处理 `WM_ENDSESSION`）关掉 App 开的系统代理。
 - **Android 17 适配**：目标版本 37。Android 17 及以上写配置时给 tun 入站写 `stack=gvisor`，订阅自带的 `stack` 也换掉（`utils/tun_stack.dart`），绕开本地网络保护导致的隧道 TCP 无声超时；连接前申请 `ACCESS_LOCAL_NETWORK`（`utils/local_network_permission.dart`，手机与 TV 两条入口都接），拒绝只影响局域网访问。原生侧直接启动（开机自启 / 系统「始终开启的 VPN」）不经过 Dart 重写配置，升级后首次自启可能仍用旧配置。

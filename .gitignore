@@ -57,3 +57,4 @@ app.*.map.json
 .superpowers/
 *.jks
 *.keystore
+android/gradle/gradle-daemon-jvm.properties

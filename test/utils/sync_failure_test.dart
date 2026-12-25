@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -241,9 +242,30 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.linkInvalid, detail: 'SocketException: …'), '保存失败：链接失效');
     });
 
+    test('证书问题：先核对日期和时间，再找服务商，最后才是跳过检查；安卓写「手机」，电脑写「设备」', () async {
+      final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+      final en = await S.delegate.load(const Locale('en'));
+      for (final (l10n, steps) in [
+        (zh, ['日期和时间', '服务商', zh.skipCertificateCheck]),
+        (hant, ['日期和時間', '服務商', hant.skipCertificateCheck]),
+        (en, ['date and time', 'contact your provider', en.skipCertificateCheck]),
+      ]) {
+        final text = saveFailedText(l10n, SyncFailure.certificate);
+        final at = [for (final s in steps) text.indexOf(s)];
+        expect(at.first, greaterThan(0), reason: text);
+        expect(at, orderedEquals([...at]..sort()), reason: text);
+      }
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(saveFailedText(zh, SyncFailure.certificate), contains('核对手机的日期和时间'));
+      expect(saveFailedText(en, SyncFailure.certificate), contains('on this phone'));
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(saveFailedText(zh, SyncFailure.certificate), contains('核对设备的日期和时间'));
+      expect(saveFailedText(en, SyncFailure.certificate), contains('on this device'));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     test('证书问题：是一句完整的话，指向下面这个订阅自己的「允许不安全连接」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
       final text = saveFailedText(zh, SyncFailure.certificate);
-      expect(text, zh.saveFailedCertificate);
       expect(text, startsWith('保存失败：证书问题'));
       expect(text, contains('下面的「允许不安全连接」'));
       expect(text, contains(zh.on));

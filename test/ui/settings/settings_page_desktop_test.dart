@@ -114,13 +114,17 @@ void main() {
       expect(find.text('退出时保持代理开启'), findsOneWidget);
     }, variant: windows);
 
-    testWidgets('macOS：没有代理模式、端口、开机自启、保持代理这几行，从订阅的默认值开始', (tester) async {
+    testWidgets('macOS：有「连接」「本地代理端口」「开机自启」「退出时保持代理开启」；没有代理模式、系统代理端口', (tester) async {
       await open(tester, size: const Size(664, 1400));
-      for (final t in ['连接', '代理模式', '系统代理端口', '开机自启', '退出时保持代理开启']) {
+      for (final t in ['代理模式', '系统代理端口']) {
         expect(find.text(t), findsNothing, reason: t);
       }
-      expect(port, findsNothing);
+      expect(find.text('连接'), findsOneWidget);
+      expect(find.text('本地代理端口'), findsOneWidget);
+      expect(find.text('开机自启'), findsOneWidget);
+      expect(port, findsOneWidget);
       expect(ua, findsOneWidget);
+      expect(find.text('退出时保持代理开启'), findsOneWidget);
       // macOS 上常驻的图标在菜单栏，不叫托盘
       expect(find.text('关闭时最小化到菜单栏'), findsOneWidget);
       expect(find.text('关闭时最小化到托盘'), findsNothing);
@@ -302,7 +306,19 @@ void main() {
       CsSettingsStorage().effectiveMixedPort = 7890;
       await open(tester, connected: true);
       expect(find.textContaining('现在实际用的是'), findsNothing);
-    }, variant: windows);
+    }, variant: both);
+
+    testWidgets('macOS：修改本地代理端口按回车保存，已连接且实际端口回退时展示实际端口', (tester) async {
+      CsSettingsStorage().effectiveMixedPort = 8899;
+      await open(tester, connected: true);
+      expect(find.text('本地代理端口'), findsOneWidget);
+      expect(find.text('现在实际用的是 8899'), findsOneWidget);
+      await tester.enterText(port, '8080');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(global.ports, [8080]);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }, variant: macOS);
   });
 
   group('订阅的默认值', () {

@@ -22,6 +22,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   bool _initialized = false;
 
+  /// 当前这一轮连接是否曾进入过 [ProxyStarted]。
+  /// 用于区分「已连上后断开途中报错」与「启动阶段未经连接直接经过 ProxyStopping 失败」（如 macOS）。
+  bool _wasConnected = false;
+
   /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉。
   ///
   /// 被打断的启动随后会自己给一次结果：通常是报错（内核进程是被停掉的，启动的一方看到的是
@@ -51,6 +55,9 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   StreamSubscription<List<ClientGroup>>? _groupSub;
   StreamSubscription<ClientStatus>? _clientStatusSub;
 
+  /// 要不要接收流量状态（见 [VpnTrafficWatchChanged]）。
+  bool _watchTraffic = true;
+
   VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _clock = clock ?? DateTime.now,
@@ -69,6 +76,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     on<_VpnClientStatusUpdated>(_onClientStatusUpdated);
     on<_VpnErrorOccurred>(_onError);
     on<VpnFailureCleared>(_onFailureCleared);
+    on<VpnTrafficWatchChanged>(_onTrafficWatchChanged);
   }
 
   Future<void> _onInit(VpnInitRequested event, Emitter<VpnState> emit) async {
@@ -90,11 +98,29 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
       (groups) => add(_VpnGroupUpdated(groups)),
       'groupStream',
     );
+    if (_watchTraffic) _subscribeTraffic();
+  }
+
+  /// [skipFirst]：内核对新的监听先发一条网速为 0 的状态，下一秒才是真实网速。
+  void _subscribeTraffic({bool skipFirst = false}) {
     _clientStatusSub = _subscribeSafely(
-      () => _singBox.connectedStatusStream,
+      () => skipFirst ? _singBox.connectedStatusStream.skip(1) : _singBox.connectedStatusStream,
       (status) => add(_VpnClientStatusUpdated(status)),
       'connectedStatusStream',
     );
+  }
+
+  void _onTrafficWatchChanged(VpnTrafficWatchChanged event, Emitter<VpnState> emit) {
+    if (event.watching == _watchTraffic) return;
+    _watchTraffic = event.watching;
+    if (!_initialized) return;
+    if (_watchTraffic) {
+      // 连着时跳过那条 0，否则每次回到 App 网速都先变成 0
+      _subscribeTraffic(skipFirst: state.proxyState is ProxyStarted);
+    } else {
+      _clientStatusSub?.cancel();
+      _clientStatusSub = null;
+    }
   }
 
   Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) {
@@ -148,6 +174,12 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     Emitter<VpnState> emit,
   ) {
     final status = event.status;
+    final stoppingFromConnected = state.proxyState is ProxyStopping && _wasConnected;
+    if (status is ProxyStarted) {
+      _wasConnected = true;
+    } else if (status is ProxyStarting || status is ProxyStopped) {
+      _wasConnected = false;
+    }
     if (_echoPending) {
       if (status is ProxyStarted) {
         _cancelledAt = null;
@@ -167,10 +199,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     }
     if (status is ProxyStopped && status.errMessage?.isNotEmpty == true) {
       // 保留原始错误文案，避免 UI 展示时多出 "Exception: " 前缀
-      // 断开途中带错停下是「断开出错」，不是连接失败：只弹提示，不记 failure
-      final stopping = state.proxyState is ProxyStopping;
+      // 仅「已连上后的断开途中带错停下」算断开出错（只弹提示，不记 failure）；
+      // 从连接中未经已连接直接经过 ProxyStopping 停下（如 macOS 启动失败）仍算连接失败。
       emit(
-        stopping
+        stoppingFromConnected
             ? state.copyWith(proxyState: status, error: status.errMessage)
             : state.copyWith(
               proxyState: status,

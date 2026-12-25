@@ -33,20 +33,83 @@ class _FakeApplier implements AutoStartApplier {
 }
 
 void main() {
-  group('AutoStartService 非 Windows', () {
+  group('AutoStartService 非 Windows/macOS', () {
     test('isEnabled 恒为 false 且不触碰 applier', () {
       final fake = _FakeApplier(exists: true);
-      final svc = AutoStartService(isWindows: () => false, applier: fake);
+      final svc = AutoStartService(
+        isWindows: () => false,
+        isMacOS: () => false,
+        applier: fake,
+      );
       expect(svc.isEnabled, isFalse);
+      expect(svc.launchedAtLogin, isFalse);
     });
 
     test('enable/disable 均为空操作，不写不删', () async {
       final fake = _FakeApplier();
-      final svc = AutoStartService(isWindows: () => false, applier: fake);
+      final svc = AutoStartService(
+        isWindows: () => false,
+        isMacOS: () => false,
+        applier: fake,
+      );
       await svc.enable();
       await svc.disable();
       expect(fake.writtenPath, isNull);
       expect(fake.removeCalls, 0);
+    });
+  });
+
+  group('AutoStartService macOS', () {
+    test('init 同步系统开关状态与登录项启动标记', () async {
+      final svc = AutoStartService(
+        isWindows: () => false,
+        isMacOS: () => true,
+        macStartupLoader: () async => (
+          autoStartEnabled: true,
+          launchedAsLoginItem: true,
+        ),
+      );
+      expect(svc.isEnabled, isFalse);
+      await svc.init();
+      expect(svc.isEnabled, isTrue);
+      expect(svc.launchedAtLogin, isTrue);
+    });
+
+    test('enable / disable / refresh 与系统返回值同步', () async {
+      var systemState = false;
+      final svc = AutoStartService(
+        isWindows: () => false,
+        isMacOS: () => true,
+        macStatusLoader: () async => systemState,
+        macStatusSetter: (enabled) async {
+          systemState = enabled;
+          return systemState;
+        },
+      );
+      await svc.enable();
+      expect(svc.isEnabled, isTrue);
+      await svc.disable();
+      expect(svc.isEnabled, isFalse);
+
+      // 模拟用户在 macOS 系统设置里外部开启登录项
+      systemState = true;
+      await svc.refresh();
+      expect(svc.isEnabled, isTrue);
+    });
+
+    test('macOS 原生桥接抛异常时 best-effort 不抛', () async {
+      final svc = AutoStartService(
+        isWindows: () => false,
+        isMacOS: () => true,
+        macStartupLoader: () async => throw StateError('boom'),
+        macStatusLoader: () async => throw StateError('boom'),
+        macStatusSetter: (_) async => throw StateError('boom'),
+      );
+      await expectLater(svc.init(), completes);
+      await expectLater(svc.enable(), completes);
+      await expectLater(svc.disable(), completes);
+      await expectLater(svc.refresh(), completes);
+      expect(svc.isEnabled, isFalse);
     });
   });
 

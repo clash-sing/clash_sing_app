@@ -32,18 +32,20 @@ class _FakeApplier implements ExitProxyApplier {
 
 ExitProxyService _svc({
   required bool isWindows,
+  bool isMacOS = false,
   required bool keepProxyOnExit,
   required _FakeApplier applier,
 }) {
   return ExitProxyService(
     isWindows: () => isWindows,
+    isMacOS: () => isMacOS,
     keepProxyOnExit: () => keepProxyOnExit,
     applier: applier,
   );
 }
 
 void main() {
-  group('ExitProxyService 非 Windows', () {
+  group('ExitProxyService 非 Windows/macOS', () {
     test('无论设置与状态如何均不停止，也不查状态', () async {
       final fake = _FakeApplier(const ProxyStarted());
       await _svc(isWindows: false, keepProxyOnExit: false, applier: fake)
@@ -117,6 +119,42 @@ void main() {
       expect(done, isFalse, reason: '内核还没停完就继续退出了');
       gate.complete();
       await exiting;
+    });
+  });
+
+  group('ExitProxyService macOS', () {
+    test('保持代理开启关闭时停止运行中的代理', () async {
+      final fake = _FakeApplier(const ProxyStarted());
+      await _svc(
+        isWindows: false,
+        isMacOS: true,
+        keepProxyOnExit: false,
+        applier: fake,
+      ).stopIfConfigured();
+      expect(fake.stopCalls, 1);
+    });
+
+    test('代理停止中时不重复停止：隧道由系统停完', () async {
+      final fake = _FakeApplier(const ProxyStopping());
+      await _svc(
+        isWindows: false,
+        isMacOS: true,
+        keepProxyOnExit: false,
+        applier: fake,
+      ).stopIfConfigured();
+      expect(fake.stopCalls, 0);
+    });
+
+    test('保持代理开启开启时不停止运行中的代理', () async {
+      final fake = _FakeApplier(const ProxyStarted());
+      await _svc(
+        isWindows: false,
+        isMacOS: true,
+        keepProxyOnExit: true,
+        applier: fake,
+      ).stopIfConfigured();
+      expect(fake.stopCalls, 0);
+      expect(fake.stateCalls, 0);
     });
   });
 

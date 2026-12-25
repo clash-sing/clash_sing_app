@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
 
 /// 桌面端系统托盘服务:封装托盘生命周期、窗口显隐与退出。
 ///
@@ -22,9 +24,20 @@ class TrayService {
   static TrayService get instance => _instance;
   factory TrayService() => _instance;
 
-  static const String _iconAsset = 'assets/desktop/logo.ico';
+  static const String _windowsIconAsset = 'assets/desktop/logo.ico';
+  static const String _macosIconAsset = 'assets/desktop/tray_icon_macos.png';
+
+  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，其余桌面平台使用多尺寸 ICO。
+  @visibleForTesting
+  static String iconAssetFor({required bool isMacOS}) =>
+      isMacOS ? _macosIconAsset : _windowsIconAsset;
 
   bool _initialized = false;
+  bool _quitting = false;
+  Future<void>? _quitFuture;
+
+  /// 是否已进入退出流程（避免 ⌘Q / Dock Quit 与托盘退出重复触发停代理）。
+  bool get isQuitting => _quitting;
 
   /// 托盘是否已成功初始化。未就绪时,关闭窗口应直接退出而非隐藏
   /// (否则窗口隐藏后无托盘图标可恢复,用户被锁在运行中的应用之外)。
@@ -63,15 +76,19 @@ class TrayService {
       _trayIcon = trayIcon;
 
       // 直接从 flutter_assets 目录加载,无需再释放到应用支持目录
-      final icon = ImageAsset.fromAsset(_iconAsset);
+      final iconAsset = iconAssetFor(isMacOS: Platform.isMacOS);
+      final icon = ImageAsset.fromAsset(iconAsset);
       if (icon == null) {
-        throw StateError('加载托盘图标失败: $_iconAsset');
+        throw StateError('加载托盘图标失败: $iconAsset');
       }
       _icon = icon;
 
       _trayIconListenerId = trayIcon.addListener(_onTrayIconEvent);
+      trayIcon.icon = icon;
+      if (Platform.isMacOS) {
+        trayIcon.isIconTemplate = true;
+      }
       trayIcon
-        ..icon = icon
         ..setTooltip('Clash Sing') // localize() 会用当前语言覆盖
         ..setContextMenu(_buildMenu())
         ..setVisible(true);
@@ -127,22 +144,30 @@ class TrayService {
 
   /// 隐藏窗口到系统托盘(应用不退出)。
   Future<void> hideWindow() async {
-    await windowManager.hide();
+    DesktopWindow.instance.hide();
   }
 
   /// 恢复并聚焦窗口。失败只记日志：调它的地方（从托盘发起连接）不该因为窗口没叫出来就中断。
   Future<void> showWindow() async {
     try {
-      await windowManager.show();
-      await windowManager.focus();
+      DesktopWindow.instance.show();
+      DesktopWindow.instance.focus();
     } catch (error, stackTrace) {
       AppLogger.w('恢复窗口失败', error: error, stackTrace: stackTrace);
     }
   }
 
-  /// 真正退出:先按代理状态与设置停止代理(默认停止,见 ExitProxyService),
-  /// 再销毁托盘(避免图标残留),最后销毁窗口。
-  Future<void> quit() async {
+  /// 执行退出前清理（按代理状态与设置停代理 + 销毁托盘图标），并发调用共享同一 Future 保证幂等。
+  Future<void> prepareQuit() {
+    final existing = _quitFuture;
+    if (existing != null) return existing;
+    _quitting = true;
+    final future = _runPrepareQuit();
+    _quitFuture = future;
+    return future;
+  }
+
+  Future<void> _runPrepareQuit() async {
     await ExitProxyService.instance.stopIfConfigured();
     if (_initialized) {
       try {
@@ -153,7 +178,17 @@ class TrayService {
         _initialized = false;
       }
     }
-    await windowManager.destroy();
+  }
+
+  /// 真正退出:先按代理状态与设置停止代理(默认停止,见 ExitProxyService),
+  /// 再销毁托盘(避免图标残留),最后退出进程。
+  Future<void> quit() async {
+    await prepareQuit();
+    if (Platform.isMacOS) {
+      final terminated = await MacDesktopChannel.instance.terminateNow();
+      if (terminated) return;
+    }
+    DesktopWindow.instance.destroy();
   }
 
   /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。
