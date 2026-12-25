@@ -750,6 +750,28 @@ void main() {
       expectSmooth(await track(tester, top), down: false);
     });
 
+    testWidgets('在输入框里点过、光标下面有手柄时点「保存」：手柄收起，不盖住下面那一句；焦点还在，再点输入框手柄又出来', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      final handle = find.byWidgetPredicate(
+        (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_TextSelectionHandlePainter',
+      );
+      final editable = find.descendant(of: linkField(), matching: find.byType(EditableText));
+      await tester.enterText(linkField(), 'https://example.com:port/sub');
+      await tester.tapAt(tester.getTopLeft(editable) + const Offset(2, 8));
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expect(handle, findsNothing);
+      expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+      await tester.tapAt(tester.getTopRight(editable) + const Offset(-4, 8));
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+    });
+
     testWidgets('那一句跟着高度淡入', (tester) async {
       await pumpAddPage(tester, theme: lightTheme);
       await tester.tap(find.text('保存'));

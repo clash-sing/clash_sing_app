@@ -467,6 +467,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 上一次保存还没回来：不接第二次（编辑保存没有遮罩，按钮可以连点）。
     // 已经保存成功、等着关页：也不接（关页要等一帧，盖着另一页时等它关掉）
     if (_saving || closingOwnRoute) return;
+    // 光标下面的手柄浮在输入框外面，会盖住接下来写在那里的那一句：先收起，焦点不动
+    FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>()?.hideToolbar();
     if (!_check(cubit)) return;
     _formKey.currentState?.save();
     // 再保存一次：上一次失败的那一行原样留着，结果回来再更新（先收起再展开，页面会跳一下）
