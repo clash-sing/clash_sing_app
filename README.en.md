@@ -55,7 +55,7 @@ No installers for macOS, Linux, or iOS yet.
 - **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it switches automatically to the TV interface built for a remote control.
 - **Windows 11 on arm64**: install the x64 installer; the app runs under x64 emulation.
 - **Windows blocks the download or the installer**: the Windows installer is not code-signed, so Microsoft Defender SmartScreen may stop you twice. If Edge says the file "isn't commonly downloaded", open the **…** menu on that download and choose **Keep**, then click the arrow next to **Delete** and choose **Keep anyway**. Once it is downloaded, check its SHA256 as described in [Verify your download](#verify-your-download). If it matches, run it; when "Windows protected your PC" appears, click **More info**, then **Run anyway**. If it does not match, do not run it; download it again from the Releases page above.
-- **Upgrading**: download the new version and install it over the old one. Your subscriptions and rules stay.
+- **Upgrading**: on Android, tap "Update" in the "Update available" dialog; the app downloads the installer and opens the system's install screen, and the first time you need to allow Clash Sing to install apps (versions after v2.4.0). On Windows, and in v2.4.0 and earlier: download the new version and install it over the old one. Your subscriptions and rules stay; on Android, installing disconnects the VPN.
 
 ## Verify your download
 
@@ -95,6 +95,7 @@ The core wrapper is [flutter_sing_box](https://github.com/clash-sing/flutter_sin
 - The app itself connects to these outside addresses (for ML Kit's reporting, see the item above):
   - The subscription URL you enter: when a subscription is added or updated, including scheduled automatic updates and updating a subscription that is past its interval when you connect.
   - The website `clashsing.com/version.json`: to check for updates; if it cannot be read or its content is not valid, the release page on `github.com` is checked instead. It checks on launch, but not again on a day when an automatic check has already succeeded; on Android phones, tablets, and Windows you can turn this off in Settings (Android TV has no such setting). (versions after v2.4.0; v2.4.0 and earlier check only the release page on `github.com`, on every launch)
+  - The download site `dl.clashsing.com`: on Android, to download the installer of a new version after you tap "Update"; if the download fails, the installer is downloaded from `github.com` instead. (versions after v2.4.0)
   - `api.ip.sb`, `ipinfo.io`, `ipapi.co`: to show your exit IP on the home screen on Android phones, tablets, and Windows, tried in turn until one responds.
   - `testingcf.jsdelivr.net`: to update the routing rule sets (geoip-cn, geosite-cn).
   - `www.gstatic.com/generate_204`: to test node latency (on Android phones, tablets, and Windows you can set a different URL in global settings or for a single subscription).

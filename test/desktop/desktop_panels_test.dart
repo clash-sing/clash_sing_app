@@ -199,7 +199,7 @@ void main() {
       (Locale('zh'), 'https://clashsing.com/docs/download/'),
       (Locale('en'), 'https://clashsing.com/en/docs/download/'),
     ]) {
-      testWidgets('版本号从官网读到：「前往下载」打开官网下载页（手机和桌面，$locale）', (tester) async {
+      testWidgets('版本号从官网读到：「前往下载」打开官网下载页（$locale）', (tester) async {
         // 官网读到的版本号
         final site = InterceptorsWrapper(
           onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
@@ -220,10 +220,10 @@ void main() {
         await tester.tap(find.text(S.of(context).goToDownload));
         await tester.pumpAndSettle();
         expect(opened, [page]);
-      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
 
-    testWidgets('手机：仍是原来的对话框', (tester) async {
+    testWidgets('手机：弹出 App 内更新的对话框', (tester) async {
       final context = await host(tester, size: const Size(400, 800));
       unawaited(checkForUpdatesAndNotify(context, userTriggered: false));
       await tester.pump(const Duration(milliseconds: 100));

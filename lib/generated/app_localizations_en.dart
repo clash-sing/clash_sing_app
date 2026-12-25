@@ -597,6 +597,40 @@ class SEn extends S {
   String get goToDownload => 'Download';
 
   @override
+  String get updateNow => 'Update';
+
+  @override
+  String updateDownloading(String version) {
+    return 'Downloading $version';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version downloaded';
+  }
+
+  @override
+  String get updateInstallNote =>
+      'Installing disconnects the VPN. When it finishes, open the app and connect again.';
+
+  @override
+  String get updateInstall => 'Install';
+
+  @override
+  String get updateAllowInstallTitle => 'Allow app installs';
+
+  @override
+  String get updateAllowInstallMessage =>
+      'The new version is downloaded. Before it can be installed, the system needs you to allow Clash Sing to install apps: turn on the switch on the next page, then come back here. This permission is only used to update Clash Sing.\n\nWhen you turn on the switch, some systems close the app and drop the connection: open the app again and update once more. Nothing is downloaded again.';
+
+  @override
+  String get updateFailedTitle => 'Update didn\'t finish';
+
+  @override
+  String get updateFailedMessage =>
+      'You can download the installer from the download page and install it yourself.';
+
+  @override
   String get webImport => 'Add from phone';
 
   @override

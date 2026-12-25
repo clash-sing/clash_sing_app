@@ -75,6 +75,19 @@ void main() {
     expect(cct, contains('tools:node="remove"'));
   });
 
+  test('App 内更新：系统安装界面读得到 update/ 下的安装包，别的 App 打不开这个 provider', () {
+    // 目录和 app_updater.dart 一致，authority 和 MainActivity.kt 一致
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android.permission.REQUEST_INSTALL_PACKAGES'));
+    final provider = RegExp(r'<provider\b(.*?)</provider>', dotAll: true).firstMatch(manifest)!.group(1)!;
+    expect(provider, contains(r'android:authorities="${applicationId}.update"'));
+    expect(provider, contains('android:exported="false"'));
+    expect(
+      File('android/app/src/main/res/xml/update_paths.xml').readAsStringSync(),
+      contains('<cache-path name="update" path="update/" />'),
+    );
+  });
+
   test('后台更新订阅的任务在单独的进程里跑：做完就结束，不和界面、内核共用', () {
     // 和界面同一个进程时，会有两个 Flutter 引擎同时打开数据库；和内核（:remote）同一个进程时，
     // 做完以后结束进程会断开 VPN

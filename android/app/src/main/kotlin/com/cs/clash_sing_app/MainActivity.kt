@@ -10,13 +10,17 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.DisplayMetrics
+import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
@@ -133,11 +137,41 @@ class MainActivity : FlutterActivity() {
                     // 这台设备出厂时的屏幕密度（不随「显示大小」设置变），换算成像素比
                     result.success(DisplayMetrics.DENSITY_DEVICE_STABLE / 160.0)
                 }
+                "canInstallApk" -> {
+                    result.success(packageManager.canRequestPackageInstalls())
+                }
+                // 下面两个打不开时（有的电视盒子没有对应的系统界面）会抛异常，通道把它转成 Dart 的错误，
+                // 由 Dart 引导去下载页
+                "openInstallSettings" -> {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri())
+                    )
+                    result.success(null)
+                }
+                "installApk" -> {
+                    installApk(call.argument<String>("path")!!)
+                    result.success(null)
+                }
                 else -> {
                     result.notImplemented()
                 }
             }
         }
+    }
+
+    // 打开系统的安装界面。在新任务里打开、不要求返回结果：装完停在系统的「已安装」，上面有「打开」；
+    // 要求返回结果时，装完直接回到桌面
+    private fun installApk(path: String) {
+        // 系统只对包名相同的应用比对签名：包名不同会当成另一个应用装上，所以先核对包名
+        check(packageManager.getPackageArchiveInfo(path, 0)?.packageName == packageName) {
+            "not a package of $packageName"
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.update", File(path))
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     // 更新进程只要写完手上的内容，通常很快；最多等 10 秒，不让界面一直等
