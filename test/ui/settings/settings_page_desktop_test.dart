@@ -161,6 +161,38 @@ void main() {
       expect(shown(), isFalse);
     }, variant: macOS, skip: !io.Platform.isMacOS);
 
+    testWidgets('macOS：打开自启、系统不让：开关仍是关，写去哪里允许；关掉自启不写', (tester) async {
+      const channel = MethodChannel('com.clashsing.desktop');
+      var throws = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async {
+        if (throws) throw PlatformException(code: 'AUTO_START_FAILED');
+        return false;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      await AutoStartService.instance.refresh();
+      await open(tester, size: const Size(664, 1400));
+      const hint = '开机自启没有打开\n请到「系统设置 › 通用 › 登录项」里允许';
+      for (throws in [false, true]) {
+        await tester.tap(find.text('开机自启'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(hint), findsOneWidget, reason: '系统报错：$throws');
+        // 要照着去另一个 App 里找，留的时间比一般的提示长
+        await tester.pump(const Duration(seconds: 6));
+        expect(find.text(hint), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+      }
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => call.method == 'getAutoStartEnabled');
+      await AutoStartService.instance.refresh();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('开机自启'));
+      await tester.pumpAndSettle();
+      expect(AutoStartService.instance.isEnabled, isFalse);
+      expect(find.text(hint), findsNothing);
+    }, variant: macOS, skip: !io.Platform.isMacOS);
+
     testWidgets('Windows：写「关闭时最小化到托盘」', (tester) async {
       await open(tester, size: const Size(664, 1400));
       expect(find.text('关闭时最小化到托盘'), findsOneWidget);

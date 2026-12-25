@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -96,6 +97,53 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    }
+  });
+
+  testWidgets('鼠标操作的平台、没有日志也没连上：没连时写怎么才有日志，正在连、正在断开时和侧栏写一样的词', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => connectPreparing.value = false);
+    try {
+      tester.view.physicalSize = const Size(800, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      for (final (state, preparing, expected) in [
+        (const ProxyStopped(), false, '连接后才有日志'),
+        // 点了连接，还在检查订阅：内核没动，侧栏已经写「连接中」
+        (const ProxyStopped(), true, '连接中'),
+        (const ProxyStarting(), false, '连接中'),
+        (const ProxyStopping(), false, '正在断开'),
+      ]) {
+        final vpnBloc = _StatefulFakeVpnBloc(VpnState(proxyState: state));
+        addTearDown(vpnBloc.close);
+        sl.registerSingleton<VpnBloc>(vpnBloc);
+        final logCubit = _FakeLogCubit(_emptyState());
+        addTearDown(logCubit.close);
+        await tester.pumpWidget(
+          BlocProvider<VpnBloc>.value(
+            value: vpnBloc,
+            child: MaterialApp(
+              key: UniqueKey(),
+              theme: lightTheme,
+              locale: const Locale('zh'),
+              home: LogPage(cubit: logCubit),
+              localizationsDelegates: S.localizationsDelegates,
+              supportedLocales: S.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pump();
+        // 页面开着的时候才点的连接
+        connectPreparing.value = preparing;
+        await tester.pump();
+        expect(find.text(expected), findsOneWidget, reason: '$state $preparing');
+        expect(find.byType(EmptyMark), findsOneWidget, reason: '和「还没有日志」一个样子');
+        connectPreparing.value = false;
+        await tester.pumpWidget(const SizedBox());
+        sl.unregister<VpnBloc>();
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
     }
   });
 

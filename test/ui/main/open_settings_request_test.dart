@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/ui/main/destop/main_page_desktop.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,4 +96,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(branch(tester), 0);
   }, variant: macOS);
+
+  group('表单有没保存的修改，先问「放弃修改？」', () {
+    Future<void> openForm(WidgetTester tester) => cover(
+      tester,
+      Builder(
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) async {
+            if (didPop) return;
+            final leave = await showConfirmSheet(context, title: '放弃修改？', confirmLabel: '放弃', destructive: true);
+            if (leave && context.mounted) Navigator.of(context).pop();
+          },
+          child: const Scaffold(body: Text('没保存的表单')),
+        ),
+      ),
+    );
+
+    testWidgets('选「放弃」：表单关掉，接着切到设置页，不用再按一次', (tester) async {
+      final rig = ShellRig();
+      addTearDown(rig.dispose);
+      await rig.pump(tester, width: 1000);
+      await openForm(tester);
+      desktopSettingsRequest.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(branch(tester), 0, reason: '还没回答，不切页');
+      await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+      await tester.pumpAndSettle();
+      expect(find.text('没保存的表单'), findsNothing);
+      expect(branch(tester), 4);
+    }, variant: macOS);
+
+    testWidgets('选「继续编辑」：留在表单，这次请求作废，以后正常关掉表单不会跳到设置页', (tester) async {
+      final rig = ShellRig();
+      addTearDown(rig.dispose);
+      await rig.pump(tester, width: 1000);
+      await openForm(tester);
+      desktopSettingsRequest.value++;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text('没保存的表单'), findsOneWidget);
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('没保存的表单'), findsNothing);
+      expect(branch(tester), 0);
+    }, variant: macOS);
+  });
 }

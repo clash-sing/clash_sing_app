@@ -80,22 +80,33 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   }
 
   /// 响应原生菜单栏「Settings… (⌘,)」：一层一层关掉上面盖着的页或弹框，切到设置页。
-  /// 用 maybePop：没保存的表单会先问「放弃修改？」，这时留在原处，不切页。
+  /// 用 maybePop：没保存的表单会先问「放弃修改？」。选「放弃」接着切，选「继续编辑」留在原处。
   Future<void> _onOpenSettingsRequest() async {
     final navigator = navigatorKey.currentState;
     while (navigator != null && navigator.canPop()) {
-      late Route<dynamic> top;
-      // 谓词第一次就返回 true：只取到最上面那个路由，不关任何东西
-      navigator.popUntil((route) {
-        top = route;
-        return true;
-      });
+      final top = _topRoute(navigator);
       await navigator.maybePop();
       // 不让关的页也会让 maybePop 返回 true，所以看它还在不在
+      if (!top.isActive) continue;
+      final question = _topRoute(navigator);
+      if (question == top) return;
+      await question.popped;
+      // 答案先回到表单那边，由它决定关不关自己
+      await Future<void>.delayed(Duration.zero);
       if (top.isActive) return;
     }
     if (!mounted) return;
     _go(DesktopCommand.settings.branch!);
+  }
+
+  /// 最上面的路由。谓词第一次就返回 true，不关任何东西。
+  static Route<dynamic> _topRoute(NavigatorState navigator) {
+    late Route<dynamic> top;
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
   }
 
   /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。

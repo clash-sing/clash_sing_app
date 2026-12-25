@@ -515,7 +515,11 @@ class SEn extends S {
   String get launchAtLoginTitle => 'Launch at startup';
 
   @override
-  String get launchAtLoginSubtitle => 'Start when you sign in';
+  String get launchAtLoginSubtitle => 'Start when you sign in to your computer';
+
+  @override
+  String get launchAtLoginNotAllowed =>
+      'Couldn\'t turn on Launch at startup. Allow Clash Sing in System Settings › General › Login Items';
 
   @override
   String get keepProxyOnExitTitle => 'Keep proxy on when exiting';
@@ -1216,6 +1220,9 @@ class SEn extends S {
 
   @override
   String get noLogsYet => 'No logs yet';
+
+  @override
+  String get connectToSeeLogs => 'Connect to see logs';
 
   @override
   String get rulesPendingReconnect => 'Changes take effect after reconnecting';
