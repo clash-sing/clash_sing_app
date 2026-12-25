@@ -1017,7 +1017,7 @@ class SEn extends S {
       'phone': 'phone',
       'other': 'device',
     });
-    return 'Certificate problem: check the date and time on this $_temp0. If your provider says you can skip certificate checks, turn on "Allow insecure connections" below';
+    return 'Certificate problem: check the date and time on this $_temp0. Turn on "Allow insecure connections" below only if your provider says you can skip certificate checks';
   }
 
   @override
@@ -1076,12 +1076,12 @@ class SEn extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'proxy $name can\'t be used. Contact your provider';
+    return 'proxy $name can\'t be used';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'proxies $names can\'t be used. Contact your provider';
+    return 'proxies $names can\'t be used';
   }
 
   @override
@@ -1090,7 +1090,7 @@ class SEn extends S {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'proxies $names and others ($count in all) can\'t be used. Contact your provider';
+    return 'proxies $names and others ($count in all) can\'t be used';
   }
 
   @override

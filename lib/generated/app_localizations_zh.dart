@@ -1028,12 +1028,12 @@ class SZh extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '节点 $name 不能用，请联系服务商';
+    return '节点 $name 不能用';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '节点 $names 不能用，请联系服务商';
+    return '节点 $names 不能用';
   }
 
   @override
@@ -1041,7 +1041,7 @@ class SZh extends S {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '节点 $names 等 $count 个不能用，请联系服务商';
+    return '节点 $names 等 $count 个不能用';
   }
 
   @override
@@ -2826,12 +2826,12 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '節點 $name 不能用，請聯絡服務商';
+    return '節點 $name 不能用';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '節點 $names 不能用，請聯絡服務商';
+    return '節點 $names 不能用';
   }
 
   @override
@@ -2839,7 +2839,7 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '節點 $names 等 $count 個不能用，請聯絡服務商';
+    return '節點 $names 等 $count 個不能用';
   }
 
   @override

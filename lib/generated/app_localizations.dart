@@ -1994,13 +1994,13 @@ abstract class S {
   /// No description provided for @syncFailureNodeRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {name} 不能用，请联系服务商'**
+  /// **'节点 {name} 不能用'**
   String syncFailureNodeRejected(String name);
 
   /// No description provided for @syncFailureNodesRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 不能用，请联系服务商'**
+  /// **'节点 {names} 不能用'**
   String syncFailureNodesRejected(String names);
 
   /// No description provided for @syncFailureNodesRejectedUnnamed.
@@ -2012,7 +2012,7 @@ abstract class S {
   /// No description provided for @syncFailureNodesRejectedMore.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 等 {count} 个不能用，请联系服务商'**
+  /// **'节点 {names} 等 {count} 个不能用'**
   String syncFailureNodesRejectedMore(String names, int count);
 
   /// No description provided for @nodeNameSeparator.

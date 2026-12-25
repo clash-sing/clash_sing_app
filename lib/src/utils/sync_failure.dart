@@ -243,8 +243,7 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
 ///   太频繁，链接没错，下一步是等一会儿。
 /// - 服务器出错（5xx）：写出状态码，下一步是过几分钟再试。
 /// - 单个节点链接：说清楚它是什么，要填的是服务商给的订阅链接。
-/// - 订阅里没有能用的节点，或有不能用、又认不出名字的节点：类别后面加「请联系服务商」（写出节点名的
-///   那几句自己带着）；本地文件没有服务商可找，不加。
+/// - 订阅里没有能用的节点，或有不能用的节点：类别后面加「请联系服务商」；本地文件没有服务商可找，不加。
 /// - 没有单独一句的类别：「保存失败：文件读不了」。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
@@ -277,7 +276,7 @@ String saveFailedText(
   if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
     final label = syncFailureLabel(l10n, failure, nodes: nodes);
-    final askProvider = failure == SyncFailure.noUsableNodes || label == l10n.syncFailureNodesRejectedUnnamed;
+    final askProvider = failure == SyncFailure.noUsableNodes || failure == SyncFailure.nodesRejected;
     return askProvider && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
   }
   final line = firstLineOf(detail);

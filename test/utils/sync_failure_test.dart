@@ -277,13 +277,13 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.linkInvalid, detail: 'SocketException: …'), '保存失败：链接失效');
     });
 
-    test('证书问题：先核对日期和时间，再找服务商，最后才是跳过检查；安卓写「手机」，电脑写「设备」', () async {
+    test('证书问题：先核对日期和时间；服务商说可以，才跳过检查；安卓写「手机」，电脑写「设备」', () async {
       final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
       final en = await S.delegate.load(const Locale('en'));
       for (final (l10n, steps) in [
         (zh, ['日期和时间', '服务商', zh.skipCertificateCheck]),
         (hant, ['日期和時間', '服務商', hant.skipCertificateCheck]),
-        (en, ['date and time', 'your provider', en.skipCertificateCheck]),
+        (en, ['date and time', en.skipCertificateCheck, 'only if your provider says']),
       ]) {
         final text = saveFailedText(l10n, SyncFailure.certificate);
         final at = [for (final s in steps) text.indexOf(s)];
