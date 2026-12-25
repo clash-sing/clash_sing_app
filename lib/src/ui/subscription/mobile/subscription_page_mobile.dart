@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'dart:async' show Timer;
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -34,6 +35,7 @@ import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:material_ui/material_ui.dart';
@@ -402,6 +404,26 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   final _shakeLink = ValueNotifier<int>(0);
   final _shakeInterval = ValueNotifier<int>(0);
 
+  /// 链接、更新周期这两栏，连同各自下面的那一句。
+  final _linkBox = GlobalKey();
+  final _intervalBox = GlobalKey();
+
+  /// 出错的那一栏可能滚到了屏幕外面，或者下面那一句露不全：滚到看得见。
+  void _reveal(GlobalKey box) {
+    final context = box.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+      curve: Motion.slide,
+    );
+    _revealing?.cancel();
+    _revealing = revealAfterExpand(context);
+  }
+
+  Timer? _revealing;
+
   /// 保存前看看链接和更新周期填得对不对。不对的那一栏是红框，抖一下，原因写在它的下面，
   /// 留到改了那一栏为止。
   bool _check(AddSubscriptionCubit cubit) {
@@ -416,6 +438,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     _linkInvalid.value = link != null;
     _intervalInvalid.value = interval != null;
     if (link == null && interval == null) return true;
+    // 内容没改又点了一次：那一句已经在页面上，不会再自己播报，替读屏说一遍
+    final (said, shown) = link != null
+        ? (link, link == _linkError)
+        : (interval!, _controllerInterval.text == _failedInterval);
+    if (shown) SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
     setState(() {
       _linkError = link;
       if (link != null) {
@@ -429,6 +456,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     });
     if (link != null) _shakeLink.value++;
     if (interval != null) _shakeInterval.value++;
+    _reveal(link != null ? _linkBox : _intervalBox);
     return false;
   }
 
@@ -595,6 +623,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 添加时失败多半是链接的问题：链接那一块标红。编辑时的失败是写库、写配置文件出错，
     // 和链接无关：只写那一行，不标红
     if (_profile == null) _linkInvalid.value = true;
+    _reveal(_linkBox);
   }
 
   /// 链接、更新周期这两个框有校验（见 [_check]）：没过时记在这里，框变红。
@@ -748,8 +777,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
     final editing = widget.profileId != null;
-    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
-    final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
+    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）；开头对、后面解析不了的，点了「保存」才说
+    final notLink = !_isLocalFileSub &&
+        (!looksLikeSubscriptionLink(_controllerSubscriptionLink.text) || _linkError == l10n.notALinkHint);
     final locale = Localizations.localeOf(context);
     final version = PubspecReader().version;
     if (_saveFailed) {
@@ -886,6 +916,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Column(
+                        key: _linkBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                       Shake(
                         signal: _shakeLink,
                         child: _framed(
@@ -948,6 +982,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                         ),
+                      ),
+                        ],
                       ),
                       // 添加时证书校验没过：就地给出这个订阅自己的「允许不安全连接」（编辑页在下面的
                       // 个性化一节里）。只影响这一个订阅，不用去开全局的开关
@@ -1046,6 +1082,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       // 更新周期：添加时不露出来（用默认值，第一次用的人不需要先懂它），编辑时才有
                       if (editing) gap,
                       if (editing)
+                      Column(
+                        key: _intervalBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                       Shake(signal: _shakeInterval, child: _framed(
                         bottom,
                         label: l10n.updateInterval,
@@ -1076,7 +1116,6 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
                       ),
                       )),
-                      if (editing)
                         ValueListenableBuilder<bool>(
                           valueListenable: _intervalInvalid,
                           builder: (context, bad, _) => Unfold(
@@ -1088,6 +1127,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                         ),
+                        ],
+                      ),
                       // 「覆盖订阅的默认值」那一节：仅编辑模式展示（新订阅无行，建立后才可定制）
                       if (editing) _buildPersonalizationSection(state, cubit),
                     ],
@@ -1360,6 +1401,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   @override
   void dispose() {
+    _revealing?.cancel();
     _linkInvalid.dispose();
     _intervalInvalid.dispose();
     _controllerName.dispose();

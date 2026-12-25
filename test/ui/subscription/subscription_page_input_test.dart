@@ -634,6 +634,28 @@ void main() {
     });
   }
 
+  testWidgets('没改内容再点一次「保存」：读屏再播报一次原因', (tester) async {
+    await pumpAddPage(tester);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    // 第一次由出现的那一句自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['请输入订阅链接']);
+  });
+
+  testWidgets('链接解析不了：点「保存」以后才写「这不像订阅链接」，安卓上带「查看解决办法」', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'https://user:pass');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-note-help')), findsOneWidget);
+  });
+
   group('链接下面那一句出现、换一句、撤掉时，下面的几块', () {
     Finder paste() => find.byKey(const ValueKey('paste-link'));
 

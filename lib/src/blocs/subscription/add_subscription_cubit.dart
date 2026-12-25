@@ -65,9 +65,7 @@ bool looksLikeSubscriptionLink(String text) {
   final t = text.trim().toLowerCase();
   if (t.isEmpty) return true;
   const schemes = ['http://', 'https://', 'file://'];
-  if (schemes.any((s) => s.startsWith(t))) return true;
-  // 开头对、后面解析不了的（「http://a:b」）保存不了
-  if (schemes.any(t.startsWith)) return Uri.tryParse(text.trim()) != null;
+  if (schemes.any((s) => t.startsWith(s) || s.startsWith(t))) return true;
   // 正在敲盘符（「C」「C:」）或 UNC 的开头（一个反斜杠）：还没敲完
   if (RegExp(r'^[a-z]:?$').hasMatch(t) || t == r'\') return true;
   try {

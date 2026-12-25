@@ -403,6 +403,33 @@ void main() {
     expect(said.hitTestable(), findsNothing);
   });
 
+  testWidgets('没通过校验的那一栏滚到屏幕外面了：点「保存」把它和下面的原因滚回来', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 400);
+    addTearDown(tester.view.reset);
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('save-subscription'));
+    final screen = Rect.fromLTRB(0, 0, 360, tester.getRect(save).top);
+    bool shown(Finder finder) => screen.contains(tester.getRect(finder).topLeft) && screen.contains(tester.getRect(finder).bottomLeft);
+
+    for (final towards in [-2000.0, 2000.0]) {
+      await tester.drag(find.byType(SingleChildScrollView).first, Offset(0, towards));
+      await tester.pumpAndSettle();
+      if (towards < 0) expect(shown(field), isFalse, reason: '前提：滚到最下面时这一栏在屏幕外');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(shown(field), isTrue);
+      expect(shown(find.text('至少 15 分钟')), isTrue);
+    }
+  });
+
   testWidgets('鼠标操作的平台、覆盖订阅的默认值收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
     final profiles = await bootstrapDb(tester);
     final profileId = await seedPersonalized(tester, profiles);
@@ -1315,7 +1342,12 @@ void main() {
           configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
         );
       });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 480);
+      addTearDown(tester.view.reset);
       await pumpPage(tester, profileId: id);
+      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
       // 保存时要用到的订阅列表状态没有登记：updateProfile 落库以后会抛错，走页面的兜底
       final line = find.byKey(const ValueKey('save-failure'));
       await tester.tap(find.byKey(const ValueKey('save-subscription')));
@@ -1323,6 +1355,9 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(line, findsOneWidget);
+      // 滚到了下面才点「保存」：那一行在上面，滚回来看得见
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(line.hitTestable(), findsOneWidget);
       // 帮助页没有写这种失败
       expect(find.byKey(const ValueKey('link-note-help')), findsNothing);
       final frame = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(FieldFrame));

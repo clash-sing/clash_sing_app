@@ -38,7 +38,7 @@ String? _subscriptionHelpPage(SyncFailure? failure, {required String link, bool 
   if (defaultTargetPlatform != TargetPlatform.android) return null;
   if (failure == SyncFailure.certificate && !certificatePage) return null;
   if (failure == SyncFailure.fileUnreadable || isLocalFileSubscription(link.trim())) return null;
-  return failure == SyncFailure.nodeLink || !looksLikeSubscriptionLink(link)
+  return failure == SyncFailure.nodeLink || !looksLikeSubscriptionLink(link) || Uri.tryParse(link.trim()) == null
       ? 'not-a-subscription-link'
       : switch (failure) {
           SyncFailure.timeout || SyncFailure.unreachable => 'server-no-response',

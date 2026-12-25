@@ -1,3 +1,5 @@
+import 'dart:async' show Timer;
+
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -580,9 +582,11 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
 /// 在原地展开了一块之后调用：展开动画走完时，如果这一块的下半截在屏幕外面，把它滚进来。
 ///
 /// 比屏幕还高的块不动（顶上那一行是人刚点的地方，不能把它滚走）。
-void revealAfterExpand(BuildContext context) {
+///
+/// 返回等动画走完的那个定时器：页面可能先关掉的，自己留着取消。
+Timer revealAfterExpand(BuildContext context) {
   final still = MediaQuery.disableAnimationsOf(context);
-  Future<void>.delayed(still ? Duration.zero : Motion.open + const Duration(milliseconds: 40), () async {
+  return Timer(still ? Duration.zero : Motion.open + const Duration(milliseconds: 40), () async {
     // 等这一帧排完版再量：动画的最后一步可能还没落到布局上
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted) return;

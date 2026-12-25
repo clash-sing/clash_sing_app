@@ -104,6 +104,13 @@ void main() {
       }
     });
 
+    test('带账号密码的链接敲到一半时不提示（密码这时会被当成端口，解析不了）', () {
+      const whole = 'https://user:pass@example.com/sub';
+      for (var i = 1; i <= whole.length; i++) {
+        expect(looksLikeSubscriptionLink(whole.substring(0, i)), isTrue, reason: whole.substring(0, i));
+      }
+    });
+
     test('Windows 盘符路径和 UNC 路径算（保存时按本地文件处理）；正在敲盘符时不提示', () {
       for (final ok in [r'C:\Users\a\sub.yaml', 'd:/subs/a.yaml', r'\\nas\share\a.yaml', 'C', 'C:', r'\']) {
         expect(looksLikeSubscriptionLink(ok), isTrue, reason: ok);
@@ -113,7 +120,7 @@ void main() {
     });
 
     test('别的都不像：一段说明文字、别的协议、少了协议的网址', () {
-      for (final bad in ['你的订阅已复制', 'vmess://abcdef', 'a.example/sub', 'ss://xx', 'hello https://a.example', 'http://a:b']) {
+      for (final bad in ['你的订阅已复制', 'vmess://abcdef', 'a.example/sub', 'ss://xx', 'hello https://a.example']) {
         expect(looksLikeSubscriptionLink(bad), isFalse, reason: bad);
       }
     });
