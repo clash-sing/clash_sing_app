@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:clash_sing_app/src/utils/help_page.dart';
+import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +106,28 @@ void main() {
       expect(en, isNot(contains('{')));
       const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
       expect(problem(SyncFailure.timeout, locale: hant, message: '更新失敗：逾時。'), contains('写着「更新失敗：逾時」'));
+    });
+
+    test('isProblemText 认得每一页、每种语言的文字，前后有空白也认得', () {
+      const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+      for (final locale in [zh, const Locale('en'), hant]) {
+        for (final (failure, link, name) in [
+          (SyncFailure.other, 'https://example.com/sub', 'subscription-failed'),
+          (SyncFailure.timeout, 'https://example.com/sub', 'server-no-response'),
+          (SyncFailure.nodeLink, 'ss://example', 'not-a-subscription-link'),
+        ]) {
+          final text = problem(failure, link: link, locale: locale)!;
+          expect(text, contains('/docs/help/$name/'));
+          expect(isProblemText(text), isTrue, reason: '$locale $name');
+          expect(isProblemText('\n $text \n'), isTrue, reason: '$locale $name');
+        }
+      }
+    });
+
+    test('isProblemText 不认别的内容：链接、链接加说明文字、空串', () {
+      for (final text in ['https://example.com/sub', 'https://example.com/sub\n我在用 Clash Sing（安卓）', '']) {
+        expect(isProblemText(text), isFalse, reason: text);
+      }
     });
   });
 }

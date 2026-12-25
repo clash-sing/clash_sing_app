@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
+import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -654,18 +655,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 是两步，而且不是人人都知道。
   Future<void> _paste() async {
     final l10n = S.of(context);
-    String text;
+    String? copied;
     try {
-      // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
-      final copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-      // 刚在这一页点了「复制问题」：那段话不是链接，填进去会冲掉原来的
-      text = copied != null && copied == _linkProblem ? '' : pastedLink(copied);
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } catch (e, s) {
       // 读不了剪贴板（系统不给、平台通道出错）：当作没有内容
       AppLogger.w('读剪贴板失败', tag: 'SubscriptionPage', error: e, stackTrace: s);
-      text = '';
     }
     if (!mounted) return;
+    // 「复制问题」复制的那段话不是链接，填进去会冲掉原来的
+    if (copied != null && isProblemText(copied)) {
+      SnackBarUtil.show(l10n.notALinkHint);
+      return;
+    }
+    // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
+    final text = pastedLink(copied);
     if (text.isEmpty) {
       SnackBarUtil.show(l10n.clipboardEmpty);
       return;

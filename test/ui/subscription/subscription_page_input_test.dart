@@ -10,7 +10,9 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -509,6 +511,64 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paste-link')));
       await tester.pump();
       expect(find.text('example.com/sub'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    // 剪贴板里的文字不是从页面现在写的那句说明复制的：从订阅条目复制的，或者复制以后说明没了、换了一句
+    for (final (label, locale, typed, message) in [
+      ('页面没有说明，中文', const Locale('zh'), 'https://example.com/sub', '更新失败：超时'),
+      ('页面没有说明，英文', const Locale('en'), 'https://example.com/sub', 'Update failed: timed out'),
+      ('页面写着另一句说明', const Locale('zh'), 'example.com/sub', '更新失败：超时'),
+    ]) {
+      testWidgets('剪贴板里是别处复制的问题文字时点「粘贴」：已填的链接不变（$label）', (tester) async {
+        mockClipboard(
+          tester,
+          subscriptionProblemText(locale, SyncFailure.timeout, message: message, version: '9.8.7', link: 'https://example.com/sub'),
+        );
+        await pumpAddPage(tester);
+        await tester.enterText(linkField(), typed);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('paste-link')));
+        await tester.pumpAndSettle(const Duration(seconds: 5));
+        expect(tester.widget<TextField>(linkField()).controller!.text, typed);
+      });
+    }
+
+    testWidgets('粘贴的是问题文字：提示「这不像订阅链接」，不说剪贴板里没有内容', (tester) async {
+      String? clipboard;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') clipboard = (call.arguments as Map)['text'] as String;
+        if (call.method == 'Clipboard.getData') return <String, dynamic>{'text': clipboard};
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      // 链接框下面也会写「这不像订阅链接」，只看提示条里的
+      Finder toast(String text) => find.descendant(of: find.byKey(const ValueKey('toast')), matching: find.text(text));
+      Future<void> paste() async {
+        await tester.tap(find.byKey(const ValueKey('paste-link')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await paste();
+      expect(find.text('剪贴板里没有内容'), findsNothing, reason: '剪贴板里有问题文字，却提示没有内容');
+      expect(toast('这不像订阅链接'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // 链接改对、页面上的说明收起以后也一样
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsNothing);
+      await paste();
+      expect(find.text('剪贴板里没有内容'), findsNothing);
+      expect(toast('这不像订阅链接'), findsOneWidget);
+      expect(tester.widget<TextField>(linkField()).controller!.text, 'https://example.com/sub');
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 

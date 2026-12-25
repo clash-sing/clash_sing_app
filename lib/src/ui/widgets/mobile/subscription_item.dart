@@ -85,7 +85,7 @@ class SubscriptionItem extends StatelessWidget {
       // 到分钟就够了
       profile.lastUpdated?.formatToMinute() ?? '--',
     );
-    // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行同样的高度和节奏
+    // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行里的动作一样留 48 高
     final skippedLine = SubscriptionSkippedLine(
       skipped: entry.skipped,
       ink: ink,

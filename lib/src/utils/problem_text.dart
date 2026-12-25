@@ -29,6 +29,12 @@ String? problemText(
             'Do not ask me to send you the subscription link, and do not suggest subscription converter websites: the link contains my account information.';
 }
 
+/// [text] 是不是 [problemText] 写的那段话：按固定的开头认，前后的空白不算。
+bool isProblemText(String text) {
+  final trimmed = text.trim();
+  return trimmed.startsWith('我在用 Clash Sing（') || trimmed.startsWith('I’m using Clash Sing (');
+}
+
 typedef _Text = ({String Function(String said) symptom, String facts});
 
 final Map<String, _Text> _zh = {
