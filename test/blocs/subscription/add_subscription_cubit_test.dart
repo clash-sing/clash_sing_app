@@ -138,6 +138,18 @@ void main() {
     expect(cubit.validateLink('https://example.com', 'empty', 'invalid'), isNull);
   });
 
+  test('链接首尾的空白不影响校验结果', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    String? check(String? value) => cubit.validateLink(value, 'empty', 'invalid');
+
+    expect(check(' https://example.com/sub'), isNull, reason: '前面带空格的正常链接应当通过校验');
+    expect(check('   '), 'empty', reason: '只有空格的按没有填处理');
+    expect(check(' http://['), 'invalid', reason: '去掉空格后仍解析不了的照样报错');
+    expect(check(null), 'empty', reason: '没有值的按没有填处理');
+  });
+
   test('validateInterval 小于 15 返回错误', () {
     final cubit = AddSubscriptionCubit();
     addTearDown(cubit.close);
