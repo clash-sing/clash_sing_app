@@ -14,6 +14,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/date_util.dart';
@@ -84,7 +85,7 @@ class SubscriptionItem extends StatelessWidget {
       // 到分钟就够了
       profile.lastUpdated?.formatToMinute() ?? '--',
     );
-    // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行同样的高度和节奏
+    // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行里的动作一样留 48 高
     final skippedLine = SubscriptionSkippedLine(
       skipped: entry.skipped,
       ink: ink,
@@ -92,6 +93,8 @@ class SubscriptionItem extends StatelessWidget {
       capsuleColor: ink.withValues(alpha: onDark ? 0.2 : 0.08),
       profileName: profile.name,
     );
+    // 胶囊的右边和右上角「…」看得见的圆对齐：圆宽 28，在 48 的可点范围正中，右边空 10
+    const actionInset = EdgeInsets.only(right: 10);
     return Tile(
       radius: radius,
       color: onDark ? tone.sel : tone.card,
@@ -203,9 +206,12 @@ class SubscriptionItem extends StatelessWidget {
           // 「重试」还会从手指底下消失。这期间动作不能再点
           Unfold(
             open: failed,
-            child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
+            child: Padding(
+              padding: actionInset,
+              child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
+            ),
           ),
-          skippedLine,
+          Padding(padding: actionInset, child: skippedLine),
           // 没有失败行（和跳过节点的那一行）时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。
           // 这两行出现时它收起来：它们自己上下各带 8，胶囊到块底仍是 14，条目不会多出一截松松的留白
           Unfold(open: !failed && entry.skipped.isEmpty, child: const SizedBox(height: 8)),
@@ -246,89 +252,96 @@ class SubscriptionFailureLine extends StatelessWidget {
     );
     final actionLabel = syncFailureActionLabel(l10n, action);
     final helpUrl = subscriptionHelpUrl(Localizations.localeOf(context), entry.failure, link: profile.url);
-    // 手机上这两类的说明一行常常写不下
-    final longNote = entry.failure == SyncFailure.nodesRejected || entry.failure == SyncFailure.noUsableNodes;
-    return Row(
-      key: const ValueKey('subscription_failure'),
-      // 说明单独在上面时，右边那颗键和「查看解决办法」对齐
-      crossAxisAlignment: longNote && helpUrl != null ? CrossAxisAlignment.end : CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          // 靠左、按字的宽度：可点的只有字，右边空着的地方仍是整块的「设为当前」
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            heightFactor: 1,
-            child: FailureHelp(
-              linkKey: const ValueKey('subscription_failure_help'),
-              url: helpUrl,
-              longNote: longNote,
-              linkBesideButton: true,
-              color: ink,
-              semanticLabel: '${l10n.viewHelp}${l10n.a11ySeparator}${profile.name}',
-              // 读屏：原因已经在这一块的一句话名称里
-              note: ExcludeSemantics(
-                child: Padding(
-                  // 没有链接时，三行说明会高过这一行的 48：上下留一点，不贴着上一行
-                  padding: EdgeInsets.symmetric(vertical: helpUrl == null ? 4 : 0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 失败的标志（和主页订阅块里的一样）。说明有几行时在第一行旁边：
-                      // 一行字约 17 高，标志 14 高，差的一半留在上面
-                      Padding(
-                        padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
-                        child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
-                          // 最多三行：英文、字号调大时一两行放不下，被截掉的不能是原因。
-                          // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
-                          //（名字最多写两个，见 syncFailureLabel）
-                          maxLines: entry.failure == SyncFailure.nodesRejected ? null : 3,
-                          overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            // 深蓝底上用选中态的红（对比度有测试守着）
-                            color: onDark ? tone.slowOnSel : tone.bad,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+    // 读屏：原因已经在这一块的一句话名称里
+    final note = ExcludeSemantics(
+      child: Padding(
+        // 没有链接时，三行说明会高过这一行的 48：上下留一点，不贴着上一行
+        padding: EdgeInsets.symmetric(vertical: helpUrl == null ? 4 : 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 失败的标志（和主页订阅块里的一样）。说明有几行时在第一行旁边：
+            // 一行字约 17 高，标志 14 高，差的一半留在上面
+            Padding(
+              padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
+              child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
+                // 最多三行：英文、字号调大时一两行放不下，被截掉的不能是原因。
+                // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
+                //（名字最多写两个，见 syncFailureLabel）
+                maxLines: entry.failure == SyncFailure.nodesRejected ? null : 3,
+                overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  // 深蓝底上用选中态的红（对比度有测试守着）
+                  color: onDark ? tone.slowOnSel : tone.bad,
                 ),
               ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(width: 8),
-        // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
-        // 看得见的胶囊高 32，上下各 8 正好是它和上一行、和块底之间的距离
-        Capsule(
-          key: const ValueKey('subscription_failure_action'),
-          bodyKey: const ValueKey('subscription_failure_capsule'),
-          size: CapsuleSize.action,
-          // 这一行的高度写死 48：胶囊不跟着系统字号长高，字号另外封顶
-          grow: false,
-          // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
-          color: ink.withValues(alpha: onDark ? 0.2 : 0.08),
-          semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
-          onTap: busy ? null : () => _act(context, action, profileId, l10n),
-          child: CapsuleLabel(
-            // 手机窄，原因要留得下：英文写短的，读屏念完整的
-            action == SyncFailureAction.certificate && !isDesktopPlatform
-                ? l10n.syncActionCertificateShort
-                : actionLabel,
-            size: CapsuleSize.action,
-            maxScale: 1.3,
-            // 重试期间变淡：正在重试，不能再点
-            color: ink.withValues(alpha: busy ? 0.4 : 1),
-          ),
-        ),
-      ],
+      ),
+    );
+    // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
+    final fill = ink.withValues(alpha: onDark ? 0.2 : 0.08);
+    // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
+    // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离
+    final button = Capsule(
+      key: const ValueKey('subscription_failure_action'),
+      bodyKey: const ValueKey('subscription_failure_capsule'),
+      size: CapsuleSize.action,
+      // 它所在的一行按 48 高排：胶囊不跟着系统字号长高，字号另外封顶
+      grow: false,
+      color: fill,
+      focusColor: ink,
+      semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
+      onTap: busy ? null : () => _act(context, action, profileId, l10n),
+      child: CapsuleLabel(
+        // 手机窄，原因要留得下：英文写短的，读屏念完整的
+        action == SyncFailureAction.certificate && !isDesktopPlatform
+            ? l10n.syncActionCertificateShort
+            : actionLabel,
+        size: CapsuleSize.action,
+        maxScale: 1.3,
+        // 重试期间变淡：正在重试，不能再点
+        color: ink.withValues(alpha: busy ? 0.4 : 1),
+      ),
+    );
+    const key = ValueKey('subscription_failure');
+    if (helpUrl == null) {
+      return Row(
+        key: key,
+        children: [
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: note)),
+          const SizedBox(width: 8),
+          button,
+        ],
+      );
+    }
+    return FailureHelp(
+      key: key,
+      linkKey: const ValueKey('subscription_failure_help'),
+      copyKey: const ValueKey('subscription_failure_copy'),
+      url: helpUrl,
+      problem: subscriptionProblemText(
+        Localizations.localeOf(context),
+        entry.failure,
+        // 不带节点名
+        message: syncFailedText(l10n, entry.failure),
+        version: PubspecReader().version,
+        link: profile.url,
+      ),
+      color: ink,
+      fill: fill,
+      subject: profile.name,
+      note: note,
+      trailing: button,
     );
   }
 

@@ -155,38 +155,73 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.fileUnreadable), '保存失败：文件读不了');
     });
 
-    test('连不上、超时：写清楚是订阅服务器，下一步是检查网络；网络没问题时找服务商', () {
-      expect(saveFailedText(zh, SyncFailure.timeout), '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。');
-      expect(saveFailedText(zh, SyncFailure.unreachable), '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。');
+    test('连不上、超时：写清楚是服务器，下一步是检查网络', () {
+      expect(saveFailedText(zh, SyncFailure.timeout), '服务器没有回应，检查网络后再试');
+      expect(saveFailedText(zh, SyncFailure.unreachable), '连不上服务器，检查网络后再试');
     });
 
     test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
       expect(
         saveFailedText(zh, SyncFailure.notSubscription),
-        '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。',
+        '返回的内容里读不出节点，核对链接和套餐期限',
       );
       expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
     });
 
-    test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
-      String code(SyncFailure f, int status) => saveFailedText(zh, f, statusCode: status);
-      expect(code(SyncFailure.linkInvalid, 404), '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。');
-      expect(code(SyncFailure.linkInvalid, 410), '保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。');
-      expect(code(SyncFailure.linkInvalid, 401), '保存失败：订阅地址拒绝访问（401）。请到服务商那里重新复制订阅链接。');
-      expect(code(SyncFailure.linkInvalid, 403), '保存失败：订阅地址拒绝访问（403）。请到服务商那里重新复制订阅链接。');
-      expect(code(SyncFailure.linkInvalid, 400), '保存失败：订阅地址返回 400。请到服务商那里重新复制订阅链接。');
-      expect(code(SyncFailure.serverError, 429), '保存失败：请求太频繁（429）。请过几分钟再保存。');
-    });
-
-    test('服务器出错（5xx）：写出状态码，下一步是过几分钟再保存；一直这样找服务商', () {
+    test('订阅里的节点用不了：下一步是联系服务商；本地文件没有服务商可找，不写', () async {
+      expect(saveFailedText(zh, SyncFailure.noUsableNodes), '保存失败：订阅里没有能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：订阅里有不能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.noUsableNodes, localFile: true), '保存失败：订阅里没有能用的节点');
+      final en = await S.delegate.load(const Locale('en'));
       expect(
-        saveFailedText(zh, SyncFailure.serverError, statusCode: 502),
-        '保存失败：订阅服务器出错（502）。请过几分钟再保存；一直这样请联系服务商。',
+        saveFailedText(en, SyncFailure.noUsableNodes),
+        "Couldn't save: no usable proxies in the subscription. Contact your provider",
       );
     });
 
-    test('单个节点链接：说清楚不是订阅链接，下一步是导入服务商给的订阅链接', () {
-      expect(saveFailedText(zh, SyncFailure.nodeLink), '保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。');
+    test('中文写得短：360 宽的手机上一行放得下（22 个字宽），证书那一句两行', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      // 数字和半角字符按 0.6 个字宽算
+      double width(String text) => text.runes.fold(0, (w, r) => w + (r < 0x80 ? 0.6 : 1));
+      final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+      for (final l10n in [zh, hant]) {
+        for (final text in [
+          saveFailedText(l10n, SyncFailure.timeout),
+          saveFailedText(l10n, SyncFailure.unreachable),
+          saveFailedText(l10n, SyncFailure.notSubscription),
+          saveFailedText(l10n, SyncFailure.noUsableNodes),
+          saveFailedText(l10n, SyncFailure.nodesRejected),
+          saveFailedText(l10n, SyncFailure.nodeLink),
+          for (final code in [400, 404, 410, 429, 502]) saveFailedText(l10n, SyncFailure.other, statusCode: code),
+        ]) {
+          expect(width(text), lessThanOrEqualTo(22), reason: text);
+        }
+        final certificate = saveFailedText(l10n, SyncFailure.certificate);
+        expect(width(certificate), lessThanOrEqualTo(44), reason: certificate);
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
+      String code(SyncFailure f, int status) => saveFailedText(zh, f, statusCode: status);
+      expect(code(SyncFailure.linkInvalid, 404), '链接找不到（404），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 410), '链接已失效（410），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 401), '链接被拒绝访问（401），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 403), '链接被拒绝访问（403），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 400), '链接返回 400，到服务商那里重新复制');
+      expect(code(SyncFailure.serverError, 429), '请求太频繁（429），过几分钟再试');
+    });
+
+    test('服务器出错（5xx）：写出状态码，下一步是过几分钟再试', () {
+      expect(
+        saveFailedText(zh, SyncFailure.serverError, statusCode: 502),
+        '服务器出错（502），过几分钟再试',
+      );
+    });
+
+    test('单个节点链接：说清楚是什么，下一步是填服务商给的订阅链接', () {
+      expect(saveFailedText(zh, SyncFailure.nodeLink), '这是单个节点链接，请填服务商给的订阅链接');
     });
 
     test('英文与繁体也是完整的句子，带状态码', () async {
@@ -194,14 +229,14 @@ void main() {
       final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
       expect(
         saveFailedText(en, SyncFailure.linkInvalid, statusCode: 403),
-        "Couldn't save: The subscription URL denied access (403). Copy the subscription link from your provider again.",
+        'Access denied (403). Copy the link again from your provider',
       );
-      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。');
+      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '連結找不到（404），到服務商那裡重新複製');
       expect(
         saveFailedText(en, SyncFailure.notSubscription),
-        "Couldn't save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.",
+        'No proxies could be read from the response. Check the link and the plan expiry date',
       );
-      expect(saveFailedText(hant, SyncFailure.notSubscription), '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。');
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和方案期限');
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
@@ -242,13 +277,13 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.linkInvalid, detail: 'SocketException: …'), '保存失败：链接失效');
     });
 
-    test('证书问题：先核对日期和时间，再找服务商，最后才是跳过检查；安卓写「手机」，电脑写「设备」', () async {
+    test('证书问题：先核对日期和时间；服务商说可以，才跳过检查；安卓写「手机」，电脑写「设备」', () async {
       final hant = await S.delegate.load(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
       final en = await S.delegate.load(const Locale('en'));
       for (final (l10n, steps) in [
         (zh, ['日期和时间', '服务商', zh.skipCertificateCheck]),
         (hant, ['日期和時間', '服務商', hant.skipCertificateCheck]),
-        (en, ['date and time', 'contact your provider', en.skipCertificateCheck]),
+        (en, ['date and time', en.skipCertificateCheck, 'only if your provider says']),
       ]) {
         final text = saveFailedText(l10n, SyncFailure.certificate);
         final at = [for (final s in steps) text.indexOf(s)];
@@ -266,9 +301,10 @@ void main() {
 
     test('证书问题：是一句完整的话，指向下面这个订阅自己的「允许不安全连接」（不让人去开全局开关）；三种语言各是一句通顺的话', () async {
       final text = saveFailedText(zh, SyncFailure.certificate);
-      expect(text, startsWith('保存失败：证书问题'));
+      expect(text, startsWith('证书问题'));
       expect(text, contains('下面的「允许不安全连接」'));
-      expect(text, contains(zh.on));
+      // 不验证书是有代价的：要服务商说可以才开，不写成随手可做的一步
+      expect(text, contains('服务商说可以不验证书，才开启'));
       final en = await S.delegate.load(const Locale('en'));
       final english = saveFailedText(en, SyncFailure.certificate);
       // 不是用读屏的分隔符把两段拼起来的：没有「, You」这种逗号后面大写的写法

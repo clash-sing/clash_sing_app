@@ -180,10 +180,12 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   }
 
   String? validateLink(String? value, String emptyMsg, String errorMsg) {
-    if (value?.isNotEmpty != true) {
+    // 保存时会去掉首尾空白，这里校验的是同一段文字
+    final link = value?.trim() ?? '';
+    if (link.isEmpty) {
       return emptyMsg;
     }
-    if (Uri.tryParse(value!) == null) {
+    if (Uri.tryParse(link) == null) {
       return errorMsg;
     }
     return null;

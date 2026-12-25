@@ -47,8 +47,8 @@ void main() {
 
     // 胶囊：字 13 号，左右各 14
     final capsule = paint(en.syncActionCertificateShort, 13).width + 28;
-    // 这一行的宽：屏宽，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的）
-    final row = screen - 28 - 26;
+    // 这一行的宽：屏宽，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的），失败行右边留 10
+    final row = screen - 28 - 26 - 10;
     // 失败标志 14 + 4，原因和胶囊之间 8
     final room = row - 14 - 4 - 8 - capsule;
     expect(room, greaterThan(80), reason: '胶囊宽 $capsule，原因只剩 $room');
@@ -91,14 +91,23 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.text(text)),
       );
       expect(paragraph.didExceedMaxLines, isFalse, reason: '「$text」被截掉了');
-      // 红字不是链接的样子，说明又占好几行：只有「How to fix this」那一行可点
+      // 红字不是链接的样子，说明又占好几行：只有下面一行的两处动作可点
       final help = find.byKey(const ValueKey('subscription_failure_help'));
-      expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(tester.getRect(help).top), reason: text);
+      final words = tester.getRect(find.descendant(of: help, matching: find.text(en.viewHelp)));
+      expect(tester.getRect(find.text(text)).bottom, lessThanOrEqualTo(words.top - 4), reason: text);
       expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
+      // 说明用满这一行的宽度，不给下面那颗键让位置
+      final box = tester.renderObject<RenderBox>(find.text(text));
+      final line = tester.getRect(find.byKey(const ValueKey('subscription_failure')));
+      expect(box.constraints.maxWidth, closeTo(line.width - 18, 1), reason: text);
       // 右边那颗键和这一行对齐，不悬在说明和它中间
       final action = find.byKey(const ValueKey('subscription_failure_capsule'));
       final link = find.descendant(of: help, matching: find.text(en.viewHelp));
       expect(tester.getCenter(action).dy, closeTo(tester.getCenter(link).dy, 1), reason: text);
+      // 340 宽的英文界面，两个动作仍在同一行，不和右边的键重叠
+      final copy = tester.getRect(find.byKey(const ValueKey('subscription_failure_copy')));
+      expect(copy.center.dy, closeTo(tester.getCenter(help).dy, 0.5), reason: text);
+      expect(copy.right, lessThanOrEqualTo(tester.getRect(action).left), reason: text);
       // 说明有几行时，失败标志在第一行旁边，不在正中间
       final icon = find.descendant(of: find.byKey(const ValueKey('subscription_failure')), matching: find.byIcon(CsIcons.syncProblem));
       expect(tester.getRect(icon).center.dy - tester.getRect(find.text(text)).top, lessThan(12), reason: text);

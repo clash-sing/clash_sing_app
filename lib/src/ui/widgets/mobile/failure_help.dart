@@ -1,104 +1,156 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// 留在页面上的失败说明 [note]，下面一行「查看解决办法」，点了用浏览器打开 [url]。
+/// 留在页面上的失败说明 [note]，下面一行两颗小胶囊：「查看解决办法」用浏览器打开 [url]，
+/// 「复制问题」把 [problem] 放进剪贴板，贴给 AI 问。
 ///
-/// 说明和这一行是同一块可点的地方（[longNote] 除外）：两行小字加起来刚好够 48 高，不用另外占一个 48。
-/// [url] 是 null（没有对应的帮助页）时只有说明，不能点。
+/// 能点的只有胶囊：说明是红字，看不出能点，它所在的那一块点了可能是别的事（例如设为当前）。
+/// [url] 是 null（没有对应的帮助页）时只有说明，[trailing] 也不画：由外面自己排。
 class FailureHelp extends StatelessWidget {
   const FailureHelp({
     super.key,
     required this.note,
     required this.url,
+    required this.problem,
     required this.color,
+    required this.fill,
     this.linkKey,
-    this.semanticLabel,
-    this.longNote = false,
-    this.linkBesideButton = false,
+    this.copyKey,
+    this.subject,
+    this.trailing,
   });
 
   final Widget note;
   final String? url;
+  final String? problem;
 
-  /// 「查看解决办法」的字色。
+  /// 两颗胶囊的字色。
   final Color color;
+
+  /// 胶囊的底色。
+  final Color fill;
   final Key? linkKey;
+  final Key? copyKey;
 
-  /// 读屏的名称；不给时读说明和「查看解决办法」。
-  final String? semanticLabel;
+  /// 是谁的失败（订阅名）：一页上有好几处时，读屏在动作后面念它。
+  final String? subject;
 
-  /// 说明有好几行：只有「查看解决办法」那一行可点。红字看不出能点，整段都可点时，
-  /// 想点别的（例如设为当前）的人容易误开网页。
-  final bool longNote;
-
-  /// [longNote] 时用：右边有一颗键和「查看解决办法」并排，字在 48 高的正中间，和键对齐。
-  /// 没有时字靠上，挨着它说的那段说明。
-  final bool linkBesideButton;
+  /// 和动作同一行、靠右的一颗键（订阅条目的「重试」）。
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final url = this.url;
+    final problem = this.problem;
     if (url == null) return note;
-    final link = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            S.of(context).viewHelp,
-            style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: color),
-          ),
-        ),
-        const SizedBox(width: 4),
-        // 打开的是网页
-        ExcludeSemantics(child: Icon(CsIcons.openInNew, size: 13, color: color)),
-      ],
-    );
-    Widget pressable(Widget child) => Pressable(
-      key: linkKey,
-      link: true,
-      semanticLabel: semanticLabel,
-      tapHint: S.of(context).opensInBrowser,
-      // 默认的描边色和当前订阅那一块的底色相同
+    final l10n = S.of(context);
+    final trailing = this.trailing;
+    // 右边有键时，这一行的高度写死，字号和那颗键一样封顶
+    final scaler = trailing == null ? MediaQuery.textScalerOf(context) : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final style = CapsuleLabel.styleOf(CapsuleSize.action, color).copyWith(fontSize: _fontSize);
+    // 胶囊平时 32 高，在 48 高的可点范围里，上下各空 8。跟着系统字号长高后空隙不够 8 的，另外补上
+    final slack = math.max(0.0, 48 - scaledExtent(context, CapsuleSize.action.height)) / 2;
+    final air = trailing == null ? math.max(0.0, 8 - slack) : 0.0;
+    Widget action(String label, IconData? icon, {Key? key, String? tapHint, required VoidCallback onTap}) => Capsule(
+      key: key,
+      size: CapsuleSize.action,
+      padding: const EdgeInsets.symmetric(horizontal: _side),
+      grow: trailing == null,
+      color: fill,
       focusColor: color,
-      onTap: () => launchUrl(Uri.parse(url)),
-      child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: child),
+      semanticLabel: subject == null ? label : '$label${l10n.a11ySeparator}$subject',
+      tapHint: tapHint,
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CjkLift(
+            text: label,
+            fontSize: _fontSize,
+            child: Text(label, maxLines: 1, textScaler: scaler, style: style),
+          ),
+          if (icon != null) ...[const SizedBox(width: _iconGap), Icon(icon, size: _icon, color: color)],
+        ],
+      ),
     );
-    if (longNote) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            note,
-            pressable(
-              linkBesideButton
-                  ? link
-                  : Align(
-                      alignment: AlignmentDirectional.topStart,
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Padding(padding: const EdgeInsets.only(top: 6), child: link),
-                    ),
-            ),
-          ],
-        ),
-      );
+    double widthOf(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width + _side * 2 + _iconGap + _icon;
+      painter.dispose();
+      return width;
     }
-    return pressable(
-      Padding(
-        // 上面多留一点：字号调大时，说明不和上一行小字挤成一段
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [note, const SizedBox(height: 2), link],
-        ),
+
+    // 两颗胶囊之间的空隙不算点中外面的那一块（例如设为当前）
+    final actions = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () {},
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // 屏窄、字长，一行放不下时先去掉图标，再放不下才折行
+          final icons = widthOf(l10n.viewHelp) + _between + widthOf(l10n.copyProblem) <= box.maxWidth;
+          return Wrap(
+            spacing: _between,
+            runSpacing: air,
+            children: [
+              action(
+                l10n.viewHelp,
+                // 打开的是网页
+                icons ? CsIcons.openInNew : null,
+                key: linkKey,
+                tapHint: l10n.opensInBrowser,
+                onTap: () => launchUrl(Uri.parse(url)),
+              ),
+              if (problem != null)
+                action(
+                  l10n.copyProblem,
+                  icons ? CsIcons.contentCopy : null,
+                  key: copyKey,
+                  onTap: () => copyText(context, problem, message: l10n.problemCopied),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          note,
+          if (trailing == null)
+            Padding(padding: EdgeInsets.symmetric(vertical: air), child: actions)
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // 靠左、按胶囊的宽度：右边空着的地方不归这两个动作
+                Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: actions)),
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ),
+        ],
       ),
     );
   }
+
+  static const double _fontSize = 12;
+  static const double _side = 10;
+  static const double _icon = 13;
+  static const double _iconGap = 4;
+  static const double _between = 6;
 }

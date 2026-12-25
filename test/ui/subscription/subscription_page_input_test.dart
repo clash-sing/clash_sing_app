@@ -1,16 +1,24 @@
 import 'package:flutter/rendering.dart';
 import 'dart:async';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -458,10 +466,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('这不像订阅链接'), findsOneWidget);
       expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
-      // 读屏：说明和入口是一个按钮，出现时播报
-      final node = tester.getSemantics(help);
-      expect(node.label, allOf(contains('这不像订阅链接'), contains('查看解决办法')));
-      expect(node, isSemantics(isLiveRegion: true, isButton: true));
+      // 读屏：说明出现时播报；入口是单独的按钮
+      expect(tester.getSemantics(find.text('这不像订阅链接')), isSemantics(label: '这不像订阅链接', isLiveRegion: true));
+      expect(tester.getSemantics(help), isSemantics(label: '查看解决办法', isButton: true));
       // 和上面输入框里的字左边对齐
       final typed = find.descendant(of: linkField(), matching: find.byType(EditableText));
       expect(tester.getRect(find.text('这不像订阅链接')).left, closeTo(tester.getRect(typed).left, 0.5));
@@ -469,6 +476,106 @@ void main() {
       await tester.pumpAndSettle();
       expect(launched, ['https://clashsing.com/docs/help/not-a-subscription-link/']);
       expect(find.text('example.com/sub'), findsOneWidget);
+    });
+
+    testWidgets('写着「这不像订阅链接」时点「复制问题」：复制的文字里没有填的内容', (tester) async {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), 'ss://example-node');
+      await tester.pumpAndSettle();
+      final copy = find.byKey(const ValueKey('link-note-copy'));
+      expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+      await tester.tap(copy);
+      await tester.pump();
+      expect(copied.single, allOf(contains('写着「这不像订阅链接」'), contains('/docs/help/not-a-subscription-link/')));
+      expect(copied.single, isNot(contains('example-node')));
+      expect(find.text('ss://example-node'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('点了「复制问题」再点「粘贴」：不把那段话填进链接，原来填的还在', (tester) async {
+      String? clipboard;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') clipboard = (call.arguments as Map)['text'] as String;
+        if (call.method == 'Clipboard.getData') return <String, dynamic>{'text': clipboard};
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pump();
+      expect(clipboard, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('paste-link')));
+      await tester.pump();
+      expect(find.text('example.com/sub'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    // 剪贴板里的文字不是从页面现在写的那句说明复制的：从订阅条目复制的，或者复制以后说明没了、换了一句
+    for (final (label, locale, typed, message) in [
+      ('页面没有说明，中文', const Locale('zh'), 'https://example.com/sub', '更新失败：超时'),
+      ('页面没有说明，英文', const Locale('en'), 'https://example.com/sub', 'Update failed: timed out'),
+      ('页面写着另一句说明', const Locale('zh'), 'example.com/sub', '更新失败：超时'),
+    ]) {
+      testWidgets('剪贴板里是别处复制的问题文字时点「粘贴」：已填的链接不变（$label）', (tester) async {
+        mockClipboard(
+          tester,
+          subscriptionProblemText(locale, SyncFailure.timeout, message: message, version: '9.8.7', link: 'https://example.com/sub'),
+        );
+        await pumpAddPage(tester);
+        await tester.enterText(linkField(), typed);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('paste-link')));
+        await tester.pumpAndSettle(const Duration(seconds: 5));
+        expect(tester.widget<TextField>(linkField()).controller!.text, typed);
+      });
+    }
+
+    testWidgets('粘贴的是问题文字：提示剪贴板里是刚复制的问题，不说「这不像订阅链接」（框里可能正填着对的链接）', (tester) async {
+      String? clipboard;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') clipboard = (call.arguments as Map)['text'] as String;
+        if (call.method == 'Clipboard.getData') return <String, dynamic>{'text': clipboard};
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpAddPage(tester);
+      // 链接框下面也会写「这不像订阅链接」，只看提示条里的
+      Finder toast(String text) => find.descendant(of: find.byKey(const ValueKey('toast')), matching: find.text(text));
+      Future<void> paste() async {
+        await tester.tap(find.byKey(const ValueKey('paste-link')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await tester.enterText(linkField(), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await paste();
+      expect(find.text('剪贴板里没有内容'), findsNothing, reason: '剪贴板里有问题文字，却提示没有内容');
+      expect(toast('剪贴板里是刚复制的问题，请先复制订阅链接'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // 链接改对、页面上的说明收起以后也一样
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsNothing);
+      await paste();
+      expect(find.text('剪贴板里没有内容'), findsNothing);
+      expect(toast('剪贴板里是刚复制的问题，请先复制订阅链接'), findsOneWidget);
+      expect(tester.widget<TextField>(linkField()).controller!.text, 'https://example.com/sub');
+      await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 
     testWidgets('链接改对以后，说明和「查看解决办法」一起收起', (tester) async {
@@ -505,6 +612,249 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('请输入订阅链接'), findsOneWidget);
+  });
+
+  // 说明写在框里时，框跟着变高，字贴着下面的红线
+  for (final (typed, said) in [('', '请输入订阅链接'), ('http://[', '这不像订阅链接')]) {
+    testWidgets('链接「$typed」点「保存」：红框只围着输入框，高度不变；「$said」写在框的下面；一改字就都撤掉', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.enterText(linkField(), typed);
+      await tester.pumpAndSettle();
+      final frame = find.ancestor(of: linkField(), matching: find.byType(FieldFrame));
+      final before = tester.getSize(frame);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FieldFrame>(frame).error, isTrue);
+      expect(tester.getSize(frame), before);
+      expect(find.text(said), findsOneWidget);
+      expect(tester.getRect(find.text(said)).top, greaterThanOrEqualTo(tester.getRect(frame).bottom + 6));
+      // 和框里的字左边对齐
+      expect(tester.getRect(find.text(said)).left, tester.getRect(find.text('订阅链接')).left);
+
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FieldFrame>(frame).error, isFalse);
+      expect(find.text(said).hitTestable(), findsNothing);
+    });
+  }
+
+  testWidgets('没改内容再点一次「保存」：读屏再播报一次原因', (tester) async {
+    await pumpAddPage(tester);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    // 第一次由出现的那一句自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['请输入订阅链接']);
+  });
+
+  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」，读屏播报一次', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), '1.2.3.4:8080/sub');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      ['这不像订阅链接'],
+      reason: '那一句已经在页面上，点「保存」没过时要替读屏说一遍',
+    );
+  });
+
+  testWidgets('填的是单个节点、没改内容再点一次「保存」：读屏再播报一次页面上的那一句', (tester) async {
+    // 过得了校验的链接，保存时会先看有没有别的订阅
+    late final AppDatabase db;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      final profiles = ProfileRepository(db: db);
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'ss://example-node');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final note = find.descendant(of: find.byKey(const ValueKey('save-failure')), matching: find.byType(Text));
+    final said = tester.widget<Text>(note).data;
+    // 第一次由换上的那一句自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(note).data, said);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      [said],
+      reason: '单个节点的链接再次保存失败，页面上的那一句没有变，要替读屏说一遍',
+    );
+  });
+
+  testWidgets('链接解析不了：点「保存」以后才写「这不像订阅链接」，安卓上带「查看解决办法」', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'https://user:pass');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-note-help')), findsOneWidget);
+    // 这一句点了「保存」才出现，由它自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
+  });
+
+  group('链接下面那一句出现、换一句、撤掉时，下面的几块', () {
+    Finder paste() => find.byKey(const ValueKey('paste-link'));
+
+    /// 一帧一帧走到停下，记下「粘贴」那一块每一帧的上沿（第一个数是动之前的）。
+    Future<List<double>> track(WidgetTester tester, double from) async {
+      final tops = [from];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(i == 0 ? Duration.zero : const Duration(milliseconds: 16));
+        tops.add(tester.getTopLeft(paste()).dy);
+      }
+      return tops;
+    }
+
+    /// 朝一个方向走完全程，中间没有一帧跳过一大截（全程的三成以上）。
+    void expectSmooth(List<double> tops, {required bool down}) {
+      final total = (tops.last - tops.first).abs();
+      expect(down ? tops.last - tops.first : tops.first - tops.last, greaterThan(15));
+      for (var i = 1; i < tops.length; i++) {
+        final step = down ? tops[i] - tops[i - 1] : tops[i - 1] - tops[i];
+        expect(step, greaterThanOrEqualTo(-0.01), reason: '第 $i 帧往回走：$tops');
+        expect(step, lessThan(total * 0.3), reason: '第 $i 帧跳了一截：$tops');
+      }
+    }
+
+    testWidgets('平滑地让开、平滑地收回，没有一帧跳过去', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      var top = tester.getTopLeft(paste()).dy;
+      // 出现
+      await tester.tap(find.text('保存'));
+      expectSmooth(await track(tester, top), down: true);
+
+      // 一句换成另一句，多出「查看解决办法」那一行
+      top = tester.getTopLeft(paste()).dy;
+      await tester.enterText(linkField(), 'abc');
+      final swapped = await track(tester, top);
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expectSmooth(swapped, down: true);
+
+      // 撤掉
+      top = tester.getTopLeft(paste()).dy;
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      expectSmooth(await track(tester, top), down: false);
+    });
+
+    testWidgets('在输入框里点过、光标下面有手柄时点「保存」：手柄收起，不盖住下面那一句；焦点还在，再点输入框手柄又出来', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      final handle = find.byWidgetPredicate(
+        (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_TextSelectionHandlePainter',
+      );
+      final editable = find.descendant(of: linkField(), matching: find.byType(EditableText));
+      await tester.enterText(linkField(), 'https://example.com:port/sub');
+      await tester.tapAt(tester.getTopLeft(editable) + const Offset(2, 8));
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      expect(handle, findsNothing);
+      expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+      await tester.tapAt(tester.getTopRight(editable) + const Offset(-4, 8));
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+    });
+
+    testWidgets('那一句跟着高度淡入', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.tap(find.text('保存'));
+      await tester.pump();
+      double opacity() => tester
+          .widgetList<FadeTransition>(
+            find.ancestor(
+              of: find.text('请输入订阅链接'),
+              matching: find.descendant(of: find.byType(Unfold), matching: find.byType(FadeTransition)),
+            ),
+          )
+          .fold(1, (all, f) => all * f.opacity.value);
+      final seen = <double>[];
+      for (var t = 0; t < Motion.open.inMilliseconds; t += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        seen.add(opacity());
+      }
+      expect(seen.first, 0);
+      expect(seen.where((o) => o > 0 && o < 1).length, greaterThan(2));
+      expect(seen, orderedEquals([...seen]..sort()));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+    });
+
+    testWidgets('粘贴了对的链接：红框淡出的途中一直是红的，不先变成深蓝', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      Finder ring(String key) => find.descendant(
+        of: find.ancestor(of: linkField(), matching: find.byType(FieldFrame)),
+        matching: find.byKey(ValueKey(key)),
+      );
+      final red = ring('field-frame-error');
+      final blue = ring('field-frame');
+      Color color() => ((tester.widget<DecoratedBox>(red).decoration as BoxDecoration).border! as Border).top.color;
+      // 框透明以后仍在树上、颜色不变，所以另看它实际的透明度（离框最近的那一层）
+      double opacity(Finder ring) => tester
+          .widget<FadeTransition>(find.ancestor(of: ring, matching: find.byType(FadeTransition)).first)
+          .opacity
+          .value;
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final errorColor = color();
+      mockClipboard(tester, 'https://example.com/sub');
+      await tester.tap(paste());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.text('https://example.com/sub'), findsOneWidget);
+      expect(color(), errorColor);
+      expect(opacity(red), inExclusiveRange(0, 1), reason: '红框应当正在淡出');
+      await tester.pumpAndSettle();
+      expect(opacity(red), 0, reason: '淡出走完，红框应当消失');
+      // 之后点进输入框，仍是平时聚焦的深蓝框
+      await tester.tap(linkField());
+      await tester.pumpAndSettle();
+      expect(opacity(red), 0);
+      expect(opacity(blue), 1, reason: '聚焦的深蓝框应当出现');
+    });
+
+    testWidgets('一句换成另一句：字在同一个高度上换，不上下错开', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(find.text('请输入订阅链接')).dy;
+      await tester.enterText(linkField(), 'abc');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('这不像订阅链接')).dy, top);
+    });
+
+    testWidgets('系统关了动画：一步到位', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpAddPage(tester, theme: lightTheme);
+      for (final act in [
+        () => tester.tap(find.text('保存')),
+        () => tester.enterText(linkField(), 'abc'),
+        () => tester.enterText(linkField(), 'https://example.com/sub'),
+      ]) {
+        final top = tester.getTopLeft(paste()).dy;
+        await act();
+        final tops = await track(tester, top);
+        expect(tops.last, isNot(top));
+        expect(tops.skip(1).toSet(), hasLength(1), reason: '$tops');
+      }
+    });
   });
 
   testWidgets('盘符路径里的非法字符（Uri.file 抛 ArgumentError）也不在构建时崩', (tester) async {

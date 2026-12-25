@@ -95,7 +95,7 @@ flutter:
     - assets/fonts/MaterialSymbols-LICENSE.txt
 
   # 手机端新界面的字体（均为裁剪后的子集，许可证在 assets/fonts/ 下）：
-  # RobotoFlex 只含拉丁字符和数字，中文落到回退表里的中文字体（Windows 简体先用随包的 CsSansSC）；CsSymbols 是 40 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
+  # RobotoFlex 只含拉丁字符和数字，中文落到回退表里的中文字体（Windows 简体先用随包的 CsSansSC）；CsSymbols 是 41 个码位的子集（其中 5 个 Dart 里没有引用，见 assets/fonts/README.md）。
   fonts:
     - family: RobotoFlex
       fonts:

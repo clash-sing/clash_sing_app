@@ -43,9 +43,6 @@ class SZh extends S {
   String get pleaseEnterSubscriptionLink => '请输入订阅链接';
 
   @override
-  String get subscriptionLinkError => '订阅链接错误';
-
-  @override
   String get minutes => '分钟';
 
   @override
@@ -508,7 +505,7 @@ class SZh extends S {
   String get trayExit => '退出';
 
   @override
-  String get optionalInput => '（选填）';
+  String get optionalInput => '选填';
 
   @override
   String get proxyMode => '代理模式';
@@ -1008,49 +1005,54 @@ class SZh extends S {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return '保存失败：$reason，请联系服务商';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': '手机',
       'other': '设备',
     });
-    return '保存失败：证书问题。请先核对$_temp0的日期和时间再保存；仍不行请联系服务商。服务商确认可以跳过时，再把下面的「允许不安全连接」设为「开启」。';
+    return '证书问题：先核对$_temp0的日期和时间。服务商说可以不验证书，才开启下面的「允许不安全连接」';
   }
 
   @override
-  String get saveFailedTimeout => '保存失败：订阅服务器没有回应。请检查网络后再保存；网络正常时请联系服务商。';
+  String get saveFailedTimeout => '服务器没有回应，检查网络后再试';
 
   @override
-  String get saveFailedUnreachable => '保存失败：连不上订阅服务器。请检查网络后再保存；网络正常时请联系服务商。';
+  String get saveFailedUnreachable => '连不上服务器，检查网络后再试';
 
   @override
-  String get saveFailedNoNodes => '保存失败：返回的内容里读不出节点。请确认复制的是订阅链接，或到服务商那里确认订阅状态。';
+  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和套餐期限';
 
   @override
-  String get saveFailedNotFound => '保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。';
+  String get saveFailedNotFound => '链接找不到（404），到服务商那里重新复制';
 
   @override
-  String get saveFailedGone => '保存失败：订阅地址返回 410（已失效）。请到服务商那里重新复制订阅链接。';
+  String get saveFailedGone => '链接已失效（410），到服务商那里重新复制';
 
   @override
   String saveFailedAccessDenied(int code) {
-    return '保存失败：订阅地址拒绝访问（$code）。请到服务商那里重新复制订阅链接。';
+    return '链接被拒绝访问（$code），到服务商那里重新复制';
   }
 
   @override
-  String get saveFailedTooManyRequests => '保存失败：请求太频繁（429）。请过几分钟再保存。';
+  String get saveFailedTooManyRequests => '请求太频繁（429），过几分钟再试';
 
   @override
   String saveFailedHttpStatus(int code) {
-    return '保存失败：订阅地址返回 $code。请到服务商那里重新复制订阅链接。';
+    return '链接返回 $code，到服务商那里重新复制';
   }
 
   @override
   String saveFailedServerError(int code) {
-    return '保存失败：订阅服务器出错（$code）。请过几分钟再保存；一直这样请联系服务商。';
+    return '服务器出错（$code），过几分钟再试';
   }
 
   @override
-  String get saveFailedNodeLink => '保存失败：这是单个节点链接，不是订阅链接。请导入服务商给的订阅链接。';
+  String get saveFailedNodeLink => '这是单个节点链接，请填服务商给的订阅链接';
 
   @override
   String get syncFailureNodeLink => '单个节点链接，不是订阅链接';
@@ -1063,20 +1065,20 @@ class SZh extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '节点 $name 不能用，订阅的配置离不开它';
+    return '节点 $name 不能用';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '节点 $names 不能用，订阅的配置离不开其中的节点';
+    return '节点 $names 不能用';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '订阅里有不能用的节点，订阅的配置离不开它们';
+  String get syncFailureNodesRejectedUnnamed => '订阅里有不能用的节点';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '节点 $names 等 $count 个不能用，订阅的配置离不开其中的节点';
+    return '节点 $names 等 $count 个不能用';
   }
 
   @override
@@ -1109,6 +1111,9 @@ class SZh extends S {
 
   @override
   String get clipboardEmpty => '剪贴板里没有内容';
+
+  @override
+  String get clipboardHasProblem => '剪贴板里是刚复制的问题，请先复制订阅链接';
 
   @override
   String get unsupportedSubscriptionFile => '只能选 json、yaml、yml、txt 文件';
@@ -1360,6 +1365,12 @@ class SZh extends S {
 
   @override
   String get opensInBrowser => '用浏览器打开';
+
+  @override
+  String get copyProblem => '复制问题';
+
+  @override
+  String get problemCopied => '已复制，可以粘贴去问 AI';
 
   @override
   String get syncActionCertificateShort => '证书设置';
@@ -1872,9 +1883,6 @@ class SZhHant extends SZh {
   String get pleaseEnterSubscriptionLink => '請輸入訂閱連結';
 
   @override
-  String get subscriptionLinkError => '訂閱連結錯誤';
-
-  @override
   String get minutes => '分鐘';
 
   @override
@@ -2337,7 +2345,7 @@ class SZhHant extends SZh {
   String get trayExit => '結束';
 
   @override
-  String get optionalInput => '（選填）';
+  String get optionalInput => '選填';
 
   @override
   String get proxyMode => '代理模式';
@@ -2837,49 +2845,54 @@ class SZhHant extends SZh {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return '儲存失敗：$reason，請聯絡服務商';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': '手機',
       'other': '裝置',
     });
-    return '儲存失敗：憑證問題。請先核對$_temp0的日期和時間再儲存；仍不行請聯絡服務商。服務商確認可以跳過時，再把下面的「允許不安全連線」設為「開啟」。';
+    return '憑證問題：先核對$_temp0的日期和時間。服務商說可以不驗證憑證，才開啟下面的「允許不安全連線」';
   }
 
   @override
-  String get saveFailedTimeout => '儲存失敗：訂閱伺服器沒有回應。請檢查網路後再儲存；網路正常時請聯絡服務商。';
+  String get saveFailedTimeout => '伺服器沒有回應，檢查網路後再試';
 
   @override
-  String get saveFailedUnreachable => '儲存失敗：無法連線到訂閱伺服器。請檢查網路後再儲存；網路正常時請聯絡服務商。';
+  String get saveFailedUnreachable => '無法連線到伺服器，檢查網路後再試';
 
   @override
-  String get saveFailedNoNodes => '儲存失敗：回傳的內容裡讀不出節點。請確認複製的是訂閱連結，或到服務商那裡確認訂閱狀態。';
+  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和方案期限';
 
   @override
-  String get saveFailedNotFound => '儲存失敗：訂閱網址回傳 404（找不到）。請到服務商那裡重新複製訂閱連結。';
+  String get saveFailedNotFound => '連結找不到（404），到服務商那裡重新複製';
 
   @override
-  String get saveFailedGone => '儲存失敗：訂閱網址回傳 410（已失效）。請到服務商那裡重新複製訂閱連結。';
+  String get saveFailedGone => '連結已失效（410），到服務商那裡重新複製';
 
   @override
   String saveFailedAccessDenied(int code) {
-    return '儲存失敗：訂閱網址拒絕存取（$code）。請到服務商那裡重新複製訂閱連結。';
+    return '連結被拒絕存取（$code），到服務商那裡重新複製';
   }
 
   @override
-  String get saveFailedTooManyRequests => '儲存失敗：請求太頻繁（429）。請過幾分鐘再儲存。';
+  String get saveFailedTooManyRequests => '請求太頻繁（429），過幾分鐘再試';
 
   @override
   String saveFailedHttpStatus(int code) {
-    return '儲存失敗：訂閱網址回傳 $code。請到服務商那裡重新複製訂閱連結。';
+    return '連結回傳 $code，到服務商那裡重新複製';
   }
 
   @override
   String saveFailedServerError(int code) {
-    return '儲存失敗：訂閱伺服器出錯（$code）。請過幾分鐘再儲存；一直這樣請聯絡服務商。';
+    return '伺服器出錯（$code），過幾分鐘再試';
   }
 
   @override
-  String get saveFailedNodeLink => '儲存失敗：這是單一節點連結，不是訂閱連結。請匯入服務商提供的訂閱連結。';
+  String get saveFailedNodeLink => '這是單一節點連結，請填服務商提供的訂閱連結';
 
   @override
   String get syncFailureNodeLink => '單一節點連結，不是訂閱連結';
@@ -2892,20 +2905,20 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '節點 $name 不能用，訂閱的配置離不開它';
+    return '節點 $name 不能用';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '節點 $names 不能用，訂閱的配置離不開其中的節點';
+    return '節點 $names 不能用';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '訂閱裡有不能用的節點，訂閱的配置離不開它們';
+  String get syncFailureNodesRejectedUnnamed => '訂閱裡有不能用的節點';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '節點 $names 等 $count 個不能用，訂閱的配置離不開其中的節點';
+    return '節點 $names 等 $count 個不能用';
   }
 
   @override
@@ -2938,6 +2951,9 @@ class SZhHant extends SZh {
 
   @override
   String get clipboardEmpty => '剪貼簿裡沒有內容';
+
+  @override
+  String get clipboardHasProblem => '剪貼簿裡是剛複製的問題，請先複製訂閱連結';
 
   @override
   String get unsupportedSubscriptionFile => '只能選 json、yaml、yml、txt 檔案';
@@ -3189,6 +3205,12 @@ class SZhHant extends SZh {
 
   @override
   String get opensInBrowser => '用瀏覽器開啟';
+
+  @override
+  String get copyProblem => '複製問題';
+
+  @override
+  String get problemCopied => '已複製，可以貼上去問 AI';
 
   @override
   String get syncActionCertificateShort => '憑證設定';

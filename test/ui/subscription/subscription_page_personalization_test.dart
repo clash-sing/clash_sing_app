@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -26,8 +27,8 @@ import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,6 +119,8 @@ void main() {
     final app = MaterialApp(
         // 与生产一致：提示条经全局 key 找 ScaffoldMessenger
         scaffoldMessengerKey: scaffoldMessengerKey,
+        // 与生产一致：下载错误经全局 key 找界面语言
+        navigatorKey: navigatorKey,
         home: pushed
             ? Builder(
                 builder: (context) => Scaffold(
@@ -375,6 +378,84 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save-subscription')));
     await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
   }
+
+  testWidgets('更新周期填得太短：红框只围着输入框，高度不变；「至少 15 分钟」写在框的下面，不保存；一改字就撤掉', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    final kept = profiles.getProfile(profileId)?.autoUpdateInterval;
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final frame = find.ancestor(of: field, matching: find.byType(FieldFrame));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    final before = tester.getSize(frame);
+    await tester.tap(find.byKey(const ValueKey('save-subscription')));
+    await tester.pumpAndSettle();
+    final said = find.text('至少 15 分钟');
+    expect(tester.widget<FieldFrame>(frame).error, isTrue);
+    expect(tester.getSize(frame), before);
+    expect(tester.getRect(said).top, greaterThanOrEqualTo(tester.getRect(frame).bottom + 6));
+    expect(profiles.getProfile(profileId)?.autoUpdateInterval, kept);
+
+    await tester.enterText(field, '30');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FieldFrame>(frame).error, isFalse);
+    expect(said.hitTestable(), findsNothing);
+  });
+
+  testWidgets('更新周期改对了又改回上次没过的值再保存：读屏不重复播报；不改内容再点一次才再说一遍', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final save = find.byKey(const ValueKey('save-subscription'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsOneWidget);
+    await tester.enterText(field, '15');
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsNothing);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsOneWidget);
+    expect(tester.takeAnnouncements(), isEmpty, reason: '那一句收起以后重新出现，由它自己播报，不再手动播报');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['至少 15 分钟']);
+  });
+
+  testWidgets('没通过校验的那一栏滚到屏幕外面了：点「保存」把它和下面的原因滚回来', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 400);
+    addTearDown(tester.view.reset);
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('save-subscription'));
+    final screen = Rect.fromLTRB(0, 0, 360, tester.getRect(save).top);
+    bool shown(Finder finder) => screen.contains(tester.getRect(finder).topLeft) && screen.contains(tester.getRect(finder).bottomLeft);
+
+    for (final towards in [-2000.0, 2000.0]) {
+      await tester.drag(find.byType(SingleChildScrollView).first, Offset(0, towards));
+      await tester.pumpAndSettle();
+      if (towards < 0) expect(shown(field), isFalse, reason: '前提：滚到最下面时这一栏在屏幕外');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(shown(field), isTrue);
+      expect(shown(find.text('至少 15 分钟')), isTrue);
+    }
+  });
 
   testWidgets('鼠标操作的平台、覆盖订阅的默认值收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
     final profiles = await bootstrapDb(tester);
@@ -942,6 +1023,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.descendant(of: line, matching: find.text(saveFailedText(l10n, SyncFailure.certificate))), findsOneWidget);
       expect(tester.getSize(line).height, height);
+      // 遮罩撤掉时那一句自己播报（liveRegion），不重复
+      expect(tester.takeAnnouncements(), isEmpty);
 
       // 改了链接：撤掉
       await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/other');
@@ -1031,20 +1114,195 @@ void main() {
         await tester.pump();
         await waitFor(tester, () => line.evaluate().isNotEmpty);
         await tester.pumpAndSettle();
-        // 「查看解决办法」挨着上面的说明，离下面的按钮远
-        final link = tester.getRect(find.descendant(of: help, matching: find.text('查看解决办法')));
-        expect(link.top - tester.getRect(line).bottom, lessThanOrEqualTo(8), reason: url);
         expect(tester.getSize(help).height, greaterThanOrEqualTo(48));
-        // 说明有好几行，红字看不出能点：点它不打开网页
-        final before = launched.length;
-        await tester.tap(find.descendant(of: line, matching: find.byType(Text)));
-        await tester.pump();
-        expect(launched, hasLength(before), reason: url);
         await tester.tap(help);
         await tester.pump();
         expect(launched.last, 'https://clashsing.com/docs/help/$page/', reason: url);
       }
     });
+
+    testWidgets('保存失败占的地方小：说明一行、动作一行，下面的几块只让开 72 以内；两个动作是有底色的胶囊，看得出能点', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      final below = find.byKey(const ValueKey('paste-link'));
+      final before = tester.getRect(below).top;
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(below).top - before, lessThanOrEqualTo(72));
+      for (final (key, icon) in [('link-note-help', CsIcons.openInNew), ('link-note-copy', CsIcons.contentCopy)]) {
+        final action = find.byKey(ValueKey(key));
+        expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+        expect(find.descendant(of: action, matching: find.byIcon(icon)), findsOneWidget);
+        // 看得见的那一块：和「粘贴」那一块同一种底色，不压着说明，也不挨着下面的按钮
+        final body = find.descendant(
+          of: action,
+          matching: find.byWidgetPredicate((w) => w is Container && w.decoration is ShapeDecoration),
+        );
+        expect((tester.widget<Container>(body).decoration! as ShapeDecoration).color, AppTone.of(tester.element(body)).card);
+        expect(tester.getSize(body).height, 32);
+        expect(tester.getRect(body).top, greaterThanOrEqualTo(tester.getRect(line).bottom + 4));
+        expect(tester.getRect(below).top, greaterThanOrEqualTo(tester.getRect(body).bottom + 8));
+      }
+    });
+
+    testWidgets('屏窄、字长，两颗胶囊一行放不下时先去掉图标，仍是一行', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(260, 640);
+      addTearDown(tester.view.reset);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      final help = find.byKey(const ValueKey('link-note-help'));
+      final copy = find.byKey(const ValueKey('link-note-copy'));
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => help.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(copy).dy, tester.getCenter(help).dy);
+      expect(find.descendant(of: help, matching: find.byType(Icon)), findsNothing);
+      expect(find.descendant(of: copy, matching: find.byType(Icon)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('手打链接后保存失败：键盘收起，输入框的焦点还在；再点输入框，键盘又出来', (tester) async {
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      final field = find.byKey(const ValueKey('subscription-link'));
+      await tester.enterText(field, 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).focusNode.hasFocus, isTrue);
+      await tester.tap(field);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue, reason: '再点输入框，键盘应当出来');
+    });
+
+    testWidgets('系统字号 2 倍：胶囊长高、折成两行，和说明、彼此、下面的按钮之间都还有空隙', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 900);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      Rect body(String key) => tester.getRect(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byWidgetPredicate((w) => w is Container && w.decoration is ShapeDecoration),
+        ),
+      );
+      final help = body('link-note-help');
+      final copy = body('link-note-copy');
+      expect(help.top - tester.getRect(line).bottom, greaterThanOrEqualTo(8));
+      expect(copy.top - help.bottom, greaterThanOrEqualTo(8));
+      expect(tester.getRect(find.byKey(const ValueKey('paste-link'))).top - copy.bottom, greaterThanOrEqualTo(8));
+    });
+
+    testWidgets('原因不明的保存失败：页面写着报错原文，「复制问题」只写「保存失败」', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(StateError('odd detail secret')),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('odd detail secret'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+      await tester.pump();
+      expect(copied.single, contains('写着「保存失败」'));
+      expect(copied.single, isNot(contains('secret')));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    for (final (locale, said) in [
+      (const Locale('zh'), '写着「保存失败：订阅下载失败，请稍后重试」'),
+      (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '写着「儲存失敗：訂閱下載失敗，請稍後重試」'),
+      (const Locale('en'), "it says “Couldn't save: Failed to download the subscription. Try again later”"),
+    ]) {
+      testWidgets('贴错了内容、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+        await bootstrapDb(tester);
+        await pumpPage(
+          tester,
+          locale: locale,
+          // 没有主机名的地址，网络库在发出请求之前就这样报错
+          fetch: ({required link, name, userAgent}) => Future.error(
+            DioException(
+              requestOptions: RequestOptions(path: '$link'),
+              error: ArgumentError('No host specified in URI $link'),
+            ),
+          ),
+        );
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'abc-pasted');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('save-subscription')));
+        await tester.pump();
+        await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('link-note-copy')));
+        await tester.pump();
+        expect(copied.single, allOf(contains(said), contains('/docs/help/not-a-subscription-link/')));
+        expect(copied.single, isNot(contains('abc-pasted')));
+        await tester.pumpAndSettle(const Duration(seconds: 8));
+      });
+    }
 
     testWidgets('不是证书问题的失败（超时）：不给「允许不安全连接」', (tester) async {
       await bootstrapDb(tester);
@@ -1165,7 +1423,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，订阅的配置离不开它')),
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，请联系服务商')),
         findsOneWidget,
       );
     });
@@ -1186,7 +1444,7 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: line, matching: find.text('保存失败：订阅里没有能用的节点')), findsOneWidget);
+      expect(find.descendant(of: line, matching: find.text('保存失败：订阅里没有能用的节点，请联系服务商')), findsOneWidget);
     });
 
     testWidgets('英文界面、320 宽：证书那一句折成几行，不溢出', (tester) async {
@@ -1224,7 +1482,12 @@ void main() {
           configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
         );
       });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 480);
+      addTearDown(tester.view.reset);
       await pumpPage(tester, profileId: id);
+      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
       // 保存时要用到的订阅列表状态没有登记：updateProfile 落库以后会抛错，走页面的兜底
       final line = find.byKey(const ValueKey('save-failure'));
       await tester.tap(find.byKey(const ValueKey('save-subscription')));
@@ -1232,6 +1495,9 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(line, findsOneWidget);
+      // 滚到了下面才点「保存」：那一行在上面，滚回来看得见
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(line.hitTestable(), findsOneWidget);
       // 帮助页没有写这种失败
       expect(find.byKey(const ValueKey('link-note-help')), findsNothing);
       final frame = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(FieldFrame));
@@ -1587,7 +1853,7 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      expect(find.text('保存失败：订阅地址返回 404（找不到）。请到服务商那里重新复制订阅链接。'), findsOneWidget);
+      expect(find.text('链接找不到（404），到服务商那里重新复制'), findsOneWidget);
     });
 
     testWidgets('添加本地文件、内容读不懂：仍写「内容不是订阅」（本地文件没有服务商可找）', (tester) async {

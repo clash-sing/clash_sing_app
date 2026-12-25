@@ -1,13 +1,16 @@
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'dart:async' show Timer;
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -26,11 +29,13 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
+import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,6 +137,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       if (_controllerInterval.text == '0') {
         _controllerInterval.text = '';
       }
+      // 改了数字：没通过校验的那一句（和红框）到此为止
+      if (_controllerInterval.text != _failedInterval) _intervalInvalid.value = false;
       setState(() {});
     });
     _linkForChoice = _controllerSubscriptionLink.text.trim();
@@ -147,9 +154,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           if (cubit.state.allowInsecure != null) cubit.updateAllowInsecure(null);
         }
       }
-      // 改了链接：上一次保存失败的那一句（和红框）到此为止
-      if (_saveFailed && _controllerSubscriptionLink.text != _failedLink) {
+      // 改了链接：上一次保存时的那一句（和红框）到此为止
+      if ((_saveFailed || _linkError != null) && _controllerSubscriptionLink.text != _failedLink) {
         _saveFailed = false;
+        _linkError = null;
         _linkInvalid.value = false;
       }
       setState(() {});
@@ -392,18 +400,76 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     );
   }
 
-  /// 保存时表单没通过校验：响一次，订阅链接那一块抖一下。
-  final _invalid = ValueNotifier<int>(0);
+  /// 保存时没通过校验：响一次，那一块抖一下。
+  final _shakeLink = ValueNotifier<int>(0);
+  final _shakeInterval = ValueNotifier<int>(0);
+
+  /// 链接、更新周期这两栏，连同各自下面的那一句。
+  final _linkBox = GlobalKey();
+  final _intervalBox = GlobalKey();
+
+  /// 出错的那一栏可能滚到了屏幕外面，或者下面那一句露不全：滚到看得见。
+  void _reveal(GlobalKey box) {
+    final context = box.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+      curve: Motion.slide,
+    );
+    _revealing?.cancel();
+    _revealing = revealAfterExpand(context);
+  }
+
+  Timer? _revealing;
+
+  /// 保存前看看链接和更新周期填得对不对。不对的那一栏是红框，抖一下，原因写在它的下面，
+  /// 留到改了那一栏为止。
+  bool _check(AddSubscriptionCubit cubit) {
+    final l10n = S.of(context);
+    final link = cubit.validateLink(
+      _controllerSubscriptionLink.text,
+      l10n.pleaseEnterSubscriptionLink,
+      l10n.notALinkHint,
+    );
+    // 添加时「更新周期」那一栏不在页面上
+    final interval = _profile == null ? null : cubit.validateInterval(_controllerInterval.text, l10n.updateIntervalError);
+    // 改了内容，更新周期的那一句就收起了：在不在页面上，看这一次改写之前的值
+    final intervalShown = _intervalInvalid.value;
+    _linkInvalid.value = link != null;
+    _intervalInvalid.value = interval != null;
+    if (link == null && interval == null) return true;
+    // 那一句已经在页面上（内容没改又点了一次，或者输入时就提醒了「这不像订阅链接」）：
+    // 不会再自己播报，替读屏说一遍
+    final (said, shown) = link != null
+        ? (link, link == _linkError || !looksLikeSubscriptionLink(_controllerSubscriptionLink.text))
+        : (interval!, intervalShown);
+    if (shown) SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
+    setState(() {
+      _linkError = link;
+      if (link != null) {
+        _saveFailed = false;
+        _failedLink = _controllerSubscriptionLink.text;
+      }
+      if (interval != null) {
+        _intervalNote = interval;
+        _failedInterval = _controllerInterval.text;
+      }
+    });
+    if (link != null) _shakeLink.value++;
+    if (interval != null) _shakeInterval.value++;
+    _reveal(link != null ? _linkBox : _intervalBox);
+    return false;
+  }
 
   Future<void> _save(AddSubscriptionCubit cubit) async {
     // 上一次保存还没回来：不接第二次（编辑保存没有遮罩，按钮可以连点）。
     // 已经保存成功、等着关页：也不接（关页要等一帧，盖着另一页时等它关掉）
     if (_saving || closingOwnRoute) return;
-    if (_formKey.currentState?.validate() != true) {
-      // 没填对：输入框抖一下（错误文字和红线由表单自己显示）
-      _invalid.value++;
-      return;
-    }
+    // 光标下面的手柄浮在输入框外面，会盖住接下来写在那里的那一句：先收起，焦点不动
+    FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>()?.hideToolbar();
+    if (!_check(cubit)) return;
     _formKey.currentState?.save();
     // 再保存一次：上一次失败的那一行原样留着，结果回来再更新（先收起再展开，页面会跳一下）
     // 添加时「更新周期」那一栏不在页面上，表单的保存走不到它：按链接算
@@ -539,6 +605,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   /// 失败的原文：只在原因不明时用它的第一行（见 `saveFailedText`）。
   String? _saveFailureDetail;
+
+  /// 保存失败、或者没通过校验的是哪个链接：链接还是它，那一句就留着。
   String _failedLink = '';
 
   /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
@@ -548,6 +616,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   int? _saveFailureStatus;
 
   void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const [], int? statusCode}) {
+    // 单个节点的链接没改又保存一次：没有下载，不出「正在保存」的遮罩，那一句一直在页面上，
+    // 不会再自己播报，替读屏说一遍。有遮罩的失败，遮罩撤掉时那一句会自己播报
+    if (_saveFailed && failure == SyncFailure.nodeLink) {
+      SemanticsService.sendAnnouncement(View.of(context), _linkNote, Directionality.of(context));
+    }
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
@@ -560,11 +633,34 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 添加时失败多半是链接的问题：链接那一块标红。编辑时的失败是写库、写配置文件出错，
     // 和链接无关：只写那一行，不标红
     if (_profile == null) _linkInvalid.value = true;
+    // 手打链接后保存的：小屏上键盘会挡住说明下面的动作。只收键盘，焦点留在输入框里
+    if (!isDesktopPlatform) SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    _reveal(_linkBox);
   }
 
-  /// 链接、更新周期这两个框有校验：校验没过时记在这里，框变红。
+  /// 链接、更新周期这两个框有校验（见 [_check]）：没过时记在这里，框变红。
   final _linkInvalid = ValueNotifier(false);
   final _intervalInvalid = ValueNotifier(false);
+
+  /// 链接没通过校验的原因；没有时为 null。
+  String? _linkError;
+
+  /// 更新周期没通过校验的原因（收起的那一小段时间里继续写它），和当时填的内容。
+  String _intervalNote = '';
+  String _failedInterval = '';
+
+  /// 输入框下面的那一句，左边和框里的字对齐：输入框的内边距，加上描边样式在框里多留的 4。
+  static double get _noteLeft => isDesktopPlatform ? 18 : 22;
+
+  Widget _note(String text, {Key? key}) => Semantics(
+    key: key,
+    // 出现时给读屏播报一次
+    liveRegion: true,
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+    ),
+  );
 
   /// 输入框外面的那一圈：聚焦是深蓝框，[invalid] 为真时是红框。圆角和输入框这一块的一致。
   /// 鼠标操作的平台：[label] 写在框的上面。
@@ -653,16 +749,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 是两步，而且不是人人都知道。
   Future<void> _paste() async {
     final l10n = S.of(context);
-    String text;
+    String? copied;
     try {
-      // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
-      text = pastedLink((await Clipboard.getData(Clipboard.kTextPlain))?.text);
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } catch (e, s) {
       // 读不了剪贴板（系统不给、平台通道出错）：当作没有内容
       AppLogger.w('读剪贴板失败', tag: 'SubscriptionPage', error: e, stackTrace: s);
-      text = '';
     }
     if (!mounted) return;
+    // 「复制问题」复制的那段话不是链接，填进去会冲掉原来的
+    if (copied != null && isProblemText(copied)) {
+      SnackBarUtil.show(l10n.clipboardHasProblem);
+      return;
+    }
+    // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
+    final text = pastedLink(copied);
     if (text.isEmpty) {
       SnackBarUtil.show(l10n.clipboardEmpty);
       return;
@@ -682,33 +783,60 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 那句话下面「查看解决办法」打开的地址，和文字一起更新；没有对应的帮助页时为 null。
   String? _linkHelpUrl;
 
+  /// 「复制问题」复制的文字，和 [_linkHelpUrl] 一起更新、一起为 null。
+  String? _linkProblem;
+
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
     final editing = widget.profileId != null;
-    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
-    final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
+    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）；开头对、后面解析不了的，点了「保存」才说
+    final notLink = !_isLocalFileSub &&
+        (!looksLikeSubscriptionLink(_controllerSubscriptionLink.text) || _linkError == l10n.notALinkHint);
+    final locale = Localizations.localeOf(context);
+    final version = PubspecReader().version;
     if (_saveFailed) {
+      final localFile = isLocalFileSubscription(_failedLink.trim());
       _linkNote = saveFailedText(
         l10n,
         _saveFailure,
         detail: _saveFailureDetail,
         nodes: _saveFailureNodes,
         statusCode: _saveFailureStatus,
-        localFile: isLocalFileSubscription(_failedLink.trim()),
+        localFile: localFile,
       );
       _linkNoteKey = const ValueKey('save-failure');
       // 编辑时的失败是写库、写配置文件出错，帮助页没有写
       _linkHelpUrl = editing
           ? null
-          : subscriptionHelpUrl(Localizations.localeOf(context), _saveFailure, link: _failedLink);
+          : subscriptionHelpUrl(locale, _saveFailure, link: _failedLink);
+      _linkProblem = editing
+          ? null
+          : subscriptionProblemText(
+              locale,
+              _saveFailure,
+              // 不带节点名。原因不明时页面上带着报错的第一行：是 App 自己写的那一句才照抄，
+              // 系统或网络库返回的原文不带
+              message: saveFailedText(
+                l10n,
+                _saveFailure,
+                detail: _saveFailureDetail == l10n.errSubscriptionDownloadFailed ? _saveFailureDetail : null,
+                statusCode: _saveFailureStatus,
+                localFile: localFile,
+              ),
+              version: version,
+              link: _failedLink,
+            );
     } else if (notLink) {
       _linkNote = l10n.notALinkHint;
-      _linkHelpUrl = subscriptionHelpUrl(
-        Localizations.localeOf(context),
-        null,
-        link: _controllerSubscriptionLink.text,
-      );
+      final link = _controllerSubscriptionLink.text;
+      _linkHelpUrl = subscriptionHelpUrl(locale, null, link: link);
+      _linkProblem = subscriptionProblemText(locale, null, message: _linkNote, version: version, link: link);
       _linkNoteKey = const ValueKey('not-a-link');
+    } else if (_linkError case final error?) {
+      _linkNote = error;
+      _linkHelpUrl = null;
+      _linkProblem = null;
+      _linkNoteKey = const ValueKey('link-error');
     }
     final canScan = io.Platform.isAndroid || io.Platform.isIOS;
     const inner = Radius.circular(Tiles.inner);
@@ -800,8 +928,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Column(
+                        key: _linkBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                       Shake(
-                        signal: _invalid,
+                        signal: _shakeLink,
                         child: _framed(
                           top,
                           label: l10n.subscriptionLink,
@@ -832,49 +964,39 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           hint: l10n.addSubscriptionLinkHint,
                         ),
                         onSaved: (value) => cubit.updateLink(value!),
-                        validator: (value) {
-                          final problem = cubit.validateLink(
-                            value,
-                            l10n.pleaseEnterSubscriptionLink,
-                            l10n.subscriptionLinkError,
-                          );
-                          _linkInvalid.value = problem != null;
-                          return problem;
-                        },
                       ),
                         ),
                       ),
-                      // 链接下面的一句话：保存失败的原因（留到改了链接或再保存一次）；
-                      // 或者填的内容明显不是链接时提醒一句（不拦保存）。两句不同时出现
+                      // 链接下面的一句话：保存失败或没通过校验的原因（留到改了链接或再保存一次）；
+                      // 或者填的内容明显不是链接时提醒一句（不拦保存）。几句不同时出现
                       Unfold(
-                        open: _saveFailed || notLink,
-                        child: Padding(
-                          // 左边：输入框的内边距，加上描边样式在框里多留的 4
-                          // 有「查看解决办法」时那一块自己有 48 高，上下不再留白
-                          padding: _linkHelpUrl == null
-                              ? EdgeInsets.fromLTRB(isDesktopPlatform ? 18 : 22, 6, 14, 4)
-                              : const EdgeInsets.only(left: 22, right: 14),
-                          // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: FailureHelp(
-                              linkKey: const ValueKey('link-note-help'),
-                              url: _linkHelpUrl,
-                              // 保存失败的说明有好几行；另一句（不像链接）只有一行
-                              longNote: _linkNoteKey == const ValueKey('save-failure'),
-                              color: AppTone.of(context).ink,
-                              note: Semantics(
-                                key: _linkNoteKey,
-                                // 出现时给读屏播报一次
-                                liveRegion: true,
-                                child: Text(
-                                  _linkNote,
-                                  style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
-                                ),
+                        open: _saveFailed || notLink || _linkError != null,
+                        fade: true,
+                        // 已经写着一句、换成另一句：几句的高度不同，下面的几块平滑地让开
+                        child: ContentSwap(
+                          id: (_linkNoteKey, _linkNote, _linkHelpUrl == null),
+                          child: Padding(
+                            // 有「查看解决办法」那一行时，它自己带着上下的留白
+                            padding: _linkHelpUrl == null
+                                ? EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4)
+                                : const EdgeInsets.only(left: 22, right: 14),
+                            // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: FailureHelp(
+                                linkKey: const ValueKey('link-note-help'),
+                                copyKey: const ValueKey('link-note-copy'),
+                                url: _linkHelpUrl,
+                                problem: _linkProblem,
+                                color: AppTone.of(context).ink,
+                                fill: AppTone.of(context).card,
+                                note: _note(_linkNote, key: _linkNoteKey),
                               ),
                             ),
                           ),
                         ),
+                      ),
+                        ],
                       ),
                       // 添加时证书校验没过：就地给出这个订阅自己的「允许不安全连接」（编辑页在下面的
                       // 个性化一节里）。只影响这一个订阅，不用去开全局的开关
@@ -973,7 +1095,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       // 更新周期：添加时不露出来（用默认值，第一次用的人不需要先懂它），编辑时才有
                       if (editing) gap,
                       if (editing)
-                      _framed(
+                      Column(
+                        key: _intervalBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      Shake(signal: _shakeInterval, child: _framed(
                         bottom,
                         label: l10n.updateInterval,
                         invalid: _intervalInvalid,
@@ -1001,12 +1127,20 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                               : null,
                         ),
                         onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
-                        validator: (value) {
-                          final problem = cubit.validateInterval(value, l10n.updateIntervalError);
-                          _intervalInvalid.value = problem != null;
-                          return problem;
-                        },
                       ),
+                      )),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _intervalInvalid,
+                          builder: (context, bad, _) => Unfold(
+                            open: bad,
+                            fade: true,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4),
+                              child: Align(alignment: AlignmentDirectional.centerStart, child: _note(_intervalNote)),
+                            ),
+                          ),
+                        ),
+                        ],
                       ),
                       // 「覆盖订阅的默认值」那一节：仅编辑模式展示（新订阅无行，建立后才可定制）
                       if (editing) _buildPersonalizationSection(state, cubit),
@@ -1280,6 +1414,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   @override
   void dispose() {
+    _revealing?.cancel();
     _linkInvalid.dispose();
     _intervalInvalid.dispose();
     _controllerName.dispose();
@@ -1287,7 +1422,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     _controllerInterval.dispose();
     _controllerUserAgent.dispose();
     _controllerTestUrl.dispose();
-    _invalid.dispose();
+    _shakeLink.dispose();
+    _shakeInterval.dispose();
     super.dispose();
   }
 }

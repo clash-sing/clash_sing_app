@@ -43,9 +43,6 @@ class SEn extends S {
   String get pleaseEnterSubscriptionLink => 'Please enter subscription link';
 
   @override
-  String get subscriptionLinkError => 'Invalid subscription link';
-
-  @override
   String get minutes => 'minutes';
 
   @override
@@ -531,7 +528,7 @@ class SEn extends S {
   String get trayExit => 'Exit';
 
   @override
-  String get optionalInput => '(Optional)';
+  String get optionalInput => 'Optional';
 
   @override
   String get proxyMode => 'Proxy mode';
@@ -1056,56 +1053,61 @@ class SEn extends S {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return 'Couldn\'t save: $reason. Contact your provider';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': 'phone',
       'other': 'device',
     });
-    return 'Couldn\'t save: certificate problem. Check the date and time on this $_temp0, then save again. If it still fails, contact your provider. If they confirm it is safe to skip the check, set \"Allow insecure connections\" below to \"On\".';
+    return 'Certificate problem: check the date and time on this $_temp0. Turn on "Allow insecure connections" below only if your provider says you can skip certificate checks';
   }
 
   @override
   String get saveFailedTimeout =>
-      'Couldn\'t save: The subscription server did not respond. Check your network and save again. If your network works, contact your provider.';
+      'The server didn\'t respond. Check your network';
 
   @override
   String get saveFailedUnreachable =>
-      'Couldn\'t save: Cannot connect to the subscription server. Check your network and save again. If your network works, contact your provider.';
+      'Can\'t reach the server. Check your network';
 
   @override
   String get saveFailedNoNodes =>
-      'Couldn\'t save: No proxies could be read from the response. Make sure you copied a subscription link, or check your subscription status with your provider.';
+      'No proxies could be read from the response. Check the link and the plan expiry date';
 
   @override
   String get saveFailedNotFound =>
-      'Couldn\'t save: The subscription URL returned 404 (Not Found). Copy the subscription link from your provider again.';
+      'Link not found (404). Copy it again from your provider';
 
   @override
   String get saveFailedGone =>
-      'Couldn\'t save: The subscription URL returned 410 (Gone). Copy the subscription link from your provider again.';
+      'Link no longer valid (410). Copy it again from your provider';
 
   @override
   String saveFailedAccessDenied(int code) {
-    return 'Couldn\'t save: The subscription URL denied access ($code). Copy the subscription link from your provider again.';
+    return 'Access denied ($code). Copy the link again from your provider';
   }
 
   @override
   String get saveFailedTooManyRequests =>
-      'Couldn\'t save: Too many requests (429). Wait a few minutes and save again.';
+      'Too many requests (429). Try again in a few minutes';
 
   @override
   String saveFailedHttpStatus(int code) {
-    return 'Couldn\'t save: The subscription URL returned $code. Copy the subscription link from your provider again.';
+    return 'The server returned $code. Copy the link again from your provider';
   }
 
   @override
   String saveFailedServerError(int code) {
-    return 'Couldn\'t save: The subscription server returned an error ($code). Wait a few minutes and save again. If this keeps happening, contact your provider.';
+    return 'Server error ($code). Try again in a few minutes';
   }
 
   @override
   String get saveFailedNodeLink =>
-      'Couldn\'t save: This is a single-proxy link, not a subscription link. Import the subscription link from your provider.';
+      'This is a single-proxy link. Enter the subscription link from your provider';
 
   @override
   String get syncFailureNodeLink =>
@@ -1120,21 +1122,21 @@ class SEn extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'proxy $name can\'t be used, and the subscription\'s config depends on it';
+    return 'proxy $name can\'t be used';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'proxies $names can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names can\'t be used';
   }
 
   @override
   String get syncFailureNodesRejectedUnnamed =>
-      'some proxies can\'t be used, and the subscription\'s config depends on them';
+      'some proxies can\'t be used';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'proxies $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names and others ($count in all) can\'t be used';
   }
 
   @override
@@ -1180,6 +1182,10 @@ class SEn extends S {
 
   @override
   String get clipboardEmpty => 'Nothing on the clipboard';
+
+  @override
+  String get clipboardHasProblem =>
+      'The clipboard has the question you copied. Copy the subscription link first';
 
   @override
   String get unsupportedSubscriptionFile =>
@@ -1434,6 +1440,12 @@ class SEn extends S {
 
   @override
   String get opensInBrowser => 'Open in browser';
+
+  @override
+  String get copyProblem => 'Copy question';
+
+  @override
+  String get problemCopied => 'Copied. Paste it into an AI chat to ask.';
 
   @override
   String get syncActionCertificateShort => 'Certificate';
