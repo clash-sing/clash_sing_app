@@ -228,7 +228,11 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     _VpnClientStatusUpdated event,
     Emitter<VpnState> emit,
   ) {
-    emit(state.copyWith(clientStatus: event.status));
+    // 内核用累计流量的差算网速。重载配置后累计流量从 0 重新开始，那一秒的差是负数：按 0 显示
+    final status = event.status;
+    if (status.uplink < 0) status.uplink = 0;
+    if (status.downlink < 0) status.downlink = 0;
+    emit(state.copyWith(clientStatus: status));
   }
 
   void _onError(_VpnErrorOccurred event, Emitter<VpnState> emit) {

@@ -14,6 +14,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/rule_target.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 
@@ -422,7 +423,8 @@ class RulesEmpty extends StatelessWidget {
     key: const ValueKey('rules-empty'),
     padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
     child: Text(
-      S.of(context).rulesEmpty,
+      // macOS 不能按程序匹配（见 RuleRegistry.selectable）
+      defaultTargetPlatform == TargetPlatform.macOS ? S.of(context).rulesEmptyNoApps : S.of(context).rulesEmpty,
       style: TextStyle(fontSize: AppType.s13, height: 1.45, color: AppTone.of(context).mut),
     ),
   );

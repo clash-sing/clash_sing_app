@@ -266,15 +266,18 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
     final storage = SettingsStorage();
     return [
       if (isWindows || isMacOS)
-        _SwitchRow(
-          title: l10n.launchAtLoginTitle,
-          note: l10n.launchAtLoginSubtitle,
-          value: AutoStartService.instance.isEnabled,
-          onTap: () async {
-            final service = AutoStartService.instance;
-            await (service.isEnabled ? service.disable() : service.enable());
-            if (mounted) setState(() {});
-          },
+        ListenableBuilder(
+          listenable: AutoStartService.instance.changes,
+          builder: (context, _) => _SwitchRow(
+            title: l10n.launchAtLoginTitle,
+            note: l10n.launchAtLoginSubtitle,
+            value: AutoStartService.instance.isEnabled,
+            onTap: () async {
+              final service = AutoStartService.instance;
+              await (service.isEnabled ? service.disable() : service.enable());
+              if (mounted) setState(() {});
+            },
+          ),
         ),
       _SwitchRow(
         // macOS 上常驻的图标在菜单栏

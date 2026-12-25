@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 /// 英文文案：节点这个概念只用一个词（和侧栏的「Proxies」一样），标题和按钮用句首大写。
@@ -18,6 +20,11 @@ void main() {
           key: value,
     };
     expect(mixed, isEmpty);
+  });
+
+  test('到期还剩 1 天写 day，多天写 days', () {
+    final l10n = lookupS(const Locale('en'));
+    expect([l10n.daysUnit(1), l10n.daysUnit(2)], ['day', 'days']);
   });
 
   test('标题和按钮是句首大写（专有名词、缩写除外）', () {

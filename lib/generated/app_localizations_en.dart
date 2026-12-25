@@ -292,6 +292,10 @@ class SEn extends S {
       'No rules yet. A rule can send a website or app direct, through the proxy, or block it.';
 
   @override
+  String get rulesEmptyNoApps =>
+      'No rules yet. A rule can send a website direct, through the proxy, or block it.';
+
+  @override
   String a11yRuleAdded(String value) {
     return 'Added $value';
   }
@@ -511,7 +515,7 @@ class SEn extends S {
   String get launchAtLoginTitle => 'Launch at startup';
 
   @override
-  String get launchAtLoginSubtitle => 'Start when you sign in to Windows';
+  String get launchAtLoginSubtitle => 'Start when you sign in';
 
   @override
   String get keepProxyOnExitTitle => 'Keep proxy on when exiting';
@@ -805,7 +809,15 @@ class SEn extends S {
       'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
 
   @override
-  String get daysUnit => 'days';
+  String daysUnit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get neverExpires => 'Never';
@@ -1297,6 +1309,11 @@ class SEn extends S {
 
   @override
   String get a11yOpenSubscriptionSite => 'Open subscription website';
+
+  @override
+  String openSubscriptionSiteAt(String host) {
+    return 'Open subscription website ($host)';
+  }
 
   @override
   String get a11yCopyRawReason => 'Copy error message';

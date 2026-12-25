@@ -298,6 +298,43 @@ Future<void> showDesktopWindow() async {
   DesktopWindow.instance.focus();
 }
 
+Timer? _saveBoundsTimer;
+
+/// 移动、改大小、最大化和还原以后用。只有 macOS 要等停下来了再记：它的最大化和还原是一段动画，
+/// 中途也发这些事件，马上记的话会把中间的尺寸当成普通尺寸存下。
+/// 别的平台没有这段动画，马上记：等的话，紧接着的最大化或最小化会让前一次的变化记不下来。
+@visibleForTesting
+void saveWindowBoundsSoon() {
+  if (defaultTargetPlatform != TargetPlatform.macOS) {
+    saveWindowBounds();
+    return;
+  }
+  _saveBoundsTimer?.cancel();
+  _saveBoundsTimer = Timer(const Duration(milliseconds: 500), saveWindowBounds);
+}
+
+/// 记住窗口现在的位置和尺寸。
+@visibleForTesting
+void saveWindowBounds() {
+  _saveBoundsTimer?.cancel();
+  if (_maximizeOnFirstShow) return;
+  try {
+    // 最小化时窗口被挪到屏幕外面，那个位置不记
+    if (DesktopWindow.instance.isMinimized) return;
+    // macOS 全屏时 isMaximized 是 false：整屏的尺寸不当成普通位置记下，留着全屏之前的那一份
+    if (DesktopWindow.instance.isFullScreen) return;
+    final maximized = DesktopWindow.instance.isMaximized;
+    SettingsStorage().windowMaximized = maximized;
+    if (!maximized) {
+      // 缩放和位置一起存：Windows 上逻辑像素按它换算成物理像素（见 restoredWindowBounds）
+      final scale = DesktopWindow.instance.devicePixelRatio;
+      SettingsStorage().windowBounds = (bounds: DesktopWindow.instance.bounds, scale: scale);
+    }
+  } catch (e) {
+    AppLogger.w('记住窗口位置失败: $e');
+  }
+}
+
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
@@ -348,16 +385,16 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   }
 
   @override
-  void onWindowMoved() => _saveWindowBounds();
+  void onWindowMoved() => saveWindowBoundsSoon();
 
   @override
-  void onWindowResized() => _saveWindowBounds();
+  void onWindowResized() => saveWindowBoundsSoon();
 
   @override
-  void onWindowMaximize() => _saveWindowBounds();
+  void onWindowMaximize() => saveWindowBoundsSoon();
 
   @override
-  void onWindowUnmaximize() => _saveWindowBounds();
+  void onWindowUnmaximize() => saveWindowBoundsSoon();
 
   // 隐藏启动时推迟的最大化：窗口第一次显示出来时（托盘的「显示窗口」、第二个实例唤醒、Dock 点击）做一次。
   @override
@@ -365,25 +402,6 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
     if (!_maximizeOnFirstShow) return;
     _maximizeOnFirstShow = false;
     DesktopWindow.instance.maximize();
-  }
-
-  void _saveWindowBounds() {
-    if (_maximizeOnFirstShow) return;
-    try {
-      // 最小化时窗口被挪到屏幕外面，那个位置不记
-      if (DesktopWindow.instance.isMinimized) return;
-      // macOS 全屏时 isMaximized 是 false：整屏的尺寸不当成普通位置记下，留着全屏之前的那一份
-      if (DesktopWindow.instance.isFullScreen) return;
-      final maximized = DesktopWindow.instance.isMaximized;
-      SettingsStorage().windowMaximized = maximized;
-      if (!maximized) {
-        // 缩放和位置一起存：Windows 上逻辑像素按它换算成物理像素（见 restoredWindowBounds）
-        final scale = DesktopWindow.instance.devicePixelRatio;
-        SettingsStorage().windowBounds = (bounds: DesktopWindow.instance.bounds, scale: scale);
-      }
-    } catch (e) {
-      AppLogger.w('记住窗口位置失败: $e');
-    }
   }
 
   @override
@@ -398,7 +416,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   @override
   void onWindowClose() async {
     // 先记一次位置：Win+方向键贴边不发 moved / resized 事件，不在这里记就丢了
-    _saveWindowBounds();
+    saveWindowBounds();
     // 每次现读设置,切换开关无需重启即生效。
     // 托盘未就绪时不能隐藏(否则窗口消失后无托盘可恢复),走直接退出降级。
     if (SettingsStorage().minimizeToTray && TrayService.instance.isReady) {

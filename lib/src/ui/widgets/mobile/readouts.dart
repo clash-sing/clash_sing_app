@@ -398,7 +398,7 @@ class SubscriptionReadout extends StatelessWidget {
       TrafficKind.unlimited => _cell(context, l10n.unlimitedData, '', l10n.noDataCap, ink, mut, true),
     };
     final Widget right = switch (s.expiry) {
-      ExpiryKind.days => _cell(context, '${s.days}', l10n.daysUnit, l10n.expiresOn(date), s.expiryAlarm ? bad : ink, mut, false),
+      ExpiryKind.days => _cell(context, '${s.days}', l10n.daysUnit(s.days), l10n.expiresOn(date), s.expiryAlarm ? bad : ink, mut, false),
       ExpiryKind.today => _cell(context, l10n.todayWord, '', l10n.expiresToday, bad, mut, true),
       ExpiryKind.expired => _cell(context, l10n.expiredWord, '', l10n.expiresOn(date), bad, mut, true),
       ExpiryKind.never => _cell(context, l10n.neverExpires, '', l10n.noExpiryDate, ink, mut, true),

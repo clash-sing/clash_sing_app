@@ -38,6 +38,24 @@ void main() {
     expect(bloc.state.clientStatus?.uplink, 100);
   });
 
+  test('重载配置后内核报来负的网速：按 0 处理，累计流量照原样', () async {
+    final bloc = await createInitializedBloc();
+    fake.proxyStateController.add(const ProxyStarted());
+
+    fake.clientStatusController.add(_clientStatus(uplink: -2048, downlink: -5242880, downlinkTotal: 300));
+    await pumpEventQueue();
+
+    expect(bloc.state.clientStatus?.uplink, 0);
+    expect(bloc.state.clientStatus?.downlink, 0);
+    expect(bloc.state.clientStatus?.downlinkTotal, 300);
+
+    fake.clientStatusController.add(_clientStatus(uplink: 100, downlink: 200));
+    await pumpEventQueue();
+
+    expect(bloc.state.clientStatus?.uplink, 100);
+    expect(bloc.state.clientStatus?.downlink, 200);
+  });
+
   group('连接中取消', () {
     Future<(VpnBloc, List<Object?>)> cancelled() async {
       final bloc = await createInitializedBloc();
@@ -529,7 +547,7 @@ ClientGroup _group(String tag) => ClientGroup(
   isExpand: false,
 );
 
-ClientStatus _clientStatus({int uplink = 0, int downlink = 0}) => ClientStatus(
+ClientStatus _clientStatus({int uplink = 0, int downlink = 0, int downlinkTotal = 0}) => ClientStatus(
   memory: 0,
   goroutines: 0,
   connectionsIn: 0,
@@ -538,7 +556,7 @@ ClientStatus _clientStatus({int uplink = 0, int downlink = 0}) => ClientStatus(
   uplink: uplink,
   downlink: downlink,
   uplinkTotal: 0,
-  downlinkTotal: 0,
+  downlinkTotal: downlinkTotal,
 );
 
 /// stopVpn 挂起不返回的插件替身，用于验证命令不阻塞事件队列。

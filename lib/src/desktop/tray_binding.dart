@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -24,29 +26,60 @@ traySync = TrayService.instance.sync;
 ///
 /// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
 /// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。
-class TrayBinding extends StatelessWidget {
+///
+/// 直接听状态，不靠界面重建：macOS 上窗口收起以后没有帧，界面不重建，而菜单这时正要用。
+class TrayBinding extends StatefulWidget {
   const TrayBinding({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      // 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字
-      ValueListenableBuilder<String?>(
-        valueListenable: DesktopLog.failureReason,
-        // 鼠标操作的平台：连接请求被接受、前置检查还在走的那一段也算连接中，它变了也要换菜单
-        builder: (context, _, _) => isDesktopPlatform
-            ? ValueListenableBuilder<bool>(
-                valueListenable: connectPreparing,
-                builder: (context, _, _) => _build(context),
-              )
-            : _build(context),
-      );
+  State<TrayBinding> createState() => _TrayBindingState();
+}
 
-  Widget _build(BuildContext context) {
-    final vpn = context.watch<VpnBloc>().state;
+class _TrayBindingState extends State<TrayBinding> {
+  late final List<StreamSubscription<Object?>> _subscriptions;
+
+  /// 失败原因比连接状态晚一步到：它变了也要刷新一次提示文字。
+  /// 鼠标操作的平台：连接请求被接受、前置检查还在走的那一段也算连接中，它变了也要换菜单。
+  late final Listenable _notifiers = Listenable.merge([
+    DesktopLog.failureReason,
+    if (isDesktopPlatform) connectPreparing,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _subscriptions = [
+      context.read<VpnBloc>().stream.listen((_) => _sync()),
+      context.read<ProfileCubit>().stream.listen((_) => _sync()),
+    ];
+    _notifiers.addListener(_sync);
+  }
+
+  /// 界面语言变了也走这里（[_sync] 里用了 [S.of]）。
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _notifiers.removeListener(_sync);
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+
+  void _sync() {
+    final vpn = context.read<VpnBloc>().state;
     final hasSubscription = powerOperable(
-      profileId: context.select<ProfileCubit, int>((c) => c.state.profileId),
+      profileId: context.read<ProfileCubit>().state.profileId,
       state: vpn.proxyState,
     );
     final phase = hasSubscription
@@ -81,6 +114,5 @@ class TrayBinding extends StatelessWidget {
         if (context.mounted) context.read<VpnBloc>().add(VpnClashModeChanged(mode));
       },
     );
-    return child;
   }
 }

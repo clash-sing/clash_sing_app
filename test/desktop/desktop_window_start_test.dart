@@ -162,6 +162,65 @@ void main() {
     expect(adapter.calls, containsAllInOrder(['maximize', 'show', 'focus']));
   });
 
+  testWidgets('macOS 最大化是一段动画：中途的尺寸不记，还原以后还是最大化之前的那个', (tester) async {
+    final adapter = mockWindow(tester);
+    const normal = Rect.fromLTWH(292, 77, 856, 700);
+    adapter.currentBounds = normal;
+    saveWindowBoundsSoon();
+    await tester.pump(const Duration(seconds: 1));
+    expect(SettingsStorage().windowBounds?.bounds, normal);
+
+    for (final width in [1000.0, 1200.0, 1424.0]) {
+      adapter.currentBounds = Rect.fromLTWH(8, 31, width, 793);
+      saveWindowBoundsSoon();
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    adapter.currentBounds = const Rect.fromLTWH(0, 30, 1440, 795);
+    adapter.maximized = true;
+    saveWindowBoundsSoon();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(SettingsStorage().windowMaximized, isTrue);
+    expect(SettingsStorage().windowBounds?.bounds, normal);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('改完大小马上关窗口：关的时候记下，不用等', (tester) async {
+    final adapter = mockWindow(tester);
+    adapter.currentBounds = const Rect.fromLTWH(10, 20, 900, 700);
+    saveWindowBoundsSoon();
+    saveWindowBounds();
+    expect(SettingsStorage().windowBounds?.bounds, const Rect.fromLTWH(10, 20, 900, 700));
+    await tester.pump(const Duration(seconds: 1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('Windows 没有最大化动画，马上记：改完大小马上最大化，普通尺寸不丢', (tester) async {
+    final adapter = mockWindow(tester);
+    const resized = Rect.fromLTWH(10, 20, 900, 700);
+    adapter.currentBounds = resized;
+    saveWindowBoundsSoon();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    adapter.currentBounds = const Rect.fromLTWH(0, 0, 1920, 1040);
+    adapter.maximized = true;
+    saveWindowBoundsSoon();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(SettingsStorage().windowBounds?.bounds, resized, reason: '最大化之前改过的尺寸没有记下');
+    expect(SettingsStorage().windowMaximized, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows 没有最大化动画，马上记：最大化后马上最小化，最大化不丢', (tester) async {
+    final adapter = mockWindow(tester);
+    adapter.maximized = true;
+    saveWindowBoundsSoon();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    adapter.minimized = true;
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(SettingsStorage().windowMaximized, isTrue, reason: '最小化之前的最大化没有记下');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('窗口监听可触发关闭与显示回调，销毁时走 destroy', (tester) async {
     final adapter = mockWindow(tester);
     var closed = 0;

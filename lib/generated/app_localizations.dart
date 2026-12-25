@@ -599,6 +599,12 @@ abstract class S {
   /// **'还没有规则。规则可以让指定的网站或程序直连、走代理或阻断。'**
   String get rulesEmpty;
 
+  /// No description provided for @rulesEmptyNoApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有规则。规则可以让指定的网站直连、走代理或阻断。'**
+  String get rulesEmptyNoApps;
+
   /// 桌面附加规则页：加好一条规则后读屏播报，value 是规则的内容
   ///
   /// In zh, this message translates to:
@@ -1022,7 +1028,7 @@ abstract class S {
   /// No description provided for @launchAtLoginSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'登录 Windows 时自动启动'**
+  /// **'登录系统时自动启动'**
   String get launchAtLoginSubtitle;
 
   /// No description provided for @keepProxyOnExitTitle.
@@ -1556,14 +1562,14 @@ abstract class S {
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:
-  /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给提供方。'**
+  /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。'**
   String get connectFailBadConfig;
 
   /// No description provided for @daysUnit.
   ///
   /// In zh, this message translates to:
   /// **'天'**
-  String get daysUnit;
+  String daysUnit(int days);
 
   /// No description provided for @neverExpires.
   ///
@@ -2332,6 +2338,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'打开订阅主页'**
   String get a11yOpenSubscriptionSite;
+
+  /// No description provided for @openSubscriptionSiteAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开订阅主页（{host}）'**
+  String openSubscriptionSiteAt(String host);
 
   /// 桌面端：连接失败时内核原文旁边「复制」按钮的读屏名称，看得见的字仍是「复制」
   ///

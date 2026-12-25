@@ -24,6 +24,10 @@ class TrayService {
   static TrayService get instance => _instance;
   factory TrayService() => _instance;
 
+  /// 测试用的隔离实例：当作已经初始化，没有原生图标和菜单。
+  @visibleForTesting
+  factory TrayService.forTest() => TrayService._().._initialized = true;
+
   static const String _windowsIconAsset = 'assets/desktop/logo.ico';
   static const String _macosIconAsset = 'assets/desktop/tray_icon_macos.png';
 
@@ -55,8 +59,15 @@ class TrayService {
 
   /// 已经成功装进托盘的那一份。
   TrayMenuModel? _synced;
+
+  @visibleForTesting
+  TrayMenuModel? get syncedModel => _synced;
+
   Future<void> Function(TrayPowerAction action)? _onPower;
   Future<void> Function(String mode)? _onMode;
+
+  /// macOS：菜单正开着。
+  bool _menuOpen = false;
   String _showWindowLabel = 'Show Window';
   String _exitLabel = 'Exit';
 
@@ -128,9 +139,19 @@ class TrayService {
   }) {
     _onPower = onPower;
     _onMode = onMode;
-    if (!_initialized || model == _synced) return;
+    if (!_initialized) return;
+    // 和已经装上的一样也要记下：菜单开着时变了又变回来，关上以后不能装中途那一份
     _model = model;
+    _applyModel();
+  }
+
+  void _applyModel() {
+    final model = _model;
+    if (!_initialized || model == null || model == _synced) return;
     try {
+      // macOS：菜单开着时换掉它，窗口库就收不到「菜单关了」，图标从此只弹旧菜单。等它关了，
+      // 提示文字和菜单一起换
+      if (_menuOpen) return;
       _trayIcon?.setTooltip(model.tooltip);
       _disposeMenu();
       _trayIcon?.setContextMenu(_buildMenu());
@@ -198,6 +219,8 @@ class TrayService {
     if (menu == null) {
       throw StateError('创建托盘菜单失败');
     }
+    // 只有 macOS 要等菜单关了再换（见 _applyModel），别的平台不用听
+    if (Platform.isMacOS) menu.addListener(_onMenuEvent);
     final model = _model;
     if (model != null) {
       _addItem(
@@ -254,6 +277,21 @@ class TrayService {
     return item;
   }
 
+  @visibleForTesting
+  void handleMenuEvent(MenuEvent event) => _onMenuEvent(event);
+
+  void _onMenuEvent(MenuEvent event) {
+    switch (event) {
+      case MenuOpenedEvent():
+        _menuOpen = true;
+      case MenuClosedEvent():
+        _menuOpen = false;
+        _applyModel();
+      default:
+        break;
+    }
+  }
+
   /// 托盘图标事件:左键单击恢复窗口;右键单击弹出菜单
   /// (部分平台不会自动弹出 setContextMenu 设置的菜单)。
   void _onTrayIconEvent(TrayIconEvent event) {
@@ -295,6 +333,7 @@ class TrayService {
     _menuItemListeners.clear();
     _showWindowItem = null;
     _exitItem = null;
+    _menuOpen = false;
     _menu?.dispose();
     _menu = null;
   }
