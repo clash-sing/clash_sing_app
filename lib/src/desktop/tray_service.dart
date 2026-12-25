@@ -195,12 +195,12 @@ class TrayService {
     final model = _model;
     if (!_initialized || model == null) return;
     try {
+      // 图标不等菜单关：菜单开着时连上或断开，图标马上换。也在「内容没变就返回」之前：图标没加载
+      // 成功时不抛异常，下面照常记下这一份，下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
+      _setConnectedIcon(model.connected);
       // 菜单开着时不能换掉它：macOS 上窗口库收不到「菜单关了」，图标从此只弹旧菜单；Windows 上
       // 菜单还画着，但点哪一项都没有反应。等它关了，提示文字和菜单一起换
       if (_menuOpen) return;
-      // 在「内容没变就返回」之前：图标没加载成功时不抛异常，下面照常记下这一份，
-      // 下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
-      _setConnectedIcon(model.connected);
       if (model == _synced) return;
       _trayIcon?.setTooltip(model.tooltip);
       final synced = _synced;
