@@ -40,7 +40,8 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    final name = tester.getRect(find.text('🇭🇰2香港-全网优化(AnyTLS)'));
+    // 第一行放不下的字接到第二行，这里看第一行占的位置
+    final name = tester.getRect(find.textContaining('🇭🇰2香港'));
     final delay = tester.getRect(find.textContaining('186', findRichText: true));
     // 延迟在名字下面
     expect(delay.top, greaterThanOrEqualTo(name.bottom - 0.5));

@@ -74,7 +74,7 @@ void main() {
     expect(find.text('--'), findsNothing);
   });
 
-  testWidgets('长名字按「|」拆成主行和副行；双列视图只显示主行', (tester) async {
+  testWidgets('长名字按「|」拆成主行和副行；双列视图的副行写在第二行', (tester) async {
     await pump(
       tester,
       const Column(
@@ -87,7 +87,69 @@ void main() {
     expect(find.text('🇺🇸 美国 洛杉矶 05'), findsOneWidget);
     expect(find.text('IEPL 专线 · 2x 倍率'), findsOneWidget);
     expect(find.text('🇭🇰 香港 03'), findsOneWidget);
-    expect(find.text('流媒体解锁'), findsNothing);
+    expect(find.text('流媒体解锁'), findsOneWidget);
+  });
+
+  group('双列：倍率常写在名字最后，格子窄也要看得到', () {
+    // 手机上一格的宽度；高度和页面里一样钉死
+    Future<List<String>> lines(WidgetTester tester, String name, {bool selected = false, String? via}) async {
+      await pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 168,
+            height: 48,
+            child: ProxyTile(name: name, delay: 83, tested: true, compact: true, selected: selected, via: via, radius: r),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 48);
+      final texts = find.descendant(of: find.byType(ProxyTile), matching: find.byType(Text));
+      return [
+        for (final e in texts.evaluate())
+          ?(e.widget as Text).data,
+      ];
+    }
+
+    bool cut(WidgetTester tester, String text) => tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines;
+
+    testWidgets('没有「|」的长名字：第一行放不下的接到第二行', (tester) async {
+      final [first, second] = await lines(tester, '香港 高级专线 01 2x');
+      expect('$first $second', '香港 高级专线 01 2x');
+      expect(second, endsWith('2x'));
+      expect(cut(tester, first), isFalse);
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('有「|」的名字：第二行写后面的部分', (tester) async {
+      expect(await lines(tester, '美国 05 | 2x'), ['美国 05', '2x']);
+      expect(cut(tester, '2x'), isFalse);
+    });
+
+    testWidgets('第二行也放不下：从前面省略，留住末尾', (tester) async {
+      final [first, second] = await lines(tester, '美国 05 | 专线 | 流媒体解锁 | 2x');
+      expect(first, '美国 05');
+      expect(second, startsWith('…'));
+      expect(second, endsWith('2x'));
+      expect(cut(tester, second), isFalse);
+    });
+
+    testWidgets('放得下的短名字：只有第一行', (tester) async {
+      expect(await lines(tester, '香港 01 2x'), ['香港 01 2x']);
+    });
+
+    testWidgets('选中前后在同一个地方换行', (tester) async {
+      expect(
+        await lines(tester, '香港 高级专线 01 2x', selected: true),
+        await lines(tester, '香港 高级专线 01 2x'),
+      );
+    });
+
+    testWidgets('有落点的分组：第二行仍写落点', (tester) async {
+      expect(await lines(tester, '自动 | 2x', selected: true, via: '香港 01 | 2x'), ['自动', '→ 香港 01']);
+    });
   });
 
   testWidgets('选中的节点在语义上标为已选', (tester) async {

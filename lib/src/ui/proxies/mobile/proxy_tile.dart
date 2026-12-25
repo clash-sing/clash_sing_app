@@ -16,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 /// 节点列表里的一块。
 ///
 /// 单列：左边是节点名（按「|」拆成主行和副行），右边是延迟；延迟占固定宽度，
-/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行落点和延迟。选中的一块是深蓝（鼠标操作的平台的单列里是面板色的底加深蓝粗体的名字）。
+/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行名字的其余部分（或落点）和延迟。选中的一块是深蓝（鼠标操作的平台的单列里是面板色的底加深蓝粗体的名字）。
 class ProxyTile extends StatelessWidget {
   const ProxyTile({
     super.key,
@@ -90,11 +90,12 @@ class ProxyTile extends StatelessWidget {
   /// 这一项是分组时，它最后落到的节点名。写成「→ 节点名」。
   final String? via;
 
-  /// 双列视图：两行。第一行名字（只取主行）；第二行左边「→ 落到的节点」（只有分组有），右边延迟。
+  /// 双列视图：两行。第一行名字的主行；第二行左边是主行放不下的字和「|」后面的部分（分组写
+  /// 「→ 落到的节点」），右边延迟。
   final bool compact;
 
-  /// 双列视图里，同一组有别的节点主行和它一样（「香港 | IEPL」「香港 | 流媒体」）：
-  /// 第二行左边写名字里「|」后面的部分，分得开。有落点时仍写落点。
+  /// [dense] 的多列视图里，同一组有别的节点主行和它一样（「香港 | IEPL」「香港 | 流媒体」）：
+  /// 名字后面写「|」后面的部分，分得开。有落点时仍写落点。
   final bool showSuffix;
 
   /// 点了做什么。分组不能手动选时，页面传进来的是「提示一下为什么不能选」（同时把 [inert] 设为真）。
@@ -210,7 +211,7 @@ class ProxyTile extends StatelessWidget {
         ],
       );
     }
-    // 双列：两行。第一行名字用满块宽，第二行左边是落到的节点（分组才有）、右边是延迟。
+    // 双列：两行。第一行名字用满块宽，第二行左边是名字的其余部分（分组写落到的节点）、右边是延迟。
     // 延迟和名字排在同一行时，带国旗和编号的真实节点名只剩四五个字，分不出是哪个节点
     return Tile(
       radius: radius,
@@ -409,66 +410,98 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
-  /// 双列第二行左边写什么：有落点写落点；主行重名时写名字的后半截；否则不写。
-  String? get _secondLine => via != null
-      ? '→ ${splitNodeName(via!).primary}'
-      : showSuffix
-      ? splitNodeName(name).secondary
-      : null;
-
   Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          splitNodeName(name).primary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          // 行高钉死：名字里有国旗、汉字时，这一行是几种字体拼的，各自的上下比例不一样，
-          // 不钉的话行会高出一个像素，把下面那一行顶出格子
-          strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: dark ? tone.onSel : tone.ink,
-            height: 1.3,
-          ),
-        ),
-        // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
-        // 名字都留在同一条线上
-        SizedBox(
-          height: MediaQuery.textScalerOf(context).scale(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _secondLine == null
-                    ? const SizedBox.shrink()
-                    : Text(
-                        _secondLine!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: muted,
-                          height: 1.35,
-                        ),
-                      ),
+    const nameStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
+    final tailStyle = TextStyle(fontSize: 11, color: muted, height: 1.35);
+    final parts = splitNodeName(name);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
+        final (first, rest) = via != null
+            ? (parts.primary, '')
+            : _breakLine(context, parts.primary, nameStyle.copyWith(fontWeight: FontWeight.w700), box.maxWidth);
+        final second = via != null
+            ? '→ ${splitNodeName(via!).primary}'
+            : [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              first,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // 行高钉死：名字里有国旗、汉字时，这一行是几种字体拼的，各自的上下比例不一样，
+              // 不钉的话行会高出一个像素，把下面那一行顶出格子
+              strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
+              style: nameStyle.copyWith(
+                fontWeight: selected ? FontWeight.w700 : null,
+                color: dark ? tone.onSel : tone.ink,
               ),
-              const SizedBox(width: 6),
-              LatencyText(
-                delay: delay,
-                tested: tested,
-                size: 11,
-                timeoutSize: 11,
-                onSel: dark,
+            ),
+            // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
+            // 名字都留在同一条线上
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: second.isEmpty
+                        ? const SizedBox.shrink()
+                        : LayoutBuilder(
+                            builder: (context, box) => Text(
+                              // 倍率常写在名字最后：放不下时省略前面，留住末尾。落点照旧省略后面
+                              via != null ? second : _keepEnd(context, second, tailStyle, box.maxWidth),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tailStyle,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 6),
+                  LatencyText(
+                    delay: delay,
+                    tested: tested,
+                    size: 11,
+                    timeoutSize: 11,
+                    onSel: dark,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
+}
+
+/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。
+(String, String) _breakLine(BuildContext context, String text, TextStyle style, double width) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: width);
+  final end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+  painter.dispose();
+  return (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
+}
+
+/// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾。
+String _keepEnd(BuildContext context, String text, TextStyle style, double width) {
+  if (textLineWidth(context, text, style) <= width) return text;
+  final chars = text.characters;
+  var low = 1, high = chars.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    if (textLineWidth(context, '…${chars.skip(middle)}', style) <= width) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return '…${chars.skip(low).toString().trimLeft()}';
 }
