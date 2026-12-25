@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <wininet.h>
 
 #include <cwchar>
 #include <optional>
@@ -11,6 +12,45 @@ namespace {
 
 // 与 Dart 侧 importLinkChannel（lib/src/constants/app_constants.dart）一致
 constexpr char kImportLinkChannel[] = "com.cs.clash_sing_app/import_link";
+
+constexpr wchar_t kInternetSettingsKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
+
+// 关掉 App 开的系统代理。只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
+// （与 setup.iss 的同名过程一致）。只关开关，地址留着，其余由插件在下次启动时处理。
+void DisableLeftoverSystemProxy() {
+  DWORD enabled = 0;
+  DWORD size = sizeof(enabled);
+  if (::RegGetValueW(HKEY_CURRENT_USER, kInternetSettingsKey, L"ProxyEnable",
+                     RRF_RT_REG_DWORD, nullptr, &enabled,
+                     &size) != ERROR_SUCCESS ||
+      enabled == 0) {
+    return;
+  }
+  // 放不下的值不是 App 写的，RegGetValueW 返回 ERROR_MORE_DATA，不动
+  wchar_t server[64];
+  size = sizeof(server);
+  if (::RegGetValueW(HKEY_CURRENT_USER, kInternetSettingsKey, L"ProxyServer",
+                     RRF_RT_REG_SZ, nullptr, server, &size) != ERROR_SUCCESS ||
+      ::wcsncmp(server, L"127.0.0.1:", 10) != 0) {
+    return;
+  }
+  wchar_t bypass[64];
+  size = sizeof(bypass);
+  if (::RegGetValueW(HKEY_CURRENT_USER, kInternetSettingsKey, L"ProxyOverride",
+                     RRF_RT_REG_SZ, nullptr, bypass, &size) != ERROR_SUCCESS ||
+      ::wcscmp(bypass, L"<local>") != 0) {
+    return;
+  }
+  const DWORD disabled = 0;
+  if (::RegSetKeyValueW(HKEY_CURRENT_USER, kInternetSettingsKey, L"ProxyEnable",
+                        REG_DWORD, &disabled,
+                        sizeof(disabled)) != ERROR_SUCCESS) {
+    return;
+  }
+  ::InternetSetOptionW(nullptr, INTERNET_OPTION_SETTINGS_CHANGED, nullptr, 0);
+  ::InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH, nullptr, 0);
+}
 
 }  // namespace
 
@@ -135,6 +175,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // 句柄清空再调 OnDestroy，那里已经拿不到句柄
   if (message == WM_DESTROY) {
     ::RemovePropW(hwnd, kMainWindowProp);
+  }
+
+  // 重启、关机：内核随系统停掉，系统代理还指向它的话，下次登录后打开 App 之前浏览器上不了网。
+  // 注销、开着「快速启动」关机时，内核在下次登录后还在后台服务里运行，这里也一律关掉：
+  // 下次打开 App 时插件恢复成已连接，并重新开启系统代理。
+  // 在这里同步做完，不交给 Dart：这条消息返回后进程随时会被结束。wparam 为 FALSE 是会话没有结束；
+  // 带 ENDSESSION_CLOSEAPP 的是只关本程序（如安装程序要替换它的文件），电脑不关，内核还在运行
+  if (message == WM_ENDSESSION && wparam != FALSE &&
+      (lparam & ENDSESSION_CLOSEAPP) == 0) {
+    DisableLeftoverSystemProxy();
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

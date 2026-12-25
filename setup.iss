@@ -212,6 +212,38 @@ begin
   end;
 end;
 
+// 通知 WinINet 代理设置已变（INTERNET_OPTION_SETTINGS_CHANGED / INTERNET_OPTION_REFRESH）
+function InternetSetOption(hInternet: NativeInt; dwOption: Cardinal; lpBuffer: NativeInt;
+  dwBufferLength: Cardinal): Boolean;
+external 'InternetSetOptionW@wininet.dll stdcall';
+
+// 系统代理模式下没断开就卸载时，App 被强制结束，来不及关掉自己开的系统代理；卸载后
+// 127.0.0.1 上已经没有程序监听，浏览器上不了网。这里关掉它。
+// 只认 App 开启系统代理时写的样子：已开启、地址是 127.0.0.1:<端口>、例外只有 <local>。
+// 只把 ProxyEnable 改成 0，地址和例外不动，不还原开启系统代理之前的设置。
+// 改的是运行卸载器的账户的 HKCU：用另一个管理员账户的凭据卸载时，改不到使用 App 的那个账户。
+procedure DisableLeftoverSystemProxy();
+var
+  Key, Server, Bypass: String;
+  Enabled: Cardinal;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Internet Settings';
+  if not RegQueryDWordValue(HKCU, Key, 'ProxyEnable', Enabled) or (Enabled = 0) then
+    Exit;
+  if not RegQueryStringValue(HKCU, Key, 'ProxyServer', Server) or
+     (Pos('127.0.0.1:', Server) <> 1) then
+    Exit;
+  if not RegQueryStringValue(HKCU, Key, 'ProxyOverride', Bypass) or (Bypass <> '<local>') then
+    Exit;
+  if not RegWriteDWordValue(HKCU, Key, 'ProxyEnable', 0) then
+  begin
+    Log('Failed to write ProxyEnable');
+    Exit;
+  end;
+  if not InternetSetOption(0, 39, 0, 0) or not InternetSetOption(0, 37, 0, 0) then
+    Log('InternetSetOption failed');
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing（订阅配置文件、MMKV）
 // 和 %AppData%\com.clashsing（Roaming，数据库 clash_sing.db；目录名来自 Runner.rc 的 CompanyName）。
 // 只删 Local 的话，重装后数据库里仍选着旧订阅，它的配置文件却已经没了。
@@ -226,6 +258,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
 
   RemoveImportLinkProtocols();
+  DisableLeftoverSystemProxy();
 
   // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
   // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。

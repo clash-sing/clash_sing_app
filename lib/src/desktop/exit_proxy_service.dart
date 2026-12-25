@@ -14,11 +14,13 @@ abstract class ExitProxyApplier {
   Future<void> stop();
 }
 
-/// 退出程序时按「保持代理开启」设置决定是否停止代理（Windows 与 macOS 生效）。
+/// 退出程序时按代理状态与「保持代理开启」设置决定是否停止代理（Windows 与 macOS 生效）。
 ///
 /// - 设置关闭（默认）：代理在运行（started/starting）则停止，
 ///   与页面手动关闭走同一路径（Windows helper `/stop` / macOS `stopVPNTunnel`）。
-/// - 设置开启：保持现状，代理由后台服务或系统 PacketTunnel 继续托管运行。
+/// - 设置开启：代理在运行（started/starting）则保持现状，由后台服务或系统 PacketTunnel 继续托管运行。
+/// - Windows 正在停止（stopping）时不看设置，都走一遍停止：内核会停掉，没有可保持的代理；
+///   等内核停完、系统代理写回后再退出，否则系统代理留在已停掉的端口上。macOS 的隧道由系统停完，不等。
 /// - 其他平台（Linux/移动端）无此语义：直接跳过，不查状态、不停止。
 /// - best-effort：任何异常仅 debugPrint，不抛出、不阻断退出流程。
 ///
@@ -49,21 +51,26 @@ class ExitProxyService {
 
   ExitProxyApplier get _applier => _injectedApplier ?? _SingBoxExitProxyApplier();
 
-  /// 退出前调用：按设置停止代理（见类注释的判定规则）。
+  /// 退出前调用：按状态与设置停止代理（见类注释的判定规则）。
   Future<void> stopIfConfigured() async {
     if (!_isWindows() && !_isMacOS()) return;
-    if (_keepProxyOnExit()) {
+    // 只读一次：以退出开始时的设置为准
+    final keepProxyOnExit = _keepProxyOnExit();
+    // Windows 先查状态：正在停止时不看这个设置
+    if (!_isWindows() && keepProxyOnExit) {
       debugPrint('ExitProxyService: keepProxyOnExit=true，保持代理运行');
       return;
     }
     try {
       final state = await _applier.currentState();
-      final running = switch (state) {
-        ProxyStarted() || ProxyStarting() => true,
+      final shouldStop = switch (state) {
+        // 已经在停止：内核会停掉，没有可保持的代理
+        ProxyStopping() => _isWindows(),
+        ProxyStarted() || ProxyStarting() => !keepProxyOnExit,
         _ => false,
       };
-      if (!running) {
-        debugPrint('ExitProxyService: 当前代理未运行 (state=$state)，跳过停止');
+      if (!shouldStop) {
+        debugPrint('ExitProxyService: 不停止代理 (state=$state)');
         return;
       }
       debugPrint('ExitProxyService: 正在停止代理 (state=$state)');

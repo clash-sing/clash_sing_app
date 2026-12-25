@@ -178,7 +178,7 @@ class TrayService {
     }
   }
 
-  /// 执行退出前清理（按设置停代理 + 销毁托盘图标），并发调用共享同一 Future 保证幂等。
+  /// 执行退出前清理（按代理状态与设置停代理 + 销毁托盘图标），并发调用共享同一 Future 保证幂等。
   Future<void> prepareQuit() {
     final existing = _quitFuture;
     if (existing != null) return existing;
@@ -201,7 +201,7 @@ class TrayService {
     }
   }
 
-  /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
+  /// 真正退出:先按代理状态与设置停止代理(默认停止,见 ExitProxyService),
   /// 再销毁托盘(避免图标残留),最后退出进程。
   Future<void> quit() async {
     await prepareQuit();
