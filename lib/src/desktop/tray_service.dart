@@ -184,14 +184,17 @@ class TrayService {
 
   void _applyModel() {
     final model = _model;
-    if (!_initialized || model == null || model == _synced) return;
+    if (!_initialized || model == null) return;
     try {
       // macOS：菜单开着时换掉它，窗口库就收不到「菜单关了」，图标从此只弹旧菜单。等它关了，
       // 提示文字和菜单一起换
       if (_menuOpen) return;
+      // 在「内容没变就返回」之前：图标没加载成功时不抛异常，下面照常记下这一份，
+      // 下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
+      _setConnectedIcon(model.connected);
+      if (model == _synced) return;
       _trayIcon?.setTooltip(model.tooltip);
       final synced = _synced;
-      _setConnectedIcon(model.connected);
       if (synced == null || !model.sameMenu(synced)) {
         _disposeMenu();
         _trayIcon?.setContextMenu(_buildMenu());
