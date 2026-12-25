@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations_zh.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,9 @@ void main() {
     expect([for (final phase in ConnectionPhase.values) label(phase)], everyElement(contains('連線')));
   });
 
-  test('上次没连上：仍是「连接」，可以再试', () {
+  test('Windows 上次没连上：仍是「连接」，可以再试；上面写「连接失败」', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final m = trayMenuModelOf(phase: ConnectionPhase.failed, hasSubscription: true, clashMode: null, l10n: l10n);
     expect((m.powerLabel, m.powerEnabled, m.powerAction), ('连接', true, TrayPowerAction.connect));
     // 窗口收起时点的连接：再打开菜单要看得出刚才没连上，不是没点到
@@ -64,6 +67,22 @@ void main() {
     final idle = trayMenuModelOf(phase: ConnectionPhase.idle, hasSubscription: true, clashMode: null, l10n: l10n);
     expect(m.sameMenu(idle), isFalse, reason: '菜单要跟着重建');
   });
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
+    test('「连接失败」这一行只在 Windows 上有：${platform.name} 没连上时菜单和未连接时一样，原因在提示文字里', () {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      TrayMenuModel at(ConnectionPhase phase) =>
+          trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      for (final phase in ConnectionPhase.values) {
+        expect(at(phase).failed, isNull, reason: '${platform.name} 的菜单不该多出「连接失败」一行：$phase');
+      }
+      final failed = at(ConnectionPhase.failed);
+      expect(failed.sameMenu(at(ConnectionPhase.idle)), isTrue, reason: '进出失败状态不重建菜单');
+      expect((failed.powerLabel, failed.powerEnabled, failed.powerAction), ('连接', true, TrayPowerAction.connect));
+      expect(failed.tooltip, contains('连接失败'));
+    });
+  }
 
   test('内容一样的两份相等（状态没变时不重建原生菜单）', () {
     TrayMenuModel make() =>

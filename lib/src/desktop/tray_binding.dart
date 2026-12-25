@@ -38,7 +38,7 @@ bool windowOnScreen() => DesktopWindow.instance.isVisible && !DesktopWindow.inst
 bool Function() trayWindowVisible = windowOnScreen;
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
-/// Windows 上另有「下一个节点 / 选节点」，还跟着正在用的节点走。
+/// Windows 上另有「下一个节点 / 选节点」，还跟着正在用的节点走；上次没连上时多一行「连接失败」。
 ///
 /// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
 /// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。

@@ -59,7 +59,7 @@ class TrayMenuModel {
   final TrayPowerAction powerAction;
 
   /// 上次没连上时，「连接」上面写「连接失败」，不能点：不写的话，点完再打开菜单和没点过一样。
-  /// 原因在提示文字和窗口里。
+  /// 原因在提示文字和窗口里。只在 Windows 上有，别的平台是 null。
   final String? failed;
 
   /// 出站模式。只在连着时有。
@@ -154,7 +154,7 @@ TrayMenuModel trayMenuModelOf({
     powerAction: action,
     modes: modes,
     connected: phase == ConnectionPhase.connected,
-    failed: phase == ConnectionPhase.failed ? l10n.connectFailed : null,
+    failed: phase == ConnectionPhase.failed && defaultTargetPlatform == TargetPlatform.windows ? l10n.connectFailed : null,
     nodeLabel: connectedNode == null || direct
         ? null
         : connectedNode.canSwitch
