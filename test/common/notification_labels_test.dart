@@ -1,0 +1,42 @@
+import 'dart:convert';
+
+import 'package:clash_sing_app/generated/app_localizations_en.dart';
+import 'package:clash_sing_app/generated/app_localizations_zh.dart';
+import 'package:clash_sing_app/src/common/notification_labels.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 安卓通知栏的文字跟着界面语言：App 写给后台服务的那一份。
+void main() {
+  setUp(CsSettingsStorage.mockInit);
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  Map<String, dynamic>? written() {
+    final raw = CsSettingsStorage.storage.getString('notification_labels');
+    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  test('安卓：写成当前语言，换语言以后跟着换', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    syncNotificationLabels(SZh());
+    expect(written(), {
+      'stop': '断开',
+      'nextNode': '换一个',
+      'chooseNode': '选节点',
+      'switchedTo': '已换到 {node}',
+      'hiddenInNodeName': ['🇹🇼'],
+    });
+    syncNotificationLabels(SEn());
+    expect(written(), containsPair('stop', 'Disconnect'));
+    expect(written(), containsPair('switchedTo', 'Switched to {node}'));
+  });
+
+  test('别的平台不写', () {
+    for (final platform in TargetPlatform.values.where((p) => p != TargetPlatform.android)) {
+      debugDefaultTargetPlatformOverride = platform;
+      syncNotificationLabels(SZh());
+      expect(written(), isNull, reason: '$platform');
+    }
+  });
+}

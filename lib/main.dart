@@ -25,6 +25,8 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
+import 'package:clash_sing_app/src/common/notification_labels.dart';
+import 'package:clash_sing_app/src/common/open_proxies_request.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
@@ -201,6 +203,7 @@ void main(List<String> args) async {
   // 只打开填好链接的添加订阅页，保存由用户点
   WidgetsBinding.instance.addPostFrameCallback((_) {
     ImportLinkService.instance.start((link) => openImportLink(AppRouter().router, link));
+    listenOpenProxies(AppRouter().router);
   });
 }
 
@@ -448,9 +451,10 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
         routerConfig: AppRouter().router,
         builder: (context, child) {
           // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
-          // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
+          // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案和安卓通知栏的文字。
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
+            syncNotificationLabels(S.of(context));
           });
           if (isTv) return TvRoot(child: child!);
           // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，

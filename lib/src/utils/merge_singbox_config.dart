@@ -409,7 +409,7 @@ class MergeSingboxConfig {
         ..writeAsStringSync(json)
         ..renameSync(file.path);
     }
-    // 两键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
+    // 三个键均为 best-effort 交接写:失败只记日志,不阻断 merge(原生侧按它们定位配置)
     try {
       CoreStorage().setUsingConfig(file.parent.path);
     } catch (error) {
@@ -419,6 +419,12 @@ class MergeSingboxConfig {
       CoreStorage().setSelectedProfileName(entry.name);
     } catch (error) {
       AppLogger.w('写入 selected_profile_name 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);
+    }
+    try {
+      // 通知栏「换一个」在这个组里换
+      CoreStorage().setDefaultGroup(singBox.defaultGroup);
+    } catch (error) {
+      AppLogger.w('写入 default_group 交接键失败(忽略)', tag: 'MergeSingboxConfig', error: error);
     }
   }
 
