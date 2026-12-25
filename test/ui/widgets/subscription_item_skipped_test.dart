@@ -50,6 +50,9 @@ void main() {
     final tone = AppTone.of(tester.element(row));
     expect(tester.widget<Text>(find.text(zh.skippedNodesRow(2))).style!.color, tone.mut);
     expect(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)), findsOneWidget);
+    // 「查看」的右边和右上角「…」看得见的圆（宽 28，在 48 的可点范围正中）对齐
+    final circle = tester.getCenter(find.byKey(const ValueKey('subscription_more'))).dx + 14;
+    expect(tester.getRect(find.byKey(const ValueKey('subscription_skipped_capsule'))).right, closeTo(circle, 0.5));
     // 「查看」可点 48
     expect(tester.getSize(view).height, greaterThanOrEqualTo(48));
     // 读屏先说动作，和失败行的「重试，订阅名」一样
