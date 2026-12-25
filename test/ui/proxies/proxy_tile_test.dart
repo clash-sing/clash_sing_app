@@ -136,6 +136,19 @@ void main() {
       expect(cut(tester, second), isFalse);
     });
 
+    testWidgets('有空格时在空格处断开，不把词拆成两半', (tester) async {
+      // 一行放得下 11 个字：硬断会断在「高级专线」中间
+      expect(await lines(tester, '香港 IEPL 高级专线 2x'), ['香港 IEPL', '高级专线 2x']);
+      final [_, second] = await lines(tester, '美国 05 | 专线 | 流媒体解锁 | 2x');
+      expect(second, matches(RegExp(r'^…(流媒体解锁 · )?2x$')));
+    });
+
+    testWidgets('没有空格的长名字：放满一行再断开', (tester) async {
+      final [first, second] = await lines(tester, '香港高级专线流媒体解锁节点01');
+      expect(first.length, greaterThan(8));
+      expect('$first$second', '香港高级专线流媒体解锁节点01');
+    });
+
     testWidgets('放得下的短名字：只有第一行', (tester) async {
       expect(await lines(tester, '香港 01 2x'), ['香港 01 2x']);
     });

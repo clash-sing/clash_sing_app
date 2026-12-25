@@ -478,19 +478,24 @@ class ProxyTile extends StatelessWidget {
   }
 }
 
-/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。
+/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。有空格时在空格处断开，词不拆成两半；
+/// 空格太靠前（例如只在国旗后面）、第一行会空出一半以上时不管它。
 (String, String) _breakLine(BuildContext context, String text, TextStyle style, double width) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   )..layout(maxWidth: width);
-  final end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+  var end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
   painter.dispose();
+  if (end < text.length && text[end] != ' ') {
+    final space = text.substring(0, end).lastIndexOf(' ');
+    if (space > end ~/ 2) end = space;
+  }
   return (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
 }
 
-/// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾。
+/// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾，尽量从一个词的开头写起。
 String _keepEnd(BuildContext context, String text, TextStyle style, double width) {
   if (textLineWidth(context, text, style) <= width) return text;
   final chars = text.characters;
@@ -503,5 +508,8 @@ String _keepEnd(BuildContext context, String text, TextStyle style, double width
       low = middle + 1;
     }
   }
-  return '…${chars.skip(low).toString().trimLeft()}';
+  final end = chars.skip(low).toString();
+  final space = end.indexOf(' ');
+  final words = space < 0 || space > end.length ~/ 2 ? end : end.substring(space);
+  return '…${words.replaceFirst(RegExp('^[ ·]+'), '')}';
 }
