@@ -343,6 +343,9 @@ class TrayService {
   @visibleForTesting
   void handleMenuEvent(MenuEvent event) => _onMenuEvent(event);
 
+  @visibleForTesting
+  Menu buildMenu() => _buildMenu();
+
   void _onMenuEvent(MenuEvent event) {
     switch (event) {
       case MenuOpenedEvent():
