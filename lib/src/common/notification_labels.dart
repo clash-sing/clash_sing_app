@@ -16,6 +16,7 @@ void syncNotificationLabels(S s) {
       starting: s.connecting,
       started: s.connected,
       channel: s.notificationChannelName,
+      direct: s.directNoProxy,
       // 要去掉的旗和 displayNodeName 相同，那边加一面时这里也要加
       hiddenInNodeName: const ['🇹🇼'],
       notNodeWords: notNodeWords,

@@ -28,6 +28,7 @@ void main() {
       'starting': '连接中',
       'started': '已连接',
       'channel': '连接状态',
+      'direct': '直连，不经过节点',
       'hiddenInNodeName': ['🇹🇼'],
       'notNodeWords': contains('剩余流量'),
     });
