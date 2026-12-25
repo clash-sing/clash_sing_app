@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
@@ -32,7 +33,9 @@ void main() {
         final pixels = (await image.toByteData())!;
         final alphas = [for (var i = 3; i < pixels.lengthInBytes; i += 4) pixels.getUint8(i)];
         expect(alphas, contains(0), reason: '$asset 没有透明的地方');
-        expect(alphas.where((a) => a > 200), isNotEmpty, reason: '$asset 是空的');
+        // 没连的整张调到七成：小图标上睁眼闭眼看不清，靠深浅区分。再淡在深色任务栏上就看不清了，
+        // 那里半透明的地方会比图上更暗（托盘库和任务栏各乘了一次透明度）。
+        expect(alphas.reduce(max), connected ? greaterThan(200) : inInclusiveRange(170, 190), reason: asset);
       }
     }
   });
