@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('带淡入的展开：高度没露出一半以前字还看不见，不会看清楚了却被切着；收起时先淡掉再合上', (tester) async {
+  testWidgets('带淡入的展开：高度没露出六成以前字还看不见，不会看清楚了却被切着；收起时先淡掉再合上', (tester) async {
     const full = 70.0;
     Widget at(bool open) => MaterialApp(
       home: Align(
@@ -21,7 +21,7 @@ void main() {
       for (var t = 0; t < length.inMilliseconds; t += 10) {
         await tester.pump(const Duration(milliseconds: 10));
         if (fade.evaluate().isEmpty) break;
-        if (shown() < 0.5) expect(opacity(), 0, reason: '$t ms，露出 ${shown()}');
+        if (shown() < 0.6) expect(opacity(), 0, reason: '$t ms，露出 ${shown()}');
         if (opacity() > 0 && opacity() < 1) between++;
       }
       expect(between, greaterThan(2), reason: '应当是渐变');

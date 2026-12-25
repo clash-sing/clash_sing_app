@@ -47,8 +47,8 @@ void main() {
 
     // 胶囊：字 13 号，左右各 14
     final capsule = paint(en.syncActionCertificateShort, 13).width + 28;
-    // 这一行的宽：屏宽，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的）
-    final row = screen - 28 - 26;
+    // 这一行的宽：屏宽，页面左右各 14，条目内边距左右共 26（订阅条目测试里量到的），失败行右边留 10
+    final row = screen - 28 - 26 - 10;
     // 失败标志 14 + 4，原因和胶囊之间 8
     final room = row - 14 - 4 - 8 - capsule;
     expect(room, greaterThan(80), reason: '胶囊宽 $capsule，原因只剩 $room');
