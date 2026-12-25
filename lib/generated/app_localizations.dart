@@ -2471,7 +2471,7 @@ abstract class S {
   /// **'这不像订阅链接'**
   String get notALinkHint;
 
-  /// 失败说明下面的一行文字链接：用浏览器打开官网上对应的帮助页
+  /// 失败说明下面的胶囊：用浏览器打开官网上对应的帮助页
   ///
   /// In zh, this message translates to:
   /// **'查看解决办法'**
@@ -2483,7 +2483,7 @@ abstract class S {
   /// **'用浏览器打开'**
   String get opensInBrowser;
 
-  /// 「查看解决办法」旁边的文字：把失败的说明、帮助页地址和要点复制成一段，贴给 AI 问
+  /// 「查看解决办法」旁边的胶囊：把失败的说明、帮助页地址和要点复制成一段，贴给 AI 问
   ///
   /// In zh, this message translates to:
   /// **'复制问题'**
