@@ -70,15 +70,7 @@ void main() {
     ),
   );
 
-  /// 两块底色左右之间的空隙（一行放得下时）。
-  Future<double> sideGap(WidgetTester tester) async {
-    await pump(tester, width: 700);
-    return plate(tester, _copy).left - plate(tester, _link).right;
-  }
-
-  testWidgets('字号 2 倍、折成两行时，两颗胶囊的底色之间留着和左右一样大的空隙', (tester) async {
-    final gap = await sideGap(tester);
-    expect(gap, greaterThan(0));
+  testWidgets('字号 2 倍、折成两行时，两颗胶囊的底色之间隔 8', (tester) async {
     // 保存页在 360、390 宽的屏上，留给这一处的宽度（页面左右各 14，说明左 22 右 14）
     for (final width in [360.0 - 64, 390.0 - 64]) {
       await pump(tester, width: width, scale: 2);
@@ -86,7 +78,7 @@ void main() {
       final copy = plate(tester, _copy);
       expect(copy.left, link.left, reason: '$width 宽应当折成两行');
       expect(find.byIcon(CsIcons.openInNew), findsNothing, reason: '折行之前先去掉图标');
-      expect(copy.top - link.bottom, closeTo(gap, 0.01), reason: '$width 宽：折行后两颗胶囊的底色贴在一起');
+      expect(copy.top - link.bottom, closeTo(8, 0.01), reason: '$width 宽：折行后两颗胶囊的底色之间隔 8');
     }
   });
 

@@ -1183,6 +1183,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('系统字号 2 倍：胶囊长高、折成两行，和说明、彼此、下面的按钮之间都还有空隙', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 900);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await bootstrapDb(tester);
+      await pumpPage(
+        tester,
+        fetch: ({required link, name, userAgent}) => Future.error(
+          DioException(requestOptions: RequestOptions(path: link.toString()), type: DioExceptionType.connectionTimeout),
+        ),
+      );
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://slow.example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-subscription')));
+      await tester.pump();
+      final line = find.byKey(const ValueKey('save-failure'));
+      await waitFor(tester, () => line.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      Rect body(String key) => tester.getRect(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byWidgetPredicate((w) => w is Container && w.decoration is ShapeDecoration),
+        ),
+      );
+      final help = body('link-note-help');
+      final copy = body('link-note-copy');
+      expect(help.top - tester.getRect(line).bottom, greaterThanOrEqualTo(8));
+      expect(copy.top - help.bottom, greaterThanOrEqualTo(8));
+      expect(tester.getRect(find.byKey(const ValueKey('paste-link'))).top - copy.bottom, greaterThanOrEqualTo(8));
+    });
+
     testWidgets('原因不明的保存失败：页面写着报错原文，「复制问题」只写「保存失败」', (tester) async {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

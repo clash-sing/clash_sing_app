@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
@@ -53,6 +55,9 @@ class FailureHelp extends StatelessWidget {
     // 右边有键时，这一行的高度写死，字号和那颗键一样封顶
     final scaler = trailing == null ? MediaQuery.textScalerOf(context) : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final style = CapsuleLabel.styleOf(CapsuleSize.action, color).copyWith(fontSize: _fontSize);
+    // 胶囊平时 32 高，在 48 高的可点范围里，上下各空 8。跟着系统字号长高后空隙不够 8 的，另外补上
+    final slack = math.max(0.0, 48 - scaledExtent(context, CapsuleSize.action.height)) / 2;
+    final air = trailing == null ? math.max(0.0, 8 - slack) : 0.0;
     Widget action(String label, IconData? icon, {Key? key, String? tapHint, required VoidCallback onTap}) => Capsule(
       key: key,
       size: CapsuleSize.action,
@@ -97,8 +102,7 @@ class FailureHelp extends StatelessWidget {
           final icons = widthOf(l10n.viewHelp) + _between + widthOf(l10n.copyProblem) <= box.maxWidth;
           return Wrap(
             spacing: _between,
-            // 胶囊跟着字号长高后，上下没有透明的留白，折行时要另外隔开；高度写死时留白还在
-            runSpacing: trailing == null ? _between : 0,
+            runSpacing: air,
             children: [
               action(
                 l10n.viewHelp,
@@ -128,7 +132,7 @@ class FailureHelp extends StatelessWidget {
         children: [
           note,
           if (trailing == null)
-            actions
+            Padding(padding: EdgeInsets.symmetric(vertical: air), child: actions)
           else
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
