@@ -61,6 +61,12 @@ void main() {
     expect(tray.syncedModel, same(first));
   });
 
+  test('Windows 和 macOS 都要知道菜单开没开：开着时换掉，Windows 上点哪一项都没有反应', () {
+    expect(TrayService.tracksMenuOpen(isWindows: true, isMacOS: false), isTrue);
+    expect(TrayService.tracksMenuOpen(isWindows: false, isMacOS: true), isTrue);
+    expect(TrayService.tracksMenuOpen(isWindows: false, isMacOS: false), isFalse);
+  });
+
   group('造出来的菜单：几项的顺序和分隔线', () {
     const modes = [
       TrayModeItem(mode: 'Rule', label: '规则', checked: true),

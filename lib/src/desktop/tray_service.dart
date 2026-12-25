@@ -92,7 +92,7 @@ class TrayService {
   Future<void> Function(String mode)? _onMode;
   Future<void> Function()? _onNode;
 
-  /// macOS：菜单正开着。
+  /// 菜单正开着（听得到的平台见 [tracksMenuOpen]）。
   bool _menuOpen = false;
   String _showWindowLabel = 'Show Window';
   String _exitLabel = 'Exit';
@@ -195,8 +195,8 @@ class TrayService {
     final model = _model;
     if (!_initialized || model == null) return;
     try {
-      // macOS：菜单开着时换掉它，窗口库就收不到「菜单关了」，图标从此只弹旧菜单。等它关了，
-      // 提示文字和菜单一起换
+      // 菜单开着时不能换掉它：macOS 上窗口库收不到「菜单关了」，图标从此只弹旧菜单；Windows 上
+      // 菜单还画着，但点哪一项都没有反应。等它关了，提示文字和菜单一起换
       if (_menuOpen) return;
       // 在「内容没变就返回」之前：图标没加载成功时不抛异常，下面照常记下这一份，
       // 下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
@@ -265,6 +265,10 @@ class TrayService {
     DesktopWindow.instance.destroy();
   }
 
+  /// 要不要听菜单的打开和关上：这两个平台要等菜单关了再换（见 [_applyModel]）。
+  @visibleForTesting
+  static bool tracksMenuOpen({required bool isWindows, required bool isMacOS}) => isWindows || isMacOS;
+
   /// 构造托盘右键菜单：上次没连上（见 [TrayMenuModel.failed]）、连接 / 断开、
   /// 换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、显示窗口、退出。
   /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
@@ -273,8 +277,7 @@ class TrayService {
     if (menu == null) {
       throw StateError('创建托盘菜单失败');
     }
-    // 只有 macOS 要等菜单关了再换（见 _applyModel），别的平台不用听
-    if (Platform.isMacOS) menu.addListener(_onMenuEvent);
+    if (tracksMenuOpen(isWindows: Platform.isWindows, isMacOS: Platform.isMacOS)) menu.addListener(_onMenuEvent);
     final model = _model;
     if (model != null) {
       final failed = model.failed;
