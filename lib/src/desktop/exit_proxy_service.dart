@@ -54,8 +54,10 @@ class ExitProxyService {
   /// 退出前调用：按状态与设置停止代理（见类注释的判定规则）。
   Future<void> stopIfConfigured() async {
     if (!_isWindows() && !_isMacOS()) return;
+    // 只读一次：以退出开始时的设置为准
+    final keepProxyOnExit = _keepProxyOnExit();
     // Windows 先查状态：正在停止时不看这个设置
-    if (!_isWindows() && _keepProxyOnExit()) {
+    if (!_isWindows() && keepProxyOnExit) {
       debugPrint('ExitProxyService: keepProxyOnExit=true，保持代理运行');
       return;
     }
@@ -64,7 +66,7 @@ class ExitProxyService {
       final shouldStop = switch (state) {
         // 已经在停止：内核会停掉，没有可保持的代理
         ProxyStopping() => _isWindows(),
-        ProxyStarted() || ProxyStarting() => !_keepProxyOnExit(),
+        ProxyStarted() || ProxyStarting() => !keepProxyOnExit,
         _ => false,
       };
       if (!shouldStop) {

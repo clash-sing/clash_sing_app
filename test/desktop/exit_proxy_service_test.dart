@@ -156,6 +156,18 @@ void main() {
       expect(fake.stopCalls, 0);
       expect(fake.stateCalls, 0);
     });
+
+    test('等状态期间设置变成开启时仍停止：以退出开始时的设置为准', () async {
+      final fake = _FakeApplier(const ProxyStarted());
+      var reads = 0;
+      await ExitProxyService(
+        isWindows: () => false,
+        isMacOS: () => true,
+        keepProxyOnExit: () => reads++ > 0,
+        applier: fake,
+      ).stopIfConfigured();
+      expect(fake.stopCalls, 1, reason: '没有以退出开始时的设置为准，代理没停止');
+    });
   });
 
   group('ExitProxyService best-effort', () {
