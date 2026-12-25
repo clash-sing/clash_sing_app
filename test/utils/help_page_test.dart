@@ -132,6 +132,7 @@ void main() {
           (SyncFailure.nodesRejected, l10n.syncFailureNodesRejectedUnnamed),
           (SyncFailure.other, l10n.syncFailed),
           (SyncFailure.other, l10n.saveFailed),
+          (SyncFailure.other, l10n.errSubscriptionDownloadFailed),
           (SyncFailure.timeout, l10n.syncFailureTimeout),
           (SyncFailure.timeout, l10n.saveFailedTimeout),
           (SyncFailure.unreachable, l10n.syncFailureUnreachable),
@@ -140,15 +141,6 @@ void main() {
           final text = problem(failure, locale: locale, message: 'X')!;
           expect(plain(text), contains(head(shown)), reason: shown);
         }
-        // 「订阅下载失败」有两句，开头一样，只比开头分不出少了哪一句，所以分开核对：不带状态码的比整句，带状态码的比到数字前面
-        expect(
-          plain(problem(SyncFailure.other, locale: locale, message: 'X')!),
-          contains(plain(l10n.errSubscriptionDownloadFailed)),
-        );
-        expect(
-          problem(SyncFailure.other, locale: locale, message: 'X'),
-          contains(l10n.errSubscriptionHttpStatus(301).split('301').first.trim()),
-        );
       });
     }
 

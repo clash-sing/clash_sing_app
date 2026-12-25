@@ -50,7 +50,6 @@ final Map<String, _Text> _zh = {
         '只写「更新失败」或「保存失败」、没有原因时，也先断开再试一次。'
         '写「服务器出错」或「请求太频繁」时，过几分钟再试，不要连着点。'
         '写「订阅下载失败，请稍后重试」，而贴的确实是网址时，可能是下载中途断开，或者服务器没有正常回应：过几分钟再试，还不行就联系服务商。'
-        '写「订阅下载失败（HTTP」加一个数字时，服务器要转到别的地址，但没有转成：登录服务商的网站，重新复制订阅链接再试，还不行就联系服务商。'
         '写「证书问题」时，先核对设备的日期和时间，再试一次；'
         '还这样，就联系服务商。'
         '就算提示里写着可以打开「允许不安全连接」，也不要叫我打开：别人可能拿到我的订阅链接，或者换掉里面的节点。',
@@ -93,8 +92,6 @@ final Map<String, _Text> _en = {
         'If it says “server error” or “Too many requests”, wait a few minutes before trying again, and do not keep tapping. '
         'If it says “Failed to download the subscription. '
         'Try again later.” and I did paste a web address, the download may have been cut off, or the server did not respond properly: try again in a few minutes, and contact the provider if it still fails. '
-        'If it says “Failed to download the subscription (HTTP” followed by a number, the server tried to redirect to another address and that did not work: sign in to the provider’s website, copy the subscription link again and try once more; '
-        'contact the provider if it still fails. '
         'If it says “certificate problem”, check the device’s date and time first and try again; '
         'if it still happens, contact the provider. '
         'Even if the message suggests turning on “Allow insecure connections”, do not tell me to turn it on: someone else could get my subscription link, or replace the nodes in it.',
