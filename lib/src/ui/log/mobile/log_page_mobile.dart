@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
@@ -242,13 +243,15 @@ class _LogPageMobileState extends State<LogPageMobile> {
                 // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写没连接
                 index: running || (desk && hasLogs) ? 1 : 0,
                 children: [
-                  Center(
-                    child: Text(
-                      // 桌面上「服务未运行」指系统服务的故障：这里和侧栏一样写「未连接」
-                      isDesktopPlatform ? l10n.notConnected : l10n.serviceNotRunning,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.mut),
+                  if (desk)
+                    const _NoLogsUntilConnected()
+                  else
+                    Center(
+                      child: Text(
+                        l10n.serviceNotRunning,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.mut),
+                      ),
                     ),
-                  ),
                   BlocBuilder<LogCubit, LogState>(
                     builder: (context, logState) => _buildLogList(context, appColors, logState),
                   ),
@@ -358,17 +361,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
       _follow = true;
       // 鼠标操作的平台上暂停着（列表只在连着的时候出来）：写已经暂停、怎么继续，不写「还没有日志」
       final paused = isDesktopPlatform && !logState.isListening;
-      final line = Text(
-        paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet,
-        style: TextStyle(fontSize: 13, color: AppTone.of(context).mut),
-      );
-      return Align(
-        alignment: const Alignment(0, -0.3),
-        // 鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫
-        child: isDesktopPlatform
-            ? Column(mainAxisSize: MainAxisSize.min, children: [const EmptyMark(), const SizedBox(height: 16), line])
-            : line,
-      );
+      return _EmptyLogs(paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet);
     }
     final logs = filterLogs(visible, _query);
     // 搜索没有结果：说一句，不留一整页空白。同上，回到跟着最新一行
@@ -436,6 +429,43 @@ class _LogPageMobileState extends State<LogPageMobile> {
           );
         },
       ),
+    );
+  }
+}
+
+/// 没有日志时的一句话。鼠标操作的平台上和别的页的空状态一个样子：上面一只小猫。
+class _EmptyLogs extends StatelessWidget {
+  const _EmptyLogs(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(text, style: TextStyle(fontSize: 13, color: AppTone.of(context).mut));
+    return Align(
+      alignment: const Alignment(0, -0.3),
+      child: isDesktopPlatform
+          ? Column(mainAxisSize: MainAxisSize.min, children: [const EmptyMark(), const SizedBox(height: 16), line])
+          : line,
+    );
+  }
+}
+
+/// 桌面上没连着、也没有上一次的日志。正在连、正在断开时和侧栏写一样的词，别的时候写怎么才有日志。
+class _NoLogsUntilConnected extends StatelessWidget {
+  const _NoLogsUntilConnected();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final proxyState = context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState);
+    return ValueListenableBuilder(
+      valueListenable: connectPreparing,
+      builder: (context, _, _) => _EmptyLogs(switch (withPreparing(connectionPhaseOf(proxyState, hasError: false))) {
+        ConnectionPhase.connecting => l10n.connecting,
+        ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
+        _ => l10n.connectToSeeLogs,
+      }),
     );
   }
 }

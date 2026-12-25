@@ -157,10 +157,10 @@ void main() {
     }
   });
 
-  // 「服务未运行」在桌面上指系统服务的故障：没连接时和别处一样写「未连接」。手机照旧
+  // 「服务未运行」在桌面上指系统服务的故障：桌面上写怎么才有日志。手机照旧
   for (final (platform, text) in const [
-    (TargetPlatform.windows, '未连接'),
-    (TargetPlatform.macOS, '未连接'),
+    (TargetPlatform.windows, '连接后才有日志'),
+    (TargetPlatform.macOS, '连接后才有日志'),
     (TargetPlatform.android, '服务未运行'),
   ]) {
     testWidgets('没连接也没有日志：$platform 写「$text」', (tester) async {

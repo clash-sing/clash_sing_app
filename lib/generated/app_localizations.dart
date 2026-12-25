@@ -1025,6 +1025,12 @@ abstract class S {
   /// **'登录系统时自动启动'**
   String get launchAtLoginSubtitle;
 
+  /// No description provided for @launchAtLoginNotAllowed.
+  ///
+  /// In zh, this message translates to:
+  /// **'开机自启没有打开\n请到「系统设置 › 通用 › 登录项」里允许'**
+  String get launchAtLoginNotAllowed;
+
   /// No description provided for @keepProxyOnExitTitle.
   ///
   /// In zh, this message translates to:
@@ -2248,6 +2254,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'还没有日志'**
   String get noLogsYet;
+
+  /// No description provided for @connectToSeeLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后才有日志'**
+  String get connectToSeeLogs;
 
   /// No description provided for @rulesPendingReconnect.
   ///

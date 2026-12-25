@@ -493,6 +493,10 @@ class SZh extends S {
   String get launchAtLoginSubtitle => '登录系统时自动启动';
 
   @override
+  String get launchAtLoginNotAllowed =>
+      '开机自启没有打开\n请到「系统设置 › 通用 › 登录项」里允许';
+
+  @override
   String get keepProxyOnExitTitle => '退出时保持代理开启';
 
   @override
@@ -1181,6 +1185,9 @@ class SZh extends S {
 
   @override
   String get noLogsYet => '还没有日志';
+
+  @override
+  String get connectToSeeLogs => '连接后才有日志';
 
   @override
   String get rulesPendingReconnect => '有改动，重新连接后生效';
@@ -2333,6 +2340,10 @@ class SZhHant extends SZh {
   String get launchAtLoginSubtitle => '登入系統時自動啟動';
 
   @override
+  String get launchAtLoginNotAllowed =>
+      '開機自啟沒有開啟\n請到「系統設定 › 一般 › 登入項目」裡允許';
+
+  @override
   String get keepProxyOnExitTitle => '結束時保持代理開啟';
 
   @override
@@ -3021,6 +3032,9 @@ class SZhHant extends SZh {
 
   @override
   String get noLogsYet => '還沒有日誌';
+
+  @override
+  String get connectToSeeLogs => '連線後才有日誌';
 
   @override
   String get rulesPendingReconnect => '有變更，重新連線後生效';

@@ -17,6 +17,7 @@ import 'package:clash_sing_app/src/ui/settings/settings_options.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -274,8 +275,19 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
             value: AutoStartService.instance.isEnabled,
             onTap: () async {
               final service = AutoStartService.instance;
-              await (service.isEnabled ? service.disable() : service.enable());
-              if (mounted) setState(() {});
+              final turnOn = !service.isEnabled;
+              await (turnOn ? service.enable() : service.disable());
+              if (!context.mounted) return;
+              setState(() {});
+              // 在系统设置里关掉过的登录项，App 自己打不开，要用户去那里允许
+              if (isMacOS && turnOn && !service.isEnabled) {
+                SnackBarUtil.showError(
+                  l10n.launchAtLoginNotAllowed,
+                  context: context,
+                  // 要照着去系统设置里找：用出错提示最长的时间（中文字少，按字数算的不够）
+                  duration: const Duration(seconds: 8),
+                );
+              }
             },
           ),
         ),
