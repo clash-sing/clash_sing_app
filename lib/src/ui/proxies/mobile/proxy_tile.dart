@@ -439,7 +439,7 @@ class ProxyTile extends StatelessWidget {
             if (via != null) return (parts.primary, '→ ${splitNodeName(via!).primary}', 0);
             // 延迟至少占「1234 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
             final latencyWidth = math.max(
-              scaler.scale(42),
+              scaler.scale(43),
               textLineWidth(context, timeout, const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             );
             // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
@@ -574,6 +574,10 @@ String _keepEnd(BuildContext context, String text, TextStyle style, double width
     } else {
       low = middle + 1;
     }
+  }
+  // 不从数字中间写起：「0.5倍」写成「…5倍」，会看成 5 倍。跳过这个数字剩下的部分和紧跟的倍率单位
+  if (RegExp(r'^[\d.]$').hasMatch(chars.elementAt(low - 1))) {
+    low += RegExp(r'^[\d.]*[xX×倍]?').stringMatch(chars.skip(low).string)!.length;
   }
   final end = chars.skip(low).toString();
   final space = end.indexOf(' ');

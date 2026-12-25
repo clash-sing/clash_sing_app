@@ -110,7 +110,7 @@ void main() {
       }
     });
 
-    // 手机上一格的宽度；高度和页面里一样钉死
+    // 手机上一格的宽度；高度和页面里一样钉死，跟着字号放大
     Future<List<String>> lines(
       WidgetTester tester,
       String name, {
@@ -119,22 +119,30 @@ void main() {
       int delay = 83,
       bool tested = true,
       Locale locale = const Locale('zh'),
+      double width = 154,
+      double textScale = 1,
+      bool boldText = false,
     }) async {
       await pump(
         tester,
-        Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 154,
-            height: 48,
-            child: ProxyTile(
-              name: name,
-              delay: delay,
-              tested: tested,
-              compact: true,
-              selected: selected,
-              via: via,
-              radius: r,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), boldText: boldText),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                height: 48 * textScale,
+                child: ProxyTile(
+                  name: name,
+                  delay: delay,
+                  tested: tested,
+                  compact: true,
+                  selected: selected,
+                  via: via,
+                  radius: r,
+                ),
+              ),
             ),
           ),
         ),
@@ -142,7 +150,7 @@ void main() {
         locale: locale,
       );
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(ProxyTile)).height, 48);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 48 * textScale);
       final texts = find.descendant(of: find.byType(ProxyTile), matching: find.byType(Text)).evaluate();
       final latency = find.descendant(of: find.byType(LatencyText), matching: find.byType(Text)).evaluate().toSet();
       return [
@@ -230,7 +238,7 @@ void main() {
 
     testWidgets('第二行省略到正好从一个词写起：保留这个词', (tester) async {
       // 「…流媒体 IEPL 2x」正好放得下，再多一个空格就放不下
-      final [_, second] = await lines(tester, '美国 05 | 高级专线 流媒体 IEPL 2x');
+      final [_, second] = await lines(tester, '美国 05 | 高级专线 流媒体 IEPL 2x', width: 155);
       expect(second, '…流媒体 IEPL 2x');
       expect(widthOf(tester, second), greaterThan(lineWidth(tester, second) - 2.5));
       expect(cut(tester, second), isFalse);
@@ -254,15 +262,53 @@ void main() {
       expect(cut(tester, second), isFalse);
     });
 
+    testWidgets('第二行省略时不从数字中间切开：「0.5倍」不能写成「…5倍」', (tester) async {
+      for (final width in [154.0, 155.0]) {
+        final [_, second] = await lines(tester, '香港 01 | 高级专线 0.5倍流媒体解锁', width: width);
+        expect(second, '…流媒体解锁', reason: '宽 $width');
+        expect(cut(tester, second), isFalse);
+      }
+    });
+
+    testWidgets('第二行省略时不从数字中间切开：省略在哪一位都一样，倍率单位跟着数字走', (tester) async {
+      for (final unit in ['x', 'X', '×', '倍']) {
+        // 从只放得下后面的字，到整个数字都放得下
+        for (var width = 120.0; width <= 180; width += 2) {
+          final [_, second] = await lines(tester, '香港 01 | 高级专线 10.25$unit流媒体解锁', width: width);
+          expect(cut(tester, second), isFalse);
+          if (second.contains('10.25$unit')) continue;
+          expect(second, isNot(contains(RegExp(r'[\d.xX×倍]'))), reason: '宽 $width');
+        }
+      }
+    });
+
+    testWidgets('第二行省略处的数字整个放得下：保留', (tester) async {
+      for (final (name, end) in [
+        ('美国 05 | 高级专线流媒体解锁节点_0.5x', '_0.5x'),
+        ('美国 05 | 高级专线 流媒体解锁 01 2x', '…01 2x'),
+        ('美国 05 | Premium_Hysteria2_Premium 2x', '…2_Premium 2x'),
+      ]) {
+        final [_, second] = await lines(tester, name);
+        expect(second, startsWith('…'));
+        expect(second, endsWith(end));
+        expect(cut(tester, second), isFalse);
+      }
+    });
+
+    testWidgets('第二行只有一个放不下的数字：写「…」', (tester) async {
+      expect(await lines(tester, '香港 | 11111111111111111111111x'), ['香港', '…']);
+    });
+
     testWidgets('放得下的短名字：只有第一行', (tester) async {
       expect(await lines(tester, '香港 01 2x'), ['香港 01 2x']);
     });
 
     testWidgets('选中前后在同一个地方换行', (tester) async {
-      expect(
-        await lines(tester, '香港 高级专线 流媒体 01 2x', selected: true),
-        await lines(tester, '香港 高级专线 流媒体 01 2x'),
-      );
+      final before = await lines(tester, '香港 高级专线 流媒体 01 2x');
+      expect(await lines(tester, '香港 高级专线 流媒体 01 2x', selected: true), before);
+      for (final line in before) {
+        expect(cut(tester, line), isFalse, reason: line);
+      }
     });
 
     testWidgets('测速前后（没测过、两位数到四位数、超时）两行的字都不变', (tester) async {
@@ -270,8 +316,34 @@ void main() {
         final before = await lines(tester, name, delay: 0, tested: false);
         for (final delay in [83, 186, 1234, 0]) {
           expect(await lines(tester, name, delay: delay), before, reason: '$name · $delay');
+          for (final line in before) {
+            expect(cut(tester, line), isFalse, reason: '延迟 $delay 时「$line」被截掉');
+          }
         }
       }
+    });
+
+    testWidgets('四位数延迟：第二行正好写满时，末尾的倍率不被截掉', (tester) async {
+      const name = '🇭🇰 HK_IEPL_Premium_Hysteria2_01_0.5x';
+      // 两个宽度都让第二行离写满不到半个像素
+      for (final (textScale, width) in [(1.0, 142.0), (1.05, 144.0)]) {
+        final before = await lines(tester, name, delay: 88, width: width, textScale: textScale);
+        final [first, second] = await lines(tester, name, delay: 8888, width: width, textScale: textScale);
+        expect([first, second], before);
+        expect(second, endsWith('0.5x'));
+        expect(cut(tester, first), isFalse);
+        expect(cut(tester, second), isFalse, reason: '字号 $textScale，四位数延迟时「$second」被截掉');
+      }
+    });
+
+    testWidgets('系统开了粗体：第二行按粗体量，末尾的倍率不被截掉', (tester) async {
+      // 不开粗体时放得下的字，开了粗体就放不下。先画不开粗体的：量过的结果不能留给粗体用
+      const name = '美国 05 | Hysteria2_Premium 2x';
+      expect(await lines(tester, name), ['美国 05', '…2_Premium 2x']);
+      final [first, second] = await lines(tester, name, boldText: true);
+      expect(cut(tester, first), isFalse);
+      expect(cut(tester, second), isFalse, reason: '开了粗体时「$second」被截掉');
+      expect(second, endsWith('2x'));
     });
 
     testWidgets('在空格处断开会让第二行放不下时：放满第一行，不省略', (tester) async {
@@ -289,8 +361,8 @@ void main() {
 
     testWidgets('放满第一行也写不全时：在空格处断开，不切断英文词', (tester) async {
       expect(
-        await lines(tester, '🇩🇪 德国 法兰克福 Premium 专线 原生 IP 流媒体 07 1.5x'),
-        ['🇩🇪 德国 法兰克福', '…流媒体 07 1.5x'],
+        await lines(tester, '🇩🇪 德国 法兰克福 Premium 专线 原生 IP 流媒体 7 1.5x'),
+        ['🇩🇪 德国 法兰克福', '…流媒体 7 1.5x'],
       );
     });
 
@@ -326,8 +398,12 @@ void main() {
 
     testWidgets('英文界面：测速超时（Timeout）前后，两行的字都不变', (tester) async {
       const name = '美国 05 | 高级专线 流媒体 IEPL 2x';
-      final before = await lines(tester, name, delay: 0, tested: false, locale: const Locale('en'));
-      expect(await lines(tester, name, delay: 0, locale: const Locale('en')), before);
+      // 这个宽度下，只按四位数延迟留位置时「…流媒体 IEPL 2x」正好放得下，写出 Timeout 就会被截掉
+      final before = await lines(tester, name, delay: 0, tested: false, locale: const Locale('en'), width: 155);
+      expect(await lines(tester, name, delay: 0, locale: const Locale('en'), width: 155), before);
+      for (final line in before) {
+        expect(cut(tester, line), isFalse, reason: '超时时「$line」被截掉');
+      }
     });
 
     testWidgets('有落点的分组：第二行仍写落点', (tester) async {
