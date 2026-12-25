@@ -13,7 +13,8 @@ class Unfold extends StatefulWidget {
 
   final bool open;
 
-  /// 内容跟着高度淡入、淡出。只有一两行字时用：不淡的话，字像是被横着切开一样露出来。
+  /// 内容在高度露出六成以后才淡入，收起时先淡掉再合上。只有一两行字时用：不淡、或者一开始就淡入，
+  /// 会看到字和按钮被横着切开。
   final bool fade;
 
   /// 展开时显示的内容。收起着的时候不会被构建。
@@ -35,6 +36,8 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
     curve: Motion.slide,
     reverseCurve: Motion.slide.flipped,
   );
+
+  late final Animation<double> _opacity = _t.drive(CurveTween(curve: const Interval(0.6, 1)));
 
   @override
   void didUpdateWidget(Unfold old) {
@@ -67,7 +70,7 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
             // 正在收起的内容不再接点击（例如收到一半的「删除」）
             child: IgnorePointer(
               ignoring: !widget.open,
-              child: widget.fade ? FadeTransition(opacity: _t, child: widget.child) : widget.child,
+              child: widget.fade ? FadeTransition(opacity: _opacity, child: widget.child) : widget.child,
             ),
           ),
         );

@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'dart:async';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -761,8 +762,14 @@ void main() {
             ),
           )
           .fold(1, (all, f) => all * f.opacity.value);
-      await tester.pump(const Duration(milliseconds: 60));
-      expect(opacity(), inExclusiveRange(0, 1));
+      final seen = <double>[];
+      for (var t = 0; t < Motion.open.inMilliseconds; t += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        seen.add(opacity());
+      }
+      expect(seen.first, 0);
+      expect(seen.where((o) => o > 0 && o < 1).length, greaterThan(2));
+      expect(seen, orderedEquals([...seen]..sort()));
       await tester.pumpAndSettle();
       expect(opacity(), 1);
     });

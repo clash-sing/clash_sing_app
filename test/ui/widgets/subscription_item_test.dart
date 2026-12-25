@@ -632,6 +632,14 @@ void main() {
     expect(tester.widget<Capsule>(help).focusColor, text.style!.color);
   });
 
+  testWidgets('「重试」的右边和右上角「…」的圆对齐', (tester) async {
+    await failWith(tester, TimeoutException('slow'));
+    await tester.pumpAndSettle();
+    // 「…」看得见的圆宽 28，在 48 的可点范围正中
+    final circle = tester.getCenter(find.bySemanticsLabel('订阅A，更多操作')).dx + 14;
+    expect(tester.getRect(find.byKey(const ValueKey('subscription_failure_capsule'))).right, closeTo(circle, 0.5));
+  });
+
   testWidgets('键盘焦点停在「重试」上时描边也用字色，和同一行的另外两颗一样', (tester) async {
     await failWith(tester, TimeoutException('slow'));
     await tester.pumpAndSettle();

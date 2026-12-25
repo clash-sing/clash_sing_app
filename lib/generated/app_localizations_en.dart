@@ -1007,12 +1007,17 @@ class SEn extends S {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return 'Couldn\'t save: $reason. Contact your provider';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': 'phone',
       'other': 'device',
     });
-    return 'Certificate problem: check the date and time on this $_temp0. If your provider confirms it is safe, turn on "Allow insecure connections" below';
+    return 'Certificate problem: check the date and time on this $_temp0. If your provider says you can skip certificate checks, turn on "Allow insecure connections" below';
   }
 
   @override

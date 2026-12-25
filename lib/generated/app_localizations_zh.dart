@@ -968,12 +968,17 @@ class SZh extends S {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return '保存失败：$reason，请联系服务商';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': '手机',
       'other': '设备',
     });
-    return '证书问题：先核对$_temp0的日期和时间。服务商确认可以跳过时，再开启下面的「允许不安全连接」';
+    return '证书问题：先核对$_temp0的日期和时间。服务商确认可以不验证书时，再开启下面的「允许不安全连接」';
   }
 
   @override
@@ -983,17 +988,17 @@ class SZh extends S {
   String get saveFailedUnreachable => '连不上服务器，检查网络后再试';
 
   @override
-  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和到期时间';
+  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和套餐到期时间';
 
   @override
-  String get saveFailedNotFound => '订阅地址找不到（404），到服务商重新复制';
+  String get saveFailedNotFound => '链接找不到（404），到服务商那里重新复制';
 
   @override
-  String get saveFailedGone => '订阅地址已失效（410），到服务商重新复制';
+  String get saveFailedGone => '链接已失效（410），到服务商那里重新复制';
 
   @override
   String saveFailedAccessDenied(int code) {
-    return '订阅地址拒绝访问（$code），到服务商重新复制';
+    return '链接被拒绝访问（$code），到服务商那里重新复制';
   }
 
   @override
@@ -1001,7 +1006,7 @@ class SZh extends S {
 
   @override
   String saveFailedHttpStatus(int code) {
-    return '订阅地址返回 $code，到服务商重新复制';
+    return '链接返回 $code，到服务商那里重新复制';
   }
 
   @override
@@ -2761,12 +2766,17 @@ class SZhHant extends SZh {
   }
 
   @override
+  String saveFailedBecauseAskProvider(String reason) {
+    return '儲存失敗：$reason，請聯絡服務商';
+  }
+
+  @override
   String saveFailedCertificate(String device) {
     String _temp0 = intl.Intl.selectLogic(device, {
       'phone': '手機',
       'other': '裝置',
     });
-    return '憑證問題：先核對$_temp0的日期和時間。服務商確認可以跳過時，再開啟下面的「允許不安全連線」';
+    return '憑證問題：先核對$_temp0的日期和時間。服務商確認可以不驗證憑證時，再開啟下面的「允許不安全連線」';
   }
 
   @override
@@ -2776,17 +2786,17 @@ class SZhHant extends SZh {
   String get saveFailedUnreachable => '無法連線到伺服器，檢查網路後再試';
 
   @override
-  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和到期時間';
+  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和方案到期時間';
 
   @override
-  String get saveFailedNotFound => '訂閱網址找不到（404），到服務商重新複製';
+  String get saveFailedNotFound => '連結找不到（404），到服務商那裡重新複製';
 
   @override
-  String get saveFailedGone => '訂閱網址已失效（410），到服務商重新複製';
+  String get saveFailedGone => '連結已失效（410），到服務商那裡重新複製';
 
   @override
   String saveFailedAccessDenied(int code) {
-    return '訂閱網址拒絕存取（$code），到服務商重新複製';
+    return '連結被拒絕存取（$code），到服務商那裡重新複製';
   }
 
   @override
@@ -2794,7 +2804,7 @@ class SZhHant extends SZh {
 
   @override
   String saveFailedHttpStatus(int code) {
-    return '訂閱網址回傳 $code，到服務商重新複製';
+    return '連結回傳 $code，到服務商那裡重新複製';
   }
 
   @override

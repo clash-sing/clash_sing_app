@@ -233,7 +233,7 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
 ///
 /// 它把下面的按钮往下推，所以写得短：常见的几类在 360 宽的手机上是一行，只写发生了什么和下一步，
 /// 不带「保存失败」（框是红的）；安卓上更细的在帮助页里。
-/// - 证书校验没过：先核对这台设备的日期和时间；服务商确认可以跳过时，才打开
+/// - 证书校验没过：先核对这台设备的日期和时间；服务商确认可以不验证书时，才打开
 ///   下面这个订阅自己的「允许不安全连接」——这一页上没有别的地方说。
 /// - 连不上、超时：下一步是检查网络。
 /// - 内容不是订阅：插件对网页（例如登录页）、没有节点的订阅、节点字段类型不对的订阅报同一类错，
@@ -243,6 +243,8 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
 ///   太频繁，链接没错，下一步是等一会儿。
 /// - 服务器出错（5xx）：写出状态码，下一步是过几分钟再试。
 /// - 单个节点链接：说清楚它是什么，要填的是服务商给的订阅链接。
+/// - 订阅里没有能用的节点，或有不能用、又认不出名字的节点：类别后面加「请联系服务商」（写出节点名的
+///   那几句自己带着）；本地文件没有服务商可找，不加。
 /// - 没有单独一句的类别：「保存失败：文件读不了」。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
@@ -274,7 +276,9 @@ String saveFailedText(
   }
   if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
-    return l10n.saveFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
+    final label = syncFailureLabel(l10n, failure, nodes: nodes);
+    final askProvider = failure == SyncFailure.noUsableNodes || label == l10n.syncFailureNodesRejectedUnnamed;
+    return askProvider && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
   }
   final line = firstLineOf(detail);
   return line.isEmpty ? l10n.saveFailed : l10n.saveFailedBecause(line);

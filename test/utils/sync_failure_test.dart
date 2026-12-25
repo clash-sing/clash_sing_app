@@ -163,18 +163,29 @@ void main() {
     test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
       expect(
         saveFailedText(zh, SyncFailure.notSubscription),
-        '返回的内容里读不出节点，核对链接和到期时间',
+        '返回的内容里读不出节点，核对链接和套餐到期时间',
       );
       expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
     });
 
+    test('订阅里的节点用不了：下一步是联系服务商；本地文件没有服务商可找，不写', () async {
+      expect(saveFailedText(zh, SyncFailure.noUsableNodes), '保存失败：订阅里没有能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：订阅里有不能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.noUsableNodes, localFile: true), '保存失败：订阅里没有能用的节点');
+      final en = await S.delegate.load(const Locale('en'));
+      expect(
+        saveFailedText(en, SyncFailure.noUsableNodes),
+        "Couldn't save: no usable proxies in the subscription. Contact your provider",
+      );
+    });
+
     test('服务器明确拒绝（4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求太频繁，下一步是等一会儿', () {
       String code(SyncFailure f, int status) => saveFailedText(zh, f, statusCode: status);
-      expect(code(SyncFailure.linkInvalid, 404), '订阅地址找不到（404），到服务商重新复制');
-      expect(code(SyncFailure.linkInvalid, 410), '订阅地址已失效（410），到服务商重新复制');
-      expect(code(SyncFailure.linkInvalid, 401), '订阅地址拒绝访问（401），到服务商重新复制');
-      expect(code(SyncFailure.linkInvalid, 403), '订阅地址拒绝访问（403），到服务商重新复制');
-      expect(code(SyncFailure.linkInvalid, 400), '订阅地址返回 400，到服务商重新复制');
+      expect(code(SyncFailure.linkInvalid, 404), '链接找不到（404），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 410), '链接已失效（410），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 401), '链接被拒绝访问（401），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 403), '链接被拒绝访问（403），到服务商那里重新复制');
+      expect(code(SyncFailure.linkInvalid, 400), '链接返回 400，到服务商那里重新复制');
       expect(code(SyncFailure.serverError, 429), '请求太频繁（429），过几分钟再试');
     });
 
@@ -196,12 +207,12 @@ void main() {
         saveFailedText(en, SyncFailure.linkInvalid, statusCode: 403),
         'Access denied (403). Copy the link again from your provider',
       );
-      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '訂閱網址找不到（404），到服務商重新複製');
+      expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '連結找不到（404），到服務商那裡重新複製');
       expect(
         saveFailedText(en, SyncFailure.notSubscription),
         'No proxies could be read from the response. Check the link and the plan expiry date',
       );
-      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和到期時間');
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和方案到期時間');
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);
@@ -268,7 +279,8 @@ void main() {
       final text = saveFailedText(zh, SyncFailure.certificate);
       expect(text, startsWith('证书问题'));
       expect(text, contains('下面的「允许不安全连接」'));
-      expect(text, contains(zh.on));
+      // 不验证书是有代价的：要服务商确认过才开，不写成随手可做的一步
+      expect(text, contains('服务商确认可以不验证书时'));
       final en = await S.delegate.load(const Locale('en'));
       final english = saveFailedText(en, SyncFailure.certificate);
       // 不是用读屏的分隔符把两段拼起来的：没有「, You」这种逗号后面大写的写法

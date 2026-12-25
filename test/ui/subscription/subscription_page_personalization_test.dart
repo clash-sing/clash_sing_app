@@ -1444,7 +1444,7 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: line, matching: find.text('保存失败：订阅里没有能用的节点')), findsOneWidget);
+      expect(find.descendant(of: line, matching: find.text('保存失败：订阅里没有能用的节点，请联系服务商')), findsOneWidget);
     });
 
     testWidgets('英文界面、320 宽：证书那一句折成几行，不溢出', (tester) async {
@@ -1853,7 +1853,7 @@ void main() {
       await tester.pump();
       await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      expect(find.text('订阅地址找不到（404），到服务商重新复制'), findsOneWidget);
+      expect(find.text('链接找不到（404），到服务商那里重新复制'), findsOneWidget);
     });
 
     testWidgets('添加本地文件、内容读不懂：仍写「内容不是订阅」（本地文件没有服务商可找）', (tester) async {

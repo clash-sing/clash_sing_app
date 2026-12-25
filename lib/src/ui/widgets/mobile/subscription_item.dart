@@ -93,6 +93,8 @@ class SubscriptionItem extends StatelessWidget {
       capsuleColor: ink.withValues(alpha: onDark ? 0.2 : 0.08),
       profileName: profile.name,
     );
+    // 胶囊的右边和右上角「…」看得见的圆对齐：圆宽 28，在 48 的可点范围正中，右边空 10
+    const actionInset = EdgeInsets.only(right: 10);
     return Tile(
       radius: radius,
       color: onDark ? tone.sel : tone.card,
@@ -204,9 +206,12 @@ class SubscriptionItem extends StatelessWidget {
           // 「重试」还会从手指底下消失。这期间动作不能再点
           Unfold(
             open: failed,
-            child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
+            child: Padding(
+              padding: actionInset,
+              child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
+            ),
           ),
-          skippedLine,
+          Padding(padding: actionInset, child: skippedLine),
           // 没有失败行（和跳过节点的那一行）时，最后一行字和块底之间的这 8（加上内边距的 6 是 14）。
           // 这两行出现时它收起来：它们自己上下各带 8，胶囊到块底仍是 14，条目不会多出一截松松的留白
           Unfold(open: !failed && entry.skipped.isEmpty, child: const SizedBox(height: 8)),

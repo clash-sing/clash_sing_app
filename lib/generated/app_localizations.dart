@@ -1901,10 +1901,16 @@ abstract class S {
   /// **'保存失败：{reason}'**
   String saveFailedBecause(String reason);
 
+  /// No description provided for @saveFailedBecauseAskProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：{reason}，请联系服务商'**
+  String saveFailedBecauseAskProvider(String reason);
+
   /// 保存订阅时证书没有通过校验；device：手机、平板写 phone，电脑写 other
   ///
   /// In zh, this message translates to:
-  /// **'证书问题：先核对{device, select, phone{手机} other{设备}}的日期和时间。服务商确认可以跳过时，再开启下面的「允许不安全连接」'**
+  /// **'证书问题：先核对{device, select, phone{手机} other{设备}}的日期和时间。服务商确认可以不验证书时，再开启下面的「允许不安全连接」'**
   String saveFailedCertificate(String device);
 
   /// No description provided for @saveFailedTimeout.
@@ -1922,25 +1928,25 @@ abstract class S {
   /// No description provided for @saveFailedNoNodes.
   ///
   /// In zh, this message translates to:
-  /// **'返回的内容里读不出节点，核对链接和到期时间'**
+  /// **'返回的内容里读不出节点，核对链接和套餐到期时间'**
   String get saveFailedNoNodes;
 
   /// No description provided for @saveFailedNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'订阅地址找不到（404），到服务商重新复制'**
+  /// **'链接找不到（404），到服务商那里重新复制'**
   String get saveFailedNotFound;
 
   /// No description provided for @saveFailedGone.
   ///
   /// In zh, this message translates to:
-  /// **'订阅地址已失效（410），到服务商重新复制'**
+  /// **'链接已失效（410），到服务商那里重新复制'**
   String get saveFailedGone;
 
   /// No description provided for @saveFailedAccessDenied.
   ///
   /// In zh, this message translates to:
-  /// **'订阅地址拒绝访问（{code}），到服务商重新复制'**
+  /// **'链接被拒绝访问（{code}），到服务商那里重新复制'**
   String saveFailedAccessDenied(int code);
 
   /// No description provided for @saveFailedTooManyRequests.
@@ -1952,7 +1958,7 @@ abstract class S {
   /// No description provided for @saveFailedHttpStatus.
   ///
   /// In zh, this message translates to:
-  /// **'订阅地址返回 {code}，到服务商重新复制'**
+  /// **'链接返回 {code}，到服务商那里重新复制'**
   String saveFailedHttpStatus(int code);
 
   /// No description provided for @saveFailedServerError.
