@@ -1922,7 +1922,7 @@ abstract class S {
   /// No description provided for @saveFailedNoNodes.
   ///
   /// In zh, this message translates to:
-  /// **'返回的内容里读不出节点，确认是不是订阅链接'**
+  /// **'返回的内容里读不出节点，核对链接和到期时间'**
   String get saveFailedNoNodes;
 
   /// No description provided for @saveFailedNotFound.

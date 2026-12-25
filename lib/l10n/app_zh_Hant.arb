@@ -387,7 +387,7 @@
   "saveFailedCertificate": "憑證問題：先核對{device, select, phone{手機} other{裝置}}的日期和時間。服務商確認可以跳過時，再開啟下面的「允許不安全連線」",
   "saveFailedTimeout": "伺服器沒有回應，檢查網路後再試",
   "saveFailedUnreachable": "無法連線到伺服器，檢查網路後再試",
-  "saveFailedNoNodes": "回傳的內容裡讀不出節點，確認是不是訂閱連結",
+  "saveFailedNoNodes": "回傳的內容裡讀不出節點，核對連結和到期時間",
   "saveFailedNotFound": "訂閱網址找不到（404），到服務商重新複製",
   "saveFailedGone": "訂閱網址已失效（410），到服務商重新複製",
   "saveFailedAccessDenied": "訂閱網址拒絕存取（{code}），到服務商重新複製",

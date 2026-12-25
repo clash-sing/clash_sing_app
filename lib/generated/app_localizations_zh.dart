@@ -983,7 +983,7 @@ class SZh extends S {
   String get saveFailedUnreachable => '连不上服务器，检查网络后再试';
 
   @override
-  String get saveFailedNoNodes => '返回的内容里读不出节点，确认是不是订阅链接';
+  String get saveFailedNoNodes => '返回的内容里读不出节点，核对链接和到期时间';
 
   @override
   String get saveFailedNotFound => '订阅地址找不到（404），到服务商重新复制';
@@ -2773,7 +2773,7 @@ class SZhHant extends SZh {
   String get saveFailedUnreachable => '無法連線到伺服器，檢查網路後再試';
 
   @override
-  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，確認是不是訂閱連結';
+  String get saveFailedNoNodes => '回傳的內容裡讀不出節點，核對連結和到期時間';
 
   @override
   String get saveFailedNotFound => '訂閱網址找不到（404），到服務商重新複製';

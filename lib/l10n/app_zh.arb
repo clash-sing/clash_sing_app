@@ -456,7 +456,7 @@
   "@saveFailedCertificate": {"description": "保存订阅时证书没有通过校验；device：手机、平板写 phone，电脑写 other", "placeholders": {"device": {"type": "String"}}},
   "saveFailedTimeout": "服务器没有回应，检查网络后再试",
   "saveFailedUnreachable": "连不上服务器，检查网络后再试",
-  "saveFailedNoNodes": "返回的内容里读不出节点，确认是不是订阅链接",
+  "saveFailedNoNodes": "返回的内容里读不出节点，核对链接和到期时间",
   "saveFailedNotFound": "订阅地址找不到（404），到服务商重新复制",
   "saveFailedGone": "订阅地址已失效（410），到服务商重新复制",
   "saveFailedAccessDenied": "订阅地址拒绝访问（{code}），到服务商重新复制",

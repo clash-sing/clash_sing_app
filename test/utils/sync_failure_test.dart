@@ -163,7 +163,7 @@ void main() {
     test('拿到的内容里读不出节点（网页、登录页、空订阅、节点字段类型不对都是这样）：写事实和下一步；本地文件仍写「内容不是订阅」', () {
       expect(
         saveFailedText(zh, SyncFailure.notSubscription),
-        '返回的内容里读不出节点，确认是不是订阅链接',
+        '返回的内容里读不出节点，核对链接和到期时间',
       );
       expect(saveFailedText(zh, SyncFailure.notSubscription, localFile: true), '保存失败：内容不是订阅');
     });
@@ -199,9 +199,9 @@ void main() {
       expect(saveFailedText(hant, SyncFailure.linkInvalid, statusCode: 404), '訂閱網址找不到（404），到服務商重新複製');
       expect(
         saveFailedText(en, SyncFailure.notSubscription),
-        'No proxies could be read from the response. Check that this is a subscription link',
+        'No proxies could be read from the response. Check the link and the plan expiry date',
       );
-      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，確認是不是訂閱連結');
+      expect(saveFailedText(hant, SyncFailure.notSubscription), '回傳的內容裡讀不出節點，核對連結和到期時間');
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.timeout), l10n.saveFailedTimeout);
         expect(saveFailedText(l10n, SyncFailure.unreachable), l10n.saveFailedUnreachable);

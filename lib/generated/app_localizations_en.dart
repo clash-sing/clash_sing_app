@@ -1025,7 +1025,7 @@ class SEn extends S {
 
   @override
   String get saveFailedNoNodes =>
-      'No proxies could be read from the response. Check that this is a subscription link';
+      'No proxies could be read from the response. Check the link and the plan expiry date';
 
   @override
   String get saveFailedNotFound =>
