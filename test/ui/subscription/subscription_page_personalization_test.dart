@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -26,7 +27,6 @@ import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -377,6 +377,31 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save-subscription')));
     await waitFor(tester, () => profiles.getProfile(profileId)?.name == 'B');
   }
+
+  testWidgets('更新周期填得太短：红框只围着输入框，高度不变；「至少 15 分钟」写在框的下面，不保存；一改字就撤掉', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    final kept = profiles.getProfile(profileId)?.autoUpdateInterval;
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final frame = find.ancestor(of: field, matching: find.byType(FieldFrame));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    final before = tester.getSize(frame);
+    await tester.tap(find.byKey(const ValueKey('save-subscription')));
+    await tester.pumpAndSettle();
+    final said = find.text('至少 15 分钟');
+    expect(tester.widget<FieldFrame>(frame).error, isTrue);
+    expect(tester.getSize(frame), before);
+    expect(tester.getRect(said).top, greaterThanOrEqualTo(tester.getRect(frame).bottom + 6));
+    expect(profiles.getProfile(profileId)?.autoUpdateInterval, kept);
+
+    await tester.enterText(field, '30');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FieldFrame>(frame).error, isFalse);
+    expect(said.hitTestable(), findsNothing);
+  });
 
   testWidgets('鼠标操作的平台、覆盖订阅的默认值收起着保存：User-Agent、测试 URL、证书校验三项落库的还是原来的值', (tester) async {
     final profiles = await bootstrapDb(tester);

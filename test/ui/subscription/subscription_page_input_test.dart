@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -607,6 +608,30 @@ void main() {
 
     expect(find.text('请输入订阅链接'), findsOneWidget);
   });
+
+  // 说明写在框里时，框跟着变高，字贴着下面的红线
+  for (final (typed, said) in [('', '请输入订阅链接'), ('http://[', '这不像订阅链接')]) {
+    testWidgets('链接「$typed」点「保存」：红框只围着输入框，高度不变；「$said」写在框的下面；一改字就都撤掉', (tester) async {
+      await pumpAddPage(tester, theme: lightTheme);
+      await tester.enterText(linkField(), typed);
+      await tester.pumpAndSettle();
+      final frame = find.ancestor(of: linkField(), matching: find.byType(FieldFrame));
+      final before = tester.getSize(frame);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FieldFrame>(frame).error, isTrue);
+      expect(tester.getSize(frame), before);
+      expect(find.text(said), findsOneWidget);
+      expect(tester.getRect(find.text(said)).top, greaterThanOrEqualTo(tester.getRect(frame).bottom + 6));
+      // 和框里的字左边对齐
+      expect(tester.getRect(find.text(said)).left, tester.getRect(find.text('订阅链接')).left);
+
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FieldFrame>(frame).error, isFalse);
+      expect(find.text(said).hitTestable(), findsNothing);
+    });
+  }
 
   testWidgets('盘符路径里的非法字符（Uri.file 抛 ArgumentError）也不在构建时崩', (tester) async {
     await pumpAddPage(tester);

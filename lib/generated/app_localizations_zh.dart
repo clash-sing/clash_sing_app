@@ -43,9 +43,6 @@ class SZh extends S {
   String get pleaseEnterSubscriptionLink => '请输入订阅链接';
 
   @override
-  String get subscriptionLinkError => '订阅链接错误';
-
-  @override
   String get minutes => '分钟';
 
   @override
@@ -505,7 +502,7 @@ class SZh extends S {
   String get trayExit => '退出';
 
   @override
-  String get optionalInput => '（选填）';
+  String get optionalInput => '选填';
 
   @override
   String get proxyMode => '代理模式';
@@ -1836,9 +1833,6 @@ class SZhHant extends SZh {
   String get pleaseEnterSubscriptionLink => '請輸入訂閱連結';
 
   @override
-  String get subscriptionLinkError => '訂閱連結錯誤';
-
-  @override
   String get minutes => '分鐘';
 
   @override
@@ -2298,7 +2292,7 @@ class SZhHant extends SZh {
   String get trayExit => '結束';
 
   @override
-  String get optionalInput => '（選填）';
+  String get optionalInput => '選填';
 
   @override
   String get proxyMode => '代理模式';

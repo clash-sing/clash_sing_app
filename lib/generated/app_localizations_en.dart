@@ -43,9 +43,6 @@ class SEn extends S {
   String get pleaseEnterSubscriptionLink => 'Please enter subscription link';
 
   @override
-  String get subscriptionLinkError => 'Invalid subscription link';
-
-  @override
   String get minutes => 'minutes';
 
   @override
@@ -527,7 +524,7 @@ class SEn extends S {
   String get trayExit => 'Exit';
 
   @override
-  String get optionalInput => '(Optional)';
+  String get optionalInput => 'Optional';
 
   @override
   String get proxyMode => 'Proxy mode';

@@ -113,7 +113,7 @@ void main() {
     });
 
     test('别的都不像：一段说明文字、别的协议、少了协议的网址', () {
-      for (final bad in ['你的订阅已复制', 'vmess://abcdef', 'a.example/sub', 'ss://xx', 'hello https://a.example']) {
+      for (final bad in ['你的订阅已复制', 'vmess://abcdef', 'a.example/sub', 'ss://xx', 'hello https://a.example', 'http://a:b']) {
         expect(looksLikeSubscriptionLink(bad), isFalse, reason: bad);
       }
     });

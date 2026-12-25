@@ -161,12 +161,6 @@ abstract class S {
   /// **'请输入订阅链接'**
   String get pleaseEnterSubscriptionLink;
 
-  /// No description provided for @subscriptionLinkError.
-  ///
-  /// In zh, this message translates to:
-  /// **'订阅链接错误'**
-  String get subscriptionLinkError;
-
   /// No description provided for @minutes.
   ///
   /// In zh, this message translates to:
@@ -1052,7 +1046,7 @@ abstract class S {
   /// No description provided for @optionalInput.
   ///
   /// In zh, this message translates to:
-  /// **'（选填）'**
+  /// **'选填'**
   String get optionalInput;
 
   /// No description provided for @proxyMode.
