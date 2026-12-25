@@ -82,6 +82,14 @@ void main() {
     }
   });
 
+  testWidgets('字号 1、1.3、2 倍：胶囊的底色和上面的说明、下面的边之间都隔 8', (tester) async {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      await pump(tester, width: 390 - 64, scale: scale);
+      expect(plate(tester, _link).top - (8 + _noteHeight), closeTo(8, 0.01), reason: '$scale 倍：离说明');
+      expect(tester.getRect(find.byType(FailureHelp)).bottom - plate(tester, _copy).bottom, closeTo(8, 0.01), reason: '$scale 倍：离下面');
+    }
+  });
+
   testWidgets('一行放得下时，两颗胶囊在同一行，高度只有一行', (tester) async {
     await pump(tester, width: 390 - 64);
     expect(plate(tester, _copy).top, plate(tester, _link).top);
