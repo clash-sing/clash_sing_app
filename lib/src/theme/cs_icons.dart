@@ -41,6 +41,7 @@ abstract final class CsIcons {
   static const IconData deleteSweep = IconData(0xe16c, fontFamily: _family);
   static const IconData search = IconData(0xef7a, fontFamily: _family);
   static const IconData contentPaste = IconData(0xe14f, fontFamily: _family);
+  static const IconData contentCopy = IconData(0xe14d, fontFamily: _family);
 }
 
 abstract final class CsIconsFilled {

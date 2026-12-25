@@ -564,6 +564,10 @@ void main() {
     await failWith(tester, TimeoutException('slow'), onTap: () => selected++);
     await tester.pumpAndSettle();
     expect(find.descendant(of: copy, matching: find.text('复制问题')), findsOneWidget);
+    // 和「查看解决办法」一样，字后面有图标，看得出点了会做什么
+    final copyIcon = find.descendant(of: copy, matching: find.byIcon(CsIcons.contentCopy));
+    expect(tester.widget<Icon>(copyIcon).color, tester.widget<Text>(find.text('复制问题')).style!.color);
+    expect(tester.getRect(copyIcon).left, greaterThan(tester.getRect(find.text('复制问题')).right));
     expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
     expect(tester.getSize(copy).width, greaterThanOrEqualTo(48));
     // 和「查看解决办法」同一行，不挨在一起

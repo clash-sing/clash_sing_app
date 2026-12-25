@@ -97,6 +97,7 @@ class FailureHelp extends StatelessWidget {
                   l10n.copyProblem,
                   key: copyKey,
                   onTap: () => copyText(context, problem, message: l10n.problemCopied),
+                  icon: Icon(CsIcons.contentCopy, size: 13, color: color),
                 ),
             ],
           ),

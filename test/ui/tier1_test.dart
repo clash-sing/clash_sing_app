@@ -69,20 +69,20 @@ void main() {
     test('cs_icons.dart 里写的每个码位，字体里都有（加了图标忘了重新裁剪字体会在这里失败）', () {
       expect(filledAt, greaterThan(0));
       final outline = declared(source.substring(0, filledAt)), filled = declared(source.substring(filledAt));
-      expect(outline.length, greaterThanOrEqualTo(35));
+      expect(outline.length, greaterThanOrEqualTo(36));
       expect(filled.length, 5);
       final inOutline = codepointsOf('assets/fonts/CsSymbols-Outline.ttf').where((c) => c >= 0xe000).toSet();
       final inFilled = codepointsOf('assets/fonts/CsSymbols-Filled.ttf').where((c) => c >= 0xe000).toSet();
       expect(inOutline.containsAll(outline), isTrue, reason: '线框字体里缺 ${outline.difference(inOutline)}');
       expect(inFilled.containsAll(filled), isTrue, reason: '实心字体里缺 ${filled.difference(inFilled)}');
-      // 两份字体是同一份清单裁出来的：一共 40 个码位
-      expect(inOutline.length, 40);
+      // 两份字体是同一份清单裁出来的：一共 41 个码位
+      expect(inOutline.length, 41);
       expect(inFilled, inOutline);
       // 其中这 5 个裁剪时带了进来，Dart 里没有引用（说明文字里也是这么写的）
       final unused = inOutline.difference({...outline, ...filled});
       expect(unused, {0xe162, 0xe164, 0xe8e9, 0xe9b0, 0xebb6});
       for (final doc in ['pubspec.yaml', 'assets/fonts/README.md']) {
-        expect(File(doc).readAsStringSync(), contains('40 个码位'), reason: doc);
+        expect(File(doc).readAsStringSync(), contains('41 个码位'), reason: doc);
       }
       final readme = File('assets/fonts/README.md').readAsStringSync();
       for (final c in unused) {

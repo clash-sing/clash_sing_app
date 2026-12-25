@@ -82,7 +82,32 @@ python3 scripts/extract_flag_images.py
 | `RobotoFlex-400/500/600/700/800.ttf` | Roboto Flex（Google Fonts） | 拉丁字符和数字 | `RobotoFlex-OFL.txt`（OFL 1.1） |
 | `RobotoFlexWide-800.ttf` | Roboto Flex，宽度 112、字重 800 | 数字读数 | 同上 |
 | `CsDisplayCjk.ttf` | Noto Sans SC 可变字体（Google Fonts `ofl/notosanssc`），字重轴取 750 | 9 个汉字：长期不限已到今天長 | `NotoSansSC-OFL.txt`（OFL 1.1） |
-| `CsSymbols-Outline.ttf`、`CsSymbols-Filled.ttf` | Material Symbols Rounded | 40 个码位：`lib/src/theme/cs_icons.dart` 定义了其中 35 个（界面上实际用到 28 个，`doneAll`、`close`、`download`、`save`、`sortByAlpha`、`reorder`、`search` 这 7 个现在没有使用处）；另外 5 个（0xe162、0xe164、0xe8e9、0xe9b0、0xebb6）裁剪时带了进来，Dart 里没有引用 | `MaterialSymbols-LICENSE.txt`（Apache 2.0） |
+| `CsSymbols-Outline.ttf`、`CsSymbols-Filled.ttf` | Material Symbols Rounded | 41 个码位：`lib/src/theme/cs_icons.dart` 定义了其中 36 个（界面上实际用到 29 个，`doneAll`、`close`、`download`、`save`、`sortByAlpha`、`reorder`、`search` 这 7 个现在没有使用处）；另外 5 个（0xe162、0xe164、0xe8e9、0xe9b0、0xebb6）裁剪时带了进来，Dart 里没有引用 | `MaterialSymbols-LICENSE.txt`（Apache 2.0） |
+
+## 重新裁剪 CsSymbols
+
+码位清单从现有的字体里读，加上要新增的；两份用同一份清单。线宽、光学尺寸要和下面一致，否则旧图标会跟着变。
+
+```python
+# pip install fonttools
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+
+# https://github.com/google/material-design-icons/tree/master/variablefont （现在用的是 Version 2.978）
+source = "MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf"
+codepoints = [*TTFont("CsSymbols-Outline.ttf").getBestCmap(), 0xE14D]  # 换成要新增的码位
+for fill, name in ((0, "CsSymbols-Outline.ttf"), (1, "CsSymbols-Filled.ttf")):
+    font = TTFont(source)
+    options = subset.Options()
+    options.layout_features = []
+    options.hinting = False
+    options.name_IDs = [1, 2, 3, 4, 6]
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=codepoints)
+    subsetter.subset(font)
+    instancer.instantiateVariableFont(font, {"FILL": fill, "GRAD": 0, "opsz": 24, "wght": 500}).save(name)
+```
 
 ## CsDisplayCjk 是什么
 
