@@ -27,14 +27,9 @@ class FieldFrame extends StatefulWidget {
 class _FieldFrameState extends State<FieldFrame> {
   bool _focused = false;
 
-  /// 框现在（或者正在淡出时，刚才）是不是红的：撤掉红框时它红着淡出，不先变成聚焦的颜色。
-  bool _red = false;
-
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final shown = _focused || widget.error;
-    if (shown) _red = widget.error;
     return Focus(
       // 只用来知道里面有没有焦点：自己不接焦点，也不在 Tab 的顺序里
       canRequestFocus: false,
@@ -43,24 +38,28 @@ class _FieldFrameState extends State<FieldFrame> {
       child: Stack(
         children: [
           widget.child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: shown ? 1 : 0,
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.press,
-                // 颜色直接取色调，不做渐变（不追着色调跑）
-                child: DecoratedBox(
-                  key: const ValueKey('field-frame'),
-                  decoration: BoxDecoration(
-                    borderRadius: widget.radius,
-                    border: Border.all(color: _red ? tone.bad : tone.sel, width: 2),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // 两圈各自淡入淡出：聚焦时出错、改对，是一圈换成另一圈，不是一帧里换颜色
+          _ring('field-frame', tone.sel, shown: _focused && !widget.error),
+          _ring('field-frame-error', tone.bad, shown: widget.error),
         ],
       ),
     );
   }
+
+  Widget _ring(String key, Color color, {required bool shown}) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.press,
+        // 颜色直接取色调，不做渐变（不追着色调跑）
+        child: DecoratedBox(
+          key: ValueKey(key),
+          decoration: BoxDecoration(
+            borderRadius: widget.radius,
+            border: Border.all(color: color, width: 2),
+          ),
+        ),
+      ),
+    ),
+  );
 }
