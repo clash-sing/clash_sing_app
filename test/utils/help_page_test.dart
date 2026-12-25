@@ -23,6 +23,7 @@ void main() {
     expect(page(SyncFailure.nodeLink, link: 'ss://example'), url);
     expect(page(SyncFailure.other, link: 'example.com/sub'), url);
     expect(page(null, link: 'example.com/sub'), url);
+    expect(page(null, link: 'https://user:pass'), url, reason: '开头对、但解析不了的链接也算不像订阅链接');
   });
 
   test('其余的失败：打开「订阅红字」页', () {

@@ -403,6 +403,32 @@ void main() {
     expect(said.hitTestable(), findsNothing);
   });
 
+  testWidgets('更新周期改对了又改回上次没过的值再保存：读屏不重复播报；不改内容再点一次才再说一遍', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final save = find.byKey(const ValueKey('save-subscription'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsOneWidget);
+    await tester.enterText(field, '15');
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsNothing);
+    await tester.enterText(field, '5');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('至少 15 分钟').hitTestable(), findsOneWidget);
+    expect(tester.takeAnnouncements(), isEmpty, reason: '那一句收起以后重新出现，由它自己播报，不再手动播报');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['至少 15 分钟']);
+  });
+
   testWidgets('没通过校验的那一栏滚到屏幕外面了：点「保存」把它和下面的原因滚回来', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 400);
@@ -996,6 +1022,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.descendant(of: line, matching: find.text(saveFailedText(l10n, SyncFailure.certificate))), findsOneWidget);
       expect(tester.getSize(line).height, height);
+      // 遮罩撤掉时那一句自己播报（liveRegion），不重复
+      expect(tester.takeAnnouncements(), isEmpty);
 
       // 改了链接：撤掉
       await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/other');

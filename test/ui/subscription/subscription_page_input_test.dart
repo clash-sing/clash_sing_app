@@ -6,6 +6,8 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/subscription/subscription_page.dart';
 import 'package:clash_sing_app/main.dart';
@@ -15,6 +17,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -645,6 +648,50 @@ void main() {
     expect(tester.takeAnnouncements().map((a) => a.message), ['请输入订阅链接']);
   });
 
+  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」，读屏播报一次', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), '1.2.3.4:8080/sub');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      ['这不像订阅链接'],
+      reason: '那一句已经在页面上，点「保存」没过时要替读屏说一遍',
+    );
+  });
+
+  testWidgets('填的是单个节点、没改内容再点一次「保存」：读屏再播报一次页面上的那一句', (tester) async {
+    // 过得了校验的链接，保存时会先看有没有别的订阅
+    late final AppDatabase db;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      final profiles = ProfileRepository(db: db);
+      await profiles.ready;
+      sl.registerSingleton<ProfileRepository>(profiles);
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'ss://example-node');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final note = find.descendant(of: find.byKey(const ValueKey('save-failure')), matching: find.byType(Text));
+    final said = tester.widget<Text>(note).data;
+    // 第一次由换上的那一句自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(note).data, said);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      [said],
+      reason: '单个节点的链接再次保存失败，页面上的那一句没有变，要替读屏说一遍',
+    );
+  });
+
   testWidgets('链接解析不了：点「保存」以后才写「这不像订阅链接」，安卓上带「查看解决办法」', (tester) async {
     await pumpAddPage(tester);
     await tester.enterText(linkField(), 'https://user:pass');
@@ -654,6 +701,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('这不像订阅链接'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-note-help')), findsOneWidget);
+    // 这一句点了「保存」才出现，由它自己播报（liveRegion），不重复
+    expect(tester.takeAnnouncements(), isEmpty);
   });
 
   group('链接下面那一句出现、换一句、撤掉时，下面的几块', () {

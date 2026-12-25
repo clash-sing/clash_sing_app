@@ -435,13 +435,16 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     );
     // 添加时「更新周期」那一栏不在页面上
     final interval = _profile == null ? null : cubit.validateInterval(_controllerInterval.text, l10n.updateIntervalError);
+    // 改了内容，更新周期的那一句就收起了：在不在页面上，看这一次改写之前的值
+    final intervalShown = _intervalInvalid.value;
     _linkInvalid.value = link != null;
     _intervalInvalid.value = interval != null;
     if (link == null && interval == null) return true;
-    // 内容没改又点了一次：那一句已经在页面上，不会再自己播报，替读屏说一遍
+    // 那一句已经在页面上（内容没改又点了一次，或者输入时就提醒了「这不像订阅链接」）：
+    // 不会再自己播报，替读屏说一遍
     final (said, shown) = link != null
-        ? (link, link == _linkError)
-        : (interval!, _controllerInterval.text == _failedInterval);
+        ? (link, link == _linkError || !looksLikeSubscriptionLink(_controllerSubscriptionLink.text))
+        : (interval!, intervalShown);
     if (shown) SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
     setState(() {
       _linkError = link;
@@ -611,6 +614,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   int? _saveFailureStatus;
 
   void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const [], int? statusCode}) {
+    // 单个节点的链接没改又保存一次：没有下载，不出「正在保存」的遮罩，那一句一直在页面上，
+    // 不会再自己播报，替读屏说一遍。有遮罩的失败，遮罩撤掉时那一句会自己播报
+    if (_saveFailed && failure == SyncFailure.nodeLink) {
+      SemanticsService.sendAnnouncement(View.of(context), _linkNote, Directionality.of(context));
+    }
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
