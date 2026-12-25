@@ -39,7 +39,7 @@ import 'package:material_ui/material_ui.dart';
 /// 原生菜单栏「Settings… (⌘,)」触发切到设置页的信号（值递增即触发）。
 final ValueNotifier<int> desktopSettingsRequest = ValueNotifier<int>(0);
 
-/// 托盘菜单「选节点」触发切到节点页的信号（值递增即触发）。
+/// 托盘菜单和安卓通知的「选节点」触发切到节点页的信号（值递增即触发）。
 final ValueNotifier<int> desktopProxiesRequest = ValueNotifier<int>(0);
 
 class MainPageDesktop extends StatefulWidget {
