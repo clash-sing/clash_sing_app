@@ -178,6 +178,10 @@ class SettingsStorage {
   bool get autoCheckUpdate => storage.getBool(_Keys.autoCheckUpdate, defaultValue: true);
   set autoCheckUpdate(bool value) => storage.setBool(_Keys.autoCheckUpdate, value);
 
+  /// 上次启动时自动检查更新成功的本地日期（`localDayKey`），同一天不再自动检查。
+  String? get lastAutoUpdateCheckDay => storage.getString(_Keys.lastAutoUpdateCheckDay);
+  set lastAutoUpdateCheckDay(String day) => storage.setString(_Keys.lastAutoUpdateCheckDay, day);
+
   /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。内核用上以后清掉；进程中途被系统结束时
   /// 留着，由下一次后台更新或打开 App 时补做（见 background_subscription_update.dart）。
   bool get backgroundUpdateUnapplied => storage.getBool(_Keys.backgroundUpdateUnapplied);
@@ -215,6 +219,7 @@ class _Keys {
   static const String minimizeToTray = 'minimize_to_tray';
   static const String allowInsecureConnections = 'allow_insecure_connections';
   static const String autoCheckUpdate = 'auto_check_update';
+  static const String lastAutoUpdateCheckDay = 'last_auto_update_check_day';
   static const String backgroundUpdateUnapplied = 'background_update_unapplied';
   static const String hideExitIp = 'hide_exit_ip';
   static const String everConnected = 'ever_connected';

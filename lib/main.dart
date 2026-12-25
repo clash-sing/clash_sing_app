@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
@@ -358,12 +359,18 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
 
   /// 启动时按设置静默检查新版本:仅在发现新版本时弹窗提醒,
   /// 检查失败完全静默(仅记日志)。延迟数秒避开启动高峰。
+  /// 同一个本地日只自动检查一次：今天已经检查成功就不再检查，失败的下次启动再试。
+  /// 日期在检查前取：发现新版本时要等弹窗关闭才返回，弹窗跨过午夜才关也记检查的那一天。
   Future<void> _autoCheckUpdate() async {
     if (!SettingsStorage().autoCheckUpdate) return;
+    if (!autoUpdateCheckDue(SettingsStorage().lastAutoUpdateCheckDay, DateTime.now())) return;
     await Future<void>.delayed(const Duration(seconds: 3));
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    await checkForUpdatesAndNotify(context, userTriggered: false);
+    final day = localDayKey(DateTime.now());
+    if (await checkForUpdatesAndNotify(context, userTriggered: false)) {
+      SettingsStorage().lastAutoUpdateCheckDay = day;
+    }
   }
 
   @override

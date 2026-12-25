@@ -16,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// 执行一次更新检查并按 [userTriggered] 呈现结果:
-/// - 发现新版本:两种模式都弹对话框,引导前往 Release 页面下载;
+/// - 发现新版本:两种模式都弹对话框,引导前往下载页(见 [LatestRelease.downloadPageUrl]);
 /// - 用户触发且已是最新:SnackBar 提示;
 /// - 用户触发且检查失败:SnackBar 错误提示;
 /// - 静默模式(启动自动检查)失败:仅记日志,不打扰用户。
@@ -24,21 +24,25 @@ import 'package:url_launcher/url_launcher.dart';
 /// 电视上发现新版本时换成电视的对话框(见 [_TvUpdateDialog]):写版本号、放下载页的二维码,
 /// 只有一颗「知道了」。
 ///
-/// 供设置页「检查更新」与启动时自动检查两个入口共用。
-Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
+/// 供设置页「检查更新」与启动时自动检查两个入口共用。拿到了最新版本号返回 true（不论有没有
+/// 新版本），读不到、或有新版本却因页面已关掉没能提醒时返回 false：启动时的自动检查据此记下今天已经检查过。
+Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
   // l10n 与错误文案在 await 之前取好,避免跨 async gap 使用 context
   final l10n = S.of(context);
   final checker = UpdateChecker.instance;
   try {
-    final tag = await checker.fetchLatestTagName();
+    final latest = await checker.fetchLatestRelease();
+    final tag = latest.tag;
+    final downloadUrl = latest.downloadPageUrl(l10n.localeName);
     final hasUpdate = compareVersions(stripTagPrefix(tag), checker.currentVersion) > 0;
     if (!hasUpdate) {
       if (userTriggered) {
         SnackBarUtil.showSuccess(l10n.alreadyLatest);
       }
-      return;
+      return true;
     }
-    if (!context.mounted) return;
+    // 有新版本但没提醒到：不算检查过，下次启动再查
+    if (!context.mounted) return false;
     if (isDesktopPlatform) {
       final download = await showConfirmSheet(
         context,
@@ -48,14 +52,17 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         confirmLabel: l10n.goToDownload,
         cancelLabel: l10n.cancel,
       );
-      if (download) unawaited(launchUrl(Uri.parse(releasesPageUrl)));
-      return;
+      if (download) unawaited(launchUrl(Uri.parse(downloadUrl)));
+      return true;
     }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
         if (TvDetectService.instance.isTv) {
-          return _TvUpdateDialog(message: l10n.updateAvailableMessage(tag, checker.currentVersion));
+          return _TvUpdateDialog(
+            message: l10n.updateAvailableMessage(tag, checker.currentVersion),
+            downloadUrl: downloadUrl,
+          );
         }
         return AlertDialog(
           title: Text(l10n.updateAvailableTitle),
@@ -68,7 +75,7 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
-                launchUrl(Uri.parse(releasesPageUrl));
+                launchUrl(Uri.parse(downloadUrl));
               },
               child: Text(l10n.goToDownload),
             ),
@@ -76,22 +83,27 @@ Future<void> checkForUpdatesAndNotify(BuildContext context, {required bool userT
         );
       },
     );
+    return true;
   } catch (e) {
     if (userTriggered) {
       SnackBarUtil.showError('${l10n.checkUpdateFailed}: \n$e');
     } else {
       AppLogger.w('自动检查更新失败', error: e);
     }
+    return false;
   }
 }
 
 /// 电视上的「发现新版本」：下载、安装要在手机或电脑上做（很多电视盒子没有浏览器），所以不放
 /// 「前往下载」，放下载页的二维码；下面一行「知道了」，打开时就拿着焦点（遥控器按确认键就关掉）。
 class _TvUpdateDialog extends StatelessWidget {
-  const _TvUpdateDialog({required this.message});
+  const _TvUpdateDialog({required this.message, required this.downloadUrl});
 
   /// 新旧版本号那句话。
   final String message;
+
+  /// 二维码的内容：下载页地址。
+  final String downloadUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +138,7 @@ class _TvUpdateDialog extends StatelessWidget {
                   ),
                   const SizedBox(width: 20),
                   // 纯白底黑模块：跟随主题配色会扫不出（见 QrCodeView 的说明）
-                  QrCodeView(data: releasesPageUrl, size: 160),
+                  QrCodeView(data: downloadUrl, size: 160),
                 ],
               ),
             ),
