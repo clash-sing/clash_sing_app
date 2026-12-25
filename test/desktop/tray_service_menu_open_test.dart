@@ -6,7 +6,8 @@ import 'package:tray_manager/tray_manager.dart';
 /// 菜单开着时不换菜单，等它关了再换；关上以后装的是最近一次交给托盘的那一份。
 void main() {
   // 每次都是新的对象：内容相同时用 same 分得出有没有重新装过
-  TrayMenuModel model(String label) => TrayMenuModel(
+  TrayMenuModel model(String label, {bool connected = false}) => TrayMenuModel(
+    connected: connected,
     powerLabel: label,
     powerEnabled: true,
     powerAction: TrayPowerAction.connect,

@@ -151,4 +151,11 @@ void main() {
       expect(a.sameMenu(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false))), isFalse);
     });
   });
+
+  test('图标：只有连上了才算已连接；没连、连接中、断开中、没连上都不算', () {
+    for (final phase in ConnectionPhase.values) {
+      final m = trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      expect(m.connected, phase == ConnectionPhase.connected, reason: '$phase');
+    }
+  });
 }

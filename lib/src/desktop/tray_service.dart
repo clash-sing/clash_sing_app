@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tray_manager/tray_manager.dart';
+import 'package:win32/win32.dart' show GetSystemMetrics, SM_CXSMICON;
 
 /// 桌面端系统托盘服务:封装托盘生命周期、窗口显隐与退出。
 ///
@@ -28,13 +29,25 @@ class TrayService {
   @visibleForTesting
   factory TrayService.forTest() => TrayService._().._initialized = true;
 
-  static const String _windowsIconAsset = 'assets/desktop/logo.ico';
+  static const String _linuxIconAsset = 'assets/desktop/logo.ico';
   static const String _macosIconAsset = 'assets/desktop/tray_icon_macos.png';
 
-  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，其余桌面平台使用多尺寸 ICO。
+  /// Windows 托盘图标：[size] 是系统要的边长（像素）。
+  ///
+  /// 16、20、24、32 对应 100%、125%、150%、200% 缩放，是按那个大小单独画的，取同样大小的一张就不会被
+  /// 缩放。没有同样大小的取大一号的，由托盘库缩小。
+  @visibleForTesting
+  static String windowsIconFor({required bool connected, required int size}) {
+    const sizes = [16, 20, 24, 32, 64];
+    final file = sizes.firstWhere((s) => s >= size, orElse: () => sizes.last);
+    return 'assets/desktop/tray/cat-${connected ? 'connected' : 'disconnected'}-$file.png';
+  }
+
+  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，Linux 使用多尺寸 ICO。
+  /// Windows 见 [windowsIconFor]。
   @visibleForTesting
   static String iconAssetFor({required bool isMacOS}) =>
-      isMacOS ? _macosIconAsset : _windowsIconAsset;
+      isMacOS ? _macosIconAsset : _linuxIconAsset;
 
   bool _initialized = false;
   bool _quitting = false;
@@ -49,6 +62,9 @@ class TrayService {
 
   TrayIcon? _trayIcon;
   Image? _icon;
+
+  /// 现在的图标是不是已连接的那一张。
+  bool _iconConnected = false;
   Menu? _menu;
   MenuItem? _showWindowItem;
   MenuItem? _exitItem;
@@ -88,7 +104,7 @@ class TrayService {
       _trayIcon = trayIcon;
 
       // 直接从 flutter_assets 目录加载,无需再释放到应用支持目录
-      final iconAsset = iconAssetFor(isMacOS: Platform.isMacOS);
+      final iconAsset = _iconAsset(connected: false);
       final icon = ImageAsset.fromAsset(iconAsset);
       if (icon == null) {
         throw StateError('加载托盘图标失败: $iconAsset');
@@ -97,7 +113,8 @@ class TrayService {
 
       _trayIconListenerId = trayIcon.addListener(_onTrayIconEvent);
       trayIcon.icon = icon;
-      if (Platform.isMacOS) {
+      // 单色图标由系统或托盘库按菜单栏、任务栏的深浅上色
+      if (Platform.isMacOS || Platform.isWindows) {
         trayIcon.isIconTemplate = true;
       }
       trayIcon
@@ -110,6 +127,22 @@ class TrayService {
       _teardown();
       AppLogger.e('托盘初始化失败,降级不启用托盘', error: error, stackTrace: stackTrace);
     }
+  }
+
+  static String _iconAsset({required bool connected}) => Platform.isWindows
+      ? windowsIconFor(connected: connected, size: GetSystemMetrics(SM_CXSMICON))
+      : iconAssetFor(isMacOS: Platform.isMacOS);
+
+  /// Windows：换成 [connected] 的那张图标。别的平台只有一张。
+  void _setConnectedIcon(bool connected) {
+    final trayIcon = _trayIcon;
+    if (trayIcon == null || !Platform.isWindows || connected == _iconConnected) return;
+    final icon = ImageAsset.fromAsset(_iconAsset(connected: connected));
+    if (icon == null) return;
+    trayIcon.icon = icon;
+    _icon?.dispose();
+    _icon = icon;
+    _iconConnected = connected;
   }
 
   /// 用当前 locale 刷新 tooltip 与菜单文案。需在 MaterialApp 就绪后调用。
@@ -132,7 +165,7 @@ class TrayService {
   /// 把菜单里的「连接 / 断开」、换节点和出站模式换成 [model] 的样子。
   ///
   /// 窗口收进托盘以后，这两件最常做的事不用先把窗口叫出来。内容没变时什么都不做；
-  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有），只有提示文字变时不动菜单。
+  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有），只有提示文字或图标变时不动菜单。
   /// 失败只记日志，不影响应用。
   void sync(
     TrayMenuModel model, {
@@ -158,6 +191,7 @@ class TrayService {
       if (_menuOpen) return;
       _trayIcon?.setTooltip(model.tooltip);
       final synced = _synced;
+      _setConnectedIcon(model.connected);
       if (synced == null || !model.sameMenu(synced)) {
         _disposeMenu();
         _trayIcon?.setContextMenu(_buildMenu());

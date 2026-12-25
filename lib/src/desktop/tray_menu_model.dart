@@ -48,6 +48,7 @@ class TrayMenuModel {
     required this.powerAction,
     required this.modes,
     required this.tooltip,
+    required this.connected,
     this.nodeLabel,
   });
 
@@ -65,7 +66,10 @@ class TrayMenuModel {
   /// 这是不开菜单就能看到状态的唯一地方。
   final String tooltip;
 
-  /// 菜单里的几项都一样，最多只有提示文字不同。
+  /// 连上了没有：托盘图标用哪一张（见 `TrayService.windowsIconFor`）。
+  final bool connected;
+
+  /// 菜单里的几项都一样，最多只有提示文字和图标不同。
   bool sameMenu(TrayMenuModel other) =>
       other.powerLabel == powerLabel &&
       other.powerEnabled == powerEnabled &&
@@ -74,10 +78,12 @@ class TrayMenuModel {
       listEquals(other.modes, modes);
 
   @override
-  bool operator ==(Object other) => other is TrayMenuModel && other.tooltip == tooltip && sameMenu(other);
+  bool operator ==(Object other) =>
+      other is TrayMenuModel && other.tooltip == tooltip && other.connected == connected && sameMenu(other);
 
   @override
-  int get hashCode => Object.hash(powerLabel, powerEnabled, powerAction, nodeLabel, tooltip, Object.hashAll(modes));
+  int get hashCode =>
+      Object.hash(powerLabel, powerEnabled, powerAction, nodeLabel, tooltip, connected, Object.hashAll(modes));
 }
 
 /// 按连接阶段算托盘菜单。
@@ -135,6 +141,7 @@ TrayMenuModel trayMenuModelOf({
     powerEnabled: enabled,
     powerAction: action,
     modes: modes,
+    connected: phase == ConnectionPhase.connected,
     nodeLabel: connectedNode == null
         ? null
         : connectedNode.canSwitch
