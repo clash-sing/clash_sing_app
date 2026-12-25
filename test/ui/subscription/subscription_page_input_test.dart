@@ -703,6 +703,11 @@ void main() {
         matching: find.byKey(const ValueKey('field-frame')),
       );
       Color color() => ((tester.widget<DecoratedBox>(ring).decoration as BoxDecoration).border! as Border).top.color;
+      // 框透明以后仍在树上、颜色不变，所以另看它实际的透明度（离框最近的那一层）
+      double opacity() => tester
+          .widget<FadeTransition>(find.ancestor(of: ring, matching: find.byType(FadeTransition)).first)
+          .opacity
+          .value;
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       final red = color();
@@ -712,8 +717,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 40));
       expect(find.text('https://example.com/sub'), findsOneWidget);
       expect(color(), red);
-      // 之后点进输入框，仍是平时聚焦的深蓝框
+      expect(opacity(), inExclusiveRange(0, 1), reason: '红框应当正在淡出');
       await tester.pumpAndSettle();
+      expect(opacity(), 0, reason: '淡出走完，红框应当消失');
+      // 之后点进输入框，仍是平时聚焦的深蓝框
       await tester.tap(linkField());
       await tester.pumpAndSettle();
       expect(color(), isNot(red));
