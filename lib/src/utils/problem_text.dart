@@ -41,15 +41,16 @@ final Map<String, _Text> _zh = {
   'subscription-failed': (
     symptom: (said) => '添加或更新订阅时写着「$said」',
     facts:
-        '「链接失效」指订阅服务器拒绝了这个地址，或者找不到它，订阅到期也会这样；'
+        '「链接失效」「链接找不到」「链接已失效」「链接被拒绝访问」「链接返回」加一个数字，都指订阅服务器拒绝了这个地址，或者找不到它，订阅到期也会这样；'
         '「内容不是订阅」或「返回的内容里读不出节点」指地址打得开，但里面没有 Clash Sing 认识的节点。'
         '这两种都要先登录服务商的网站，看订阅有没有到期，再重新复制订阅链接，有几种格式就选 Clash。'
         '写「订阅里没有能用的节点」或「订阅里有不能用的节点」时不同：节点读到了，但 Clash Sing 用不了。'
         '链接没有错，不用重新复制，联系服务商，等他们改好订阅再更新。'
         '更新前先断开 Clash Sing，更新好再连接。'
         '只写「更新失败」或「保存失败」、没有原因时，也先断开再试一次。'
-        '写「服务器出错」就过几分钟再试。'
+        '写「服务器出错」或「请求太频繁」时，过几分钟再试，不要连着点。'
         '写「订阅下载失败，请稍后重试」，而贴的确实是网址时，可能是下载中途断开，或者服务器没有正常回应：过几分钟再试，还不行就联系服务商。'
+        '写「订阅下载失败（HTTP」加一个数字时，服务器要转到别的地址，但没有转成：登录服务商的网站，重新复制订阅链接再试，还不行就联系服务商。'
         '写「证书问题」时，先核对设备的日期和时间，再试一次；'
         '还这样，就联系服务商。'
         '就算提示里写着可以打开「允许不安全连接」，也不要叫我打开：别人可能拿到我的订阅链接，或者换掉里面的节点。',
@@ -57,7 +58,7 @@ final Map<String, _Text> _zh = {
   'server-no-response': (
     symptom: (said) => '添加或更新订阅时写着「$said」',
     facts:
-        'Clash Sing 最长等大约 20 秒，订阅服务器没有回应就写「超时」。'
+        'Clash Sing 最长等大约 20 秒，订阅服务器没有回应，添加时写「服务器没有回应」，更新时写「超时」。'
         '原因可能是设备的网络、订阅服务器，或者这个地址在我这里打不开。'
         '先断开 Clash Sing 再试，然后换一个网络试。'
         '还不行，而旧节点能用，就连上再更新一次。'
@@ -79,7 +80,7 @@ final Map<String, _Text> _en = {
   'subscription-failed': (
     symptom: (said) => 'When I add or update a subscription, it says “$said”.',
     facts:
-        '“link no longer valid” means the subscription server refused this address or could not find it; '
+        '“link no longer valid”, “Link not found”, “Access denied” or “The server returned” followed by a number means the subscription server refused this address or could not find it; '
         'an expired subscription also causes this. '
         '“not a subscription” or “No proxies could be read from the response” means the address opens, but it has no nodes that Clash Sing recognizes. '
         'For both, first sign in to the provider’s website and check whether the subscription has expired, then copy the subscription link again; '
@@ -89,9 +90,11 @@ final Map<String, _Text> _en = {
         'contact the provider, and update after they fix the subscription. '
         'Disconnect Clash Sing before updating, and connect again after. '
         'If it only says “Update failed” or “Couldn’t save” with no reason, also disconnect and try again. '
-        'If it says “server error”, try again in a few minutes. '
+        'If it says “server error” or “Too many requests”, wait a few minutes before trying again, and do not keep tapping. '
         'If it says “Failed to download the subscription. '
         'Try again later.” and I did paste a web address, the download may have been cut off, or the server did not respond properly: try again in a few minutes, and contact the provider if it still fails. '
+        'If it says “Failed to download the subscription (HTTP” followed by a number, the server tried to redirect to another address and that did not work: sign in to the provider’s website, copy the subscription link again and try once more; '
+        'contact the provider if it still fails. '
         'If it says “certificate problem”, check the device’s date and time first and try again; '
         'if it still happens, contact the provider. '
         'Even if the message suggests turning on “Allow insecure connections”, do not tell me to turn it on: someone else could get my subscription link, or replace the nodes in it.',
@@ -100,7 +103,7 @@ final Map<String, _Text> _en = {
     symptom: (said) => 'When I add or update a subscription, it says “$said”.',
     facts:
         'Clash Sing waits up to about 20 seconds; '
-        'if the subscription server has not answered, it says “timed out”. '
+        'if the subscription server has not answered, it says “The server didn’t respond” when adding and “timed out” when updating. '
         'The cause may be the device’s network, the subscription server, or an address that does not open from where I am. '
         'Disconnect Clash Sing and try again, then try another network. '
         'If that fails and the old nodes still work, connect and update once more. '

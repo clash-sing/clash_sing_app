@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -108,6 +109,45 @@ void main() {
       const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
       expect(problem(SyncFailure.timeout, locale: hant, message: '更新失敗：逾時。'), contains('写着「更新失敗：逾時」'));
     });
+
+    // 要点里没有讲到的提示，AI 只能猜。提示改了字，要点要一起改
+    for (final locale in [zh, const Locale('en')]) {
+      test('添加、更新时会写的每一句失败提示，要点里都讲到（$locale）', () {
+        final l10n = lookupS(locale);
+        // 只比提示开头的那几个字：后面的数字和「怎么办」要点里不照抄；引号的写法和大小写不算
+        String plain(String text) => text.toLowerCase().replaceAll('’', "'");
+        String head(String text) => plain(text).split(RegExp(r'[（(，。.：:]| \d|\d')).first.trim();
+        for (final (failure, shown) in [
+          (SyncFailure.linkInvalid, l10n.syncFailureLinkInvalid),
+          (SyncFailure.linkInvalid, l10n.saveFailedNotFound),
+          (SyncFailure.linkInvalid, l10n.saveFailedGone),
+          (SyncFailure.linkInvalid, l10n.saveFailedAccessDenied(403)),
+          (SyncFailure.linkInvalid, l10n.saveFailedHttpStatus(400)),
+          (SyncFailure.serverError, l10n.syncFailureServerError),
+          (SyncFailure.serverError, l10n.saveFailedServerError(502)),
+          (SyncFailure.serverError, l10n.saveFailedTooManyRequests),
+          (SyncFailure.notSubscription, l10n.syncFailureNotSubscription),
+          (SyncFailure.notSubscription, l10n.saveFailedNoNodes),
+          (SyncFailure.noUsableNodes, l10n.syncFailureNoUsableNodes),
+          (SyncFailure.nodesRejected, l10n.syncFailureNodesRejectedUnnamed),
+          (SyncFailure.other, l10n.syncFailed),
+          (SyncFailure.other, l10n.saveFailed),
+          (SyncFailure.other, l10n.errSubscriptionDownloadFailed),
+          (SyncFailure.timeout, l10n.syncFailureTimeout),
+          (SyncFailure.timeout, l10n.saveFailedTimeout),
+          (SyncFailure.unreachable, l10n.syncFailureUnreachable),
+          (SyncFailure.unreachable, l10n.saveFailedUnreachable),
+        ]) {
+          final text = problem(failure, locale: locale, message: 'X')!;
+          expect(plain(text), contains(head(shown)), reason: shown);
+        }
+        // 「订阅下载失败」有两句，后面不一样，要点分开讲
+        expect(
+          problem(SyncFailure.other, locale: locale, message: 'X'),
+          contains(l10n.errSubscriptionHttpStatus(301).split('301').first.trim()),
+        );
+      });
+    }
 
     test('isProblemText 认得每一页、每种语言的文字，前后有空白也认得', () {
       const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');

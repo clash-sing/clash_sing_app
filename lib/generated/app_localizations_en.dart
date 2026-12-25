@@ -1139,7 +1139,7 @@ class SEn extends S {
 
   @override
   String get clipboardHasProblem =>
-      'The clipboard has the question you copied. Copy the subscription link first';
+      'The clipboard still has the text you copied for AI. Copy the subscription link first';
 
   @override
   String get unsupportedSubscriptionFile =>
@@ -1391,7 +1391,7 @@ class SEn extends S {
   String get opensInBrowser => 'Open in browser';
 
   @override
-  String get copyProblem => 'Copy question';
+  String get copyProblem => 'Copy for AI';
 
   @override
   String get problemCopied => 'Copied. Paste it into an AI chat to ask.';
