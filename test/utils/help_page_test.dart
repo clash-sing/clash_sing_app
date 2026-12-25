@@ -142,6 +142,11 @@ void main() {
           expect(plain(text), contains(head(shown)), reason: shown);
         }
       });
+
+      // 网址里是小写的 https，不受影响
+      test('要点里不讲带 HTTP 状态码的下载失败（$locale）', () {
+        expect(problem(SyncFailure.other, locale: locale, message: 'X'), isNot(contains('HTTP')));
+      });
     }
 
     test('isProblemText 认得每一页、每种语言的文字，前后有空白也认得', () {
