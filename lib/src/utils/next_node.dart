@@ -1,7 +1,7 @@
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-/// 不是节点的出站：换节点时跳过。
-const _notNodes = {OutboundType.selector, OutboundType.urltest, OutboundType.direct, 'block'};
+/// 不是节点的出站：换节点时跳过。拒绝类的出站，安卓报 `block`，Windows（Clash API）报 `reject`。
+const _notNodes = {OutboundType.selector, OutboundType.urltest, OutboundType.direct, 'block', 'reject'};
 
 /// 「换一个」换到哪个节点：默认组 [group] 里按订阅顺序排在当前节点后面的那一个，到最后以后回到第一个。
 ///

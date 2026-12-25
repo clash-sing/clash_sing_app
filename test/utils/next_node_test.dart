@@ -21,7 +21,8 @@ void main() {
     ('direct', 'direct'),
     ('node-b', 'vmess'),
     ('手动分组', 'selector'),
-    ('reject', 'block'),
+    ('reject', 'block'), // 安卓报的类型
+    ('占位', 'reject'), // Windows 报的类型
     ('node-c', 'trojan'),
   ];
 
