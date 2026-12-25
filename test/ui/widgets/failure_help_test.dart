@@ -1,0 +1,108 @@
+import 'dart:io';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _fill = Color(0xFFDDEEFF);
+const _noteHeight = 20.0;
+const _link = ValueKey('link');
+const _copy = ValueKey('copy');
+
+/// 失败说明下面两颗胶囊的排法，英文界面。测试环境默认的字体每个字母都是方块，比真实字体
+/// 宽一倍，折不折行量不准：这个文件装上真实的 Roboto Flex 再量。
+void main() {
+  setUpAll(() async {
+    for (final family in ['RobotoFlex', 'Roboto']) {
+      final loader = FontLoader(family);
+      for (final weight in [400, 500, 600, 700, 800]) {
+        final bytes = File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    }
+  });
+
+  /// 在 [width] 宽的地方画一处失败说明，系统字号 [scale] 倍。
+  Future<void> pump(WidgetTester tester, {required double width, double scale = 1, Widget? trailing}) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: S.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: FailureHelp(
+                note: const SizedBox(height: _noteHeight),
+                url: 'https://example.com/help',
+                problem: 'example',
+                color: const Color(0xFF112233),
+                fill: _fill,
+                linkKey: _link,
+                copyKey: _copy,
+                trailing: trailing,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// 胶囊看得见的那一块底色。
+  Rect plate(WidgetTester tester, Key key) => tester.getRect(
+    find.descendant(
+      of: find.byKey(key),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is DecoratedBox && widget.decoration is ShapeDecoration && (widget.decoration as ShapeDecoration).color == _fill,
+      ),
+    ),
+  );
+
+  /// 两块底色左右之间的空隙（一行放得下时）。
+  Future<double> sideGap(WidgetTester tester) async {
+    await pump(tester, width: 700);
+    return plate(tester, _copy).left - plate(tester, _link).right;
+  }
+
+  testWidgets('字号 2 倍、折成两行时，两颗胶囊的底色之间留着和左右一样大的空隙', (tester) async {
+    final gap = await sideGap(tester);
+    expect(gap, greaterThan(0));
+    // 保存页在 360、390 宽的屏上，留给这一处的宽度（页面左右各 14，说明左 22 右 14）
+    for (final width in [360.0 - 64, 390.0 - 64]) {
+      await pump(tester, width: width, scale: 2);
+      final link = plate(tester, _link);
+      final copy = plate(tester, _copy);
+      expect(copy.left, link.left, reason: '$width 宽应当折成两行');
+      expect(find.byIcon(CsIcons.openInNew), findsNothing, reason: '折行之前先去掉图标');
+      expect(copy.top - link.bottom, closeTo(gap, 0.01), reason: '$width 宽：折行后两颗胶囊的底色贴在一起');
+    }
+  });
+
+  testWidgets('一行放得下时，两颗胶囊在同一行，高度只有一行', (tester) async {
+    await pump(tester, width: 390 - 64);
+    expect(plate(tester, _copy).top, plate(tester, _link).top);
+    expect(tester.getRect(find.byKey(_link)).top, 8 + _noteHeight);
+    expect(tester.getSize(find.byType(FailureHelp)).height, 8 + _noteHeight + 48);
+  });
+
+  testWidgets('右边有键、折成两行时，两块底色之间仍隔 16，总高度仍是两行', (tester) async {
+    await pump(tester, width: 296, scale: 2, trailing: const SizedBox(width: 80, height: 48));
+    final link = plate(tester, _link);
+    final copy = plate(tester, _copy);
+    expect(copy.left, link.left, reason: '应当折成两行');
+    expect(copy.top - link.bottom, closeTo(16, 0.01));
+    expect(tester.getSize(find.byType(FailureHelp)).height, 8 + _noteHeight + 48 * 2);
+  });
+}

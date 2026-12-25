@@ -97,6 +97,8 @@ class FailureHelp extends StatelessWidget {
           final icons = widthOf(l10n.viewHelp) + _between + widthOf(l10n.copyProblem) <= box.maxWidth;
           return Wrap(
             spacing: _between,
+            // 胶囊跟着字号长高后，上下没有透明的留白，折行时要另外隔开；高度写死时留白还在
+            runSpacing: trailing == null ? _between : 0,
             children: [
               action(
                 l10n.viewHelp,
