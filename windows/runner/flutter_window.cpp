@@ -16,6 +16,9 @@ constexpr char kImportLinkChannel[] = "com.cs.clash_sing_app/import_link";
 constexpr wchar_t kInternetSettingsKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
 
+// 第一帧以前改过窗口尺寸，见 MessageHandler 里的 WM_SIZE
+constexpr UINT kResizeContent = WM_APP + 0x100;
+
 // 关掉 App 开的系统代理。只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
 // （与 setup.iss 的同名过程一致）。只关开关，地址留着，其余由插件在下次启动时处理。
 void DisableLeftoverSystemProxy() {
@@ -115,10 +118,16 @@ bool FlutterWindow::OnCreate() {
   // （见 auto_start_service.dart 和 main.dart）
   const bool start_hidden = ::wcsstr(::GetCommandLineW(), L"--autostart") != nullptr;
   flutter_controller_->engine()->SetNextFrameCallback([this, start_hidden]() {
+    first_frame_shown_ = true;
     // Dart 侧已经把窗口显示出来（可能已按上次的状态最大化）时不再 Show()：
     // Show() 用的是 SW_SHOWNORMAL，会把最大化的窗口还原成普通尺寸。
     // 窗口还没显示时照旧显示，兜底 Dart 侧显示之前出错的情况
-    if (!start_hidden && !::IsWindowVisible(GetHandle())) this->Show();
+    if (::IsWindowVisible(GetHandle())) return;
+    if (start_hidden) {
+      NotifyVisibility(false);
+    } else {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -145,6 +154,12 @@ void FlutterWindow::OnImportLink(std::string link) {
   } else {
     pending_import_links_.push_back(std::move(link));
   }
+}
+
+void FlutterWindow::NotifyVisibility(bool visible) {
+  flutter_controller_->engine()->ProcessExternalWindowMessage(
+      flutter_controller_->view()->GetNativeWindow(), WM_SHOWWINDOW, visible,
+      0);
 }
 
 LRESULT
@@ -189,6 +204,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
+    // 不看 WM_SHOWWINDOW：用 SetWindowPos 显示窗口（main.cpp 唤醒已有实例）时没有这条消息
+    if (message == WM_WINDOWPOSCHANGED) {
+      const UINT flags = reinterpret_cast<const WINDOWPOS*>(lparam)->flags;
+      if (flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) {
+        NotifyVisibility((flags & SWP_SHOWWINDOW) != 0);
+      }
+    }
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
@@ -201,6 +223,17 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+
+    // 子窗口每改一次尺寸，引擎都停下来等新尺寸的画面；第一帧以前没有画面，每次白等 100 毫秒。
+    // Dart 启动时接连改两次（去掉标题栏、恢复上次的尺寸），推迟到两次都改完再改子窗口，只等一次
+    case WM_SIZE:
+      if (!first_frame_shown_) {
+        ::PostMessage(hwnd, kResizeContent, 0, 0);
+        return 0;
+      }
+      break;
+    case kResizeContent:
+      return Win32Window::MessageHandler(hwnd, WM_SIZE, 0, 0);
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

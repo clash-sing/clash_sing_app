@@ -40,6 +40,10 @@ class FlutterWindow : public Win32Window {
   // 收到一键导入链接：Dart 还没来取（takeImportLink）时排着，取过以后直接推过去（importLink）。
   void OnImportLink(std::string link);
 
+  // 告诉引擎窗口看得见还是收进了托盘，看不见时它停止出帧、应用的生命周期变成 hidden。
+  // 引擎只认子窗口的 WM_SHOWWINDOW，隐藏外层窗口时子窗口收不到这条消息。
+  void NotifyVisibility(bool visible);
+
   // The project to run.
   flutter::DartProject project_;
 
@@ -50,6 +54,9 @@ class FlutterWindow : public Win32Window {
   std::vector<std::string> pending_import_links_;
   // Dart 已经来取过：之后收到的直接推过去。
   bool import_link_taken_ = false;
+
+  // 第一帧已经画出来
+  bool first_frame_shown_ = false;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
