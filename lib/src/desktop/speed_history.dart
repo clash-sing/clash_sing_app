@@ -179,11 +179,19 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 一分钟里没有流量、窗口不可见（最小化、别的页面盖着）或系统关了动画时不出帧。
   static const _slideTime = Duration(seconds: 1);
 
-  /// 滑的时候，画完一帧后至少隔这么久才要下一帧：每秒 30 帧左右，不按屏幕刷新率出帧。
-  /// 线一秒只走一格（十几个像素），一帧挪不到一个像素，30 帧和 60 帧看不出差别。
-  /// 比 1/30 秒短一点：下一帧落在 60 Hz 屏幕的第二个刷新上，帧距均匀。
+  /// 这一次滑动均匀地画几帧：横着每挪一个像素、竖着平均每挪两个像素一帧，见 [_framesFor]。
+  /// 网速平稳时线一秒只横着走十几个像素，十几帧就是连续的；大起大落时最多每秒 [_maxFrames] 帧。
+  /// Windows 上每一帧都要重画整个窗口，帧数就是开销。
   /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
-  static const _frameGap = Duration(milliseconds: 25);
+  int _frames = _maxFrames;
+  static const _maxFrames = 30;
+
+  /// 下一帧的定时器提前这么久到期：60 Hz 屏幕半次刷新，排上的帧正好落在该画的那次刷新上。
+  static const _frameLead = Duration(milliseconds: 8);
+
+  /// 曲线这一块的大小；还没排版时是空的。
+  Size _area = Size.zero;
+
   Timer? _frameTimer;
   int? _frameCallback;
 
@@ -198,6 +206,14 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   double _scale = 1024;
   double _scaleFrom = 1024;
   double _scaleTo = 1024;
+
+  /// 每秒不到这么多字节的，曲线上画成没有流量：系统的后台流量断断续续，几百个字节也画的话，
+  /// 没有人在用的时候线也一直在动。读数照常写原来的数。
+  static const _quiet = 10 * 1024;
+
+  /// 曲线画的数：减掉 [_quiet] 再平滑。减掉而不是抹成 0：刚超过时线从底下慢慢起来，不跳。
+  List<double> _curve() =>
+      smoothSpeeds([for (var i = 0; i < _samples.length; i++) math.max(0, _samples.downAt(i) - _quiet)]);
 
   bool get _wave => widget.waveFill != null;
 
@@ -245,7 +261,11 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       _sliding = false;
       return;
     }
-    _frameTimer = Timer(_frameGap, () {
+    final gap = _slideTime ~/ _frames;
+    final elapsed = now - from;
+    // 这一帧可能比该画的时刻早一点：按最近的一个算，不然同一个时刻会画两帧
+    final next = gap * ((elapsed.inMicroseconds / gap.inMicroseconds).round() + 1);
+    _frameTimer = Timer(next - elapsed - _frameLead, () {
       _frameTimer = null;
       _queueFrame();
     });
@@ -264,8 +284,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 来了一个新数（或清空了）：曲线从上一秒滑到这一秒，量程跟着换。
   void _advance() {
     if (!_wave) return;
-    final smooth = smoothSpeeds([for (var i = 0; i < _samples.length; i++) _samples.downAt(i)]);
-    _scaleTo = niceCeiling(smooth.fold<double>(0, math.max)).toDouble();
+    final smooth = _curve();
+    _scaleTo = math.max(_quiet, niceCeiling(smooth.fold<double>(0, math.max))).toDouble();
     // 这一分钟一直没有流量：线贴着基线，滑了也看不出，不为它出帧
     final flat = smooth.every((v) => v == 0);
     final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0 || flat;
@@ -278,11 +298,26 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       // 第一个数：从基线升上去，量程直接用它的
       if (_samples.length == 1) _scale = _scaleTo;
       _scaleFrom = _scale;
+      _frames = _framesFor(smooth);
       _slide.value = 0;
       _slideFrom = null;
       _sliding = true;
       _queueFrame();
     }
+  }
+
+  /// 这一秒要画几帧，线才看着是连续的。
+  int _framesFor(List<double> smooth) {
+    if (_area.isEmpty) return _maxFrames;
+    double height(double v, double scale) => math.min(1.0, v / scale) * _area.height;
+    // 竖着走得最远的一个点：「此刻」从上一秒的数走到这一秒的，换量程时整条线一起走
+    final n = smooth.length;
+    var rise = (height(smooth[n - 1], _scaleTo) - height(n == 1 ? 0 : smooth[n - 2], _scaleFrom)).abs();
+    for (final v in smooth) {
+      rise = math.max(rise, (height(v, _scaleTo) - height(v, _scaleFrom)).abs());
+    }
+    final step = (_area.width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
+    return math.max(step, rise / 2).ceil().clamp(1, _maxFrames);
   }
 
   @override
@@ -397,6 +432,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
           ? ExcludeSemantics(
               child: LayoutBuilder(
                 builder: (context, box) {
+                  _area = box.biggest;
                   final step = (box.maxWidth - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
                   return MouseRegion(
                     onHover: (e) {
@@ -529,7 +565,7 @@ class _WavePainter extends CustomPainter {
         ..moveTo(0, base)
         ..lineTo(size.width, base);
     } else {
-      final smooth = smoothSpeeds([for (var i = 0; i < n; i++) samples.downAt(i)]);
+      final smooth = state._curve();
       final scale = math.max(state._scale, 1.0);
       double y(double v) => base - math.min(1.0, v / scale) * (base - top);
       final t = state._slide.value;

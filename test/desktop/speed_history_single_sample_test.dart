@@ -99,17 +99,18 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
   return (stroke: stroke, circles: circles);
 }
 
-/// 曲线还在不在滑：再过 50 毫秒，描的线换了样子。曲线每秒只画 30 帧左右，不能看有没有排着的帧。
+/// 曲线还在不在滑：再过 120 毫秒，描的线换了样子。平稳时每挪一个像素才画一帧（约 100 毫秒），
+/// 不能看有没有排着的帧。
 Future<bool> _moving(WidgetTester tester) async {
   final before = _painted(tester).stroke!.getBounds();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 120));
   return _painted(tester).stroke!.getBounds() != before;
 }
 
-/// 有没有排着的帧：先不画帧、越过几个出帧间隔（25 毫秒）再看。滑动开始时第一帧马上画掉，
+/// 有没有排着的帧：先不画帧、越过一个最长的出帧间隔再看。滑动开始时第一帧马上画掉，
 /// 之后的帧要等定时器到期才排上，刚画完就看看不出滑动有没有开始。
 Future<bool> _framePending(WidgetTester tester) async {
-  await tester.binding.delayed(const Duration(milliseconds: 100));
+  await tester.binding.delayed(const Duration(milliseconds: 200));
   return tester.binding.hasScheduledFrame;
 }
 
@@ -209,9 +210,9 @@ void main() {
       await tickSecond(_mb * (i + 1));
       await tester.pump(const Duration(milliseconds: 16));
       expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：在滑');
-      await tester.pump(const Duration(milliseconds: 734));
+      await tester.pump(const Duration(milliseconds: 614));
       expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 130));
     }
     await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
