@@ -33,8 +33,9 @@ class VpnErrorListener extends StatelessWidget {
       listener: (context, state) {
         final String raw = '${state.error}';
         AppLogger.e('Vpn Error: $raw', error: state.error);
-        // 窗口收着时不出帧，提示条要等窗口打开才出现，那时可能早已连上
-        if (isDesktopPlatform && !trayWindowVisible()) return;
+        // 窗口收着时不出帧，提示条要等窗口打开才出现。连接失败的原因首页和托盘都写着，那时也可能早已连上，
+        // 不弹；别的命令出错（断开、切节点、切模式）没有别处写，照弹
+        if (state.errorIsFailure && isDesktopPlatform && !trayWindowVisible()) return;
         // 给人看的提示按类别写：没给 VPN 权限、规则集下载失败各有一句话；
         // 其它错误写原因（去掉异常的外壳），连接失败时前面加「连接失败：」。原始文本只进日志。
         // 本地化 context 取自 MaterialApp 之下的 scaffoldMessengerKey。

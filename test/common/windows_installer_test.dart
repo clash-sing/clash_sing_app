@@ -94,25 +94,20 @@ void main() {
     }
   });
 
-  test('两种处理器的内核各几十 MB，只装本机用得到的，升级时删掉上一版装的另一种', () {
+  test('x64 电脑不装 ARM 的内核，升级时删掉上一版装的；ARM 电脑两种都装', () {
     String section(String name) =>
         RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1) ?? '';
-    const assets = r'data\flutter_assets\packages\flutter_sing_box\assets\windows';
-    expect(iss, contains('#define KernelDir      "$assets"'));
+    const arm = r'data\flutter_assets\packages\flutter_sing_box\assets\windows\arm64';
+    expect(iss, contains('#define ArmKernelDir   "$arm"'));
     Iterable<String> entries(String name, String key) =>
-        section(name).replaceAll('{#KernelDir}', assets).split('\n').map((l) => l.trim()).where((l) => l.startsWith('$key:'));
-    // 和插件释放内核时一样按机器的处理器选（插件的 windows_arch.dart），不按安装包的
-    for (final (arch, check, other) in [('amd64', 'not IsArm64', 'IsArm64'), ('arm64', 'IsArm64', 'not IsArm64')]) {
-      expect(entries('Files', 'Source').first, contains('\\$assets\\$arch'), reason: '主程序那一行要排除内核');
-      expect(
-        entries('Files', 'Source').where((l) => l.contains('Release\\$assets\\$arch\\*"')).single,
-        allOf(contains('DestDir: "{app}\\$assets\\$arch";'), endsWith('Check: $check')),
-      );
-      expect(
-        entries('InstallDelete', 'Type'),
-        contains('Type: filesandordirs; Name: "{app}\\$assets\\$arch"; Check: $other'),
-      );
-    }
+        section(name).replaceAll('{#ArmKernelDir}', arm).split('\n').map((l) => l.trim()).where((l) => l.startsWith('$key:'));
+    // App 是 x64 程序，在 ARM 电脑上模拟运行，插件不一定认得出是 ARM，会去用 amd64 那套；只装 arm64 时 App 打不开
+    expect(entries('Files', 'Source').first, contains('Excludes: "\\$arm";'));
+    expect(
+      entries('Files', 'Source').where((l) => l.contains('Release\\$arm\\*"')).single,
+      allOf(contains('DestDir: "{app}\\$arm";'), endsWith('Check: IsArm64')),
+    );
+    expect(entries('InstallDelete', 'Type'), ['Type: filesandordirs; Name: "{app}\\$arm"; Check: not IsArm64']);
   });
 
   test('协议的键卸载时不整键删除：别的客户端之后改注册成它们自己的，卸载不能把它们的也删掉', () {

@@ -17,8 +17,8 @@
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing_app"
 #define MyAppExeName   "clash_sing_app.exe"
-; 内核等三个运行时二进制在产物里的位置，下面分 amd64、arm64 两个目录
-#define KernelDir      "data\flutter_assets\packages\flutter_sing_box\assets\windows"
+; ARM 版的内核等三个运行时二进制在产物里的位置
+#define ArmKernelDir   "data\flutter_assets\packages\flutter_sing_box\assets\windows\arm64"
 
 [Setup]
 ; 固定 AppId（升级识别同一应用的关键）
@@ -59,15 +59,14 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 ; 三个运行时二进制(sing-box.exe / libcronet.dll / clash_sing_helper.exe) 是 Flutter asset，
 ; App 首次启动时由 flutter_sing_box 释放到 %LocalAppData%\com.clashsing\...，安装器无需也无法触及
 ; （安装目录 Program Files 在运行时只读）。
-; 两种处理器的各几十 MB，只装本机用得到的：和 App 释放时一样按机器的处理器选，ARM 电脑装的也是这个 x64 安装包
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "\{#KernelDir}\amd64,\{#KernelDir}\arm64"; Flags: recursesubdirs ignoreversion createallsubdirs
-Source: "build\windows\x64\runner\Release\{#KernelDir}\amd64\*"; DestDir: "{app}\{#KernelDir}\amd64"; Flags: ignoreversion; Check: not IsArm64
-Source: "build\windows\x64\runner\Release\{#KernelDir}\arm64\*"; DestDir: "{app}\{#KernelDir}\arm64"; Flags: ignoreversion; Check: IsArm64
+; x64 和 ARM 两种处理器的各几十 MB，x64 电脑不装 ARM 的。ARM 电脑装的也是这个 x64 安装包，两种都装：
+; App 在那里是模拟运行的 x64 程序，插件不一定认得出是 ARM，会用 x64 那套
+Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "\{#ArmKernelDir}"; Flags: recursesubdirs ignoreversion createallsubdirs
+Source: "build\windows\x64\runner\Release\{#ArmKernelDir}\*"; DestDir: "{app}\{#ArmKernelDir}"; Flags: ignoreversion; Check: IsArm64
 
 [InstallDelete]
-; v2.4.0 及更早的版本两种都装，升级时删掉用不到的
-Type: filesandordirs; Name: "{app}\{#KernelDir}\amd64"; Check: IsArm64
-Type: filesandordirs; Name: "{app}\{#KernelDir}\arm64"; Check: not IsArm64
+; v2.4.0 及更早的版本在 x64 电脑上也装了 ARM 的，升级时删掉
+Type: filesandordirs; Name: "{app}\{#ArmKernelDir}"; Check: not IsArm64
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

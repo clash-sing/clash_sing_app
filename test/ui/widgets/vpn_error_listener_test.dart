@@ -79,7 +79,7 @@ void main() {
     expect(find.text('连接失败：内核启动失败'), findsOneWidget);
   });
 
-  testWidgets('桌面端窗口收在托盘里时出错：不弹。那时不出帧，提示条会等到窗口打开才出现，可能早已连上', (tester) async {
+  testWidgets('桌面端窗口收在托盘里时连接失败：不弹。那时不出帧，提示条会等到窗口打开才出现，可能早已连上', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       var visible = false;
@@ -101,6 +101,18 @@ void main() {
       visible = true;
       await fail('端口被占用');
       expect(find.text('连接失败：端口被占用'), findsOneWidget);
+
+      // 别的命令出错（这里是断开失败）只有提示条会说，收着时也要弹
+      visible = false;
+      scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.throwOnStop = true;
+      bloc.add(const VpnStopRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('stopVpn failed'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
