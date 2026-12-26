@@ -96,17 +96,13 @@ void main() {
 
   test('VC++ 运行库放在程序目录里：全新的 Windows 没有它，缺了 App 打不开；构建时找不到就报错，不打出缺文件的包', () {
     final cmake = File('windows/CMakeLists.txt').readAsStringSync();
-    final block = RegExp(r'include\(InstallRequiredSystemLibraries\).*?COMPONENT Runtime\)', dotAll: true)
-        .firstMatch(cmake)
-        ?.group(0);
+    final block = RegExp(r'string\(REGEX REPLACE "/Tools/MSVC/.*?endforeach\(\)', dotAll: true).firstMatch(cmake)?.group(0);
     expect(block, isNotNull);
-    for (final dll in ['msvcp140', 'vcruntime140', 'vcruntime140_1']) {
-      expect(block, contains(RegExp('\\b$dll\\b')));
-    }
+    expect(block, contains('foreach(VC_DLL msvcp140 vcruntime140 vcruntime140_1)'));
     expect(block, contains('FATAL_ERROR'));
     expect(block, contains(r'DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"'));
-    // 自己写安装规则：模块自带的那条装到 bin/ 下，程序找不到
-    expect(cmake, contains('set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)'));
+    // CMake 自带的模块认不出比它新的 Visual Studio，还会记住升级前的目录
+    expect(cmake, isNot(contains('include(InstallRequiredSystemLibraries)')));
   });
 
   test('x64 电脑不装 ARM 的内核，升级时删掉上一版装的；ARM 电脑两种都装', () {

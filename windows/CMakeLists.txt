@@ -94,16 +94,21 @@ endif()
 
 # VC++ 运行库放在程序目录里：全新的 Windows 没有它，缺了它程序打不开。
 # 只带程序和插件用到的三个；其余的（UCRT）Windows 10 起自带。
-set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
-include(InstallRequiredSystemLibraries)
-set(VC_RUNTIME_LIBRARIES ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS})
-list(FILTER VC_RUNTIME_LIBRARIES INCLUDE REGEX "/(msvcp140|vcruntime140|vcruntime140_1)\\.dll$")
-list(LENGTH VC_RUNTIME_LIBRARIES VC_RUNTIME_COUNT)
-if(NOT VC_RUNTIME_COUNT EQUAL 3)
-  message(FATAL_ERROR "VC++ runtime DLLs not found in the Visual Studio installation: ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}")
-endif()
-install(PROGRAMS ${VC_RUNTIME_LIBRARIES} DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-  COMPONENT Runtime)
+# 直接在编译器所在的 Visual Studio 里找：CMake 自带的 InstallRequiredSystemLibraries 认不出比它新的
+# Visual Studio，还会把找到的目录记在缓存里，Visual Studio 升级后就失效。
+string(REGEX REPLACE "/Tools/MSVC/.*" "" VC_DIR "${CMAKE_CXX_COMPILER}")
+string(TOLOWER "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" VC_ARCH)
+file(GLOB VC_RUNTIME_DIRS "${VC_DIR}/Redist/MSVC/*/${VC_ARCH}/Microsoft.VC*.CRT")
+# 装了几个版本时用最新的
+list(SORT VC_RUNTIME_DIRS COMPARE NATURAL)
+list(POP_BACK VC_RUNTIME_DIRS VC_RUNTIME_DIR)
+foreach(VC_DLL msvcp140 vcruntime140 vcruntime140_1)
+  if(NOT EXISTS "${VC_RUNTIME_DIR}/${VC_DLL}.dll")
+    message(FATAL_ERROR "${VC_DLL}.dll not found in ${VC_DIR}/Redist/MSVC (${VC_ARCH})")
+  endif()
+  install(FILES "${VC_RUNTIME_DIR}/${VC_DLL}.dll" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endforeach()
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
