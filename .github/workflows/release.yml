@@ -454,6 +454,47 @@ jobs:
             gh release upload "$TAG" SHA256SUMS --repo "$REPO" --clobber
           fi
 
+      # 给 SHA256SUMS 签名。Windows 安装包没有代码签名，App 内更新靠这个签名认出安装包是本项目发布的
+      # （公钥在 lib/src/common/release_signature.dart）。
+      # 没有配置 UPDATE_SIGNING_KEY（RSA-3072 私钥，PEM）、App 里也没有公钥时跳过：Windows 的 App 内更新会引导去下载页
+      - name: Sign SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/lib/src/common/release_signature.dart?ref=$TAG" > release_signature.dart
+          if [ -z "$UPDATE_SIGNING_KEY" ] && grep -qF "_releaseModulus = '';" release_signature.dart; then
+            echo "::warning::没有配置 UPDATE_SIGNING_KEY，这一版没有 SHA256SUMS.sig，Windows 不能在 App 内更新到这一版"
+            exit 0
+          fi
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::App 里已经有公钥，但没有配置 UPDATE_SIGNING_KEY：装了旧版的 Windows 不能在 App 内更新到这一版"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/update-signing.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
+          # 私钥和这一版 App 里的公钥不是一对时，装了这一版的 Windows 以后都不能在 App 内更新，所以不发版
+          modulus=$(openssl rsa -in "$key" -noout -modulus | cut -d= -f2 | xxd -r -p | base64 -w0)
+          if [ -z "$modulus" ] || ! grep -qF "'$modulus'" release_signature.dart; then
+            echo "::error::UPDATE_SIGNING_KEY 和 lib/src/common/release_signature.dart 里的公钥不是一对"
+            exit 1
+          fi
+          openssl rsa -in "$key" -pubout -out update-signing.pub
+          pss=(-sha256 -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32)
+          # 每次签出来的内容都不一样：重跑时 Release 上已有对得上的签名，就不重新上传（同上一步）
+          rm -f SHA256SUMS.sig.published
+          if gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS.sig --output SHA256SUMS.sig.published \
+            && openssl dgst "${pss[@]}" -verify update-signing.pub -signature SHA256SUMS.sig.published dist/SHA256SUMS; then
+            echo "Release $TAG 上已有对得上的 SHA256SUMS.sig，不重新上传"
+          else
+            openssl dgst "${pss[@]}" -sign "$key" -out SHA256SUMS.sig dist/SHA256SUMS
+            gh release upload "$TAG" SHA256SUMS.sig --repo "$REPO" --clobber
+          fi
+
       # 为公开仓库的发布产物生成 SLSA 构建溯源证明（公开仓库免费；私有免费库自动跳过，不阻塞发版）。
       # 用户可通过 `gh attestation verify <安装包> -R clash-sing/clash_sing_app` 验证构建来源。
       - name: Attest Build Provenance
