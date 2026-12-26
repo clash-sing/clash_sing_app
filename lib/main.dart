@@ -437,7 +437,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   Widget build(BuildContext context) {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
-    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
+    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（不弹的几种情况见 VpnErrorListener）
     // TV 用同一套色调，根部换成 TV 自己的（不按手机的宽度放大，按电视的画布放大）
     final isTv = TvDetectService.instance.isTv;
     final themes = themesFor(isTv: isTv);
