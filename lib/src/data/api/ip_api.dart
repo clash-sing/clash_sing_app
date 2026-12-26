@@ -20,7 +20,7 @@ String exitIpRoute({required bool connected}) {
 }
 
 class IpApi {
-  /// [route] 每次建立连接时问一次，见 [exitIpRoute]；不给时直接发。
+  /// [route] 每次建立连接时问一次，见 [exitIpRoute]；不给时用 Dart 默认的走法。
   IpApi({Dio? dio, String Function()? route})
     : _dio =
           dio ??
