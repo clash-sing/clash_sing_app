@@ -59,12 +59,12 @@ void main() {
     expect(firstFrame, endsWith('SyncVisibility(); });'));
   });
 
-  test('第一帧以前改窗口尺寸，攒到一起再改子窗口', () {
+  test('窗口还没显示时改尺寸，攒到一起再改子窗口；已经显示的（最大化启动）马上改，不然会闪黑边', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     expect(
       cpp,
       contains(
-        'case WM_SIZE: if (!first_frame_shown_) { ::PostMessage(hwnd, kResizeContent, 0, 0); return 0; } break; '
+        'case WM_SIZE: if (!first_frame_shown_ && !::IsWindowVisible(hwnd)) { ::PostMessage(hwnd, kResizeContent, 0, 0); return 0; } break; '
         'case kResizeContent: return Win32Window::MessageHandler(hwnd, WM_SIZE, 0, 0);',
       ),
     );

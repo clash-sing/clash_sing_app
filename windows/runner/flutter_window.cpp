@@ -16,7 +16,7 @@ constexpr char kImportLinkChannel[] = "com.cs.clash_sing_app/import_link";
 constexpr wchar_t kInternetSettingsKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
 
-// 第一帧以前改过窗口尺寸，见 MessageHandler 里的 WM_SIZE
+// 窗口显示以前改过尺寸，见 MessageHandler 里的 WM_SIZE
 constexpr UINT kResizeContent = WM_APP + 0x100;
 
 // 关掉 App 开的系统代理。只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
@@ -218,9 +218,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
 
     // 子窗口每改一次尺寸，引擎都停下来等新尺寸的画面；第一帧以前没有画面，每次白等 100 毫秒。
-    // Dart 启动时接连改两次（去掉标题栏、恢复上次的尺寸），推迟到两次都改完再改子窗口，只等一次
+    // Dart 启动时接连改两次（去掉标题栏、恢复上次的尺寸），推迟到两次都改完再改子窗口，只等一次。
+    // 已经显示出来的（最大化启动）不推迟：内容还是小尺寸，四周会先露出黑底
     case WM_SIZE:
-      if (!first_frame_shown_) {
+      if (!first_frame_shown_ && !::IsWindowVisible(hwnd)) {
         ::PostMessage(hwnd, kResizeContent, 0, 0);
         return 0;
       }
