@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/append_rules/rule_applier.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/common/close_pages.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -449,6 +450,148 @@ void main() {
     expect(confirm, findsOneWidget);
     await tester.pumpAndSettle();
     expect(confirm, findsNothing);
+  });
+
+  group('规则页盖在另一页上面', () {
+    final input = find.byKey(const ValueKey('rule-value'));
+    late S l10n;
+
+    /// 把规则页压在一页空白页上面，返回管着这两页的导航器。
+    Future<NavigatorState> pushPage(WidgetTester tester, AppendRulesPage page, {int initialProfileId = 0}) async {
+      await pumpPage(tester, home: const SizedBox(), initialProfileId: initialProfileId);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => BlocProvider<ProfileCubit>.value(value: lastProfileCubit, child: page),
+        ),
+      );
+      await tester.pumpAndSettle();
+      l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+      return navigator;
+    }
+
+    Future<void> openForm(WidgetTester tester, [String? text]) async {
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      if (text == null) return;
+      await tester.enterText(input, text);
+      await tester.pumpAndSettle();
+    }
+
+    void expectAsked() =>
+        expect(find.text(l10n.discardChangesTitle), findsOneWidget, reason: '填了一半的规则，没问「放弃修改？」');
+
+    /// 不问，直接关掉。
+    Future<void> expectClosesAtOnce(WidgetTester tester, NavigatorState navigator) async {
+      final closed = closePagesAbove(navigator);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.discardChangesTitle), findsNothing);
+      expect(find.byType(AppendRulesPage), findsNothing);
+      expect(await closed, isTrue);
+    }
+
+    for (final (from, page) in const [
+      ('从设置页进来的', AppendRulesPage(switchScope: true)),
+      ('从订阅编辑页进来的', AppendRulesPage(profileId: 1)),
+    ]) {
+      testWidgets('填了一半的规则，$from：关掉盖着的页时先问；继续编辑留在原处，放弃才关', (tester) async {
+        await bootstrapDb(tester);
+        final navigator = await pushPage(tester, page);
+        await openForm(tester, 'example.com');
+
+        final kept = closePagesAbove(navigator);
+        await tester.pumpAndSettle();
+        expectAsked();
+        await tester.tap(find.text(l10n.keepEditing));
+        await tester.pumpAndSettle();
+        expect(await kept, isFalse);
+        expect(tester.widget<TextField>(input).controller!.text, 'example.com');
+
+        final closed = closePagesAbove(navigator);
+        await tester.pumpAndSettle();
+        expectAsked();
+        await tester.tap(find.text(l10n.discard));
+        await tester.pumpAndSettle();
+        expect(await closed, isTrue);
+        expect(find.byType(AppendRulesPage), findsNothing);
+      });
+    }
+
+    testWidgets('填了一半的规则：系统返回键和左上角返回也先问', (tester) async {
+      await bootstrapDb(tester);
+      await pushPage(tester, const AppendRulesPage(switchScope: true));
+      await openForm(tester, 'example.com');
+
+      for (final back in <Future<void> Function()>[
+        () => tester.binding.handlePopRoute(),
+        () => tester.tap(find.byIcon(CsIcons.arrowBack)),
+      ]) {
+        await back();
+        await tester.pumpAndSettle();
+        expectAsked();
+        await tester.tap(find.text(l10n.keepEditing));
+        await tester.pumpAndSettle();
+        expect(input, findsOneWidget);
+      }
+    });
+
+    testWidgets('表单收着：不问，直接关', (tester) async {
+      await bootstrapDb(tester);
+      final navigator = await pushPage(tester, const AppendRulesPage(switchScope: true));
+      await expectClosesAtOnce(tester, navigator);
+    });
+
+    for (final (name, text) in const [('没有内容', null), ('只有空格', '  '), ('内容又删光了', '')]) {
+      testWidgets('表单展开着，$name：不问，直接关', (tester) async {
+        await bootstrapDb(tester);
+        final navigator = await pushPage(tester, const AppendRulesPage(switchScope: true));
+        await openForm(tester, text == '' ? 'example.com' : text);
+        if (text == '') {
+          await tester.enterText(input, '');
+          await tester.pumpAndSettle();
+        }
+        await expectClosesAtOnce(tester, navigator);
+      });
+    }
+
+    for (final reopen in [false, true]) {
+      testWidgets('填过内容又点「×」收起${reopen ? '，再展开（内容已清空）' : ''}：不问，直接关', (tester) async {
+        await bootstrapDb(tester);
+        final navigator = await pushPage(tester, const AppendRulesPage(switchScope: true));
+        await openForm(tester, 'example.com');
+        await tester.tap(find.byKey(const ValueKey('rule-cancel')));
+        await tester.pumpAndSettle();
+        if (reopen) await openForm(tester);
+        await expectClosesAtOnce(tester, navigator);
+      });
+    }
+
+    testWidgets('填了内容又切换范围，新范围里展开的表单是空的：不问，直接关', (tester) async {
+      await bootstrapDb(tester);
+      final navigator = await pushPage(tester, const AppendRulesPage(switchScope: true), initialProfileId: 1);
+      await openForm(tester, 'example.com');
+      await tester.tap(find.text(l10n.appendRulesProfileTitle));
+      await tester.pumpAndSettle();
+      await openForm(tester);
+      await expectClosesAtOnce(tester, navigator);
+    });
+
+    testWidgets('规则已经存下：不问，直接关', (tester) async {
+      final h = await bootstrapDb(tester);
+      final navigator = await pushPage(tester, const AppendRulesPage(switchScope: true));
+      await openForm(tester, 'example.com');
+      await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+      await waitFor(tester, () => h.rules.globalRules().isNotEmpty);
+      await tester.pumpAndSettle();
+      await expectClosesAtOnce(tester, navigator);
+    });
+
+    testWidgets('主框架里的那一页：填了一半也不拦返回', (tester) async {
+      await bootstrapDb(tester);
+      final navigator = await pushPage(tester, const AppendRulesPage(inShell: true));
+      await openForm(tester, 'example.com');
+      await expectClosesAtOnce(tester, navigator);
+    });
   });
 
   testWidgets('删除一条规则后自动生效', (tester) async {

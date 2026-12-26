@@ -31,6 +31,7 @@ class AddRuleInline extends StatefulWidget {
     required this.onAdded,
     this.groups,
     this.onOpenChanged,
+    this.onFilledChanged,
     this.quiet = false,
   });
 
@@ -51,6 +52,9 @@ class AddRuleInline extends StatefulWidget {
   /// 表单展开（true）或收起（false）时告诉外面：展开时表单自己收了尾，下面的规则要另起一组。
   final ValueChanged<bool>? onOpenChanged;
 
+  /// 输入框从空变成有内容（true）、从有内容变成空（false）时告诉外面；只有空格算空。
+  final ValueChanged<bool>? onFilledChanged;
+
   @override
   State<AddRuleInline> createState() => _AddRuleInlineState();
 }
@@ -63,6 +67,22 @@ class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
 
   /// 「+」和「×」之间转过：第一次出现时不转。
   bool _turned = false;
+
+  bool _filled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 听控制器：再展开时清空内容不经过输入框的 onChanged
+    ruleText.addListener(_reportFilled);
+  }
+
+  void _reportFilled() {
+    final filled = ruleText.text.trim().isNotEmpty;
+    if (filled == _filled) return;
+    _filled = filled;
+    widget.onFilledChanged?.call(filled);
+  }
 
   void _toggle() {
     setState(() {

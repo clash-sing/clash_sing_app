@@ -19,6 +19,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.nekohasekai.sfa.bg.ServiceNotification
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.concurrent.thread
@@ -28,6 +29,8 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_CHANNEL = "com.cs.clash_sing_app_channel"
         // 一键导入链接的通道，Dart 侧是 lib/src/common/import_link_service.dart
         private const val IMPORT_LINK_CHANNEL = "com.cs.clash_sing_app/import_link"
+        // 点了通知上的「选节点」、App 已经在运行时用的通道，Dart 侧是 lib/src/common/open_proxies_request.dart
+        private const val OPEN_PROXIES_CHANNEL = "com.cs.clash_sing_app/open_proxies"
         private const val STATE_PENDING_IMPORT_LINKS = "pendingImportLinks"
 
         // ImportLinkActivity 转来一键导入链接用的 extra（转来的 intent 和桌面图标的一样，见 ImportLinkActivity）
@@ -40,8 +43,15 @@ class MainActivity : FlutterActivity() {
     private val pendingImportLinks = ArrayList<String>()
     private var importLinksTaken = false
     private var importLinkChannel: MethodChannel? = null
+    private var openProxiesChannel: MethodChannel? = null
+
+    // 这个界面是点通知上的「选节点」打开的：第一页是节点页
+    private var startOnProxies = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 从最近任务里重新打开时，系统会再交一次原来的 intent：里面的事已经处理过，不再处理
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        startOnProxies = savedInstanceState == null && !fromHistory && isChooseNode(intent)
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             // 界面重建（含进程被回收后从最近任务恢复）：Dart 是新起的，还没交出去的链接接着排着。
@@ -51,12 +61,12 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
-        // 从最近任务里重新打开时，系统会再交一次原来的 intent：那个链接已经处理过，不再导入
-        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!fromHistory) {
             importLinkOf(intent)?.let { pendingImportLinks.add(it) }
         }
     }
+
+    override fun getInitialRoute(): String? = if (startOnProxies) "/proxies" else super.getInitialRoute()
 
     override fun onStart() {
         SubscriptionUpdateJob.yieldToUi(this)
@@ -72,6 +82,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isChooseNode(intent)) openProxiesChannel?.invokeMethod("openProxies", null)
         val link = importLinkOf(intent) ?: return
         if (importLinksTaken) {
             importLinkChannel?.invokeMethod("importLink", link)
@@ -83,8 +94,12 @@ class MainActivity : FlutterActivity() {
     // ImportLinkActivity 转来的链接；具体格式由 Dart 校验
     private fun importLinkOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_IMPORT_LINK)
 
+    private fun isChooseNode(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(ServiceNotification.EXTRA_CHOOSE_NODE, false) == true
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        openProxiesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OPEN_PROXIES_CHANNEL)
         importLinkChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             IMPORT_LINK_CHANNEL

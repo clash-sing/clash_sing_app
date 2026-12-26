@@ -51,6 +51,9 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   /// 「添加」），下面自己加的规则是另一组：第一条按一组的开头取圆角。
   bool _formOpen = false;
 
+  /// 「添加规则」的输入框里有没有内容。收起以后内容还留着，所以要和 [_formOpen] 一起看。
+  bool _formFilled = false;
+
   /// 多选删除：是不是在多选，选中了哪几条。
   bool _selecting = false;
   final Set<int> _picked = {};
@@ -66,6 +69,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     // 换了范围：表单换成新的一个（key 带着数据域），是收着的；多选也退出
     if (oldWidget.profileId != widget.profileId) {
       _formOpen = false;
+      _formFilled = false;
       _selecting = false;
       _picked.clear();
     }
@@ -101,7 +105,13 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
     final originalRows = originalRowsOf(rulesState.originalRules);
-    return Scaffold(
+    return PopScope(
+      // 填了一半的规则：先问一句。主框架里的那一页不拦：切到别的分支时草稿留着
+      canPop: inShell || !(_formOpen && _formFilled),
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
       backgroundColor: inShell ? Colors.transparent : tone.page,
       body: MobileContent(child: SafeArea(
         bottom: false,
@@ -272,6 +282,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
                           onOpenChanged: (open) => setState(() => _formOpen = open),
+                          onFilledChanged: (filled) => setState(() => _formFilled = filled),
                           onAdded: (entry) {
                             cubit.afterAdd(entry);
                             // 未连接时自动生效；已连接时等用户点「重新连接」
@@ -333,7 +344,22 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
           ],
         ),
       )),
+    ),
     );
+  }
+
+  /// 填了一半的规则还没添加就返回：先问一句。
+  Future<void> _confirmLeave() async {
+    final l10n = S.of(context);
+    final leave = await showConfirmSheet(
+      context,
+      title: l10n.discardChangesTitle,
+      message: l10n.discardChangesMessage,
+      confirmLabel: l10n.discard,
+      cancelLabel: l10n.keepEditing,
+      destructive: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _confirmDeleteMany(BuildContext context, Set<int> ids) async {
