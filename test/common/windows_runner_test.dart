@@ -59,6 +59,20 @@ void main() {
     expect(firstFrame, endsWith('SyncVisibility(); });'));
   });
 
+  test('第一帧以后窗口由 Dart 显示（可能要最大化），窗口程序等 1 秒还没显示才兜底', () {
+    final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+    // 马上显示的话，和 Dart 抢先后：先按普通尺寸显示再最大化，会闪一下黑边
+    final firstFrame = RegExp(r'SetNextFrameCallback\(.*?\}\);').firstMatch(cpp)?.group(0) ?? '';
+    expect(firstFrame, contains('if (!start_hidden) ::SetTimer(GetHandle(), kShowFallbackTimer, 1000, nullptr);'));
+    expect(firstFrame, isNot(contains('Show();')));
+    // 显示过一次就取消，之后收进托盘不会被它再弹出来
+    expect(cpp, contains('if (visible) ::KillTimer(GetHandle(), kShowFallbackTimer);'));
+    expect(
+      cpp,
+      contains('case WM_TIMER: if (wparam != kShowFallbackTimer) break; ::KillTimer(hwnd, kShowFallbackTimer); Show(); return 0;'),
+    );
+  });
+
   test('窗口还没显示时改尺寸，攒到一起再改子窗口；已经显示的（最大化启动）马上改，不然会闪黑边', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     expect(

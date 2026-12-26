@@ -19,6 +19,9 @@ constexpr wchar_t kInternetSettingsKey[] =
 // 窗口显示以前改过尺寸，见 MessageHandler 里的 WM_SIZE
 constexpr UINT kResizeContent = WM_APP + 0x100;
 
+// 第一帧以后 Dart 侧一直没有显示窗口时，由它显示
+constexpr UINT_PTR kShowFallbackTimer = 0x4353;
+
 // 关掉 App 开的系统代理。只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
 // （与 setup.iss 的同名过程一致）。只关开关，地址留着，其余由插件在下次启动时处理。
 void DisableLeftoverSystemProxy() {
@@ -119,10 +122,10 @@ bool FlutterWindow::OnCreate() {
   const bool start_hidden = ::wcsstr(::GetCommandLineW(), L"--autostart") != nullptr;
   flutter_controller_->engine()->SetNextFrameCallback([this, start_hidden]() {
     first_frame_shown_ = true;
-    // Dart 侧已经把窗口显示出来（可能已按上次的状态最大化）时不再 Show()：
-    // Show() 用的是 SW_SHOWNORMAL，会把最大化的窗口还原成普通尺寸。
-    // 窗口还没显示时照旧显示，兜底 Dart 侧显示之前出错的情况
-    if (!start_hidden && !::IsWindowVisible(GetHandle())) this->Show();
+    // 窗口由 Dart 侧显示（可能要按上次的状态最大化），也是在这一帧以后，两边谁先谁后不一定。
+    // 这里马上 Show() 的话，会先按普通尺寸显示再最大化，闪一下黑边。
+    // 所以等 1 秒，那时还没显示（Dart 侧显示之前出错）才兜底；显示过就由 SyncVisibility 取消
+    if (!start_hidden) ::SetTimer(GetHandle(), kShowFallbackTimer, 1000, nullptr);
     SyncVisibility();
   });
 
@@ -155,6 +158,7 @@ void FlutterWindow::OnImportLink(std::string link) {
 void FlutterWindow::SyncVisibility() {
   const bool visible =
       ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());
+  if (visible) ::KillTimer(GetHandle(), kShowFallbackTimer);
   for (HWND window :
        {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {
     flutter_controller_->engine()->ProcessExternalWindowMessage(
@@ -216,6 +220,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+
+    case WM_TIMER:
+      if (wparam != kShowFallbackTimer) break;
+      ::KillTimer(hwnd, kShowFallbackTimer);
+      Show();
+      return 0;
 
     // 子窗口每改一次尺寸，引擎都停下来等新尺寸的画面；第一帧以前没有画面，每次白等 100 毫秒。
     // Dart 启动时接连改两次（去掉标题栏、恢复上次的尺寸），推迟到两次都改完再改子窗口，只等一次。
