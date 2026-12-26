@@ -80,6 +80,41 @@ void main() {
     });
   });
 
+  test('别的客户端卸载后留在 HKCU 里的死链接，安装时删掉：系统优先用 HKCU 的，留着就打不开本程序', () {
+    String body(String header) => RegExp('$header.*?\\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(body(r'procedure CurStepChanged\('), contains('RemoveDeadImportLinkProtocols();'));
+    final remove = body(r'procedure RemoveDeadImportLinkProtocols\(\);');
+    expect(remove, contains("RegQueryStringValue(HKCU, Key + '\\shell\\open\\command', '', Command)"));
+    // 程序还在的，是用户装着的另一个客户端，不动；认不出程序路径的（没有 .exe、带环境变量）也不动
+    expect(remove, contains('if (P = 0) or (Pos(\'%\', Exe) > 0) or FileExists(Exe) then Continue;'));
+    expect(remove, contains('RegDeleteKeyIncludingSubkeys(HKCU, Key)'));
+    expect(RegExp('RegDelete').allMatches(remove), hasLength(1));
+    for (final scheme in schemes) {
+      expect(remove, contains("'$scheme'"));
+    }
+  });
+
+  test('两种处理器的内核各几十 MB，只装本机用得到的，升级时删掉上一版装的另一种', () {
+    String section(String name) =>
+        RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1) ?? '';
+    const assets = r'data\flutter_assets\packages\flutter_sing_box\assets\windows';
+    expect(iss, contains('#define KernelDir      "$assets"'));
+    Iterable<String> entries(String name, String key) =>
+        section(name).replaceAll('{#KernelDir}', assets).split('\n').map((l) => l.trim()).where((l) => l.startsWith('$key:'));
+    // 和插件释放内核时一样按机器的处理器选（插件的 windows_arch.dart），不按安装包的
+    for (final (arch, check, other) in [('amd64', 'not IsArm64', 'IsArm64'), ('arm64', 'IsArm64', 'not IsArm64')]) {
+      expect(entries('Files', 'Source').first, contains('\\$assets\\$arch'), reason: '主程序那一行要排除内核');
+      expect(
+        entries('Files', 'Source').where((l) => l.contains('Release\\$assets\\$arch\\*"')).single,
+        allOf(contains('DestDir: "{app}\\$assets\\$arch";'), endsWith('Check: $check')),
+      );
+      expect(
+        entries('InstallDelete', 'Type'),
+        contains('Type: filesandordirs; Name: "{app}\\$assets\\$arch"; Check: $other'),
+      );
+    }
+  });
+
   test('协议的键卸载时不整键删除：别的客户端之后改注册成它们自己的，卸载不能把它们的也删掉', () {
     for (final scheme in schemes) {
       for (final l in registry.where((l) => l.contains('Subkey: "Software\\Classes\\$scheme'))) {

@@ -17,6 +17,8 @@
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing_app"
 #define MyAppExeName   "clash_sing_app.exe"
+; 内核等三个运行时二进制在产物里的位置，下面分 amd64、arm64 两个目录
+#define KernelDir      "data\flutter_assets\packages\flutter_sing_box\assets\windows"
 
 [Setup]
 ; 固定 AppId（升级识别同一应用的关键）
@@ -57,7 +59,15 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 ; 三个运行时二进制(sing-box.exe / libcronet.dll / clash_sing_helper.exe) 是 Flutter asset，
 ; App 首次启动时由 flutter_sing_box 释放到 %LocalAppData%\com.clashsing\...，安装器无需也无法触及
 ; （安装目录 Program Files 在运行时只读）。
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
+; 两种处理器的各几十 MB，只装本机用得到的：和 App 释放时一样按机器的处理器选，ARM 电脑装的也是这个 x64 安装包
+Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "\{#KernelDir}\amd64,\{#KernelDir}\arm64"; Flags: recursesubdirs ignoreversion createallsubdirs
+Source: "build\windows\x64\runner\Release\{#KernelDir}\amd64\*"; DestDir: "{app}\{#KernelDir}\amd64"; Flags: ignoreversion; Check: not IsArm64
+Source: "build\windows\x64\runner\Release\{#KernelDir}\arm64\*"; DestDir: "{app}\{#KernelDir}\arm64"; Flags: ignoreversion; Check: IsArm64
+
+[InstallDelete]
+; v2.4.0 及更早的版本两种都装，升级时删掉用不到的
+Type: filesandordirs; Name: "{app}\{#KernelDir}\amd64"; Check: IsArm64
+Type: filesandordirs; Name: "{app}\{#KernelDir}\arm64"; Check: not IsArm64
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -214,6 +224,29 @@ begin
   if ResultCode <> 0 then Log('icacls grant failed: ' + Dir);
 end;
 
+// 有的客户端卸载后，把协议注册留在用户自己的 HKCU 里。系统优先用 HKCU 的，留着的话导入链接打不开本程序。
+// 只删打开命令指向的程序已经不在的；还在的是用户装着的另一个客户端，不动。认不出程序路径的也不动。
+// 打开命令有带引号和不带引号两种写法，路径里可能有空格，所以取到第一个 .exe 为止。
+procedure RemoveDeadImportLinkProtocols();
+var
+  Schemes: TArrayOfString;
+  I, P: Integer;
+  Key, Command, Exe: String;
+begin
+  Schemes := ['clash', 'clashmeta', 'sing-box'];
+  for I := 0 to GetArrayLength(Schemes) - 1 do
+  begin
+    Key := 'Software\Classes\' + Schemes[I];
+    if not RegQueryStringValue(HKCU, Key + '\shell\open\command', '', Command) then Continue;
+    P := Pos('.exe', Lowercase(Command));
+    Exe := Copy(Command, 1, P + 3);
+    StringChangeEx(Exe, '"', '', True);
+    if (P = 0) or (Pos('%', Exe) > 0) or FileExists(Exe) then Continue;
+    if not RegDeleteKeyIncludingSubkeys(HKCU, Key) then
+      Log('Failed to delete ' + Key);
+  end;
+end;
+
 // 安装完成时预建 ProgramData 服务部署目录并设置 owner/ACL（SID，避免本地化组名）。
 // 二进制本身由 App 首次安装服务时经提权 helper 部署。
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -221,6 +254,7 @@ var
   TargetDir, BinDir: String;
 begin
   if CurStep <> ssPostInstall then Exit;
+  RemoveDeadImportLinkProtocols();
   TargetDir := ExpandConstant('{commonappdata}\ClashSing');
   BinDir := TargetDir + '\bin';
   ForceDirectories(BinDir);
