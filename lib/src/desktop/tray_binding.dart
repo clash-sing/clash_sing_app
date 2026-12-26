@@ -42,7 +42,7 @@ bool Function() trayWindowVisible = windowOnScreen;
 /// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
 /// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。
 ///
-/// 直接听状态，不靠界面重建：macOS 上窗口收起以后没有帧，界面不重建，而菜单这时正要用。
+/// 直接听状态，不靠界面重建：macOS 和 Windows 上窗口收起以后没有帧，界面不重建，而菜单这时正要用。
 class TrayBinding extends StatefulWidget {
   const TrayBinding({super.key, required this.child});
 

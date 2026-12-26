@@ -18,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// 例外：手机形态下没有 VPN 权限、并且电源键上方那一行写得出来时不弹，只给读屏播报一次
 /// （见 `powerHintCanShowFailure`）。电视上连接失败、主屏露在外面、电源键下面写得出原因时
 /// （没给 VPN 权限、规则集下载失败）也不弹，只播报一次（见 `tvHomeShowsFailure`）。
+/// 桌面端窗口收着（在托盘里或最小化）时连接失败也不弹，原因首页和托盘的提示文字里都写着。
 ///
 /// 根级 BlocListener；独立成 widget 便于测试。
 class VpnErrorListener extends StatelessWidget {
