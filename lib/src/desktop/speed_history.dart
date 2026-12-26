@@ -173,10 +173,12 @@ class _SpeedHistoryState extends State<SpeedHistory> {
 
   /// 这一次滑动均匀地画几帧：横着、竖着平均每挪一个像素一帧，见 [_framesFor]。
   /// 网速平稳时线一秒只横着走十几个像素，十几帧就是连续的；大起大落时最多每秒 [_maxFrames] 帧。
+  /// 最少 [_minFrames] 帧：再少的话「此刻」的光晕看得出一级一级；60 Hz 屏幕上正好每 4 次刷新一帧。
   /// Windows 上每一帧都要重画整个窗口，帧数就是开销。
   /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
   int _frames = _maxFrames;
   static const _maxFrames = 30;
+  static const _minFrames = 15;
 
   /// 下一帧的定时器提前这么久到期：60 Hz 屏幕半次刷新，排上的帧正好落在该画的那次刷新上。
   static const _frameLead = Duration(milliseconds: 8);
@@ -302,12 +304,14 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 来了一个新数（或清空了）：曲线从上一秒滑到这一秒，量程跟着换。
   void _advance() {
     if (!_wave) return;
-    // 这一分钟没有流量了，左边只剩平滑的尾巴：量程不动，让它原样滑出去，不跟着放大
-    if (Iterable.generate(_samples.length, _samples.downAt).any((v) => v > _quiet)) {
-      _scaleTo = math.max(_quiet, niceCeiling(_smooth.fold<double>(0, math.max))).toDouble();
-    }
-    // 线贴着基线，滑了也看不出，不为它出帧
-    final flat = _smooth.every((v) => v == 0);
+    final peak = _smooth.fold<double>(0, math.max);
+    final want = math.max(_quiet, niceCeiling(peak)).toDouble();
+    // 大的数移走以后，左边还剩它平滑的尾巴：等尾巴不比这一分钟里的数高了，量程才变小，
+    // 不然尾巴一边往外滑，一边跟着量程一次次放大
+    final seen = Iterable.generate(_samples.length, _samples.downAt).fold(0, math.max) - _quiet;
+    if (want > _scaleTo || peak <= math.max(0, seen) * 1.1) _scaleTo = want;
+    // 整条线贴着基线、高不到半个像素：滑了也看不出，不为它出帧
+    final flat = _heightIn(_scaleTo, peak) * _area.height < 0.5;
     final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0 || flat;
     _cancelFrame();
     _sliding = false;
@@ -331,7 +335,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       rise = math.max(rise, (_heightOf(i, 1) - _from[i]).abs());
     }
     final step = (_area.width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
-    return math.max(step, rise * _area.height).ceil().clamp(1, _maxFrames);
+    return math.max(step, rise * _area.height).ceil().clamp(_minFrames, _maxFrames);
   }
 
   /// [v] 在量程 [scale] 下有多高：0 到 1。
@@ -612,7 +616,7 @@ class _WavePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(left, size.height)
       ..close();
-    // 只切左边：圆点的光晕可以画到上下边以外
+    // 滑出左边缘的那一段不画
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, -size.height, size.width, size.height * 2));
     canvas.drawPath(
@@ -680,24 +684,11 @@ class _WavePainter extends CustomPainter {
     final s = [for (var i = 0; i < n - 1; i++) dx[i] == 0 ? 0.0 : (p[i + 1].dy - p[i].dy) / dx[i]];
     final m = List<double>.filled(n, 0);
     m[0] = s[0];
-    m[n - 1] = s[n - 2];
+    // 最右边那一点平着收：下一秒它变成倒数第二个点、右边的线从平的开始，弯法接得上
+    m[n - 1] = 0;
     for (var i = 1; i < n - 1; i++) {
-      m[i] = s[i - 1] * s[i] <= 0 ? 0 : (s[i - 1] + s[i]) / 2;
-    }
-    for (var i = 0; i < n - 1; i++) {
-      if (s[i] == 0) {
-        m[i] = 0;
-        m[i + 1] = 0;
-        continue;
-      }
-      final a = m[i] / s[i];
-      final b = m[i + 1] / s[i];
-      final h = a * a + b * b;
-      if (h > 9) {
-        final k = 3 / math.sqrt(h);
-        m[i] = k * a * s[i];
-        m[i + 1] = k * b * s[i];
-      }
+      // 两边坡度的调和平均：不超过缓的那一边的两倍，不会过冲
+      m[i] = s[i - 1] * s[i] <= 0 ? 0 : 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]);
     }
     for (var i = 0; i < n - 1; i++) {
       final d = dx[i] / 3;

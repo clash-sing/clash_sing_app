@@ -68,8 +68,9 @@ Future<Future<void> Function(int down)> _start(
   ValueListenable<bool>? tickerMode,
   double height = 48,
   double width = 600,
+  _FakeVpnBloc? vpn,
 }) async {
-  final vpn = _FakeVpnBloc();
+  vpn ??= _FakeVpnBloc();
   addTearDown(vpn.close);
   LiveTraffic.fresh.value = false;
   LiveTraffic.scrub.value = null;
@@ -85,7 +86,7 @@ Future<Future<void> Function(int down)> _start(
   return (int down) async {
     final next = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: down));
     LiveTraffic.track(state, next);
-    vpn.push(next);
+    vpn!.push(next);
     state = next;
     // 状态经流送到部件：第一帧之后部件才收到，它要的那一次重建在第二帧
     await tester.pump();
@@ -156,14 +157,28 @@ Path _stroke(WidgetTester tester) {
 
 /// 出帧的次数跟着线挪的距离走：每挪约一个像素一帧，看起来是连续的；挪得快时最多每秒 30 帧。
 void main() {
-  testWidgets('网速平稳：一秒只横着挪十个像素，画十来帧，不是 30 帧', (tester) async {
+  testWidgets('网速平稳：一秒只横着挪十个像素，画 15 帧，间隔一样长，不是 30 帧', (tester) async {
     final tick = await _start(tester);
     for (var i = 0; i < 12; i++) {
       await tick(_mb);
       await _framesOver(tester, 1);
     }
     await tick(_mb);
-    expect(await _framesOver(tester, 1), inInclusiveRange(9, 13));
+    await tester.pump();
+    final gaps = <int>{};
+    var since = 0;
+    var frames = 0;
+    for (var i = 0; i < 60; i++) {
+      since++;
+      await tester.binding.delayed(_vsync);
+      if (!tester.binding.hasScheduledFrame) continue;
+      await tester.pump();
+      frames++;
+      gaps.add(since);
+      since = 0;
+    }
+    expect(frames, 15);
+    expect(gaps, {4}, reason: '每 4 次刷新一帧，不忽长忽短');
   });
 
   testWidgets('网速大起大落：「此刻」要走大半个图高，帧数自己加上去，每一帧挪得不多，不一跳一跳', (tester) async {
@@ -265,17 +280,79 @@ void main() {
       await _framesOver(tester, 1);
     }
     var lowest = 0.0;
-    for (var i = 0; i < 20; i++) {
+    var frames = 0;
+    for (var i = 0; i < 12; i++) {
       await tick(0);
+      frames = await _eachFrame(tester, () {
+        final now = _heightAt(tester, 1);
+        expect(now, greaterThan(lowest - 0.5), reason: '第 $i 秒');
+        lowest = math.max(lowest, now);
+      });
+    }
+    expect(_stroke(tester).getBounds().height, lessThan(0.6), reason: '尾巴滑完了，看上去是一条平线');
+    expect(frames, 0, reason: '看不出在动就不出帧');
+  });
+
+  testWidgets('大下载停了一分钟、还有小流量：量程等尾巴滑完才变小，尾巴不会一次次又高起来', (tester) async {
+    const height = 120.0;
+    final tick = await _start(tester, height: height);
+    for (var i = 0; i < 3; i++) {
+      await tick(8 * _mb);
+      await _framesOver(tester, 1);
+    }
+    for (var i = 0; i < SpeedSamples.capacity - 2; i++) {
+      await tick(20 * 1024);
+      await _framesOver(tester, 1);
+    }
+    var lowest = 0.0;
+    for (var i = 0; i < 8; i++) {
+      await tick(20 * 1024);
       await _eachFrame(tester, () {
         final now = _heightAt(tester, 1);
         expect(now, greaterThan(lowest - 0.5), reason: '第 $i 秒');
         lowest = math.max(lowest, now);
       });
     }
-    expect(_stroke(tester).getBounds().height, 0, reason: '尾巴滑完了，是一条平线');
+    // 尾巴走完，量程换到小流量那一档：线又看得出高低
+    for (var i = 0; i < 12; i++) {
+      await tick(20 * 1024);
+      await _framesOver(tester, 1);
+    }
+    expect(_head(tester), lessThan(height * 0.6));
+  });
+
+  testWidgets('断开再连上：上一次连接的曲线不留下来', (tester) async {
+    final vpn = _FakeVpnBloc();
+    final tick = await _start(tester, vpn: vpn);
+    for (var i = 0; i < 5; i++) {
+      await tick(8 * _mb);
+      await _framesOver(tester, 1);
+    }
+    expect(_stroke(tester).getBounds().height, greaterThan(10));
+    vpn.push(const VpnState(proxyState: ProxyStopped()));
+    await tester.pump();
+    await tester.pump();
     await tick(0);
+    expect(_stroke(tester).getBounds().height, 0);
     expect(await _framesOver(tester, 1), 0);
+  });
+
+  testWidgets('持续大下载：换到下一秒时，「此刻」左边那一小段线不换弯法', (tester) async {
+    const xs = [566.0, 570.0, 574.0, 577.0];
+    final tick = await _start(tester, height: 80);
+    for (var i = 0; i < 6; i++) {
+      await tick(0);
+      await _framesOver(tester, 1);
+    }
+    for (var i = 0; i < 4; i++) {
+      final before = [for (final x in xs) _heightAt(tester, x)];
+      await tick(8 * _mb);
+      for (final (j, x) in xs.indexed) {
+        expect(_heightAt(tester, x), closeTo(before[j], 0.6), reason: '第 $i 秒，x = $x');
+      }
+      await _framesOver(tester, 1);
+      await tester.pump(_vsync);
+    }
   });
 
   testWidgets('只有零星的后台流量（每秒不到 10 KB）：线是贴着底的平线，不为它出帧', (tester) async {
