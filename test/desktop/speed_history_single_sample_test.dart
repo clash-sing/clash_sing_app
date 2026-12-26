@@ -198,7 +198,7 @@ void main() {
     for (final wait in [const Duration(milliseconds: 400), const Duration(seconds: 2)]) {
       await tester.pump(wait);
       final bounds = _painted(tester).stroke!.getBounds();
-      expect(bounds.left, 0);
+      expect(bounds.left, lessThan(0.01), reason: '线一直连到左边缘');
       expect(bounds.bottom, lessThan(base - 10), reason: '速度一直没变：整条线是平的');
     }
     debugDefaultTargetPlatformOverride = null;
@@ -232,18 +232,17 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('最后一个有流量的样本移出一分钟以后：量程回落也不为它出帧', (tester) async {
+  testWidgets('最后一个有流量的样本移出一分钟、平滑的尾巴也滑完以后：不再出帧', (tester) async {
     final tickSecond = await _start(tester);
     await tickSecond(_mb);
     await tester.pump(const Duration(seconds: 2));
-    for (var i = 0; i < SpeedSamples.capacity - 1; i++) {
+    for (var i = 0; i < SpeedSamples.capacity + 15; i++) {
       await tickSecond(0);
       await tester.pump(const Duration(seconds: 2));
     }
-    // 再来一个 0：1 MB 那一秒移出窗口，一分钟里全是 0，量程从 1 MB 那一档回落
     await tickSecond(0);
     await tester.pump(const Duration(milliseconds: 16));
-    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
+    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量');
     debugDefaultTargetPlatformOverride = null;
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
@@ -34,8 +36,8 @@ const _mb = 1048576;
 /// 一帧的间隔：60 Hz 的屏幕。
 const _vsync = Duration(microseconds: 16667);
 
-/// 只有曲线，宽 600。[tickers] 为 false 时像被别的页面盖住（[TickerMode] 关着）。
-Widget _app(VpnBloc vpn, ValueListenable<bool> tickers, double height) => BlocProvider<VpnBloc>.value(
+/// 只有曲线。[tickers] 为 false 时像被别的页面盖住（[TickerMode] 关着）。
+Widget _app(VpnBloc vpn, ValueListenable<bool> tickers, double height, double width) => BlocProvider<VpnBloc>.value(
   value: vpn,
   child: MaterialApp(
     theme: lightTheme,
@@ -49,7 +51,7 @@ Widget _app(VpnBloc vpn, ValueListenable<bool> tickers, double height) => BlocPr
         body: Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
-            width: 600,
+            width: width,
             height: height,
             child: const SpeedHistory.wave(key: ValueKey('wave'), fill: Color(0xFFFFFFFF), line: Color(0xFF2F5BE0)),
           ),
@@ -65,6 +67,7 @@ Future<Future<void> Function(int down)> _start(
   bool tickers = true,
   ValueListenable<bool>? tickerMode,
   double height = 48,
+  double width = 600,
 }) async {
   final vpn = _FakeVpnBloc();
   addTearDown(vpn.close);
@@ -78,7 +81,7 @@ Future<Future<void> Function(int down)> _start(
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   var state = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 0));
   vpn.push(state);
-  await tester.pumpWidget(_app(vpn, tickerMode ?? ValueNotifier(tickers), height));
+  await tester.pumpWidget(_app(vpn, tickerMode ?? ValueNotifier(tickers), height, width));
   return (int down) async {
     final next = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: down));
     LiveTraffic.track(state, next);
@@ -106,6 +109,36 @@ Future<int> _framesOver(WidgetTester tester, double seconds) async {
 double _head(WidgetTester tester) {
   final m = _stroke(tester).computeMetrics().single;
   return m.getTangentForOffset(m.length)!.position.dy;
+}
+
+/// 走完这一秒，[each] 在画出的每一帧之后看一眼。
+Future<int> _eachFrame(WidgetTester tester, void Function() each) async {
+  var frames = 0;
+  for (var i = 0; i < 60; i++) {
+    await tester.binding.delayed(_vsync);
+    if (!tester.binding.hasScheduledFrame) continue;
+    frames++;
+    await tester.pump();
+    each();
+  }
+  return frames;
+}
+
+/// 线在 [x] 处的高度，从上往下量。
+double _heightAt(WidgetTester tester, double x) {
+  final m = _stroke(tester).computeMetrics().single;
+  var lo = 0.0;
+  var hi = m.length;
+  // 线从左往右走，不回头：二分找到 x
+  for (var i = 0; i < 40; i++) {
+    final mid = (lo + hi) / 2;
+    if (m.getTangentForOffset(mid)!.position.dx < x) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return m.getTangentForOffset(hi)!.position.dy;
 }
 
 /// 曲线这一帧描的那条线。
@@ -158,6 +191,91 @@ void main() {
     expect((last - from).abs(), greaterThan(height * 0.4), reason: '这一秒真的走了很远');
     expect(frames, inInclusiveRange(24, 31));
     expect(biggest, lessThan(height * 0.05));
+  });
+
+  testWidgets('网速中等起伏：「此刻」走二三十个像素，每一帧只挪一两个像素', (tester) async {
+    final tick = await _start(tester, height: 120);
+    for (var i = 0; i < 12; i++) {
+      await tick(4 * _mb);
+      await _framesOver(tester, 1);
+    }
+    await tick(2 * _mb);
+    await tester.pump();
+    final from = _head(tester);
+    var last = from;
+    var biggest = 0.0;
+    await _eachFrame(tester, () {
+      final now = _head(tester);
+      biggest = math.max(biggest, (now - last).abs());
+      last = now;
+    });
+    expect((last - from).abs(), inInclusiveRange(20, 35), reason: '这一秒走了二三十个像素');
+    expect(biggest, lessThan(2.6));
+  });
+
+  testWidgets('小流量时突然大下载：量程一下大几百倍，线也是慢慢换过去，不先塌到底再升起来', (tester) async {
+    const height = 120.0;
+    final tick = await _start(tester, height: height);
+    for (var i = 0; i < 12; i++) {
+      await tick(60 * 1024);
+      await _framesOver(tester, 1);
+    }
+    await tick(12 * _mb);
+    await tester.pump();
+    var head = _head(tester);
+    var middle = _heightAt(tester, 540);
+    var biggest = 0.0;
+    await _eachFrame(tester, () {
+      final (h, m) = (_head(tester), _heightAt(tester, 540));
+      biggest = [biggest, (h - head).abs(), (m - middle).abs()].reduce(math.max);
+      (head, middle) = (h, m);
+    });
+    expect(middle, greaterThan(height * 0.9), reason: '以前的小流量在新的量程里几乎贴着底');
+    expect(biggest, lessThan(height * 0.06));
+  });
+
+  testWidgets('数据满一分钟：最旧的一秒从左边滑出去，换到下一秒时整条线都接得上', (tester) async {
+    const width = 740.0;
+    final tick = await _start(tester, height: 120, width: width);
+    // 起伏的流量：最旧的那一秒每次都不一样
+    int at(int i) => (3 + 2 * math.sin(i * 1.3)) * _mb ~/ 1;
+    const xs = [0.5, 3.0, 8.0, 14.0, 30.0, 200.0, 700.0];
+    for (var i = 0; i < 70; i++) {
+      final before = [if (i > 0) for (final x in xs) _heightAt(tester, x)];
+      await tick(at(i));
+      if (i > 0) {
+        for (final (j, x) in xs.indexed) {
+          expect(_heightAt(tester, x), closeTo(before[j], 0.1), reason: '第 $i 秒，x = $x');
+        }
+      }
+      await _framesOver(tester, 1);
+      await tester.pump(_vsync);
+    }
+  });
+
+  testWidgets('下载停了一分钟：剩下的那点尾巴原样从左边滑出去，不会因为量程变小又高起来', (tester) async {
+    const height = 120.0;
+    final tick = await _start(tester, height: height);
+    for (var i = 0; i < 3; i++) {
+      await tick(8 * _mb);
+      await _framesOver(tester, 1);
+    }
+    for (var i = 0; i < SpeedSamples.capacity - 2; i++) {
+      await tick(0);
+      await _framesOver(tester, 1);
+    }
+    var lowest = 0.0;
+    for (var i = 0; i < 20; i++) {
+      await tick(0);
+      await _eachFrame(tester, () {
+        final now = _heightAt(tester, 1);
+        expect(now, greaterThan(lowest - 0.5), reason: '第 $i 秒');
+        lowest = math.max(lowest, now);
+      });
+    }
+    expect(_stroke(tester).getBounds().height, 0, reason: '尾巴滑完了，是一条平线');
+    await tick(0);
+    expect(await _framesOver(tester, 1), 0);
   });
 
   testWidgets('只有零星的后台流量（每秒不到 10 KB）：线是贴着底的平线，不为它出帧', (tester) async {
