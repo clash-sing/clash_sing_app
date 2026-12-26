@@ -194,9 +194,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 这一块现在能不能动：被别的页面盖着（[TickerMode] 关着）时不要帧。
   bool _tickersOn = true;
 
-  /// 量程（字节每秒）：滑动开始时的和滑完时的。换量程时每个点从旧量程下的高度走到新量程下的高度，
+  /// 这一次滑完时的量程（字节每秒）。换量程时每个点从 [_from] 里的高度走到新量程下的高度，
   /// 不是量程的数自己慢慢变：大小差几百倍时，那样整条线第一帧就塌到底。
-  double _scaleFrom = _quiet + 0.0;
   double _scaleTo = _quiet + 0.0;
 
   /// 每秒不到这么多字节的，曲线上画成没有流量：系统的后台流量断断续续，几百个字节也画的话，
@@ -208,11 +207,31 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 比 [_samples] 多留两个：一个正从左边滑出去，它左边再留一个，滑完丢掉时看得见的线不变弯法。
   final _smooth = <double>[];
 
+  /// 这一次滑动开始时每个点有多高（0 到 1），和 [_smooth] 一一对应：来新的一秒时线正画在哪里，就从哪里接着走。
+  final _from = <double>[];
+
+  /// 第 [i] 个点走到 [e]（0 是滑动开始，1 是滑完）时有多高：0 到 1。
+  double _heightOf(int i, double e) => _from[i] + (_heightIn(_scaleTo, _smooth[i]) - _from[i]) * e;
+
+  /// 滑动走到哪里了：0 到 1，两头慢中间快。
+  double get _eased => Curves.easeInOut.transform(_slide.value);
+
   void _addSmooth(int down) {
+    // 上一次滑动一帧也没画过（窗口收着、被别的页面盖着时照样来数）：按已经滑完算，
+    // 不然这几秒的点全堆在盖住那一刻的高度，露出来时再一起散开
+    final e = _sliding && _slideFrom == null ? 1.0 : _eased;
+    for (var i = 0; i < _from.length; i++) {
+      _from[i] = _heightOf(i, e);
+    }
+    // 新的点从上一秒那个点的高度起步；第一个数从基线升上去
+    _from.add(_from.lastOrNull ?? 0);
     final v = smoothSpeed(_smooth.lastOrNull, math.max(0, down - _quiet));
     // 平滑的尾巴永远到不了 0：在图上不到一个像素就当没有，线才停得下来
     _smooth.add(v < _quiet / 100 ? 0 : v);
-    if (_smooth.length > SpeedSamples.capacity + 2) _smooth.removeAt(0);
+    if (_smooth.length > SpeedSamples.capacity + 2) {
+      _smooth.removeAt(0);
+      _from.removeAt(0);
+    }
   }
 
   bool get _wave => widget.waveFill != null;
@@ -283,7 +302,6 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 来了一个新数（或清空了）：曲线从上一秒滑到这一秒，量程跟着换。
   void _advance() {
     if (!_wave) return;
-    _scaleFrom = _scaleTo;
     // 这一分钟没有流量了，左边只剩平滑的尾巴：量程不动，让它原样滑出去，不跟着放大
     if (Iterable.generate(_samples.length, _samples.downAt).any((v) => v > _quiet)) {
       _scaleTo = math.max(_quiet, niceCeiling(_smooth.fold<double>(0, math.max))).toDouble();
@@ -294,11 +312,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     _cancelFrame();
     _sliding = false;
     if (still) {
-      _scaleFrom = _scaleTo;
       _slide.value = 1;
     } else {
-      // 第一个数：从基线升上去，量程直接用它的
-      if (_samples.length == 1) _scaleFrom = _scaleTo;
       _frames = _framesFor();
       _slide.value = 0;
       _slideFrom = null;
@@ -310,10 +325,10 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 这一秒要画几帧，线才看着是连续的。
   int _framesFor() {
     if (_area.isEmpty) return _maxFrames;
-    // 竖着走得最远的一个点：「此刻」从上一秒的数走到这一秒的，换量程时整条线一起走
-    var rise = (_heightIn(_scaleTo, _smooth.last) - _heightIn(_scaleFrom, _beforeLast)).abs();
-    for (final v in _smooth) {
-      rise = math.max(rise, (_heightIn(_scaleTo, v) - _heightIn(_scaleFrom, v)).abs());
+    // 竖着走得最远的一个点：「此刻」从上一秒的高度走到这一秒的，换量程时整条线一起走
+    var rise = 0.0;
+    for (var i = 0; i < _smooth.length; i++) {
+      rise = math.max(rise, (_heightOf(i, 1) - _from[i]).abs());
     }
     final step = (_area.width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
     return math.max(step, rise * _area.height).ceil().clamp(1, _maxFrames);
@@ -321,9 +336,6 @@ class _SpeedHistoryState extends State<SpeedHistory> {
 
   /// [v] 在量程 [scale] 下有多高：0 到 1。
   static double _heightIn(double scale, double v) => math.min(1.0, v / scale);
-
-  /// 上一秒的数；这是第一秒时是 0。
-  double get _beforeLast => _smooth.length < 2 ? 0 : _smooth[_smooth.length - 2];
 
   @override
   void dispose() {
@@ -345,6 +357,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       if (_samples.length > 0) {
         _samples.clear();
         _smooth.clear();
+        _from.clear();
         _advance();
         _tick.value++;
       }
@@ -574,13 +587,11 @@ class _WavePainter extends CustomPainter {
         ..moveTo(0, base)
         ..lineTo(size.width, base);
     } else {
-      final smooth = state._smooth;
-      final m = smooth.length;
+      final m = state._smooth.length;
       final t = state._slide.value;
-      final e = Curves.easeInOut.transform(t);
-      double y(double from, double to) => base - (from + (to - from) * e) * (base - top);
-      for (final v in smooth) {
-        ys.add(y(_SpeedHistoryState._heightIn(state._scaleFrom, v), _SpeedHistoryState._heightIn(state._scaleTo, v)));
+      final e = state._eased;
+      for (var i = 0; i < m; i++) {
+        ys.add(base - state._heightOf(i, e) * (base - top));
       }
       // 新来的一秒从右边滑进来：旧的点整体往左走，最右边那个点从上一秒的高度走到这一秒的高度
       double x(int i) => head - (m - 1 - i) * step + (1 - t) * step;
@@ -588,13 +599,7 @@ class _WavePainter extends CustomPainter {
         // 第一个数还看得见：连上以前没有流量，线贴着基线，从第一个数的前一秒才开始往上
         if (m <= SpeedSamples.capacity + 1) Offset(x(-1), base),
         for (var i = 0; i < m - 1; i++) Offset(x(i), ys[i]),
-        Offset(
-          head,
-          y(
-            _SpeedHistoryState._heightIn(state._scaleFrom, state._beforeLast),
-            _SpeedHistoryState._heightIn(state._scaleTo, smooth[m - 1]),
-          ),
-        ),
+        Offset(head, ys.last),
       ];
       // 从左边缘起笔；最旧的一秒已经滑出去一部分时从它那里起笔，左边缘以外的不画
       left = math.min(0, pts.first.dx);

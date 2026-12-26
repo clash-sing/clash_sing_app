@@ -345,4 +345,95 @@ void main() {
     await tester.pump();
     expect(await _framesOver(tester, 0.2), greaterThan(0), reason: '露出来以后接着滑');
   });
+
+  testWidgets('上一秒没滑完就来了新的一秒：换量程换到一半，线从画着的高度接着走', (tester) async {
+    const width = 600.0;
+    const head = width - SpeedHistory.waveTail;
+    final tick = await _start(tester, height: 80, width: width);
+    for (var i = 0; i < 12; i++) {
+      await tick(60 * 1024);
+      await _framesOver(tester, 1);
+    }
+    await tick(12 * _mb);
+    final start = _heightAt(tester, 540);
+    await tester.pump(const Duration(milliseconds: 500));
+    final (history, now) = (_heightAt(tester, 540), _heightAt(tester, head));
+    expect(history, greaterThan(start + 5), reason: '量程正换到一半');
+    await tick(12 * _mb);
+    expect(_heightAt(tester, 540), closeTo(history, 0.1), reason: '以前的点从画着的高度接着走');
+    expect(_heightAt(tester, head), closeTo(now, 0.1), reason: '「此刻」从画着的高度接着走');
+    await _framesOver(tester, 1);
+    await tester.pump(_vsync);
+    expect(_heightAt(tester, 540), greaterThan(80 * 0.9), reason: '滑完时以前的小流量贴着底');
+  });
+
+  testWidgets('上一秒没滑完就来了新的一秒：数据满一分钟，正从左边滑出去的点也从画着的高度接着走', (tester) async {
+    const width = 600.0;
+    const head = width - SpeedHistory.waveTail;
+    const step = head / (SpeedSamples.capacity - 1);
+    final tick = await _start(tester, height: 120, width: width);
+    // 起伏的流量：每个点的高度都不一样
+    for (var i = 0; i < 65; i++) {
+      await tick((3 + 2 * math.sin(i * 1.3)) * _mb ~/ 1);
+      await _framesOver(tester, 1);
+    }
+    await tick(40 * _mb);
+    await tester.pump(const Duration(milliseconds: 500));
+    // 滑到一半：几秒前的点在它该到的地方右边半格。60 秒前的已经在左边缘以外，59 秒前的正往外走
+    const agos = [1, 2, 3, 10, 30, 58, 59, 60];
+    final before = [for (final ago in agos) _heightAt(tester, head - (ago - 0.5) * step)];
+    final now = _heightAt(tester, head);
+    await tick(40 * _mb);
+    for (final (j, ago) in agos.indexed) {
+      expect(_heightAt(tester, head - ago * step), closeTo(before[j], 0.1), reason: '画着的高度接不上：$ago 秒前的点');
+    }
+    expect(_heightAt(tester, head), closeTo(now, 0.1), reason: '画着的高度接不上：「此刻」');
+  });
+
+  testWidgets('滑到一半被盖住，盖着时又来了几秒：露出来时每个点在自己的高度上，不堆在盖住那一刻的高度', (tester) async {
+    const width = 600.0;
+    const height = 80.0;
+    const head = width - SpeedHistory.waveTail;
+    const step = head / (SpeedSamples.capacity - 1);
+    final tickers = ValueNotifier(true);
+    addTearDown(tickers.dispose);
+    final tick = await _start(tester, tickerMode: tickers, height: height, width: width);
+    for (var i = 0; i < 12; i++) {
+      await tick(60 * 1024);
+      await _framesOver(tester, 1);
+    }
+    await tick(12 * _mb);
+    await tester.pump(const Duration(milliseconds: 300));
+    tickers.value = false;
+    await tester.pump();
+    // 盖着的时候来的几秒：大小不一样，量程都是 20 MB
+    for (final v in [30 * _mb, 6 * _mb, 20 * _mb]) {
+      await tick(v);
+      expect(await _framesOver(tester, 1), 0);
+    }
+    tickers.value = true;
+    await tester.pump();
+    // 画的数减掉 10 KB 再平滑（见 smoothSpeed）；图上下各留一点边
+    double? last = 50.0 * 1024;
+    final smooth = [for (final v in [12, 30, 6, 20]) last = smoothSpeed(last, v * _mb - 10 * 1024)];
+    double y(double v) => (height - 1.5) - v / (20 * _mb) * (height - 1.5 - 8);
+    // 最新的一秒刚要滑进来：它前面的一秒还在最右边，再往前的各差一格
+    expect(_heightAt(tester, head), closeTo(y(smooth[2]), 0.3), reason: '1 秒前');
+    expect(_heightAt(tester, head - step), closeTo(y(smooth[1]), 0.3), reason: '2 秒前');
+    expect(_heightAt(tester, head - 2 * step), closeTo(y(smooth[0]), 0.3), reason: '3 秒前');
+    expect(_heightAt(tester, 400), closeTo(height - 1.5, 0.3), reason: '以前的小流量贴着底');
+  });
+
+  testWidgets('换量程的那一秒：帧数按线真正挪的最远距离算，历史点挪十八个像素就画二十来帧', (tester) async {
+    final tick = await _start(tester, height: 80);
+    for (var i = 0; i < 12; i++) {
+      await tick(61 * 1024);
+      await _framesOver(tester, 1);
+    }
+    final from = _heightAt(tester, 540);
+    await tick(152 * 1024);
+    final frames = await _framesOver(tester, 1);
+    expect(_heightAt(tester, 540) - from, inInclusiveRange(16, 20), reason: '历史点挪了约十八个像素');
+    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上');
+  });
 }
