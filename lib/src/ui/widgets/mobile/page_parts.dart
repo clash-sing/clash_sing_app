@@ -884,7 +884,6 @@ class IdleActionButton extends StatelessWidget {
     this.busy = false,
     this.spokenLabel,
     this.quiet = false,
-    this.minWidth = 148,
   });
 
   final String label;
@@ -897,7 +896,6 @@ class IdleActionButton extends StatelessWidget {
 
   /// 连接中的「取消」、失败时的「看日志」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
   final bool quiet;
-  final double minWidth;
   final VoidCallback onTap;
 
   @override
@@ -925,7 +923,7 @@ class IdleActionButton extends StatelessWidget {
             onTap: busy ? null : onTap,
             // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
             child: Container(
-              constraints: BoxConstraints(minWidth: minWidth),
+              constraints: const BoxConstraints(minWidth: 148),
               height: PointerDensity.row + 4,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),

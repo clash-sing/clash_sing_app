@@ -34,11 +34,12 @@ void main() {
     return rig;
   }
 
-  testWidgets('「看日志」和「重试」并排，点了去日志；窗口最窄时也在', (tester) async {
+  testWidgets('「看日志」和「重试」并排，一样大，点了去日志；窗口最窄时也在', (tester) async {
     var opened = 0;
     for (final size in const [Size(638, 660), Size(448, 560)]) {
       await open(tester, size: size, onLogs: () => opened++);
       expect(tester.getCenter(find.byKey(logs)).dy, tester.getCenter(find.byKey(retry)).dy);
+      expect(tester.getSize(find.byKey(logs)), tester.getSize(find.byKey(retry)));
       expect(tester.getRect(find.byKey(logs)).left, greaterThan(tester.getRect(find.byKey(retry)).right));
       await tester.tap(find.byKey(logs));
       await tester.pump();

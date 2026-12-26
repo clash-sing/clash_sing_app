@@ -1311,7 +1311,6 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 key: const ValueKey('home-idle-logs'),
                                 label: l10n.viewLogs,
                                 quiet: true,
-                                minWidth: 0,
                                 onTap: openLogs,
                               ),
                           ],
