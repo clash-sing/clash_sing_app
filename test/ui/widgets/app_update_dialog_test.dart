@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
@@ -11,9 +12,12 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/recording_vpn_bloc.dart';
 import '../../helpers/tv_mode_helper.dart';
 
 /// 安卓「发现新版本」：更新 → 下载 →（允许安装应用）→ 系统的安装界面；哪一步不成都能去下载页。
@@ -61,12 +65,14 @@ void main() {
   const mb = 1024 * 1024;
   final apk = File('/cache/update/new.apk');
   late _FakeUpdater updater;
+  late RecordingVpnBloc vpn;
   late S l10n;
   late AppUpdater original;
 
   setUp(() {
     original = AppUpdater.instance;
     AppUpdater.instance = updater = _FakeUpdater();
+    vpn = RecordingVpnBloc();
   });
   tearDown(() => AppUpdater.instance = original);
 
@@ -84,12 +90,15 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: tv ? tvLightTheme : lightTheme,
-        locale: locale,
-        localizationsDelegates: S.localizationsDelegates,
-        supportedLocales: S.supportedLocales,
-        home: const Scaffold(body: SizedBox.expand(key: ValueKey('home'))),
+      BlocProvider<VpnBloc>.value(
+        value: vpn,
+        child: MaterialApp(
+          theme: tv ? tvLightTheme : lightTheme,
+          locale: locale,
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(body: SizedBox.expand(key: ValueKey('home'))),
+        ),
       ),
     );
     final context = tester.element(find.byKey(const ValueKey('home')));
@@ -170,6 +179,110 @@ void main() {
     // 在系统的安装界面点了取消，回来还能再装
     await press(tester, l10n.updateInstall);
     expect(updater.installed, [apk.path, apk.path]);
+  });
+
+  /// 下载好，走到打开安装界面这一步
+  Future<void> downloaded(WidgetTester tester) async {
+    await open(tester);
+    await press(tester, l10n.updateNow);
+    updater.done.complete(apk);
+    await settle(tester);
+  }
+
+  testWidgets('连着的时候：先断开，等断开了才打开安装界面', (tester) async {
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    expect(vpn.events, [isA<VpnStopRequested>()]);
+    expect(updater.installed, isEmpty, reason: '隧道还在时被覆盖安装，系统会一直拦住这个 App 的网络');
+
+    vpn.push(const VpnState(proxyState: ProxyStopping()));
+    await settle(tester);
+    expect(updater.installed, isEmpty);
+
+    vpn.push(const VpnState());
+    await settle(tester);
+    expect(updater.installed, [apk.path]);
+  });
+
+  testWidgets('没有连着：不发断开，直接打开安装界面', (tester) async {
+    await downloaded(tester);
+    expect(vpn.events, isEmpty);
+    expect(updater.installed, [apk.path]);
+  });
+
+  testWidgets('系统还不允许安装应用：先不断开', (tester) async {
+    updater.allowed = false;
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    expect(find.text(l10n.updateAllowInstallTitle), findsOneWidget);
+    expect(vpn.events, isEmpty);
+  });
+
+  testWidgets('断开迟迟没有完成：5 秒后照样能装', (tester) async {
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(updater.installed, [apk.path]);
+  });
+
+  testWidgets('等断开时点了「取消」：不再打开安装界面，断开以后重新连上', (tester) async {
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    await press(tester, l10n.cancel);
+    expect(vpn.events, [isA<VpnStopRequested>()], reason: '还没断开时发连接，内核不理');
+    vpn.push(const VpnState());
+    await settle(tester);
+    expect(find.byType(AppUpdateDialog), findsNothing);
+    expect(updater.installed, isEmpty);
+    expect(vpn.events.last, isA<VpnStartRequested>());
+  });
+
+  testWidgets('等断开时又点「安装」：只打开一次安装界面', (tester) async {
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    await press(tester, l10n.updateInstall);
+    vpn.push(const VpnState());
+    await settle(tester);
+    expect(vpn.events, [isA<VpnStopRequested>()]);
+    expect(updater.installed, [apk.path]);
+  });
+
+  testWidgets('等断开时 App 到了后台：停在「安装」，回来再点', (tester) async {
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await downloaded(tester);
+    await background(tester);
+    vpn.push(const VpnState());
+    await settle(tester);
+    expect(updater.installed, isEmpty, reason: 'App 在后台时系统不让打开安装界面');
+    await foreground(tester);
+    await press(tester, l10n.updateInstall);
+    expect(updater.installed, [apk.path]);
+  });
+
+  for (final back in [false, true]) {
+    testWidgets('断开以后没有装，${back ? '按返回键' : '点「取消」'}关掉对话框：重新连上', (tester) async {
+      vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await downloaded(tester);
+      vpn.push(const VpnState());
+      await settle(tester);
+      expect(vpn.events, [isA<VpnStopRequested>()]);
+      if (back) {
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+      } else {
+        await press(tester, l10n.cancel);
+      }
+      expect(find.byType(AppUpdateDialog), findsNothing);
+      expect(vpn.events, [isA<VpnStopRequested>(), isA<VpnStartRequested>()]);
+    });
+  }
+
+  testWidgets('本来就没有连着：关掉对话框不去连接', (tester) async {
+    await downloaded(tester);
+    await press(tester, l10n.cancel);
+    expect(find.byType(AppUpdateDialog), findsNothing);
+    expect(vpn.events, isEmpty);
   });
 
   testWidgets('下载中点「取消」：对话框关掉，下载停下', (tester) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -18,6 +19,8 @@ import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -80,6 +83,8 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _doublePress?.cancel();
     _cancelToken.cancel();
+    // 断开以后没有装，对话框关掉了
+    _disconnected?.add(const VpnStartRequested());
     super.dispose();
   }
 
@@ -137,12 +142,17 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   }
 
   Future<void> _install() async {
+    if (_disconnecting) return;
     try {
       final allowed = await AppUpdater.instance.canInstall();
       if (!mounted) return;
       if (!allowed) return setState(() => _phase = _Phase.allowInstall);
       setState(() => _phase = isDesktopPlatform ? _Phase.installing : _Phase.ready);
-      if (isDesktopPlatform) {
+      if (!isDesktopPlatform) {
+        await _disconnect();
+        // 等断开的时候 App 到了后台：停在「安装」，等用户回来点
+        if (!mounted || !_inForeground) return;
+      } else {
         final l10n = S.of(context);
         _announce(
           '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.serviceInstalling}',
@@ -156,6 +166,26 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       if (isDesktopPlatform) _apk = null;
       _fail(e);
     }
+  }
+
+  bool _disconnecting = false;
+
+  /// 为了安装断开过连接时不为空：没有装就关掉对话框时，用它重新连上
+  VpnBloc? _disconnected;
+
+  /// 安卓：连着的时候 App 被新版本覆盖，系统有时会一直拦住它收到的数据，重启手机才恢复
+  /// （安卓系统的缺陷），所以先断开再安装。
+  Future<void> _disconnect() async {
+    final vpn = context.read<VpnBloc>();
+    if (vpn.state.proxyState is ProxyStopped) return;
+    _disconnecting = true;
+    final stopped = vpn.stream.firstWhere((s) => s.proxyState is ProxyStopped);
+    vpn.add(const VpnStopRequested());
+    // 没有断开成也接着装：装好以后多半能用
+    await stopped.timeout(const Duration(seconds: 5), onTimeout: () => vpn.state);
+    _disconnecting = false;
+    // 等的时候对话框关掉了：不装了，重新连上
+    mounted ? _disconnected = vpn : vpn.add(const VpnStartRequested());
   }
 
   Future<void> _openInstallSettings() async {
