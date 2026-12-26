@@ -314,11 +314,11 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 选中项的自动选择组），新的节点出现时和它比，不和紧挨着的上一个状态比。离开已连接时清掉。
   String? _lastExitNode;
 
-  /// 界面看不见时换了节点：出口 IP 等回到前台再取。
+  /// 界面看不见时换了节点或出站模式：出口 IP 等回到前台再取。
   bool _exitIpStale = false;
   late final AppLifecycleListener _lifecycle;
 
-  /// 换了节点以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
+  /// 换了节点或出站模式以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
   /// 取一次。界面看不见时（后台、收进托盘）先不取：自动选择组定期测速也会换节点，没有人在看
   /// 的时候不去请求查询站点。
   void _refreshExitIp() {
@@ -421,7 +421,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           listenWhen: (previous, current) =>
               exitIpChanged(previous.proxyState, current.proxyState),
           listener: (context, state) {
-            // 这一次取的就是最新的出口：界面看不见时换节点留下的那次不用再取
+            // 这一次取的就是最新的出口：界面看不见时换节点或出站模式留下的那次不用再取
             _exitIpStale = false;
             context.read<HomeConnectCubit>().refresh();
           },
@@ -494,6 +494,15 @@ class _HomePageMobileState extends State<HomePageMobile>
               current.proxyState is ProxyStarted &&
               previous.clashMode?.currentMode != current.clashMode?.currentMode,
           listener: (context, state) => _rememberLast(context),
+        ),
+        // 连接中切换了出站模式：出口也变了，重新获取出口 IP。直连时没有当前节点，切回来又是
+        // 同一个节点，上面按节点名比的那一处看不到。上一个模式为空是刚连上、第一次收到模式，不取
+        BlocListener<VpnBloc, VpnState>(
+          listenWhen: (previous, current) =>
+              current.proxyState is ProxyStarted &&
+              previous.clashMode != null &&
+              previous.clashMode?.currentMode != current.clashMode?.currentMode,
+          listener: (context, state) => _refreshExitIp(),
         ),
       ],
       // 鼠标操作的平台、在桌面主框架里：从上到下三层（见 _buildDesktop）

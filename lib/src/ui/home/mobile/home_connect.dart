@@ -189,7 +189,8 @@ bool exitIpChanged(ProxyState previous, ProxyState current) {
 /// 连接中当前节点从 [previous] 换成了 [current]（手动换了节点，或自动选择组换了节点）之后，
 /// 出口变了，要重新获取出口 IP。只比较节点名：延迟数字更新不算换节点。
 ///
-/// 有一边没有节点（刚连上、断开、切成直连）不在这里取：连上和断开由 [exitIpChanged] 管。
+/// 有一边没有节点（刚连上、断开、切成直连）不在这里取：连上和断开由 [exitIpChanged] 管，
+/// 切换出站模式由主页对模式的监听管。
 bool exitNodeChanged(String? previous, String? current) =>
     previous != null && current != null && previous != current;
 

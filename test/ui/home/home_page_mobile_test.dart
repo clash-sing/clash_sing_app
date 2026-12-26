@@ -1952,6 +1952,52 @@ void main() {
     });
   });
 
+  group('连接中切换出站模式：出口 IP', () {
+    ClientClashMode mode(String current) =>
+        ClientClashMode(modes: const ['Rule', 'Direct', 'Global'], currentMode: current);
+
+    testWidgets('切到直连、再切回规则：各重新获取一次', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：当前节点是 node-0');
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Direct')));
+      await settle(tester);
+      expect(rig.proxies.state.selectedGroupItem, isNull, reason: '前提：直连时没有当前节点');
+      expect(rig.ipCalls, calls + 1, reason: '切到直连以后没有重新获取出口 IP');
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Rule')));
+      await settle(tester);
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：切回来还是原来的节点');
+      expect(rig.ipCalls, calls + 2, reason: '从直连切回规则以后没有重新获取出口 IP');
+    });
+
+    testWidgets('刚连上，第一次收到模式：不取，只由连上那一下取', (tester) async {
+      final rig = await open(tester, connected: false);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await settle(tester);
+      expect(rig.vpn.state.clashMode, isNull, reason: '前提：还没收到模式');
+      expect(rig.ipCalls, calls + 1, reason: '前提：连上时取一次');
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Rule')));
+      await settle(tester);
+      expect(rig.ipCalls, calls + 1, reason: '第一次收到模式时又取了一次出口 IP');
+    });
+
+    testWidgets('模式和节点一起换：只取一次', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode(ClashMode.global)));
+      await tester.pump();
+      final node = ClientGroupItem(tag: 'node-1', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await settle(tester);
+      expect(rig.ipCalls, calls + 1);
+    });
+  });
+
   group('测速按钮和整组估算', () {
     // 主页的测速结论按这个键记（见 home_page_mobile.dart 的 homeLatencyKey）
     const key = '@home/proxy';
