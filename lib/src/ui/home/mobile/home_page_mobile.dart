@@ -1032,13 +1032,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SvgPicture.asset(
-                    'assets/images/logo.svg',
-                    width: 72,
-                    height: 72,
-                    colorFilter: ColorFilter.mode(tone.mut, BlendMode.srcIn),
-                    excludeFromSemantics: true,
-                  ),
+                  const _AsleepLogo(),
                   const SizedBox(height: 28),
                   Text(
                     l10n.noSubscriptionsYet,
@@ -1136,14 +1130,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SvgPicture.asset(
-                          'assets/images/logo.svg',
-                          key: const ValueKey('home-idle-logo'),
-                          width: 72,
-                          height: 72,
-                          colorFilter: ColorFilter.mode(failed ? tone.mut : tone.sel, BlendMode.srcIn),
-                          excludeFromSemantics: true,
-                        ),
+                        const _AsleepLogo(key: ValueKey('home-idle-logo')),
                         const SizedBox(height: 28),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -2736,4 +2723,18 @@ class _RawReason extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 桌面主页没连着时中间的标志：闭着眼的猫，淡一半（和托盘图标同一个意思：睁眼是已连接）。
+class _AsleepLogo extends StatelessWidget {
+  const _AsleepLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        'assets/images/logo-asleep.svg',
+        width: 72,
+        height: 72,
+        colorFilter: ColorFilter.mode(AppTone.of(context).sel.withValues(alpha: .5), BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
 }

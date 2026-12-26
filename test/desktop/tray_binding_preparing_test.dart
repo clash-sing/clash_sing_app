@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
@@ -16,11 +18,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/recording_vpn_bloc.dart';
 
+class _NoSubscriptions extends SubscriptionItemCubit {
+  @override
+  Future<void> ensureLoaded(int profileId) async {}
+}
+
 /// 托盘菜单：连接请求已经被接受、前置检查还在走的这一段（内核还停着）也写「取消连接」，
 /// 点了是取消这一次连接。
 void main() {
   late RecordingVpnBloc vpn;
   late ProfileCubit profile;
+  late GroupCubit groups;
 
   /// 最近一次交给托盘的菜单，和点「连接 / 断开」那一项时调的回调。
   TrayMenuModel? model;
@@ -29,6 +37,7 @@ void main() {
   setUp(() {
     vpn = RecordingVpnBloc();
     profile = ProfileCubit(vpnBloc: vpn, initialProfileId: 1);
+    groups = GroupCubit(vpnBloc: vpn, profileCubit: profile, subscriptionItemCubit: _NoSubscriptions());
     model = null;
     power = null;
     traySync =
@@ -36,6 +45,7 @@ void main() {
           TrayMenuModel m, {
           required Future<void> Function(TrayPowerAction action) onPower,
           required Future<void> Function(String mode) onMode,
+          required Future<void> Function() onNode,
         }) {
           model = m;
           power = onPower;
@@ -46,6 +56,7 @@ void main() {
     traySync = TrayService.instance.sync;
     connectClock = DateTime.now;
     freshGate = ensureSubscriptionFresh;
+    await groups.close();
     await profile.close();
     await vpn.close();
   });
@@ -55,6 +66,7 @@ void main() {
       providers: [
         BlocProvider<VpnBloc>.value(value: vpn),
         BlocProvider<ProfileCubit>.value(value: profile),
+        BlocProvider<GroupCubit>.value(value: groups),
       ],
       child: MaterialApp(
         locale: const Locale('zh'),

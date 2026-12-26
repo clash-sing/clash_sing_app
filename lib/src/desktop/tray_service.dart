@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tray_manager/tray_manager.dart';
+import 'package:win32/win32.dart' show GetSystemMetrics, SM_CXSMICON;
 
 /// 桌面端系统托盘服务:封装托盘生命周期、窗口显隐与退出。
 ///
@@ -28,13 +29,34 @@ class TrayService {
   @visibleForTesting
   factory TrayService.forTest() => TrayService._().._initialized = true;
 
-  static const String _windowsIconAsset = 'assets/desktop/logo.ico';
+  static const String _linuxIconAsset = 'assets/desktop/logo.ico';
   static const String _macosIconAsset = 'assets/desktop/tray_icon_macos.png';
 
-  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，其余桌面平台使用多尺寸 ICO。
+  /// Windows 托盘图标：[size] 是系统要的边长（像素）。
+  ///
+  /// 16、20、24、32 对应 100%、125%、150%、200% 缩放，是按那个大小单独画的，取同样大小的一张就不会被
+  /// 缩放。没有同样大小的取大一号的，由托盘库缩小。
+  @visibleForTesting
+  static String windowsIconFor({required bool connected, required int size}) {
+    const sizes = [16, 20, 24, 32, 64];
+    final file = sizes.firstWhere((s) => s >= size, orElse: () => sizes.last);
+    return 'assets/desktop/tray/cat-${connected ? 'connected' : 'disconnected'}-$file.png';
+  }
+
+  /// Windows：托盘库会不会按任务栏的深浅正确上色。它读系统的「浅色任务栏」设置，读不到就当成浅色、
+  /// 涂成黑色；这个设置从 18362 版才有，更早的系统任务栏只有深色。[osVersion] 是
+  /// [Platform.operatingSystemVersion]。
+  @visibleForTesting
+  static bool windowsTintsIcon(String osVersion) {
+    final build = int.tryParse(RegExp(r'Build (\d+)').firstMatch(osVersion)?.group(1) ?? '');
+    return build == null || build >= 18362;
+  }
+
+  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，Linux 使用多尺寸 ICO。
+  /// Windows 见 [windowsIconFor]。
   @visibleForTesting
   static String iconAssetFor({required bool isMacOS}) =>
-      isMacOS ? _macosIconAsset : _windowsIconAsset;
+      isMacOS ? _macosIconAsset : _linuxIconAsset;
 
   bool _initialized = false;
   bool _quitting = false;
@@ -49,6 +71,9 @@ class TrayService {
 
   TrayIcon? _trayIcon;
   Image? _icon;
+
+  /// 现在的图标是不是已连接的那一张。
+  bool _iconConnected = false;
   Menu? _menu;
   MenuItem? _showWindowItem;
   MenuItem? _exitItem;
@@ -65,8 +90,9 @@ class TrayService {
 
   Future<void> Function(TrayPowerAction action)? _onPower;
   Future<void> Function(String mode)? _onMode;
+  Future<void> Function()? _onNode;
 
-  /// macOS：菜单正开着。
+  /// 菜单正开着（听得到的平台见 [tracksMenuOpen]）。
   bool _menuOpen = false;
   String _showWindowLabel = 'Show Window';
   String _exitLabel = 'Exit';
@@ -87,7 +113,7 @@ class TrayService {
       _trayIcon = trayIcon;
 
       // 直接从 flutter_assets 目录加载,无需再释放到应用支持目录
-      final iconAsset = iconAssetFor(isMacOS: Platform.isMacOS);
+      final iconAsset = _iconAsset(connected: false);
       final icon = ImageAsset.fromAsset(iconAsset);
       if (icon == null) {
         throw StateError('加载托盘图标失败: $iconAsset');
@@ -96,7 +122,8 @@ class TrayService {
 
       _trayIconListenerId = trayIcon.addListener(_onTrayIconEvent);
       trayIcon.icon = icon;
-      if (Platform.isMacOS) {
+      // 单色图标由系统或托盘库按菜单栏、任务栏的深浅上色
+      if (Platform.isMacOS || (Platform.isWindows && windowsTintsIcon(Platform.operatingSystemVersion))) {
         trayIcon.isIconTemplate = true;
       }
       trayIcon
@@ -109,6 +136,22 @@ class TrayService {
       _teardown();
       AppLogger.e('托盘初始化失败,降级不启用托盘', error: error, stackTrace: stackTrace);
     }
+  }
+
+  static String _iconAsset({required bool connected}) => Platform.isWindows
+      ? windowsIconFor(connected: connected, size: GetSystemMetrics(SM_CXSMICON))
+      : iconAssetFor(isMacOS: Platform.isMacOS);
+
+  /// Windows：换成 [connected] 的那张图标。别的平台只有一张。
+  void _setConnectedIcon(bool connected) {
+    final trayIcon = _trayIcon;
+    if (trayIcon == null || !Platform.isWindows || connected == _iconConnected) return;
+    final icon = ImageAsset.fromAsset(_iconAsset(connected: connected));
+    if (icon == null) return;
+    trayIcon.icon = icon;
+    _icon?.dispose();
+    _icon = icon;
+    _iconConnected = connected;
   }
 
   /// 用当前 locale 刷新 tooltip 与菜单文案。需在 MaterialApp 就绪后调用。
@@ -128,17 +171,20 @@ class TrayService {
     }
   }
 
-  /// 把菜单里的「连接 / 断开」和出站模式换成 [model] 的样子。
+  /// 把菜单里的「连接 / 断开」、换节点和出站模式换成 [model] 的样子。
   ///
-  /// 窗口收进托盘以后，这两件最常做的事不用先把窗口叫出来。内容没变时什么都不做；
-  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有）。失败只记日志，不影响应用。
+  /// 窗口收进托盘以后，这几件最常做的事不用先把窗口叫出来。内容没变时只重试上次没换成的图标；
+  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有），只有提示文字或图标变时不动菜单。
+  /// 失败只记日志，不影响应用。
   void sync(
     TrayMenuModel model, {
     required Future<void> Function(TrayPowerAction action) onPower,
     required Future<void> Function(String mode) onMode,
+    required Future<void> Function() onNode,
   }) {
     _onPower = onPower;
     _onMode = onMode;
+    _onNode = onNode;
     if (!_initialized) return;
     // 和已经装上的一样也要记下：菜单开着时变了又变回来，关上以后不能装中途那一份
     _model = model;
@@ -147,14 +193,21 @@ class TrayService {
 
   void _applyModel() {
     final model = _model;
-    if (!_initialized || model == null || model == _synced) return;
+    if (!_initialized || model == null) return;
     try {
-      // macOS：菜单开着时换掉它，窗口库就收不到「菜单关了」，图标从此只弹旧菜单。等它关了，
-      // 提示文字和菜单一起换
+      // 图标不等菜单关：菜单开着时连上或断开，图标马上换。也在「内容没变就返回」之前：图标没加载
+      // 成功时不抛异常，下面照常记下这一份，下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
+      _setConnectedIcon(model.connected);
+      // 菜单开着时不能换掉它：macOS 上窗口库收不到「菜单关了」，图标从此只弹旧菜单；Windows 上
+      // 菜单还画着，但点哪一项都没有反应。等它关了，提示文字和菜单一起换
       if (_menuOpen) return;
+      if (model == _synced) return;
       _trayIcon?.setTooltip(model.tooltip);
-      _disposeMenu();
-      _trayIcon?.setContextMenu(_buildMenu());
+      final synced = _synced;
+      if (synced == null || !model.sameMenu(synced)) {
+        _disposeMenu();
+        _trayIcon?.setContextMenu(_buildMenu());
+      }
       // 成功了才记下：失败的话下一次同样的状态还会再试
       _synced = model;
     } catch (error, stackTrace) {
@@ -212,23 +265,36 @@ class TrayService {
     DesktopWindow.instance.destroy();
   }
 
-  /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。
+  /// 要不要听菜单的打开和关上：这两个平台要等菜单关了再换（见 [_applyModel]）。
+  @visibleForTesting
+  static bool tracksMenuOpen({required bool isWindows, required bool isMacOS}) => isWindows || isMacOS;
+
+  /// 构造托盘右键菜单：上次没连上（见 [TrayMenuModel.failed]）、连接 / 断开、
+  /// 换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、显示窗口、退出。
   /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
   Menu _buildMenu() {
     final menu = Menu.create();
     if (menu == null) {
       throw StateError('创建托盘菜单失败');
     }
-    // 只有 macOS 要等菜单关了再换（见 _applyModel），别的平台不用听
-    if (Platform.isMacOS) menu.addListener(_onMenuEvent);
+    if (tracksMenuOpen(isWindows: Platform.isWindows, isMacOS: Platform.isMacOS)) menu.addListener(_onMenuEvent);
     final model = _model;
     if (model != null) {
+      final failed = model.failed;
+      if (failed != null) _addItem(menu, failed, enabled: false, onClick: () async {});
       _addItem(
         menu,
         model.powerLabel,
         enabled: model.powerEnabled,
         onClick: () async => _onPower?.call(model.powerAction),
       );
+      final nodeLabel = model.nodeLabel;
+      if (nodeLabel != null) {
+        menu.addSeparator();
+        final currentNode = model.currentNode;
+        if (currentNode != null) _addItem(menu, currentNode, enabled: false, onClick: () async {});
+        _addItem(menu, nodeLabel, onClick: () async => _onNode?.call());
+      }
       if (model.modes.isNotEmpty) {
         menu.addSeparator();
         for (final mode in model.modes) {
@@ -279,6 +345,9 @@ class TrayService {
 
   @visibleForTesting
   void handleMenuEvent(MenuEvent event) => _onMenuEvent(event);
+
+  @visibleForTesting
+  Menu buildMenu() => _buildMenu();
 
   void _onMenuEvent(MenuEvent event) {
     switch (event) {

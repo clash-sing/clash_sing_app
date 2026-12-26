@@ -1154,6 +1154,43 @@ void main() {
       }
     });
 
+    // 醒着的猫（logo.svg）是「已连接」，和 Windows 的托盘图标一样；侧栏里的是品牌标志，不跟状态。没连着的几种情形都画睡着的那一只，
+    // 一样大、一样淡，换状态时不跳
+    for (final (name, profileId, state) in [
+      ('未连接', 7, const VpnState()),
+      ('连接中', 7, const VpnState(proxyState: ProxyStarting())),
+      ('连接失败', 7, const VpnState().copyWith(failure: VpnErrorKind.ruleSetDownload)),
+      ('还没有订阅', 0, const VpnState()),
+    ]) {
+      testWidgets('$name：中间画睡着的猫，比文字淡', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(900, 700);
+          addTearDown(tester.view.reset);
+          final rig = _Rig(profileId: profileId)
+            ..desktop = true
+            ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+          addTearDown(rig.dispose);
+          rig.vpn.push(state);
+          await tester.pumpWidget(rig.page());
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          final cat = find.byWidgetPredicate((w) =>
+              w is SvgPicture && w.bytesLoader is SvgAssetLoader && (w.bytesLoader as SvgAssetLoader).assetName.contains('/logo'));
+          expect(cat, findsOneWidget);
+          final picture = tester.widget<SvgPicture>(cat);
+          expect((picture.bytesLoader as SvgAssetLoader).assetName, 'assets/images/logo-asleep.svg');
+          expect(tester.getSize(cat), const Size(72, 72));
+          final tone = AppTone.of(tester.element(cat));
+          expect(picture.colorFilter, ColorFilter.mode(tone.sel.withValues(alpha: .5), BlendMode.srcIn));
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
     testWidgets('没有订阅：和没连接是同一个版式——标志、「还没有订阅」、一句说明、一颗「添加订阅」；没有状态带和列表', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {

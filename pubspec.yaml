@@ -81,6 +81,10 @@ flutter:
     - assets/icons/
     - assets/images/
     - assets/desktop/
+    # Windows 托盘图标：猫睁眼是已连接，闭眼是没连上。白色加透明，托盘库按任务栏的深浅上色
+    - path: assets/desktop/tray/
+      platforms:
+        - windows
     # 只给 Windows：彩色 emoji 字体和中文字体 CsSansSC 在这个目录里，启动时运行时注册（见 assets/fonts/README.md）
     - path: assets/fonts/
       platforms:

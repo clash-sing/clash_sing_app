@@ -526,6 +526,17 @@ class SEn extends S {
       'The proxy keeps running in the background after you exit';
 
   @override
+  String get trayNextNode => 'Next proxy';
+
+  @override
+  String get trayChooseNode => 'Choose a proxy';
+
+  @override
+  String switchedToNode(String name) {
+    return 'Switched to $name';
+  }
+
+  @override
   String get trayShowWindow => 'Show main window';
 
   @override

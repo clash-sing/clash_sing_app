@@ -503,6 +503,17 @@ class SZh extends S {
   String get keepProxyOnExitSubtitle => '打开后，退出应用代理仍在后台运行';
 
   @override
+  String get trayNextNode => '下一个节点';
+
+  @override
+  String get trayChooseNode => '选节点';
+
+  @override
+  String switchedToNode(String name) {
+    return '已换到 $name';
+  }
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -2364,6 +2375,17 @@ class SZhHant extends SZh {
   String get keepProxyOnExitSubtitle => '開啟後，結束應用程式代理仍在背景執行';
 
   @override
+  String get trayNextNode => '下一個節點';
+
+  @override
+  String get trayChooseNode => '選節點';
+
+  @override
+  String switchedToNode(String name) {
+    return '已換到 $name';
+  }
+
+  @override
   String get trayShowWindow => '顯示主視窗';
 
   @override
@@ -3400,10 +3422,10 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get actionConnect => '連接';
+  String get actionConnect => '連線';
 
   @override
-  String get actionDisconnect => '斷開';
+  String get actionDisconnect => '中斷連線';
 
   @override
   String get actionCancelConnect => '取消連線';
@@ -3433,7 +3455,7 @@ class SZhHant extends SZh {
   String get keyboardShortcuts => '鍵盤快速鍵';
 
   @override
-  String get shortcutToggle => '連接或斷開';
+  String get shortcutToggle => '連線或中斷連線';
 
   @override
   String get shortcutBack => '返回上一頁';

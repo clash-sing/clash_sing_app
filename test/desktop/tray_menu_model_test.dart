@@ -2,6 +2,8 @@ import 'package:clash_sing_app/generated/app_localizations_zh.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,10 +47,42 @@ void main() {
     expect(m.modes, isEmpty);
   });
 
-  test('上次没连上：仍是「连接」，可以再试', () {
+  test('繁体：同一项随状态换字时，「连线」只用一种说法', () {
+    String label(ConnectionPhase phase) =>
+        trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: SZhHant()).powerLabel;
+    expect([for (final phase in ConnectionPhase.values) label(phase)], everyElement(contains('連線')));
+  });
+
+  test('Windows 上次没连上：仍是「连接」，可以再试；上面写「连接失败」', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final m = trayMenuModelOf(phase: ConnectionPhase.failed, hasSubscription: true, clashMode: null, l10n: l10n);
     expect((m.powerLabel, m.powerEnabled, m.powerAction), ('连接', true, TrayPowerAction.connect));
+    // 窗口收起时点的连接：再打开菜单要看得出刚才没连上，不是没点到
+    expect(m.failed, '连接失败');
+    for (final phase in ConnectionPhase.values.where((p) => p != ConnectionPhase.failed)) {
+      final other = trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      expect(other.failed, isNull, reason: '$phase');
+    }
+    final idle = trayMenuModelOf(phase: ConnectionPhase.idle, hasSubscription: true, clashMode: null, l10n: l10n);
+    expect(m.sameMenu(idle), isFalse, reason: '菜单要跟着重建');
   });
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
+    test('「连接失败」这一行只在 Windows 上有：${platform.name} 没连上时菜单和未连接时一样，原因在提示文字里', () {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      TrayMenuModel at(ConnectionPhase phase) =>
+          trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      for (final phase in ConnectionPhase.values) {
+        expect(at(phase).failed, isNull, reason: '${platform.name} 的菜单不该多出「连接失败」一行：$phase');
+      }
+      final failed = at(ConnectionPhase.failed);
+      expect(failed.sameMenu(at(ConnectionPhase.idle)), isTrue, reason: '进出失败状态不重建菜单');
+      expect((failed.powerLabel, failed.powerEnabled, failed.powerAction), ('连接', true, TrayPowerAction.connect));
+      expect(failed.tooltip, contains('连接失败'));
+    });
+  }
 
   test('内容一样的两份相等（状态没变时不重建原生菜单）', () {
     TrayMenuModel make() =>
@@ -109,5 +143,72 @@ void main() {
     final long = tip('x' * 300);
     expect(long.length, lessThan(127));
     expect(long, endsWith('…'));
+  });
+
+  group('换节点那一项', () {
+    TrayMenuModel make(ConnectionPhase phase, {TrayNode? node, ClientClashMode? mode}) =>
+        trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: mode ?? modes('Rule'), l10n: l10n, node: node);
+
+    test('连着、有下一个节点：「下一个节点」；没有下一个：「选节点」', () {
+      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: true)).nodeLabel, '下一个节点');
+      expect(make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false)).nodeLabel, '选节点');
+    });
+
+    test('直连模式不经过节点：没有这一项，也不写节点名', () {
+      final m = make(ConnectionPhase.connected, node: const TrayNode(current: 'node-a', canSwitch: false), mode: modes('Direct'));
+      expect((m.nodeLabel, m.currentNode), (null, null));
+    });
+
+    test('没连上时没有这一项；不给节点（别的平台）时也没有', () {
+      const node = TrayNode(current: 'node-a', canSwitch: true);
+      for (final phase in ConnectionPhase.values.where((p) => p != ConnectionPhase.connected)) {
+        expect(make(phase, node: node).nodeLabel, isNull, reason: '$phase');
+      }
+      expect(make(ConnectionPhase.connected).nodeLabel, isNull);
+    });
+
+    test('提示文字最后写现在用的节点，不显示的旗去掉；直连模式不写', () {
+      const node = TrayNode(current: '🇹🇼 node-a', canSwitch: true);
+      expect(make(ConnectionPhase.connected, node: node).tooltip, 'Clash Sing · 已连接 · 规则 · node-a');
+      expect(
+        make(ConnectionPhase.connected, node: node, mode: modes('Direct')).tooltip,
+        'Clash Sing · 已连接 · 直连',
+      );
+    });
+
+    test('节点名很长：提示文字不超过系统上限，也不切坏表情', () {
+      final tip = make(ConnectionPhase.connected, node: TrayNode(current: '🚀' * 200, canSwitch: true)).tooltip;
+      expect(tip.length, lessThan(127));
+      expect(tip, endsWith('🚀…'));
+    });
+
+    test('能直接换时，菜单里写现在用的节点；提示文字要停在图标上才看得到', () {
+      String? current(String name, {bool canSwitch = true, ClientClashMode? mode}) =>
+          make(ConnectionPhase.connected, node: TrayNode(current: name, canSwitch: canSwitch), mode: mode).currentNode;
+      expect(current('🇹🇼 node-a'), '当前使用 node-a');
+      expect(current('node-a', canSwitch: false), isNull);
+      // Windows 菜单里单个 & 是快捷键标记，不显示出来
+      expect(current('a & b'), '当前使用 a && b');
+      final long = current('🚀' * 200)!;
+      expect(long.characters.length, lessThanOrEqualTo(40 + '当前使用 '.length));
+      expect(long, endsWith('🚀…'));
+    });
+
+    test('换了节点：菜单跟着换；用自动选择时节点自己变，菜单不重建', () {
+      TrayMenuModel at(String name, {required bool canSwitch}) =>
+          make(ConnectionPhase.connected, node: TrayNode(current: name, canSwitch: canSwitch));
+      expect(at('node-a', canSwitch: true).sameMenu(at('node-b', canSwitch: true)), isFalse);
+      final auto = at('node-a', canSwitch: false);
+      expect(auto == at('node-b', canSwitch: false), isFalse);
+      expect(auto.sameMenu(at('node-b', canSwitch: false)), isTrue);
+      expect(auto.sameMenu(at('node-a', canSwitch: true)), isFalse);
+    });
+  });
+
+  test('图标：只有连上了才算已连接；没连、连接中、断开中、没连上都不算', () {
+    for (final phase in ConnectionPhase.values) {
+      final m = trayMenuModelOf(phase: phase, hasSubscription: true, clashMode: null, l10n: l10n);
+      expect(m.connected, phase == ConnectionPhase.connected, reason: '$phase');
+    }
   });
 }

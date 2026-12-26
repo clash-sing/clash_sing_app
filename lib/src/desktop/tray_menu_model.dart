@@ -1,8 +1,10 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 /// 托盘菜单里「连接 / 断开」那一项点了做什么。
@@ -28,6 +30,15 @@ class TrayModeItem {
   int get hashCode => Object.hash(mode, label, checked);
 }
 
+/// 现在用的节点，和能不能直接换成下一个（见 `nextNodeOf`）。
+@immutable
+class TrayNode {
+  const TrayNode({required this.current, required this.canSwitch});
+
+  final String current;
+  final bool canSwitch;
+}
+
 /// 托盘菜单里随连接状态变的那几项。显示窗口、退出两项是固定的，不在这里。
 @immutable
 class TrayMenuModel {
@@ -37,36 +48,60 @@ class TrayMenuModel {
     required this.powerAction,
     required this.modes,
     required this.tooltip,
+    required this.connected,
+    this.failed,
+    this.nodeLabel,
+    this.currentNode,
   });
 
   final String powerLabel;
   final bool powerEnabled;
   final TrayPowerAction powerAction;
 
+  /// 上次没连上时，「连接」上面写「连接失败」，不能点：不写的话，点完再打开菜单和没点过一样。
+  /// 原因在提示文字和窗口里。只在 Windows 上有，别的平台是 null。
+  final String? failed;
+
   /// 出站模式。只在连着时有。
   final List<TrayModeItem> modes;
 
-  /// 鼠标停在托盘图标上显示的文字：应用名、连没连上、什么模式。窗口收起以后，
+  /// 换节点那一项写什么：能直接换时是「下一个节点」，不能时是「选节点」。null 是没有这一项。
+  final String? nodeLabel;
+
+  /// 换节点那一项上面写「当前使用 …」，不能点：换完再打开菜单就能确认。只在能直接换时有。
+  /// 用自动选择时不写：节点会自己变，菜单要跟着重建，提示文字里有。
+  final String? currentNode;
+
+  /// 鼠标停在托盘图标上显示的文字：应用名、连没连上、什么模式、哪个节点。窗口收起以后，
   /// 这是不开菜单就能看到状态的唯一地方。
   final String tooltip;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TrayMenuModel &&
+  /// 连上了没有：托盘图标用哪一张（见 `TrayService.windowsIconFor`）。
+  final bool connected;
+
+  /// 菜单里的几项都一样，最多只有提示文字和图标不同。
+  bool sameMenu(TrayMenuModel other) =>
       other.powerLabel == powerLabel &&
       other.powerEnabled == powerEnabled &&
       other.powerAction == powerAction &&
-      other.tooltip == tooltip &&
+      other.failed == failed &&
+      other.nodeLabel == nodeLabel &&
+      other.currentNode == currentNode &&
       listEquals(other.modes, modes);
 
   @override
-  int get hashCode => Object.hash(powerLabel, powerEnabled, powerAction, tooltip, Object.hashAll(modes));
+  bool operator ==(Object other) =>
+      other is TrayMenuModel && other.tooltip == tooltip && other.connected == connected && sameMenu(other);
+
+  @override
+  int get hashCode =>
+      Object.hash(powerLabel, powerEnabled, powerAction, failed, nodeLabel, currentNode, tooltip, connected, Object.hashAll(modes));
 }
 
 /// 按连接阶段算托盘菜单。
 ///
 /// 连接中那一项是「取消连接」；断开中那一项写正在做什么，不能点；没有订阅时「连接」是灰的（托盘里没法去
-/// 添加订阅，要回到窗口里）。出站模式只在连着时给。
+/// 添加订阅，要回到窗口里）。出站模式和换节点只在连着时给；[node] 为空时没有换节点这一项。
 TrayMenuModel trayMenuModelOf({
   required ConnectionPhase phase,
   required bool hasSubscription,
@@ -74,6 +109,7 @@ TrayMenuModel trayMenuModelOf({
   required S l10n,
   VpnErrorKind? failure,
   String? failureReason,
+  TrayNode? node,
 }) {
   final (label, enabled, action) = switch (phase) {
     ConnectionPhase.connected => (l10n.actionDisconnect, true, TrayPowerAction.disconnect),
@@ -109,11 +145,41 @@ TrayMenuModel trayMenuModelOf({
     },
   };
   final current = modes.where((m) => m.checked).firstOrNull;
+  final tooltip = [l10n.appTitle, word, ?current?.label].join(' · ');
+  final connectedNode = phase == ConnectionPhase.connected ? node : null;
+  final direct = clashMode?.currentMode.toLowerCase() == ClashMode.direct.toLowerCase();
   return TrayMenuModel(
     powerLabel: label,
     powerEnabled: enabled,
     powerAction: action,
     modes: modes,
-    tooltip: [l10n.appTitle, word, ?current?.label].join(' · '),
+    connected: phase == ConnectionPhase.connected,
+    failed: phase == ConnectionPhase.failed && defaultTargetPlatform == TargetPlatform.windows ? l10n.connectFailed : null,
+    nodeLabel: connectedNode == null || direct
+        ? null
+        : connectedNode.canSwitch
+        ? l10n.trayNextNode
+        : l10n.trayChooseNode,
+    // Windows 菜单里单个 & 是快捷键标记，写两个才显示出来
+    currentNode: connectedNode == null || !connectedNode.canSwitch
+        ? null
+        : l10n.a11yVia(_shorten(displayNodeName(connectedNode.current), 40).replaceAll('&', '&&')),
+    // 直连模式不经过节点，不写节点名
+    tooltip: connectedNode == null || direct ? tooltip : _withNode(tooltip, displayNodeName(connectedNode.current)),
   );
+}
+
+/// 提示文字后面加上节点名。系统对提示文字有长度上限（Windows 是 127 个字符），放不下就截短。
+String _withNode(String tooltip, String node) =>
+    node.isEmpty ? tooltip : '$tooltip · ${_shorten(node, 123 - tooltip.length)}';
+
+/// 超过 [max] 个字符就截短，末尾加省略号；表情不会从中间切开。
+String _shorten(String text, int max) {
+  if (text.length <= max) return text;
+  final out = StringBuffer();
+  for (final char in text.characters) {
+    if (out.length + char.length > max - 1) break;
+    out.write(char);
+  }
+  return '$out…';
 }

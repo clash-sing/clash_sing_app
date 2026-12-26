@@ -172,5 +172,5 @@ TV 与手机共用同一 APK，无独立 TV 包，靠启动时的形态探测切
 ## 其他约定
 
 - **非构建输入**：`docs/superpowers/`（specs / plans 留档，含 TV 验证清单）入库但仅作参考；`.superpowers/sdd/`（SDD 过程产物）已被 gitignore。二者都不是代码或构建输入，勿当代码重构。
-- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`、`assets/flags/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体与中文字体 CsSansSC（该目录资产声明仅给 windows，运行时注册，见 `common/emoji_font_loader.dart`、`common/cjk_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。`assets/flags/` 是从 emoji 字体取出的国旗图，Windows 上节点国旗画它（见 `ui/widgets/flag_badge.dart`），资产声明同样只给 windows。
+- **资源目录**：`assets/icons/`、`assets/images/`、`assets/desktop/`、`assets/fonts/`、`assets/flags/`；`assets/fonts/` 同时承载 Windows 彩色 emoji 字体与中文字体 CsSansSC（该目录资产声明仅给 windows，运行时注册，见 `common/emoji_font_loader.dart`、`common/cjk_font_loader.dart`）与新界面的字体子集（RobotoFlex / CsSymbols / CsDisplayCjk 等，经 pubspec `fonts:` 全平台打包，许可证随包）。`assets/flags/` 是从 emoji 字体取出的国旗图，Windows 上节点国旗画它（见 `ui/widgets/flag_badge.dart`），资产声明同样只给 windows。`assets/desktop/tray/` 是 Windows 托盘的单色猫图标（按尺寸手工导出，不由 `gen_logo.py` 生成；没连的那组不透明度是 70%），资产声明也只给 windows。
 - **平台子文档**：`android/AGENTS.md` 记录 Gradle / 签名 / mmkv 模块替换 / ABI splits / Manifest 等 Android 平台细节。

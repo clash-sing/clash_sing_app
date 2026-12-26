@@ -20,7 +20,7 @@
 - android/.../drawable/ic_launcher_monochrome.xml   Android 13+「主题图标」的单色层（全身）；启动页中间也画这份图
 - android/.../mipmap-*/ic_launcher.png          旧版 Android 的启动图标
 - android/.../drawable-xhdpi/tv_banner.png      Android TV 桌面横幅
-- windows/runner/resources/app_icon.ico、assets/desktop/logo.ico   Windows 的应用、安装器、托盘图标
+- windows/runner/resources/app_icon.ico、assets/desktop/logo.ico   Windows 的应用、安装器图标，Linux 的托盘图标
 - assets/desktop/tray_icon_macos.png            macOS 菜单栏单色 Template 图标（18×18pt @2x，36×36px / 144 DPI）
 - macos/.../AppIcon.appiconset/app_icon_*.png   macOS 的应用图标（圆角方块，四周留白）
 - ios/.../AppIcon.appiconset/Icon-App-*.png     iOS 的应用图标（满版方块，系统自己裁圆角）

@@ -1043,6 +1043,24 @@ abstract class S {
   /// **'打开后，退出应用代理仍在后台运行'**
   String get keepProxyOnExitSubtitle;
 
+  /// No description provided for @trayNextNode.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一个节点'**
+  String get trayNextNode;
+
+  /// No description provided for @trayChooseNode.
+  ///
+  /// In zh, this message translates to:
+  /// **'选节点'**
+  String get trayChooseNode;
+
+  /// No description provided for @switchedToNode.
+  ///
+  /// In zh, this message translates to:
+  /// **'已换到 {name}'**
+  String switchedToNode(String name);
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:
