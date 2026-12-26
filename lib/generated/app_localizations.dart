@@ -1199,6 +1199,24 @@ abstract class S {
   /// **'安装时连接会断开。装好后打开 App，重新连接。'**
   String get updateInstallNote;
 
+  /// 同上，Windows 上写
+  ///
+  /// In zh, this message translates to:
+  /// **'安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。'**
+  String get updateInstallNoteWindows;
+
+  /// 同上，Windows 上打开了「退出时保持代理开启」时写：连接不断
+  ///
+  /// In zh, this message translates to:
+  /// **'安装时 App 会关闭，装好后自动打开。'**
+  String get updateInstallNoteKeepProxy;
+
+  /// App 内更新对话框的标题：Windows 上启动了安装程序，等管理员确认
+  ///
+  /// In zh, this message translates to:
+  /// **'正在安装 {version}'**
+  String updateInstalling(String version);
+
   /// App 内更新对话框的按钮：打开系统的安装界面
   ///
   /// In zh, this message translates to:
@@ -1228,6 +1246,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'可以到下载页下载安装包，再手动安装。'**
   String get updateFailedMessage;
+
+  /// 同上，Windows 上写：一直有「重试」
+  ///
+  /// In zh, this message translates to:
+  /// **'可以重试，或到下载页下载安装包，再手动安装。'**
+  String get updateFailedMessageWindows;
 
   /// No description provided for @webImport.
   ///

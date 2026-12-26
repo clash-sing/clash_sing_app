@@ -98,6 +98,8 @@ Root: HKA; Subkey: "Software\Classes\sing-box\shell\open\command"; ValueType: st
 [Run]
 ; 安装完成可选启动 App（App 启动时会释放二进制并按需安装系统服务）
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; App 内更新：静默装完重新打开 App。安装程序有管理员权限，App 要用原来那个用户的身份打开
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: IsInAppUpdate
 
 [UninstallRun]
 ; 卸载兜底：停止并删除 Windows 服务 clash_sing_service
@@ -107,6 +109,61 @@ Filename: "{sys}\sc.exe"; Parameters: "delete clash_sing_service"; Flags: runhid
 
 [Code]
 
+var
+  // App 内更新：App 已经关了 / 文件都装好了
+  AppClosed, Installed: Boolean;
+
+// App 内更新时 App 用 /INAPPUPDATE=<自己的进程号> 启动安装程序（lib/src/desktop/windows_installer.dart）。
+// 只认数字：它会拼进下面以管理员权限执行的命令
+function UpdatingAppPid: Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:INAPPUPDATE|}'), 0);
+end;
+
+function IsInAppUpdate: Boolean;
+begin
+  Result := UpdatingAppPid > 0;
+end;
+
+// 走到这里时管理员确认已经通过。App 看到这个互斥量才退出；点「否」时没有它，App 照常运行
+function InitializeSetup: Boolean;
+begin
+  if IsInAppUpdate then
+    CreateMutex('clash_sing_app.installer_ready');
+  Result := True;
+end;
+
+// App 内更新没有装成（文件被占用、磁盘满）时不走 [Run]：也把 App 打开，不留用户自己去找
+procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
+begin
+  if IsInAppUpdate and AppClosed and not Installed then
+    ExecAsOriginalUser(ExpandConstant('{app}\{#MyAppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
+
+// 等 App 自己退出（停内核、写回系统代理），最多等 30 秒多。
+// 不看 App 单实例用的互斥量：标准用户输入别的管理员的密码时，安装程序换了用户，打不开它，会当成已经退出。
+// 只等发起更新的那个进程：别的登录用户也可能开着 App
+function WaitAppExited: Boolean;
+var
+  I, ResultCode: Integer;
+begin
+  Result := False;
+  for I := 1 to 60 do
+  begin
+    // 找到进程时 find 返回 0，没有时返回 1
+    if Exec(ExpandConstant('{cmd}'),
+      '/C tasklist /NH /FI "PID eq ' + IntToStr(UpdatingAppPid) + '" | find /I "{#MyAppExeName}"', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 1) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+end;
+
 // 安装前关闭正在运行的应用:先温和请求,再强制结束。
 // 应用开启「最小化到托盘」时会把安装器发出的 WM_CLOSE 拦截为隐藏窗口而非退出,
 // Inno 的 Restart Manager 同样关不掉它,必须强制结束才能释放被占用的安装文件。
@@ -115,10 +172,14 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  Exec(ExpandConstant('{cmd}'), '/C taskkill /IM "{#MyAppExeName}"', '',
-    SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  // 等待应用自行退出(含托盘图标清理)
-  Sleep(2000);
+  AppClosed := True;
+  if not IsInAppUpdate or not WaitAppExited then
+  begin
+    Exec(ExpandConstant('{cmd}'), '/C taskkill /IM "{#MyAppExeName}"', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    // 等待应用自行退出(含托盘图标清理)
+    Sleep(2000);
+  end;
   Exec(ExpandConstant('{cmd}'), '/C taskkill /F /IM "{#MyAppExeName}"', '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
@@ -160,6 +221,7 @@ var
   TargetDir, BinDir: String;
 begin
   if CurStep <> ssPostInstall then Exit;
+  Installed := True;
   TargetDir := ExpandConstant('{commonappdata}\ClashSing');
   BinDir := TargetDir + '\bin';
   ForceDirectories(BinDir);
