@@ -5,7 +5,9 @@ import 'dart:isolate';
 
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
+import 'package:clash_sing_app/src/common/release_signature.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/desktop/windows_installer.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -27,11 +29,14 @@ String? apkAbi(Abi abi) => switch (abi) {
 
 typedef _Package = ({String name, int size, String sha256, String url, String githubUrl});
 
-/// 安卓 App 内更新：下载新版本的安装包，交给系统安装。
+/// 安卓和 Windows 的 App 内更新：下载新版本的安装包，再安装。
 ///
-/// 安装包是不是本项目发布的由系统把关：签名和已装的 App 不一样时，系统拒绝安装
+/// 安卓上安装包是不是本项目发布的由系统把关：签名和已装的 App 不一样时，系统拒绝安装
 /// （只对包名相同的比对，所以交给系统之前先核对包名，见 MainActivity.kt）。
-/// 这里核对 sha256 只是为了发现下载损坏。
+/// 核对 sha256 只是为了发现下载损坏。
+///
+/// Windows 的安装包没有代码签名，系统不把关：下载前先核对这一版 SHA256SUMS 的签名
+/// （见 release_signature.dart），安装包的 sha256 要和里面写的一样。
 class AppUpdater {
   AppUpdater({
     Dio? dio,
@@ -40,13 +45,18 @@ class AppUpdater {
     this._cacheDir = getTemporaryDirectory,
     this._retryDelay = const Duration(seconds: 3),
     String Function()? userAgent,
+    this._verifySums,
+    this._windowsInstaller,
   }) : _dio = dio ?? DioClient().dio,
        _userAgent =
            userAgent ??
            (() => updateCheckUserAgent(version: PubspecReader().version, platform: currentUpdateCheckPlatform()));
 
   /// 测试里换成假的。
-  static AppUpdater instance = AppUpdater(abi: apkAbi(Abi.current()));
+  static AppUpdater instance = Platform.isWindows
+      // 系统的临时目录是所有程序共用的，下载时会清空 update/，所以用 App 自己的缓存目录
+      ? AppUpdater(cacheDir: getApplicationCacheDirectory, verifySums: verifyReleaseSums)
+      : AppUpdater(abi: apkAbi(Abi.current()));
 
   static const _channel = MethodChannel(appMethodChannel);
 
@@ -56,6 +66,14 @@ class AppUpdater {
   final Future<Directory> Function() _cacheDir;
   final Duration _retryDelay;
   final String Function() _userAgent;
+
+  /// 核对 SHA256SUMS 的签名；只有 Windows 有
+  final bool Function(List<int> content, List<int> signature)? _verifySums;
+
+  WindowsInstaller? _windowsInstaller;
+
+  /// 最近一次下载的安装包核对过的 sha256
+  String? _verifiedSha256;
 
   /// 安装包放在缓存目录的 update/ 下（和 res/xml/update_paths.xml 一致）。
   Future<Directory> _updateDir() async => Directory(p.join((await _cacheDir()).path, 'update'));
@@ -70,6 +88,7 @@ class AppUpdater {
     CancelToken? cancelToken,
   }) async {
     final package = await _fetchPackage(tag, cancelToken);
+    if (_verifySums != null) await _checkSource(package, cancelToken);
     final dir = await _updateDir();
     await dir.create(recursive: true);
     final file = File(p.join(dir.path, package.name));
@@ -87,7 +106,10 @@ class AppUpdater {
       Object error;
       try {
         await _append(url, file, package.size, onProgress, cancelToken);
-        if (await _sha256Of(file) == package.sha256) return file;
+        if (await _sha256Of(file) == package.sha256) {
+          _verifiedSha256 = package.sha256;
+          return file;
+        }
         await file.delete();
         error = FormatException('安装包的 sha256 和清单不一致: $url');
       } catch (e) {
@@ -116,21 +138,49 @@ class AppUpdater {
     if (await dir.exists()) await dir.delete(recursive: true);
   }
 
-  /// 系统是否允许这个 App 安装应用。
-  Future<bool> canInstall() async => await _channel.invokeMethod<bool>('canInstallApk') ?? false;
+  /// 系统是否允许这个 App 安装应用。Windows 没有这一项。
+  Future<bool> canInstall() async => Platform.isWindows || (await _channel.invokeMethod<bool>('canInstallApk') ?? false);
 
   /// 打开系统的「安装未知应用」设置页；设备没有这一页时抛出异常。
   Future<void> openInstallSettings() => _channel.invokeMethod<void>('openInstallSettings');
 
-  /// 打开系统的安装界面。
-  Future<void> install(File apk) => _channel.invokeMethod<void>('installApk', {'path': apk.path});
+  /// 安卓：打开系统的安装界面。Windows：启动安装程序，管理员确认通过后 App 退出，装好再打开。
+  Future<void> install(File package) async {
+    if (_verifySums == null) return _channel.invokeMethod<void>('installApk', {'path': package.path});
+    // 下载好以后可能过了很久才点「安装」，启动前再核对一次
+    if (await _sha256Of(package) != _verifiedSha256) throw const FormatException('安装包和核对过的不一样');
+    await (_windowsInstaller ??= WindowsInstaller()).run(package);
+  }
+
+  /// Windows：SHA256SUMS 的签名对得上，并且里面这个安装包的 sha256 和清单写的一样，才算是本项目发布的。
+  /// 文件名里带着版本号，所以拿旧版本的 SHA256SUMS 冒充不了。先从下载站取，不行再从 GitHub 取。
+  Future<void> _checkSource(_Package package, CancelToken? cancelToken) async {
+    for (final url in [package.url, package.githubUrl]) {
+      try {
+        final sums = await _readBytes(Uri.parse(url).resolve('SHA256SUMS'), cancelToken);
+        final signature = await _readBytes(Uri.parse(url).resolve('SHA256SUMS.sig'), cancelToken);
+        if (!_verifySums!(sums, signature)) throw const FormatException('SHA256SUMS 的签名不对');
+        if (!const LineSplitter().convert(utf8.decode(sums)).contains('${package.sha256}  ${package.name}')) {
+          throw FormatException('SHA256SUMS 里没有 ${package.name}，或 sha256 和清单不一致');
+        }
+        return;
+      } catch (e) {
+        if (cancelToken?.isCancelled ?? false) rethrow;
+        AppLogger.w('核对安装包来源失败: $url', error: e);
+      }
+    }
+    throw FormatException('没能核对 ${package.name} 的来源');
+  }
+
+  Future<List<int>> _readBytes(Uri url, CancelToken? cancelToken) async =>
+      (await _get<List<int>>(url, ResponseType.bytes, cancelToken, retryMissing: false))!;
 
   Future<_Package> _fetchPackage(String tag, CancelToken? cancelToken) async {
-    final manifest = jsonDecode(await _readManifest(cancelToken));
+    final manifest = jsonDecode(await _get<String>(Uri.parse(_manifestUrl), ResponseType.plain, cancelToken) ?? '');
     // 撤回的版本仍留在 versions 里，所以要看 latest
     if (manifest case {'latest': final String latest, 'versions': final List<dynamic> versions} when latest == tag) {
       // 不拿 universal 代替：它的 versionCode 比 arm64 包小，系统会当成降级，装不上
-      final name = 'ClashSing-Android-$tag-$_abi.apk';
+      final name = _verifySums == null ? 'ClashSing-Android-$tag-$_abi.apk' : 'ClashSing-Windows-$tag-x64.exe';
       for (final version in versions) {
         if (version case {'tag': final String t, 'files': final List<dynamic> files} when t == tag) {
           for (final file in files) {
@@ -149,26 +199,27 @@ class AppUpdater {
         }
       }
     }
-    throw FormatException('下载站没有 $tag 的安装包（$_abi）');
+    throw FormatException('下载站没有 $tag 的安装包（${_abi ?? 'Windows'}）');
   }
 
-  /// 清单的内容，连不上时最多读 3 次。
-  Future<String> _readManifest(CancelToken? cancelToken) async {
+  /// 取一个小文件，出错时最多取 3 次；[retryMissing] 为 false 时，对方说没有这个文件（404）就不再取。
+  Future<T?> _get<T>(Uri url, ResponseType type, CancelToken? cancelToken, {bool retryMissing = true}) async {
     for (var attempt = 1; ; attempt++) {
       try {
-        final resp = await _dio.get<String>(
-          _manifestUrl,
+        final resp = await _dio.getUri<T>(
+          url,
           cancelToken: cancelToken,
           options: Options(
             connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 10),
             headers: {'User-Agent': _userAgent()},
-            responseType: ResponseType.plain,
+            responseType: type,
           ),
         );
-        return resp.data ?? '';
-      } on DioException {
-        if (attempt == 3 || (cancelToken?.isCancelled ?? false)) rethrow;
+        return resp.data;
+      } on DioException catch (e) {
+        final missing = !retryMissing && e.response?.statusCode == HttpStatus.notFound;
+        if (attempt == 3 || missing || (cancelToken?.isCancelled ?? false)) rethrow;
         await Future<void>.delayed(_retryDelay);
       }
     }

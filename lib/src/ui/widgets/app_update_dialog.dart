@@ -3,8 +3,12 @@ import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
+import 'package:clash_sing_app/src/common/update_checker.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
@@ -12,6 +16,8 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -26,11 +32,15 @@ enum _Phase {
   /// 下载好了，可以安装
   ready,
 
+  /// Windows：安装程序启动了，在等管理员确认
+  installing,
+
   /// 哪一步没有成功：引导去下载页
   failed,
 }
 
-/// 安卓的「发现新版本」：点「更新」后在 App 内下载，下载好了打开系统的安装界面。
+/// 安卓和 Windows 的「发现新版本」：点「更新」后在 App 内下载，下载好了打开系统的安装界面；
+/// Windows 上启动安装程序，管理员确认通过后 App 退出，装好再打开。
 ///
 /// 哪一步没有成功，手机上给「前往下载」，电视上放下载页的二维码（很多电视盒子没有浏览器）；
 /// 没有下载成功时还能「重试」，从断开的地方接着下。
@@ -130,9 +140,20 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     try {
       final allowed = await AppUpdater.instance.canInstall();
       if (!mounted) return;
-      setState(() => _phase = allowed ? _Phase.ready : _Phase.allowInstall);
-      if (allowed) await AppUpdater.instance.install(_apk!);
+      if (!allowed) return setState(() => _phase = _Phase.allowInstall);
+      setState(() => _phase = isDesktopPlatform ? _Phase.installing : _Phase.ready);
+      if (isDesktopPlatform) {
+        final l10n = S.of(context);
+        _announce(
+          '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.serviceInstalling}',
+        );
+      }
+      await AppUpdater.instance.install(_apk!);
+      // Windows 上走到这里而 App 还在，是没有通过管理员确认：可以再点一次「安装」
+      if (mounted) setState(() => _phase = _Phase.ready);
     } catch (e) {
+      // Windows 上启动不了，多半是安装包没了或变了（没有代码签名，安全软件会隔离它）：重新下载有用
+      if (isDesktopPlatform) _apk = null;
       _fail(e);
     }
   }
@@ -149,7 +170,22 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     if (!mounted) return;
     AppLogger.w('App 内更新没有完成', error: error);
     setState(() => _phase = _Phase.failed);
+    if (isDesktopPlatform) {
+      final l10n = S.of(context);
+      _announce('${l10n.updateFailedTitle}\n${l10n.updateFailedMessageWindows}');
+    }
   }
+
+  /// 安装时 App 会怎样
+  String _installNote(S l10n) => switch (isDesktopPlatform) {
+    false => l10n.updateInstallNote,
+    true when SettingsStorage().keepProxyOnExit => l10n.updateInstallNoteKeepProxy,
+    true => l10n.updateInstallNoteWindows,
+  };
+
+  /// 标题和说明原地换掉，读屏只会读到落了焦点的键（没有键时什么都不读），所以另外播报。
+  /// 不用 liveRegion：Windows 上 Flutter 没有把它交给系统
+  void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, Directionality.of(context));
 
   void _close() => Navigator.of(context).pop();
 
@@ -158,14 +194,17 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     final l10n = S.of(context);
     final isTv = TvDetectService.instance.isTv;
     final cancel = (l10n.cancel, _close);
-    // 安装包已经下载好的，是设置页或安装界面打不开，重新下载没有用
+    final installNote = _installNote(l10n);
+    // 桌面的说明里当前版本号不带 v，标题里的新版本号写法一样
+    final version = isDesktopPlatform ? stripTagPrefix(widget.tag) : widget.tag;
+    // 安装包还在的，是设置页或安装界面打不开，重新下载没有用
     final retry = _apk == null ? (l10n.retry, _download) : null;
     // 每一步的标题、说明、按钮（主动作在前）
     final (String title, String message, List<(String, VoidCallback)> actions) = switch (_phase) {
       _Phase.ask => (l10n.updateAvailableTitle, widget.message, [(l10n.updateNow, _download), cancel]),
       _Phase.downloading => (
-        l10n.updateDownloading(widget.tag),
-        l10n.updateInstallNote,
+        l10n.updateDownloading(version),
+        installNote,
         [
           (
             l10n.cancel,
@@ -180,11 +219,12 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         l10n.updateAllowInstallMessage,
         [(l10n.goToSettings, _openInstallSettings), cancel],
       ),
-      _Phase.ready => (l10n.updateReady(widget.tag), l10n.updateInstallNote, [(l10n.updateInstall, _install), cancel]),
+      _Phase.ready => (l10n.updateReady(version), installNote, [(l10n.updateInstall, _install), cancel]),
+      _Phase.installing => (l10n.updateInstalling(version), '', []),
       _Phase.failed when isTv => (l10n.updateFailedTitle, l10n.tvUpdateScanTip, [?retry, (l10n.tvUpdateGotIt, _close)]),
       _Phase.failed => (
         l10n.updateFailedTitle,
-        l10n.updateFailedMessage,
+        isDesktopPlatform ? l10n.updateFailedMessageWindows : l10n.updateFailedMessage,
         [
           ?retry,
           (
@@ -208,6 +248,32 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         actions: actions,
       );
     }
+    if (isDesktopPlatform) {
+      if (_phase == _Phase.installing) return _installingPanel(title, installNote, l10n.serviceInstalling);
+      final panel = DesktopPanel(
+        name: 'app-update',
+        maxWidth: 400,
+        title: title,
+        message: message,
+        content: progress == null ? null : Padding(padding: const EdgeInsets.only(top: 14), child: progress),
+        // 每一步都从头建这一排键：焦点落在新一步的主动作上
+        key: ValueKey(_phase),
+        actions: [
+          for (final (i, (label, onPressed)) in actions.indexed.toList().reversed)
+            DesktopPanelButton(
+              label: label,
+              primary: i == 0 && _phase != _Phase.downloading,
+              autofocus: i == 0,
+              onTap: onPressed,
+            ),
+        ],
+      );
+      // 点旁边不关的对话框，系统不处理 Esc
+      return CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+        child: panel,
+      );
+    }
     return AlertDialog(
       scrollable: true,
       title: Text(title),
@@ -229,6 +295,24 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     );
   }
 }
+
+/// Windows 上等管理员确认：安装程序已经启动，关掉对话框也停不下它，所以没有键，Esc 也不处理。
+Widget _installingPanel(String title, String message, String waiting) => DesktopPanel(
+  name: 'app-update',
+  maxWidth: 400,
+  title: title,
+  message: message,
+  content: Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 4),
+    child: Row(
+      children: [
+        const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 12),
+        Flexible(child: Text(waiting, style: const TextStyle(fontSize: 13, height: 1.5))),
+      ],
+    ),
+  ),
+);
 
 /// 进度条，下面写「已下载 / 总共」。还没开始收到安装包时进度条来回走，下面空着一行。
 class _DownloadProgress extends StatelessWidget {

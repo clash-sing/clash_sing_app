@@ -166,7 +166,7 @@ void main() {
     });
     tearDown(() => DioClient().dio.interceptors.remove(hook));
 
-    testWidgets('桌面：和别的确认是同一种对话框；「前往下载」打开下载页', (tester) async {
+    testWidgets('macOS：和别的确认是同一种对话框；「前往下载」打开下载页', (tester) async {
       final opened = <String>[];
       const launcher = MethodChannel('plugins.flutter.io/url_launcher');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
@@ -193,13 +193,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, [releasesPageUrl]);
       expect(find.byKey(const ValueKey('confirm-panel')), findsNothing);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     for (final (locale, page) in const [
       (Locale('zh'), 'https://clashsing.com/docs/download/'),
       (Locale('en'), 'https://clashsing.com/en/docs/download/'),
     ]) {
-      testWidgets('版本号从官网读到：「前往下载」打开官网下载页（$locale）', (tester) async {
+      testWidgets('macOS：版本号从官网读到：「前往下载」打开官网下载页（$locale）', (tester) async {
         // 官网读到的版本号
         final site = InterceptorsWrapper(
           onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
@@ -220,7 +220,7 @@ void main() {
         await tester.tap(find.text(S.of(context).goToDownload));
         await tester.pumpAndSettle();
         expect(opened, [page]);
-      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
     }
 
     testWidgets('手机：弹出 App 内更新的对话框', (tester) async {

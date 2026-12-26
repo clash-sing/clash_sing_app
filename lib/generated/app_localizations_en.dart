@@ -615,6 +615,19 @@ class SEn extends S {
       'Installing disconnects the VPN. When it finishes, open the app and connect again.';
 
   @override
+  String get updateInstallNoteWindows =>
+      'Installing closes the app and disconnects the VPN. The app reopens by itself when it finishes; then connect again.';
+
+  @override
+  String get updateInstallNoteKeepProxy =>
+      'Installing closes the app. It reopens by itself when the update is installed.';
+
+  @override
+  String updateInstalling(String version) {
+    return 'Installing $version';
+  }
+
+  @override
   String get updateInstall => 'Install';
 
   @override
@@ -630,6 +643,10 @@ class SEn extends S {
   @override
   String get updateFailedMessage =>
       'You can download the installer from the download page and install it yourself.';
+
+  @override
+  String get updateFailedMessageWindows =>
+      'Try again, or download the installer from the download page and install it yourself.';
 
   @override
   String get webImport => 'Add from phone';

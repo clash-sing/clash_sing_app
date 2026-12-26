@@ -5,15 +5,17 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/ui/widgets/app_update_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// 执行一次更新检查并按 [userTriggered] 呈现结果:
-/// - 发现新版本:两种模式都弹对话框。安卓上在 App 内下载安装(见 [AppUpdateDialog]),
-///   桌面上引导前往下载页(见 [LatestRelease.downloadPageUrl]);
+/// - 发现新版本:两种模式都弹对话框。安卓和 Windows 上在 App 内下载安装(见 [AppUpdateDialog]),
+///   macOS、Linux 上引导前往下载页(见 [LatestRelease.downloadPageUrl]);
 /// - 用户触发且已是最新:SnackBar 提示;
 /// - 用户触发且检查失败:SnackBar 错误提示;
 /// - 静默模式(启动自动检查)失败:仅记日志,不打扰用户。
@@ -24,6 +26,8 @@ Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userT
   // l10n 与错误文案在 await 之前取好,避免跨 async gap 使用 context
   final l10n = S.of(context);
   final checker = UpdateChecker.instance;
+  final isWindows = defaultTargetPlatform == TargetPlatform.windows;
+  final inApp = !isDesktopPlatform || isWindows;
   try {
     final latest = await checker.fetchLatestRelease();
     final tag = latest.tag;
@@ -31,7 +35,7 @@ Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userT
     final hasUpdate = compareVersions(stripTagPrefix(tag), checker.currentVersion) > 0;
     if (!hasUpdate) {
       // 装好新版本以后，上次下载的安装包用不到了
-      if (!isDesktopPlatform) unawaited(AppUpdater.instance.clearDownloads().catchError((_) {}));
+      if (inApp) unawaited(AppUpdater.instance.clearDownloads().catchError((_) {}));
       if (userTriggered) {
         SnackBarUtil.showSuccess(l10n.alreadyLatest);
       }
@@ -39,7 +43,7 @@ Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userT
     }
     // 有新版本但没提醒到：不算检查过，下次启动再查
     if (!context.mounted) return false;
-    if (isDesktopPlatform) {
+    if (!inApp) {
       final download = await showConfirmSheet(
         context,
         title: l10n.updateAvailableTitle,
@@ -51,16 +55,17 @@ Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userT
       if (download) unawaited(launchUrl(Uri.parse(downloadUrl)));
       return true;
     }
-    await showDialog<void>(
-      context: context,
-      // 点旁边不关：下载到一半时误碰会把下载停掉
-      barrierDismissible: false,
-      builder: (_) => AppUpdateDialog(
-        tag: tag,
-        message: l10n.updateAvailableMessage(tag, checker.currentVersion),
-        downloadUrl: downloadUrl,
-      ),
+    Widget dialog(BuildContext _) => AppUpdateDialog(
+      tag: tag,
+      message: l10n.updateAvailableMessage(isWindows ? stripTagPrefix(tag) : tag, checker.currentVersion),
+      downloadUrl: downloadUrl,
     );
+    // 点旁边不关：下载到一半时误碰会把下载停掉
+    if (isWindows) {
+      await showDesktopDialog<void>(context, barrierDismissible: false, builder: dialog);
+    } else {
+      await showDialog<void>(context: context, barrierDismissible: false, builder: dialog);
+    }
     return true;
   } catch (e) {
     if (userTriggered) {

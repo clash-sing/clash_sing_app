@@ -589,6 +589,17 @@ class SZh extends S {
   String get updateInstallNote => '安装时连接会断开。装好后打开 App，重新连接。';
 
   @override
+  String get updateInstallNoteWindows => '安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。';
+
+  @override
+  String get updateInstallNoteKeepProxy => '安装时 App 会关闭，装好后自动打开。';
+
+  @override
+  String updateInstalling(String version) {
+    return '正在安装 $version';
+  }
+
+  @override
   String get updateInstall => '安装';
 
   @override
@@ -603,6 +614,9 @@ class SZh extends S {
 
   @override
   String get updateFailedMessage => '可以到下载页下载安装包，再手动安装。';
+
+  @override
+  String get updateFailedMessageWindows => '可以重试，或到下载页下载安装包，再手动安装。';
 
   @override
   String get webImport => '用手机添加订阅';
@@ -2436,6 +2450,17 @@ class SZhHant extends SZh {
   String get updateInstallNote => '安裝時連線會斷開。裝好後開啟 App，重新連線。';
 
   @override
+  String get updateInstallNoteWindows => '安裝時 App 會關閉，連線會斷開。裝好後 App 自動開啟，再重新連線。';
+
+  @override
+  String get updateInstallNoteKeepProxy => '安裝時 App 會關閉，裝好後自動開啟。';
+
+  @override
+  String updateInstalling(String version) {
+    return '正在安裝 $version';
+  }
+
+  @override
   String get updateInstall => '安裝';
 
   @override
@@ -2450,6 +2475,9 @@ class SZhHant extends SZh {
 
   @override
   String get updateFailedMessage => '可以到下載頁下載安裝檔，再手動安裝。';
+
+  @override
+  String get updateFailedMessageWindows => '可以重試，或到下載頁下載安裝檔，再手動安裝。';
 
   @override
   String get webImport => '用手機新增訂閱';

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:clash_sing_app/src/common/app_updater.dart';
+import 'package:clash_sing_app/src/desktop/windows_installer.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -253,6 +254,19 @@ void main() {
     expect(await out.readAsBytes(), apk);
   });
 
+  test('清单第一次返回 404、再读就有了：隔一会儿再读，不算失败', () async {
+    var asked = 0;
+    final ok = routes['/manifest.json']!;
+    routes['/manifest.json'] = (r) async {
+      if (++asked > 1) return ok(r);
+      r.response.statusCode = HttpStatus.notFound;
+      await r.response.close();
+    };
+    final out = await updater().download(tag, onProgress: (_, _) {});
+    expect(await out.readAsBytes(), apk);
+    expect(paths(), ['/manifest.json', '/manifest.json', '/mirror/$name']);
+  });
+
   test('清单一直读不到：失败', () async {
     routes['/manifest.json'] = (r) async => (await r.response.detachSocket(writeHeaders: false)).destroy();
     await expectLater(updater().download(tag, onProgress: (_, _) {}), throwsA(isA<DioException>()));
@@ -325,6 +339,113 @@ void main() {
     final out = await u.download(tag, onProgress: (_, _) {});
     await u.clearDownloads();
     expect(out.existsSync(), isFalse);
+  });
+
+  group('Windows：安装包没有代码签名，来源靠发版时给 SHA256SUMS 做的签名核对', () {
+    const exe = 'ClashSing-Windows-$tag-x64.exe';
+    const exeSum = '/mirror/SHA256SUMS';
+    const exeSig = '/mirror/SHA256SUMS.sig';
+    final good = utf8.encode('签名');
+
+    String sums(String fileName) => '${sha256.convert(apk)}  $fileName\n';
+
+    Future<void> Function(HttpRequest) bytes(List<int> body) => (r) async {
+      r.response.add(body);
+      await r.response.close();
+    };
+
+    /// 签名只认「内容 + 签名」这一对，别的都不对
+    late String signed;
+    late List<String> started;
+    AppUpdater windows() => AppUpdater(
+      dio: Dio(),
+      manifestUrl: '$base/manifest.json',
+      cacheDir: () async => dir,
+      userAgent: () => 'ClashSing/2.4.0 (windows)',
+      retryDelay: const Duration(milliseconds: 10),
+      verifySums: (content, signature) => utf8.decode(content) == signed && '$signature' == '$good',
+      windowsInstaller: WindowsInstaller(
+        start: (path, _) async {
+          started.add(path);
+          return (exitCode: Future.value(1));
+        },
+        isReady: () => false,
+        quit: () async {},
+      ),
+    );
+
+    setUp(() {
+      started = [];
+      signed = sums(exe);
+      routes
+        ..['/manifest.json'] = json(manifest(names: [name, exe]))
+        ..['/mirror/$exe'] = serveApk
+        ..['/github/$exe'] = serveApk
+        ..[exeSum] = bytes(utf8.encode(signed))
+        ..[exeSig] = bytes(good);
+    });
+
+    test('签名对得上：下载 x64 安装包', () async {
+      final out = await windows().download(tag, onProgress: (_, _) {});
+      expect(out.path, endsWith(exe));
+      expect(await out.readAsBytes(), apk);
+    });
+
+    test('签名不对：不下载安装包', () async {
+      routes[exeSig] = bytes(utf8.encode('假的'));
+      await expectLater(windows().download(tag, onProgress: (_, _) {}), throwsFormatException);
+      expect(paths(), isNot(contains('/mirror/$exe')));
+      expect(paths(), isNot(contains('/github/$exe')));
+    });
+
+    test('签名对，但签的是旧版本的清单：不下载', () async {
+      signed = sums('ClashSing-Windows-v9.9.8-x64.exe');
+      routes[exeSum] = bytes(utf8.encode(signed));
+      await expectLater(windows().download(tag, onProgress: (_, _) {}), throwsFormatException);
+      expect(paths(), isNot(contains('/mirror/$exe')));
+    });
+
+    test('下载站清单里的 sha256 和签过名的不一样：不下载', () async {
+      routes['/manifest.json'] = json(manifest(names: [exe], sha: 'a' * 64));
+      await expectLater(windows().download(tag, onProgress: (_, _) {}), throwsFormatException);
+      expect(paths(), isNot(contains('/mirror/$exe')));
+    });
+
+    test('下载站上还没有签名：从 GitHub 取', () async {
+      routes
+        ..remove(exeSig)
+        ..['/github/SHA256SUMS'] = bytes(utf8.encode(signed))
+        ..['/github/SHA256SUMS.sig'] = bytes(good);
+      expect(await (await windows().download(tag, onProgress: (_, _) {})).exists(), isTrue);
+      // 下载站上确实没有，不重复去要
+      expect(paths().where((p) => p == exeSig), hasLength(1));
+    });
+
+    test('取签名时断了一下：再取一次，不算失败', () async {
+      var asked = 0;
+      routes[exeSig] = (r) async {
+        if (++asked == 1) return (await r.response.detachSocket(writeHeaders: false)).destroy();
+        return bytes(good)(r);
+      };
+      expect(await (await windows().download(tag, onProgress: (_, _) {})).exists(), isTrue);
+      expect(paths(), isNot(contains('/github/SHA256SUMS')));
+    });
+
+    test('签名不对：不反复取同一份', () async {
+      routes[exeSig] = bytes(utf8.encode('假的'));
+      await expectLater(windows().download(tag, onProgress: (_, _) {}), throwsFormatException);
+      expect(paths().where((p) => p == exeSig), hasLength(1));
+    });
+
+    test('核对过以后安装包被换掉：不启动', () async {
+      final u = windows();
+      final out = await u.download(tag, onProgress: (_, _) {});
+      await u.install(out);
+      expect(started, [out.path]);
+      await out.writeAsBytes(utf8.encode('别的程序'));
+      await expectLater(u.install(out), throwsFormatException);
+      expect(started, hasLength(1));
+    });
   });
 
   test('架构名和发布的安装包文件名一致', () {
