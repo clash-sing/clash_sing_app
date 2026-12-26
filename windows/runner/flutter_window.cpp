@@ -122,12 +122,8 @@ bool FlutterWindow::OnCreate() {
     // Dart 侧已经把窗口显示出来（可能已按上次的状态最大化）时不再 Show()：
     // Show() 用的是 SW_SHOWNORMAL，会把最大化的窗口还原成普通尺寸。
     // 窗口还没显示时照旧显示，兜底 Dart 侧显示之前出错的情况
-    if (::IsWindowVisible(GetHandle())) return;
-    if (start_hidden) {
-      NotifyVisibility(false);
-    } else {
-      this->Show();
-    }
+    if (!start_hidden && !::IsWindowVisible(GetHandle())) this->Show();
+    SyncVisibility();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -156,10 +152,14 @@ void FlutterWindow::OnImportLink(std::string link) {
   }
 }
 
-void FlutterWindow::NotifyVisibility(bool visible) {
-  flutter_controller_->engine()->ProcessExternalWindowMessage(
-      flutter_controller_->view()->GetNativeWindow(), WM_SHOWWINDOW, visible,
-      0);
+void FlutterWindow::SyncVisibility() {
+  const bool visible =
+      ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());
+  for (HWND window :
+       {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {
+    flutter_controller_->engine()->ProcessExternalWindowMessage(
+        window, WM_SHOWWINDOW, visible, 0);
+  }
 }
 
 LRESULT
@@ -204,13 +204,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
-    // 不看 WM_SHOWWINDOW：用 SetWindowPos 显示窗口（main.cpp 唤醒已有实例）时没有这条消息
-    if (message == WM_WINDOWPOSCHANGED) {
-      const UINT flags = reinterpret_cast<const WINDOWPOS*>(lparam)->flags;
-      if (flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) {
-        NotifyVisibility((flags & SWP_SHOWWINDOW) != 0);
-      }
-    }
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
@@ -234,6 +227,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
     case kResizeContent:
       return Win32Window::MessageHandler(hwnd, WM_SIZE, 0, 0);
+
+    // 显示、隐藏、改尺寸都有这条消息。不看 WM_SHOWWINDOW：用 SetWindowPos 显示窗口
+    // （main.cpp 唤醒已有实例）时没有它。基类处理时发出 WM_SIZE，引擎收到就当成看得见，所以放在后面。
+    // 第一帧以前不告诉：引擎停了，第一帧就画不出来
+    case WM_WINDOWPOSCHANGED: {
+      const LRESULT result =
+          Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+      if (first_frame_shown_ && flutter_controller_) SyncVisibility();
+      return result;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

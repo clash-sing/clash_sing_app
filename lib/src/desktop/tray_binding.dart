@@ -34,7 +34,6 @@ traySync = TrayService.instance.sync;
 bool windowOnScreen() => DesktopWindow.instance.isVisible && !DesktopWindow.instance.isMinimized;
 
 /// 见 [windowOnScreen]：测试里可以换。
-@visibleForTesting
 bool Function() trayWindowVisible = windowOnScreen;
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。

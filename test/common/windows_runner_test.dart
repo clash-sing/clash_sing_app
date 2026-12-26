@@ -41,25 +41,22 @@ void main() {
     expect(notify, contains('::InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH,'));
   });
 
-  test('窗口收进托盘时引擎停止出帧，不管怎样显示出来都恢复', () {
+  test('窗口收在托盘里时引擎停止出帧，不管怎样显示出来都恢复', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
-    // 引擎只认子窗口的 WM_SHOWWINDOW，隐藏外层窗口时子窗口收不到，要转过去
-    expect(
-      cpp,
-      contains(
-        'void FlutterWindow::NotifyVisibility(bool visible) { '
-        'flutter_controller_->engine()->ProcessExternalWindowMessage( '
-        'flutter_controller_->view()->GetNativeWindow(), WM_SHOWWINDOW, visible, 0); }',
-      ),
-    );
-    // 按 WM_WINDOWPOSCHANGED 判断：再次打开 App 时 main.cpp 用 SetWindowPos 显示窗口，不发 WM_SHOWWINDOW
-    final handler = RegExp(r'if \(message == WM_WINDOWPOSCHANGED\) \{.*?\} \}').firstMatch(cpp)?.group(0) ?? '';
-    expect(handler, contains('if (flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) {'));
-    expect(handler, contains('NotifyVisibility((flags & SWP_SHOWWINDOW) != 0);'));
-    // 开机自启时窗口从来没有显示过，不会有上面的消息
-    final firstFrame = RegExp(r'SetNextFrameCallback\(.*?\}\);').firstMatch(cpp)?.group(0) ?? '';
-    expect(firstFrame, contains('if (::IsWindowVisible(GetHandle())) return;'));
-    expect(firstFrame, contains('if (start_hidden) { NotifyVisibility(false); } else { this->Show(); }'));
+    String section(String pattern) => RegExp(pattern).firstMatch(cpp)?.group(0) ?? '';
+    // 引擎把外层窗口和子窗口分开记，两个都看不见才停
+    final sync = section(r'void FlutterWindow::SyncVisibility\(\) \{.*?\} \}');
+    expect(sync, contains('const bool visible = ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());'));
+    expect(sync, contains('for (HWND window : {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {'));
+    expect(sync, contains('ProcessExternalWindowMessage( window, WM_SHOWWINDOW, visible, 0);'));
+    // 显示、隐藏、改尺寸都有这条消息。引擎收到 WM_SIZE 就算看得见，所以等基类处理完（它发出 WM_SIZE）再告诉引擎
+    final changed = section(r'case WM_WINDOWPOSCHANGED: \{.*?return result; \}');
+    expect(changed, contains('if (first_frame_shown_ && flutter_controller_) SyncVisibility();'));
+    expect(changed.indexOf('Win32Window::MessageHandler'), lessThan(changed.indexOf('SyncVisibility')));
+    // 开机自启时窗口一直没有显示，第一帧以后告诉一次。更早告诉的话第一帧就画不出来
+    final firstFrame = section(r'SetNextFrameCallback\(.*?\}\);');
+    expect(firstFrame, contains('first_frame_shown_ = true;'));
+    expect(firstFrame, endsWith('SyncVisibility(); });'));
   });
 
   test('第一帧以前改窗口尺寸，攒到一起再改子窗口', () {

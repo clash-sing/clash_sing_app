@@ -1,9 +1,11 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -75,6 +77,33 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     // 其它错误写「连接失败：」加原因
     expect(find.text('连接失败：内核启动失败'), findsOneWidget);
+  });
+
+  testWidgets('桌面端窗口收在托盘里时出错：不弹。那时不出帧，提示条会等到窗口打开才出现，可能早已连上', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      var visible = false;
+      trayWindowVisible = () => visible;
+      addTearDown(() => trayWindowVisible = windowOnScreen);
+      await initBloc(tester);
+      await pumpListener(tester);
+      Future<void> fail(String reason) async {
+        fake.proxyStateController.add(const ProxyStarted());
+        await tester.runAsync(() => pumpEventQueue());
+        fake.proxyStateController.add(ProxyStopped(errMessage: reason));
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await fail('内核启动失败');
+      expect(find.byType(SnackBar), findsNothing);
+      visible = true;
+      await fail('端口被占用');
+      expect(find.text('连接失败：端口被占用'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('已连接时一条命令出错（这里是断开失败）：连接没有断，不写「连接失败」，只写原因', (tester) async {

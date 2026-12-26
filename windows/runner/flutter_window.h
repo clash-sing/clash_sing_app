@@ -40,9 +40,9 @@ class FlutterWindow : public Win32Window {
   // 收到一键导入链接：Dart 还没来取（takeImportLink）时排着，取过以后直接推过去（importLink）。
   void OnImportLink(std::string link);
 
-  // 告诉引擎窗口看得见还是收进了托盘，看不见时它停止出帧、应用的生命周期变成 hidden。
-  // 引擎只认子窗口的 WM_SHOWWINDOW，隐藏外层窗口时子窗口收不到这条消息。
-  void NotifyVisibility(bool visible);
+  // 告诉引擎窗口现在看不看得见：收进托盘后它停止出帧，应用的生命周期变成 hidden。
+  // 引擎把外层窗口和子窗口分开记，隐藏外层窗口时子窗口收不到消息，所以两个都告诉。
+  void SyncVisibility();
 
   // The project to run.
   flutter::DartProject project_;
