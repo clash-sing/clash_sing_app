@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -16,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 /// 节点列表里的一块。
 ///
 /// 单列：左边是节点名（按「|」拆成主行和副行），右边是延迟；延迟占固定宽度，
-/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行落点和延迟。选中的一块是深蓝（鼠标操作的平台的单列里是面板色的底加深蓝粗体的名字）。
+/// 名字再长也只在左边折。双列（[compact]）：第一行名字，第二行名字的其余部分（或落点）和延迟。选中的一块是深蓝（鼠标操作的平台的单列里是面板色的底加深蓝粗体的名字）。
 class ProxyTile extends StatelessWidget {
   const ProxyTile({
     super.key,
@@ -90,11 +92,12 @@ class ProxyTile extends StatelessWidget {
   /// 这一项是分组时，它最后落到的节点名。写成「→ 节点名」。
   final String? via;
 
-  /// 双列视图：两行。第一行名字（只取主行）；第二行左边「→ 落到的节点」（只有分组有），右边延迟。
+  /// 双列视图：两行。第一行名字的主行；第二行左边是主行放不下的字和「|」后面的部分（分组写
+  /// 「→ 落到的节点」），右边延迟。
   final bool compact;
 
-  /// 双列视图里，同一组有别的节点主行和它一样（「香港 | IEPL」「香港 | 流媒体」）：
-  /// 第二行左边写名字里「|」后面的部分，分得开。有落点时仍写落点。
+  /// [dense] 的多列视图里，同一组有别的节点主行和它一样（「香港 | IEPL」「香港 | 流媒体」）：
+  /// 名字后面写「|」后面的部分，分得开。有落点时仍写落点。
   final bool showSuffix;
 
   /// 点了做什么。分组不能手动选时，页面传进来的是「提示一下为什么不能选」（同时把 [inert] 设为真）。
@@ -210,7 +213,7 @@ class ProxyTile extends StatelessWidget {
         ],
       );
     }
-    // 双列：两行。第一行名字用满块宽，第二行左边是落到的节点（分组才有）、右边是延迟。
+    // 双列：两行。第一行名字用满块宽，第二行左边是名字的其余部分（分组写落到的节点）、右边是延迟。
     // 延迟和名字排在同一行时，带国旗和编号的真实节点名只剩四五个字，分不出是哪个节点
     return Tile(
       radius: radius,
@@ -409,66 +412,175 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
-  /// 双列第二行左边写什么：有落点写落点；主行重名时写名字的后半截；否则不写。
-  String? get _secondLine => via != null
-      ? '→ ${splitNodeName(via!).primary}'
-      : showSuffix
-      ? splitNodeName(name).secondary
-      : null;
+  // 双列的两行各写什么，和延迟占多宽
+  static final Map<(String, String?, double, TextScaler, bool, String), (String, String, double)> _compactLines = {};
 
   Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          splitNodeName(name).primary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          // 行高钉死：名字里有国旗、汉字时，这一行是几种字体拼的，各自的上下比例不一样，
-          // 不钉的话行会高出一个像素，把下面那一行顶出格子
-          strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: dark ? tone.onSel : tone.ink,
-            height: 1.3,
-          ),
-        ),
-        // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
-        // 名字都留在同一条线上
-        SizedBox(
-          height: MediaQuery.textScalerOf(context).scale(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _secondLine == null
-                    ? const SizedBox.shrink()
-                    : Text(
-                        _secondLine!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: muted,
-                          height: 1.35,
-                        ),
+    const nameStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
+    // 系统开了粗体时 Text 会自己加粗：量的时候也按粗体
+    final tailStyle = TextStyle(
+      fontSize: 11,
+      color: muted,
+      height: 1.35,
+      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final timeout = S.of(context).latencyTimeout;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 要排好几次版才知道怎么写：同一个名字、同样的宽度只量一次。连接、断开时颜色渐变，
+        // 每一帧都会重建所有的格子
+        if (_compactLines.length > 500) _compactLines.clear();
+        final (first, second, latencyWidth) = _compactLines.putIfAbsent(
+          (name, via, box.maxWidth, scaler, MediaQuery.boldTextOf(context), timeout),
+          () {
+            final parts = splitNodeName(name);
+            if (via != null) return (parts.primary, '→ ${splitNodeName(via!).primary}', 0);
+            // 延迟至少占「1234 ms」和「超时」里较宽的那么宽：没测过、测完、超时，左边的字都不变
+            final latencyWidth = math.max(
+              scaler.scale(43),
+              textLineWidth(context, timeout, const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            );
+            // 没有落点时，第一行放不下的字接到第二行。按选中时的粗体量：选中前后在同一个地方换行
+            final width = box.maxWidth - 6 - latencyWidth;
+            String tail(String rest) => [if (rest.isNotEmpty) rest, ?parts.secondary].join(' · ');
+            final (first, rest) = _breakLine(
+              context,
+              parts.primary,
+              nameStyle.copyWith(fontWeight: FontWeight.w700),
+              box.maxWidth,
+              restFits: (rest) => textLineWidth(context, tail(rest), tailStyle) <= width,
+            );
+            // 倍率常写在名字最后：放不下时省略前面，留住末尾
+            return (first, _keepEnd(context, tail(rest), tailStyle, width), latencyWidth);
+          },
+        );
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              first,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // 行高钉死：名字里有国旗、汉字时，这一行是几种字体拼的，各自的上下比例不一样，
+              // 不钉的话行会高出一个像素，把下面那一行顶出格子
+              strutStyle: const StrutStyle(fontSize: 13, height: 1.3, forceStrutHeight: true),
+              style: nameStyle.copyWith(
+                fontWeight: selected ? FontWeight.w700 : null,
+                color: dark ? tone.onSel : tone.ink,
+              ),
+            ),
+            // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
+            // 名字都留在同一条线上
+            SizedBox(
+              height: scaler.scale(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: second.isEmpty
+                        ? const SizedBox.shrink()
+                        : Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
+                  ),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: latencyWidth),
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: LatencyText(
+                        delay: delay,
+                        tested: tested,
+                        size: 11,
+                        timeoutSize: 11,
+                        onSel: dark,
                       ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              LatencyText(
-                delay: delay,
-                tested: tested,
-                size: 11,
-                timeoutSize: 11,
-                onSel: dark,
-              ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
+}
+
+/// [text] 在 [width] 里排成的第一行，和放不下的其余部分。[restFits]：其余部分第二行放不放得下。
+///
+/// 依次试：在空格处断开；在排版器自己换行的地方断开（汉字之间、连字符后面）；放满一行再断开
+/// （会把词拆成两半）。前两处要第一行过半、第二行放得下才用。都写不全时用排版器换行的地方，
+/// 那样第一行会空出一半以上（例如国旗后面是一个长词）才放满一行。
+(String, String) _breakLine(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double width, {
+  required bool Function(String rest) restFits,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: width);
+  final boundary = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+  painter.dispose();
+  if (boundary >= text.length) return (text, '');
+  // 不从数字中间断开：「0.5x」断成「0.」和「5x」，会看成 5 倍
+  int beforeNumber(int end) {
+    final head = text.substring(0, end);
+    if (!text.substring(end).startsWith(RegExp(r'[\d.xX×倍]'))) return end;
+    final start = head.length - RegExp(r'[\d.]*$').stringMatch(head)!.length;
+    return start > 0 ? start : end;
+  }
+
+  final natural = beforeNumber(boundary);
+  // 按宽度算，不按下标：一面国旗占四个码元，汉字比字母宽
+  bool halfFull(int end) => textLineWidth(context, text.substring(0, end).trimRight(), style) >= width / 2;
+  (String, String) split(int end) => (text.substring(0, end).trimRight(), text.substring(end).trimLeft());
+
+  final space = text[natural] == ' ' ? natural : text.substring(0, natural).lastIndexOf(' ');
+  for (final end in [if (space > 0) space, natural]) {
+    if (halfFull(end) && restFits(split(end).$2)) return split(end);
+  }
+  final chars = text.characters;
+  var low = 1, high = chars.length;
+  while (low < high) {
+    final middle = (low + high + 1) ~/ 2;
+    if (textLineWidth(context, chars.take(middle).string, style) <= width) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  final full = split(beforeNumber(chars.take(low).string.length));
+  return restFits(full.$2) || !halfFull(natural) ? full : split(natural);
+}
+
+/// [text] 在 [width] 里放不下时，从前面省略：「…」加上放得下的末尾，尽量从一个词的开头写起：
+/// 末尾正好从词首开始时整段留着，从词中间开始时跳到下一个词。
+String _keepEnd(BuildContext context, String text, TextStyle style, double width) {
+  if (textLineWidth(context, text, style) <= width) return text;
+  final chars = text.characters;
+  var low = 1, high = chars.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    if (textLineWidth(context, '…${chars.skip(middle)}', style) <= width) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  // 不从数字中间写起：「0.5倍」写成「…5倍」，会看成 5 倍。跳过这个数字剩下的部分和紧跟的倍率单位
+  if (RegExp(r'^[\d.]$').hasMatch(chars.elementAt(low - 1))) {
+    low += RegExp(r'^[\d.]*[xX×倍]?').stringMatch(chars.skip(low).string)!.length;
+  }
+  final end = chars.skip(low).toString();
+  final space = end.indexOf(' ');
+  final words = chars.elementAt(low - 1) == ' ' || space < 0 || space > end.length ~/ 3 ? end : end.substring(space);
+  return '…${words.replaceFirst(RegExp('^[ ·]+'), '')}';
 }
