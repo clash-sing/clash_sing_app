@@ -305,6 +305,21 @@ begin
     Log('InternetSetOption failed');
 end;
 
+// 卸载时开着「开机自启」：App 写在 Run 键下的值会留下，指向已经删掉的程序。只删指向本程序的
+// （App 写的是「"<路径>" --autostart」）。和上面的系统代理一样，改的是运行卸载器的账户的 HKCU。
+procedure RemoveAutoStart();
+var
+  Key, Command, Expected: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  Expected := '"' + ExpandConstant('{app}\{#MyAppExeName}') + '"';
+  if not RegQueryStringValue(HKCU, Key, 'ClashSing', Command) or
+     (Pos(Lowercase(Expected), Lowercase(Command)) <> 1) then
+    Exit;
+  if not RegDeleteValue(HKCU, Key, 'ClashSing') then
+    Log('Failed to delete the auto start value');
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing（订阅配置文件、MMKV）
 // 和 %AppData%\com.clashsing（Roaming，数据库 clash_sing.db；目录名来自 Runner.rc 的 CompanyName）。
 // 只删 Local 的话，重装后数据库里仍选着旧订阅，它的配置文件却已经没了。
@@ -320,6 +335,7 @@ begin
 
   RemoveImportLinkProtocols();
   DisableLeftoverSystemProxy();
+  RemoveAutoStart();
 
   // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
   // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。

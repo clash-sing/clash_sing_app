@@ -124,6 +124,21 @@ void main() {
     expect(notify, contains('InternetSetOption(0, 37, 0, 0)'));
   });
 
+  test('开着开机自启卸载：删掉指向本程序的自启项，指向别处的不动', () {
+    final uninstall =
+        RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(uninstall, contains('RemoveAutoStart();'));
+    final remove = RegExp(r'procedure RemoveAutoStart\(\);.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    // 键和值名与 auto_start_service.dart 写的一致
+    final service = File('lib/src/desktop/auto_start_service.dart').readAsStringSync();
+    expect(service, contains("_valueName = 'ClashSing'"));
+    expect(remove, contains(r"'Software\Microsoft\Windows\CurrentVersion\Run'"));
+    expect(remove, contains("RegDeleteValue(HKCU, Key, 'ClashSing')"));
+    // App 写的是「"<路径>" --autostart」：带引号的路径在最前面
+    expect(remove, contains(r"""'"' + ExpandConstant('{app}\{#MyAppExeName}') + '"'"""));
+    expect(remove, contains('Pos(Lowercase(Expected), Lowercase(Command)) <> 1'));
+  });
+
   group('App 内更新：App 用 /INAPPUPDATE=<进程号> 启动安装程序', () {
     String body(String header) => RegExp('$header.*?\\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
 
