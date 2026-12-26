@@ -98,8 +98,6 @@ Root: HKA; Subkey: "Software\Classes\sing-box\shell\open\command"; ValueType: st
 [Run]
 ; 安装完成可选启动 App（App 启动时会释放二进制并按需安装系统服务）
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
-; App 内更新：静默装完重新打开 App。安装程序有管理员权限，App 要用原来那个用户的身份打开
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: IsInAppUpdate
 
 [UninstallRun]
 ; 卸载兜底：停止并删除 Windows 服务 clash_sing_service
@@ -110,8 +108,8 @@ Filename: "{sys}\sc.exe"; Parameters: "delete clash_sing_service"; Flags: runhid
 [Code]
 
 var
-  // App 内更新：App 已经关了 / 文件都装好了
-  AppClosed, Installed: Boolean;
+  // App 内更新：App 已经关了
+  AppClosed: Boolean;
 
 // App 内更新时 App 用 /INAPPUPDATE=<自己的进程号> 启动安装程序（lib/src/desktop/windows_installer.dart）。
 // 只认数字：它会拼进下面以管理员权限执行的命令
@@ -133,12 +131,14 @@ begin
   Result := True;
 end;
 
-// App 内更新没有装成（文件被占用、磁盘满）时不走 [Run]：也把 App 打开，不留用户自己去找
+// App 内更新：最后重新打开 App，没有装成（文件被占用、磁盘满）时也打开，不留用户自己去找。
+// 不放在 [Run] 里：那时服务目录的权限还没有设好（ApplyServiceDirACL），App 里点连接会失败。
+// 安装程序有管理员权限，App 要用原来那个用户的身份打开
 procedure DeinitializeSetup();
 var
   ResultCode: Integer;
 begin
-  if IsInAppUpdate and AppClosed and not Installed then
+  if IsInAppUpdate and AppClosed then
     ExecAsOriginalUser(ExpandConstant('{app}\{#MyAppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
@@ -221,7 +221,6 @@ var
   TargetDir, BinDir: String;
 begin
   if CurStep <> ssPostInstall then Exit;
-  Installed := True;
   TargetDir := ExpandConstant('{commonappdata}\ClashSing');
   BinDir := TargetDir + '\bin';
   ForceDirectories(BinDir);

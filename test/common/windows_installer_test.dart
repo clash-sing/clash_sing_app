@@ -127,26 +127,17 @@ void main() {
   group('App 内更新：App 用 /INAPPUPDATE=<进程号> 启动安装程序', () {
     String body(String header) => RegExp('$header.*?\\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
 
-    test('装完重新打开 App，用原来那个用户的身份，不带管理员权限；手动静默安装时不打开', () {
+    test('安装程序做完所有事以后重新打开 App：装好了、没有装成（文件被占用、磁盘满）都打开', () {
+      // 退出时才打开：装完后还要设置服务目录的权限，App 先打开的话，这时点连接会失败
+      final exit = body(r'procedure DeinitializeSetup\(\);');
+      expect(exit, contains('if IsInAppUpdate and AppClosed then'));
+      // 用原来那个用户的身份，不带管理员权限
+      expect(exit, contains(r"ExecAsOriginalUser(ExpandConstant('{app}\{#MyAppExeName}')"));
+      expect(body(r'function PrepareToInstall\('), contains('AppClosed := True'));
+      // 别处不再打开一次；向导最后一页的「运行」只在有界面时出现
       final run = RegExp(r'^\[Run\]\s*$(.*?)(?=^\[)', multiLine: true, dotAll: true).firstMatch(iss)!.group(1)!;
       final entries = run.split('\n').where((l) => l.startsWith('Filename:')).toList();
-      final relaunch = entries.where((l) => l.contains('Check: IsInAppUpdate')).toList();
-      expect(relaunch, hasLength(1));
-      expect(relaunch.single, contains(r'Filename: "{app}\{#MyAppExeName}"'));
-      expect(relaunch.single, contains('runasoriginaluser'));
-      // 带 skipifsilent 的话，静默安装完不会打开
-      expect(relaunch.single, isNot(contains('skipifsilent')));
-      // 向导最后一页的「运行」仍只在有界面时出现
-      expect(entries.where((l) => l.contains('postinstall')).single, contains('skipifsilent'));
-    });
-
-    test('没有装成（文件被占用、磁盘满）：也把 App 打开，不留用户自己去找', () {
-      final failed = body(r'procedure DeinitializeSetup\(\);');
-      expect(failed, contains('IsInAppUpdate and AppClosed and not Installed'));
-      expect(failed, contains('ExecAsOriginalUser('));
-      expect(failed, contains('{#MyAppExeName}'));
-      expect(body(r'procedure CurStepChanged\('), contains('Installed := True'));
-      expect(body(r'function PrepareToInstall\('), contains('AppClosed := True'));
+      expect(entries.single, allOf(contains('postinstall'), contains('skipifsilent')));
     });
 
     test('管理员确认通过后告诉 App：App 看到这个互斥量才退出，点「否」时不退出', () {
@@ -168,7 +159,7 @@ void main() {
       expect(exited, contains('PID eq '));
       expect(exited, contains('IntToStr(UpdatingAppPid)'));
       // 会拼进以管理员权限执行的命令，所以只认数字
-      expect(body(r'function UpdatingAppPid: Integer;'), contains('StrToIntDef(ExpandConstant('));
+      expect(body(r'function UpdatingAppPid: Integer;'), contains("StrToIntDef(ExpandConstant('{param:INAPPUPDATE|}'), 0)"));
       expect(exited, isNot(contains('CheckForMutexes')));
     });
   });
