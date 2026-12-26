@@ -168,7 +168,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   final _slide = ValueNotifier<double>(1);
 
   /// 滑一次用多久：滑满一秒，正好接上下一个数，曲线匀速连续地往左走。
-  /// 一分钟里没有流量、窗口不可见（最小化、别的页面盖着）或系统关了动画时不出帧。
+  /// 整条线贴着基线（没有流量、只有零星流量）、窗口不可见（最小化、别的页面盖着）或系统关了动画时不出帧。
   static const _slideTime = Duration(seconds: 1);
 
   /// 这一次滑动均匀地画几帧：横着、竖着平均每挪一个像素一帧，见 [_framesFor]。
@@ -228,7 +228,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     // 新的点从上一秒那个点的高度起步；第一个数从基线升上去
     _from.add(_from.lastOrNull ?? 0);
     final v = smoothSpeed(_smooth.lastOrNull, math.max(0, down - _quiet));
-    // 平滑的尾巴永远到不了 0：在图上不到一个像素就当没有，线才停得下来
+    // 平滑的尾巴永远到不了 0：小到在图上看不出就当没有，流量停了以后量程才换得回来，见 [_advance]
     _smooth.add(v < _quiet / 100 ? 0 : v);
     if (_smooth.length > SpeedSamples.capacity + 2) {
       _smooth.removeAt(0);
@@ -253,7 +253,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     if (!on) {
       _cancelFrame();
     } else if (_sliding) {
-      // 盖着的时候时间照走：露出来时按现在的时间接着画，多半已经滑完
+      // 盖着的时候时间照走：按现在的时间接着画。盖着时来过新数的，最新的一秒从头滑进来
       _queueFrame();
     }
   }
@@ -687,8 +687,10 @@ class _WavePainter extends CustomPainter {
     // 最右边那一点平着收：下一秒它变成倒数第二个点、右边的线从平的开始，弯法接得上
     m[n - 1] = 0;
     for (var i = 1; i < n - 1; i++) {
-      // 两边坡度的调和平均：不超过缓的那一边的两倍，不会过冲
-      m[i] = s[i - 1] * s[i] <= 0 ? 0 : 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]);
+      if (s[i - 1] * s[i] <= 0) continue;
+      // 两边坡度的平均，但不超过缓的那一边的三倍：超过就会过冲
+      final avg = (s[i - 1] + s[i]) / 2;
+      m[i] = avg.sign * math.min(avg.abs(), 3 * math.min(s[i - 1].abs(), s[i].abs()));
     }
     for (var i = 0; i < n - 1; i++) {
       final d = dx[i] / 3;

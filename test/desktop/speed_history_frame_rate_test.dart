@@ -355,6 +355,36 @@ void main() {
     }
   });
 
+  testWidgets('先陡升、再缓缓升到顶：肩是圆的，不是斜切的一刀', (tester) async {
+    const width = 740.0;
+    final tick = await _start(tester, height: 80, width: width);
+    for (final kb in [10, 0, 0, 3000, 2200, 400, 80]) {
+      await tick(kb * 1024);
+      await _framesOver(tester, 1);
+    }
+    await tester.pump(const Duration(seconds: 1));
+    const step = (width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
+    // 肩在 3000 那一秒，顶在 2200 那一秒：从右往左数第 3、第 2 个点
+    const shoulder = width - SpeedHistory.waveTail - 3 * step;
+    final chord = (_heightAt(tester, shoulder) + _heightAt(tester, shoulder + step)) / 2;
+    final bulge = chord - _heightAt(tester, shoulder + step / 2);
+    expect(bulge, greaterThan(3), reason: '两点中间鼓到连线上面多少像素：贴着连线就是斜切的一刀');
+  });
+
+  testWidgets('陡升以后几乎走平：线不冲过最高的那一秒再落回来', (tester) async {
+    const width = 740.0;
+    final tick = await _start(tester, height: 80, width: width);
+    for (final kb in [10, 0, 0, 3000, 1750, 400, 80]) {
+      await tick(kb * 1024);
+      await _framesOver(tester, 1);
+    }
+    await tester.pump(const Duration(seconds: 1));
+    const step = (width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
+    // 最高的是 1750 那一秒（平滑以后比 3000 那一秒还高一点）：从右往左数第 2 个点
+    final peak = _heightAt(tester, width - SpeedHistory.waveTail - 2 * step);
+    expect(_stroke(tester).getBounds().top, closeTo(peak, 0.1));
+  });
+
   testWidgets('只有零星的后台流量（每秒不到 10 KB）：线是贴着底的平线，不为它出帧', (tester) async {
     final tick = await _start(tester);
     for (final v in [0, 300, 0, 9 * 1024, 4096]) {
