@@ -221,7 +221,35 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   void _onGroupUpdated(_VpnGroupUpdated event, Emitter<VpnState> emit) {
+    // Windows 上插件每秒拉一次分组，内容多半没变：当成变化的话，界面每秒都要重画一次
+    if (_sameGroups(state.groups, event.groups)) return;
     emit(state.copyWith(groups: event.groups));
+  }
+
+  /// 插件的分组和条目没有按内容比较的 `==`，逐项比。
+  static bool _sameGroups(List<ClientGroup>? a, List<ClientGroup> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final (x, y) = (a[i], b[i]);
+      if (x.tag != y.tag ||
+          x.type != y.type ||
+          x.selectable != y.selectable ||
+          x.selected != y.selected ||
+          x.isExpand != y.isExpand) {
+        return false;
+      }
+      final (xs, ys) = (x.items ?? const <ClientGroupItem>[], y.items ?? const <ClientGroupItem>[]);
+      if (xs.length != ys.length) return false;
+      for (var j = 0; j < xs.length; j++) {
+        if (xs[j].tag != ys[j].tag ||
+            xs[j].type != ys[j].type ||
+            xs[j].urlTestTime != ys[j].urlTestTime ||
+            xs[j].urlTestDelay != ys[j].urlTestDelay) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   void _onClientStatusUpdated(

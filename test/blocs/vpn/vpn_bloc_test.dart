@@ -418,6 +418,64 @@ void main() {
     expect(bloc.state.error, '内核启动失败');
   });
 
+  group('分组', () {
+    List<ClientGroup> groups({String selected = 'a', int delay = 80, List<String> nodes = const ['a', 'b']}) => [
+      ClientGroup(
+        tag: 'proxy',
+        type: 'selector',
+        selectable: true,
+        selected: selected,
+        isExpand: false,
+        items: [
+          for (final node in nodes) ClientGroupItem(tag: node, type: 'trojan', urlTestTime: 1000, urlTestDelay: delay),
+        ],
+      ),
+    ];
+
+    late VpnBloc bloc;
+    late List<VpnState> states;
+    Future<void> receive(List<ClientGroup> value) async {
+      fake.groupController.add(value);
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      bloc = await createInitializedBloc();
+      fake.proxyStateController.add(const ProxyStarted());
+      await receive(groups());
+      states = [];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+    });
+
+    test('Windows 上插件每秒拉一次分组：内容没变就不算变化，界面不用跟着重画', () async {
+      await receive(groups());
+      await receive(groups());
+      expect(states, isEmpty);
+    });
+
+    test('选中的节点、延迟、成员变了，照样更新', () async {
+      await receive(groups(selected: 'b'));
+      expect(states.last.groups!.single.selected, 'b');
+      await receive(groups(selected: 'b', delay: 90));
+      expect(states.last.groups!.single.items!.first.urlTestDelay, 90);
+      await receive(groups(selected: 'b', delay: 90, nodes: ['a', 'b', 'c']));
+      expect(states.last.groups!.single.items, hasLength(3));
+      await receive([...groups(selected: 'b', delay: 90, nodes: ['a', 'b', 'c']), ...groups()]);
+      expect(states.last.groups, hasLength(2));
+      expect(states, hasLength(4));
+    });
+
+    test('断开重连后内容相同的分组照样送到', () async {
+      fake.proxyStateController.add(const ProxyStopped());
+      await pumpEventQueue();
+      expect(bloc.state.groups, isNull);
+      fake.proxyStateController.add(const ProxyStarted());
+      await receive(groups());
+      expect(bloc.state.groups, hasLength(1));
+    });
+  });
+
   test('停止后清空 clashMode 与 groups', () async {
     final bloc = await createInitializedBloc();
 
