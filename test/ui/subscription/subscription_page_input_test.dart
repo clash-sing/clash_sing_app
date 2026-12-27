@@ -285,6 +285,18 @@ void main() {
       expect(cancel.right, greaterThan(520 - 40));
       expect(save.right, lessThanOrEqualTo(cancel.left));
       expect((cancel.center.dy - save.center.dy).abs(), lessThan(2));
+      // 两颗键看得见的底一样大
+      Size body(String key) => tester.getSize(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                (w is Material && w.shape is StadiumBorder) ||
+                (w is Container && w.decoration is ShapeDecoration && (w.decoration! as ShapeDecoration).shape is StadiumBorder),
+          ),
+        ),
+      );
+      expect(body('save-subscription'), body('cancel-subscription'));
       expect(find.byIcon(CsIcons.arrowBack), findsNothing);
       // 读屏：输入框的名称里有它的标签（标签在框的外面，也要读得到），填了字以后也在
       await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/sub');

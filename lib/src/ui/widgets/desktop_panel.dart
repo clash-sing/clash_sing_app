@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -51,8 +53,8 @@ class DesktopPanel extends StatelessWidget {
   /// 说明以外的内容，排在说明下面。
   final Widget? content;
 
-  /// 右下角的键，按「取消在前、主动作在后」写；先后按平台的习惯排（见 [dialogActions]）。
-  final List<Widget> actions;
+  /// 右下角的键（见 [DesktopPanelActions]）。
+  final List<DesktopPanelButton> actions;
   final double maxWidth;
 
   @override
@@ -119,17 +121,7 @@ class DesktopPanel extends StatelessWidget {
                     ),
                     if (actions.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      // 一行放不下（键上的词很长、字号很大）时换行，先后不变
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: dialogActions(actions),
-                        ),
-                      ),
+                      Padding(padding: const EdgeInsets.only(right: 12), child: DesktopPanelActions(actions)),
                     ],
                   ],
                 ),
@@ -142,7 +134,54 @@ class DesktopPanel extends StatelessWidget {
   }
 }
 
-/// [DesktopPanel] 右下角的一颗键。
+/// 对话框右下角的一排键：一样高、一样宽（跟着最长的那个词，最窄 [minWidth]），靠右。
+/// 照最长的词取齐后一行放不下时，各按自己的词取宽度；还放不下（字号很大）就换行，仍一样宽，先后不变。
+class DesktopPanelActions extends StatelessWidget {
+  const DesktopPanelActions(this.actions, {super.key});
+
+  static const double minWidth = 80;
+  static const double _gap = 8;
+
+  /// 按「取消在前、主动作在后」写；先后按平台的习惯排（见 [dialogActions]）。
+  final List<DesktopPanelButton> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final widths = [for (final action in actions) math.max(minWidth, action._widthIn(context))];
+    final widest = widths.fold(minWidth, math.max);
+    final gaps = _gap * (actions.length - 1);
+    final even = widest * actions.length + gaps;
+    final own = widths.fold(gaps, (sum, width) => sum + width);
+    return LayoutBuilder(
+      builder: (context, box) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        heightFactor: 1,
+        child: _ActionWidth(
+          width: even > box.maxWidth && own <= box.maxWidth ? minWidth : math.min(widest, box.maxWidth),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: _gap,
+            runSpacing: _gap,
+            children: dialogActions(actions),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 这一排里每颗键最窄多少，告诉里面的键。
+class _ActionWidth extends InheritedWidget {
+  const _ActionWidth({required this.width, required super.child});
+
+  final double width;
+
+  @override
+  bool updateShouldNotify(_ActionWidth oldWidget) => width != oldWidget.width;
+}
+
+/// [DesktopPanelActions] 里的一颗键。
 class DesktopPanelButton extends StatelessWidget {
   const DesktopPanelButton({
     super.key,
@@ -154,29 +193,52 @@ class DesktopPanelButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onTap;
+
+  /// 为空就是现在不能点（正在保存）：底和字都退成安静的颜色。
+  final VoidCallback? onTap;
 
   /// 主动作：深蓝的底；[destructive] 时是红底。其余是填充色的底。
   final bool primary;
   final bool destructive;
   final bool autofocus;
 
+  /// 这颗键按自己的词排出来多宽。
+  double _widthIn(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(CapsuleLabel.styleOf(_size, AppTone.of(context).ink)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width + _size.padding.horizontal;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
+  static const _size = CapsuleSize.header;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final (color, ink) = !primary
+    final (color, ink) = onTap == null
+        ? (DesktopLook.fill(tone), tone.mut)
+        : !primary
         ? (DesktopLook.fill(tone), tone.ink)
         : destructive
         ? (tone.bad, tone.page)
         : (tone.sel, tone.onSel);
     return Capsule(
-      size: CapsuleSize.header,
+      size: _size,
       // 这一排换行排、高度不写死：键跟着系统字号长高，字不贴到上下边
       ghost: false,
+      minWidth: context.dependOnInheritedWidgetOfExactType<_ActionWidth>()?.width,
       color: color,
       autofocus: autofocus,
       onTap: onTap,
-      child: CapsuleLabel(label, size: CapsuleSize.header, color: ink),
+      child: CapsuleLabel(label, size: _size, color: ink),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
@@ -12,6 +13,7 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'dart:async' show Timer;
 import 'dart:io' as io;
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -845,24 +847,18 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     const top = BorderRadius.vertical(top: outer, bottom: inner);
     const bottom = BorderRadius.vertical(top: inner, bottom: outer);
     final gap = _fieldGap;
+    // 触控的平台：底部整行的「保存」。鼠标操作的平台在 buttonBar 里另有一颗
     final save = PressScale(
       key: _saveKey,
       child: FilledButton(
         key: const ValueKey('save-subscription'),
         style: FilledButton.styleFrom(
-          // 鼠标操作的平台：正常大小的一颗按钮，在右下角
-          minimumSize: isDesktopPlatform ? const Size(96, 36) : const Size.fromHeight(52),
-          padding: isDesktopPlatform ? const EdgeInsets.symmetric(horizontal: 22) : null,
+          minimumSize: const Size.fromHeight(52),
           // 按钮的字样不和主题合并：从主题的这一档改，字体和汉字的回退表才和别处一样
           textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         onPressed: state.isLoading ? null : () => _save(cubit),
-        // 鼠标操作的平台：添加时写「添加」，编辑时写「保存」
-        child: CjkLift(
-          text: !editing && isDesktopPlatform ? l10n.add : l10n.save,
-          fontSize: 14,
-          child: Text(!editing && isDesktopPlatform ? l10n.add : l10n.save),
-        ),
+        child: CjkLift(text: l10n.save, fontSize: 14, child: Text(l10n.save)),
       ),
     );
     // 平板：屏幕很高、表单很短，按钮钉在最底下会离表单很远。紧跟在表单后面，提示条出现在它下面的
@@ -899,23 +895,20 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           ),
           child: !isDesktopPlatform
               ? save
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  // 两颗键的先后按平台的习惯（见 primaryActionFirst）
-                  children: [
-                    if (primaryActionFirst) ...[save, const SizedBox(width: 8)],
-                    Capsule(
-                      key: const ValueKey('cancel-subscription'),
-                      size: CapsuleSize.header,
-                      grow: false,
-                      ghost: false,
-                      color: DesktopLook.fill(AppTone.of(context)),
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: Text(l10n.cancel),
-                    ),
-                    if (!primaryActionFirst) ...[const SizedBox(width: 8), save],
-                  ],
-                ),
+              : DesktopPanelActions([
+                  DesktopPanelButton(
+                    key: const ValueKey('cancel-subscription'),
+                    label: l10n.cancel,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  DesktopPanelButton(
+                    key: const ValueKey('save-subscription'),
+                    // 添加时写「添加」，编辑时写「保存」
+                    label: editing ? l10n.save : l10n.add,
+                    primary: true,
+                    onTap: state.isLoading ? null : () => _save(cubit),
+                  ),
+                ]),
         ),
       ));
     // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
@@ -1181,9 +1174,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           children: [titleBar, Flexible(child: fields), buttonBar],
         ),
       ),
-      const Positioned.fill(
+      Positioned.fill(
         child: IgnorePointer(
-          child: Scaffold(backgroundColor: Colors.transparent, bottomNavigationBar: SizedBox(height: 58)),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            // 按钮那一截：上 6、下 16，中间是键可点的高度（36，字号大时跟着键长高）
+            bottomNavigationBar: SizedBox(
+              height: 6 + math.max(pointerExtent(48), scaledExtent(context, PointerDensity.control)) + 16,
+            ),
+          ),
         ),
       ),
     ],

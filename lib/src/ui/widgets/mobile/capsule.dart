@@ -47,6 +47,7 @@ class Capsule extends StatelessWidget {
     required this.child,
     this.bodyKey,
     this.padding,
+    this.minWidth,
     this.maxWidth,
     this.grow = true,
     this.semanticLabel,
@@ -87,6 +88,9 @@ class Capsule extends StatelessWidget {
   /// 不给就用这一档的左右内边距。
   final EdgeInsetsGeometry? padding;
 
+  /// 看得见的那一块最窄这么多（一排要一样宽的键），内容居中。
+  final double? minWidth;
+
   /// 最宽这么多（内容自己截断）。
   final double? maxWidth;
 
@@ -125,11 +129,12 @@ class Capsule extends StatelessWidget {
       onTap: onTap,
       child: Container(
         key: bodyKey,
-        height: grow ? scaledExtent(context, height) : height,
-        constraints: max == null ? null : BoxConstraints(maxWidth: max),
+        // 取整：不取整时上下边落在半个像素上，看起来发虚
+        height: grow ? scaledExtent(context, height).roundToDouble() : height,
+        constraints: BoxConstraints(minWidth: minWidth ?? 0, maxWidth: max ?? double.infinity),
         padding: padding ?? size.padding,
         decoration: ShapeDecoration(shape: const StadiumBorder(), color: fill),
-        // 只在竖直方向居中，宽度跟着内容
+        // 宽度跟着内容；比 [minWidth] 窄时撑到那么宽，内容居中
         child: Center(widthFactor: 1, child: child),
       ),
     );
