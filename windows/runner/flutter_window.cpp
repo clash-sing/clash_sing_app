@@ -22,6 +22,17 @@ constexpr UINT kResizeContent = WM_APP + 0x100;
 // 第一帧以后 Dart 侧一直没有显示窗口时，由它显示
 constexpr UINT_PTR kShowFallbackTimer = 0x4353;
 
+// 系统换了桌面（锁屏、解锁、管理员确认窗口打开和关掉），见 UpdateDesktopAway
+constexpr UINT kDesktopSwitched = WM_APP + 0x101;
+constexpr UINT_PTR kDesktopAwayTimer = 0x4354;
+
+// 换桌面的通知不带窗口，转给主窗口（一个进程只有一个）
+HWND g_desktop_switch_target = nullptr;
+void CALLBACK OnDesktopSwitch(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD,
+                              DWORD) {
+  ::PostMessage(g_desktop_switch_target, kDesktopSwitched, 0, 0);
+}
+
 // 关掉 App 开的系统代理。只认 App 开启时写的样子：已开启，本机地址，例外只有 <local>
 // （与 setup.iss 的同名过程一致）。只关开关，地址留着，其余由插件在下次启动时处理。
 void DisableLeftoverSystemProxy() {
@@ -117,6 +128,11 @@ bool FlutterWindow::OnCreate() {
   ::ChangeWindowMessageFilterEx(GetHandle(), WM_COPYDATA, MSGFLT_ALLOW,
                                 nullptr);
 
+  g_desktop_switch_target = GetHandle();
+  desktop_hook_ = ::SetWinEventHook(
+      EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH, nullptr,
+      OnDesktopSwitch, 0, 0, WINEVENT_OUTOFCONTEXT);
+
   // 开机自启（带 --autostart 启动）时窗口不弹出来，只在托盘里；托盘没起来时由 Dart 侧显示
   // （见 auto_start_service.dart 和 main.dart）
   const bool start_hidden = ::wcsstr(::GetCommandLineW(), L"--autostart") != nullptr;
@@ -138,6 +154,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (desktop_hook_) {
+    ::UnhookWinEvent(desktop_hook_);
+    desktop_hook_ = nullptr;
+  }
   import_link_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -156,14 +176,32 @@ void FlutterWindow::OnImportLink(std::string link) {
 }
 
 void FlutterWindow::SyncVisibility() {
-  const bool visible =
+  const bool shown =
       ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());
-  if (visible) ::KillTimer(GetHandle(), kShowFallbackTimer);
+  if (shown) ::KillTimer(GetHandle(), kShowFallbackTimer);
+  const bool visible = shown && !desktop_away_;
   for (HWND window :
        {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {
     flutter_controller_->engine()->ProcessExternalWindowMessage(
         window, WM_SHOWWINDOW, visible, 0);
   }
+}
+
+// 盖着时画的最后一帧不会显示出来，之后内容没再变的话，回来以后画面停在旧的样子。
+// 所以盖着时让引擎停下，回来时它会重画一帧。
+void FlutterWindow::UpdateDesktopAway() {
+  HDESK desktop = ::OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+  // 只有「拒绝访问」才算盖着：别的原因打不开时照常画
+  desktop_away_ =
+      desktop == nullptr && ::GetLastError() == ERROR_ACCESS_DENIED;
+  if (desktop != nullptr) ::CloseDesktop(desktop);
+  // 盖着时每秒再看一次，不全靠回来时的那一次通知
+  if (desktop_away_) {
+    ::SetTimer(GetHandle(), kDesktopAwayTimer, 1000, nullptr);
+  } else {
+    ::KillTimer(GetHandle(), kDesktopAwayTimer);
+  }
+  if (first_frame_shown_ && flutter_controller_) SyncVisibility();
 }
 
 LRESULT
@@ -221,7 +259,15 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
 
+    case kDesktopSwitched:
+      UpdateDesktopAway();
+      return 0;
+
     case WM_TIMER:
+      if (wparam == kDesktopAwayTimer) {
+        UpdateDesktopAway();
+        return 0;
+      }
       if (wparam != kShowFallbackTimer) break;
       ::KillTimer(hwnd, kShowFallbackTimer);
       Show();

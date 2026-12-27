@@ -44,6 +44,9 @@ class FlutterWindow : public Win32Window {
   // 引擎把外层窗口和子窗口分开记，隐藏外层窗口时子窗口收不到消息，所以两个都告诉。
   void SyncVisibility();
 
+  // 看一次输入桌面还是不是我们这个：锁屏、管理员确认窗口用的是另一个桌面，盖着时等于看不见。
+  void UpdateDesktopAway();
+
   // The project to run.
   flutter::DartProject project_;
 
@@ -57,6 +60,10 @@ class FlutterWindow : public Win32Window {
 
   // 第一帧已经画出来
   bool first_frame_shown_ = false;
+
+  // 屏幕上是锁屏或管理员确认窗口，见 UpdateDesktopAway
+  bool desktop_away_ = false;
+  HWINEVENTHOOK desktop_hook_ = nullptr;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
