@@ -263,7 +263,12 @@ class DesktopSidebar extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     // 状态词没有地方写：放进提示。连没连上看开关和底色
-                    child: _RailHint(word, child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower)),
+                    child: _RailHint(
+                      word,
+                      child: OnWindowFrame.besideSwitch(
+                        child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
+                      ),
+                    ),
                   )
                 else
                 Padding(

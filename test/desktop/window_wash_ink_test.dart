@@ -24,9 +24,9 @@ void main() {
   const size = Size(1000, 700);
   const key = ValueKey('window');
 
-  Future<void> pump(WidgetTester tester) => rig.pump(
+  Future<void> pump(WidgetTester tester, {double? width}) => rig.pump(
     tester,
-    width: size.width,
+    width: width ?? size.width,
     // 和 main.dart 一样：主题跟着连接状态渐变
     builder: (context, child) => AnimatedTheme(
       data: appTheme(
@@ -42,7 +42,7 @@ void main() {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
     final data = await tester.runAsync(() async => (await boundary.toImage()).toByteData(format: ui.ImageByteFormat.rawRgba));
     return (at) {
-      final i = (at.dy.toInt() * size.width.toInt() + at.dx.toInt()) * 4;
+      final i = (at.dy.toInt() * boundary.size.width.toInt() + at.dx.toInt()) * 4;
       return Color.fromARGB(255, data!.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
     };
   }
@@ -87,6 +87,26 @@ void main() {
     return bad;
   }
 
+  /// 走 [count] 帧，数出连接开关的轨道、键盘焦点框的颜色各有几帧和开关身后的底色分不开。
+  Future<Map<String, int>> switchUnreadable(WidgetTester tester, int count) async {
+    final bad = {'轨道': 0, '焦点框': 0};
+    for (var i = 0; i < count; i++) {
+      final color = await paint(tester);
+      final track = find.byKey(const ValueKey('connect-switch-track'));
+      // 身后的底色取轨道上边中点再往上 6 的地方
+      final ground = color(tester.getRect(track).topCenter - const Offset(0, 6));
+      final inks = {
+        '轨道': (tester.widget<AnimatedContainer>(track).decoration! as ShapeDecoration).color!,
+        '焦点框': AppTone.of(tester.element(find.byType(ConnectSwitch))).sel,
+      };
+      for (final MapEntry(key: name, value: ink) in inks.entries) {
+        if (contrast(ink, ground) < 3) bad[name] = bad[name]! + 1;
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    return bad;
+  }
+
   Future<void> phase(WidgetTester tester, ProxyState state) async {
     rig.vpn.push(VpnState(proxyState: state));
     await tester.pump();
@@ -106,6 +126,19 @@ void main() {
     final off = await unreadable(tester, 24);
     expect(off.values, everyElement(lessThanOrEqualTo(1)), reason: '断开 $off');
   }, variant: desktops);
+
+  for (final (name, width) in [('宽侧栏', 1000.0), ('只剩图标的窄侧栏', 600.0)]) {
+    testWidgets('浅色主题连上、断开：$name的连接开关和它的焦点框，看不清的不超过两帧', (tester) async {
+      await pump(tester, width: width);
+      await phase(tester, const ProxyStarting());
+      await tester.pump(const Duration(milliseconds: 400));
+      await phase(tester, const ProxyStarted());
+      final on = await switchUnreadable(tester, 40);
+      await phase(tester, const ProxyStopped());
+      final off = await switchUnreadable(tester, 40);
+      expect([...on.values, ...off.values], everyElement(lessThanOrEqualTo(2)), reason: '开关看不清的帧数：连上 $on，断开 $off');
+    }, variant: desktops);
+  }
 
   testWidgets('连上的那一刻界面卡住半秒：深蓝还没铺到的地方，字和按钮不先变白', (tester) async {
     await pump(tester);
