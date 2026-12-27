@@ -101,6 +101,7 @@ void main() {
   }
 
   /// 走 [count] 帧，数出连接开关的轨道、键盘焦点框的颜色各有几帧和开关身后的底色分不开。
+  /// 轨道按它要变成的颜色算，不算自己渐变途中的颜色。
   Future<Map<String, int>> switchUnreadable(WidgetTester tester, int count) async {
     final bad = {'轨道': 0, '焦点框': 0};
     for (var i = 0; i < count; i++) {

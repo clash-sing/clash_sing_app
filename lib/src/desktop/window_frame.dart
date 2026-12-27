@@ -250,8 +250,10 @@ class OnWindowFrame extends StatelessWidget {
     final tone = DesktopTone.onFrame(context, _share);
     return Theme(
       data: theme.copyWith(
-        // 导航放不下时的滚动条：默认按主题的明暗取色，浅色主题连上以后是深色压在深蓝上
+        // 导航放不下时的滚动条：默认按主题的明暗取色，浅色主题连上以后是深色压在深蓝上。
+        // 一直画着：默认只在滚动时出现，看不出下面还有几项
         scrollbarTheme: ScrollbarThemeData(
+          thumbVisibility: const WidgetStatePropertyAll(true),
           thumbColor: WidgetStateProperty.resolveWith(
             (states) => tone.frame.ink.withValues(
               alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? 0.65 : 0.5,

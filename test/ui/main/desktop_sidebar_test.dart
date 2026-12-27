@@ -199,6 +199,17 @@ void main() {
     expect(on / (ground.computeLuminance() + 0.05), greaterThanOrEqualTo(2), reason: '$thumb');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  for (final (height, shown) in [(300.0, true), (700.0, false)]) {
+    testWidgets('导航${shown ? '放不下时，不用先滚就看得到滚动条' : '放得下时没有滚动条'}', (tester) async {
+      await pump(tester, height: height, theme: appTheme(Brightness.light, connected: false));
+      await tester.pump(const Duration(seconds: 2));
+      final bar = find.descendant(of: find.byType(DesktopSidebar), matching: find.byWidgetPredicate((w) => w is RawScrollbar));
+      final thumb = ScrollbarTheme.of(tester.element(find.byType(SlideGrid))).thumbColor!.resolve({})!;
+      final drawn = paints..something((m, args) => m == #drawRRect && isSameColorAs(thumb).matches((args[1] as Paint).color, {}));
+      expect(bar, shown ? drawn : isNot(drawn));
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+  }
+
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester, index: 2, onLogs: () {}, logsSelected: true);
