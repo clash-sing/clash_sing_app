@@ -141,7 +141,7 @@ void main() {
     expect(tip(VpnErrorKind.serviceNotRunning, 'Helper config not found'), 'Clash Sing · 连不上系统服务。再连接一次，有提示时按提示安装或启动它');
     expect(
       tip(VpnErrorKind.other, 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] x'),
-      'Clash Sing · 内核没有启动成功，全部原因在日志里。',
+      'Clash Sing · 启动内核时出错，全部原因在日志里。',
     );
   });
 

@@ -124,8 +124,8 @@ void main() {
     const exited = 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] ';
     for (final (raw, shown) in [
       ('DioException [connection error]: The connection errored: refused', '连不上系统服务。再连接一次，有提示时按提示安装或启动它'),
-      ('${exited}start service: Access is denied.', '内核没有启动成功，全部原因在日志里。'),
-      ('${exited}decode config: EOF', '内核没有启动成功，全部原因在日志里。'),
+      ('${exited}start service: Access is denied.', '启动内核时出错，全部原因在日志里。'),
+      ('${exited}decode config: EOF', '启动内核时出错，全部原因在日志里。'),
       ('${exited}listen tcp 127.0.0.1:7890: bind: address already in use', '本机的端口被别的程序占用了：关掉占用它的程序再连接。'),
     ]) {
       fake.proxyStateController.add(const ProxyStarting());

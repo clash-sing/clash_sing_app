@@ -826,7 +826,7 @@ class SZh extends S {
   String get connectFailNoService => '连不上系统服务。再连接一次，有提示时按提示安装或启动它';
 
   @override
-  String get connectFailKernel => '内核没有启动成功，全部原因在日志里。';
+  String get connectFailKernel => '启动内核时出错，全部原因在日志里。';
 
   @override
   String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
@@ -2704,7 +2704,7 @@ class SZhHant extends SZh {
   String get connectFailNoService => '連不上系統服務。再連線一次，有提示時按提示安裝或啟動它';
 
   @override
-  String get connectFailKernel => '核心沒有啟動成功，全部原因在日誌裡。';
+  String get connectFailKernel => '啟動核心時出錯，全部原因在日誌裡。';
 
   @override
   String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';

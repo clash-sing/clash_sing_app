@@ -79,7 +79,7 @@ void main() {
   test('内核文件被安全软件拦下或删掉、没能拉起来：同样认得出', () {
     const raw = r'start failed: fork/exec C:\Users\example\sing-box.exe: Access is denied.';
     expect(VpnErrorText.hintOf(raw), VpnErrorHint.kernelNotStarted);
-    expect(VpnErrorText.sentenceOf(lookupS(const Locale('zh')), raw), '内核没有启动成功，全部原因在日志里。');
+    expect(VpnErrorText.sentenceOf(lookupS(const Locale('zh')), raw), '启动内核时出错，全部原因在日志里。');
   });
 
   test('服务透出的内核退出：认得出；端口、订阅配置的问题照旧说得更具体', () {
