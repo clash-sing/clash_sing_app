@@ -199,8 +199,8 @@ void main() {
       (Locale('zh'), 'https://clashsing.com/docs/download/'),
       (Locale('en'), 'https://clashsing.com/en/docs/download/'),
     ]) {
-      testWidgets('macOS：版本号从官网读到：「前往下载」打开官网下载页（$locale）', (tester) async {
-        // 官网读到的版本号
+      testWidgets('macOS：版本号从下载站读到：「前往下载」打开官网下载页（$locale）', (tester) async {
+        // 下载站读到的版本号
         final site = InterceptorsWrapper(
           onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
         );

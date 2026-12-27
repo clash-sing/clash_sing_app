@@ -6,7 +6,7 @@
 
 ## 不用账号
 
-Clash Sing 没有账号，不用登录。除了你点开的链接，App 只在检查更新时连接本项目的下载站（v2.4.0 之后的版本），读最新版本号；读不到或内容不对时改读 GitHub 上的发版页。安卓和 Windows 上点「更新」后（v2.4.0 之后的版本），App 从下载站下载安装包（见下表）。
+Clash Sing 没有账号，不用登录。除了你点开的链接，App 只在检查更新和下载新版本时连接本项目的下载站（v2.4.0 之后的版本）。检查更新只读最新版本号，读不到或内容不对时改读 GitHub 上的发版页；安卓和 Windows 上点「更新」后，App 从下载站下载安装包（见下表）。
 
 ## 统计与上报
 
@@ -87,7 +87,7 @@ Applies to: Clash Sing v2.4.0 (Android and Windows).
 
 ## No account
 
-Clash Sing has no account and no sign-in. Apart from links you open, the app connects to this project's download site only to check for updates (versions after v2.4.0), reading the latest version number; if it cannot be read or its content is not valid, it reads the release page on GitHub instead. On Android and Windows (versions after v2.4.0), after you tap "Update", the app downloads the installer from the download site (see the table below).
+Clash Sing has no account and no sign-in. Apart from links you open, the app connects to this project's download site only to check for updates and to download a new version (versions after v2.4.0). The update check reads only the latest version number; if it cannot be read or its content is not valid, the app reads the release page on GitHub instead. On Android and Windows, after you tap "Update", the app downloads the installer from the download site (see the table below).
 
 ## Analytics and reporting
 
