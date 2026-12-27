@@ -41,6 +41,15 @@ void main() {
     expect(notify, contains('::InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH,'));
   });
 
+  test('系统和浏览器提示里写的程序名是 Clash Sing；定数据目录的两项不变', () {
+    final rc = File('windows/runner/Runner.rc').readAsStringSync();
+    String? value(String key) => RegExp('VALUE "$key", "([^"]*)"').firstMatch(rc)?.group(1);
+    expect(value('FileDescription'), 'Clash Sing');
+    // path_provider 用这两项拼数据目录：改了的话，更新后订阅和设置就找不到了
+    expect(value('CompanyName'), 'com.clashsing');
+    expect(value('ProductName'), 'clash_sing_app');
+  });
+
   test('窗口收在托盘里时引擎停止出帧，不管怎样显示出来都恢复', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     String section(String pattern) => RegExp(pattern).firstMatch(cpp)?.group(0) ?? '';
