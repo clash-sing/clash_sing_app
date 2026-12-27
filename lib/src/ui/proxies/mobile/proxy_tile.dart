@@ -130,7 +130,7 @@ class ProxyTile extends StatelessWidget {
           radius: radius,
           semanticLabel: label,
           customSemanticsActions: customSemanticsActions,
-          // 选中：品牌的面板色（实心深蓝留给侧栏和分段选择）；鼠标停着：淡一档
+          // 选中：品牌的面板色（实心深蓝留给分段选择）；鼠标停着：淡一档
           color: selected
               ? DesktopLook.selectedFill(tone)
               // 不能点的行（自动选节点的组里的）：鼠标移上去不变色

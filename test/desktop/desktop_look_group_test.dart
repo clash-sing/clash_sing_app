@@ -9,7 +9,7 @@ void main() {
   for (final brightness in Brightness.values) {
     for (final connected in [false, true]) {
       test('$brightness，${connected ? '已连接' : '未连接'}：卡片的明暗在内容面和输入框之间，三样都分得开', () {
-        final tone = AppTone.resolve(brightness, connected: connected);
+        final tone = AppTone.resolve(brightness, connected: connected, desktop: true);
         final sheet = DesktopLook.sheet(tone, brightness).computeLuminance();
         final card = DesktopLook.group(tone).computeLuminance();
         final field = DesktopLook.fill(tone).computeLuminance();

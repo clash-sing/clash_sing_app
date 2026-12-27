@@ -555,6 +555,6 @@ void main() {
     await tick(152 * 1024);
     final frames = await _framesOver(tester, 1);
     expect(_heightAt(tester, 540) - from, inInclusiveRange(36, 41), reason: '历史点挪了近四十个像素');
-    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上：只看「此刻」的话是 10 帧');
+    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上：只看「此刻」的话是 12 帧');
   });
 }

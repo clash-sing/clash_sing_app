@@ -956,7 +956,7 @@ void main() {
       }
       for (final brightness in Brightness.values) {
         for (final connected in [false, true]) {
-          final tone = AppTone.resolve(brightness, connected: connected);
+          final tone = AppTone.resolve(brightness, connected: connected, desktop: true);
           final fill = Color.alphaBlend(DesktopLook.selectedFill(tone), DesktopLook.sheet(tone, brightness));
           for (final c in [tone.mut, tone.fast, tone.medium, tone.slow]) {
             expect(contrast(c, fill), greaterThanOrEqualTo(4.5), reason: '$brightness 已连接=$connected $c');

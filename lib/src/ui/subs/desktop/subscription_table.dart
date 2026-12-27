@@ -88,8 +88,8 @@ class SubscriptionColumns {
       expiry: expiry * scale,
       updated: updated == null ? null : updated * scale,
       keys: keys,
-      // 再窄的话名字那一列只剩一百多，留给名字
-      mark: width / scale >= 600,
+      // 第一次打开的窗口里这张表宽 596。再窄的话名字那一列只剩一百多，留给名字
+      mark: width / scale >= 590,
     );
   }
 
@@ -466,7 +466,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
   );
 }
 
-/// 订阅名前面的字标：一小块颜色，上面是名字里的第一个字。几个订阅一眼分得开。
+/// 订阅名前面的字标：一小块颜色，上面是名字里的第一个字。四种颜色轮着用，排在一起的几个订阅好分辨。
 ///
 /// 颜色只用来分辨，不表示状态：不用品牌蓝（它只说连着），也不用红、琥珀、绿。
 /// 按订阅的编号取，改名、换顺序、换当前订阅都不变。
@@ -478,7 +478,7 @@ class SubscriptionMark extends StatelessWidget {
 
   static const double size = 32;
 
-  static const _colors = [Color(0xFF2B6CB0), Color(0xFF0B7A85), Color(0xFFB83D75), Color(0xFF9A5B3C)];
+  static const _colors = [Color(0xFF4F6886), Color(0xFF0B7A85), Color(0xFFB83D75), Color(0xFF9A5B3C)];
   static final _letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   static Color colorOf(int id) => _colors[(id - 1) % _colors.length];
@@ -495,11 +495,15 @@ class SubscriptionMark extends StatelessWidget {
       decoration: BoxDecoration(color: colorOf(id), borderRadius: const BorderRadius.all(Radius.circular(9))),
       child: letter == null
           ? const Icon(CsIcons.bookmark, size: 16, color: white)
-          : Text(
-              letter,
-              // 是一个标志，不跟着系统字号变大
-              textScaler: TextScaler.noScaling,
-              style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700, color: white),
+          : CjkLift(
+              text: letter,
+              fontSize: 15,
+              child: Text(
+                letter,
+                // 是一个标志，不跟着系统字号变大
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700, color: white),
+              ),
             ),
     );
   }

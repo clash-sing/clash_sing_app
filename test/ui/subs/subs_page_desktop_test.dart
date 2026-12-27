@@ -458,6 +458,12 @@ void main() {
       }, variant: desktop);
     }
 
+    testWidgets('第一次打开的窗口（宽 856，订阅页宽 624）里就看得到', (tester) async {
+      await open(tester, size: const Size(624, 640));
+      expect(find.byType(SubscriptionMark), findsNWidgets(3));
+      expectNothingCut(tester);
+    }, variant: desktop);
+
     testWidgets('名字以符号或国旗开头：取后面第一个字；一个字都没有时画书签', (tester) async {
       await open(
         tester,
@@ -477,7 +483,7 @@ void main() {
     }, variant: desktop);
 
     for (final width in [400.0, 520.0, 600.0]) {
-      testWidgets('窗口窄、名字本来就排不开时不画（宽 $width）', (tester) async {
+      testWidgets('窗口再窄、名字本来就排不开时不画（宽 $width）', (tester) async {
         await open(tester, size: Size(width, 800));
         expect(find.byType(SubscriptionMark), findsNothing);
       }, variant: desktop);
@@ -493,7 +499,8 @@ void main() {
       expect(colors.length, 4);
       for (final c in colors) {
         expect(contrast(c, const Color(0xFFFFFFFF)), greaterThanOrEqualTo(4.5), reason: '$c');
-        expect(c, isNot(AppTone.brand));
+        final (hsl, brand) = (HSLColor.fromColor(c), HSLColor.fromColor(AppTone.brand));
+        expect((hsl.hue - brand.hue).abs() > 25 || hsl.saturation < 0.35, isTrue, reason: '$c');
         for (final brightness in Brightness.values) {
           for (final connected in [false, true]) {
             final tone = AppTone.resolve(brightness, connected: connected, desktop: true);

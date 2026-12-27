@@ -1,7 +1,7 @@
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 界面的一组色调。明暗各一套，未连接和已连接各一套，一共四组。
+/// 界面的一组色调。明暗各一套，未连接和已连接各一套，一共四组；鼠标操作的平台连上时另有两组。
 ///
 /// 规则：没连是带一点蓝的灰，连上是品牌蓝（深色模式连上是墨蓝）。
 /// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
@@ -35,8 +35,8 @@ class AppTone extends ThemeExtension<AppTone> {
     required this.slowOnSel,
   });
 
-  /// 品牌蓝：电源键、「已连接」、网速曲线。浅色主题各个平台都用这一个；深色主题
-  /// 用同一色相里亮一档的 #599AFF（桌面的连接开关在深色外框上是白的）。
+  /// 品牌蓝：电源键、「已连接」、网速曲线、桌面连上时侧栏的当前页。深色主题的内容面上
+  /// 用同一色相里亮一档的 #599AFF（桌面的连接开关在深蓝外框上是白的）。
   static const brand = Color(0xFF1766E3);
 
   /// 页面底色。

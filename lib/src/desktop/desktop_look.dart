@@ -65,14 +65,14 @@ abstract final class DesktopLook {
 
   /// 内容面靠侧栏和顶条的一圈细线：两边底色很接近时（深色、已连接）也看得出面从哪里开始。
   static BorderSide sheetLine(AppTone tone) =>
-      BorderSide(color: tone.ink.withValues(alpha: _dark(tone) ? 0.12 : 0.08));
+      BorderSide(color: tone.ink.withValues(alpha: _dark(tone) ? 0.2 : 0.08));
 
   /// 鼠标停着的行、平按钮的底：[fill] 淡一档。
   static Color hover(AppTone tone) => fill(tone).withValues(alpha: _dark(tone) ? 0.6 : 0.5);
 
   /// 列表里选中的行：[fill]，上面的名字是深蓝的粗体。
-  /// 浅色不用再深一档的栏色：已连接的浅色下，行里的小字（类型、延迟）压在栏色上不到 4.5:1。
-  /// 实心的深蓝只留给侧栏的当前页、分段选择、开着的开关。
+  /// 浅色不用再深一档的栏色：行里的小字（类型、延迟）压在上面刚过 4.5:1。
+  /// 实心的深蓝只留给分段选择、开着的开关。
   static Color selectedFill(AppTone tone) => fill(tone);
 
   /// 画在内容面上的填充（选中的行、输入框、搜索框、读数的胶囊）。

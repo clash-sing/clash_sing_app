@@ -40,7 +40,7 @@ void main() {
       });
 
       test('$name：内容面和外框分得开；浅色是近白的面', () {
-        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected), brightness);
+        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected, desktop: true), brightness);
         if (brightness == Brightness.light) {
           expect(sheet.computeLuminance(), greaterThan(0.97));
         } else {
@@ -49,12 +49,23 @@ void main() {
       });
 
       test('$name：网速线和「已连接」的蓝在内容面上看得清', () {
-        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected), brightness);
+        final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected, desktop: true), brightness);
         // 「已连接」是小字，按文字的标准
         expect(_contrast(look.accent, sheet), greaterThanOrEqualTo(4.5));
       });
     }
   }
+
+  test('深色主题：内容面和顶条的底色很近，中间那条细线看得出来', () {
+    for (final connected in [false, true]) {
+      final tone = AppTone.resolve(Brightness.dark, connected: connected, desktop: true);
+      final sheet = DesktopLook.sheet(tone, Brightness.dark);
+      final line = Color.alphaBlend(DesktopLook.sheetLine(tone).color, sheet);
+      for (final ground in [sheet, WindowFrame.colors(Brightness.dark, connected: connected).last]) {
+        expect(_contrast(line, ground), greaterThanOrEqualTo(1.6), reason: '$connected');
+      }
+    }
+  });
 
   test('连上时两种主题的外框都是深蓝；没连上时浅色主题是浅灰，深色主题是深灰', () {
     for (final brightness in Brightness.values) {

@@ -44,6 +44,7 @@ void main() {
         final desktop = DesktopTone.resolve(brightness, connected: connected);
         final colors = {
           ...neutralsAndBlues(AppTone.resolve(brightness, connected: connected)),
+          for (final e in neutralsAndBlues(AppTone.resolve(brightness, connected: connected, desktop: true)).entries) '桌面 ${e.key}': e.value,
           for (final e in neutralsAndBlues(desktop.frame).entries) '外框 ${e.key}': e.value,
           '曲线和「已连接」': desktop.accent,
           '关着的开关': WindowFrame.switchOff(brightness),
