@@ -35,8 +35,8 @@ class AppTone extends ThemeExtension<AppTone> {
     required this.slowOnSel,
   });
 
-  /// 品牌蓝：电源键、「已连接」、网速曲线、桌面连上时侧栏的当前页。深色主题的内容面上
-  /// 用同一色相里亮一档的 #599AFF（桌面的连接开关在深蓝外框上是白的）。
+  /// 品牌蓝：电源键、「已连接」、网速曲线。底色深的时候用同一色相里亮一些的：深色主题的
+  /// 内容面上是 #599AFF，桌面深蓝外框上的连接开关是 #2F7BF0。
   static const brand = Color(0xFF1766E3);
 
   /// 页面底色。

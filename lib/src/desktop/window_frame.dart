@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// 鼠标操作的平台上窗口的外框：侧栏和窗口顶条底下的那一层。内容面是盖在它上面的一张纸。
 ///
-/// 连没连上由外框说：连上时两种主题都是品牌的深蓝，从连接开关那里亮起来；没连上是带一点蓝的灰，
+/// 连没连上由外框说：连上时两种主题都是一整片深蓝，从连接开关那里铺开，开关附近略亮；没连上是带一点蓝的灰，
 /// 浅色主题是浅的，深色主题是深的。
 abstract final class WindowFrame {
-  static const _lightOn = [Color(0xFF123B92), Color(0xFF082769), Color(0xFF061B49), Color(0xFF04163E)];
-  static const _darkOn = [Color(0xFF133271), Color(0xFF0C2352), Color(0xFF061432), Color(0xFF040D21)];
+  static const _lightOn = [Color(0xFF0F2F70), Color(0xFF0C2860), Color(0xFF0A2356), Color(0xFF08204F)];
+  static const _darkOn = [Color(0xFF0E2757), Color(0xFF0B2049), Color(0xFF091B3F), Color(0xFF081838)];
   static const _lightOff = [Color(0xFFEEF1F6), Color(0xFFE5EAF1)];
   static const _darkOff = [Color(0xFF11151E), Color(0xFF1A202D)];
   static const _lightHalo = [Color(0xFFAACBFE), Color(0xFFC4DBFE), Color(0xFFD8E7FE), Color(0xFFE2EDFF)];
@@ -84,7 +84,8 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
   /// 网速曲线旧的那一头：线从这个颜色过渡到 [accent]。
   final Color trail;
 
-  /// 外框上选中的那一项的底和细边。连上时是品牌蓝；没连上时浅色是一块白，深色是淡淡的一块亮。
+  /// 外框上选中的那一项的底和细边。连上时是比外框亮一档的同一种蓝，不用品牌蓝：鲜亮的蓝只留给连接开关。
+  /// 没连上时浅色是一块白，深色是淡淡的一块亮。
   final Color slab;
   final Color slabLine;
 
@@ -119,8 +120,8 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
         ),
         accent: base.power,
         trail: brightness == Brightness.light ? const Color(0xFF19A9C9) : const Color(0xFF37C6DC),
-        slab: AppTone.brand,
-        slabLine: const Color(0x001766E3),
+        slab: brightness == Brightness.light ? const Color(0xFF27509B) : const Color(0xFF224482),
+        slabLine: const Color(0x0027509B),
       );
     }
     final light = brightness == Brightness.light;
@@ -158,9 +159,9 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
       sel: light ? base.sel : white,
       onSel: light ? base.onSel : const Color(0xFF1E4FA8),
       track: light ? const Color(0x21051A48) : const Color(0x29FFFFFF),
-      // 开着的连接开关：轨道和滑块。浅的外框上是品牌蓝的轨道（正在连接时），深的外框上是白的
-      power: light ? AppTone.brand : white,
-      onPower: light ? white : const Color(0xFF1E4FA8),
+      // 开着的连接开关：蓝的轨道，白的滑块。深的外框上用亮一些的同一种蓝，品牌蓝在那里不够 3:1
+      power: light ? AppTone.brand : const Color(0xFF2F7BF0),
+      onPower: white,
       powerRing: light ? AppTone.brand : white,
       dot: dot,
       bad: base.bad,

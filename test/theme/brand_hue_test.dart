@@ -47,6 +47,7 @@ void main() {
           for (final e in neutralsAndBlues(AppTone.resolve(brightness, connected: connected, desktop: true)).entries) '桌面 ${e.key}': e.value,
           for (final e in neutralsAndBlues(desktop.frame).entries) '外框 ${e.key}': e.value,
           '曲线和「已连接」': desktop.accent,
+          '外框上选中的一项': desktop.slab,
           '关着的开关': WindowFrame.switchOff(brightness),
           for (final (i, c) in WindowFrame.colors(brightness, connected: connected).indexed) '外框底 $i': c,
         };
@@ -68,7 +69,7 @@ void main() {
       double most(bool connected) => WindowFrame.colors(brightness, connected: connected).map((c) => oklch(c).chroma).reduce(math.max);
       double least(bool connected) => WindowFrame.colors(brightness, connected: connected).map((c) => oklch(c).chroma).reduce(math.min);
       expect(most(false), lessThan(least(true) * 0.6));
-      expect(most(false), lessThan(most(true) * 0.25));
+      expect(most(false), lessThan(most(true) * 0.3));
     });
 
     test('${brightness.name}：没连上的底色只带一点蓝，比连上的灰得多，单看底色也分得出连没连上', () {
@@ -83,14 +84,13 @@ void main() {
     });
   }
 
-  test('浅色的「连接」只有一个蓝：手机的电源键和圆点，桌面的选中项、曲线和「已连接」；深蓝外框上的圆点用亮一档的', () {
+  test('浅色的「连接」只有一个蓝：手机的电源键和圆点，桌面的曲线和「已连接」；深蓝外框上的圆点用亮一档的', () {
     final phone = AppTone.resolve(Brightness.light, connected: true);
     final desktop = DesktopTone.resolve(Brightness.light, connected: true);
     expect(phone.power, const Color(0xFF1766E3));
     for (final (label, c) in [
       ('电源键的圈', phone.powerRing),
       ('手机的圆点', phone.dot),
-      ('桌面的选中项', desktop.slab),
       ('曲线和「已连接」', desktop.accent),
     ]) {
       expect(c, phone.power, reason: label);

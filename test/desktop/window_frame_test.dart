@@ -90,10 +90,25 @@ void main() {
     }
   });
 
-  test('侧栏选中的一项：连着是品牌蓝，没连着不是（蓝只说连着）', () {
+  test('连上时侧栏选中的一项比外框亮一档：看得出是哪一项，又比连接开关安静', () {
     for (final brightness in Brightness.values) {
-      expect(DesktopTone.resolve(brightness, connected: true).slab, AppTone.brand);
-      expect(DesktopTone.resolve(brightness, connected: false).slab, isNot(AppTone.brand));
+      final look = DesktopTone.resolve(brightness, connected: true);
+      for (final ground in WindowFrame.colors(brightness, connected: true)) {
+        final picked = Color.alphaBlend(look.slab, ground);
+        expect(_contrast(picked, ground), greaterThanOrEqualTo(1.5), reason: '${brightness.name} 看得出来');
+        expect(_contrast(picked, ground), lessThan(_contrast(look.frame.power, ground) / 1.5), reason: '${brightness.name} 比开关安静');
+      }
+    }
+  });
+
+  test('连上时外框是一整片深蓝：上下深浅相近，最暗的地方也看得出是蓝的', () {
+    for (final brightness in Brightness.values) {
+      final colors = WindowFrame.colors(brightness, connected: true);
+      expect(_contrast(colors.first, colors.last), lessThan(1.35), reason: brightness.name);
+      for (final c in colors) {
+        expect(c.b, greaterThan(0.2), reason: brightness.name);
+        expect(c.b, greaterThan(c.r * 3), reason: brightness.name);
+      }
     }
   });
 
@@ -117,6 +132,7 @@ void main() {
       for (final ground in WindowFrame.colors(brightness, connected: true)) {
         expect(_contrast(on.power, ground), greaterThanOrEqualTo(3), reason: brightness.name);
       }
+      expect(_contrast(on.onPower, on.power), greaterThanOrEqualTo(3), reason: '${brightness.name} 滑块和轨道');
     }
   });
 
@@ -156,7 +172,7 @@ void main() {
     }
   });
 
-  testWidgets('连上：侧栏的字是白的，选中的一项是品牌蓝，开关是白的轨道；正在连接时开关是品牌蓝', (tester) async {
+  testWidgets('连上：侧栏的字是白的，开关是蓝的轨道、白的滑块；正在连接时开关是品牌蓝', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final rig = ShellRig();
     addTearDown(rig.dispose);
@@ -169,11 +185,13 @@ void main() {
       Color ink(String label) => DefaultTextStyle.of(tester.element(find.text(label).first)).style.color!;
       rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
       await rig.pump(tester, width: 1000, theme: appTheme(Brightness.light, connected: true));
-      expect(track(), white);
+      final on = DesktopTone.resolve(Brightness.light, connected: true);
+      expect(HSLColor.fromColor(track()!).hue, closeTo(HSLColor.fromColor(AppTone.brand).hue, 3));
+      expect(on.frame.onPower, white);
       expect(ink('主页'), white);
       expect(ink('节点'), white);
       final slab = tester.widget<CustomPaint>(find.byKey(const ValueKey('slide-grid-slab'))).painter! as SlideSlabPainter;
-      expect(slab.color, AppTone.brand);
+      expect(slab.color, on.slab);
       await tester.pumpWidget(const SizedBox());
       rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
       await rig.pump(tester, width: 1000);
