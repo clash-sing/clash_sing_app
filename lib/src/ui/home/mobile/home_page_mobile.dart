@@ -1646,6 +1646,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                               key: const ValueKey('home-node-name'),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
+                              // 每一行固定一样高：汉字和拉丁字母混在一行时会高出 2，换节点、切到直连时下面整块会动
+                              strutStyle: const StrutStyle(fontSize: 24, height: 1.2, forceStrutHeight: true),
                               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color, height: 1.2),
                             ),
                           ),
