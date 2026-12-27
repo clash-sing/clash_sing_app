@@ -64,6 +64,20 @@ void main() {
     expect(hant.connectFailRuleSetHint, '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。');
   });
 
+  test('Windows 上内核没有启动成功、认不出是哪一类：先写一句看得懂的话，下面是原文', () {
+    const raw = 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: Access is denied.';
+    final r = reason(raw)!;
+    expect(r.split('\n').first, '内核没有启动成功，全部原因在日志里。');
+    expect(r.split('\n').last, raw);
+  });
+
+  test('连不上系统服务：只写怎么办，不写英文原文（原文在日志里）', () {
+    expect(
+      DesktopStatus.reasonText(zh, VpnErrorKind.serviceNotRunning, 'DioException [connection error]: refused'),
+      '连不上系统服务。再连接一次，有提示时按提示安装或启动它',
+    );
+  });
+
   test('认不出的：照旧只写原文', () {
     expect(reason('dial tcp: i/o timeout'), 'dial tcp: i/o timeout');
     expect(reason(''), isNull);

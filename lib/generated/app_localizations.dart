@@ -1643,13 +1643,25 @@ abstract class S {
   /// **'读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'**
   String get connectFailNoConfig;
 
+  /// Windows：连不上系统服务（没有安装、停着没有启动、刚启动还没准备好）时的原因和怎么办（侧栏、主页、托盘提示、提示条、窄窗口的电源键上方）
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上系统服务。再连接一次，有提示时按提示安装或启动它'**
+  String get connectFailNoService;
+
+  /// 桌面端：Windows 的系统服务有回应、内核没有启动成功，又认不出是哪一类时写的一句。主页和侧栏上下面接内核的原文
+  ///
+  /// In zh, this message translates to:
+  /// **'内核没有启动成功，全部原因在日志里。'**
+  String get connectFailKernel;
+
   /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
   ///
   /// In zh, this message translates to:
   /// **'首次连接要下载分流规则，没有下载下来：检查网络后重试。'**
   String get connectFailRuleSetHint;
 
-  /// 桌面端：连接失败的原因认出是本机端口被占用时写的一句，下面接内核的原文
+  /// 连接失败的原因认出是本机端口被占用时写的一句。桌面端的主页和侧栏在下面接内核的原文，提示条和托盘提示只写这一句
   ///
   /// In zh, this message translates to:
   /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**

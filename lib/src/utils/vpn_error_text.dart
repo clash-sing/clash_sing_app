@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
+
 /// 连接失败属于哪一类。界面按类别给普通用户能看懂的提示。
 enum VpnErrorKind {
   /// 系统的 VPN 授权被拒绝（没点「确定」）。
@@ -10,17 +12,23 @@ enum VpnErrorKind {
   /// 文件被占用、没有权限也是这一类。原因的文字随系统语言变，不再细分，提示只说「读不到」。
   configMissing,
 
+  /// Windows：连不上系统服务。它没有安装、停着没有启动，或者刚启动还没准备好。
+  serviceNotRunning,
+
   /// 其它。
   other,
 }
 
-/// 归到「其它」的失败里，常见、能告诉用户怎么办的几种（只在界面上多写一句，不改归类）。
+/// 归到「其它」的失败里，常见、能说得明白的几种（只在界面上多写一句，不改归类）。
 enum VpnErrorHint {
   /// 本机端口被别的程序占用（内核起不来入站）。
   portInUse,
 
   /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）。
   badConfig,
+
+  /// Windows：系统服务有回应，内核没有启动成功（没能拉起来，或者启动以后自己退出），又不是上面两种。
+  kernelNotStarted,
 }
 
 /// 内核错误文本的识别与归类。
@@ -44,6 +52,12 @@ abstract final class VpnErrorText {
     // sing-box 读配置文件失败时以 `read config at <路径>: ...` 退出（内容有错是 `decode config`）；
     // Windows helper 把这一行放在 `recent output:` 后面透出
     if (message.contains('read config at')) return VpnErrorKind.configMissing;
+    // Windows 上启动内核要请系统服务来做：没装过服务时没有它的配置；服务停着时请求连不上
+    if (message.contains('Helper config not found') ||
+        message.contains('DioException [connection error]') ||
+        message.contains('DioException [connection timeout]')) {
+      return VpnErrorKind.serviceNotRunning;
+    }
     return VpnErrorKind.other;
   }
 
@@ -75,6 +89,15 @@ abstract final class VpnErrorText {
       return VpnErrorHint.portInUse;
     }
     if (m.contains('decode config') || m.contains('initialize outbound')) return VpnErrorHint.badConfig;
+    if (m.contains('start failed:')) return VpnErrorHint.kernelNotStarted;
     return null;
   }
+
+  /// 归到「其它」的连接失败，在只写一句话的地方（提示条、托盘提示）怎么写：端口被占用、
+  /// Windows 上内核没有启动成功各有一句；认不出时是 null，由调用的地方写原文。
+  static String? sentenceOf(S l10n, String reason) => switch (hintOf(reason)) {
+    VpnErrorHint.portInUse => l10n.connectFailPortInUseCloseApp,
+    _ when reason.contains('start failed:') => l10n.connectFailKernel,
+    _ => null,
+  };
 }

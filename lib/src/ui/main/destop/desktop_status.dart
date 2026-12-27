@@ -35,6 +35,7 @@ class DesktopStatus extends StatelessWidget {
     VpnErrorKind.ruleSetDownload =>
       detail == null || detail.isEmpty ? l10n.connectFailRuleSetHint : '${l10n.connectFailRuleSetHint}\n$detail',
     VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+    VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
     // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
     VpnErrorKind.other =>
       detail == null || detail.isEmpty
@@ -42,6 +43,7 @@ class DesktopStatus extends StatelessWidget {
           : switch (VpnErrorText.hintOf(detail)) {
               VpnErrorHint.portInUse => '${l10n.connectFailPortInUseCloseApp}\n$detail',
               VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
+              VpnErrorHint.kernelNotStarted => '${l10n.connectFailKernel}\n$detail',
               null => detail,
             },
   };
@@ -59,7 +61,7 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
-  /// 没连上的具体原因（一行）。没有权限、读不到配置不用它（见 [reasonText]）；规则集下载失败写在说明句下面；
+  /// 没连上的具体原因（一行）。没有权限、读不到配置、连不上系统服务不用它（见 [reasonText]）；规则集下载失败写在说明句下面；
   /// 其余的失败写它，没有才写「连接失败」。
   final String? reason;
 

@@ -1,5 +1,12 @@
+import 'dart:ui';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const kernelExited =
+    'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: start inbound: '
+    'configure tun interface: Access is denied.';
 
 void main() {
   friendlyErrorTests();
@@ -50,6 +57,38 @@ void main() {
     test('配置能读、内容有错（decode config）：不归为配置文件不在', () {
       expect(VpnErrorText.kindOf('start service: decode config: EOF'), VpnErrorKind.other);
     });
+  });
+
+  group('VpnErrorText.kindOf：Windows 连不上系统服务', () {
+    test('连不上服务、没有装过服务：归为连不上系统服务', () {
+      for (final raw in [
+        'DioException [connection error]: The connection errored: 由于目标计算机积极拒绝，无法连接。',
+        'DioException [connection timeout]: The request connection took longer than 0:00:15.000000.',
+        'Helper config not found',
+        'Exception: Helper config not found',
+      ]) {
+        expect(VpnErrorText.kindOf(raw), VpnErrorKind.serviceNotRunning, reason: raw);
+      }
+    });
+
+    test('服务有回应、是内核没起来：不归为连不上系统服务', () {
+      expect(VpnErrorText.kindOf(kernelExited), VpnErrorKind.other);
+    });
+  });
+
+  test('内核文件被安全软件拦下或删掉、没能拉起来：同样认得出', () {
+    const raw = r'start failed: fork/exec C:\Users\example\sing-box.exe: Access is denied.';
+    expect(VpnErrorText.hintOf(raw), VpnErrorHint.kernelNotStarted);
+    expect(VpnErrorText.sentenceOf(lookupS(const Locale('zh')), raw), '内核没有启动成功，全部原因在日志里。');
+  });
+
+  test('服务透出的内核退出：认得出；端口、订阅配置的问题照旧说得更具体', () {
+    expect(VpnErrorText.hintOf(kernelExited), VpnErrorHint.kernelNotStarted);
+    expect(
+      VpnErrorText.hintOf('$kernelExited listen tcp 127.0.0.1:7890: bind: address already in use'),
+      VpnErrorHint.portInUse,
+    );
+    expect(VpnErrorText.hintOf('$kernelExited decode config: EOF'), VpnErrorHint.badConfig);
   });
 
   group('VpnErrorText.isVpnPermissionDenied', () {

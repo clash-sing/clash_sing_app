@@ -38,7 +38,8 @@ class VpnErrorListener extends StatelessWidget {
         // 不弹；别的命令出错（断开、切节点、切模式）没有别处写，照弹
         if (state.errorIsFailure && isDesktopPlatform && !trayWindowVisible()) return;
         // 给人看的提示按类别写：没给 VPN 权限、规则集下载失败各有一句话；
-        // 其它错误写原因（去掉异常的外壳），连接失败时前面加「连接失败：」。原始文本只进日志。
+        // 其它错误认得出的写一句话，认不出的写原因（去掉异常的外壳），连接失败时前面加「连接失败：」。
+        // 完整的原始文本只进日志。
         // 本地化 context 取自 MaterialApp 之下的 scaffoldMessengerKey。
         final BuildContext? localizationsContext = SnackBarUtil.messengerContext;
         final VpnErrorKind kind = VpnErrorText.kindOf(raw);
@@ -85,10 +86,14 @@ class VpnErrorListener extends StatelessWidget {
                 VpnErrorKind.ruleSetDownload =>
                   S.of(localizationsContext).vpnRuleSetDownloadFailed,
                 VpnErrorKind.configMissing => S.of(localizationsContext).connectFailNoConfig,
+                // 别的命令（切节点、切模式）直接找内核，连不上说明不了系统服务的事
+                VpnErrorKind.serviceNotRunning when state.errorIsFailure => S.of(localizationsContext).connectFailNoService,
                 // 这一条错误就是连接失败本身才写「连接失败：」。别的命令出错（切节点、切模式、
                 // 断开失败）只写原因；上一次连接失败的记录还留着时也一样
-                VpnErrorKind.other =>
-                  state.errorIsFailure ? S.of(localizationsContext).connectFailedWith(reason) : reason,
+                _ => state.errorIsFailure
+                    ? VpnErrorText.sentenceOf(S.of(localizationsContext), raw) ??
+                          S.of(localizationsContext).connectFailedWith(reason)
+                    : reason,
               };
         SnackBarUtil.showError(message);
       },

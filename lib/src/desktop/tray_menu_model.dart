@@ -138,10 +138,12 @@ TrayMenuModel trayMenuModelOf({
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
       VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+      VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
       // 系统对提示文字有长度上限（Windows 是 127 个字符）：原因只取开头一段
       _ => failureReason == null || failureReason.isEmpty
           ? l10n.connectFailed
-          : l10n.connectFailedWith(failureReason.length > 80 ? '${failureReason.substring(0, 80)}…' : failureReason),
+          : VpnErrorText.sentenceOf(l10n, failureReason) ??
+                l10n.connectFailedWith(failureReason.length > 80 ? '${failureReason.substring(0, 80)}…' : failureReason),
     },
   };
   final current = modes.where((m) => m.checked).firstOrNull;

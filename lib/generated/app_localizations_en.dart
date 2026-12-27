@@ -859,6 +859,14 @@ class SEn extends S {
       'Can\'t read this subscription\'s config file. Update it or switch to another one';
 
   @override
+  String get connectFailNoService =>
+      'Can\'t reach the system service. Connect again and follow the prompt if one appears';
+
+  @override
+  String get connectFailKernel =>
+      'The core did not start. The full reason is in the logs.';
+
+  @override
   String get connectFailRuleSetHint =>
       'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
 
