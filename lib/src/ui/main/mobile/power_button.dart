@@ -172,7 +172,7 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
                   scale: 0.94,
                   onTap: _busy ? null : widget.onTap,
                   // 填充、描边、图标直接取当时主题里的颜色。连接 / 断开时整套配色由根部的
-                  // AnimatedTheme 用 400ms 渐变；这里再套一层隐式动画去追一个每一帧都在变的
+                  // AnimatedTheme 自己在渐变；这里再套一层隐式动画去追一个每一帧都在变的
                   // 目标，会拖到一秒以后才到位，四周都蓝了它还是白的。
                   // 自己做动画的只有两样：失败时变红的程度，连着时光晕的深浅
                   child: TweenAnimationBuilder<double>(

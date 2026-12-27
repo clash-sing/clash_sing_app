@@ -24,9 +24,9 @@ class WindowWash extends StatefulWidget {
 }
 
 class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateMixin {
-  /// 一帧最多算这么多进度（三帧的时间）。连上的那一刻界面线程常常正忙，隔了几百毫秒才来一帧；
+  /// 一帧最多算这么多进度（两帧的时间）。连上的那一刻界面线程常常正忙，隔了几百毫秒才来一帧；
   /// 按钟走的话铺开会被整段吃掉，人只看到一下跳变。
-  static const _cap = Duration(milliseconds: 48);
+  static const _cap = Duration(milliseconds: 32);
 
   late final Ticker _ticker = createTicker(_onTick);
   final _wash = _Wash();
@@ -65,7 +65,8 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
     final still = MediaQuery.disableAnimationsOf(context);
     final (length, curve) = switch (phase) {
       _ when still => (Motion.fade, Curves.linear),
-      ConnectionPhase.connected => (Motion.washIn, Motion.arrive),
+      // 平稳起步：一上来就冲得很远的话，一两帧就盖过侧栏，看不出是从开关铺开的
+      ConnectionPhase.connected => (Motion.washIn, Motion.slide),
       ConnectionPhase.connecting => (Motion.halo, Motion.arrive),
       _ => (Motion.washOut, Motion.slide),
     };

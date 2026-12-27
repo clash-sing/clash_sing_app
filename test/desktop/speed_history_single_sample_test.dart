@@ -99,7 +99,7 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
   return (stroke: stroke, circles: circles);
 }
 
-/// 曲线还在不在滑：再过 120 毫秒，描的线换了样子。平稳时约 67 毫秒才画一帧，
+/// 曲线还在不在滑：再过 120 毫秒，描的线换了样子。平稳时约 100 毫秒才画一帧，
 /// 不能看有没有排着的帧。
 Future<bool> _moving(WidgetTester tester) async {
   final before = _painted(tester).stroke!.getBounds();

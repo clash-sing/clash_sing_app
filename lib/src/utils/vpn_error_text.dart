@@ -27,7 +27,7 @@ enum VpnErrorHint {
   /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）。
   badConfig,
 
-  /// Windows：系统服务有回应，内核没有启动成功（没能拉起来，或者启动以后自己退出），又不是上面两种。
+  /// Windows：系统服务有回应，启动内核时出错（没能拉起来，或者启动以后自己退出），又不是上面两种。
   kernelNotStarted,
 }
 
@@ -94,7 +94,7 @@ abstract final class VpnErrorText {
   }
 
   /// 归到「其它」的连接失败，在只写一句话的地方（提示条、托盘提示）怎么写：端口被占用、
-  /// Windows 上内核没有启动成功各有一句；认不出时是 null，由调用的地方写原文。
+  /// Windows 上启动内核时出错各有一句；认不出时是 null，由调用的地方写原文。
   static String? sentenceOf(S l10n, String reason) => switch (hintOf(reason)) {
     VpnErrorHint.portInUse => l10n.connectFailPortInUseCloseApp,
     _ when reason.contains('start failed:') => l10n.connectFailKernel,

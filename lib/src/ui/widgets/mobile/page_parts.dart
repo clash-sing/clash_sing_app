@@ -509,7 +509,7 @@ class _SpinWhileState extends State<SpinWhile> with SingleTickerProviderStateMix
   );
 }
 
-/// 开关：轨道 44×26，圆钮 20。开是深蓝轨道，关是灰轨道；圆钮 200ms 滑过去。
+/// 开关：轨道 44×26，圆钮 20。开是深蓝轨道，关是灰轨道；圆钮滑过去。
 ///
 /// 只负责画；点击由它所在的那一块拼块处理（整块能点）。
 class CsSwitch extends StatelessWidget {
@@ -528,7 +528,7 @@ class CsSwitch extends StatelessWidget {
   }
 
   Widget _track(AppTone tone) {
-    // 开和关之间 200ms 渐变的是「开的程度」，不是颜色本身：颜色每一帧直接取当时的色调。
+    // 开和关之间渐变的是「开的程度」，不是颜色本身：颜色每一帧直接取当时的色调。
     // 用隐式动画去追颜色的话，连接、断开、换明暗时色调自己在渐变，开关会落在后面
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value ? 1 : 0),

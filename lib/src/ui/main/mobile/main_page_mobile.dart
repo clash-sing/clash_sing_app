@@ -219,7 +219,9 @@ class TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(TabFade oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index != widget.index && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+    if (oldWidget.index == widget.index || MediaQuery.disableAnimationsOf(context)) return;
+    // 鼠标操作的平台：第一帧就看得到新页面，不先空白一下
+    _c.forward(from: isDesktopPlatform ? 0.2 : 0);
   }
 
   @override

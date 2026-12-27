@@ -35,6 +35,27 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台：对话框打开时只淡入，大小不变', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 800);
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(theme: lightTheme, navigatorKey: nav, home: const Scaffold()));
+      const page = DesktopDialogPage<void>(child: Scaffold(body: Text('表单')));
+      nav.currentState!.push(page.createRoute(nav.currentContext!));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      final panel = find.byKey(const ValueKey('desktop-dialog-panel'));
+      final first = tester.getRect(panel);
+      await tester.pumpAndSettle();
+      expect(first, tester.getRect(panel));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('触控的平台：还是整页，后面的页面不在画面里', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 800);

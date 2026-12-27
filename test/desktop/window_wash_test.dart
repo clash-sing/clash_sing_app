@@ -126,6 +126,29 @@ void main() {
     expect(DesktopSidebar.switchHalo, lessThanOrEqualTo(DesktopSidebar.width - DesktopSidebar.switchCenter.dx));
   }, variant: desktops);
 
+  testWidgets('连上：看得出是从开关往上铺的，头几帧到不了侧栏顶上', (tester) async {
+    await learn(tester);
+    await pump(tester);
+    await phase(tester, const ProxyStarted());
+    await frames(tester, 3);
+    var color = await paint(tester);
+    same(color, onAt, [nearSwitch]);
+    same(color, offAt, [sidebarTop]);
+    await frames(tester, 20);
+    color = await paint(tester);
+    same(color, onAt, all, '三百多毫秒铺满');
+  }, variant: desktops);
+
+  testWidgets('连上的那一刻卡住一帧：恢复时还没盖过侧栏，仍然看得到往外铺', (tester) async {
+    await learn(tester);
+    await pump(tester);
+    await phase(tester, const ProxyStarted());
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 100));
+    final color = await paint(tester);
+    same(color, offAt, [sidebarTop]);
+  }, variant: desktops);
+
   testWidgets('铺开时卡住半秒：卡住的时间不算，恢复后接着铺，不会直接跳到铺满', (tester) async {
     await learn(tester);
     await pump(tester);

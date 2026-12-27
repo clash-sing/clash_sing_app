@@ -864,7 +864,7 @@ class SEn extends S {
 
   @override
   String get connectFailKernel =>
-      'Couldn\'t start the core. The full reason is in the logs.';
+      'An error occurred while starting the core. The full reason is in the logs.';
 
   @override
   String get connectFailRuleSetHint =>

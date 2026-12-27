@@ -340,7 +340,7 @@
   "connectFailRuleSet": "Rules not loaded",
   "connectFailNoConfig": "Can't read this subscription's config file. Update it or switch to another one",
   "connectFailNoService": "Can't reach the system service. Connect again and follow the prompt if one appears",
-  "connectFailKernel": "Couldn't start the core. The full reason is in the logs.",
+  "connectFailKernel": "An error occurred while starting the core. The full reason is in the logs.",
   "connectFailRuleSetHint": "The first connection downloads routing rules, and the download failed. Check your network, then retry.",
   "connectFailPortInUseCloseApp": "A local port is taken by another program. Close it, then connect again.",
   "connectFailBadConfig": "The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.",

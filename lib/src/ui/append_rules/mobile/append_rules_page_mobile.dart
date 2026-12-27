@@ -170,7 +170,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                 ),
               ),
             Expanded(
-              // 换范围时，列表 200ms 淡入。加减规则不重建列表，滚动位置不动
+              // 换范围时，列表淡入。加减规则不重建列表，滚动位置不动
               child: AnimatedSwitcher(
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                 reverseDuration: Duration.zero,

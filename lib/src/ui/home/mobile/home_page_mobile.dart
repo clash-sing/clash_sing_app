@@ -1919,7 +1919,7 @@ class _HomePageMobileState extends State<HomePageMobile>
 
           if (!tight) ...[
           const SizedBox(width: 8),
-          // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候 200ms 淡入淡出，
+          // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候淡入淡出，
           // 和页头的状态词同一拍
           Expanded(
             child: AnimatedSwitcher(

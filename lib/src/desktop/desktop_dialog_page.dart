@@ -170,11 +170,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
       _curved?.dispose();
       _curved = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Motion.depart);
     }
-    final curved = _curved!;
-    return FadeTransition(
-      opacity: curved,
-      child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(curved), child: child),
-    );
+    return FadeTransition(opacity: _curved!, child: child);
   }
 }
 

@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 过渡按「画出来的帧」走，不按墙上的钟走：换版式的那一刻界面线程常常正忙（连接、断开时
 /// 要做的事都挤在这一下），一帧隔了几百毫秒才来。按钟走的话这段时间也算数，等画面恢复时
-/// 过渡已经走完，人只看到一下跳变。这里每一帧最多只算三帧的时间。
+/// 过渡已经走完，人只看到一下跳变。这里每一帧最多只算两帧的时间。
 class MorphSwitch extends StatefulWidget {
   const MorphSwitch({super.key, required this.stateKey, required this.child});
 
@@ -24,9 +24,9 @@ class MorphSwitch extends StatefulWidget {
 }
 
 class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin {
-  /// 一帧最多算这么多进度（三帧的时间）。隔得更久才来的一帧也只算这么多：卡住的时间不算数，
+  /// 一帧最多算这么多进度（两帧的时间）。隔得更久才来的一帧也只算这么多：卡住的时间不算数，
   /// 帧率低的时候每一步也不会跨得太大。
-  static const _cap = Duration(milliseconds: 48);
+  static const _cap = Duration(milliseconds: 32);
 
   /// 自己数帧来推 [_controller]（见类的说明）。
   late final Ticker _ticker = createTicker(_onTick);

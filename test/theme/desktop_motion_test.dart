@@ -2,6 +2,8 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
+import 'package:clash_sing_app/src/ui/widgets/morph_switch.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,7 +91,7 @@ void main() {
     expect(first, lessThan(last));
   });
 
-  testWidgets('Windows：换页 100 毫秒以后新页面已经完全显示', (tester) async {
+  testWidgets('Windows：换页时第一帧就看得到新页面，100 毫秒以后完全显示', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     Widget page(int index) => Directionality(
       textDirection: TextDirection.ltr,
@@ -97,10 +99,53 @@ void main() {
     );
     await tester.pumpWidget(page(0));
     await tester.pumpWidget(page(1));
+    double opacity() => tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value;
+    final first = opacity();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    final opacity = tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value;
+    final last = opacity();
     debugDefaultTargetPlatformOverride = null;
-    expect(opacity, 1);
+    expect(first, greaterThan(0), reason: '第一帧不能是空白');
+    expect(last, 1);
+  });
+
+  testWidgets('Windows：小对话框和二级页面的对话框用同样的时长', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    late BuildContext page;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    showDesktopDialog<void>(page, builder: (_) => const DesktopPanel(name: 'x', title: 'title'));
+    await tester.pump();
+    final route = ModalRoute.of(tester.element(find.text('title')))!;
+    final (enter, exit, want) = (route.transitionDuration, route.reverseTransitionDuration, Motion.fade);
+    debugDefaultTargetPlatformOverride = null;
+    expect(enter, want);
+    expect(exit, want);
+  });
+
+  testWidgets('Windows：换版式时连着卡住两帧，旧的还没淡完，不会直接跳过去', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    Widget page(int key) => MaterialApp(home: MorphSwitch(stateKey: key, child: Text('$key')));
+    await tester.pumpWidget(page(0));
+    await tester.pumpWidget(page(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    final old = tester
+        .widget<FadeTransition>(find.ancestor(of: find.text('0'), matching: find.byType(FadeTransition)).first)
+        .opacity
+        .value;
+    debugDefaultTargetPlatformOverride = null;
+    expect(old, greaterThan(0));
+    await tester.pumpAndSettle();
   });
 }

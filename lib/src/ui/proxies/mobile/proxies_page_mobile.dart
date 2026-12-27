@@ -652,7 +652,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     ? const []
                     : [
                         // 低频的设置（怎么排、怎么摆）收进「…」；高频的测速带着字
-                        // 两颗键和下面的列表一起 200ms 淡入（连上以后才有）
+                        // 两颗键和下面的列表一起淡入（连上以后才有）
                         // 桌面的工具栏里排序和视图已经摆出来了，不再要这颗「…」
                         if (!_desktop)
                         _Appear(
@@ -667,7 +667,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       ],
               ),
             )),
-            // 连上 / 断开时，这一页的内容整块换：新的 200ms 淡入，旧的立即撤掉
+            // 连上 / 断开时，这一页的内容整块换：新的淡入，旧的立即撤掉
             // （旧的那一份还连着已经释放的标签控制器，不能留着淡出）
             Expanded(
               child: AnimatedSwitcher(
@@ -715,7 +715,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               else if (!rail)
                 _buildGroupTabs(state, controller),
               Expanded(
-                // 换代理组时这一组的列表 200ms 淡入（和设计稿一致，不做左右滑动翻页）
+                // 换代理组时这一组的列表淡入（和设计稿一致，不做左右滑动翻页）
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
@@ -1534,7 +1534,7 @@ String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
   ProxiesSortMode.delay => S.of(context).sortByDelay,
 };
 
-/// 出现时 200ms 淡入。
+/// 出现时淡入。
 class _Appear extends StatelessWidget {
   const _Appear({required this.child});
 

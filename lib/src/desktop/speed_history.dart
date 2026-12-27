@@ -174,7 +174,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 这一次滑动均匀地画几帧：横着、竖着平均每挪 [_pixelsPerFrame] 个像素一帧，见 [_framesFor]。
   /// 网速平稳时线一秒只横着走十几个像素，十帧就看着是连续的；大起大落时最多每秒 [_maxFrames] 帧。
   /// 最少 [_minFrames] 帧：再少的话「此刻」的光晕看得出一级一级；60 Hz 屏幕上正好每 6 次刷新一帧。
-  /// Windows 上每一帧都要重画整个窗口，帧数就是开销：嫌开销大或者动得不够顺，改这三个数。
+  /// Windows 上每一帧都要重画整个窗口，帧数就是开销，由下面三个数决定。
   /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
   int _frames = _maxFrames;
   static const _maxFrames = 30;

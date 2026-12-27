@@ -21,6 +21,7 @@ Future<T?> showDesktopDialog<T>(
       useRootNavigator: true,
       barrierDismissible: barrierDismissible,
       barrierColor: DesktopDialogRoute.scrimOf(context),
+      animationStyle: AnimationStyle(duration: Motion.fade, reverseDuration: Motion.fade),
       builder: builder,
     );
   } finally {
