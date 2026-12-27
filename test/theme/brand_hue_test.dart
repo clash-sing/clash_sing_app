@@ -52,7 +52,9 @@ void main() {
         };
         for (final MapEntry(:key, :value) in colors.entries) {
           final (:chroma, :hue) = oklch(value);
-          if (chroma < 0.003) continue; // 黑和白没有色相
+          // 只有纯黑和纯白（含半透明的）可以没有色相，灰要带蓝
+          if (const {0x000000, 0xFFFFFF}.contains(value.toARGB32() & 0xFFFFFF)) continue;
+          expect(chroma, greaterThan(0.001), reason: '$key $value 是没有色相的灰，要带品牌蓝的色相');
           // 很淡的灰，色值差 1 色相就差几度，放宽一点
           final slack = chroma < 0.04 ? 2 : 0;
           expect(hue, inInclusiveRange(257 - slack, 265 + slack), reason: '$key $value');
