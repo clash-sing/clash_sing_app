@@ -140,7 +140,7 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
       ),
       accent: base.sel,
       trail: base.sel,
-      slab: light ? const Color(0xB8FFFFFF) : const Color(0xFF2E3647),
+      slab: light ? const Color(0xB8FFFFFF) : const Color(0xFF374054),
       slabLine: light ? const Color(0x0F051A48) : const Color(0x1AFFFFFF),
     );
   }

@@ -101,6 +101,15 @@ void main() {
     }
   });
 
+  test('深色主题没连上：侧栏选中的一项和外框、和鼠标停着的一项都分得开，外框上下深浅不同也一样', () {
+    final look = DesktopTone.resolve(Brightness.dark, connected: false);
+    for (final ground in WindowFrame.colors(Brightness.dark, connected: false)) {
+      final picked = Color.alphaBlend(look.slab, ground), hovered = Color.alphaBlend(look.frame.card, ground);
+      expect(_contrast(picked, ground), greaterThanOrEqualTo(1.5), reason: '和外框 $ground');
+      expect(_contrast(picked, hovered), greaterThanOrEqualTo(1.2), reason: '和鼠标停着的 $ground');
+    }
+  });
+
   test('连接和断开时，选中的那一块从一种深浅平稳地变到另一种，中途不比两头都亮', () {
     for (final brightness in Brightness.values) {
       final off = DesktopTone.resolve(brightness, connected: false), on = DesktopTone.resolve(brightness, connected: true);
