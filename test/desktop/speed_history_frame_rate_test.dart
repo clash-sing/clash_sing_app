@@ -364,7 +364,7 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 1));
     const step = (width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
-    // 肩在 3000 那一秒，顶在 2200 那一秒：从右往左数第 3、第 2 个点
+    // 肩在 3000 那一秒，顶在 2200 那一秒：3 秒前和 2 秒前的点
     const shoulder = width - SpeedHistory.waveTail - 3 * step;
     final chord = (_heightAt(tester, shoulder) + _heightAt(tester, shoulder + step)) / 2;
     final bulge = chord - _heightAt(tester, shoulder + step / 2);
@@ -380,7 +380,7 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 1));
     const step = (width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
-    // 最高的是 1750 那一秒（平滑以后比 3000 那一秒还高一点）：从右往左数第 2 个点
+    // 最高的是 1750 那一秒（平滑以后比 3000 那一秒还高一点）：2 秒前的点
     final peak = _heightAt(tester, width - SpeedHistory.waveTail - 2 * step);
     expect(_stroke(tester).getBounds().top, closeTo(peak, 0.1));
   });

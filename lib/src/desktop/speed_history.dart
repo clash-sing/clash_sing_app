@@ -688,7 +688,7 @@ class _WavePainter extends CustomPainter {
     m[n - 1] = 0;
     for (var i = 1; i < n - 1; i++) {
       if (s[i - 1] * s[i] <= 0) continue;
-      // 两边坡度的平均，但不超过缓的那一边的三倍：超过就会过冲
+      // 两边坡度的平均，但不超过缓的那一边的三倍：不超过就一定不会过冲
       final avg = (s[i - 1] + s[i]) / 2;
       m[i] = avg.sign * math.min(avg.abs(), 3 * math.min(s[i - 1].abs(), s[i].abs()));
     }
