@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 /// 规则：没连是带一点蓝的灰，连上是品牌蓝（深色模式连上是墨蓝）。
 /// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
 /// 页面只经这里取色，不直接写色值。
+///
+/// 品牌色：深蓝 #051A48 是标识（图标、浅色的选中），[brand] 是「连接」这个动作。
+/// 底色和灰都带同一个色相的蓝，不偏紫；红、琥珀、绿只表示状态。见 test/theme/brand_hue_test.dart。
 class AppTone extends ThemeExtension<AppTone> {
   const AppTone({
     required this.page,
@@ -30,6 +33,9 @@ class AppTone extends ThemeExtension<AppTone> {
     required this.mediumOnSel,
     required this.slowOnSel,
   });
+
+  /// 品牌蓝：电源键、「已连接」、网速曲线。各个平台都用这一个；深色界面用同一色相里亮一档的。
+  static const brand = Color(0xFF1766E3);
 
   /// 页面底色。
   final Color page;
@@ -90,20 +96,20 @@ class AppTone extends ThemeExtension<AppTone> {
   }
 
   static const _lightOff = AppTone(
-    page: Color(0xFFF5F6FA),
-    card: Color(0xFFE8EAF2),
-    bar: Color(0xFFDFE2EC),
-    ink: Color(0xFF191B23),
-    mut: Color(0xFF5C5E6B),
+    page: Color(0xFFF4F6FA),
+    card: Color(0xFFE6EBF2),
+    bar: Color(0xFFDDE3EC),
+    ink: Color(0xFF181C23),
+    mut: Color(0xFF585F6B),
     sel: Color(0xFF051A48),
     onSel: Color(0xFFFFFFFF),
-    track: Color(0x21191B23),
+    track: Color(0x21181C23),
     power: Color(0xFFFFFFFF),
     onPower: Color(0xFF051A48),
     powerRing: Color(0xFF051A48),
-    dot: Color(0xFF9A9CA8),
+    dot: Color(0xFF979DA8),
     bad: Color(0xFFC5221F),
-    scrim: Color(0x6B0A0E1E),
+    scrim: Color(0x6B070F1E),
     shadow: Color(0xFF051A48),
     fast: Color(0xFF176F35),
     medium: Color(0xFF955400),
@@ -116,20 +122,20 @@ class AppTone extends ThemeExtension<AppTone> {
   // 页面、面板、栏比未连接那一组深一档、带蓝：单看一张图也分得出连没连上。
   // 面板深了以后，压在它上面的红字和琥珀字跟着深一点，对比度才不低于 4.5:1。
   static const _lightOn = AppTone(
-    page: Color(0xFFE6EBFF),
-    card: Color(0xFFD6DEFF),
-    bar: Color(0xFFC3CFFF),
-    ink: Color(0xFF191B23),
-    mut: Color(0xFF5C5E6B),
+    page: Color(0xFFE1EDFF),
+    card: Color(0xFFCEE1FE),
+    bar: Color(0xFFB7D3FE),
+    ink: Color(0xFF181C23),
+    mut: Color(0xFF585F6B),
     sel: Color(0xFF051A48),
     onSel: Color(0xFFFFFFFF),
     track: Color(0x24051A48),
-    power: Color(0xFF2F5BE0),
+    power: brand,
     onPower: Color(0xFFFFFFFF),
-    powerRing: Color(0xFF2F5BE0),
-    dot: Color(0xFF2F5BE0),
+    powerRing: brand,
+    dot: brand,
     bad: Color(0xFFBC201D),
-    scrim: Color(0x6B0A0E1E),
+    scrim: Color(0x6B070F1E),
     shadow: Color(0xFF051A48),
     fast: Color(0xFF176F35),
     medium: Color(0xFF8F5100),
@@ -140,21 +146,21 @@ class AppTone extends ThemeExtension<AppTone> {
   );
 
   static const _darkOff = AppTone(
-    page: Color(0xFF111318),
-    card: Color(0xFF1D1F27),
-    bar: Color(0xFF292C37),
-    ink: Color(0xFFE4E4EA),
-    mut: Color(0xFFA4A6B3),
-    // 深色的选中色比电源键的环（#B4C5FF）暗一档：整块铺开时（选中的节点、订阅、
+    page: Color(0xFF0E131D),
+    card: Color(0xFF181F2D),
+    bar: Color(0xFF242D3D),
+    ink: Color(0xFFE2E5EA),
+    mut: Color(0xFFA0A7B3),
+    // 深色的选中色比电源键的环（#A4C5FE）暗一档：整块铺开时（选中的节点、订阅、
     // 底部栏的胶囊）不在暗背景上发亮刺眼。选中底色上的字和延迟三色跟着压深，
     // 对比度见 test/theme/app_tone_contrast_test.dart
-    sel: Color(0xFF98ADF5),
-    onSel: Color(0xFF081B52),
+    sel: Color(0xFF8EB7F8),
+    onSel: Color(0xFF081C45),
     track: Color(0x26FFFFFF),
-    power: Color(0xFF111318),
-    onPower: Color(0xFFB4C5FF),
-    powerRing: Color(0xFFB4C5FF),
-    dot: Color(0xFF6C6E7A),
+    power: Color(0xFF0E131D),
+    onPower: Color(0xFFA4C5FE),
+    powerRing: Color(0xFFA4C5FE),
+    dot: Color(0xFF696F7A),
     bad: Color(0xFFFFB4AB),
     scrim: Color(0x99000000),
     shadow: Color(0xFF000000),
@@ -167,18 +173,18 @@ class AppTone extends ThemeExtension<AppTone> {
   );
 
   static const _darkOn = AppTone(
-    page: Color(0xFF070D24),
-    card: Color(0xFF111C44),
-    bar: Color(0xFF1B2C68),
-    ink: Color(0xFFE4E4EA),
-    mut: Color(0xFFA4A6B3),
-    sel: Color(0xFF98ADF5),
-    onSel: Color(0xFF081B52),
+    page: Color(0xFF040E27),
+    card: Color(0xFF0B1C45),
+    bar: Color(0xFF142E6B),
+    ink: Color(0xFFE2E5EA),
+    mut: Color(0xFFA0A7B3),
+    sel: Color(0xFF8EB7F8),
+    onSel: Color(0xFF081C45),
     track: Color(0x26FFFFFF),
-    power: Color(0xFF86A2FF),
-    onPower: Color(0xFF06123A),
-    powerRing: Color(0xFF86A2FF),
-    dot: Color(0xFF86A2FF),
+    power: Color(0xFF599AFF),
+    onPower: Color(0xFF03133A),
+    powerRing: Color(0xFF599AFF),
+    dot: Color(0xFF599AFF),
     bad: Color(0xFFFFB4AB),
     scrim: Color(0x99000000),
     shadow: Color(0xFF000000),

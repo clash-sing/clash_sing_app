@@ -36,13 +36,13 @@ void main() {
   test('深色：选中色比电源键的环暗；电源键的环和图标不跟着变', () {
     for (final connected in [false, true]) {
       final t = AppTone.resolve(Brightness.dark, connected: connected);
-      expect(t.sel.computeLuminance(), lessThan(const Color(0xFFB4C5FF).computeLuminance()));
+      expect(t.sel.computeLuminance(), lessThan(const Color(0xFFA4C5FE).computeLuminance()));
     }
     final off = AppTone.resolve(Brightness.dark, connected: false);
-    expect(off.powerRing, const Color(0xFFB4C5FF));
-    expect(off.onPower, const Color(0xFFB4C5FF));
+    expect(off.powerRing, const Color(0xFFA4C5FE));
+    expect(off.onPower, const Color(0xFFA4C5FE));
     final on = AppTone.resolve(Brightness.dark, connected: true);
-    expect(on.powerRing, const Color(0xFF86A2FF));
+    expect(on.powerRing, const Color(0xFF599AFF));
   });
 
   for (final MapEntry(key: name, value: t) in tones.entries) {

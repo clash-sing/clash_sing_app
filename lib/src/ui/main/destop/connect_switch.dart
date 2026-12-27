@@ -76,7 +76,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     final onTap = blocked ? null : widget.onTap;
     final off = WindowFrame.switchOff(Theme.of(context).brightness);
     // 滑块关着时是白的；上面的圈和加号用品牌蓝，失败的「!」用浅色主题的报警红（深色主题的那个是浅红，白底上看不清）
-    const knob = Color(0xFFFFFFFF), mark = Color(0xFF2449BE);
+    const knob = Color(0xFFFFFFFF), mark = AppTone.brand;
     final alarm = AppTone.resolve(Brightness.light, connected: false).bad;
     return Semantics(
       container: true,

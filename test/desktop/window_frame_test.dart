@@ -124,7 +124,7 @@ void main() {
       rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
       await rig.pump(tester, width: 1000);
       final track = tester.widget<AnimatedContainer>(find.byKey(const ValueKey('connect-switch-track')));
-      expect((track.decoration! as ShapeDecoration).color, const Color(0xFF2449BE));
+      expect((track.decoration! as ShapeDecoration).color, AppTone.resolve(Brightness.light, connected: true).power);
     } finally {
       debugDefaultTargetPlatformOverride = null;
       await tester.pumpWidget(const SizedBox());

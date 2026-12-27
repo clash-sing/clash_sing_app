@@ -9,10 +9,10 @@ import 'package:material_ui/material_ui.dart';
 /// 连没连上由外框说：连上是从连接开关那里亮起来的蓝，没连上是带一点蓝的灰。
 /// 浅色主题是淡的底、深的字，深色主题是深的底、白的字：明暗一眼分得开。
 abstract final class WindowFrame {
-  static const _lightOn = [Color(0xFFB4C7FF), Color(0xFFCBD8FF), Color(0xFFDDE5FF), Color(0xFFE6ECFF)];
-  static const _darkOn = [Color(0xFF213F8E), Color(0xFF172F6C), Color(0xFF0B1C48), Color(0xFF071335)];
-  static const _lightOff = [Color(0xFFEFF1F6), Color(0xFFE6E9F1)];
-  static const _darkOff = [Color(0xFF12151E), Color(0xFF1B202D)];
+  static const _lightOn = [Color(0xFFAACBFE), Color(0xFFC4DBFE), Color(0xFFD8E7FE), Color(0xFFE2EDFF)];
+  static const _darkOn = [Color(0xFF1C408E), Color(0xFF14306C), Color(0xFF091C48), Color(0xFF051435)];
+  static const _lightOff = [Color(0xFFEEF1F6), Color(0xFFE5EAF1)];
+  static const _darkOff = [Color(0xFF11151E), Color(0xFF1A202D)];
 
   /// 外框上选中的那一项的底和细边：浅色是一块白，深色是淡淡的一块亮。实心的深蓝留给内容面。
   static Color slab(Brightness brightness) =>
@@ -22,7 +22,7 @@ abstract final class WindowFrame {
 
   /// 关着的连接开关的轨道：和外框、和白的滑块都不低于 3:1，这颗最要紧的控件要看得出形状。
   static Color switchOff(Brightness brightness) =>
-      brightness == Brightness.light ? const Color(0xFF777C8A) : const Color(0x61FFFFFF);
+      brightness == Brightness.light ? const Color(0xFF757D8A) : const Color(0x61FFFFFF);
 
   /// 外框的颜色。连上：从连接开关向外；没连上：从上往下。
   static List<Color> colors(Brightness brightness, {required bool connected}) => switch ((brightness, connected)) {
@@ -78,8 +78,8 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
     if (!connected) return DesktopTone(frame: frame, accent: base.sel, accentText: base.sel);
     return DesktopTone(
       frame: frame,
-      accent: light ? const Color(0xFF3A5FC4) : const Color(0xFF8CA4F0),
-      accentText: light ? const Color(0xFF2449BE) : const Color(0xFF9DB4FF),
+      accent: light ? AppTone.brand : const Color(0xFF599AFF),
+      accentText: light ? AppTone.brand : const Color(0xFF8FB8FF),
     );
   }
 
@@ -89,20 +89,20 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
     const white = Color(0xFFFFFFFF);
     return AppTone(
       // 字压在上面最难看清的那一处底色
-      page: pick(const Color(0xFFB4C7FF), const Color(0xFFE6E9F1), const Color(0xFF213F8E), const Color(0xFF1B202D)),
+      page: pick(const Color(0xFFAACBFE), const Color(0xFFE5EAF1), const Color(0xFF1C408E), const Color(0xFF1A202D)),
       // 鼠标停着的底
       card: light ? const Color(0x70FFFFFF) : const Color(0x14FFFFFF),
       bar: light ? const Color(0x70FFFFFF) : const Color(0x14FFFFFF),
-      ink: pick(const Color(0xFF101A36), const Color(0xFF191B23), white, white),
-      mut: pick(const Color(0xFF2F3D6B), const Color(0xFF4C5162), const Color(0xFFD3DCFF), const Color(0xFFB9C0D0)),
+      ink: pick(const Color(0xFF0D1B36), const Color(0xFF181C23), white, white),
+      mut: pick(const Color(0xFF293F6B), const Color(0xFF495262), const Color(0xFFCBDFFE), const Color(0xFFB7C1D0)),
       sel: light ? base.sel : white,
-      onSel: light ? base.onSel : const Color(0xFF2B4DA8),
+      onSel: light ? base.onSel : const Color(0xFF1E4FA8),
       track: light ? const Color(0x21051A48) : const Color(0x29FFFFFF),
       // 开着的连接开关：轨道和滑块。正在连接时就是这个样子，所以没连上的那一组也一样
-      power: light ? const Color(0xFF2449BE) : white,
-      onPower: light ? white : const Color(0xFF2B4DA8),
-      powerRing: light ? const Color(0xFF2449BE) : white,
-      dot: pick(const Color(0xFF2449BE), const Color(0xFF868A99), const Color(0xFF7C9BFF), const Color(0xFF8E97AF)),
+      power: light ? AppTone.brand : white,
+      onPower: light ? white : const Color(0xFF1E4FA8),
+      powerRing: light ? AppTone.brand : white,
+      dot: pick(AppTone.brand, const Color(0xFF838B99), const Color(0xFF6AA0FF), const Color(0xFF8B98AF)),
       bad: base.bad,
       scrim: base.scrim,
       shadow: base.shadow,
