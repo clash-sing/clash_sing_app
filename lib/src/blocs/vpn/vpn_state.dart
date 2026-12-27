@@ -47,6 +47,10 @@ final class VpnState extends Equatable {
     errorIsFailure,
   ];
 
+  /// 和 [other] 比，除了每秒来一次的 [clientStatus] 都一样。
+  bool sameExceptClientStatus(VpnState other) =>
+      copyWith(clientStatus: other.clientStatus, error: error, errorIsFailure: errorIsFailure) == other;
+
   /// error 刻意不设 _unset 哨兵：它是给 VpnErrorListener 的一次性字段，
   /// 不传（含仅更新其它字段的 copyWith）即清除为 null。清空保证了
   /// listenWhen 的 previous.error != current.error 在同一错误再次发生时

@@ -1,10 +1,10 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +33,7 @@ ClientStatus _status({required int down, required int up}) => ClientStatus(
 const _mb = 1048576;
 
 /// 读数和曲线叠在一起，宽 600；曲线高 48。
-Widget _app(VpnBloc vpn) => BlocProvider<VpnBloc>.value(
+Widget _app(VpnBloc vpn) => VpnBlocProvider.value(
   value: vpn,
   child: MaterialApp(
     theme: lightTheme,

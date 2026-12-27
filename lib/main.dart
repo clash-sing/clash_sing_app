@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/background_traffic.dart';
@@ -212,7 +213,7 @@ void main(List<String> args) async {
 @visibleForTesting
 Widget appProviders({required Widget child}) => MultiBlocProvider(
   providers: [
-    BlocProvider(
+    VpnBlocProvider(
       create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
     ),
     BlocProvider(create: (_) => sl<SettingsCubit>()),

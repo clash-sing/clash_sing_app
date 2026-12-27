@@ -2674,21 +2674,24 @@ class _SpeedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = context.select<VpnBloc, ClientStatus?>(
-      (bloc) => bloc.state.clientStatus,
-    );
-    // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
-    if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) {
-      return const SizedBox.shrink();
-    }
-    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
-    // 读屏不读箭头和「/s」。不设 liveRegion：网速每秒都在变
-    return Semantics(
-      label: S.of(context).a11ySpeed(
-        BytesFormat.format(status.uplink, decimals: 1),
-        BytesFormat.format(status.downlink, decimals: 1),
-      ),
-      child: ExcludeSemantics(child: speedLines(style, strong, speed(status.uplink), speed(status.downlink))),
+    return BlocSelector<VpnBloc, VpnState, ({String up, String down})?>(
+      selector: (state) {
+        final status = state.clientStatus;
+        // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
+        if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) return null;
+        return (
+          up: BytesFormat.format(status.uplink, decimals: 1),
+          down: BytesFormat.format(status.downlink, decimals: 1),
+        );
+      },
+      builder: (context, speed) {
+        if (speed == null) return const SizedBox.shrink();
+        // 读屏不读箭头和「/s」。不设 liveRegion：网速每秒都在变
+        return Semantics(
+          label: S.of(context).a11ySpeed(speed.up, speed.down),
+          child: ExcludeSemantics(child: speedLines(style, strong, '${speed.up}/s', '${speed.down}/s')),
+        );
+      },
     );
   }
 }

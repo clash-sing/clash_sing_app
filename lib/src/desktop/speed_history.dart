@@ -200,6 +200,12 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 不是量程的数自己慢慢变：大小差几百倍时，那样整条线第一帧就塌到底。
   double _scaleTo = _quiet + 0.0;
 
+  /// 整条线正贴着基线。再来一秒还是贴着时画出来的一模一样，不重画。
+  bool _flat = false;
+
+  /// 上一次建的时候读数写的是什么，见 [_reading]。来了新的状态、写出来还一样时不重建。
+  Object? _shown;
+
   /// 每秒不到这么多字节的，曲线上画成没有流量：系统的后台流量断断续续，几百个字节也画的话，
   /// 没有人在用的时候线也一直在动。读数照常写原来的数。
   static const _quiet = 10 * 1024;
@@ -312,6 +318,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     if (want > _scaleTo || peak <= math.max(0, seen) * 1.1) _scaleTo = want;
     // 整条线贴着基线、高不到半个像素：滑了也看不出，不为它出帧
     final flat = _heightIn(_scaleTo, peak) * _area.height < 0.5;
+    final same = flat && _flat && _samples.length > 0;
+    _flat = flat && _samples.length > 0;
     final still = !mounted || MediaQuery.disableAnimationsOf(context) || _samples.length == 0 || flat;
     _cancelFrame();
     _sliding = false;
@@ -324,6 +332,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       _sliding = true;
       _queueFrame();
     }
+    if (!same) _tick.value++;
   }
 
   /// 这一秒要画几帧，线才看着是连续的。
@@ -363,7 +372,6 @@ class _SpeedHistoryState extends State<SpeedHistory> {
         _smooth.clear();
         _from.clear();
         _advance();
-        _tick.value++;
       }
       return;
     }
@@ -371,15 +379,35 @@ class _SpeedHistoryState extends State<SpeedHistory> {
     _samples.add(down: status.downlink, up: status.uplink);
     _addSmooth(status.downlink);
     _advance();
-    _tick.value++;
   }
+
+  /// 两个读数现在写什么：平时是最新的一秒；鼠标停在曲线上时是那一秒的（原始的数，不是平滑以后的）。
+  /// [ago] 是几秒前，没有停着是 null；没有数时 [down]、[up] 是 null。
+  ({int? down, int? up, int? ago}) _reading(VpnState state) {
+    final status = state.clientStatus;
+    final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+    final ago = widget.hero ? LiveTraffic.scrub.value : null;
+    if (ago != null && ago < _samples.length) {
+      final at = _samples.length - 1 - ago;
+      return (down: _samples.downAt(at), up: _samples.upAt(at), ago: ago);
+    }
+    return (down: live ? status.downlink : null, up: live ? status.uplink : null, ago: null);
+  }
+
+  /// [_reading] 写出来的字。字节数差一点、写出来一样的算没变。
+  static Object _written(({int? down, int? up, int? ago}) r) => (
+    r.down == null || r.up == null ? null : pairSpeeds(down: r.down!, up: r.up!),
+    r.down == null ? null : BytesFormat.format(r.down!, decimals: 1),
+    r.up == null ? null : BytesFormat.format(r.up!, decimals: 1),
+    r.ago,
+  );
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+    final shown = _reading(context.read<VpnBloc>().state);
+    _shown = _written(shown);
     // 数字做大、单位做小：这是一个读数，先读到的是数
     final number = TextStyle(
       fontSize: 18,
@@ -434,11 +462,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       );
     }
 
-    // 鼠标停在曲线上：两个读数和读屏的那一句都换成那一秒的（原始的数，不是平滑以后的）
-    final ago = widget.hero ? LiveTraffic.scrub.value : null;
-    final at = ago != null && ago < _samples.length ? _samples.length - 1 - ago : null;
-    final downBytes = at != null ? _samples.downAt(at) : (live ? status.downlink : null);
-    final upBytes = at != null ? _samples.upAt(at) : (live ? status.uplink : null);
+    // 鼠标停在曲线上时，两个读数和读屏的那一句都是那一秒的
+    final (down: downBytes, up: upBytes, :ago) = shown;
     final spoken = downBytes != null && upBytes != null
         ? l10n.a11ySpeed(BytesFormat.format(upBytes, decimals: 1), BytesFormat.format(downBytes, decimals: 1))
         : null;
@@ -450,7 +475,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
           !identical(previous.clientStatus, current.clientStatus) || previous.proxyState != current.proxyState,
       listener: (context, state) {
         _onState(state);
-        if (mounted) setState(() {});
+        // 曲线自己重画；读数写出来不一样了才重建
+        if (mounted && !_wave && _written(_reading(state)) != _shown) setState(() {});
       },
       child: _wave
           ? ExcludeSemantics(
@@ -488,7 +514,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
                 // 读屏：读成一句，不读箭头；不设 liveRegion（每秒都在变）
                 Semantics(
                   // 停在以前的某一秒上：把「几秒前」也读出来
-                  label: spoken != null && at != null && ago! > 0 ? '$spoken, ${l10n.secondsAgo(ago)}' : spoken,
+                  label: spoken != null && ago != null && ago > 0 ? '$spoken, ${l10n.secondsAgo(ago)}' : spoken,
                   child: ExcludeSemantics(
                     // 格子够宽时两个数并排；窄的时候各占一行，都写得全
                     child: LayoutBuilder(
@@ -497,7 +523,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
                           final pair = downBytes != null && upBytes != null
                               ? pairSpeeds(down: downBytes, up: upBytes)
                               : null;
-                          final past = at != null && ago! > 0;
+                          final past = ago != null && ago > 0;
                           // 每一格至少这么宽：数字的位数在变，「上传」不跟着左右挪
                           Widget cell(String title, String? value) => Flexible(
                             child: ConstrainedBox(
@@ -747,6 +773,22 @@ class _BarsPainter extends CustomPainter {
 class SessionUsage extends StatelessWidget {
   const SessionUsage({super.key});
 
+  /// 两行写什么：连了多久；下载、上传一共多少。
+  static (String, String) _lines(S l10n, DateTime since, ClientStatus? status) {
+    final elapsed = LiveTraffic.clock().difference(since);
+    final minutes = elapsed.inMinutes % 60;
+    final duration = elapsed.inMinutes < 1
+        ? l10n.sessionUnderMinute
+        : elapsed.inHours < 1
+        ? l10n.sessionMinutes(minutes)
+        : l10n.sessionHours(elapsed.inHours, minutes);
+    // 重新连接后、这一次的第一条状态到之前，手上的还是上一次连接的累计量：不写，和大读数一样写「--」
+    final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+    final down = live ? BytesFormat.format(status.downlinkTotal, decimals: 1) : '--';
+    final up = live ? BytesFormat.format(status.uplinkTotal, decimals: 1) : '--';
+    return (l10n.sessionDuration(duration), '↓ $down  ↑ $up');
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<DateTime?>(
@@ -754,31 +796,22 @@ class SessionUsage extends StatelessWidget {
       builder: (context, since, _) {
         if (since == null) return const SizedBox.shrink();
         // 内核每秒报一次累计量：跟着它刷新，时长也就跟着走
-        final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
         final l10n = S.of(context);
-        final elapsed = LiveTraffic.clock().difference(since);
-        final minutes = elapsed.inMinutes % 60;
-        final duration = elapsed.inMinutes < 1
-            ? l10n.sessionUnderMinute
-            : elapsed.inHours < 1
-            ? l10n.sessionMinutes(minutes)
-            : l10n.sessionHours(elapsed.inHours, minutes);
         final style = TextStyle(fontSize: 12, color: AppTone.of(context).mut, height: 1.4);
-        // 重新连接后、这一次的第一条状态到之前，手上的还是上一次连接的累计量：不写，和大读数一样写「--」
-        final live = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
-        final down = live ? BytesFormat.format(status.downlinkTotal, decimals: 1) : '--';
-        final up = live ? BytesFormat.format(status.uplinkTotal, decimals: 1) : '--';
-        // 两行：上面连了多久，下面用了多少。窄的窗口里一行写不下；再窄、系统文字放大时整个缩小，不截断
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: AlignmentDirectional.centerEnd,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(l10n.sessionDuration(duration), maxLines: 1, softWrap: false, style: style),
-              Text('↓ $down  ↑ $up', maxLines: 1, softWrap: false, style: style),
-            ],
+        return BlocSelector<VpnBloc, VpnState, (String, String)>(
+          selector: (state) => _lines(l10n, since, state.clientStatus),
+          // 两行：上面连了多久，下面用了多少。窄的窗口里一行写不下；再窄、系统文字放大时整个缩小，不截断
+          builder: (context, lines) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(lines.$1, maxLines: 1, softWrap: false, style: style),
+                Text(lines.$2, maxLines: 1, softWrap: false, style: style),
+              ],
+            ),
           ),
         );
       },

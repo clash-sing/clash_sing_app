@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +37,7 @@ const _mb = 1048576;
 const _vsync = Duration(microseconds: 16667);
 
 /// 只有曲线。[tickers] 为 false 时像被别的页面盖住（[TickerMode] 关着）。
-Widget _app(VpnBloc vpn, ValueListenable<bool> tickers, double height, double width) => BlocProvider<VpnBloc>.value(
+Widget _app(VpnBloc vpn, ValueListenable<bool> tickers, double height, double width) => VpnBlocProvider.value(
   value: vpn,
   child: MaterialApp(
     theme: lightTheme,

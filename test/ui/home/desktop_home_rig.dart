@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -195,7 +196,7 @@ class DesktopHomeRig {
     double textScale = 1,
   }) => MultiBlocProvider(
     providers: [
-      BlocProvider<VpnBloc>.value(value: vpn),
+      VpnBlocProvider.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
       BlocProvider<SubscriptionItemCubit>.value(value: subscription),
       BlocProvider<GroupCubit>.value(value: group),

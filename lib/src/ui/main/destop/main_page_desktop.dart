@@ -378,17 +378,21 @@ class _SidebarStatus extends StatelessWidget {
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, String?>((c) => c.state.selectedGroupItem?.tag);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
-    final status = context.select<VpnBloc, ClientStatus?>((b) => b.state.clientStatus);
-    // 新连接等它自己的第一条流量状态（见 LiveTraffic）
-    // 只在鼠标操作的平台看这个标记：平板走这个框架时没有报它的那个绑定，照原样显示
-    final traffic = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
-    // 两个数用同一个单位：「3.2 MB/s」旁边写「0.2 MB/s」，一眼比得出大小
-    final speeds = traffic ? pairSpeedLabels(down: status.downlink, up: status.uplink) : null;
-    return DesktopStatus(
-      node: node,
-      mode: mode == null ? null : clashModeLabel(l10n, mode),
-      uplink: speeds?.$2,
-      downlink: speeds?.$1,
+    return BlocSelector<VpnBloc, VpnState, (String, String)?>(
+      selector: (state) {
+        final status = state.clientStatus;
+        // 新连接等它自己的第一条流量状态（见 LiveTraffic）
+        // 只在鼠标操作的平台看这个标记：平板走这个框架时没有报它的那个绑定，照原样显示
+        final traffic = (!isDesktopPlatform || LiveTraffic.fresh.value) && status != null && status.trafficAvailable;
+        // 两个数用同一个单位：「3.2 MB/s」旁边写「0.2 MB/s」，一眼比得出大小
+        return traffic ? pairSpeedLabels(down: status.downlink, up: status.uplink) : null;
+      },
+      builder: (context, speeds) => DesktopStatus(
+        node: node,
+        mode: mode == null ? null : clashModeLabel(l10n, mode),
+        uplink: speeds?.$2,
+        downlink: speeds?.$1,
+      ),
     );
   }
 }
