@@ -545,8 +545,8 @@ void main() {
     expect(_heightAt(tester, 400), closeTo(height - 1.5, 0.3), reason: '以前的小流量贴着底');
   });
 
-  testWidgets('换量程的那一秒：帧数按线真正挪的最远距离算，历史点挪十八个像素就画十帧左右', (tester) async {
-    final tick = await _start(tester, height: 80);
+  testWidgets('换量程的那一秒：帧数按线真正挪的最远距离算，「此刻」几乎不动、历史点挪近四十个像素，就画二十帧左右', (tester) async {
+    final tick = await _start(tester, height: 160);
     for (var i = 0; i < 12; i++) {
       await tick(61 * 1024);
       await _framesOver(tester, 1);
@@ -554,7 +554,7 @@ void main() {
     final from = _heightAt(tester, 540);
     await tick(152 * 1024);
     final frames = await _framesOver(tester, 1);
-    expect(_heightAt(tester, 540) - from, inInclusiveRange(16, 20), reason: '历史点挪了约十八个像素');
-    expect(frames, inInclusiveRange(10, 13), reason: '帧数和线真正挪的距离对不上');
+    expect(_heightAt(tester, 540) - from, inInclusiveRange(36, 41), reason: '历史点挪了近四十个像素');
+    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上：只看「此刻」的话是 10 帧');
   });
 }

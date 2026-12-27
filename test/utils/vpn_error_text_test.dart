@@ -82,6 +82,13 @@ void main() {
     expect(VpnErrorText.sentenceOf(lookupS(const Locale('zh')), raw), '启动内核时出错，全部原因在日志里。');
   });
 
+  test('认不出是哪一类的内核启动错误：英文也只说启动时出错，不断言没有启动起来', () {
+    expect(
+      VpnErrorText.sentenceOf(lookupS(const Locale('en')), kernelExited),
+      'An error occurred while starting the core. The full reason is in the logs.',
+    );
+  });
+
   test('服务透出的内核退出：认得出；端口、订阅配置的问题照旧说得更具体', () {
     expect(VpnErrorText.hintOf(kernelExited), VpnErrorHint.kernelNotStarted);
     expect(

@@ -118,7 +118,7 @@ void main() {
     }
   });
 
-  testWidgets('连接失败的提示条不写英文原文：连不上系统服务、内核没有启动成功、端口被占用', (tester) async {
+  testWidgets('连接失败的提示条不写英文原文：连不上系统服务、启动内核时出错、端口被占用', (tester) async {
     await initBloc(tester);
     await pumpListener(tester);
     const exited = 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] ';

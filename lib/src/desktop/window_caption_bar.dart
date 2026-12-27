@@ -114,6 +114,8 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
             final scrim = DesktopDialogRoute.scrimOf(context);
             return AnimatedContainer(
               duration: Motion.fade,
+              // 和对话框背后那一层同样的快慢（关上时它把打开的曲线倒着走）：途中两边也一样深
+              curve: open > 0 ? Curves.ease : Curves.ease.flipped,
               foregroundDecoration: BoxDecoration(
                 // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
                 color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),

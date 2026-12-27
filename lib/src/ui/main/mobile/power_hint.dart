@@ -149,7 +149,7 @@ class _PowerHintHostState extends State<PowerHintHost> {
           everConnected: SettingsStorage.instance.everConnected,
           nudged: _nudged,
         );
-    // 淡出的那 200ms 里写的还是刚才那一句：不在消失的途中换成另一句话
+    // 淡出的那一段（Motion.fade）里写的还是刚才那一句：不在消失的途中换成另一句话
     if (visible) {
       _content = widget.phase == ConnectionPhase.failed ? (widget.failure ?? VpnErrorKind.other) : null;
     }

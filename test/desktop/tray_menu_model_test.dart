@@ -129,7 +129,7 @@ void main() {
     );
   });
 
-  test('提示文字：连不上系统服务、内核没有启动成功，都不写英文原文', () {
+  test('提示文字：连不上系统服务、启动内核时出错，都不写英文原文', () {
     String tip(VpnErrorKind kind, String reason) => trayMenuModelOf(
       phase: ConnectionPhase.failed,
       hasSubscription: true,

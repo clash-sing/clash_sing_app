@@ -62,7 +62,12 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
     parent: _controller,
     curve: const Interval(0, 0.4, curve: Curves.easeIn),
   );
-  late final Animation<double> _fadeOut = ReverseAnimation(_fadeOutCurve);
+  late final Animation<double> _fadeOut = _fadeOutCurve.drive(
+    Animatable<double>.fromCallback((t) => _outgoingFrom * (1 - t)),
+  );
+
+  /// 旧版式从多深开始淡出：平时是 1；它自己还没淡入完就又换了，从当时的深浅往下淡。
+  double _outgoingFrom = 1;
 
   /// 新版式那一份的钥匙：每换一次版式换一把。离场时旧的那一把跟着旧版式走，元素整份搬过去。
   GlobalKey _incomingKey = GlobalKey();
@@ -81,6 +86,7 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
     super.didUpdateWidget(old);
     if (old.stateKey == widget.stateKey) return;
     _ticker.stop();
+    _outgoingFrom = _outgoing == null ? 1 : _fadeInCurve.value;
     _finish();
     if (MediaQuery.disableAnimationsOf(context)) {
       _incomingKey = GlobalKey();

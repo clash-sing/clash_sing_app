@@ -64,7 +64,7 @@ void main() {
     expect(hant.connectFailRuleSetHint, '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。');
   });
 
-  test('Windows 上内核没有启动成功、认不出是哪一类：先写一句看得懂的话，下面是原文', () {
+  test('Windows 上启动内核时出错、认不出是哪一类：先写一句看得懂的话，下面是原文', () {
     const raw = 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: Access is denied.';
     final r = reason(raw)!;
     expect(r.split('\n').first, '启动内核时出错，全部原因在日志里。');

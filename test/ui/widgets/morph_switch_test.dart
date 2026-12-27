@@ -67,6 +67,30 @@ void main() {
     expect(opacityOf(tester, 'only-b'), 1);
   });
 
+  testWidgets('还没换完又换：正在淡入的那一份从当时的深浅往下淡，不会先闪成完全不透明', (tester) async {
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    while (opacityOf(tester, 'only-b') < 0.2) {
+      await step(tester, 10);
+    }
+    final before = opacityOf(tester, 'only-b');
+    expect(before, lessThan(0.9));
+    await tester.pumpWidget(page(false));
+    expect(opacityOf(tester, 'only-b'), closeTo(before, 0.001));
+    var last = before;
+    while (find.text('only-b').evaluate().isNotEmpty) {
+      expect(opacityOf(tester, 'only-b'), lessThanOrEqualTo(last));
+      last = opacityOf(tester, 'only-b');
+      await step(tester, 10);
+    }
+    await tester.pumpAndSettle();
+    // 换完以后再换一次：又是从完全不透明开始
+    await tester.pumpWidget(page(true));
+    expect(opacityOf(tester, 'only-a'), 1);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('离场的那一份是原来的那一份（不重建：滚动位置、里面的状态都还在）', (tester) async {
     var inits = 0;
     Widget probe(bool second) => MaterialApp(
