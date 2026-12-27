@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 /// 连到哪一步由主框架的 [WindowWashSource] 告诉它。内容面是盖在这一层上面的一张纸，不跟着铺，
 /// 颜色随主题渐变。
 ///
-/// 每一步只重画这一层自己，不重建任何部件。
+/// 每一步只重画这一层自己；画在外框上的字和按钮按 [FrameCover] 换颜色。
 class WindowWash extends StatefulWidget {
   const WindowWash({super.key, required this.child});
 
@@ -30,11 +30,26 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
 
   late final Ticker _ticker = createTicker(_onTick);
   final _wash = _Wash();
+
+  /// 圆变了多少次：告诉 [FrameCover] 里的字和按钮。
+  final _moved = ValueNotifier(0);
   Duration _lastTick = Duration.zero;
   Duration _length = Duration.zero;
   Curve _curve = Curves.linear;
   double _t = 0;
   ConnectionPhase? _phase;
+
+  /// 圆最高的一点离窗口上边多远（见 [FrameCover.top]）。
+  double _top() {
+    final size = MediaQuery.sizeOf(context);
+    return size.height - _wash._origin.dy - _wash.deepRadius(size);
+  }
+
+  bool _covers(Offset fromTopRight) {
+    final size = MediaQuery.sizeOf(context);
+    final at = Offset(size.width - fromTopRight.dx, fromTopRight.dy);
+    return (at - _wash.center(size)).distance < _wash.deepRadius(size);
+  }
 
   void _onTick(Duration elapsed) {
     var delta = elapsed - _lastTick;
@@ -43,6 +58,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
     _t = math.min(1, _t + delta.inMicroseconds / _length.inMicroseconds);
     if (_t >= 1) _ticker.stop();
     _wash.advance(_curve.transform(_t), _t);
+    _moved.value++;
   }
 
   void _drive(ConnectionPhase phase, Offset origin, double halo) {
@@ -57,23 +73,25 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
       _ => _Extent.none,
     };
     _ticker.stop();
-    // 打开窗口时已经连着：直接是铺满的样子
-    if (first) {
+    // 打开窗口时已经连着、系统关了动画：直接是最后的样子
+    if (first || MediaQuery.disableAnimationsOf(context)) {
       _wash.settle(target);
+      // 现在正在建部件，这一帧画完再告诉它们
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moved.value++;
+      });
       return;
     }
-    final still = MediaQuery.disableAnimationsOf(context);
     final (length, curve) = switch (phase) {
-      _ when still => (Motion.fade, Curves.linear),
       // 平稳起步：一上来就冲得很远的话，一两帧就盖过侧栏，看不出是从开关铺开的
       ConnectionPhase.connected => (Motion.washIn, Motion.slide),
       ConnectionPhase.connecting => (Motion.halo, Motion.arrive),
-      // 起步比 [Motion.slide] 缓：侧栏上的字正从白变深，深蓝先撤走的话，有几帧是白字在浅底上
+      // 起步比 [Motion.slide] 缓：看得出是往开关收回去的
       _ => (Motion.washOut, Curves.easeInOut),
     };
     _length = length;
     _curve = curve;
-    _wash.begin(target, fade: still);
+    _wash.begin(target);
     _t = 0;
     _lastTick = Duration.zero;
     _ticker.start();
@@ -83,6 +101,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
   void dispose() {
     _ticker.dispose();
     _wash.dispose();
+    _moved.dispose();
     super.dispose();
   }
 
@@ -97,7 +116,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
             painter: _WashPainter(wash: _wash, brightness: brightness),
           ),
         ),
-        widget.child,
+        FrameCover(notifier: _moved, top: _top, covers: _covers, child: widget.child),
       ],
     );
   }
@@ -163,7 +182,6 @@ class _Wash extends ChangeNotifier {
   _Extent _from = _Extent.none;
   _Extent _to = _Extent.none;
   double _progress = 1;
-  bool _fade = false;
 
   /// 上一次画的半径：中途改了方向，从这里接着走。
   double _painted = 0;
@@ -182,6 +200,20 @@ class _Wash extends ChangeNotifier {
   /// 换颜色只用前面这一段时间：圆铺到导航项以前已经是深蓝。
   static const _tintShare = 0.15;
 
+  Offset center(Size size) => Offset(size.width - _origin.dx, size.height - _origin.dy);
+
+  /// 圆此刻的半径。
+  double radius(Size size) {
+    final c = center(size);
+    // 铺满：盖住离得最远的那个角
+    final full = Offset(math.max(c.dx, size.width - c.dx), math.max(c.dy, size.height - c.dy)).distance;
+    final from = _from.radius(full);
+    return from + (_to.radius(full) - from) * _progress;
+  }
+
+  /// 同上，只算深蓝的圆：正在连接时开关四周那一圈是淡的，不算。
+  double deepRadius(Size size) => _tintTo > 0.5 ? radius(size) : 0;
+
   /// [progress] 是圆铺开的进度，[time] 是时间走了几成。
   void advance(double progress, double time) {
     _progress = progress;
@@ -195,10 +227,9 @@ class _Wash extends ChangeNotifier {
     advance(1, 1);
   }
 
-  void begin(_Extent target, {required bool fade}) {
-    _from = _progress < 1 && !_fade ? _Extent.halo(_painted) : _to;
+  void begin(_Extent target) {
+    _from = _progress < 1 ? _Extent.halo(_painted) : _to;
     _to = target;
-    _fade = fade;
     // 收回去时颜色不变。从没有圆开始时一上来就是要去的那个颜色
     _tintTo = target == _Extent.none ? _tint : (target == _Extent.window ? 1 : 0);
     _tintFrom = _from == _Extent.none ? _tintTo : _tint;
@@ -215,14 +246,7 @@ class _WashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final window = Offset.zero & size;
-    final center = Offset(size.width - wash._origin.dx, size.height - wash._origin.dy);
-    final full = [
-      window.topLeft,
-      window.topRight,
-      window.bottomLeft,
-      window.bottomRight,
-    ].map((corner) => (corner - center).distance).reduce(math.max);
-    final t = wash._progress;
+    final center = wash.center(size);
     Paint frame({required bool connected}) =>
         Paint()
           ..shader = WindowFrame.shader(
@@ -230,21 +254,10 @@ class _WashPainter extends CustomPainter {
             connected: connected,
             window: window,
             center: center,
-            tint: wash._fade ? 1 : wash._tint,
+            tint: wash._tint,
           );
-    if (wash._fade) {
-      // 系统关了动画：整窗一起渐变，不画圆
-      double lit(_Extent e) => e == _Extent.window ? 1 : 0;
-      final alpha = lit(wash._from) + (lit(wash._to) - lit(wash._from)) * t;
-      canvas.drawRect(window, frame(connected: false));
-      if (alpha > 0) {
-        canvas.drawRect(window, frame(connected: true)..color = const Color(0xFF000000).withValues(alpha: alpha));
-      }
-      return;
-    }
     canvas.drawRect(window, frame(connected: false));
-    final from = wash._from.radius(full);
-    final radius = wash._painted = from + (wash._to.radius(full) - from) * t;
+    final radius = wash._painted = wash.radius(size);
     if (radius > 0) canvas.drawCircle(center, radius, frame(connected: true));
   }
 

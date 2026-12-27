@@ -93,6 +93,18 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
     return theme.extension<DesktopTone>() ?? resolve(theme.brightness, connected: false);
   }
 
+  /// 画在外框上的东西此刻用哪一组：深蓝从窗口下边盖到了哪里（[FrameCover]），就变到哪里。
+  /// 不跟着主题渐变：深蓝铺开比主题慢，先变白的话，有几帧是白字压在浅底上。
+  /// 外面没有 [FrameCover] 时用主题上的。
+  static DesktopTone onFrame(BuildContext context, double Function(FrameCover cover) share) {
+    final cover = FrameCover.maybeOf(context);
+    if (cover == null) return of(context);
+    final brightness = Theme.of(context).brightness;
+    final t = share(cover);
+    if (t <= 0 || t >= 1) return resolve(brightness, connected: t >= 1);
+    return resolve(brightness, connected: false).lerp(resolve(brightness, connected: true), t);
+  }
+
   static DesktopTone resolve(Brightness brightness, {required bool connected}) {
     final base = AppTone.resolve(brightness, connected: connected, desktop: true);
     if (connected) {
@@ -180,22 +192,52 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
   }
 }
 
-/// 包住画在外框上的东西：里面的 [AppTone.of] 取到的是外框的那一组色调。触控的平台原样返回。
+/// 连上以后的深蓝此刻把外框盖住了多少，铺开和收回时每一帧都变。由 [WindowWash] 提供。
+class FrameCover extends InheritedNotifier<Listenable> {
+  const FrameCover({super.key, required super.notifier, required this.top, required this.covers, required super.child});
+
+  /// 深蓝那个圆最高的一点离窗口上边多远；没有圆时是窗口的高。
+  final double Function() top;
+
+  /// 离窗口右上角这么远的一点有没有被盖住。
+  final bool Function(Offset fromTopRight) covers;
+
+  static FrameCover? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FrameCover>();
+}
+
+/// 包住侧栏：里面的 [AppTone.of] 和 [DesktopTone.of] 取到的是外框此刻的那一组色调。触控的平台原样返回。
 class OnWindowFrame extends StatelessWidget {
   const OnWindowFrame({super.key, required this.child});
 
   final Widget child;
 
+  static const double _navTop = 60;
+  static const double _navBottom = 390;
+
   @override
   Widget build(BuildContext context) {
     if (!isDesktopPlatform) return child;
     final theme = Theme.of(context);
+    // 深蓝从下往上经过导航和标志（[_navBottom] 到 [_navTop]）的时候，字一起从深变白
+    final tone = DesktopTone.onFrame(
+      context,
+      (cover) => ((_navBottom - cover.top()) / (_navBottom - _navTop)).clamp(0.0, 1.0),
+    );
     return Theme(
       data: theme.copyWith(
+        // 导航放不下时的滚动条：默认按主题的明暗取色，浅色主题连上以后是深色压在深蓝上
+        scrollbarTheme: ScrollbarThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (states) => tone.frame.ink.withValues(
+              alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? 0.65 : 0.35,
+            ),
+          ),
+        ),
         extensions: [
           for (final e in theme.extensions.values)
-            if (e is! AppTone) e,
-          DesktopTone.of(context).frame,
+            if (e is! AppTone && e is! DesktopTone) e,
+          tone.frame,
+          tone,
         ],
       ),
       child: child,

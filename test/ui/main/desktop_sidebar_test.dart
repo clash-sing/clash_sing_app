@@ -1,3 +1,5 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -23,13 +25,14 @@ void main() {
     Widget? status,
     double height = 700,
     Locale locale = const Locale('zh'),
+    ThemeData? theme,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(900, height);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: lightTheme,
+        theme: theme ?? lightTheme,
         locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
         supportedLocales: S.supportedLocales,
@@ -88,7 +91,7 @@ void main() {
   testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 42 高、间隔 4）', (tester) async {
     await pump(tester, index: 0);
     expect(tester.getSize(find.byType(DesktopSidebar)).width, 232);
-    expect(tester.widget<Icon>(find.byIcon(CsIcons.public)).size, 22);
+    expect(tester.widget<Icon>(find.byIcon(Icons.language)).size, 22);
     final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
     expect(step, 46);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
@@ -160,6 +163,13 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台：节点是一个线条的地球（经纬线），和另外五个一样轻', (tester) async {
+    for (final selected in [false, true]) {
+      await pump(tester, index: selected ? 1 : 0);
+      expect(find.byIcon(Icons.language), findsOneWidget, reason: selected ? '选中' : '没选中');
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('鼠标操作的平台：选中的一项图标不换成实心的，六项一样，只靠底色和字重；平板照旧换成实心的', (tester) async {
     IconData iconOf(String label) => tester
         .widget<Icon>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Icon)))
@@ -176,8 +186,18 @@ void main() {
   testWidgets('Windows：标志的中心对着导航图标，应用名的左边对着导航文字', (tester) async {
     await pump(tester);
     final logo = tester.getRect(find.byType(SvgPicture)), title = tester.getRect(find.text('Clash Sing'));
-    expect(logo.center.dx, tester.getRect(find.byIcon(CsIcons.public)).center.dx);
+    expect(logo.center.dx, tester.getRect(find.byIcon(Icons.language)).center.dx);
     expect(title.left, tester.getRect(find.text('节点')).left);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('浅色主题连上以后：导航放不下时，滚动条在深蓝的外框上看得见', (tester) async {
+    await pump(tester, height: 300, theme: appTheme(Brightness.light, connected: true));
+    final context = tester.element(find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(SlideGrid)));
+    final thumb = ScrollbarTheme.of(context).thumbColor?.resolve({});
+    expect(thumb, isNotNull);
+    final ground = WindowFrame.colors(Brightness.light, connected: true).first;
+    final on = Color.alphaBlend(thumb!, ground).computeLuminance() + 0.05;
+    expect(on / (ground.computeLuminance() + 0.05), greaterThanOrEqualTo(2), reason: '$thumb');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {

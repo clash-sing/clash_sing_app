@@ -196,20 +196,13 @@ void main() {
     same(color, offAt, [caption]);
   }, variant: desktops);
 
-  testWidgets('系统关了动画：整窗一起渐变，没有圆', (tester) async {
+  testWidgets('系统关了动画：直接换成连上以后的样子，没有圆', (tester) async {
     await learn(tester);
     await pump(tester, still: true);
     await phase(tester, const ProxyStarted());
-    await frames(tester, 6);
-    var color = await paint(tester);
-    // 近的和远的同时变到一半
-    for (final at in [nearSwitch, caption]) {
-      expect(color(at), isNot(offAt(at)));
-      expect(color(at), isNot(onAt(at)));
-    }
-    await frames(tester, 30);
-    color = await paint(tester);
-    same(color, onAt, all);
+    same(await paint(tester), onAt, all);
+    await phase(tester, const ProxyStopped());
+    same(await paint(tester), offAt, all);
   }, variant: desktops);
 
   testWidgets('打开窗口时已经连着：直接是铺满的底色，不重新铺一遍', (tester) async {

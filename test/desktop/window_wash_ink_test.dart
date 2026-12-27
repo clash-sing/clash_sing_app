@@ -1,0 +1,110 @@
+import 'dart:ui' as ui;
+
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/window_wash.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../ui/main/shell_rig.dart';
+
+/// 连上、断开的过渡里，画在窗口外框上的字和按钮跟着铺开的深蓝换颜色：深蓝到了哪里，哪里才变白。
+void main() {
+  late ShellRig rig;
+  setUp(() => rig = ShellRig());
+  tearDown(() => rig.dispose());
+
+  const size = Size(1000, 700);
+  const key = ValueKey('window');
+
+  Future<void> pump(WidgetTester tester) => rig.pump(
+    tester,
+    width: size.width,
+    // 和 main.dart 一样：主题跟着连接状态渐变
+    builder: (context, child) => AnimatedTheme(
+      data: appTheme(
+        Brightness.light,
+        connected: context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted),
+      ),
+      duration: Motion.tone,
+      child: RepaintBoundary(key: key, child: WindowWash(child: WindowCaptionBar(child: child!))),
+    ),
+  );
+
+  Future<Color Function(Offset)> paint(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+    final data = await tester.runAsync(() async => (await boundary.toImage()).toByteData(format: ui.ImageByteFormat.rawRgba));
+    return (at) {
+      final i = (at.dy.toInt() * size.width.toInt() + at.dx.toInt()) * 4;
+      return Color.fromARGB(255, data!.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
+    };
+  }
+
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+  }
+
+  /// 走 [count] 帧，数出标题栏的最大化按钮、导航项的字各有几帧看不清。
+  Future<Map<String, int>> unreadable(WidgetTester tester, int count) async {
+    final bad = {'按钮': 0, '主页': 0, '订阅': 0, '日志': 0};
+    for (var i = 0; i < count; i++) {
+      final color = await paint(tester);
+      void check(String name, Color ink, Offset ground) {
+        if (contrast(ink, color(ground)) < 3) bad[name] = bad[name]! + 1;
+      }
+
+      final button = tester.getRect(find.byType(WindowCaptionButton).at(1));
+      final brightness = tester.widget<WindowCaptionButton>(find.byType(WindowCaptionButton).at(1)).brightness;
+      check('按钮', brightness == Brightness.dark ? Colors.white : Colors.black, button.topLeft + const Offset(4, 4));
+      for (final name in ['主页', '订阅', '日志']) {
+        final text = find.text(name).first;
+        final ink = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText))).text.style!.color!;
+        check(name, ink, tester.getRect(text).centerRight + const Offset(-1, 0) + const Offset(0, 0) + Offset(200 - tester.getRect(text).right, 0));
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    return bad;
+  }
+
+  Future<void> phase(WidgetTester tester, ProxyState state) async {
+    rig.vpn.push(VpnState(proxyState: state));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  const desktops = TargetPlatformVariant({TargetPlatform.windows});
+
+  testWidgets('浅色主题连上、断开：窗口的三个按钮和导航的字，每一处看不清的不超过两帧', (tester) async {
+    await pump(tester);
+    await phase(tester, const ProxyStarting());
+    await tester.pump(const Duration(milliseconds: 400));
+    await phase(tester, const ProxyStarted());
+    final on = await unreadable(tester, 30);
+    expect(on.values, everyElement(lessThanOrEqualTo(2)), reason: '连上 $on');
+    await phase(tester, const ProxyStopped());
+    final off = await unreadable(tester, 24);
+    expect(off.values, everyElement(lessThanOrEqualTo(2)), reason: '断开 $off');
+  }, variant: desktops);
+
+  testWidgets('连上的那一刻界面卡住半秒：深蓝还没铺到的地方，字和按钮不先变白', (tester) async {
+    await pump(tester);
+    await phase(tester, const ProxyStarted());
+    await tester.pump(const Duration(milliseconds: 500));
+    final on = await unreadable(tester, 30);
+    expect(on.values, everyElement(lessThanOrEqualTo(2)), reason: '$on');
+  }, variant: desktops);
+
+  testWidgets('打开窗口时已经连着：按钮和字一开始就是白的', (tester) async {
+    rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await pump(tester);
+    final on = await unreadable(tester, 1);
+    expect(on.values, everyElement(0), reason: '$on');
+  }, variant: desktops);
+}

@@ -101,11 +101,15 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
     child: build(onPressed),
   );
 
+  /// 三个按钮的中间离窗口右上角多远。
+  static const _buttons = Offset(46 * 1.5, WindowCaptionBar.height / 2);
+
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
-    // 三个按钮画在窗口的外框上：外框是深的（连上以后，或者深色主题）就用白的
-    final brightness = ThemeData.estimateBrightnessForColor(DesktopTone.of(context).frame.page);
+    // 三个按钮画在窗口的外框上：外框是深的（深蓝铺到了这个角，或者深色主题）就用白的
+    final page = DesktopTone.onFrame(context, (cover) => cover.covers(_buttons) ? 1 : 0).frame.page;
+    final brightness = ThemeData.estimateBrightnessForColor(page);
     final l10n = Localizations.of<S>(context, S);
     return Column(
       children: [
