@@ -355,6 +355,19 @@ void main() {
     }
   });
 
+  testWidgets('一连上就有流量：第二秒的数到了，已经画出来的那一小段线不换弯法', (tester) async {
+    const xs = [566.0, 570.0, 574.0, 577.0];
+    final tick = await _start(tester, height: 80);
+    await tick(_mb);
+    await _framesOver(tester, 1);
+    await tester.pump(_vsync);
+    final before = [for (final x in xs) _heightAt(tester, x)];
+    await tick(_mb);
+    for (final (j, x) in xs.indexed) {
+      expect(_heightAt(tester, x), closeTo(before[j], 0.6), reason: 'x = $x');
+    }
+  });
+
   testWidgets('先陡升、再缓缓升到顶：肩是圆的，不是斜切的一刀', (tester) async {
     const width = 740.0;
     final tick = await _start(tester, height: 80, width: width);

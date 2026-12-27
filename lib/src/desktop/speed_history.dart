@@ -676,10 +676,6 @@ class _WavePainter extends CustomPainter {
     final n = p.length;
     if (n < 2) return;
     path.lineTo(p.first.dx, p.first.dy);
-    if (n == 2) {
-      path.lineTo(p[1].dx, p[1].dy);
-      return;
-    }
     final dx = [for (var i = 0; i < n - 1; i++) p[i + 1].dx - p[i].dx];
     final s = [for (var i = 0; i < n - 1; i++) dx[i] == 0 ? 0.0 : (p[i + 1].dy - p[i].dy) / dx[i]];
     final m = List<double>.filled(n, 0);
