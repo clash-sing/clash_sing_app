@@ -50,6 +50,13 @@ void main() {
     expect(value('ProductName'), 'clash_sing_app');
   });
 
+  test('界面用 Skia 画：在创建窗口之前关掉 Impeller', () {
+    final cpp = File('windows/runner/main.cpp').readAsStringSync();
+    final off = cpp.indexOf('project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);');
+    expect(off, greaterThan(cpp.indexOf('flutter::DartProject project(')));
+    expect(off, lessThan(cpp.indexOf('FlutterWindow window(project')));
+  });
+
   test('窗口收在托盘里时引擎停止出帧，不管怎样显示出来都恢复', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     String section(String pattern) => RegExp(pattern).firstMatch(cpp)?.group(0) ?? '';
