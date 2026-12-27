@@ -146,13 +146,13 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text(l10n.updateInstalling('9.9.9')), findsOneWidget);
-    expect(find.text(l10n.serviceInstalling), findsOneWidget);
+    expect(find.text(l10n.adminPromptWaiting), findsOneWidget);
     // 下载很快时上一步一闪而过，所以这里也写 App 会关、连接会断
     expect(find.text(l10n.updateInstallNoteWindows), findsOneWidget);
     // 没有键可以落焦点，读屏要播报，不然不知道状态变了
     expect(
       tester.takeAnnouncements().single.message,
-      allOf(contains(l10n.updateInstallNoteWindows), contains(l10n.serviceInstalling)),
+      allOf(contains(l10n.updateInstallNoteWindows), contains(l10n.adminPromptWaiting)),
     );
     // 不放转圈：没有显卡时它占满处理器，安装反而慢下来
     await tester.pump(const Duration(seconds: 1));

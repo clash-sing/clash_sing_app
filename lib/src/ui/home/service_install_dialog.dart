@@ -81,6 +81,9 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       Navigator.of(context).pop();
     } else {
       setState(() => _step = _Step.failed);
+      // 标题和说明原地换掉，读屏不会自己读：不播报的话只听得到按钮，不知道没装上的后果
+      final s = S.of(context);
+      announceInDialog(context, '${s.serviceInstallFailedTitle}\n${s.serviceInstallFailed}');
     }
   }
 
@@ -99,15 +102,10 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       message: _step == _Step.ask ? s.serviceNotInstalledMessage : null,
       content: switch (_step) {
         _Step.ask => null,
-        // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-        _Step.installing => AdminPromptWaiting(s.serviceInstalling),
-        // 标题和说明原地换掉，读屏不会自己读：播报说明，不然只听得到按钮，不知道没装上的后果
+        _Step.installing => AdminPromptWaiting(s.adminPromptWaiting, title: s.serviceInstallingTitle),
         _Step.failed => Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(s.serviceInstallFailed, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-          ),
+          child: Text(s.serviceInstallFailed, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
         ),
       },
       actions: [

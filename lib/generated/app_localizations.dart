@@ -1376,7 +1376,7 @@ abstract class S {
   /// No description provided for @helperUpdateRestarting.
   ///
   /// In zh, this message translates to:
-  /// **'接下来会弹出管理员权限确认，同意后更新服务。'**
+  /// **'正在更新系统服务'**
   String get helperUpdateRestarting;
 
   /// No description provided for @serviceRestoreDialogTitle.
@@ -1406,7 +1406,7 @@ abstract class S {
   /// No description provided for @serviceRestoreStarting.
   ///
   /// In zh, this message translates to:
-  /// **'接下来会弹出管理员权限确认，同意后启动服务。'**
+  /// **'正在启动系统服务'**
   String get serviceRestoreStarting;
 
   /// No description provided for @serviceInstallNow.
@@ -1421,11 +1421,11 @@ abstract class S {
   /// **'以后再说'**
   String get serviceInstallLater;
 
-  /// No description provided for @serviceInstalling.
+  /// No description provided for @adminPromptWaiting.
   ///
   /// In zh, this message translates to:
-  /// **'接下来会弹出管理员权限确认，同意后继续安装。'**
-  String get serviceInstalling;
+  /// **'请在系统弹出的窗口里点「是」，然后稍等。'**
+  String get adminPromptWaiting;
 
   /// No description provided for @serviceInstallingTitle.
   ///

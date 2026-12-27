@@ -683,7 +683,7 @@ class SZh extends S {
   String get helperUpdateSkip => '本次跳过';
 
   @override
-  String get helperUpdateRestarting => '接下来会弹出管理员权限确认，同意后更新服务。';
+  String get helperUpdateRestarting => '正在更新系统服务';
 
   @override
   String get serviceRestoreDialogTitle => '系统服务未运行';
@@ -699,7 +699,7 @@ class SZh extends S {
   String get serviceRestoreCancel => '取消';
 
   @override
-  String get serviceRestoreStarting => '接下来会弹出管理员权限确认，同意后启动服务。';
+  String get serviceRestoreStarting => '正在启动系统服务';
 
   @override
   String get serviceInstallNow => '安装服务';
@@ -708,7 +708,7 @@ class SZh extends S {
   String get serviceInstallLater => '以后再说';
 
   @override
-  String get serviceInstalling => '接下来会弹出管理员权限确认，同意后继续安装。';
+  String get adminPromptWaiting => '请在系统弹出的窗口里点「是」，然后稍等。';
 
   @override
   String get serviceInstallingTitle => '正在安装系统服务';
@@ -2555,7 +2555,7 @@ class SZhHant extends SZh {
   String get helperUpdateSkip => '本次略過';
 
   @override
-  String get helperUpdateRestarting => '接下來會跳出管理員權限確認，同意後更新服務。';
+  String get helperUpdateRestarting => '正在更新系統服務';
 
   @override
   String get serviceRestoreDialogTitle => '系統服務未運行';
@@ -2571,7 +2571,7 @@ class SZhHant extends SZh {
   String get serviceRestoreCancel => '取消';
 
   @override
-  String get serviceRestoreStarting => '接下來會跳出管理員權限確認，同意後啟動服務。';
+  String get serviceRestoreStarting => '正在啟動系統服務';
 
   @override
   String get serviceInstallNow => '安裝服務';
@@ -2580,7 +2580,7 @@ class SZhHant extends SZh {
   String get serviceInstallLater => '以後再說';
 
   @override
-  String get serviceInstalling => '接下來會跳出管理員權限確認，同意後繼續安裝。';
+  String get adminPromptWaiting => '請在系統跳出的視窗裡點「是」，然後稍等。';
 
   @override
   String get serviceInstallingTitle => '正在安裝系統服務';

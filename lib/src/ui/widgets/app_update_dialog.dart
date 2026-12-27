@@ -18,7 +18,6 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -156,7 +155,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       } else {
         final l10n = S.of(context);
         _announce(
-          '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.serviceInstalling}',
+          '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.adminPromptWaiting}',
         );
       }
       await AppUpdater.instance.install(_apk!);
@@ -215,8 +214,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   };
 
   /// 标题和说明原地换掉，读屏只会读到落了焦点的键（没有键时什么都不读），所以另外播报。
-  /// 不用 liveRegion：Windows 上 Flutter 没有把它交给系统
-  void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, Directionality.of(context));
+  void _announce(String text) => announceInDialog(context, text);
 
   void _close() => Navigator.of(context).pop();
 
@@ -280,7 +278,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       );
     }
     if (isDesktopPlatform) {
-      if (_phase == _Phase.installing) return _installingPanel(title, installNote, l10n.serviceInstalling);
+      if (_phase == _Phase.installing) return _installingPanel(title, installNote, l10n.adminPromptWaiting);
       final panel = DesktopPanel(
         name: 'app-update',
         maxWidth: 400,
@@ -333,7 +331,7 @@ Widget _installingPanel(String title, String message, String waiting) => Desktop
   maxWidth: 400,
   title: title,
   message: message,
-  content: AdminPromptWaiting(waiting, liveRegion: false),
+  content: AdminPromptWaiting(waiting),
 );
 
 /// 进度条，下面写「已下载 / 总共」。还没开始收到安装包时进度条来回走，下面空着一行。

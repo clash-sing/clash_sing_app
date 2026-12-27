@@ -123,12 +123,9 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
     return DesktopPanel(
       name: 'service',
       maxWidth: 400,
-      title: s.serviceRestoreDialogTitle,
+      title: _starting ? s.serviceRestoreStarting : s.serviceRestoreDialogTitle,
       message: _starting ? null : s.serviceRestoreDialogMessage,
-      content: _starting
-          // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-          ? AdminPromptWaiting(s.serviceRestoreStarting)
-          : null,
+      content: _starting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.serviceRestoreStarting) : null,
       actions: [
         if (!_starting) ...[
           DesktopPanelButton(

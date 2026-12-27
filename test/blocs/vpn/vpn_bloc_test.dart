@@ -487,6 +487,16 @@ void main() {
       await receive(groups());
       expect(states, isEmpty);
     });
+
+    test('内核重启途中收到过分组（Windows 上照常每秒拉）：连上后的第一份仍要送到', () async {
+      fake.proxyStateController.add(const ProxyStarting());
+      await receive(groups());
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      final old = bloc.state.groups;
+      await receive(groups());
+      expect(identical(bloc.state.groups, old), isFalse, reason: '还是重启途中那份，自动选择组就不会测速');
+    });
   });
 
   test('停止后清空 clashMode 与 groups', () async {

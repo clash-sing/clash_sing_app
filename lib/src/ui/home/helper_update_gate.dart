@@ -102,11 +102,9 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
     return DesktopPanel(
       name: 'helper',
       maxWidth: 400,
-      title: s.helperUpdateDialogTitle,
+      title: _restarting ? s.helperUpdateRestarting : s.helperUpdateDialogTitle,
       message: _restarting ? null : s.helperUpdateDialogMessage,
-      content: _restarting
-          ? AdminPromptWaiting(s.helperUpdateRestarting)
-          : null,
+      content: _restarting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.helperUpdateRestarting) : null,
       actions: [
         if (!_restarting) ...[
           DesktopPanelButton(

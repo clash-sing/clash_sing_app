@@ -11,6 +11,8 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/announcements.dart';
+
 /// 可控的插件 facade fake：只覆写服务运行门需要的两个方法。
 class FakeSingBox extends FlutterSingBox {
   FakeSingBox({this.status = WindowsServiceStatus.running, this.startResult = true});
@@ -266,35 +268,26 @@ void main() {
   testWidgets('点「启动服务」以后按钮收起、换成「正在启动」：这一行读屏会播报（状态变了）', (tester) async {
     fakeSingBox.status = WindowsServiceStatus.stopped;
     fakeSingBox.startGate = Completer<void>();
-    final handle = tester.ensureSemantics();
+    final said = recordAnnouncements(tester);
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ok));
     await tester.pump();
-    final starting = S.of(tester.element(find.byKey(panel))).serviceRestoreStarting;
-    expect(
-      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains(starting)),
-      findsOneWidget,
-    );
+    expect(find.text('System service not running'), findsNothing);
+    expect(said, ['Starting system service\nChoose Yes in the Windows prompt, then wait.']);
     // 不放转圈：没有显卡时它占满处理器，启动反而慢下来
     await tester.pump(const Duration(seconds: 1));
     expect(tester.hasRunningAnimations, isFalse);
     fakeSingBox.startGate!.complete();
     await tester.pumpAndSettle();
-    handle.dispose();
   });
 
-  test('等待时说的是接下来要做什么，不只是「请稍候」', () {
-    expect(lookupS(const Locale('zh')).serviceRestoreStarting, '接下来会弹出管理员权限确认，同意后启动服务。');
-    expect(
-      lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).serviceRestoreStarting,
-      '接下來會跳出管理員權限確認，同意後啟動服務。',
-    );
-    expect(
-      lookupS(const Locale('en')).serviceRestoreStarting,
-      'An administrator permission prompt will appear. Approve it to start the service.',
-    );
+  test('等待时的标题说正在做什么', () {
+    const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    expect(lookupS(const Locale('zh')).serviceRestoreStarting, '正在启动系统服务');
+    expect(lookupS(hant).serviceRestoreStarting, '正在啟動系統服務');
+    expect(lookupS(const Locale('en')).serviceRestoreStarting, 'Starting system service');
   });
 
   testWidgets('启动等待期间点击对话框外部不会误关', (tester) async {
