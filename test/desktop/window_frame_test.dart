@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:flutter/foundation.dart';
@@ -17,7 +18,7 @@ double _contrast(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// 鼠标操作的平台：窗口的外框（侧栏和顶条）是一整块深色，内容是上面的一张白面。
+/// 鼠标操作的平台：窗口的外框（侧栏和顶条）连上时是一整块深蓝，内容是上面的一张面。
 void main() {
   for (final brightness in Brightness.values) {
     for (final connected in [false, true]) {
@@ -28,7 +29,7 @@ void main() {
 
       test('$name：外框最亮的地方，上面的字也不低于 4.5:1，选中的那一项同样', () {
         for (final ground in colors) {
-          final picked = Color.alphaBlend(WindowFrame.slab(brightness), ground);
+          final picked = Color.alphaBlend(look.slab, ground);
           for (final (label, color) in [('字', frame.ink), ('小字', frame.mut)]) {
             expect(_contrast(color, ground), greaterThanOrEqualTo(4.5), reason: label);
           }
@@ -55,15 +56,43 @@ void main() {
     }
   }
 
-  test('浅色主题的外框是浅的，深色主题的是深的：连没连上都分得出明暗', () {
-    for (final connected in [false, true]) {
-      for (final c in WindowFrame.colors(Brightness.light, connected: connected)) {
-        expect(c.computeLuminance(), greaterThan(0.5));
-      }
-      for (final c in WindowFrame.colors(Brightness.dark, connected: connected)) {
-        expect(c.computeLuminance(), lessThan(0.1));
+  test('连上时两种主题的外框都是深蓝；没连上时浅色主题是浅灰，深色主题是深灰', () {
+    for (final brightness in Brightness.values) {
+      for (final c in WindowFrame.colors(brightness, connected: true)) {
+        expect(c.computeLuminance(), lessThan(0.06), reason: brightness.name);
       }
     }
+    for (final c in WindowFrame.colors(Brightness.light, connected: false)) {
+      expect(c.computeLuminance(), greaterThan(0.5));
+    }
+    for (final c in WindowFrame.colors(Brightness.dark, connected: false)) {
+      expect(c.computeLuminance(), lessThan(0.1));
+    }
+  });
+
+  test('正在连接：开关和它外面那一圈不低于 3:1，焦点框同样', () {
+    for (final brightness in Brightness.values) {
+      final frame = DesktopTone.resolve(brightness, connected: false).frame;
+      final halo = WindowFrame.halo(brightness).first;
+      expect(_contrast(frame.power, halo), greaterThanOrEqualTo(3), reason: '${brightness.name} 轨道');
+      expect(_contrast(frame.sel, halo), greaterThanOrEqualTo(3), reason: '${brightness.name} 焦点框');
+    }
+  });
+
+  test('侧栏选中的一项：连着是品牌蓝，没连着不是（蓝只说连着）', () {
+    for (final brightness in Brightness.values) {
+      expect(DesktopTone.resolve(brightness, connected: true).slab, AppTone.brand);
+      expect(DesktopTone.resolve(brightness, connected: false).slab, isNot(AppTone.brand));
+    }
+  });
+
+  test('连接和断开时，选中的底、细边和曲线的尾色一起渐变', () {
+    final off = DesktopTone.resolve(Brightness.light, connected: false);
+    final on = DesktopTone.resolve(Brightness.light, connected: true);
+    final half = off.lerp(on, 0.5);
+    expect(half.slab, Color.lerp(off.slab, on.slab, 0.5));
+    expect(half.slabLine, Color.lerp(off.slabLine, on.slabLine, 0.5));
+    expect(half.trail, Color.lerp(off.trail, on.trail, 0.5));
   });
 
   test('连接开关：关着的轨道和外框、和白的滑块都不低于 3:1；开着的轨道和外框同样', () {
@@ -104,7 +133,7 @@ void main() {
             tester.widget<CustomPaint>(find.byKey(const ValueKey('slide-grid-slab'))).painter! as SlideSlabPainter;
         final light = AppTone.resolve(Brightness.light, connected: false);
         Color ink(String label) => DefaultTextStyle.of(tester.element(find.text(label).first)).style.color!;
-        expect(slab.color, onFrame ? WindowFrame.slab(Brightness.light) : light.sel, reason: '$platform');
+        expect(slab.color, onFrame ? DesktopTone.resolve(Brightness.light, connected: false).slab : light.sel, reason: '$platform');
         expect(ink('主页'), onFrame ? light.sel : light.onSel, reason: '$platform');
         expect(ink('节点'), light.ink, reason: '$platform');
         // 内容面里仍是原来的色调
@@ -116,15 +145,28 @@ void main() {
     }
   });
 
-  testWidgets('连接开关在外框上：开着是品牌蓝的轨道', (tester) async {
+  testWidgets('连上：侧栏的字是白的，选中的一项是品牌蓝，开关是白的轨道；正在连接时开关是品牌蓝', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final rig = ShellRig();
     addTearDown(rig.dispose);
     try {
+      const white = Color(0xFFFFFFFF);
+      Color? track() =>
+          (tester.widget<AnimatedContainer>(find.byKey(const ValueKey('connect-switch-track'))).decoration!
+                  as ShapeDecoration)
+              .color;
+      Color ink(String label) => DefaultTextStyle.of(tester.element(find.text(label).first)).style.color!;
       rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await rig.pump(tester, width: 1000, theme: appTheme(Brightness.light, connected: true));
+      expect(track(), white);
+      expect(ink('主页'), white);
+      expect(ink('节点'), white);
+      final slab = tester.widget<CustomPaint>(find.byKey(const ValueKey('slide-grid-slab'))).painter! as SlideSlabPainter;
+      expect(slab.color, AppTone.brand);
+      await tester.pumpWidget(const SizedBox());
+      rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
       await rig.pump(tester, width: 1000);
-      final track = tester.widget<AnimatedContainer>(find.byKey(const ValueKey('connect-switch-track')));
-      expect((track.decoration! as ShapeDecoration).color, AppTone.resolve(Brightness.light, connected: true).power);
+      expect(track(), AppTone.brand);
     } finally {
       debugDefaultTargetPlatformOverride = null;
       await tester.pumpWidget(const SizedBox());

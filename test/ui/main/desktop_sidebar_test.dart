@@ -3,7 +3,9 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -157,6 +159,26 @@ void main() {
       expect(logs, isNot(iconOf('规则')));
     }
   });
+
+  testWidgets('鼠标操作的平台：选中的一项图标不换成实心的，六项一样，只靠底色和字重；平板照旧换成实心的', (tester) async {
+    IconData iconOf(String label) => tester
+        .widget<Icon>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Icon)))
+        .icon!;
+    final desktop = defaultTargetPlatform != TargetPlatform.android;
+    for (final (i, name) in ['主页', '节点', '订阅', '规则', '设置'].indexed) {
+      await pump(tester, index: (i + 1) % 5);
+      final plain = iconOf(name);
+      await pump(tester, index: i);
+      expect(iconOf(name), desktop ? plain : isNot(plain), reason: name);
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android}));
+
+  testWidgets('Windows：标志的中心对着导航图标，应用名的左边对着导航文字', (tester) async {
+    await pump(tester);
+    final logo = tester.getRect(find.byType(SvgPicture)), title = tester.getRect(find.text('Clash Sing'));
+    expect(logo.center.dx, tester.getRect(find.byIcon(CsIcons.public)).center.dx);
+    expect(title.left, tester.getRect(find.text('节点')).left);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {
     final handle = tester.ensureSemantics();

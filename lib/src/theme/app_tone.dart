@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 规则：没连是带一点蓝的灰，连上是品牌蓝（深色模式连上是墨蓝）。
 /// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
+/// 鼠标操作的平台上连没连上由窗口的外框说（见 [WindowFrame]），内容面连上时只带很淡的蓝。
 /// 页面只经这里取色，不直接写色值。
 ///
 /// 品牌色：深蓝 #051A48 是浅色的选中（图标和启动画面是 #041A48），[brand] 是连接用的蓝（电视导入网页的按钮也用它）。
@@ -90,10 +91,12 @@ class AppTone extends ThemeExtension<AppTone> {
     return theme.extension<AppTone>() ?? resolve(theme.brightness, connected: false);
   }
 
-  /// 取一组色调。
-  static AppTone resolve(Brightness brightness, {required bool connected}) {
-    if (brightness == Brightness.dark) return connected ? _darkOn : _darkOff;
-    return connected ? _lightOn : _lightOff;
+  /// 取一组色调。[desktop]：鼠标操作的平台上连上以后的那一组，不给就看现在是什么平台。
+  static AppTone resolve(Brightness brightness, {required bool connected, bool? desktop}) {
+    final dark = brightness == Brightness.dark;
+    if (!connected) return dark ? _darkOff : _lightOff;
+    if (desktop ?? isDesktopPlatform) return dark ? _deskDarkOn : _deskLightOn;
+    return dark ? _darkOn : _lightOn;
   }
 
   static const _lightOff = AppTone(
@@ -177,6 +180,55 @@ class AppTone extends ThemeExtension<AppTone> {
     page: Color(0xFF040E27),
     card: Color(0xFF0B1C45),
     bar: Color(0xFF142E6B),
+    ink: Color(0xFFE2E5EA),
+    mut: Color(0xFFA0A7B3),
+    sel: Color(0xFF8EB7F8),
+    onSel: Color(0xFF081C45),
+    track: Color(0x26FFFFFF),
+    power: Color(0xFF599AFF),
+    onPower: Color(0xFF03133A),
+    powerRing: Color(0xFF599AFF),
+    dot: Color(0xFF599AFF),
+    bad: Color(0xFFFFB4AB),
+    scrim: Color(0x99000000),
+    shadow: Color(0xFF000000),
+    fast: Color(0xFF7FE39F),
+    medium: Color(0xFFFFC46B),
+    slow: Color(0xFFFFB4AB),
+    fastOnSel: Color(0xFF094520),
+    mediumOnSel: Color(0xFF5A3100),
+    slowOnSel: Color(0xFF7A0A0A),
+  );
+
+  // 鼠标操作的平台：外框已经是深蓝，内容面比手机的浅（深色主题里比手机的深），两块拉得开
+  static const _deskLightOn = AppTone(
+    page: Color(0xFFEFF5FF),
+    card: Color(0xFFDBE9FF),
+    bar: Color(0xFFC8DDFF),
+    ink: Color(0xFF181C23),
+    mut: Color(0xFF585F6B),
+    sel: Color(0xFF051A48),
+    onSel: Color(0xFFFFFFFF),
+    track: Color(0x24051A48),
+    power: brand,
+    onPower: Color(0xFFFFFFFF),
+    powerRing: brand,
+    dot: brand,
+    bad: Color(0xFFBC201D),
+    scrim: Color(0x6B070F1E),
+    shadow: Color(0xFF051A48),
+    fast: Color(0xFF176F35),
+    medium: Color(0xFF8F5100),
+    slow: Color(0xFFBA1A1A),
+    fastOnSel: Color(0xFF7FE39F),
+    mediumOnSel: Color(0xFFFFC46B),
+    slowOnSel: Color(0xFFFFB4AB),
+  );
+
+  static const _deskDarkOn = AppTone(
+    page: Color(0xFF030A1B),
+    card: Color(0xFF071431),
+    bar: Color(0xFF0E2552),
     ink: Color(0xFFE2E5EA),
     mut: Color(0xFFA0A7B3),
     sel: Color(0xFF8EB7F8),

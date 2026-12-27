@@ -137,17 +137,20 @@ abstract final class LiveTraffic {
 /// 叠在上面浅色的是上行。
 /// 量程跟着这一分钟里最大的一个走。断开以后清空。
 class SpeedHistory extends StatefulWidget {
-  const SpeedHistory({super.key, this.hero = false}) : waveFill = null, waveLine = null;
+  const SpeedHistory({super.key, this.hero = false}) : waveFill = null, waveLine = null, waveTrail = null;
 
   /// 只画最近一分钟下行的曲线：线下面是同色、往下淡到没有的一片。[fill] 是它所在的面的颜色
-  /// （圆点外面的一圈用它和线隔开）。没有数据时是贴着底的一条平线。
-  const SpeedHistory.wave({super.key, required Color fill, required Color line})
+  /// （圆点外面的一圈用它和线隔开）。「此刻」是 [line]，越旧越接近 [trail]（不给就是同一个颜色）。
+  /// 没有数据时是贴着底的一条平线。
+  const SpeedHistory.wave({super.key, required Color fill, required Color line, Color? trail})
     : hero = false,
       waveFill = fill,
-      waveLine = line;
+      waveLine = line,
+      waveTrail = trail ?? line;
 
   final Color? waveFill;
   final Color? waveLine;
+  final Color? waveTrail;
 
   /// 曲线最右边留多宽：「此刻」那个圆点画在离右边这么远的地方，不贴着边被裁掉。
   static const double waveTail = 18;
@@ -172,13 +175,13 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   static const _slideTime = Duration(seconds: 1);
 
   /// 这一次滑动均匀地画几帧：横着、竖着平均每挪 [_pixelsPerFrame] 个像素一帧，见 [_framesFor]。
-  /// 网速平稳时线一秒只横着走十几个像素，十帧就看着是连续的；大起大落时最多每秒 [_maxFrames] 帧。
-  /// 最少 [_minFrames] 帧：再少的话「此刻」的光晕看得出一级一级；60 Hz 屏幕上正好每 6 次刷新一帧。
+  /// 网速平稳时线一秒只横着走十几个像素，十二帧就看着是连续的；大起大落时最多每秒 [_maxFrames] 帧。
+  /// 最少 [_minFrames] 帧：再少的话「此刻」的光晕看得出一级一级；60 Hz 屏幕上正好每 5 次刷新一帧。
   /// Windows 上每一帧都要重画整个窗口，帧数就是开销，由下面三个数决定。
   /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
   int _frames = _maxFrames;
   static const _maxFrames = 30;
-  static const _minFrames = 10;
+  static const _minFrames = 12;
   static const _pixelsPerFrame = 2;
 
   /// 下一帧的定时器提前这么久到期：60 Hz 屏幕半次刷新，排上的帧正好落在该画的那次刷新上。
@@ -500,6 +503,7 @@ class _SpeedHistoryState extends State<SpeedHistory> {
                           Listenable.merge([_tick, _slide]),
                           fill: widget.waveFill!,
                           line: widget.waveLine!,
+                          trail: widget.waveTrail!,
                           mark: tone.ink,
                         ),
                       ),
@@ -589,12 +593,22 @@ class _SpeedHistoryState extends State<SpeedHistory> {
 /// 它不是一张要读数的图：没有刻度，没有图例。它让人一眼看出数据在走、大致的起伏；
 /// 精确的数在上面的两个读数里，鼠标停在线上时读数换成那一秒的。
 class _WavePainter extends CustomPainter {
-  _WavePainter(this.state, Listenable repaint, {required this.fill, required this.line, required this.mark})
+  _WavePainter(
+    this.state,
+    Listenable repaint, {
+    required this.fill,
+    required this.line,
+    required this.trail,
+    required this.mark,
+  })
     : super(repaint: repaint);
 
   final _SpeedHistoryState state;
   final Color fill;
   final Color line;
+
+  /// 旧的那一头的颜色。
+  final Color trail;
 
   /// 鼠标停着时那条竖线的颜色。
   final Color mark;
@@ -653,19 +667,19 @@ class _WavePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            line.withValues(alpha: line.a * 0.34),
-            line.withValues(alpha: 0),
+            line.withValues(alpha: line.a * 0.42),
+            trail.withValues(alpha: 0),
           ],
         ).createShader(Offset.zero & size),
     );
-    // 线越旧越淡
+    // 线越旧越淡，颜色也从 [line] 过渡到 [trail]
     canvas.drawPath(
       top0,
       Paint()
         ..shader = LinearGradient(
           colors: [
-            line.withValues(alpha: line.a * 0.2),
-            line.withValues(alpha: line.a * 0.8),
+            trail.withValues(alpha: trail.a * 0.35),
+            Color.lerp(trail, line, 0.55)!,
             line,
           ],
           stops: const [0, 0.55, 1],
@@ -729,7 +743,7 @@ class _WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WavePainter old) => old.fill != fill || old.line != line || old.mark != mark;
+  bool shouldRepaint(_WavePainter old) => old.fill != fill || old.line != line || old.trail != trail || old.mark != mark;
 }
 
 class _BarsPainter extends CustomPainter {

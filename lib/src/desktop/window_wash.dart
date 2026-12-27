@@ -6,8 +6,8 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 鼠标操作的平台：整个窗口最底下的一层，窗口的外框（颜色见 [WindowFrame]）。连上时蓝从连接开关
-/// 铺满窗口，断开时收回去。
+/// 鼠标操作的平台：整个窗口最底下的一层，窗口的外框（颜色见 [WindowFrame]）。连上时深蓝从连接开关
+/// 铺满窗口，断开时收回去。正在连接时开关四周亮着一圈，连上时那一圈先变成深蓝，同时往外铺。
 ///
 /// 它包在窗口的顶条和所有页面外面：顶条在导航器外面，画在页面里的底色盖不到它。开关在哪、
 /// 连到哪一步由主框架的 [WindowWashSource] 告诉它。内容面是盖在这一层上面的一张纸，不跟着铺，
@@ -42,7 +42,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
     if (delta > _cap) delta = _cap;
     _t = math.min(1, _t + delta.inMicroseconds / _length.inMicroseconds);
     if (_t >= 1) _ticker.stop();
-    _wash.progress = _curve.transform(_t);
+    _wash.advance(_curve.transform(_t), _t);
   }
 
   void _drive(ConnectionPhase phase, Offset origin, double halo) {
@@ -68,7 +68,8 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
       // 平稳起步：一上来就冲得很远的话，一两帧就盖过侧栏，看不出是从开关铺开的
       ConnectionPhase.connected => (Motion.washIn, Motion.slide),
       ConnectionPhase.connecting => (Motion.halo, Motion.arrive),
-      _ => (Motion.washOut, Motion.slide),
+      // 起步比 [Motion.slide] 缓：侧栏上的字正从白变深，深蓝先撤走的话，有几帧是白字在浅底上
+      _ => (Motion.washOut, Curves.easeInOut),
     };
     _length = length;
     _curve = curve;
@@ -173,21 +174,35 @@ class _Wash extends ChangeNotifier {
     notifyListeners();
   }
 
-  set progress(double value) {
-    _progress = value;
+  /// 圆里的颜色：0 是正在连接时的那一圈，1 是连上以后的深蓝。
+  double _tint = 1;
+  double _tintFrom = 1;
+  double _tintTo = 1;
+
+  /// 换颜色只用前面这一段时间：圆铺到导航项以前已经是深蓝。
+  static const _tintShare = 0.15;
+
+  /// [progress] 是圆铺开的进度，[time] 是时间走了几成。
+  void advance(double progress, double time) {
+    _progress = progress;
+    _tint = _tintFrom + (_tintTo - _tintFrom) * math.min(1, time / _tintShare);
     notifyListeners();
   }
 
   void settle(_Extent target) {
     _from = _to = target;
-    progress = 1;
+    _tintFrom = _tintTo = target == _Extent.window ? 1 : 0;
+    advance(1, 1);
   }
 
   void begin(_Extent target, {required bool fade}) {
     _from = _progress < 1 && !_fade ? _Extent.halo(_painted) : _to;
     _to = target;
     _fade = fade;
-    progress = 0;
+    // 收回去时颜色不变。从没有圆开始时一上来就是要去的那个颜色
+    _tintTo = target == _Extent.none ? _tint : (target == _Extent.window ? 1 : 0);
+    _tintFrom = _from == _Extent.none ? _tintTo : _tint;
+    advance(0, 0);
   }
 }
 
@@ -209,7 +224,14 @@ class _WashPainter extends CustomPainter {
     ].map((corner) => (corner - center).distance).reduce(math.max);
     final t = wash._progress;
     Paint frame({required bool connected}) =>
-        Paint()..shader = WindowFrame.shader(brightness, connected: connected, window: window, center: center);
+        Paint()
+          ..shader = WindowFrame.shader(
+            brightness,
+            connected: connected,
+            window: window,
+            center: center,
+            tint: wash._fade ? 1 : wash._tint,
+          );
     if (wash._fade) {
       // 系统关了动画：整窗一起渐变，不画圆
       double lit(_Extent e) => e == _Extent.window ? 1 : 0;

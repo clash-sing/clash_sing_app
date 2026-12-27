@@ -31,6 +31,8 @@ void main() {
     '浅色已连接': AppTone.resolve(Brightness.light, connected: true),
     '深色未连接': AppTone.resolve(Brightness.dark, connected: false),
     '深色已连接': AppTone.resolve(Brightness.dark, connected: true),
+    '浅色已连接（桌面）': AppTone.resolve(Brightness.light, connected: true, desktop: true),
+    '深色已连接（桌面）': AppTone.resolve(Brightness.dark, connected: true, desktop: true),
   };
 
   test('深色：选中色比未连接时电源键的环暗；电源键的环和图标不跟着变', () {
@@ -43,6 +45,14 @@ void main() {
     expect(off.onPower, const Color(0xFFA4C5FE));
     final on = AppTone.resolve(Brightness.dark, connected: true);
     expect(on.powerRing, const Color(0xFF599AFF));
+  });
+
+  test('桌面连上以后浅色更浅、深色更深；手机不变', () {
+    double lum(Brightness b, bool desktop) =>
+        AppTone.resolve(b, connected: true, desktop: desktop).card.computeLuminance();
+    expect(lum(Brightness.light, true), greaterThan(lum(Brightness.light, false) + 0.05));
+    expect(lum(Brightness.dark, true), lessThan(lum(Brightness.dark, false)));
+    expect(AppTone.resolve(Brightness.light, connected: true, desktop: false).page, const Color(0xFFE1EDFF));
   });
 
   for (final MapEntry(key: name, value: t) in tones.entries) {

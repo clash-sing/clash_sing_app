@@ -19,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 /// 侧栏：品牌、导航项、底部的状态词和电源键（鼠标操作的平台上是连接开关）。
 ///
 /// 和手机的悬浮底部栏是同一件东西换了个形状：导航项是一列拼块，选中的是深蓝（鼠标操作的平台上
-/// 画在窗口外框上，是一块亮一些的底），换页时那一块滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
+/// 画在窗口外框上：连着是品牌蓝，没连着是一块亮一些的底），换页时那一块滑过去；电源键只有这一颗，在侧栏里，所以停在哪一页都能连、能断。
 class DesktopSidebar extends StatelessWidget {
   const DesktopSidebar({
     super.key,
@@ -112,7 +112,7 @@ class DesktopSidebar extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final dense = this.dense ?? isDesktopPlatform;
-    final brightness = Theme.of(context).brightness;
+    final desk = DesktopTone.of(context);
     final titleBarInset = this.titleBarInset ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
@@ -125,9 +125,11 @@ class DesktopSidebar extends StatelessWidget {
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
       // 日志是一张文档：原来的四条横线和附加规则（几条横线加「+」）在只剩图标的窄侧栏里分不开。
       // 图标字体 CsSymbols 里没有文档，用 Material 图标字体里的（随框架打包）。
-      // 没有实心的一份：选中时靠深蓝底区分
       if (onLogs != null) (Icons.description_outlined, Icons.description_outlined, l10n.logs),
     ];
+    // 鼠标操作的平台上六项一样，选中的靠底色和字重区分，图标不换成实心的（日志没有实心的一份，
+    // 齿轮变成实心时中间的圆点反过来）。平板照手机的底部栏，换成实心的
+    IconData iconOf(int i, bool selected) => selected && !dense ? items[i].$2 : items[i].$1;
     String wordOf(ConnectionPhase phase) => switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
@@ -165,7 +167,8 @@ class DesktopSidebar extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: rail ? MainAxisAlignment.center : MainAxisAlignment.start,
                   children: [
-                    if (!rail) const SizedBox(width: 8),
+                    // 标志的中心对着导航图标，应用名的左边对着导航文字
+                    if (!rail) SizedBox(width: dense ? 11 : 8),
                     SvgPicture.asset(
                       'assets/images/logo.svg',
                       width: dense ? 24 : 22,
@@ -174,7 +177,7 @@ class DesktopSidebar extends StatelessWidget {
                       // 装饰：读屏不停在一张没有名字的图上
                       excludeFromSemantics: true,
                     ),
-                    if (!rail) const SizedBox(width: 8),
+                    if (!rail) SizedBox(width: dense ? 11 : 8),
                     if (!rail) Expanded(
                       child: Text(
                         l10n.appTitle,
@@ -202,21 +205,21 @@ class DesktopSidebar extends StatelessWidget {
                     gap: dense ? _denseItemGap : Tiles.gap,
                     radius: dense ? PointerDensity.radius : null,
                     flat: dense,
-                    slabColor: isDesktopPlatform ? WindowFrame.slab(brightness) : null,
-                    slabLine: isDesktopPlatform ? WindowFrame.slabLine(brightness) : null,
+                    slabColor: isDesktopPlatform ? desk.slab : null,
+                    slabLine: isDesktopPlatform ? desk.slabLine : null,
                     slabInk: isDesktopPlatform ? tone.sel : null,
                     labelOf: (i) => items[i].$3,
                     onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
                     itemBuilder: (context, i, selected) => rail
                         ? _RailHint(
                             items[i].$3,
-                            child: Center(child: Icon(selected ? items[i].$2 : items[i].$1, size: dense ? 24 : 22)),
+                            child: Center(child: Icon(iconOf(i, selected), size: dense ? 24 : 22)),
                           )
                         : Padding(
                       padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 16),
                       child: Row(
                         children: [
-                          Icon(selected ? items[i].$2 : items[i].$1, size: dense ? _denseIcon : 20),
+                          Icon(iconOf(i, selected), size: dense ? _denseIcon : 20),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(

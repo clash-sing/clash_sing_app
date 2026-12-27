@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -103,7 +104,8 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
-    final brightness = Theme.of(context).brightness;
+    // 三个按钮画在窗口的外框上：外框是深的（连上以后，或者深色主题）就用白的
+    final brightness = ThemeData.estimateBrightnessForColor(DesktopTone.of(context).frame.page);
     final l10n = Localizations.of<S>(context, S);
     return Column(
       children: [

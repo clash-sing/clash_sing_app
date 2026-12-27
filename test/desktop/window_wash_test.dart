@@ -122,9 +122,46 @@ void main() {
     await phase(tester, const ProxyStarting());
     await frames(tester, 40);
     final color = await paint(tester);
-    same(color, onAt, [nearSwitch]);
+    // 浅色：这一圈是淡蓝，不是连上以后的深蓝（开关和旁边的字这时还是浅底上的样子）
+    expect(color(nearSwitch), isNot(offAt(nearSwitch)));
+    expect(color(nearSwitch).computeLuminance(), greaterThan(0.5));
     same(color, offAt, [center - const Offset(0, 60)]);
     expect(DesktopSidebar.switchHalo, lessThanOrEqualTo(DesktopSidebar.width - DesktopSidebar.switchCenter.dx));
+  }, variant: desktops);
+
+  testWidgets('正在连接以后连上：那一圈从淡蓝变成深蓝再铺开，中途没有一帧变回没连上的颜色', (tester) async {
+    await learn(tester);
+    await pump(tester);
+    await phase(tester, const ProxyStarting());
+    await frames(tester, 40);
+    var last = (await paint(tester))(nearSwitch).computeLuminance();
+    await phase(tester, const ProxyStarted());
+    for (var i = 0; i < 24; i++) {
+      final now = (await paint(tester))(nearSwitch).computeLuminance();
+      expect(now, lessThanOrEqualTo(last + 0.001), reason: '第 $i 帧');
+      last = now;
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    same(await paint(tester), onAt, all);
+  }, variant: desktops);
+
+  testWidgets('连上：铺到导航项的时候已经是深蓝，不是发灰的中间色（字正从深变白，压在中间色上看不清）', (tester) async {
+    await learn(tester);
+    await pump(tester);
+    await phase(tester, const ProxyStarting());
+    await frames(tester, 40);
+    await phase(tester, const ProxyStarted());
+    final nav = center - const Offset(0, 260);
+    var covered = 0;
+    for (var i = 0; i < 24; i++) {
+      final now = (await paint(tester))(nav).computeLuminance();
+      if (now < offAt(nav).computeLuminance() - 0.05) {
+        covered++;
+        expect(now, lessThan(0.08), reason: '第 $i 帧');
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(covered, greaterThan(10));
   }, variant: desktops);
 
   testWidgets('连上：看得出是从开关往上铺的，头几帧到不了侧栏顶上', (tester) async {

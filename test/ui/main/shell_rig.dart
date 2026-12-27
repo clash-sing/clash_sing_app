@@ -30,12 +30,13 @@ class ShellRig {
   }
 
   /// [builder] 是 `MaterialApp.builder`：要看窗口最外层的东西时给（见 main.dart）。
-  /// [proxies]：连着时侧栏写当前节点，要给它。
+  /// [proxies]：连着时侧栏写当前节点，要给它。[theme] 不给就是浅色、没连上的那一份。
   Future<void> pump(
     WidgetTester tester, {
     required double width,
     TransitionBuilder? builder,
     HomeProxiesCubit? proxies,
+    ThemeData? theme,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 700);
@@ -72,7 +73,7 @@ class ShellRig {
           if (proxies != null) BlocProvider<HomeProxiesCubit>.value(value: proxies),
         ],
         child: MaterialApp.router(
-          theme: lightTheme,
+          theme: theme ?? lightTheme,
           scaffoldMessengerKey: scaffoldMessengerKey,
           routerConfig: router,
           builder: builder,

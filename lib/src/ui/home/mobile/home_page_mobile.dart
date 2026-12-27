@@ -925,6 +925,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                       child: SpeedHistory.wave(
                         fill: DesktopLook.sheet(tone, Theme.of(context).brightness),
                         line: DesktopTone.of(context).accent,
+                        trail: DesktopTone.of(context).trail,
                       ),
                     ),
                   ),

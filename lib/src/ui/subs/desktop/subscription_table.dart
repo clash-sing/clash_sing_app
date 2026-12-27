@@ -38,6 +38,9 @@ const double _padEnd = 6;
 /// 两列之间。
 const double _columnGap = 12;
 
+/// 字标和名字之间。
+const double _markGap = 12;
+
 /// 行尾一颗键的大小。
 const double _keySize = 28;
 
@@ -62,7 +65,13 @@ ProfileEntry? _profileOf(SubscriptionItemEntry? entry, int profileId) =>
 /// 窄的时候先收掉「上次更新」（写到名字下面）和行尾的两颗键（都在「…」的菜单里）；
 /// 再窄就不分列，流量和到期换到名字下面一行，也没有表头。
 class SubscriptionColumns {
-  const SubscriptionColumns({required this.traffic, required this.expiry, this.updated, required this.keys});
+  const SubscriptionColumns({
+    required this.traffic,
+    required this.expiry,
+    this.updated,
+    required this.keys,
+    this.mark = false,
+  });
 
   /// [width] 是表格多宽。字号放大时列跟着放宽。
   factory SubscriptionColumns.of(BuildContext context, double width) {
@@ -79,6 +88,8 @@ class SubscriptionColumns {
       expiry: expiry * scale,
       updated: updated == null ? null : updated * scale,
       keys: keys,
+      // 再窄的话名字那一列只剩一百多，留给名字
+      mark: width / scale >= 600,
     );
   }
 
@@ -89,6 +100,9 @@ class SubscriptionColumns {
   /// null 是没有「上次更新」这一列。
   final double? updated;
   final double keys;
+
+  /// 名字前面画不画字标（[SubscriptionMark]）。
+  final bool mark;
 
   bool get stacked => traffic == null;
 
@@ -154,7 +168,11 @@ class SubscriptionTableHeader extends StatelessWidget {
         height: scaledExtent(context, 30),
         padding: const EdgeInsetsDirectional.only(start: _padStart, end: _padEnd),
         child: columns.layout(
-          name: text(l10n.columnName),
+          // 有字标时对着名字，不对着字标
+          name: Padding(
+            padding: EdgeInsetsDirectional.only(start: columns.mark ? SubscriptionMark.size + _markGap : 0),
+            child: text(l10n.columnName),
+          ),
           traffic: text(l10n.columnTrafficLeft),
           expiry: text(l10n.columnExpiry),
           updated: text(l10n.columnUpdated),
@@ -270,7 +288,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
                   .replaceAll(' · ', l10n.a11ySeparator),
       ),
       child: ExcludeSemantics(
-        child: Column(
+        child: _marked(profile, Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -306,7 +324,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
               style: small,
             ),
           ],
-        ),
+        )),
       ),
     );
     return Pressable(
@@ -368,16 +386,25 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
                 ),
               ),
               // 失败的原因、跳过的节点写在这一行自己里面，图标和订阅名在同一条竖线上
-              Unfold(
-                open: failed,
-                child: SubscriptionFailureLine(profileId: widget.profileId, entry: entry, ink: tone.ink),
-              ),
-              SubscriptionSkippedLine(
-                skipped: entry.skipped,
-                ink: tone.ink,
-                mut: tone.mut,
-                capsuleColor: tone.ink.withValues(alpha: 0.08),
-                profileName: profile.name,
+              Padding(
+                padding: EdgeInsetsDirectional.only(start: columns.mark ? SubscriptionMark.size + _markGap : 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Unfold(
+                      open: failed,
+                      child: SubscriptionFailureLine(profileId: widget.profileId, entry: entry, ink: tone.ink),
+                    ),
+                    SubscriptionSkippedLine(
+                      skipped: entry.skipped,
+                      ink: tone.ink,
+                      mut: tone.mut,
+                      capsuleColor: tone.ink.withValues(alpha: 0.08),
+                      profileName: profile.name,
+                    ),
+                  ],
+                ),
               ),
               if (noted) const SizedBox(height: 8),
             ],
@@ -386,6 +413,17 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       ),
     );
   }
+
+  /// 名字前面加上字标；放不下时只有名字。
+  Widget _marked(ProfileEntry profile, Widget name) => widget.columns.mark
+      ? Row(
+          children: [
+            SubscriptionMark(id: profile.id, name: profile.name),
+            const SizedBox(width: _markGap),
+            Expanded(child: name),
+          ],
+        )
+      : name;
 
   /// 行尾的键。读屏用这一行的自定义操作，键盘用右键菜单：这里只给鼠标。
   Widget _keys(BuildContext context, S l10n, {required bool current}) => ExcludeSemantics(
@@ -426,6 +464,45 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       ),
     ),
   );
+}
+
+/// 订阅名前面的字标：一小块颜色，上面是名字里的第一个字。几个订阅一眼分得开。
+///
+/// 颜色只用来分辨，不表示状态：不用品牌蓝（它只说连着），也不用红、琥珀、绿。
+/// 按订阅的编号取，改名、换顺序、换当前订阅都不变。
+class SubscriptionMark extends StatelessWidget {
+  const SubscriptionMark({super.key, required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  static const double size = 32;
+
+  static const _colors = [Color(0xFF2B6CB0), Color(0xFF0B7A85), Color(0xFFB83D75), Color(0xFF9A5B3C)];
+  static final _letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+  static Color colorOf(int id) => _colors[(id - 1) % _colors.length];
+
+  @override
+  Widget build(BuildContext context) {
+    // 机场的名字常以括号、星号、火箭这类符号开头：取第一个字母、数字或汉字
+    final letter = _letter.stringMatch(name)?.toUpperCase();
+    const white = Color(0xFFFFFFFF);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: colorOf(id), borderRadius: const BorderRadius.all(Radius.circular(9))),
+      child: letter == null
+          ? const Icon(CsIcons.bookmark, size: 16, color: white)
+          : Text(
+              letter,
+              // 是一个标志，不跟着系统字号变大
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700, color: white),
+            ),
+    );
+  }
 }
 
 /// 「当前」。

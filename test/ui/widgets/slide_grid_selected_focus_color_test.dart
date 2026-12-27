@@ -73,7 +73,7 @@ void main() {
     final color = await focusRingOfSelected(tester);
     expect(color, tone.sel, reason: '侧栏选中项的焦点框应当用选中块上的字色（深蓝），不是白色');
     expect(color, isNot(tone.onSel));
-    expect(color, isNot(WindowFrame.slab(Brightness.light)));
+    expect(color, isNot(DesktopTone.resolve(Brightness.light, connected: false).slab));
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('深色主题的侧栏：选中项的焦点框和选中的底分得开', (tester) async {
@@ -81,7 +81,7 @@ void main() {
     final tone = AppTone.of(tester.element(find.byType(SlideGrid)));
     final color = await focusRingOfSelected(tester);
     expect(color, tone.sel);
-    expect(color, isNot(WindowFrame.slab(Brightness.dark)));
+    expect(color, isNot(DesktopTone.resolve(Brightness.dark, connected: false).slab));
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('没给选中块字色的一组（手机、平板、电视上的）：选中项的焦点框照旧是反白', (tester) async {

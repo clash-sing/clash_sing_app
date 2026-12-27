@@ -17,6 +17,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
@@ -428,6 +429,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(items.synced, [2]);
   }, variant: desktop);
+
+  group('订阅名前面的字标', () {
+    Finder mark(int id) => inRow(id, find.byType(SubscriptionMark));
+    Color fill(WidgetTester tester, int id) =>
+        ((tester.widget<Container>(find.descendant(of: mark(id), matching: find.byType(Container))).decoration!)
+                as BoxDecoration)
+            .color!;
+
+    testWidgets('每个订阅一个：名字里的第一个字，排在名字前面，不挤到名字', (tester) async {
+      await open(tester);
+      for (final (id, letter, name) in [(1, '示', '示例订阅'), (2, '备', '备用订阅'), (3, 'N', 'node-a')]) {
+        expect(find.descendant(of: mark(id), matching: find.text(letter)), findsOneWidget, reason: name);
+        final (m, n) = (tester.getRect(mark(id)), tester.getRect(find.text(name)));
+        expect(m.size, const Size(32, 32));
+        expect(n.left - m.right, 12, reason: name);
+        expect(tester.getSize(row(id)).height, 54, reason: '行高不变');
+      }
+      expectNothingCut(tester);
+    }, variant: desktop);
+
+    for (final connected in [false, true]) {
+      testWidgets('相邻的几个订阅颜色不同；颜色跟着订阅走，和排第几、连没连上无关（$connected）', (tester) async {
+        await open(tester, entries: connected ? three().reversed.toList() : three(), connected: connected);
+        final colors = [for (final id in [1, 2, 3]) fill(tester, id)];
+        expect(colors.toSet().length, 3);
+        expect(colors, [for (final id in [1, 2, 3]) SubscriptionMark.colorOf(id)]);
+      }, variant: desktop);
+    }
+
+    testWidgets('名字以符号或国旗开头：取后面第一个字；一个字都没有时画书签', (tester) async {
+      await open(
+        tester,
+        entries: [entry(profile(1, '【🇯🇵 机场】')), entry(profile(2, '🚀 fast')), entry(profile(3, '★★★'))],
+      );
+      expect(find.descendant(of: mark(1), matching: find.text('机')), findsOneWidget);
+      expect(find.descendant(of: mark(2), matching: find.text('F')), findsOneWidget);
+      expect(find.descendant(of: mark(3), matching: find.byIcon(CsIcons.bookmark)), findsOneWidget);
+    }, variant: desktop);
+
+    testWidgets('字标是装饰：读屏不读；系统字号调大时它不变大', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, size: const Size(1100, 780), textScale: 1.5);
+      expect(tester.getSize(mark(1)), const Size(32, 32));
+      expect(find.bySemanticsLabel('示'), findsNothing);
+      handle.dispose();
+    }, variant: desktop);
+
+    for (final width in [400.0, 520.0, 600.0]) {
+      testWidgets('窗口窄、名字本来就排不开时不画（宽 $width）', (tester) async {
+        await open(tester, size: Size(width, 800));
+        expect(find.byType(SubscriptionMark), findsNothing);
+      }, variant: desktop);
+    }
+
+    test('白字在每一种底上不低于 4.5:1；色块和行的底分得开（选中的行也是）；都不是品牌蓝（蓝只说连着）', () {
+      double contrast(Color a, Color b) {
+        final (la, lb) = (a.computeLuminance(), b.computeLuminance());
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      final colors = {for (var id = 1; id <= 12; id++) SubscriptionMark.colorOf(id)};
+      expect(colors.length, 4);
+      for (final c in colors) {
+        expect(contrast(c, const Color(0xFFFFFFFF)), greaterThanOrEqualTo(4.5), reason: '$c');
+        expect(c, isNot(AppTone.brand));
+        for (final brightness in Brightness.values) {
+          for (final connected in [false, true]) {
+            final tone = AppTone.resolve(brightness, connected: connected, desktop: true);
+            final sheet = DesktopLook.sheet(tone, brightness);
+            for (final ground in [sheet, Color.alphaBlend(DesktopLook.selectedFill(tone), sheet)]) {
+              expect(contrast(c, ground), greaterThanOrEqualTo(2.4), reason: '$c ${brightness.name} $connected');
+            }
+          }
+        }
+      }
+    });
+  });
 
   testWidgets('标题栏是两颗带字的按钮：全部更新、添加订阅', (tester) async {
     await open(tester);
