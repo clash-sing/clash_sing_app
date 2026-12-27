@@ -62,8 +62,7 @@ void main() {
     String section(String pattern) => RegExp(pattern).firstMatch(cpp)?.group(0) ?? '';
     // 引擎把外层窗口和子窗口分开记，两个都看不见才停
     final sync = section(r'void FlutterWindow::SyncVisibility\(\) \{.*?\} \}');
-    expect(sync, contains('const bool shown = ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());'));
-    expect(sync, contains('const bool visible = shown && !desktop_away_;'));
+    expect(sync, contains('const bool visible = ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());'));
     expect(sync, contains('for (HWND window : {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {'));
     expect(sync, contains('ProcessExternalWindowMessage( window, WM_SHOWWINDOW, visible, 0);'));
     // 显示、隐藏、改尺寸都有这条消息。引擎收到 WM_SIZE 就算看得见，所以等基类处理完（它发出 WM_SIZE）再告诉引擎
@@ -76,20 +75,13 @@ void main() {
     expect(firstFrame, endsWith('SyncVisibility(); });'));
   });
 
-  test('锁屏、管理员确认窗口盖着时引擎停止出帧，回来以后重画一帧', () {
+  test('锁屏、管理员确认窗口关掉以后重画一帧，不改引擎记的窗口状态', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
-    String section(String pattern) => RegExp(pattern).firstMatch(cpp)?.group(0) ?? '';
-    // 那时画的最后一帧不会显示出来；之后内容没再变的话，画面停在旧的样子
+    // 盖着时画的最后一帧不会显示出来；之后内容没再变的话，画面停在旧的样子
     expect(cpp, contains('::SetWinEventHook( EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH, nullptr,'));
     expect(cpp, contains('::UnhookWinEvent(desktop_hook_);'));
-    final update = section(r'void FlutterWindow::UpdateDesktopAway\(\) \{.*? \} (?=\S+ FlutterWindow::)');
-    // 只有「拒绝访问」才算切走了：别的原因打不开时照常画，不会一直停着
-    expect(update, contains('desktop == nullptr && ::GetLastError() == ERROR_ACCESS_DENIED'));
-    expect(update, contains('::CloseDesktop(desktop)'));
-    // 回来的那一次通知万一没收到，每秒再看一次，回来了就停
-    expect(update, contains('::SetTimer(GetHandle(), kDesktopAwayTimer, 1000, nullptr)'));
-    expect(update, contains('::KillTimer(GetHandle(), kDesktopAwayTimer)'));
-    expect(update, contains('if (first_frame_shown_ && flutter_controller_) SyncVisibility();'));
+    // 当成隐藏再显示的话，回来时输入框里的字会被全选，接着打字就覆盖掉
+    expect(cpp, contains('case kDesktopSwitched: if (flutter_controller_) flutter_controller_->ForceRedraw(); return 0;'));
   });
 
   test('第一帧以后窗口由 Dart 显示（可能要最大化），窗口程序等 1 秒还没显示才兜底', () {
@@ -99,10 +91,10 @@ void main() {
     expect(firstFrame, contains('if (!start_hidden) ::SetTimer(GetHandle(), kShowFallbackTimer, 1000, nullptr);'));
     expect(firstFrame, isNot(contains('Show();')));
     // 显示过一次就取消，之后收进托盘不会被它再弹出来
-    expect(cpp, contains('if (shown) ::KillTimer(GetHandle(), kShowFallbackTimer);'));
+    expect(cpp, contains('if (visible) ::KillTimer(GetHandle(), kShowFallbackTimer);'));
     expect(
       cpp,
-      contains('if (wparam != kShowFallbackTimer) break; ::KillTimer(hwnd, kShowFallbackTimer); Show(); return 0;'),
+      contains('case WM_TIMER: if (wparam != kShowFallbackTimer) break; ::KillTimer(hwnd, kShowFallbackTimer); Show(); return 0;'),
     );
   });
 

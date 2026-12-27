@@ -22,9 +22,8 @@ constexpr UINT kResizeContent = WM_APP + 0x100;
 // 第一帧以后 Dart 侧一直没有显示窗口时，由它显示
 constexpr UINT_PTR kShowFallbackTimer = 0x4353;
 
-// 系统换了桌面（锁屏、解锁、管理员确认窗口打开和关掉），见 UpdateDesktopAway
+// 系统换了桌面（锁屏、解锁、管理员确认窗口打开和关掉）
 constexpr UINT kDesktopSwitched = WM_APP + 0x101;
-constexpr UINT_PTR kDesktopAwayTimer = 0x4354;
 
 // 换桌面的通知不带窗口，转给主窗口（一个进程只有一个）
 HWND g_desktop_switch_target = nullptr;
@@ -176,32 +175,14 @@ void FlutterWindow::OnImportLink(std::string link) {
 }
 
 void FlutterWindow::SyncVisibility() {
-  const bool shown =
+  const bool visible =
       ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle());
-  if (shown) ::KillTimer(GetHandle(), kShowFallbackTimer);
-  const bool visible = shown && !desktop_away_;
+  if (visible) ::KillTimer(GetHandle(), kShowFallbackTimer);
   for (HWND window :
        {GetHandle(), flutter_controller_->view()->GetNativeWindow()}) {
     flutter_controller_->engine()->ProcessExternalWindowMessage(
         window, WM_SHOWWINDOW, visible, 0);
   }
-}
-
-// 盖着时画的最后一帧不会显示出来，之后内容没再变的话，回来以后画面停在旧的样子。
-// 所以盖着时让引擎停下，回来时它会重画一帧。
-void FlutterWindow::UpdateDesktopAway() {
-  HDESK desktop = ::OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
-  // 只有「拒绝访问」才算盖着：别的原因打不开时照常画
-  desktop_away_ =
-      desktop == nullptr && ::GetLastError() == ERROR_ACCESS_DENIED;
-  if (desktop != nullptr) ::CloseDesktop(desktop);
-  // 盖着时每秒再看一次，不全靠回来时的那一次通知
-  if (desktop_away_) {
-    ::SetTimer(GetHandle(), kDesktopAwayTimer, 1000, nullptr);
-  } else {
-    ::KillTimer(GetHandle(), kDesktopAwayTimer);
-  }
-  if (first_frame_shown_ && flutter_controller_) SyncVisibility();
 }
 
 LRESULT
@@ -259,15 +240,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
 
+    // 盖着时画的最后一帧不会显示出来，之后内容没再变的话，回来以后画面停在旧的样子：重画一帧。
+    // 不能当成隐藏再显示：那样输入框会重新得到焦点，里面的字被全选
     case kDesktopSwitched:
-      UpdateDesktopAway();
+      if (flutter_controller_) flutter_controller_->ForceRedraw();
       return 0;
 
     case WM_TIMER:
-      if (wparam == kDesktopAwayTimer) {
-        UpdateDesktopAway();
-        return 0;
-      }
       if (wparam != kShowFallbackTimer) break;
       ::KillTimer(hwnd, kShowFallbackTimer);
       Show();
