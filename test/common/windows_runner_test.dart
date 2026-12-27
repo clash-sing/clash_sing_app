@@ -67,6 +67,7 @@ void main() {
     expect(sync, contains('ProcessExternalWindowMessage( window, WM_SHOWWINDOW, visible, 0);'));
     // 显示、隐藏、改尺寸都有这条消息。引擎收到 WM_SIZE 就算看得见，所以等基类处理完（它发出 WM_SIZE）再告诉引擎
     final changed = section(r'case WM_WINDOWPOSCHANGED: \{.*?return result; \}');
+    expect(changed, contains('Win32Window::MessageHandler(hwnd, message, wparam, lparam);'));
     expect(changed, contains('if (first_frame_shown_ && flutter_controller_) SyncVisibility();'));
     expect(changed.indexOf('Win32Window::MessageHandler'), lessThan(changed.indexOf('SyncVisibility')));
     // 开机自启时窗口一直没有显示，第一帧以后告诉一次。更早告诉的话第一帧就画不出来
@@ -114,6 +115,8 @@ void main() {
   test('最大化时屏幕缩放变了（换到另一块屏、改缩放比例），内容马上跟着变', () {
     final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     final changed = RegExp(r'case WM_DPICHANGED: \{.*?return result; \}').firstMatch(cpp)?.group(0) ?? '';
+    // 窗口的位置和大小仍按系统建议的调整
+    expect(changed, contains('Win32Window::MessageHandler(hwnd, message, wparam, lparam);'));
     // 引擎收到新缩放只记下来，下一次收到尺寸才告诉界面；最大化时尺寸先变、缩放后到，所以再发一次尺寸
     final resend = changed.indexOf('::SendMessage(view, WM_SIZE, SIZE_RESTORED, MAKELPARAM(size.right, size.bottom));');
     expect(resend, greaterThan(changed.indexOf('Win32Window::MessageHandler')));
