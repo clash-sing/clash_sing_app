@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 /// 只做淡出淡入：旧的淡完了，新的才淡入，不会两份叠着看得见。没有移动、缩放。
 ///
 /// 离场的那一份就是原来的那一份（整份搬过去，不重建）：它的滚动位置和里面的状态都留到淡出为止。
-/// 系统关了动画时直接换。途中 [stateKey] 又变了：从当前的新版式重新起步。
+/// 系统关了动画时直接换。途中 [stateKey] 又变了：看得见的那一份从当时的深浅接着往下淡，
+/// 再淡入最新的那一种。
 ///
 /// 过渡按「画出来的帧」走，不按墙上的钟走：换版式的那一刻界面线程常常正忙（连接、断开时
 /// 要做的事都挤在这一下），一帧隔了几百毫秒才来。按钟走的话这段时间也算数，等画面恢复时
@@ -66,7 +67,7 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
     Animatable<double>.fromCallback((t) => _outgoingFrom * (1 - t)),
   );
 
-  /// 旧版式从多深开始淡出：平时是 1；它自己还没淡入完就又换了，从当时的深浅往下淡。
+  /// 旧版式从多深开始淡出：平时是 1；它自己还没淡入完就又换了，或者还没淡完又换了，从当时的深浅往下淡。
   double _outgoingFrom = 1;
 
   /// 新版式那一份的钥匙：每换一次版式换一把。离场时旧的那一把跟着旧版式走，元素整份搬过去。
@@ -86,9 +87,16 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
     super.didUpdateWidget(old);
     if (old.stateKey == widget.stateKey) return;
     _ticker.stop();
-    _outgoingFrom = _outgoing == null ? 1 : _fadeInCurve.value;
-    _finish();
+    // 新的那一份还没露出来就又换：画面上看得见的仍是正在离场的那一份。留着它接着往下淡，
+    // 没露出来的那一份直接撤掉
+    final unseen = _outgoing != null && _fadeInCurve.value == 0;
+    if (unseen) {
+      _outgoingFrom = _fadeOut.value;
+    } else {
+      _outgoingFrom = _outgoing == null ? 1 : _fadeInCurve.value;
+    }
     if (MediaQuery.disableAnimationsOf(context)) {
+      _finish();
       _incomingKey = GlobalKey();
       return;
     }
@@ -103,8 +111,10 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
       });
       if (inside) focus.unfocus();
     }
-    _outgoing = old.child;
-    _outgoingKey = _incomingKey;
+    if (!unseen) {
+      _outgoing = old.child;
+      _outgoingKey = _incomingKey;
+    }
     _incomingKey = GlobalKey();
     _play();
   }

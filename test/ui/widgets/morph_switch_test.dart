@@ -91,6 +91,43 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('新的还没露出来就又换：看得见的那一份接着往下淡，不整块空白', (tester) async {
+    // 按画的先后：新的一份，离场的一份（途中同一段文字可能有两份，按文字分不开）
+    List<double> opacities() => [
+      for (final fade in tester.widgetList<FadeTransition>(
+        find.descendant(of: find.byType(MorphSwitch), matching: find.byType(FadeTransition)),
+      ))
+        fade.opacity.value,
+    ];
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await step(tester, 80);
+    var last = opacities().last;
+    expect(opacities().first, 0);
+    expect(last, inExclusiveRange(0, 1));
+
+    // 换回去，走一小段，再换过来：两次都在新的一份露出来之前
+    for (final second in [false, true]) {
+      await tester.pumpWidget(page(second));
+      expect(opacities().first, 0);
+      expect(opacities().last, closeTo(last, 0.001), reason: '又换的那一刻，看得见的那一份不见了');
+      await step(tester, 60);
+      expect(opacities().first, 0);
+      expect(opacities().last, inExclusiveRange(0, last));
+      last = opacities().last;
+    }
+    expect(find.text('only-a'), findsOneWidget);
+    while (opacities().length > 1) {
+      expect(opacities().last, lessThanOrEqualTo(last));
+      last = opacities().last;
+      await step(tester, 10);
+    }
+    expect(find.text('only-a'), findsNothing);
+    expect(find.text('only-b'), findsOneWidget);
+    expect(opacities(), [1]);
+  });
+
   testWidgets('离场的那一份是原来的那一份（不重建：滚动位置、里面的状态都还在）', (tester) async {
     var inits = 0;
     Widget probe(bool second) => MaterialApp(
