@@ -1178,9 +1178,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         child: IgnorePointer(
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            // 按钮那一截：上 6、下 16，中间是键可点的高度（36，字号大时跟着键长高）
+            // 按钮那一截：上 6、下 16，中间是键可点的高度（36，字号大时跟着键长高，和键一样取整）
             bottomNavigationBar: SizedBox(
-              height: 6 + math.max(pointerExtent(48), scaledExtent(context, PointerDensity.control)) + 16,
+              height: 6 + math.max(pointerExtent(48), scaledExtent(context, PointerDensity.control).roundToDouble()) + 16,
             ),
           ),
         ),

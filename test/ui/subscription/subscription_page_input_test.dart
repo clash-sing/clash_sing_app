@@ -313,6 +313,34 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台、字号 1、1.3、2 倍：给提示条在底下空出的那一截和按钮栏一样高', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    // 窗口矮，表单要滚：按钮栏贴着页面底边
+    tester.view.physicalSize = const Size(800, 240);
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpAddPage(tester);
+      for (final scale in [1.0, 1.3, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpAndSettle();
+        final page = tester.getRect(find.byType(SubscriptionPage));
+        final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+        expect(save.bottom, moreOrLessEquals(page.bottom - 16, epsilon: 0.01), reason: '$scale 倍：按钮栏没有贴着页面底边');
+        // 提示条出现在透明的那一层 Scaffold 里，落在它底下空出的那一截上面
+        final layer = tester.widget<Scaffold>(
+          find.byWidgetPredicate((w) => w is Scaffold && w.backgroundColor == Colors.transparent),
+        );
+        final reserved = tester.getSize(find.byWidget(layer.bottomNavigationBar!)).height;
+        // 按钮栏：那一排键的上面还有 6
+        expect(reserved, moreOrLessEquals(page.bottom - save.top + 6, epsilon: 0.01), reason: '$scale 倍：空出的高度和按钮栏不一样');
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   /// 输入框里那一段字的字重。
   FontWeight? fieldWeight(WidgetTester tester, Finder field) =>
       tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).style.fontWeight;
