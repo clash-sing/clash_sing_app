@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// 内容一直在，收完才撤掉。不能写成「`open` 一变就把内容换成空的、再让高度慢慢收」：
 /// 那样收起时内容先消失，露出一块空白，然后才合上。
 ///
-/// 时长和曲线跟主页的代理组展开区一样（展开 340ms，收起 280ms）。
+/// 时长和曲线跟主页的代理组展开区一样（[Motion.open]、[Motion.close]）。
 class Unfold extends StatefulWidget {
   const Unfold({super.key, required this.open, this.fade = false, required this.child});
 

@@ -198,7 +198,7 @@ class BackToHome extends StatelessWidget {
   }
 }
 
-/// 切到另一个页面时，新页面 160ms 淡入。
+/// 切到另一个页面时，新页面淡入（[Motion.page]）。
 class TabFade extends StatefulWidget {
   const TabFade({super.key, required this.index, required this.child});
 
@@ -212,7 +212,7 @@ class TabFade extends StatefulWidget {
 class TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 160),
+    duration: Motion.page,
     value: 1,
   );
 

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 界面的一组色调。明暗各一套，未连接和已连接各一套，一共四组。
@@ -234,18 +235,25 @@ abstract final class Motion {
   static const Curve depart = Cubic(0.3, 0, 0.8, 0.15);
 
 
-  static const Duration press = Duration(milliseconds: 120);
+  /// 鼠标操作的平台上过渡短一些：点一下马上就要看到结果，长的过渡在大窗口上显得慢。
+  /// 前一个是手机、平板和电视的（毫秒），后一个是桌面的。
+  static Duration _ms(int touch, int desktop) => Duration(milliseconds: isDesktopPlatform ? desktop : touch);
+
+  static Duration get press => _ms(120, 100);
 
   /// 转一圈、摆一下（更新中的图标、测速的图标、延迟数字变淡再回来）。
   static const Duration spin = Duration(milliseconds: 900);
-  static const Duration fade = Duration(milliseconds: 200);
-  static const Duration select = Duration(milliseconds: 320);
-  static const Duration tone = Duration(milliseconds: 400);
-  static const Duration washIn = Duration(milliseconds: 620);
-  static const Duration washOut = Duration(milliseconds: 320);
-  static const Duration halo = Duration(milliseconds: 220);
-  static const Duration unfold = Duration(milliseconds: 420);
-  static const Duration fold = Duration(milliseconds: 320);
-  static const Duration open = Duration(milliseconds: 340);
-  static const Duration close = Duration(milliseconds: 280);
+  static Duration get fade => _ms(200, 120);
+
+  /// 换到另一个页面。
+  static Duration get page => _ms(160, 100);
+  static Duration get select => _ms(320, 160);
+  static Duration get tone => _ms(400, 200);
+  static Duration get washIn => _ms(620, 320);
+  static Duration get washOut => _ms(320, 200);
+  static Duration get halo => _ms(220, 150);
+  static Duration get unfold => _ms(420, 200);
+  static Duration get fold => _ms(320, 160);
+  static Duration get open => _ms(340, 180);
+  static Duration get close => _ms(280, 140);
 }

@@ -60,6 +60,8 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
     // 页面级的快捷键（连接、换页、测速）就不会在菜单背后生效
     useRootNavigator: true,
     position: position,
+    // 鼠标操作的平台：点一下菜单就完整地在那里，和系统自己的菜单一样。框架默认用 300 毫秒从一角展开
+    popUpAnimationStyle: isDesktopPlatform ? AnimationStyle.noAnimation : null,
     // 名字后面带说明时，框架默认的最大宽度（280）放不下两段字：放宽，字号放大时跟着放大。
     // 比窗口宽时框架会收住。最小宽度是框架的默认值
     constraints: items.any((item) => item.note != null)

@@ -155,9 +155,10 @@ Path _stroke(WidgetTester tester) {
   return stroke;
 }
 
-/// 出帧的次数跟着线挪的距离走：每挪约一个像素一帧，看起来是连续的；挪得快时最多每秒 30 帧。
+/// 出帧的次数跟着线挪的距离走：每挪约两个像素一帧，看起来是连续的；挪得快时最多每秒 30 帧。
+/// Windows 上一帧要重画整个窗口：帧数就是开销。
 void main() {
-  testWidgets('网速平稳：一秒只横着挪十个像素，画 15 帧，间隔一样长，不是 30 帧', (tester) async {
+  testWidgets('网速平稳：一秒只横着挪十个像素，画 10 帧，间隔一样长', (tester) async {
     final tick = await _start(tester);
     for (var i = 0; i < 12; i++) {
       await tick(_mb);
@@ -177,8 +178,8 @@ void main() {
       gaps.add(since);
       since = 0;
     }
-    expect(frames, 15);
-    expect(gaps, {4}, reason: '每 4 次刷新一帧，不忽长忽短');
+    expect(frames, 10);
+    expect(gaps, {6}, reason: '每 6 次刷新一帧，不忽长忽短');
   });
 
   testWidgets('网速大起大落：「此刻」要走大半个图高，帧数自己加上去，每一帧挪得不多，不一跳一跳', (tester) async {
@@ -204,11 +205,11 @@ void main() {
       last = now;
     }
     expect((last - from).abs(), greaterThan(height * 0.4), reason: '这一秒真的走了很远');
-    expect(frames, inInclusiveRange(24, 31));
+    expect(frames, inInclusiveRange(20, 31));
     expect(biggest, lessThan(height * 0.05));
   });
 
-  testWidgets('网速中等起伏：「此刻」走二三十个像素，每一帧只挪一两个像素', (tester) async {
+  testWidgets('网速中等起伏：「此刻」走二三十个像素，每一帧最多挪三四个像素', (tester) async {
     final tick = await _start(tester, height: 120);
     for (var i = 0; i < 12; i++) {
       await tick(4 * _mb);
@@ -225,7 +226,7 @@ void main() {
       last = now;
     });
     expect((last - from).abs(), inInclusiveRange(20, 35), reason: '这一秒走了二三十个像素');
-    expect(biggest, lessThan(2.6));
+    expect(biggest, lessThan(4.2));
   });
 
   testWidgets('小流量时突然大下载：量程一下大几百倍，线也是慢慢换过去，不先塌到底再升起来', (tester) async {
@@ -544,7 +545,7 @@ void main() {
     expect(_heightAt(tester, 400), closeTo(height - 1.5, 0.3), reason: '以前的小流量贴着底');
   });
 
-  testWidgets('换量程的那一秒：帧数按线真正挪的最远距离算，历史点挪十八个像素就画二十来帧', (tester) async {
+  testWidgets('换量程的那一秒：帧数按线真正挪的最远距离算，历史点挪十八个像素就画十帧左右', (tester) async {
     final tick = await _start(tester, height: 80);
     for (var i = 0; i < 12; i++) {
       await tick(61 * 1024);
@@ -554,6 +555,6 @@ void main() {
     await tick(152 * 1024);
     final frames = await _framesOver(tester, 1);
     expect(_heightAt(tester, 540) - from, inInclusiveRange(16, 20), reason: '历史点挪了约十八个像素');
-    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上');
+    expect(frames, inInclusiveRange(10, 13), reason: '帧数和线真正挪的距离对不上');
   });
 }
