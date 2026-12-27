@@ -31,7 +31,7 @@ class PowerButton extends StatefulWidget {
   static const double size = 56;
 
   /// 没有订阅时整键变淡到这个程度（它这时是「添加订阅」，仍然能点）。
-  /// 不能再淡：圆环对底部栏要有 3:1（0.45 时浅色 2.74、深色 2.89，不够）。
+  /// 不能再淡：圆环对底部栏要有 3:1（0.45 时浅色 2.73、深色 2.81，不够）。
   static const double disabledOpacity = 0.5;
 
   @override

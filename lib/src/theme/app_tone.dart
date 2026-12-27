@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
 /// 页面只经这里取色，不直接写色值。
 ///
-/// 品牌色：深蓝 #051A48 是标识（图标、浅色的选中），[brand] 是「连接」这个动作。
+/// 品牌色：深蓝 #051A48 是浅色的选中（图标和启动画面是 #041A48），[brand] 只说「连着」。
 /// 底色和灰都带同一个色相的蓝，不偏紫；红、琥珀、绿只表示状态。见 test/theme/brand_hue_test.dart。
 class AppTone extends ThemeExtension<AppTone> {
   const AppTone({
@@ -34,7 +34,8 @@ class AppTone extends ThemeExtension<AppTone> {
     required this.slowOnSel,
   });
 
-  /// 品牌蓝：电源键、「已连接」、网速曲线。各个平台都用这一个；深色界面用同一色相里亮一档的。
+  /// 品牌蓝：电源键、「已连接」、网速曲线。浅色主题各个平台都用这一个；深色主题
+  /// 用同一色相里亮一档的 #599AFF（桌面的连接开关在深色外框上是白的）。
   static const brand = Color(0xFF1766E3);
 
   /// 页面底色。
@@ -146,9 +147,9 @@ class AppTone extends ThemeExtension<AppTone> {
   );
 
   static const _darkOff = AppTone(
-    page: Color(0xFF0E131D),
-    card: Color(0xFF181F2D),
-    bar: Color(0xFF242D3D),
+    page: Color(0xFF0F131A),
+    card: Color(0xFF191F2A),
+    bar: Color(0xFF262D3A),
     ink: Color(0xFFE2E5EA),
     mut: Color(0xFFA0A7B3),
     // 深色的选中色比电源键的环（#A4C5FE）暗一档：整块铺开时（选中的节点、订阅、
@@ -157,7 +158,7 @@ class AppTone extends ThemeExtension<AppTone> {
     sel: Color(0xFF8EB7F8),
     onSel: Color(0xFF081C45),
     track: Color(0x26FFFFFF),
-    power: Color(0xFF0E131D),
+    power: Color(0xFF0F131A),
     onPower: Color(0xFFA4C5FE),
     powerRing: Color(0xFFA4C5FE),
     dot: Color(0xFF696F7A),

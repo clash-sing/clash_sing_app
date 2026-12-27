@@ -33,7 +33,7 @@ void main() {
     '深色已连接': AppTone.resolve(Brightness.dark, connected: true),
   };
 
-  test('深色：选中色比电源键的环暗；电源键的环和图标不跟着变', () {
+  test('深色：选中色比未连接时电源键的环暗；电源键的环和图标不跟着变', () {
     for (final connected in [false, true]) {
       final t = AppTone.resolve(Brightness.dark, connected: connected);
       expect(t.sel.computeLuminance(), lessThan(const Color(0xFFA4C5FE).computeLuminance()));

@@ -795,7 +795,8 @@ void main() {
       expect(tester.getSemantics(find.byType(ConnectSwitch)).label, '添加订阅');
       // 不靠整体变淡来表示（变淡以后轨道看不清）：滑块上画一个加号
       expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byType(Opacity)), findsNothing);
-      expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add)), findsOneWidget);
+      final plus = find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add));
+      expect(tester.widget<Icon>(plus).color, AppTone.brand);
       await tester.tap(find.byType(ConnectSwitch));
       expect(taps, 1);
     });

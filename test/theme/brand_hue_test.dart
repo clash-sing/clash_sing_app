@@ -45,8 +45,7 @@ void main() {
         final colors = {
           ...neutralsAndBlues(AppTone.resolve(brightness, connected: connected)),
           for (final e in neutralsAndBlues(desktop.frame).entries) '外框 ${e.key}': e.value,
-          '曲线': desktop.accent,
-          '「已连接」': desktop.accentText,
+          '曲线和「已连接」': desktop.accent,
           '关着的开关': WindowFrame.switchOff(brightness),
           for (final (i, c) in WindowFrame.colors(brightness, connected: connected).indexed) '外框底 $i': c,
         };
@@ -63,6 +62,19 @@ void main() {
     }
   }
 
+  for (final brightness in Brightness.values) {
+    test('${brightness.name}：没连上的底色只带一点蓝，比连上的灰得多，单看底色也分得出连没连上', () {
+      final off = AppTone.resolve(brightness, connected: false), on = AppTone.resolve(brightness, connected: true);
+      for (final (label, a, b) in [
+        ('page', off.page, on.page),
+        ('card', off.card, on.card),
+        ('bar', off.bar, on.bar),
+      ]) {
+        expect(oklch(a).chroma, lessThan(oklch(b).chroma * 0.3), reason: label);
+      }
+    });
+  }
+
   test('浅色的「连接」只有一个蓝：手机的电源键和圆点，桌面的开关、曲线和「已连接」', () {
     final phone = AppTone.resolve(Brightness.light, connected: true);
     final desktop = DesktopTone.resolve(Brightness.light, connected: true);
@@ -72,17 +84,22 @@ void main() {
       ('手机的圆点', phone.dot),
       ('桌面的开关', desktop.frame.power),
       ('桌面的圆点', desktop.frame.dot),
-      ('曲线', desktop.accent),
-      ('「已连接」', desktop.accentText),
+      ('曲线和「已连接」', desktop.accent),
     ]) {
       expect(c, phone.power, reason: label);
     }
   });
 
-  test('深色的「连接」只有一个蓝：手机的电源键和圆点，桌面的曲线', () {
+  test('深色的「连接」只有一个蓝：手机的电源键和圆点，桌面的圆点、曲线和「已连接」', () {
     final phone = AppTone.resolve(Brightness.dark, connected: true);
-    expect(phone.powerRing, phone.power);
-    expect(phone.dot, phone.power);
-    expect(DesktopTone.resolve(Brightness.dark, connected: true).accent, phone.power);
+    final desktop = DesktopTone.resolve(Brightness.dark, connected: true);
+    for (final (label, c) in [
+      ('电源键的圈', phone.powerRing),
+      ('手机的圆点', phone.dot),
+      ('桌面的圆点', desktop.frame.dot),
+      ('曲线和「已连接」', desktop.accent),
+    ]) {
+      expect(c, phone.power, reason: label);
+    }
   });
 }

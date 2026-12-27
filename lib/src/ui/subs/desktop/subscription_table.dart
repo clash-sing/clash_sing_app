@@ -7,7 +7,6 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
-import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -579,7 +578,7 @@ class _Traffic extends StatelessWidget {
             child: DecoratedBox(
               decoration: ShapeDecoration(
                 shape: const StadiumBorder(),
-                color: summary.trafficAlarm ? tone.bad : DesktopTone.of(context).accent,
+                color: summary.trafficAlarm ? tone.bad : tone.sel,
               ),
               child: const SizedBox.expand(),
             ),

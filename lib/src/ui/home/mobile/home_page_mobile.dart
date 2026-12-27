@@ -1517,7 +1517,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       l10n.connected,
       key: const ValueKey('home-state'),
       maxLines: 1,
-      style: quiet.copyWith(color: DesktopTone.of(context).accentText, fontWeight: FontWeight.w700),
+      style: quiet.copyWith(color: DesktopTone.of(context).accent, fontWeight: FontWeight.w700),
     );
     // 测速超时写在「已连接」的后面，不另起一行：下面就是节点列表，它不能在人要点的时候移动
     Widget firstLine(List<Widget> rest) => Row(

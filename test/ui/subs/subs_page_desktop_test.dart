@@ -187,7 +187,7 @@ void main() {
           BlocProvider<SubsCubit>.value(value: subs),
         ],
         child: MaterialApp.router(
-          theme: lightTheme,
+          theme: appTheme(Brightness.light, connected: connected),
           locale: locale,
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -294,6 +294,20 @@ void main() {
     expect(share(1), closeTo(163 / 200, 0.01));
     expect(share(2), closeTo(0.08, 0.01));
     expect(inRow(3, keyed('traffic-bar')), findsNothing);
+  }, variant: desktop);
+
+  testWidgets('剩余的那一条不用品牌蓝：蓝只说「连着」，没在用的订阅也有这一条', (tester) async {
+    await open(tester, connected: true);
+    Color? bar(int id) {
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(of: inRow(id, keyed('traffic-left')), matching: find.byType(DecoratedBox)),
+      );
+      return (box.decoration as ShapeDecoration).color;
+    }
+
+    final tone = AppTone.resolve(Brightness.light, connected: true);
+    expect(bar(1), tone.sel);
+    expect(bar(2), tone.bad);
   }, variant: desktop);
 
   testWidgets('没有提供流量和到期的写「—」；不限量、长期、用完、到期各有各的写法', (tester) async {

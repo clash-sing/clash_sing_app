@@ -471,7 +471,7 @@ void main() {
         expect(name.maxLines, 2);
         final state = tester.widget<Text>(find.byKey(const ValueKey('home-state')));
         expect(state.data, '已连接');
-        expect(state.style!.color, DesktopTone.of(tester.element(find.byKey(const ValueKey('home-state')))).accentText);
+        expect(state.style!.color, DesktopTone.of(tester.element(find.byKey(const ValueKey('home-state')))).accent);
         expect(rectOf(tester, 'home-state').top, greaterThanOrEqualTo(rectOf(tester, 'home-node-name').bottom));
         // 不写「当前节点」，也不写协议
         expect(find.textContaining('当前节点'), findsNothing);

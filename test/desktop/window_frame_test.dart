@@ -49,8 +49,8 @@ void main() {
 
       test('$name：网速线和「已连接」的蓝在内容面上看得清', () {
         final sheet = DesktopLook.sheet(AppTone.resolve(brightness, connected: connected), brightness);
-        expect(_contrast(look.accent, sheet), greaterThanOrEqualTo(3));
-        expect(_contrast(look.accentText, sheet), greaterThanOrEqualTo(4.5));
+        // 「已连接」是小字，按文字的标准
+        expect(_contrast(look.accent, sheet), greaterThanOrEqualTo(4.5));
       });
     }
   }

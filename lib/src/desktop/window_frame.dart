@@ -55,16 +55,13 @@ abstract final class WindowFrame {
 
 /// 鼠标操作的平台自己的一组颜色，和 [AppTone] 一起挂在主题上，连接和断开时一起渐变。
 class DesktopTone extends ThemeExtension<DesktopTone> {
-  const DesktopTone({required this.frame, required this.accent, required this.accentText});
+  const DesktopTone({required this.frame, required this.accent});
 
   /// 画在外框上的东西用的色调。
   final AppTone frame;
 
-  /// 网速曲线、订阅用量条。已连接时是品牌蓝，没连接时和选中同色：蓝只说「连着」。
+  /// 网速曲线、内容面上「已连接」三个字。已连接时是品牌蓝，没连接时和选中同色：蓝只说「连着」。
   final Color accent;
-
-  /// 内容面上「已连接」三个字。
-  final Color accentText;
 
   static DesktopTone of(BuildContext context) {
     final theme = Theme.of(context);
@@ -75,12 +72,7 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
     final base = AppTone.resolve(brightness, connected: connected);
     final light = brightness == Brightness.light;
     final frame = _frame(base, light: light, connected: connected);
-    if (!connected) return DesktopTone(frame: frame, accent: base.sel, accentText: base.sel);
-    return DesktopTone(
-      frame: frame,
-      accent: light ? AppTone.brand : const Color(0xFF599AFF),
-      accentText: light ? AppTone.brand : const Color(0xFF8FB8FF),
-    );
+    return DesktopTone(frame: frame, accent: connected ? base.power : base.sel);
   }
 
   static AppTone _frame(AppTone base, {required bool light, required bool connected}) {
@@ -102,7 +94,7 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
       power: light ? AppTone.brand : white,
       onPower: light ? white : const Color(0xFF1E4FA8),
       powerRing: light ? AppTone.brand : white,
-      dot: pick(AppTone.brand, const Color(0xFF838B99), const Color(0xFF6AA0FF), const Color(0xFF8B98AF)),
+      dot: pick(base.dot, const Color(0xFF838B99), base.dot, const Color(0xFF8B98AF)),
       bad: base.bad,
       scrim: base.scrim,
       shadow: base.shadow,
@@ -124,7 +116,6 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
       : DesktopTone(
           frame: frame.lerp(other.frame, t),
           accent: Color.lerp(accent, other.accent, t)!,
-          accentText: Color.lerp(accentText, other.accentText, t)!,
         );
 }
 

@@ -211,7 +211,7 @@ class WebImportService {
 <title>ClashSing 订阅导入</title>
 <style>body{font-family:sans-serif;max-width:480px;margin:40px auto;padding:0 16px}
 input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:12px;font-size:16px}
-button{background:#1E6B52;color:#fff;border:0;border-radius:8px}</style></head>
+button{background:#1766E3;color:#fff;border:0;border-radius:8px}</style></head>
 <body><h3>ClashSing 订阅导入</h3>
 <form method="POST" action="/import">
 <label>订阅链接（必填）</label>
