@@ -93,8 +93,8 @@ class DesktopSidebar extends StatelessWidget {
   );
 
   /// 连接开关的中心离侧栏左边、窗口下边的距离：鼠标操作的平台上，连上时底色从这里铺开。
-  /// 开关那一行：右边留 3，开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
-  static const Offset switchCenter = Offset(width - margin - 3 - 28, margin + 18);
+  /// 开关那一行：右边留 7（轨道的右边对着细线的右边），开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
+  static const Offset switchCenter = Offset(width - margin - 7 - 28, margin + 18);
 
   /// 连接中开关四周那一圈的半径：比开关大一圈，到内容面的边为止，不被它切掉。
   static const double switchHalo = 40;
@@ -140,6 +140,8 @@ class DesktopSidebar extends StatelessWidget {
     };
     final word = wordOf(phase);
     final words = ConnectionPhase.values.map(wordOf);
+    // 底部那一块两边缩进多少：鼠标操作的平台上，细线、读数、状态圆点的左边对着导航图标的左边
+    final double foot = dense ? 12 : 8;
     // 安全区在外面：横放的手机、平板侧边有挖孔或系统栏时，侧栏整个让开，自己的宽度不被吃掉
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return SafeArea(
@@ -243,15 +245,19 @@ class DesktopSidebar extends StatelessWidget {
               ),
               if (status != null && !rail)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, margin, 8, 0),
-                  child: status,
+                  padding: EdgeInsets.fromLTRB(foot, margin, foot, 0),
+                  child: OnWindowFrame.besideSwitch(child: status!),
                 ),
               const SizedBox(height: margin),
               if (dense) ...[
                 // 鼠标操作的平台：一条细线，下面一行是状态词和开关。不要悬浮的底和大圆键
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: SizedBox(height: 1, child: ColoredBox(color: tone.track)),
+                  padding: EdgeInsets.symmetric(horizontal: rail ? 8 : foot),
+                  child: OnWindowFrame.besideSwitch(
+                    child: Builder(
+                      builder: (context) => SizedBox(height: 1, child: ColoredBox(color: AppTone.of(context).track)),
+                    ),
+                  ),
                 ),
                 if (rail)
                   Padding(
@@ -261,17 +267,14 @@ class DesktopSidebar extends StatelessWidget {
                   )
                 else
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 0, 0),
-                  child: LayoutBuilder(
+                  padding: EdgeInsetsDirectional.fromSTEB(foot, 8, foot - ConnectSwitch.inset, 0),
+                  child: OnWindowFrame.besideSwitch(child: LayoutBuilder(
                     builder: (context, box) {
                       final failed = phase == ConnectionPhase.failed;
-                      final toggle = Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 3),
-                        child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
-                      );
+                      final toggle = ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower);
                       // 五种状态词有一个在开关旁边排不成一行（英文、字号调大时），就都写在开关上面那一行，
                       // 占满侧栏的宽，放不下再折成两行。按最长的那个定，换状态时版式不跳；开关始终在最下面
-                      final beside = box.maxWidth - 8 - ConnectSwitch.extent - 3;
+                      final beside = box.maxWidth - 8 - ConnectSwitch.extent;
                       final fits = words.every((w) => StatusWord.singleLineWidth(context, w) <= beside);
                       if (!fits) {
                         return Column(
@@ -295,7 +298,7 @@ class DesktopSidebar extends StatelessWidget {
                         ],
                       );
                     },
-                  ),
+                  )),
                 ),
               ] else
               // 状态词和电源键：和手机的悬浮栏同一种底、同一颗键

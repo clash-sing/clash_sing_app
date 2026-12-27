@@ -23,6 +23,10 @@ abstract final class WindowFrame {
   static Color switchOff(Brightness brightness) =>
       brightness == Brightness.light ? const Color(0xFF757D8A) : const Color(0x61FFFFFF);
 
+  /// 连接失败时的轨道：[switchOff] 上盖一层报警红 [bad]。深色主题的报警红很浅，盖得少一些，白的滑块才看得清。
+  static Color switchFailed(Brightness brightness, Color bad) =>
+      Color.alphaBlend(bad.withValues(alpha: brightness == Brightness.light ? 0.6 : 0.4), switchOff(brightness));
+
   /// 外框的颜色。连上：从连接开关向外；没连上：从上往下。
   static List<Color> colors(Brightness brightness, {required bool connected}) => switch ((brightness, connected)) {
     (Brightness.light, true) => _lightOn,
@@ -85,7 +89,8 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
   final Color trail;
 
   /// 外框上选中的那一项的底和细边。连上时是比外框亮一档的同一种蓝，不用品牌蓝：鲜亮的蓝只留给连接开关。
-  /// 没连上时浅色是一块白，深色是淡淡的一块亮。
+  /// 没连上时浅色是一块白，深色是亮一些的蓝灰
+  /// （不透明：半透明的白在换颜色的中途会先变亮再变暗）。
   final Color slab;
   final Color slabLine;
 
@@ -131,11 +136,11 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
         light: light,
         page: WindowFrame.colors(brightness, connected: false).last,
         mut: light ? const Color(0xFF495262) : const Color(0xFFB7C1D0),
-        dot: light ? const Color(0xFF838B99) : const Color(0xFF8B98AF),
+        dot: light ? const Color(0xFF7C8492) : const Color(0xFF8B98AF),
       ),
       accent: base.sel,
       trail: base.sel,
-      slab: light ? const Color(0xB8FFFFFF) : const Color(0x26FFFFFF),
+      slab: light ? const Color(0xB8FFFFFF) : const Color(0xFF2E3647),
       slabLine: light ? const Color(0x0F051A48) : const Color(0x1AFFFFFF),
     );
   }
@@ -195,7 +200,17 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
 
 /// 连上以后的深蓝此刻把外框盖住了多少，铺开和收回时每一帧都变。由 [WindowWash] 提供。
 class FrameCover extends InheritedNotifier<Listenable> {
-  const FrameCover({super.key, required super.notifier, required this.top, required this.covers, required super.child});
+  const FrameCover({
+    super.key,
+    required super.notifier,
+    required this.reach,
+    required this.top,
+    required this.covers,
+    required super.child,
+  });
+
+  /// 深蓝那个圆从连接开关往外铺了多远；没有圆时是 0。
+  final double Function() reach;
 
   /// 深蓝那个圆最高的一点离窗口上边多远；没有圆时是窗口的高。
   final double Function() top;
@@ -207,10 +222,23 @@ class FrameCover extends InheritedNotifier<Listenable> {
 }
 
 /// 包住侧栏：里面的 [AppTone.of] 和 [DesktopTone.of] 取到的是外框此刻的那一组色调。触控的平台原样返回。
+///
+/// 侧栏底部紧挨着连接开关，深蓝最先到、最后走，和上面的导航不是同一时刻换颜色：
+/// 那一块另外用 [OnWindowFrame.besideSwitch] 包一层。
 class OnWindowFrame extends StatelessWidget {
-  const OnWindowFrame({super.key, required this.child});
+  const OnWindowFrame({super.key, required this.child}) : _share = _nav;
+  const OnWindowFrame.besideSwitch({super.key, required this.child}) : _share = _word;
 
   final Widget child;
+
+  /// 深蓝经过这一块经过了几成。
+  final double Function(FrameCover cover) _share;
+
+  /// 深蓝从下往上经过导航和标志（[_navBottom] 到 [_navTop]）的时候，字一起从深变白。
+  static double _nav(FrameCover cover) => ((_navBottom - cover.top()) / (_navBottom - _navTop)).clamp(0.0, 1.0);
+
+  /// 状态词离开关的中心 100 到 150。
+  static double _word(FrameCover cover) => ((cover.reach() - 100) / 50).clamp(0.0, 1.0);
 
   static const double _navTop = 60;
   static const double _navBottom = 390;
@@ -219,18 +247,14 @@ class OnWindowFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isDesktopPlatform) return child;
     final theme = Theme.of(context);
-    // 深蓝从下往上经过导航和标志（[_navBottom] 到 [_navTop]）的时候，字一起从深变白
-    final tone = DesktopTone.onFrame(
-      context,
-      (cover) => ((_navBottom - cover.top()) / (_navBottom - _navTop)).clamp(0.0, 1.0),
-    );
+    final tone = DesktopTone.onFrame(context, _share);
     return Theme(
       data: theme.copyWith(
         // 导航放不下时的滚动条：默认按主题的明暗取色，浅色主题连上以后是深色压在深蓝上
         scrollbarTheme: ScrollbarThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
             (states) => tone.frame.ink.withValues(
-              alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? 0.65 : 0.35,
+              alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? 0.65 : 0.5,
             ),
           ),
         ),

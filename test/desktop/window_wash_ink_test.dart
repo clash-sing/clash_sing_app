@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -51,9 +52,9 @@ void main() {
     return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
   }
 
-  /// 走 [count] 帧，数出标题栏的最大化按钮、导航项的字各有几帧看不清。
+  /// 走 [count] 帧，数出标题栏的最大化按钮、导航项的字、开关左边的状态词各有几帧看不清。
   Future<Map<String, int>> unreadable(WidgetTester tester, int count) async {
-    final bad = {'按钮': 0, '主页': 0, '订阅': 0, '日志': 0};
+    final bad = {'按钮': 0, '主页': 0, '订阅': 0, '日志': 0, '状态词': 0};
     for (var i = 0; i < count; i++) {
       final color = await paint(tester);
       void check(String name, Color ink, Offset ground) {
@@ -68,6 +69,19 @@ void main() {
         final ink = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText))).text.style!.color!;
         check(name, ink, tester.getRect(text).centerRight + const Offset(-1, 0) + const Offset(0, 0) + Offset(200 - tester.getRect(text).right, 0));
       }
+      // 状态词和开关排在同一行，在它左边；底色取字上面一点的地方
+      final toggle = tester.getRect(find.byType(ConnectSwitch));
+      final word = find.byElementPredicate((e) {
+        final box = e.renderObject;
+        if (e.widget is! RichText || box is! RenderParagraph || !box.hasSize) return false;
+        final at = box.localToGlobal(box.size.center(Offset.zero));
+        return at.dx < toggle.left && (at.dy - toggle.center.dy).abs() < 10;
+      }).last;
+      check(
+        '状态词',
+        tester.renderObject<RenderParagraph>(word).text.style!.color!,
+        tester.getRect(word).topCenter - const Offset(0, 3),
+      );
       await tester.pump(const Duration(milliseconds: 16));
     }
     return bad;
@@ -81,16 +95,16 @@ void main() {
 
   const desktops = TargetPlatformVariant({TargetPlatform.windows});
 
-  testWidgets('浅色主题连上、断开：窗口的三个按钮和导航的字，每一处看不清的不超过两帧', (tester) async {
+  testWidgets('浅色主题连上、断开：窗口的三个按钮、导航的字和状态词，每一处看不清的不超过一帧', (tester) async {
     await pump(tester);
     await phase(tester, const ProxyStarting());
     await tester.pump(const Duration(milliseconds: 400));
     await phase(tester, const ProxyStarted());
     final on = await unreadable(tester, 30);
-    expect(on.values, everyElement(lessThanOrEqualTo(2)), reason: '连上 $on');
+    expect(on.values, everyElement(lessThanOrEqualTo(1)), reason: '连上 $on');
     await phase(tester, const ProxyStopped());
     final off = await unreadable(tester, 24);
-    expect(off.values, everyElement(lessThanOrEqualTo(2)), reason: '断开 $off');
+    expect(off.values, everyElement(lessThanOrEqualTo(1)), reason: '断开 $off');
   }, variant: desktops);
 
   testWidgets('连上的那一刻界面卡住半秒：深蓝还没铺到的地方，字和按钮不先变白', (tester) async {

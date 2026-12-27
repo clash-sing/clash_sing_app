@@ -10,18 +10,22 @@ import 'package:material_ui/material_ui.dart';
 /// 手机上是一颗大的圆电源键：拇指够得着、按得准。电脑上用鼠标，同一件事是一个开关：
 /// 关着时滑块在左、轨道是灰的；开着时滑块在右、轨道是蓝的。正在连接或断开时滑块已经在
 /// 要去的那一边，上面转着一圈，表示还没到位。正在连接时点它是取消这一次连接；正在断开时
-/// 点了没有反应。连接失败时轨道带一点报警红，滑块上一个红的「!」。没有订阅时变淡，点了去添加订阅。
+/// 点了没有反应。连接失败时轨道带一点报警红，滑块上一个红的「!」。没有订阅时滑块上是加号，点了
+/// 去添加订阅。
 class ConnectSwitch extends StatefulWidget {
   const ConnectSwitch({super.key, required this.phase, required this.onTap, this.enabled = true});
 
   final ConnectionPhase phase;
   final VoidCallback onTap;
 
-  /// 没有订阅时为 false：变淡，仍然能点（去添加订阅）。
+  /// 没有订阅时为 false：滑块上画加号，仍然能点（去添加订阅）。
   final bool enabled;
 
-  /// 连同可点的一圈占多宽：轨道 46，四周各 5。
-  static const double extent = _ConnectSwitchState._width + 10;
+  /// 轨道四周可点的一圈有多宽。
+  static const double inset = 5;
+
+  /// 连同可点的一圈占多宽。
+  static const double extent = _ConnectSwitchState._width + inset * 2;
 
   @override
   State<ConnectSwitch> createState() => _ConnectSwitchState();
@@ -133,7 +137,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                         color: on
                             ? tone.power
                             : failed
-                            ? Color.alphaBlend(tone.bad.withValues(alpha: 0.6), off)
+                            ? WindowFrame.switchFailed(Theme.of(context).brightness, tone.bad)
                             : off,
                       ),
                       child: AnimatedAlign(

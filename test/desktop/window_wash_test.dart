@@ -116,6 +116,19 @@ void main() {
     same(color, offAt, all);
   }, variant: desktops);
 
+  testWidgets('断开：内核在收到一半时停完，深蓝接着往回收，不停下来重新起步', (tester) async {
+    await learn(tester);
+    await pump(tester);
+    await phase(tester, const ProxyStarted());
+    await frames(tester, 60);
+    await phase(tester, const ProxyStopping());
+    await frames(tester, 6);
+    await phase(tester, const ProxyStopped());
+    // 一共 200 毫秒，已经走了 96
+    await frames(tester, 7);
+    same(await paint(tester), offAt, all);
+  }, variant: desktops);
+
   testWidgets('连接中：开关四周先冒出一圈停住，不伸到内容面下面', (tester) async {
     await learn(tester);
     await pump(tester);

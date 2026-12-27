@@ -101,6 +101,22 @@ void main() {
     }
   });
 
+  test('连接和断开时，选中的那一块从一种深浅平稳地变到另一种，中途不比两头都亮', () {
+    for (final brightness in Brightness.values) {
+      final off = DesktopTone.resolve(brightness, connected: false), on = DesktopTone.resolve(brightness, connected: true);
+      double light(DesktopTone tone, Color ground) => Color.alphaBlend(tone.slab, ground).computeLuminance();
+      for (final (from, to) in [(off, on), (on, off)]) {
+        for (final connected in [false, true]) {
+          final ground = WindowFrame.colors(brightness, connected: connected).last;
+          final most = math.max(light(off, ground), light(on, ground)) + 0.005;
+          for (var t = 0.1; t < 1; t += 0.1) {
+            expect(light(from.lerp(to, t), ground), lessThanOrEqualTo(most), reason: '${brightness.name} $t');
+          }
+        }
+      }
+    }
+  });
+
   test('连上时外框是一整片深蓝：上下深浅相近，最暗的地方也看得出是蓝的', () {
     for (final brightness in Brightness.values) {
       final colors = WindowFrame.colors(brightness, connected: true);
@@ -127,12 +143,21 @@ void main() {
         final track = Color.alphaBlend(WindowFrame.switchOff(brightness), ground);
         expect(_contrast(track, ground), greaterThanOrEqualTo(3), reason: brightness.name);
         expect(_contrast(const Color(0xFFFFFFFF), track), greaterThanOrEqualTo(3), reason: brightness.name);
+        final bad = DesktopTone.resolve(brightness, connected: false).frame.bad;
+        final failed = Color.alphaBlend(WindowFrame.switchFailed(brightness, bad), ground);
+        expect(_contrast(failed, ground), greaterThanOrEqualTo(3), reason: '${brightness.name} 失败的轨道');
+        expect(_contrast(const Color(0xFFFFFFFF), failed), greaterThanOrEqualTo(3), reason: '${brightness.name} 失败的滑块');
       }
       final on = DesktopTone.resolve(brightness, connected: true).frame;
       for (final ground in WindowFrame.colors(brightness, connected: true)) {
         expect(_contrast(on.power, ground), greaterThanOrEqualTo(3), reason: brightness.name);
       }
       expect(_contrast(on.onPower, on.power), greaterThanOrEqualTo(3), reason: '${brightness.name} 滑块和轨道');
+      // 状态圆点
+      final off = DesktopTone.resolve(brightness, connected: false).frame;
+      for (final ground in WindowFrame.colors(brightness, connected: false)) {
+        expect(_contrast(off.dot, ground), greaterThanOrEqualTo(3), reason: '${brightness.name} 没连上的圆点');
+      }
     }
   });
 

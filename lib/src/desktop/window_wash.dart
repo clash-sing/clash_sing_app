@@ -39,11 +39,9 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
   double _t = 0;
   ConnectionPhase? _phase;
 
-  /// 圆最高的一点离窗口上边多远（见 [FrameCover.top]）。
-  double _top() {
-    final size = MediaQuery.sizeOf(context);
-    return size.height - _wash._origin.dy - _wash.deepRadius(size);
-  }
+  double _reach() => _wash.deepRadius(MediaQuery.sizeOf(context));
+
+  double _top() => MediaQuery.sizeOf(context).height - _wash._origin.dy - _reach();
 
   bool _covers(Offset fromTopRight) {
     final size = MediaQuery.sizeOf(context);
@@ -72,6 +70,8 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
       ConnectionPhase.connecting => _Extent.halo(halo),
       _ => _Extent.none,
     };
+    // 要去的还是同一个地方（正在断开 → 断开了）：接着走，不重新起步
+    if (!first && identical(target, _wash._to)) return;
     _ticker.stop();
     // 打开窗口时已经连着、系统关了动画：直接是最后的样子
     if (first || MediaQuery.disableAnimationsOf(context)) {
@@ -116,7 +116,7 @@ class _WindowWashState extends State<WindowWash> with SingleTickerProviderStateM
             painter: _WashPainter(wash: _wash, brightness: brightness),
           ),
         ),
-        FrameCover(notifier: _moved, top: _top, covers: _covers, child: widget.child),
+        FrameCover(notifier: _moved, reach: _reach, top: _top, covers: _covers, child: widget.child),
       ],
     );
   }
