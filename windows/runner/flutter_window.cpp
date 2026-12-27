@@ -273,6 +273,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (first_frame_shown_ && flutter_controller_) SyncVisibility();
       return result;
     }
+
+    // 引擎收到新的缩放只记下来，下一次收到尺寸才告诉界面。最大化时尺寸先变、缩放后到，之后没有新的尺寸：
+    // 内容停在旧的大小。所以按现在的尺寸再发一次；引擎收到尺寸就当成看得见，再告诉它实际看不看得见
+    case WM_DPICHANGED: {
+      const LRESULT result =
+          Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+      if (flutter_controller_) {
+        const HWND view = flutter_controller_->view()->GetNativeWindow();
+        RECT size;
+        ::GetClientRect(view, &size);
+        ::SendMessage(view, WM_SIZE, SIZE_RESTORED,
+                      MAKELPARAM(size.right, size.bottom));
+        if (first_frame_shown_) SyncVisibility();
+      }
+      return result;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

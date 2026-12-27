@@ -110,4 +110,14 @@ void main() {
     final firstFrame = RegExp(r'SetNextFrameCallback\(.*?\}\);').firstMatch(cpp)?.group(0) ?? '';
     expect(firstFrame, contains('first_frame_shown_ = true;'));
   });
+
+  test('最大化时屏幕缩放变了（换到另一块屏、改缩放比例），内容马上跟着变', () {
+    final cpp = File('windows/runner/flutter_window.cpp').readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+    final changed = RegExp(r'case WM_DPICHANGED: \{.*?return result; \}').firstMatch(cpp)?.group(0) ?? '';
+    // 引擎收到新缩放只记下来，下一次收到尺寸才告诉界面；最大化时尺寸先变、缩放后到，所以再发一次尺寸
+    final resend = changed.indexOf('::SendMessage(view, WM_SIZE, SIZE_RESTORED, MAKELPARAM(size.right, size.bottom));');
+    expect(resend, greaterThan(changed.indexOf('Win32Window::MessageHandler')));
+    // 引擎收到尺寸就当成看得见：收在托盘里时要再告诉它看不见
+    expect(changed.indexOf('if (first_frame_shown_) SyncVisibility();'), greaterThan(resend));
+  });
 }
