@@ -100,7 +100,7 @@ void main() {
       (const Locale('en'), true, 'https://clashsing.com/en/docs/download/'),
       (const Locale('zh'), false, releasesPageUrl),
     ]) {
-      testWidgets('App 内更新没有成功：二维码是下载页（版本号从${site ? '官网' : ' GitHub '}读到，$locale）', (tester) async {
+      testWidgets('App 内更新没有成功：二维码是下载页（版本号从${site ? '下载站' : ' GitHub '}读到，$locale）', (tester) async {
         final original = AppUpdater.instance;
         AppUpdater.instance = _FailingUpdater();
         addTearDown(() => AppUpdater.instance = original);

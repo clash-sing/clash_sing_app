@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 检查更新的结果：拿到了最新版本号返回 true（启动时据此记下今天已经检查过），
-/// 官网和 GitHub 都读不到时返回 false（下次启动再试）。
+/// 下载站和 GitHub 都读不到时返回 false（下次启动再试）。
 void main() {
   late InterceptorsWrapper hook;
   tearDown(() => DioClient().dio.interceptors.remove(hook));
@@ -80,7 +80,7 @@ void main() {
     expect(await tester.runAsync(() => result), isFalse);
   });
 
-  testWidgets('官网和 GitHub 都读不到：返回 false', (tester) async {
+  testWidgets('下载站和 GitHub 都读不到：返回 false', (tester) async {
     hook = InterceptorsWrapper(
       onRequest: (o, h) => h.reject(
         DioException(requestOptions: o, type: DioExceptionType.connectionError),
