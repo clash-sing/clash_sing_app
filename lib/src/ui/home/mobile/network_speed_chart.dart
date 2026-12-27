@@ -21,8 +21,7 @@ class NetworkSpeedChart extends StatelessWidget {
     if (proxyState is! ProxyStarted) {
       return const SizedBox.shrink();
     }
-    // 读取 clientStatus 仅为保持与 VpnBloc 订阅一致；图表恢复时在此累积数据点
-    context.select<VpnBloc, ClientStatus?>((bloc) => bloc.state.clientStatus);
+    // 图表恢复时在此累积数据点：用 BlocListener 取 clientStatus，context.select 收不到只有它变的更新
     return const SizedBox.shrink();
   }
 }
