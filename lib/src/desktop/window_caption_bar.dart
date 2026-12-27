@@ -101,15 +101,24 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
     child: build(onPressed),
   );
 
-  /// 三个按钮的中间离窗口右上角多远。
-  static const _buttons = Offset(46 * 1.5, WindowCaptionBar.height / 2);
+  /// 三个按钮每一个的宽。
+  static const double _buttonWidth = 46;
+
+  /// 右边数第 [fromRight] 个按钮（从 0 数）画深的还是白的。按钮画在窗口的外框上：
+  /// 它中间那一点的外框是深的（深蓝铺到了那里，或者深色主题）就用白的。
+  Brightness _brightnessOf(BuildContext context, int fromRight) {
+    final center = Offset(_buttonWidth * (fromRight + 0.5), WindowCaptionBar.height / 2);
+    final page = DesktopTone.onFrame(context, (cover) => cover.covers(center) ? 1 : 0).frame.page;
+    return ThemeData.estimateBrightnessForColor(page);
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
-    // 三个按钮画在窗口的外框上：外框是深的（深蓝铺到了这个角，或者深色主题）就用白的
-    final page = DesktopTone.onFrame(context, (cover) => cover.covers(_buttons) ? 1 : 0).frame.page;
-    final brightness = ThemeData.estimateBrightnessForColor(page);
+    // 深蓝是斜着扫过这个角的，三个按钮各按自己的位置换颜色
+    final minimize = _brightnessOf(context, 2);
+    final maximize = _brightnessOf(context, 1);
+    final close = _brightnessOf(context, 0);
     final l10n = Localizations.of<S>(context, S);
     return Column(
       children: [
@@ -155,24 +164,24 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
                     _named(
                       l10n?.windowMinimize,
                       () => _run(DesktopWindow.instance.minimize),
-                      (onPressed) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
+                      (onPressed) => WindowCaptionButton.minimize(brightness: minimize, onPressed: onPressed),
                     ),
                     if (_maximized)
                       _named(
                         l10n?.windowRestore,
                         () => _run(DesktopWindow.instance.unmaximize),
-                        (onPressed) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
+                        (onPressed) => WindowCaptionButton.unmaximize(brightness: maximize, onPressed: onPressed),
                       )
                     else
                       _named(
                         l10n?.windowMaximize,
                         () => _run(DesktopWindow.instance.maximize),
-                        (onPressed) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
+                        (onPressed) => WindowCaptionButton.maximize(brightness: maximize, onPressed: onPressed),
                       ),
                     _named(
                       l10n?.windowClose,
                       () => _run(DesktopWindow.instance.requestClose),
-                      (onPressed) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
+                      (onPressed) => WindowCaptionButton.close(brightness: close, onPressed: onPressed),
                     ),
                   ],
                 ),

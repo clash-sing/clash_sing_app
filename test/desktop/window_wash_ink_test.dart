@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -14,6 +15,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../ui/main/shell_rig.dart';
+
+/// 最大化着的窗口：中间的按钮是还原。
+class _MaximizedWindow extends Fake implements DesktopWindowAdapter {
+  @override
+  bool get isMaximized => true;
+  @override
+  void attach(DesktopWindowEventCallback onEvent) {}
+  @override
+  void detach() {}
+}
 
 /// 连上、断开的过渡里，画在窗口外框上的字和按钮跟着铺开的深蓝换颜色：深蓝到了哪里，哪里才变白。
 void main() {
@@ -52,18 +63,20 @@ void main() {
     return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
   }
 
-  /// 走 [count] 帧，数出标题栏的最大化按钮、导航项的字、开关左边的状态词各有几帧看不清。
+  /// 走 [count] 帧，数出标题栏的三个按钮、导航项的字、开关左边的状态词各有几帧看不清。
   Future<Map<String, int>> unreadable(WidgetTester tester, int count) async {
-    final bad = {'按钮': 0, '主页': 0, '订阅': 0, '日志': 0, '状态词': 0};
+    final bad = {'最小化': 0, '最大化': 0, '关闭': 0, '主页': 0, '订阅': 0, '日志': 0, '状态词': 0};
     for (var i = 0; i < count; i++) {
       final color = await paint(tester);
       void check(String name, Color ink, Offset ground) {
         if (contrast(ink, color(ground)) < 3) bad[name] = bad[name]! + 1;
       }
 
-      final button = tester.getRect(find.byType(WindowCaptionButton).at(1));
-      final brightness = tester.widget<WindowCaptionButton>(find.byType(WindowCaptionButton).at(1)).brightness;
-      check('按钮', brightness == Brightness.dark ? Colors.white : Colors.black, button.topLeft + const Offset(4, 4));
+      for (final (at, name) in ['最小化', '最大化', '关闭'].indexed) {
+        final button = find.byType(WindowCaptionButton).at(at);
+        final brightness = tester.widget<WindowCaptionButton>(button).brightness;
+        check(name, brightness == Brightness.dark ? Colors.white : Colors.black, tester.getRect(button).topLeft + const Offset(4, 4));
+      }
       for (final name in ['主页', '订阅', '日志']) {
         final text = find.text(name).first;
         final ink = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText))).text.style!.color!;
@@ -115,7 +128,7 @@ void main() {
 
   const desktops = TargetPlatformVariant({TargetPlatform.windows});
 
-  testWidgets('浅色主题连上、断开：窗口的三个按钮、导航的字和状态词，每一处看不清的不超过一帧', (tester) async {
+  Future<void> onAndOff(WidgetTester tester) async {
     await pump(tester);
     await phase(tester, const ProxyStarting());
     await tester.pump(const Duration(milliseconds: 400));
@@ -125,6 +138,19 @@ void main() {
     await phase(tester, const ProxyStopped());
     final off = await unreadable(tester, 24);
     expect(off.values, everyElement(lessThanOrEqualTo(1)), reason: '断开 $off');
+  }
+
+  testWidgets(
+    '浅色主题连上、断开：窗口的三个按钮、导航的字和状态词，每一处看不清的不超过一帧',
+    onAndOff,
+    variant: desktops,
+  );
+
+  testWidgets('窗口最大化着，浅色主题连上、断开：窗口的三个按钮、导航的字和状态词，每一处看不清的不超过一帧', (tester) async {
+    DesktopWindow.instance.debugAdapter = _MaximizedWindow();
+    addTearDown(() => DesktopWindow.instance.debugAdapter = null);
+    await onAndOff(tester);
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '还原'), findsOneWidget);
   }, variant: desktops);
 
   for (final (name, width) in [('宽侧栏', 1000.0), ('只剩图标的窄侧栏', 600.0)]) {
