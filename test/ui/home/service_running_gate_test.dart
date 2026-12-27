@@ -11,8 +11,6 @@ import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../helpers/announcements.dart';
-
 /// 可控的插件 facade fake：只覆写服务运行门需要的两个方法。
 class FakeSingBox extends FlutterSingBox {
   FakeSingBox({this.status = WindowsServiceStatus.running, this.startResult = true});
@@ -268,14 +266,13 @@ void main() {
   testWidgets('点「启动服务」以后按钮收起、换成「正在启动」：这一行读屏会播报（状态变了）', (tester) async {
     fakeSingBox.status = WindowsServiceStatus.stopped;
     fakeSingBox.startGate = Completer<void>();
-    final said = recordAnnouncements(tester);
     await pumpHost(tester);
     await tester.tap(find.text('trigger'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ok));
     await tester.pump();
     expect(find.text('System service not running'), findsNothing);
-    expect(said, ['Starting system service\nChoose Yes in the Windows prompt, then wait.']);
+    expect(tester.takeAnnouncements().map((a) => a.message), ['Starting system service\nChoose Yes in the Windows prompt, then wait.']);
     // 不放转圈：没有显卡时它占满处理器，启动反而慢下来
     await tester.pump(const Duration(seconds: 1));
     expect(tester.hasRunningAnimations, isFalse);

@@ -7,8 +7,6 @@ import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../helpers/announcements.dart';
-
 /// Windows 上没有检测到系统服务时问装不装：点「安装服务」才装。
 /// 安装要等管理员权限的确认，等的时候对话框写着在装；没装上时说一句。
 void main() {
@@ -123,11 +121,10 @@ void main() {
   }
 
   testWidgets('点「安装服务」以后按钮收起、换成说明要确认管理员权限的一行：读屏会播报（状态变了）', (tester) async {
-    final said = recordAnnouncements(tester);
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
-    expect(said, ['正在安装系统服务\n请在系统弹出的窗口里点「是」，然后稍等。']);
+    expect(tester.takeAnnouncements().map((a) => a.message), ['正在安装系统服务\n请在系统弹出的窗口里点「是」，然后稍等。']);
     result.complete(true);
     await tester.pumpAndSettle();
   });
@@ -154,13 +151,12 @@ void main() {
   });
 
   testWidgets('从「正在安装」换成「没装上」：说明那一句读屏会播报（原地换掉的文字读屏不会自己读）', (tester) async {
-    final said = recordAnnouncements(tester);
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     result.complete(false);
     await tester.pumpAndSettle();
-    expect(said.last, '系统服务没有装上\n没有系统服务就连不上。可能是在管理员权限确认上点了「否」。');
+    expect(tester.takeAnnouncements().last.message, '系统服务没有装上\n没有系统服务就连不上。可能是在管理员权限确认上点了「否」。');
   });
 
   testWidgets('没装上以后点「重试」：当场再装一次，等的时候写着在装；装好了自己关掉', (tester) async {

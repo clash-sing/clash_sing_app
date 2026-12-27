@@ -90,7 +90,7 @@ Future<void> ensureServiceRunning({bool Function()? isWindows, Future<void> Func
 }
 
 /// 服务恢复启动对话框：确认态（启动服务 / 取消）→ 点「启动服务」后
-/// **保持打开**切换等待态（按钮消失、文案换为启动中，UAC 与服务启动轮询
+/// **保持打开**切换等待态（按钮消失，标题换为正在启动，说明换为点「是」后稍等，UAC 与服务启动轮询
 /// 窗口期内给用户明确反馈）→ 启动完成（成败都）自动关闭。
 class _ServiceRestoreDialog extends StatefulWidget {
   const _ServiceRestoreDialog({required this.onStart});

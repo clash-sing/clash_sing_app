@@ -69,7 +69,7 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Funct
 }
 
 /// helper 更新重启对话框：确认态（立即重启 / 本次跳过）→ 点「立即重启」后
-/// **保持打开**切换等待态（按钮消失、文案换为重启中，UAC 与服务重启窗口期
+/// **保持打开**切换等待态（按钮消失，标题换为正在更新，说明换为点「是」后稍等，UAC 与服务重启窗口期
 /// 内给用户明确反馈）→ 重启完成（成败都）自动关闭。
 class _HelperUpdateDialog extends StatefulWidget {
   const _HelperUpdateDialog({required this.onRestart});
