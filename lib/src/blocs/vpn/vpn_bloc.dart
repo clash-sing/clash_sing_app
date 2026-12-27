@@ -55,6 +55,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   StreamSubscription<List<ClientGroup>>? _groupSub;
   StreamSubscription<ClientStatus>? _clientStatusSub;
 
+  /// 这次连接收到过分组没有。内核重启可以不经过「已停止」，[VpnState.groups] 里留着的是上一次
+  /// 连接的：新连接的第一份内容相同也要送出去，别处靠它知道分组已经是这次连接的。
+  bool _groupsAreCurrent = false;
+
   /// 要不要接收流量状态（见 [VpnTrafficWatchChanged]）。
   bool _watchTraffic = true;
 
@@ -174,6 +178,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     Emitter<VpnState> emit,
   ) {
     final status = event.status;
+    if (status is! ProxyStarted) _groupsAreCurrent = false;
     final stoppingFromConnected = state.proxyState is ProxyStopping && _wasConnected;
     if (status is ProxyStarted) {
       _wasConnected = true;
@@ -222,7 +227,8 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   void _onGroupUpdated(_VpnGroupUpdated event, Emitter<VpnState> emit) {
     // Windows 上插件每秒拉一次分组，内容多半没变：当成变化的话，界面每秒都要重画一次
-    if (_sameGroups(state.groups, event.groups)) return;
+    if (_groupsAreCurrent && _sameGroups(state.groups, event.groups)) return;
+    _groupsAreCurrent = state.proxyState is ProxyStarted;
     emit(state.copyWith(groups: event.groups));
   }
 

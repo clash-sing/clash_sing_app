@@ -474,6 +474,19 @@ void main() {
       await receive(groups());
       expect(bloc.state.groups, hasLength(1));
     });
+
+    test('内核重启没经过已停止：新连接的第一份分组内容相同也要送到，之后的才跳过', () async {
+      fake.proxyStateController.add(const ProxyStarting());
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      final old = bloc.state.groups;
+      expect(old, isNotNull);
+      await receive(groups());
+      expect(identical(bloc.state.groups, old), isFalse, reason: '还是上一次连接的那份，自动选择组就不会测速');
+      states.clear();
+      await receive(groups());
+      expect(states, isEmpty);
+    });
   });
 
   test('停止后清空 clashMode 与 groups', () async {
