@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
@@ -109,6 +110,26 @@ void main() {
     expect(last, 1);
   });
 
+  testWidgets('Android：换页从看不见开始淡入，160 毫秒走完', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    Widget page(int index) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: TabFade(index: index, child: Text('$index')),
+    );
+    await tester.pumpWidget(page(0));
+    await tester.pumpWidget(page(1));
+    double opacity() => tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value;
+    final first = opacity();
+    await tester.pump(const Duration(milliseconds: 80));
+    final middle = opacity();
+    await tester.pump(const Duration(milliseconds: 80));
+    final last = opacity();
+    debugDefaultTargetPlatformOverride = null;
+    expect(first, 0);
+    expect(middle, closeTo(0.5, 0.01));
+    expect(last, 1);
+  });
+
   testWidgets('Windows：小对话框和二级页面的对话框用同样的时长', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     late BuildContext page;
@@ -127,9 +148,12 @@ void main() {
     await tester.pump();
     final route = ModalRoute.of(tester.element(find.text('title')))!;
     final (enter, exit, want) = (route.transitionDuration, route.reverseTransitionDuration, Motion.fade);
+    Navigator.of(tester.element(find.text('title'))).pop();
+    await tester.pumpAndSettle();
     debugDefaultTargetPlatformOverride = null;
     expect(enter, want);
     expect(exit, want);
+    expect(DesktopDialogRoute.open.value, 0);
   });
 
   testWidgets('Windows：换版式时连着卡住两帧，旧的还没淡完，不会直接跳过去', (tester) async {
@@ -144,8 +168,8 @@ void main() {
         .widget<FadeTransition>(find.ancestor(of: find.text('0'), matching: find.byType(FadeTransition)).first)
         .opacity
         .value;
+    await tester.pumpAndSettle();
     debugDefaultTargetPlatformOverride = null;
     expect(old, greaterThan(0));
-    await tester.pumpAndSettle();
   });
 }

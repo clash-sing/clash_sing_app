@@ -48,9 +48,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
       final panel = find.byKey(const ValueKey('desktop-dialog-panel'));
+      // 面板外面的几层淡入合起来有多深；没有淡入就是 1
+      double opacity() => tester
+          .widgetList<FadeTransition>(find.ancestor(of: panel, matching: find.byType(FadeTransition)))
+          .fold(1, (all, fade) => all * fade.opacity.value);
       final first = tester.getRect(panel);
+      expect(opacity(), inExclusiveRange(0, 1), reason: '打开的途中是半透明的');
       await tester.pumpAndSettle();
       expect(first, tester.getRect(panel));
+      expect(opacity(), 1);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

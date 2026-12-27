@@ -24,6 +24,7 @@ void main() {
   final center = Offset(DesktopSidebar.switchCenter.dx, size.height - DesktopSidebar.switchCenter.dy);
   final nearSwitch = center - const Offset(0, 30);
   const sidebarTop = Offset(4, 40);
+  const sidebarMiddle = Offset(4, 260);
   const caption = Offset(600, 8);
 
   // 外框是渐变：同一个点没连上、连上各是什么颜色，先各画一遍记下来
@@ -74,7 +75,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pump(tester);
     offAt = await paint(tester);
-    for (final at in [nearSwitch, sidebarTop, caption]) {
+    for (final at in [nearSwitch, sidebarMiddle, sidebarTop, caption]) {
       expect(onAt(at), isNot(offAt(at)));
     }
   }
@@ -146,7 +147,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 100));
     final color = await paint(tester);
-    same(color, offAt, [sidebarTop]);
+    same(color, offAt, [sidebarMiddle, sidebarTop]);
   }, variant: desktops);
 
   testWidgets('铺开时卡住半秒：卡住的时间不算，恢复后接着铺，不会直接跳到铺满', (tester) async {
