@@ -99,6 +99,14 @@ void main() {
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
+  testWidgets('鼠标操作的平台、右边有键：两颗胶囊和那颗键在同一行，离上面的说明同样隔 8', (tester) async {
+    const retry = ValueKey('retry');
+    await pump(tester, width: 600, trailing: const SizedBox(key: retry, width: 80, height: 36));
+    final note = tester.getRect(find.byType(FailureHelp)).top + 8 + _noteHeight;
+    expect(plate(tester, _link).top - note, moreOrLessEquals(8, epsilon: 0.01));
+    expect(tester.getRect(find.byKey(retry)).center.dy, moreOrLessEquals(plate(tester, _link).center.dy, epsilon: 0.01));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
   testWidgets('一行放得下时，两颗胶囊在同一行，高度只有一行', (tester) async {
     await pump(tester, width: 390 - 64);
     expect(plate(tester, _copy).top, plate(tester, _link).top);

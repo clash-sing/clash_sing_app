@@ -58,8 +58,11 @@ class FailureHelp extends StatelessWidget {
     final style = CapsuleLabel.styleOf(CapsuleSize.action, color).copyWith(fontSize: _fontSize);
     // 胶囊平时 32 高，在 48 高的可点范围里，上下各空 8（鼠标操作的平台上可点的高度小，空得少）。
     // 跟着系统字号长高（高度取整，和 [Capsule] 一样）后空隙不够 8 的，另外补上
-    final slack = math.max(0.0, pointerExtent(48) - scaledExtent(context, CapsuleSize.action.height).roundToDouble()) / 2;
-    final air = trailing == null ? math.max(0.0, 8 - slack) : 0.0;
+    // （右边有键时胶囊不长高）
+    final height = trailing == null
+        ? scaledExtent(context, CapsuleSize.action.height).roundToDouble()
+        : CapsuleSize.action.height;
+    final air = math.max(0.0, 8 - math.max(0.0, pointerExtent(48) - height) / 2);
     Widget action(String label, IconData? icon, {Key? key, String? tapHint, required VoidCallback onTap}) => Capsule(
       key: key,
       size: CapsuleSize.action,
@@ -136,7 +139,9 @@ class FailureHelp extends StatelessWidget {
           if (trailing == null)
             Padding(padding: EdgeInsets.symmetric(vertical: air), child: actions)
           else
-            Row(
+            Padding(
+              padding: EdgeInsets.only(top: air),
+              child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 // 靠左、按胶囊的宽度：右边空着的地方不归这两个动作
@@ -144,6 +149,7 @@ class FailureHelp extends StatelessWidget {
                 const SizedBox(width: 8),
                 trailing,
               ],
+              ),
             ),
         ],
       ),

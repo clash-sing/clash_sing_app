@@ -291,7 +291,7 @@ class SubscriptionFailureLine extends StatelessWidget {
     // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
     final fill = ink.withValues(alpha: onDark ? 0.2 : 0.08);
     // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
-    // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离
+    // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离（鼠标操作的平台是 36，上面另外补）
     final button = Capsule(
       key: const ValueKey('subscription_failure_action'),
       bodyKey: const ValueKey('subscription_failure_capsule'),
