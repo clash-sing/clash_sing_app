@@ -18,6 +18,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart' show kDesktopTextScale;
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
@@ -458,10 +459,19 @@ void main() {
       }, variant: desktop);
     }
 
-    testWidgets('第一次打开的窗口（宽 856，订阅页宽 624）里就看得到', (tester) async {
-      await open(tester, size: const Size(624, 640));
-      expect(find.byType(SubscriptionMark), findsNWidgets(3));
-      expectNothingCut(tester);
+    // 桌面的字比系统字号大一档（kDesktopTextScale）。Windows 的窗口宽里有 16 是系统的边框，
+    // 第一次打开时 856 宽的窗口画面宽 840，订阅页宽 608；macOS 没有边框，宽 624
+    testWidgets('第一次打开的窗口里就看得到；窗口再拉宽，字标一直在，名字也一直排得开', (tester) async {
+      for (final width in [608.0, 624.0, 650.0, 680.0, 720.0, 800.0, 1000.0]) {
+        await open(tester, size: Size(width, 640), textScale: kDesktopTextScale);
+        expect(find.byType(SubscriptionMark), findsNWidgets(3), reason: '$width');
+        final name = tester.getRect(mark(1)).right + 12;
+        final next = tester.getRect(find.text(l10n(tester).columnTrafficLeft)).left;
+        expect(next - 12 - name, greaterThanOrEqualTo(120), reason: '$width：留给名字的宽');
+        expectNothingCut(tester, reason: '$width：');
+        await tester.pumpWidget(const SizedBox());
+        await sl.reset();
+      }
     }, variant: desktop);
 
     testWidgets('名字以符号或国旗开头：取后面第一个字；一个字都没有时画书签', (tester) async {
@@ -482,7 +492,7 @@ void main() {
       handle.dispose();
     }, variant: desktop);
 
-    for (final width in [400.0, 520.0, 600.0]) {
+    for (final width in [400.0, 470.0]) {
       testWidgets('窗口再窄、名字本来就排不开时不画（宽 $width）', (tester) async {
         await open(tester, size: Size(width, 800));
         expect(find.byType(SubscriptionMark), findsNothing);

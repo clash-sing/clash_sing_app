@@ -79,7 +79,8 @@ class SubscriptionColumns {
     const allKeys = _keySize * 3 + 4;
     final (double? traffic, double expiry, double? updated, double keys) = switch (width / scale) {
       >= 800 => (190, 150, 130, allKeys),
-      >= 560 => (132, 88, 88, allKeys),
+      // 再窄就收掉一列：字标和名字合起来至少要有 140
+      >= 600 => (132, 88, 88, allKeys),
       >= 380 => (124, 84, null, _keySize),
       _ => (null, 84, null, _keySize),
     };
@@ -88,8 +89,8 @@ class SubscriptionColumns {
       expiry: expiry * scale,
       updated: updated == null ? null : updated * scale,
       keys: keys,
-      // 第一次打开的窗口里这张表宽 596。再窄的话名字那一列只剩一百多，留给名字
-      mark: width / scale >= 590,
+      // 第一次打开的窗口里就有（Windows 上按字号折算是 527）。再窄的话名字那一列只剩一百多，留给名字
+      mark: width / scale >= 460,
     );
   }
 
