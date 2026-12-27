@@ -90,6 +90,15 @@ void main() {
     }
   });
 
+  testWidgets('鼠标操作的平台上可点的高度是 36，不是 48：胶囊的底色和上面的说明、下面的边之间仍隔 8', (tester) async {
+    for (final scale in [1.0, 1.1, 1.3]) {
+      await pump(tester, width: 600, scale: scale);
+      final box = tester.getRect(find.byType(FailureHelp));
+      expect(plate(tester, _link).top - (box.top + 8 + _noteHeight), moreOrLessEquals(8, epsilon: 0.01), reason: '$scale');
+      expect(box.bottom - plate(tester, _link).bottom, moreOrLessEquals(8, epsilon: 0.01), reason: '$scale');
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
   testWidgets('一行放得下时，两颗胶囊在同一行，高度只有一行', (tester) async {
     await pump(tester, width: 390 - 64);
     expect(plate(tester, _copy).top, plate(tester, _link).top);
