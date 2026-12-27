@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
-import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
@@ -245,7 +244,7 @@ class _Rig {
       BlocProvider<WindowsServiceCubit>.value(value: windowsService),
     ],
     child: MaterialApp(
-      theme: dark ? darkTheme : lightTheme,
+      theme: appTheme(dark ? Brightness.dark : Brightness.light, connected: vpn.state.proxyState is ProxyStarted),
       locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
@@ -471,7 +470,7 @@ void main() {
         expect(name.maxLines, 2);
         final state = tester.widget<Text>(find.byKey(const ValueKey('home-state')));
         expect(state.data, '已连接');
-        expect(state.style!.color, DesktopTone.of(tester.element(find.byKey(const ValueKey('home-state')))).accent);
+        expect(state.style!.color, AppTone.brand);
         expect(rectOf(tester, 'home-state').top, greaterThanOrEqualTo(rectOf(tester, 'home-node-name').bottom));
         // 不写「当前节点」，也不写协议
         expect(find.textContaining('当前节点'), findsNothing);

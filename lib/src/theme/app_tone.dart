@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// 页面底色、面板、底部栏一起换；根部按连接状态切换并渐变（见 main.dart）。
 /// 页面只经这里取色，不直接写色值。
 ///
-/// 品牌色：深蓝 #051A48 是浅色的选中（图标和启动画面是 #041A48），[brand] 只说「连着」。
+/// 品牌色：深蓝 #051A48 是浅色的选中（图标和启动画面是 #041A48），[brand] 是连接用的蓝（电视导入网页的按钮也用它）。
 /// 底色和灰都带同一个色相的蓝，不偏紫；红、琥珀、绿只表示状态。见 test/theme/brand_hue_test.dart。
 class AppTone extends ThemeExtension<AppTone> {
   const AppTone({
