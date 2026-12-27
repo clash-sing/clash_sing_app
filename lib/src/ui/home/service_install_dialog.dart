@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,19 +100,7 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       content: switch (_step) {
         _Step.ask => null,
         // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-        _Step.installing => Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Row(
-              children: [
-                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 12),
-                Flexible(child: Text(s.serviceInstalling, style: const TextStyle(fontSize: 13, height: 1.5))),
-              ],
-            ),
-          ),
-        ),
+        _Step.installing => AdminPromptWaiting(s.serviceInstalling),
         // 标题和说明原地换掉，读屏不会自己读：播报说明，不然只听得到按钮，不知道没装上的后果
         _Step.failed => Padding(
           padding: const EdgeInsets.only(top: 6),

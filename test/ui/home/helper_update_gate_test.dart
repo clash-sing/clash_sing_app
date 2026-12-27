@@ -138,11 +138,28 @@ void main() {
     expect(find.byKey(panel), findsOneWidget);
     expect(find.byKey(ok), findsNothing);
     expect(find.byKey(cancel), findsNothing);
+    // 写着要确认管理员权限，读屏会播报；不放转圈（没有显卡时它占满处理器，更新反而慢下来）
+    final waiting = S.of(tester.element(find.byKey(panel))).helperUpdateRestarting;
+    expect(find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label == waiting), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
     // 重启完成：对话框关闭
     fakeSingBox.restartGate!.complete();
     await tester.pumpAndSettle();
     expect(find.byKey(panel), findsNothing);
     expect(spyCubit.refreshCalls, 1);
+  });
+
+  test('等待时说的是接下来要做什么，不只是「请稍候」', () {
+    expect(lookupS(const Locale('zh')).helperUpdateRestarting, '接下来会弹出管理员权限确认，同意后更新服务。');
+    expect(
+      lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).helperUpdateRestarting,
+      '接下來會跳出管理員權限確認，同意後更新服務。',
+    );
+    expect(
+      lookupS(const Locale('en')).helperUpdateRestarting,
+      'An administrator permission prompt will appear. Approve it to update the service.',
+    );
   });
 
   testWidgets('重启等待期间点击对话框外部不会误关', (tester) async {

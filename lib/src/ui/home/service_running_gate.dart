@@ -5,6 +5,7 @@ import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -126,19 +127,7 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
       message: _starting ? null : s.serviceRestoreDialogMessage,
       content: _starting
           // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-          ? Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Row(
-                  children: [
-                    const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                    const SizedBox(width: 12),
-                    Flexible(child: Text(s.serviceRestoreStarting, style: const TextStyle(fontSize: 13, height: 1.5))),
-                  ],
-                ),
-              ),
-            )
+          ? AdminPromptWaiting(s.serviceRestoreStarting)
           : null,
       actions: [
         if (!_starting) ...[

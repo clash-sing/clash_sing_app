@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -104,16 +105,7 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
       title: s.helperUpdateDialogTitle,
       message: _restarting ? null : s.helperUpdateDialogMessage,
       content: _restarting
-          ? Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Row(
-                children: [
-                  const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 12),
-                  Flexible(child: Text(s.helperUpdateRestarting, style: const TextStyle(fontSize: 13, height: 1.5))),
-                ],
-              ),
-            )
+          ? AdminPromptWaiting(s.helperUpdateRestarting)
           : null,
       actions: [
         if (!_restarting) ...[

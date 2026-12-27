@@ -84,6 +84,9 @@ void main() {
     expect(find.text('接下来会弹出管理员权限确认，同意后继续安装。'), findsOneWidget);
     expect(find.text('安装服务'), findsNothing);
     expect(find.text('以后再说'), findsNothing);
+    // 不放转圈：没有显卡时它每秒画几十帧，占满处理器，安装反而慢下来
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
     result.complete(true);
     await tester.pumpAndSettle();
     expect(find.byKey(panel), findsNothing);

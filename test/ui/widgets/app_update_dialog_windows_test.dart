@@ -154,7 +154,9 @@ void main() {
       tester.takeAnnouncements().single.message,
       allOf(contains(l10n.updateInstallNoteWindows), contains(l10n.serviceInstalling)),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // 不放转圈：没有显卡时它占满处理器，安装反而慢下来
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
     expect(find.byType(DesktopPanelButton), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(seconds: 1));

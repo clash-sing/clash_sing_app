@@ -715,7 +715,8 @@ class SEn extends S {
   String get helperUpdateSkip => 'Skip for now';
 
   @override
-  String get helperUpdateRestarting => 'Updating service, please wait…';
+  String get helperUpdateRestarting =>
+      'An administrator permission prompt will appear. Approve it to update the service.';
 
   @override
   String get serviceRestoreDialogTitle => 'System service not running';
@@ -731,7 +732,8 @@ class SEn extends S {
   String get serviceRestoreCancel => 'Cancel';
 
   @override
-  String get serviceRestoreStarting => 'Starting service, please wait…';
+  String get serviceRestoreStarting =>
+      'An administrator permission prompt will appear. Approve it to start the service.';
 
   @override
   String get serviceInstallNow => 'Install service';

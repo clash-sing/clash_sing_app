@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
@@ -332,16 +333,7 @@ Widget _installingPanel(String title, String message, String waiting) => Desktop
   maxWidth: 400,
   title: title,
   message: message,
-  content: Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 4),
-    child: Row(
-      children: [
-        const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-        const SizedBox(width: 12),
-        Flexible(child: Text(waiting, style: const TextStyle(fontSize: 13, height: 1.5))),
-      ],
-    ),
-  ),
+  content: AdminPromptWaiting(waiting, liveRegion: false),
 );
 
 /// 进度条，下面写「已下载 / 总共」。还没开始收到安装包时进度条来回走，下面空着一行。

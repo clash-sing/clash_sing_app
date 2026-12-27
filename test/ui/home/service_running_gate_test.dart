@@ -277,9 +277,24 @@ void main() {
       find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains(starting)),
       findsOneWidget,
     );
+    // 不放转圈：没有显卡时它占满处理器，启动反而慢下来
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
     fakeSingBox.startGate!.complete();
     await tester.pumpAndSettle();
     handle.dispose();
+  });
+
+  test('等待时说的是接下来要做什么，不只是「请稍候」', () {
+    expect(lookupS(const Locale('zh')).serviceRestoreStarting, '接下来会弹出管理员权限确认，同意后启动服务。');
+    expect(
+      lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).serviceRestoreStarting,
+      '接下來會跳出管理員權限確認，同意後啟動服務。',
+    );
+    expect(
+      lookupS(const Locale('en')).serviceRestoreStarting,
+      'An administrator permission prompt will appear. Approve it to start the service.',
+    );
   });
 
   testWidgets('启动等待期间点击对话框外部不会误关', (tester) async {
