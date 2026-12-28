@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -146,12 +147,12 @@ class DesktopStatus extends StatelessWidget {
         if (mode != null)
           // 只写一个值分不出是什么（侧栏里还有「代理模式」）：前面写上「出站模式」。
           // 一行放不下时（英文、字号调大）换到第二行，不让省略号把模式值吃掉
-          Text(
-            l10n.labeledValue(l10n.clashMode, mode!),
+          Text.rich(
+            labeledValueSpan(context, l10n.clashMode, mode!),
             key: const ValueKey('desktop-status-mode'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: small,
+            style: small.copyWith(color: tone.ink),
           ),
         if (mode != null)
           // 下行在前：放不下时被省略的是上行。读屏不读箭头。

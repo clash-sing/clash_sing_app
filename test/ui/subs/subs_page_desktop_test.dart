@@ -445,7 +445,7 @@ void main() {
         final (m, n) = (tester.getRect(mark(id)), tester.getRect(find.text(name)));
         expect(m.size, const Size(32, 32));
         expect(n.left - m.right, 12, reason: name);
-        expect(tester.getSize(row(id)).height, 54, reason: '行高不变');
+        expect(tester.getSize(row(id)).height, 59, reason: '行高不变');
       }
       expectNothingCut(tester);
     }, variant: desktop);
@@ -557,8 +557,8 @@ void main() {
   testWidgets('一个订阅都没有：「添加订阅」和主页那颗一样大，下面一行写快捷键', (tester) async {
     await open(tester, entries: const []);
     final add = keyed('subs-add-subscription');
-    // 主页那颗：一行高再大 4，外面一圈 4 留给焦点框；最窄 148
-    expect(tester.getSize(add).height, PointerDensity.row + 4 + 8);
+    // 主页那颗，外面一圈 4 留给焦点框；最窄 148
+    expect(tester.getSize(add).height, PointerDensity.primary + 8);
     expect(tester.getSize(add).width, greaterThanOrEqualTo(148 + 8));
     expect(tester.widget<Text>(find.descendant(of: add, matching: find.byType(Text))).style?.fontSize, 14);
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
@@ -647,4 +647,27 @@ void main() {
     expect(find.text(l10n(tester).columnName), findsNothing);
     expect(row(1), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('尺寸表：表头 33、一行 59；剩余流量的数字和名称、天数在一条线上，进度条不动', (tester) async {
+    await open(tester, size: const Size(624, 668), textScale: kDesktopTextScale);
+    expect(tester.getSize(find.byType(SubscriptionTableHeader)).height, 33);
+    expect(tester.getSize(row(1)).height, 59);
+    // 块的左边 14，表格里的字 24；右边的按钮到 14
+    expect(tester.getTopLeft(find.text(l10n(tester).subscriptions)).dx, 24);
+    expect(tester.getTopLeft(row(1)).dx, 14);
+    expect(tester.getTopRight(keyed('subs-add')).dx, 624 - 14);
+    // 三处开头的字是同一个字号：上沿对齐就是在一条线上
+    double top(Finder text) => tester.getRect(text).top;
+
+    Finder said(String text) => inRow(
+      1,
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text),
+    );
+    final name = top(said('示例订阅'));
+    expect(top(said('163 GB / 200 GB')), moreOrLessEquals(name, epsilon: 1));
+    expect(top(said('48 天')), moreOrLessEquals(name, epsilon: 1));
+    // 条在一行中线下面 11 到 15
+    final bar = tester.getRect(inRow(1, keyed('traffic-bar')));
+    expect(bar.top - tester.getCenter(row(1)).dy, moreOrLessEquals(11, epsilon: 0.6));
+  }, variant: desktop);
 }

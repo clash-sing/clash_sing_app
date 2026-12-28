@@ -272,14 +272,14 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
                     onSubmitted: (_) => _submit(),
                     // 匹配方式和下面的说明跟着内容变
                     onChanged: (_) => setState(() => ruleError = null),
-                    style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400),
+                    style: DesktopLook.fieldText(tone),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
                       hintText: RuleRegistry.rules[chosenType]?.example ?? ruleInputHint(context),
                       hintMaxLines: 1,
-                      hintStyle: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.mut),
-                      contentPadding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                      hintStyle: DesktopLook.fieldHint(tone),
+                      contentPadding: const EdgeInsets.fromLTRB(DesktopLook.textIndent, 8, 8, 8),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -320,9 +320,17 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
       scale: 0.96,
       focusRadius: const BorderRadius.all(Radius.circular(999)),
       focusColor: primary ? tone.onSel : tone.sel,
-      onTap: _submit,
+      // 没有内容时不能点，样子和次要按钮分得开；在输入框里按回车仍会说还缺什么
+      onTap: ready ? _submit : null,
       child: DecoratedBox(
-        decoration: ShapeDecoration(shape: const StadiumBorder(), color: primary ? tone.sel : DesktopLook.fill(tone)),
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: primary
+              ? tone.sel
+              : ready
+              ? DesktopLook.fill(tone)
+              : DesktopLook.disabledFill(tone),
+        ),
         child: Container(
           height: height,
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -347,7 +355,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final height = scaledExtent(context, PointerDensity.row);
+    final height = deskExtent(context, PointerDensity.control);
     final match = ruleMatch;
     final typeLabel = switch (match) {
       final m? => RuleRegistry.rules[m.type]!.getLabel(context),
@@ -385,13 +393,15 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
             if (room < 560) {
               return Column(
                 children: [
-                  Row(children: [input, gap, add]),
+                  Row(children: [input]),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(child: type),
                       gap,
                       Expanded(child: target),
+                      gap,
+                      add,
                     ],
                   ),
                 ],
@@ -413,9 +423,9 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
         // 一直占着这一行：说明换成报错时下面的表格不动
         Container(
           key: const ValueKey('rule-hint'),
-          constraints: BoxConstraints(minHeight: scaledExtent(context, 28)),
+          constraints: BoxConstraints(minHeight: deskExtent(context, 31)),
           alignment: AlignmentDirectional.centerStart,
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+          padding: const EdgeInsets.symmetric(horizontal: DesktopLook.textIndent, vertical: 4),
           child: _buildHint(tone, l10n),
         ),
       ],
@@ -458,7 +468,7 @@ class _DropField extends StatelessWidget {
       onTap: () => showMenuBelow(context, items()),
       child: Container(
         height: height,
-        padding: const EdgeInsets.only(left: 12, right: 8),
+        padding: const EdgeInsets.only(left: DesktopLook.textIndent, right: 8),
         decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
         // 画在上面一层，不占位：框出现时里面的字不动
         foregroundDecoration: error
@@ -474,7 +484,7 @@ class _DropField extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.ink),
+                style: DesktopLook.fieldText(tone),
               ),
             ),
             Icon(CsIcons.expandMore, size: 18, color: tone.mut),

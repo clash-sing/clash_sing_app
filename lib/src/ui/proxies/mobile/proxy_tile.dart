@@ -112,8 +112,7 @@ class ProxyTile extends StatelessWidget {
   static const double signalGap = 6;
 
   /// [dense] 的一行多高：[base] 是默认字号下的，系统字号调大时跟着长高。
-  static double denseHeight(BuildContext context, double base) =>
-      MediaQuery.textScalerOf(context).scale(base).clamp(base, base * 1.6);
+  static double denseHeight(BuildContext context, double base) => deskExtent(context, base);
 
   @override
   Widget build(BuildContext context) {
@@ -252,13 +251,17 @@ class ProxyTile extends StatelessWidget {
         : compact && !showSuffix
         ? null
         : parts.secondary;
+    // 名字前面的记号（国旗、代理组的方块）占一样宽的一格：后面的名字从同一条线开始
+    Widget lead(Widget mark) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: SizedBox(width: deskExtent(context, 24), child: Center(child: mark)),
+    );
     return Row(
       children: [
         // 嵌套的代理组：名字前面一个小方块，和节点分开。多列的格子里也画：主页的快速切换里组和节点排在一起
-        if (isGroup)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Container(
+        if (isGroup && flag == null)
+          lead(
+            Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(
@@ -267,12 +270,8 @@ class ProxyTile extends StatelessWidget {
               ),
             ),
           ),
-        // 名字自己带的国旗：单独一格，比字大一点，一列对齐
-        if (flag != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: FlagBadge(flag, fontSize: 17),
-          ),
+        // 名字自己带的国旗：比字大一点
+        if (flag != null) lead(FlagBadge(flag, fontSize: 17)),
         Expanded(
           child: compact && type != null
               ? Column(

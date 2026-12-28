@@ -765,17 +765,49 @@ double _textWidth(BuildContext context, String text, TextStyle? style) {
 /// 一行字按此处的字体、系统字号排出来有多宽。
 double textLineWidth(BuildContext context, String text, TextStyle? style) => _textWidth(context, text, style);
 
+/// 鼠标操作的平台上 [SlideStrip] 的一格：高 [PointerDensity.segment]，字左右各空 14。
+class SegmentCell extends StatelessWidget {
+  const SegmentCell({super.key, required this.child});
+
+  static const double pad = 14;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: deskExtent(context, PointerDensity.segment),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: pad),
+      child: Center(widthFactor: 1, child: child),
+    ),
+  );
+}
+
 /// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），每个都用 [FitLabel] 写成一行
-/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge）。
-double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap}) {
+/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge），[style] 是另外改的。
+double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style}) =>
+    _labelsWidth(context, texts, gap: gap, style: style, scale: kMinFitScale);
+
+/// 同样的一排，字不缩、每个词左右各空 [pad] 时多宽。
+double labelsWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style, required double pad}) =>
+    _labelsWidth(context, texts, gap: gap, style: style, scale: 1, pad: pad);
+
+double _labelsWidth(
+  BuildContext context,
+  List<String> texts, {
+  required double gap,
+  required TextStyle? style,
+  required double scale,
+  double pad = 0,
+}) {
   if (texts.isEmpty) return 0;
-  final style = Theme.of(context).textTheme.labelLarge;
+  style = Theme.of(context).textTheme.labelLarge?.merge(style);
   var widest = 0.0;
   for (final t in texts) {
     widest = math.max(widest, _textWidth(context, t, style));
   }
   // 多留一个像素：量出来正好等于时，排版的取整不至于把它挤成两行
-  return texts.length * (widest * kMinFitScale + 1) + gap * (texts.length - 1);
+  return texts.length * (widest * scale + pad * 2 + 1) + gap * (texts.length - 1);
 }
 
 /// 一行放不下的标题怎么排：先整行缩小（不低于 [kMinFitScale]）；还放不下，[twoLines] 时折成

@@ -26,7 +26,7 @@ class SubsPageDesktop extends StatelessWidget {
   const SubsPageDesktop({super.key});
 
   /// 内容到窗口边（或侧栏）的距离。
-  static const double _edge = 14;
+  static const double _edge = DesktopLook.blockEdge;
 
   @override
   Widget build(BuildContext context) {

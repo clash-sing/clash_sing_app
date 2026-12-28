@@ -56,12 +56,10 @@ class FailureHelp extends StatelessWidget {
     // 右边有键时，这一行的高度写死，字号和那颗键一样封顶
     final scaler = trailing == null ? MediaQuery.textScalerOf(context) : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final style = CapsuleLabel.styleOf(CapsuleSize.action, color).copyWith(fontSize: _fontSize);
-    // 胶囊平时 32 高，在 48 高的可点范围里，上下各空 8（鼠标操作的平台上可点的高度小，空得少）。
+    // 胶囊平时 32 高，在 48 高的可点范围里，上下各空 8（鼠标操作的平台上胶囊和可点的高度一样）。
     // 跟着系统字号长高（高度取整，和 [Capsule] 一样）后空隙不够 8 的，另外补上
     // （右边有键时胶囊不长高）
-    final height = trailing == null
-        ? scaledExtent(context, CapsuleSize.action.height).roundToDouble()
-        : CapsuleSize.action.height;
+    final height = CapsuleSize.action.heightOn(context, grow: trailing == null);
     final air = math.max(0.0, 8 - math.max(0.0, pointerExtent(48) - height) / 2);
     Widget action(String label, IconData? icon, {Key? key, String? tapHint, required VoidCallback onTap}) => Capsule(
       key: key,

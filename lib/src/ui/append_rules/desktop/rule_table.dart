@@ -18,8 +18,8 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 
-/// 一行多高。
-const double _rowHeight = 38;
+/// 一行多高（默认字号下，见 [deskExtent]）。行与行之间没有缝，和节点列表一行加一道缝一样高。
+const double _rowHeight = 42;
 
 /// 表格的列宽：内容占剩下的，匹配方式和去向固定，最右边留给删除键。表头和每一行用同一份。
 /// 窄得放不下三列时没有匹配方式这一列，它写在内容下面。
@@ -118,7 +118,7 @@ class RuleTableHeader extends StatelessWidget {
       ),
     );
     return SizedBox(
-      height: scaledExtent(context, 30),
+      height: deskExtent(context, 33),
       child: pickedCount > 0
           ? Padding(
               padding: const EdgeInsets.only(left: 10),
@@ -282,7 +282,7 @@ class _RuleTableRowState extends State<RuleTableRow> with AutomaticKeepAliveClie
           hoverDim: false,
           onTap: () => _openTargets(anchor, l10n),
           child: Container(
-            height: scaledExtent(context, 28),
+            height: deskExtent(context, PointerDensity.readout),
             padding: const EdgeInsets.only(left: RuleColumns.targetInset, right: 4),
             decoration: BoxDecoration(
               borderRadius: PointerDensity.rowRadius,
@@ -363,7 +363,7 @@ class _RuleTableRowState extends State<RuleTableRow> with AutomaticKeepAliveClie
                   color: DesktopLook.selectedFill(tone).withValues(alpha: widget.flash ? null : 0),
                 ),
                 child: Container(
-                  constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
+                  constraints: BoxConstraints(minHeight: deskExtent(context, _rowHeight)),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     borderRadius: radius,
@@ -493,8 +493,8 @@ class OriginalRulesHeader extends StatelessWidget {
           semanticLabel: [title, if (appDefault) l10n.appDefaultRulesNote].join(l10n.a11ySeparator),
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minHeight: scaledExtent(context, PointerDensity.row)),
-            padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
+            constraints: BoxConstraints(minHeight: deskExtent(context, PointerDensity.row)),
+            padding: const EdgeInsets.fromLTRB(DesktopLook.textIndent - 4, 4, DesktopLook.textIndent, 4),
             decoration: BoxDecoration(
               borderRadius: PointerDensity.rowRadius,
               color: hovered ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
@@ -575,7 +575,7 @@ class OriginalRuleTableRow extends StatelessWidget {
         ].join(l10n.a11ySeparator),
         onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
+          constraints: BoxConstraints(minHeight: deskExtent(context, _rowHeight)),
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: open ? 9 : 0),
           decoration: BoxDecoration(
             borderRadius: PointerDensity.rowRadius,

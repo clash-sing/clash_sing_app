@@ -12,6 +12,23 @@ import 'package:flutter/painting.dart';
 /// 品牌（深蓝表示选中、底色跟着连接状态换、能按的东西是胶囊、信息的主次）所有平台一样；
 /// 这里只定桌面怎么把它画出来。颜色都从 [AppTone] 的角色算出来，不另起一套色值。
 abstract final class DesktopLook {
+  /// 内容面里的东西到左右两边：框、底色块、按钮在 [blockEdge]；块里的字再缩进 [textIndent]。
+  /// 不在块里的字（页标题、说明、表头）直接从 [textEdge] 起，所以一页的字都在一条竖线上。
+  static const double blockEdge = 14;
+  static const double textIndent = 10;
+  static const double textEdge = blockEdge + textIndent;
+
+  /// 输入框和搜索框里的字：填好的用正文色，占位用次要色，字号、字重、字距一样（不写字距的话
+  /// 跟着主题的正文多出半个像素）。
+  static TextStyle fieldText(AppTone tone) => _field.copyWith(color: tone.ink);
+  static TextStyle fieldHint(AppTone tone) => _field.copyWith(color: tone.mut);
+  static const TextStyle _field = TextStyle(fontSize: 13, fontWeight: FontWeight.w400, letterSpacing: 0);
+
+  /// 开关（设置里的、侧栏的连接开关）的轨道。
+  static const double toggleWidth = 46;
+  static const double toggleHeight = 26;
+  static const Size toggle = Size(toggleWidth, toggleHeight);
+
   /// 主页里的节点（连同左右的边）比这宽时排成多列，不够宽时是一张表。
   static const double tableMaxWidth = 880;
 
@@ -82,6 +99,10 @@ abstract final class DesktopLook {
   /// 浅色用面板色。深色的内容面是页面色提亮一点，正好落在面板色上，两者分不开：
   /// 深色改用再亮一档的栏色。
   static Color fill(AppTone tone) => _dark(tone) ? tone.bar : tone.card;
+
+  /// 现在不能点的按钮的底，上面的字用次要色。比 [fill] 淡：不然和次要按钮（[fill] 的底、正文色的字）
+  /// 只差字的深浅，看不出不能点。
+  static Color disabledFill(AppTone tone) => hover(tone);
 
   /// 设置页一组的卡片底色：比内容面深一点（深色是亮一点），又比卡片里的输入框（[fill]）淡，
   /// 三样一层一层分得开。没有阴影，靠这一点底色分出一组。

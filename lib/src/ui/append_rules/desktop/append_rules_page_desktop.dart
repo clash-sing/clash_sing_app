@@ -46,7 +46,7 @@ class AppendRulesPageDesktop extends StatefulWidget {
 }
 
 class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
-  static const double _edge = 14;
+  static const double _edge = DesktopLook.blockEdge;
 
   final Set<int> _picked = {};
 
@@ -190,7 +190,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       final position = _scroll.positions.last;
       // 行高只是最少这么高（有说明的行更高）：跳过去没建出来，就再往下翻一屏
       final guess = tries == 0
-          ? index * scaledExtent(context, RuleTableRow.minHeight)
+          ? index * deskExtent(context, RuleTableRow.minHeight)
           : position.pixels + position.viewportDimension;
       position.jumpTo(guess.clamp(position.minScrollExtent, position.maxScrollExtent));
     }
@@ -277,7 +277,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     return LayoutBuilder(
       builder: (context, box) => ConstrainedBox(
         // 「重新连接」出现前后一样高
-        constraints: BoxConstraints(minHeight: math.max(40, scaledExtent(context, PointerDensity.control))),
+        constraints: BoxConstraints(minHeight: math.max(40, deskExtent(context, PointerDensity.control))),
         child: PageTitle(
           // 在侧栏的框架里和侧栏那一项同一个词
           title: widget.inShell
@@ -360,9 +360,8 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     return LayoutBuilder(
       builder: (context, box) {
         // 名字长时「本订阅规则」这一格截断，鼠标停着看全名：最宽到放下「全局规则」以后剩下的，再宽也不超过 320
-        const pad = 14.0;
         final room = math.min(
-          box.maxWidth - _labelWidth(names[0]) - pad * 4 - 2,
+          box.maxWidth - _labelWidth(names[0]) - SegmentCell.pad * 4 - 2,
           320 * MediaQuery.textScalerOf(context).scale(1),
         );
         final strip = SlideStrip(
@@ -379,8 +378,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
               fontSize: AppType.s13,
               child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: _scopeLabel),
             );
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 6),
+            return SegmentCell(
               child: i == 0
                   ? label
                   : ConstrainedBox(

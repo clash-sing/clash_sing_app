@@ -1,8 +1,10 @@
 import 'dart:async' show Timer;
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
@@ -695,3 +697,10 @@ class CjkLift extends StatelessWidget {
 /// 上下被裁。
 double scaledExtent(BuildContext context, double base) =>
     base * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+
+/// 桌面尺寸表里的一个高度（[PointerDensity]）在现在的字号下是多少。
+///
+/// 表里的数是默认字号（系统 100%，再乘 [kDesktopTextScale]）下的，默认字号和更小时原样；
+/// 字号再调大时按比例长高，封顶和 [scaledExtent] 一样，取整数。
+double deskExtent(BuildContext context, double base) =>
+    (base * math.max(1.0, scaledExtent(context, 1) / kDesktopTextScale)).roundToDouble();

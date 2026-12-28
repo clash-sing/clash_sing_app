@@ -173,7 +173,7 @@ class SubscriptionTableHeader extends StatelessWidget {
     Widget text(String label) => Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return ExcludeSemantics(
       child: Container(
-        height: scaledExtent(context, 30),
+        height: deskExtent(context, 33),
         padding: const EdgeInsetsDirectional.only(start: _padStart, end: _padEnd),
         child: columns.layout(
           // 有字标时对着名字，不对着字标
@@ -389,7 +389,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
               Container(
                 // 下面跟着失败、跳过节点那一小行时：这一行的下边距挪到那一小行的下面，
                 // 它贴着自己这一行、和下一行隔开，看得出是哪个订阅的。行里的内容不动
-                constraints: BoxConstraints(minHeight: scaledExtent(context, 54) - (noted ? 8 : 0)),
+                constraints: BoxConstraints(minHeight: deskExtent(context, 59) - (noted ? 8 : 0)),
                 padding: EdgeInsets.only(top: 8, bottom: noted ? 0 : 8),
                 alignment: AlignmentDirectional.centerStart,
                 child: columns.layout(
@@ -641,10 +641,14 @@ class _NoInfo extends StatelessWidget {
 }
 
 /// 剩余流量：「163 GB / 200 GB」和按剩余比例画的一条。
+///
+/// 数字和旁边的名称、天数在一条线上：条的下面空 [_under]，这一块和名称那一块一样高。
 class _Traffic extends StatelessWidget {
   const _Traffic({required this.summary});
 
   final SubscriptionSummary? summary;
+
+  static const double _under = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -678,7 +682,7 @@ class _Traffic extends StatelessWidget {
             maxLines: 1,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 6 + _under),
         Container(
           key: const ValueKey('traffic-bar'),
           width: scaledExtent(context, 112),
@@ -698,6 +702,7 @@ class _Traffic extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: _under),
       ],
     );
   }

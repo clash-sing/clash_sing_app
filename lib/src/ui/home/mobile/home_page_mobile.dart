@@ -862,6 +862,8 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
+          // 块（按钮、切换、分隔线）到两边 edge；不在块里的字到 textEdge
+          const edge = DesktopLook.blockEdge, textEdge = DesktopLook.textEdge;
           // 窗口很宽时每一层都铺满内容区：曲线是这一段的底边，停在中间像是没画完；
           // 下面的节点比一张表宽时排成多列（见 ProxiesPageMobile），右边和曲线一起到内容区的边上
           // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
@@ -879,12 +881,13 @@ class _HomePageMobileState extends State<HomePageMobile>
             ),
           ];
           // 出站模式的三个词都写成一行至少要多宽；出口那一段最多多宽（胶囊按最宽的算）
-          final modeNeed = fitLabelsMinWidth(context, modeLabels);
-          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + 4 + pointerExtent(48);
-          final exitBelow = modeNeed > box.maxWidth - 24 - 19 - 12 - exitMax;
+          const modeStyle = TextStyle(fontSize: AppType.s13);
+          final modeNeed = fitLabelsMinWidth(context, modeLabels, style: modeStyle);
+          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + pointerExtent(48);
+          final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
           // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
-          final modeRow = box.maxWidth - 24 - 19 - (exitBelow ? 0 : 12 + exitMax);
+          final modeRow = box.maxWidth - edge * 2 - (exitBelow ? 0 : 12 + exitMax);
           final hintBelow = box.maxWidth < 660 || (modeRow - 14) / 2 < modeNeed;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -896,7 +899,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(textEdge, 18, edge, 0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -918,7 +921,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(textEdge, 18, textEdge, 0),
                     // App 打开时内核已经连着（没看到这一次连接的开始）就没有「本次」：两个网速占满这一行
                     child: ValueListenableBuilder<DateTime?>(
                       valueListenable: LiveTraffic.since,
@@ -928,7 +931,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                           const Expanded(flex: 3, child: KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true))),
                           if (since != null) ...const [
                             SizedBox(width: 16),
-                            // 这一次连接连了多久、用了多少：和「断开」右边对齐，压在读数的底线上
+                            // 这一次连接连了多久、用了多少：靠右，压在读数的底线上
                             Flexible(
                               flex: 2,
                               child: Padding(
@@ -957,7 +960,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               // 第二层：一排——出站模式和它的一句说明在左，出口在右。没有订阅时整层不画
               if (hasSub) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 19, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: edge),
                   child: KeyedSubtree(
                     key: const ValueKey('home-status'),
                     child: SizedBox(
@@ -978,9 +981,14 @@ class _HomePageMobileState extends State<HomePageMobile>
                                     child: KeyedSubtree(
                                       key: const ValueKey('home-mode'),
                                       child: ConstrainedBox(
-                                        // 三个词写成一行要的宽度比平常的上限还宽时（字多的语言、字号调大），按它们要的给
-                                        constraints: BoxConstraints(maxWidth: math.max(228.0, modeNeed)),
-                                        child: ClashModeSwitch(itemHeight: PointerDensity.control),
+                                        // 按最长的那个词留出左右的空，和别的页的切换一样
+                                        constraints: BoxConstraints(
+                                          maxWidth: labelsWidth(context, modeLabels, style: modeStyle, pad: SegmentCell.pad),
+                                        ),
+                                        child: ClashModeSwitch(
+                                          itemHeight: deskExtent(context, PointerDensity.segment),
+                                          style: modeStyle,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -994,9 +1002,10 @@ class _HomePageMobileState extends State<HomePageMobile>
                                         : Text(
                                             modeHint,
                                             key: const ValueKey('home-mode-hint'),
-                                            maxLines: 1,
+                                            // 字多的语言折成两行，这一排放得下
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontSize: 12, color: tone.mut),
+                                            style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
                                           ),
                                   ),
                                 ],
@@ -1012,13 +1021,13 @@ class _HomePageMobileState extends State<HomePageMobile>
                 // 三个词和出口放不进一排：出口自己占一行，靠左，三个词不折成两截
                 if (exitBelow)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 19, 4),
+                    padding: const EdgeInsets.fromLTRB(textEdge, 0, edge, 4),
                     child: Row(children: exit),
                   ),
                 // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
                 if (modeHint != null && hintBelow)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 19, 8),
+                    padding: const EdgeInsets.fromLTRB(textEdge, 0, textEdge, 8),
                     child: Text(
                       modeHint,
                       key: const ValueKey('home-mode-hint'),
@@ -1028,7 +1037,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
               ],
-              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 0), child: line()),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: edge), child: line()),
               const SizedBox(height: 6),
               // 第三层：换节点
               Expanded(
@@ -1360,7 +1369,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
               // 最下面一行：订阅是哪个，现在的出口
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 19, 10),
+                padding: const EdgeInsets.fromLTRB(DesktopLook.textEdge, 0, DesktopLook.blockEdge, 10),
                 child: Row(
                   children: [
                     Expanded(
@@ -1948,7 +1957,8 @@ class _HomePageMobileState extends State<HomePageMobile>
             ),
           ),
           ),
-          const SizedBox(width: 4),
+          // 鼠标操作的平台上圆在可点的那一格里靠右，左边已经空出 8
+          if (!isDesktopPlatform) const SizedBox(width: 4),
           _MiniButton(
             icon: CsIcons.refresh,
             tooltip: l10n.refreshIp,
@@ -2648,6 +2658,8 @@ class _MiniButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    // 和旁边的出口 IP 一样高
+    final size = CapsuleSize.readout.heightOn(context, grow: isDesktopPlatform);
     return Tooltip(
       message: tooltip,
       // 读屏名称已经在按钮上：提示文字不再单独挂一个同名节点
@@ -2660,11 +2672,12 @@ class _MiniButton extends StatelessWidget {
           width: pointerExtent(48),
           height: pointerExtent(48),
           child: Align(
-            alignment: Alignment.centerLeft,
+            // 鼠标操作的平台：圆的右边就是这一排的右边
+            alignment: isDesktopPlatform ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
               key: const ValueKey('exit-ip-refresh-body'),
-              width: 26,
-              height: 26,
+              width: size,
+              height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 // 鼠标操作的平台：内容面在深色下就是面板色，用面板色的圆看不见；用控件的底色

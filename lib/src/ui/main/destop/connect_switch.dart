@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -32,8 +33,8 @@ class ConnectSwitch extends StatefulWidget {
 }
 
 class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProviderStateMixin {
-  static const double _width = 46;
-  static const double _height = 26;
+  static const double _width = DesktopLook.toggleWidth;
+  static const double _height = DesktopLook.toggleHeight;
   static const double _knob = 20;
 
   bool _focused = false;

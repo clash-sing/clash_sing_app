@@ -279,6 +279,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
+  /// 带下拉箭头的胶囊：箭头画出来的边比图标的框往里 4.5，看得见的边正好缩进 10。
+  static const _menuPadding = EdgeInsets.only(left: 14, right: DesktopLook.textIndent - 4.5);
+
   /// 工具栏那一行。[extraEnd] 是右边多留出来的宽度。
   Widget _buildToolbarRow(BuildContext context, double extraEnd) {
     final l10n = S.of(context);
@@ -339,7 +342,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     key: const ValueKey('proxies-sort-inline'),
                     size: barSize,
                     grow: false,
-                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    padding: _menuPadding,
                     color: tone.card,
                     semanticLabel: '${l10n.sortBy}${l10n.a11ySeparator}${_sortLabel(context, sort)}',
                     onTap: () {
@@ -355,7 +358,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleLabel(l10n.labeledValue(l10n.sortBy, _sortLabel(context, sort)), size: barSize, color: tone.ink),
+                        CapsuleValueLabel(label: l10n.sortBy, value: _sortLabel(context, sort), size: barSize),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
@@ -369,7 +372,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     key: const ValueKey('proxies-view-inline'),
                     size: barSize,
                     grow: false,
-                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    padding: _menuPadding,
                     color: tone.card,
                     // 写的是现在的样子
                     semanticLabel: '${l10n.viewMode}${l10n.a11ySeparator}${grid ? gridLabel : l10n.viewList}',
@@ -388,7 +391,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleLabel(l10n.labeledValue(l10n.viewMode, grid ? gridLabel : l10n.viewList), size: barSize, color: tone.ink),
+                        CapsuleValueLabel(label: l10n.viewMode, value: grid ? gridLabel : l10n.viewList, size: barSize),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
@@ -834,8 +837,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               : hovered
               ? DesktopLook.hover(tone)
               : tone.card.withValues(alpha: 0),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          minHeight: scaledExtent(context, 50),
+          padding: const EdgeInsets.symmetric(horizontal: DesktopLook.textIndent, vertical: 6),
+          minHeight: deskExtent(context, PointerDensity.cell),
           onTap: () => controller.animateTo(i),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -954,7 +957,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             key: const ValueKey('proxies-all-groups'),
             size: CapsuleSize.header,
             grow: false,
-            padding: const EdgeInsets.only(left: 14, right: 8),
+            // 箭头画出来的边比图标的框往里 6：看得见的边正好缩进 10
+            padding: const EdgeInsets.only(left: 14, right: DesktopLook.textIndent - 6),
             color: tone.card,
             semanticLabel: l10n.allNodes,
             onTap: () {
@@ -1025,7 +1029,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       key: const ValueKey('proxies-test'),
       size: CapsuleSize.header,
       grow: false,
-      padding: const EdgeInsets.only(left: 12, right: 15),
+      padding: EdgeInsets.only(left: 12, right: _dense ? DesktopLook.textIndent : 15),
       // 面板底色、正文色的字：深蓝只留给「选中」，这一页选中的是代理组标签和节点
       color: tone.card,
       semanticLabel: l10n.testLatency,
@@ -1054,7 +1058,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         key: const ValueKey('proxies-not-connected'),
         decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 6, 6),
+          padding: const EdgeInsetsDirectional.fromSTEB(DesktopLook.textIndent, 6, 6, 6),
           child: Row(
             children: [
               Expanded(
@@ -1130,7 +1134,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return SizedBox(
       key: const ValueKey('proxies-group-tabs'),
       // 系统字号调大时跟着长高，不裁字
-      height: scaledExtent(context, _dense ? PointerDensity.row : 48),
+      height: _dense ? deskExtent(context, PointerDensity.row) : scaledExtent(context, 48),
       child: EdgeFade(
         // 还能往哪一头滚，哪一头渐隐：最边上的一项不被一刀切掉
         child: SingleChildScrollView(
@@ -1144,9 +1148,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           minTouchHeight: _dense ? PointerDensity.control : 48,
           onSelect: controller.animateTo,
           labelOf: (i) => state.groups[i].tag,
-          itemBuilder: (context, i, selected) => Padding(
-            padding: EdgeInsets.symmetric(horizontal: _dense ? 11 : 13, vertical: _dense ? 5 : 9),
-            child: CjkLift(
+          itemBuilder: (context, i, selected) {
+            final label = CjkLift(
               text: state.groups[i].tag,
               fontSize: AppType.s13,
               child: Text(
@@ -1155,8 +1158,11 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 maxLines: 1,
                 style: const TextStyle(fontSize: AppType.s13),
               ),
-            ),
-          ),
+            );
+            return _dense
+                ? SegmentCell(child: label)
+                : Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9), child: label);
+          },
         ),
       ),
       ),
@@ -1413,7 +1419,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               // 行高固定，不随宽度比例变：大字号下文字不会被裁
-              mainAxisExtent: (_dense ? PointerDensity.cell : 48) * scale.clamp(1.0, 1.6),
+              mainAxisExtent: _dense ? deskExtent(context, PointerDensity.cell) : 48 * scale.clamp(1.0, 1.6),
               crossAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
               mainAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
             ),

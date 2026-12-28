@@ -48,10 +48,11 @@ class SettingsPageDesktop extends StatefulWidget {
 
 class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
   /// 卡片到内容面的边：和订阅、规则两页表格的行底色同一条线。
-  static const double _edge = 14;
+  static const double _edge = DesktopLook.blockEdge;
 
-  /// 放标题的地方到内容面的边：标题的字自己再往里 [PageTitle.edgeInset] + 2，落在 16。
-  static const double _titleStart = 16 - PageTitle.edgeInset - 2;
+  /// 放标题的地方到内容面的边：标题自己再往里 [PageTitle.edgeInset]，它的字和别的页一样落在
+  /// [DesktopLook.textEdge]。
+  static const double _titleStart = _edge - PageTitle.edgeInset;
 
   String? _singBoxVersion;
 
@@ -136,7 +137,6 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
             // 滚动区占满整个宽度，滚动条在窗口边上；内容靠侧栏
             return SingleChildScrollView(
               key: const ValueKey('settings-list'),
-              // 标题的字和别的页一样，离内容面的边 16；卡片再往外一点，到 [_edge]
               padding: const EdgeInsetsDirectional.fromSTEB(_titleStart, 12, _edge, 24),
               child: Align(
                 alignment: AlignmentDirectional.topStart,
@@ -201,7 +201,8 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
         title: isMacOS ? l10n.localProxyPort : l10n.systemProxyPort,
         note: actual == null || actual == state.mixedPort ? null : l10n.systemProxyPortActual('$actual'),
         value: '${state.mixedPort}',
-        width: scaledExtent(context, 92),
+        // 放得下 5 位数字和靠右的「已保存」
+        width: deskExtent(context, 120),
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
         normalize: (text) => switch (int.tryParse(text)) {
@@ -370,8 +371,8 @@ class _Group extends StatelessWidget {
   /// 卡片的圆角。
   static const double radius = 10;
 
-  /// 一行最矮这么高：只有名字的行和带一行说明的行一样高。
-  static const double rowHeight = 52;
+  /// 一行最矮这么高（默认字号下，见 [deskExtent]）：只有名字的行和带一行说明的行一样高。
+  static const double rowHeight = 57;
 
   @override
   Widget build(BuildContext context) {
@@ -389,7 +390,7 @@ class _Group extends StatelessWidget {
         listTileTheme: theme.listTileTheme.copyWith(
           dense: true,
           // 有没有说明都一样高；名字和说明作为一块在行里垂直居中
-          minTileHeight: scaledExtent(context, rowHeight),
+          minTileHeight: deskExtent(context, rowHeight),
           minVerticalPadding: 8,
           // 右边的字和左边的名字同一套字样；不给的话框架用小标签的字样，字距偏大
           leadingAndTrailingTextStyle: theme.listTileTheme.titleTextStyle,
@@ -531,13 +532,24 @@ class _ActionRow extends StatelessWidget {
   );
 }
 
-/// 一行右边的字和图标。图标都占一样宽，一列对齐。
+/// 一行右边的字和图标。图标都占一样宽，看得见的右边和输入框、开关对齐在一条线上。
 class _Trailing extends StatelessWidget {
   const _Trailing({required this.icon, this.text, this.spinning = false});
 
   final String? text;
   final IconData icon;
   final bool spinning;
+
+  static const double _size = 20;
+
+  /// 图标的框里，图形右边空着多少：各个图标不一样，不挪的话看起来都比输入框、开关缩进去一截。
+  static double _blank(IconData icon) => switch (icon) {
+    CsIcons.expandMore => 5,
+    CsIcons.chevronRight => 7,
+    CsIcons.refresh => 3,
+    CsIcons.openInNew => 2.5,
+    _ => 0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -552,12 +564,14 @@ class _Trailing extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
-        // 图标占的宽和图标一样：右边缘和输入框、开关对齐在同一条线上
-        SizedBox(
-          width: 20,
-          child: SpinWhile(
-            active: spinning,
-            child: Icon(icon, size: 20, color: tone.mut),
+        Transform.translate(
+          offset: Offset(_blank(icon), 0),
+          child: SizedBox(
+            width: _size,
+            child: SpinWhile(
+              active: spinning,
+              child: Icon(icon, size: _size, color: tone.mut),
+            ),
           ),
         ),
       ],

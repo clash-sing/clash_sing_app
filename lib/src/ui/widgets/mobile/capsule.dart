@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -7,6 +8,8 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 胶囊只有三档。高度、字号、字重跟着档走，不在各页自己定。
+/// 写的高度是手机和平板上的；鼠标操作的平台上读数是 [PointerDensity.readout]，另外两档都是
+/// 按钮的高度 [PointerDensity.control]（见 [heightOn]）。
 enum CapsuleSize {
   /// 读数：一块能点的读数（主页的出口 IP）。高 26，11 号 w600。
   readout(26, AppType.s11, FontWeight.w600, EdgeInsets.symmetric(horizontal: 9), null),
@@ -20,7 +23,7 @@ enum CapsuleSize {
 
   const CapsuleSize(this.height, this.fontSize, this.weight, this.padding, this.lineHeight);
 
-  /// 看得见的高度。可点的高度一律是 48（鼠标操作的平台：看得见的最高 32，可点 36）。
+  /// 看得见的高度（手机和平板）。可点的高度一律是 48（鼠标操作的平台 36）。
   final double height;
   final double fontSize;
   final FontWeight weight;
@@ -30,6 +33,16 @@ enum CapsuleSize {
 
   /// 文字的行高倍数；不给就用字体自己的。
   final double? lineHeight;
+
+  /// 看得见的那一块在这里多高。[grow]：跟着系统字号长高。
+  double heightOn(BuildContext context, {bool grow = true}) {
+    if (isDesktopPlatform) {
+      final base = this == readout ? PointerDensity.readout : PointerDensity.control;
+      return grow ? deskExtent(context, base) : base;
+    }
+    // 取整：不取整时上下边落在半个像素上，看起来发虚
+    return grow ? scaledExtent(context, height).roundToDouble() : height;
+  }
 }
 
 /// 胶囊：一块圆头的小底色，里面一个词或一个读数，整块能点。
@@ -104,8 +117,6 @@ class Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = maxWidth;
-    // 鼠标操作的平台：最高 32（标题栏那一档从 38 收下来），可点的高度 36
-    final height = isDesktopPlatform && size.height > PointerDensity.control ? PointerDensity.control : size.height;
     Widget body(Color fill) => Pressable(
       scale: 0.96,
       focusRadius: const BorderRadius.all(Radius.circular(999)),
@@ -129,8 +140,7 @@ class Capsule extends StatelessWidget {
       onTap: onTap,
       child: Container(
         key: bodyKey,
-        // 取整：不取整时上下边落在半个像素上，看起来发虚
-        height: grow ? scaledExtent(context, height).roundToDouble() : height,
+        height: size.heightOn(context, grow: grow),
         constraints: BoxConstraints(minWidth: minWidth ?? 0, maxWidth: max ?? double.infinity),
         padding: padding ?? size.padding,
         decoration: ShapeDecoration(shape: const StadiumBorder(), color: fill),
@@ -179,4 +189,40 @@ class CapsuleLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 「名称 值」写成一句（「排序 默认」）：名称淡、常规字重，值用这一句自己的样式，一眼看到的是值。
+/// 两者的先后和中间的标点跟着语言走。
+TextSpan labeledValueSpan(BuildContext context, String label, String value) {
+  final text = S.of(context).labeledValue(label, value);
+  final at = text.lastIndexOf(value);
+  return TextSpan(
+    children: [
+      TextSpan(
+        text: text.substring(0, at),
+        style: TextStyle(fontWeight: FontWeight.w400, color: AppTone.of(context).mut),
+      ),
+      TextSpan(text: text.substring(at)),
+    ],
+  );
+}
+
+/// 胶囊里的「名称 值」，见 [labeledValueSpan]。
+class CapsuleValueLabel extends StatelessWidget {
+  const CapsuleValueLabel({super.key, required this.label, required this.value, required this.size});
+
+  final String label;
+  final String value;
+  final CapsuleSize size;
+
+  @override
+  Widget build(BuildContext context) => CjkLift(
+    text: '$label$value',
+    fontSize: size.fontSize,
+    child: Text.rich(
+      labeledValueSpan(context, label, value),
+      maxLines: 1,
+      style: CapsuleLabel.styleOf(size, AppTone.of(context).ink),
+    ),
+  );
 }

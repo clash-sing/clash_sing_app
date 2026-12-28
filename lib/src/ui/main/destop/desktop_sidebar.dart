@@ -76,10 +76,8 @@ class DesktopSidebar extends StatelessWidget {
   /// 导航项的行高。
   static const double _itemHeight = 48;
 
-  /// 鼠标操作的平台上导航项的行高和间隔：比表格的行（[PointerDensity.row]）高，项与项之间拉开。
-  /// 侧栏一直在、只有五六项，图标和字比页面里的正文大一号。
-  static const double _denseItemHeight = 42;
-  static const double _denseItemGap = 4;
+  /// 鼠标操作的平台上侧栏一直在、只有五六项：图标和字比页面里的正文大一号
+  /// （行高和间隔是 [PointerDensity.nav]、[PointerDensity.navGap]）。
   static const double _denseIcon = 22;
   static const double _denseLabel = 15;
 
@@ -208,8 +206,8 @@ class DesktopSidebar extends StatelessWidget {
                     count: items.length,
                     selected: logsSelected && onLogs != null ? items.length - 1 : index,
                     // 系统字号调大时跟着长高
-                    itemHeight: dense ? scaledExtent(context, _denseItemHeight) : _itemHeight,
-                    gap: dense ? _denseItemGap : Tiles.gap,
+                    itemHeight: dense ? deskExtent(context, PointerDensity.nav) : _itemHeight,
+                    gap: dense ? PointerDensity.navGap : Tiles.gap,
                     radius: dense ? PointerDensity.radius : null,
                     flat: dense,
                     slabColor: isDesktopPlatform ? desk.slab : null,

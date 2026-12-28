@@ -45,7 +45,8 @@ class PageTitle extends StatelessWidget {
             _atEdge(leading!, left: true),
             const SizedBox(width: 8),
           ] else
-            const SizedBox(width: 2 + edgeInset),
+            // 鼠标操作的平台：和下面的表格、说明的字在一条竖线上
+            SizedBox(width: (isDesktopPlatform ? DesktopLook.textIndent : 2) + edgeInset),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -87,18 +88,17 @@ class PageTitle extends StatelessWidget {
 }
 
 /// 标题栏最靠边的那一个：圆形按钮（看得见的圆 38、可点 48）直接贴着标题栏的边，圆的边
-/// 正好落在页面内容的边上；别的（带字的胶囊等）缩进 [PageTitle.edgeInset]，同样对齐。
-Widget _atEdge(Widget item, {required bool left}) => item is RoundIconButton && item.size == 38
-    // 鼠标的尺寸下圆是 30、可点 36，四周只多出 3：补上差的 2，圆的边仍落在内容的边上
-    ? (isDesktopPlatform
-          ? Padding(padding: EdgeInsets.only(left: left ? 2 : 0, right: left ? 0 : 2), child: item)
-          : item)
+/// 正好落在页面内容的边上；别的（带字的胶囊、鼠标操作的平台上看得见和可点一样大的圆）
+/// 缩进 [PageTitle.edgeInset]，同样对齐。
+Widget _atEdge(Widget item, {required bool left}) => item is RoundIconButton && item.size == 38 && !isDesktopPlatform
+    ? item
     : Padding(
         padding: EdgeInsets.only(left: left ? PageTitle.edgeInset : 0, right: left ? 0 : PageTitle.edgeInset),
         child: item,
       );
 
-/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。鼠标操作的平台上圆是 30，可点 36。
+/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。鼠标操作的平台上圆和别的按钮一样高
+/// （[PointerDensity.control]），里面的图标 20。
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -128,8 +128,12 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    // 鼠标操作的平台：看得见的圆小 8（最小 24），可点的范围 36
-    final size = !isDesktopPlatform || this.size <= 24 ? this.size : (this.size - 8 < 24 ? 24.0 : this.size - 8);
+    // 鼠标操作的平台：平常的一颗（38）和按钮一样高；另外指定了小尺寸的小 8（最小 24）
+    final size = !isDesktopPlatform || this.size <= 24
+        ? this.size
+        : this.size == 38
+        ? PointerDensity.control
+        : (this.size - 8 < 24 ? 24.0 : this.size - 8);
     final least = pointerExtent(48);
     final touch = size < least ? least : size;
     return Tooltip(
@@ -157,7 +161,7 @@ class RoundIconButton extends StatelessWidget {
                   child ??
                   Icon(
                     icon,
-                    size: size * 0.53,
+                    size: isDesktopPlatform && this.size == 38 ? 20 : size * 0.53,
                     color: iconColor ?? (primary ? tone.onSel : tone.ink),
                   ),
             ),
@@ -534,8 +538,9 @@ class CsSwitch extends StatelessWidget {
       tween: Tween(end: value ? 1 : 0),
       duration: Motion.fade,
       builder: (context, t, child) => Container(
-        width: 44,
-        height: 26,
+        // 鼠标操作的平台和侧栏的连接开关一样大
+        width: isDesktopPlatform ? DesktopLook.toggle.width : 44,
+        height: isDesktopPlatform ? DesktopLook.toggle.height : 26,
         // 描边 2 也占内边距：1 + 2 = 3，圆钮才是代码写的大小
         padding: EdgeInsets.all(isDesktopPlatform ? 3 : 1),
         // 关闭态：灰色描边加灰色圆钮（对面板不低于 3:1），不靠一层很淡的底色。
@@ -921,10 +926,10 @@ class IdleActionButton extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : onTap,
-            // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
+            // 只在鼠标操作的平台出现
             child: Container(
               constraints: const BoxConstraints(minWidth: 148),
-              height: PointerDensity.row + 4,
+              height: PointerDensity.primary,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
                 child: Center(
