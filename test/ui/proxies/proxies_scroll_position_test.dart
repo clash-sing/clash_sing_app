@@ -42,6 +42,31 @@ void main() {
     expect(toList, everyElement([top]));
   }, variant: all);
 
+  testWidgets('换成多列以后没有再滚，换排序方式，再换回单列：最上面是换回之前露在最上面那一排里的节点', (tester) async {
+    // 订阅里的顺序是倒着的：按名称排以后，每个节点都换了地方
+    await rig.open(tester, {'proxy': nodes(300).reversed.toList(), 'second': nodes(3)});
+    nodePosition(tester).jumpTo(6000);
+    await tester.pump();
+    await chooseView(tester, '多列');
+    await tester.pumpAndSettle();
+    final pixels = nodePosition(tester).pixels;
+    final before = topNodes(tester);
+
+    await tester.tap(find.byKey(const ValueKey('proxies-sort-inline')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('名称').last);
+    await tester.pumpAndSettle();
+    expect(SettingsStorage().proxiesSortMode, ProxiesSortMode.name, reason: '前提：换了排序方式');
+    expect(nodePosition(tester).pixels, pixels, reason: '换排序方式不改变滚动位置');
+    final row = topNodes(tester);
+    expect(row.toSet().intersection(before.toSet()), isEmpty, reason: '前提：这个位置上换成了别的节点');
+
+    await chooseView(tester, '单列');
+    for (final top in await framesOfTop(tester)) {
+      expect(row, contains(top.single), reason: '换回单列以后，最上面不是换之前最上面那一排里的节点');
+    }
+  }, variant: all);
+
   testWidgets('靠近末尾时换成多列：停在末尾，不空白也不弹；换回来还是原来那个节点', (tester) async {
     await rig.open(tester, {'proxy': nodes(100), 'second': nodes(3)});
     nodePosition(tester).jumpTo(3000);

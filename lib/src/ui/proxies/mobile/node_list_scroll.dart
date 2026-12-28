@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -101,6 +102,9 @@ class NodeListScroll extends ScrollController {
       _saved = null;
       _layout = layout;
       _order = order;
+    } else if (!listEquals(tags, _tags)) {
+      // 换了排序方式、节点多了少了：同一个像素上已经是别的节点
+      _landed = null;
     }
     _tags = tags;
     _step = step;
