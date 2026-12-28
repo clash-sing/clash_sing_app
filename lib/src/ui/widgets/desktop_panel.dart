@@ -23,7 +23,10 @@ Future<T?> showDesktopDialog<T>(
       useRootNavigator: true,
       barrierDismissible: barrierDismissible,
       barrierColor: DesktopDialogRoute.scrimOf(context),
-      animationStyle: AnimationStyle(duration: Motion.fade, reverseDuration: Motion.fade),
+      // 系统关了动画：直接出现、直接收掉，和顶条的压暗同步
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : AnimationStyle(duration: Motion.fade, reverseDuration: Motion.fade),
       builder: builder,
     );
   } finally {

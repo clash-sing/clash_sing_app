@@ -119,8 +119,12 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
     return context == null ? null : scrimOf(context);
   }
 
+  // 系统关了动画：直接出现、直接收掉，和顶条的压暗同步
   @override
-  Duration get transitionDuration => Motion.fade;
+  Duration get transitionDuration {
+    final context = navigator?.context;
+    return context != null && MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade;
+  }
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
