@@ -554,10 +554,14 @@ class _LogPageMobileState extends State<LogPageMobile> {
             padding: EdgeInsets.fromLTRB(side, 4, side, 0),
             sliver: SliverList.builder(
               itemCount: anchor,
-              itemBuilder: (context, index) => Column(
-                key: ObjectKey(logs[anchor - 1 - index]),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [_buildRow(context, appColors, logs[anchor - 1 - index]), _buildLine(context)],
+              addSemanticIndexes: false,
+              itemBuilder: (context, index) => _indexed(
+                logs,
+                anchor - 1 - index,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_buildRow(context, appColors, logs[anchor - 1 - index]), _buildLine(context)],
+                ),
               ),
             ),
           ),
@@ -567,8 +571,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
             padding: EdgeInsets.fromLTRB(side, anchor == 0 ? 4 : 0, side, 24 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverList.separated(
               itemCount: logs.length - anchor,
+              addSemanticIndexes: false,
               separatorBuilder: (context, _) => _buildLine(context),
-              itemBuilder: (context, index) => _buildRow(context, appColors, logs[anchor + index]),
+              itemBuilder: (context, index) =>
+                  _indexed(logs, anchor + index, _buildRow(context, appColors, logs[anchor + index])),
             ),
           ),
         ],
@@ -577,6 +583,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   static const _rowsFrom = ValueKey('logs-from');
+
+  /// 读屏报「第几行」用的序号：在整份列表里数。框架自己数的话，两段各从 0 开始，前面一段还是倒着的。
+  Widget _indexed(List<SingBoxLog> logs, int at, Widget child) =>
+      IndexedSemantics(key: ObjectKey(logs[at]), index: at, child: child);
 
   /// 日志是读数：一条一段，中间一条细线，没有底色。鼠标操作的平台上行距收紧：一屏多看几行。
   Widget _buildLine(BuildContext context) =>
