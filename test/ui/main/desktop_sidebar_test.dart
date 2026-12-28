@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -33,6 +34,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        scrollBehavior: const AppScrollBehavior(),
         theme: theme ?? lightTheme,
         locale: locale,
         localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
@@ -222,11 +224,9 @@ void main() {
     (TargetPlatform.macOS, 700.0, true, false),
   ]) {
     testWidgets('导航高 $height${always ? '、系统设成始终显示滚动条' : ''}：不用先滚就${shown ? '看得到' : '没有'}滚动条', (tester) async {
-      await pump(
-        tester,
-        height: height,
-        theme: appTheme(Brightness.light, connected: false, scrollbarsAlwaysShown: always),
-      );
+      macScrollbarsAlwaysShown.value = always;
+      addTearDown(() => macScrollbarsAlwaysShown.value = false);
+      await pump(tester, height: height, theme: appTheme(Brightness.light, connected: false));
       await tester.pump(const Duration(seconds: 2));
       final bar = find.descendant(of: find.byType(DesktopSidebar), matching: find.byWidgetPredicate((w) => w is RawScrollbar));
       final thumb = ScrollbarTheme.of(tester.element(find.byType(SlideGrid))).thumbColor!.resolve({})!;

@@ -567,6 +567,9 @@ class SZh extends S {
   String get menuPaste => '粘贴';
 
   @override
+  String get menuPasteAndMatchStyle => '粘贴并匹配样式';
+
+  @override
   String get menuDelete => '删除';
 
   @override
@@ -2560,6 +2563,9 @@ class SZhHant extends SZh {
 
   @override
   String get menuPaste => '貼上';
+
+  @override
+  String get menuPasteAndMatchStyle => '貼上並符合樣式';
 
   @override
   String get menuDelete => '刪除';

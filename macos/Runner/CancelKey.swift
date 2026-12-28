@@ -7,7 +7,8 @@ extension NSEvent {
   /// 在窗口这里换一次，对话框、菜单、输入框、二级页面里处理 Esc 的地方就都认 ⌘. 了。
   var escapeForCommandPeriod: [NSEvent]? {
     guard type == .keyDown, charactersIgnoringModifiers == ".",
-          modifierFlags.intersection([.command, .shift, .option, .control]) == .command else {
+          // 不看 ⇧：有的键盘布局上句点要按着 ⇧ 才打得出来
+          modifierFlags.intersection([.command, .option, .control]) == .command else {
       return nil
     }
     // 一直按着时只算第一下

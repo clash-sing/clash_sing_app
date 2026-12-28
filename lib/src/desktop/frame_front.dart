@@ -198,7 +198,7 @@ class _OnWindowFrameState extends State<OnWindowFrame> with _OnFront {
         // 导航放不下时的滚动条：默认按主题的明暗取色，浅色主题连上以后是深色压在深蓝上。
         // 停着也画：默认只在滚动时出现，看不出下面还有几项（Mac 上照系统的设置）
         scrollbarTheme: ScrollbarThemeData(
-          thumbVisibility: overflowThumbVisibility ?? theme.scrollbarTheme.thumbVisibility,
+          thumbVisibility: overflowThumbVisibility,
           thumbColor: WidgetStateProperty.resolveWith(
             (states) => tone.frame.ink.withValues(
               alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? 0.65 : 0.5,

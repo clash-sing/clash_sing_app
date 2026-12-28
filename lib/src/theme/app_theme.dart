@@ -161,13 +161,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
       );
 }
 
-ThemeData _buildTheme(
-  Brightness brightness,
-  AppTone tone,
-  DesktopTone desktop, {
-  bool traditional = false,
-  bool scrollbarsAlwaysShown = false,
-}) {
+ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
   final sheet = isDesktopPlatform ? tone : tone.sheet(brightness);
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
@@ -373,7 +367,6 @@ ThemeData _buildTheme(
     // 鼠标操作的平台：滚动条平时也看得见，鼠标停在上面、拖着时更深（默认的平时只有一成，几乎看不出）
     scrollbarTheme: isDesktopPlatform
         ? ScrollbarThemeData(
-            thumbVisibility: scrollbarsAlwaysShown ? const WidgetStatePropertyAll(true) : null,
             thumbColor: WidgetStateProperty.resolveWith(
               (states) => tone.ink.withValues(
                 alpha: states.contains(WidgetState.dragged)
@@ -417,23 +410,16 @@ ThemeData _buildTheme(
 /// 明暗、是否连接、是否繁体的每种组合用到时建一次并缓存：同一份主题每次拿到的是同一个对象，
 /// 根部的 AnimatedTheme 才不会在无关的重建里空跑一遍渐变。
 /// 键里带上是不是鼠标操作的平台：主题里有几处按它取值。
-final Map<(Brightness, bool, bool, bool, bool), ThemeData> _themes = {};
+final Map<(Brightness, bool, bool, bool), ThemeData> _themes = {};
 
 /// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字用哪个字体）。
-/// [scrollbarsAlwaysShown]：滚动条停着也画（见 `macScrollbarsAlwaysShown`）。
-ThemeData appTheme(
-  Brightness brightness, {
-  required bool connected,
-  bool traditional = false,
-  bool scrollbarsAlwaysShown = false,
-}) => _themes.putIfAbsent(
-  (brightness, connected, traditional, scrollbarsAlwaysShown, isDesktopPlatform),
+ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
+  (brightness, connected, traditional, isDesktopPlatform),
   () => _buildTheme(
     brightness,
     AppTone.resolve(brightness, connected: connected),
     DesktopTone.resolve(brightness, connected: connected),
     traditional: traditional,
-    scrollbarsAlwaysShown: scrollbarsAlwaysShown,
   ),
 );
 

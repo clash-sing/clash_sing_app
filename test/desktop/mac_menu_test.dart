@@ -34,7 +34,7 @@ void main() {
 
   test('「编辑」里只有用得上的项；⌘F 没有被菜单占走', () {
     final edit = titles.sublist(titles.indexOf('Edit') + 1, titles.indexOf('View'));
-    expect(edit, ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Delete', 'Select All']);
+    expect(edit, ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste and Match Style', 'Delete', 'Select All']);
     // 进出全屏是 ⌃⌘F，不是 ⌘F
     expect([for (final (title, key) in items) if (key == 'f') title], ['Enter Full Screen']);
   });

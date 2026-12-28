@@ -1169,6 +1169,12 @@ abstract class S {
   /// **'粘贴'**
   String get menuPaste;
 
+  /// 菜单栏「编辑」里：粘贴并匹配样式
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴并匹配样式'**
+  String get menuPasteAndMatchStyle;
+
   /// 菜单栏「编辑」里：删除
   ///
   /// In zh, this message translates to:

@@ -1214,7 +1214,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return false;
   }
 
-  /// 鼠标操作的平台：放不下时滚动条一直显示（不只在滚动、悬停时），下面还有内容时下沿渐隐。
+  /// 鼠标操作的平台：放不下时滚动条一直显示（不只在滚动、悬停时；Mac 上照系统设置），下面还有内容时下沿渐隐。
   static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform
       ? BottomFade(
           child: Builder(

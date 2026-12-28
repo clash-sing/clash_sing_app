@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 单独画的一面国旗：Windows 上画随包的图（emoji 字体的位图在 Windows 上按最近邻缩放，有锯齿），
-/// macOS 上也是（系统字体的旗同样字号下只有这份的四分之三大），别的平台、没有图的旗照旧画字。占位和读屏都和原来那段字一样。
+/// macOS 上也是（系统字体的旗同样字号下只有这份的四分之三大），别的平台、没有图的旗照旧画字。占位和原来那段字一样（macOS 上按图的大小），读屏读的都是那段字。
 void main() {
   final windows = TargetPlatformVariant.only(TargetPlatform.windows);
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);

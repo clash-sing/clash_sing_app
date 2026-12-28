@@ -21,6 +21,7 @@ Map<String, String> macMenuTitles(S l10n) => {
   'Cut': l10n.menuCut,
   'Copy': l10n.menuCopy,
   'Paste': l10n.menuPaste,
+  'Paste and Match Style': l10n.menuPasteAndMatchStyle,
   'Delete': l10n.menuDelete,
   'Select All': l10n.menuSelectAll,
   'View': l10n.menuView,

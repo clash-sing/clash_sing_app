@@ -591,6 +591,9 @@ class SEn extends S {
   String get menuPaste => 'Paste';
 
   @override
+  String get menuPasteAndMatchStyle => 'Paste and Match Style';
+
+  @override
   String get menuDelete => 'Delete';
 
   @override

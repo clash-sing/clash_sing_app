@@ -461,10 +461,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
 
   @override
   Widget build(BuildContext context) => isDesktopPlatform
-      ? ReducedMotionScope(
-          motion: ReducedMotion.instance,
-          child: ListenableBuilder(listenable: macScrollbarsAlwaysShown, builder: (context, _) => _build(context)),
-        )
+      ? ReducedMotionScope(motion: ReducedMotion.instance, child: Builder(builder: _build))
       : _build(context);
 
   Widget _build(BuildContext context) {
@@ -478,6 +475,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
       child: MaterialApp.router(
         themeAnimationDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
         scaffoldMessengerKey: scaffoldMessengerKey,
+        scrollBehavior: const AppScrollBehavior(),
         onGenerateTitle: (context) => S.of(context).appTitle,
         theme: themes.$1,
         darkTheme: themes.$2,
@@ -510,7 +508,6 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                 connected: connected,
                 // 鼠标操作的平台上汉字写明用哪个字体：繁体界面用繁体的系统字体
                 traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
-                scrollbarsAlwaysShown: macScrollbarsAlwaysShown.value,
               ),
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）

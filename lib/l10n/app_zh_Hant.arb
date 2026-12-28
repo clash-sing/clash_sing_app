@@ -184,6 +184,7 @@
   "menuCut": "剪下",
   "menuCopy": "拷貝",
   "menuPaste": "貼上",
+  "menuPasteAndMatchStyle": "貼上並符合樣式",
   "menuDelete": "刪除",
   "menuSelectAll": "全選",
   "menuView": "顯示方式",

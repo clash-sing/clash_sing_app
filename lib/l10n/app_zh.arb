@@ -213,6 +213,8 @@
   "@menuCopy": {"description": "菜单栏「编辑」里：拷贝（macOS 的叫法）"},
   "menuPaste": "粘贴",
   "@menuPaste": {"description": "菜单栏「编辑」里：粘贴"},
+  "menuPasteAndMatchStyle": "粘贴并匹配样式",
+  "@menuPasteAndMatchStyle": {"description": "菜单栏「编辑」里：粘贴并匹配样式"},
   "menuDelete": "删除",
   "@menuDelete": {"description": "菜单栏「编辑」里：删除"},
   "menuSelectAll": "全选",

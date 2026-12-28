@@ -184,6 +184,7 @@
   "menuCut": "Cut",
   "menuCopy": "Copy",
   "menuPaste": "Paste",
+  "menuPasteAndMatchStyle": "Paste and Match Style",
   "menuDelete": "Delete",
   "menuSelectAll": "Select All",
   "menuView": "View",
