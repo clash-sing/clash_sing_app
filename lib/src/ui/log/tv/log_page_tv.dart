@@ -172,7 +172,8 @@ class _LogPageTvState extends State<LogPageTv> {
         ],
       ),
       body: IndexedStack(
-        index: running ? 1 : 0,
+        // 断开以后收下的日志还在：留着给人看（连不上的原因就在里面），没有日志才写没连接
+        index: running || logState.logs.isNotEmpty ? 1 : 0,
         children: [
           Center(
             child: Text(
@@ -194,7 +195,6 @@ class _LogPageTvState extends State<LogPageTv> {
               child: Focus(
                 key: const ValueKey('tv-log-list'),
                 focusNode: _listNode,
-                canRequestFocus: running,
                 onKeyEvent: _onListKey,
                 onFocusChange: (focused) {
                   if (mounted && _listFocused != focused) setState(() => _listFocused = focused);

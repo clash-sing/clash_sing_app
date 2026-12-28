@@ -115,11 +115,4 @@ void main() {
     expect(button(tester, l10n.resumeLogs).icon, CsIconsFilled.playArrow);
     expect(circle(tester, l10n.resumeLogs).color, sel);
   }, variant: desktop);
-
-  testWidgets('手机上暂停键照旧是深蓝的', (tester) async {
-    await open(tester);
-    final l10n = S.of(tester.element(find.byType(LogPage)));
-    expect(button(tester, l10n.pauseLogs).icon, CsIcons.pause);
-    expect(button(tester, l10n.pauseLogs).primary, isTrue);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

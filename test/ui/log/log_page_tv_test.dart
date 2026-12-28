@@ -204,8 +204,18 @@ void main() {
     expect(find.text(S.of(context).noMatchingLogs), findsOneWidget);
   });
 
-  testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
-    final vm = _FakeLogCubit(_twoLogsState());
+  testWidgets('断开以后收下的日志还在，能清空', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStopped(), logVM: _FakeLogCubit(_twoLogsState()));
+    final l10n = S.of(tester.element(find.byType(LogPage)));
+    expect(find.text(l10n.serviceNotRunning), findsNothing);
+    expect(find.textContaining('日志内容'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(Focus.of(tester.element(find.textContaining('日志内容').first)).hasFocus, isTrue, reason: '遥控器进得到列表里');
+  });
+
+  testWidgets('未运行、也没有日志时显示占位文案且不启动监听', (tester) async {
+    final vm = _FakeLogCubit(_emptyState());
     await pumpLog(tester, proxyState: const ProxyStopped(), logVM: vm);
 
     final context = tester.element(find.byType(LogPage));

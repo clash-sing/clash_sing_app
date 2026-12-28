@@ -275,6 +275,18 @@ void main() {
       }
     });
 
+    testWidgets('手机：在接收时暂停键和旁边几颗一样，暂停了才用深蓝', (tester) async {
+      try {
+        for (final listening in [true, false]) {
+          await open(tester, TargetPlatform.android, listening: listening, rows: true);
+          final button = tester.widget<RoundIconButton>(find.byType(RoundIconButton).last);
+          expect(button.primary, !listening);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('手机：暂停时不加这几句', (tester) async {
       try {
         await open(tester, TargetPlatform.android, listening: false, rows: false);

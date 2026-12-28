@@ -30,14 +30,11 @@ class LogCubit extends Cubit<LogState> {
 
   /// 暂停着：收到的日志直接丢掉。
   ///
-  /// 不用订阅自己的暂停：日志流是广播流，暂停期间的事件会在订阅里一直攒着，没有上限；
-  /// 桌面上这一份是常驻的，暂停以后离开日志页，会一直攒到下一次回来。
+  /// 不用订阅自己的暂停：日志流是广播流，暂停期间的事件会在订阅里一直攒着，没有上限。
   bool _paused = false;
 
-  /// 常驻的那一份（桌面：从开始连接就收，断开以后留着，日志页开很久）。它暂停时直接丢掉
-  /// 新来的行，并且最多留 [maxLogs] 行：否则暂停着离开日志页会一直攒，内存只增不减。
-  /// 随页面新建的那一份（手机、平板、TV）不是这样：暂停用订阅自己的暂停，继续以后补回来；
-  /// 不设行数上限。
+  /// 常驻的那一份（桌面）：从开始连接就收，由连接状态带着开始，日志页开没开都收。
+  /// 不是常驻的（手机、平板、TV）由日志页带着开始，页面看不见时不收（见 [setVisible]）。
   final bool resident;
 
   static LogState _initialState() {
@@ -56,23 +53,25 @@ class LogCubit extends Cubit<LogState> {
   }
 
   void beginListening() {
-    if (_subscription == null) {
-      _subscription = _singBox.logStream.listen(_onLogs);
-    } else if (!resident) {
-      _subscription!.resume();
-    }
+    _subscription ??= _singBox.logStream.listen(_onLogs);
     _paused = false;
     emit(state.copyWith(isListening: true));
   }
 
   void pauseListening() {
-    if (resident) {
-      _paused = true;
-    } else if (!(_subscription?.isPaused ?? true)) {
-      // 已经暂停着就不再叠一层：订阅的暂停是计数的，叠了两层要继续两次才恢复
-      _subscription?.pause();
-    }
+    _paused = true;
     emit(state.copyWith(isListening: false));
+  }
+
+  /// 日志页看不看得见。看不见时退掉日志流（没有人订阅，原生侧就不再往上送），收下的行留着；
+  /// 看得见了接着收，用户按过暂停的仍然停着。
+  void setVisible(bool visible) {
+    if (!visible) {
+      unawaited(_subscription?.cancel());
+      _subscription = null;
+    } else if (state.isListening) {
+      _subscription ??= _singBox.logStream.listen(_onLogs);
+    }
   }
 
   /// 按现在设置里的日志级别重新定可选的级别：新出现的级别默认打开，原来有的保留用户的选择，
@@ -107,7 +106,7 @@ class LogCubit extends Cubit<LogState> {
     final all = [...state.logs, ...added];
     emit(
       state.copyWith(
-        logs: resident && all.length > maxLogs ? all.sublist(all.length - maxLogs) : all,
+        logs: all.length > maxLogs ? all.sublist(all.length - maxLogs) : all,
       ),
     );
   }
@@ -133,7 +132,7 @@ class LogCubit extends Cubit<LogState> {
 
   bool _visible(SingBoxLog log) => log.level == null || state.levelFilters[log.level] != false || _local[log] == true;
 
-  /// 常驻的那一份最多留这么多行；超过以后丢最旧的。
+  /// 最多留这么多行；超过以后丢最旧的。
   static const int maxLogs = 5000;
 
   void _onLogs(List<ClientLog> newLogs) {

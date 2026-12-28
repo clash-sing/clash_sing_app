@@ -13,9 +13,9 @@ import 'shell_rig.dart';
 void main() {
   setUp(SettingsStorage.mockInit);
 
-  const logs = ValueKey('desktop-status-logs');
+  const reason = ValueKey('desktop-status-failure');
 
-  testWidgets('平板（宽 900）：侧栏里没有那一层过渡；连接失败时「看日志」直接出现，不是慢慢长出来', (tester) async {
+  testWidgets('平板（宽 900）：侧栏里没有那一层过渡；连接失败的原因直接出现，不是慢慢长出来', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final rig = ShellRig();
     addTearDown(rig.dispose);
@@ -27,15 +27,15 @@ void main() {
       await tester.pump();
       await tester.pump();
       // 这一帧就是最终的样子：位置和大小之后不再变
-      final first = tester.getRect(find.byKey(logs));
+      final first = tester.getRect(find.byKey(reason));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getRect(find.byKey(logs)), first);
+      expect(tester.getRect(find.byKey(reason)), first);
       await tester.pump(const Duration(seconds: 5));
-      expect(tester.getRect(find.byKey(logs)), first);
+      expect(tester.getRect(find.byKey(reason)), first);
       rig.vpn.push(const VpnState());
       await tester.pump();
       await tester.pump();
-      expect(find.byKey(logs), findsNothing);
+      expect(find.byKey(reason), findsNothing);
       await tester.pump(const Duration(seconds: 5));
     } finally {
       debugDefaultTargetPlatformOverride = null;

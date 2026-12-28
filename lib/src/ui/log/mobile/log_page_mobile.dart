@@ -20,7 +20,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
-import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection, SelectedContent;
@@ -310,11 +309,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 故延迟到第一帧渲染完成后再开始监听
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        // 常驻的那一份（桌面）由连接状态带着开始收；这里再开会把用户按下的暂停取消掉
-        final cubit = context.read<LogCubit>();
-        if (!cubit.resident && !cubit.state.isListening) cubit.beginListening();
-      }
+      // 常驻的那一份（桌面）由连接状态带着开始收；这里再开会把用户按下的暂停取消掉。
+      // 还没连上也先订阅着：平板停在这一页点了连接，从第一行起就收得到
+      final cubit = context.read<LogCubit>();
+      if (!cubit.resident && !cubit.state.isListening) cubit.beginListening();
     });
   }
 
@@ -324,6 +322,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final showing = TickerMode.valuesOf(context).enabled;
     if (showing == _showing) return;
     _showing = showing;
+    // 平板上离开以后这一页还在树里：看不见就不收
+    final cubit = context.read<LogCubit>();
+    if (!cubit.resident) cubit.setVisible(showing);
     if (!showing || !isDesktopPlatform) return;
     // 换到这一页：焦点放过来。等这一帧排完，那时主框架才让这一页接焦点
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -349,7 +350,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final showing = TickerMode.valuesOf(context).enabled;
     // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
     final inShell = DesktopShellScope.has(context);
-    // 搜索、复制全部、每行的时间、断开后保留上一次的日志：鼠标操作的平台才有
+    // 搜索、复制全部、每行的时间：鼠标操作的平台才有
     final desk = isDesktopPlatform;
     final body = Scaffold(
       backgroundColor: inShell ? Colors.transparent : null,
@@ -410,9 +411,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
                     tooltip: l10n.logLevel,
                     onTap: () => _showLevelFilter(context),
                   ),
-                  // 暂停 / 继续接收日志。没连接时没有日志可收，不显示。鼠标操作的平台上在接收时和旁边几颗
-                  // 一个样子（在接收是平常的状态），暂停了才用深蓝，提醒还停着；图标用实心的：线框的
-                  // 两条在 1 倍屏上看着像「00」
+                  // 暂停 / 继续接收日志。没连接时没有日志可收，不显示。在接收时和旁边几颗一个样子
+                  // （在接收是平常的状态），暂停了才用深蓝，提醒还停着。鼠标操作的平台上图标用实心的：
+                  // 线框的两条在 1 倍屏上看着像「00」
                   if (running)
                     RoundIconButton(
                       icon: switch ((listening, desk)) {
@@ -422,7 +423,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                         (false, false) => CsIcons.playArrow,
                       },
                       tooltip: listening ? l10n.pauseLogs : l10n.resumeLogs,
-                      primary: !desk || !listening,
+                      primary: !listening,
                       onTap: listening ? cubit.pauseListening : cubit.beginListening,
                     ),
                 ],
@@ -458,7 +459,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
             Expanded(
               child: IndexedStack(
                 // 断开以后上一次的日志还在：留着给人看（连不上的原因就在里面），没有日志才写没连接
-                index: running || (desk && hasLogs) ? 1 : 0,
+                index: running || hasLogs ? 1 : 0,
                 children: [
                   if (desk)
                     const _NoLogsUntilConnected()

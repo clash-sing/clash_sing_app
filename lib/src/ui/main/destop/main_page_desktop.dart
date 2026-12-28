@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -68,6 +71,10 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   /// 日志页建过没有：第一次打开才建，之后留着（搜索词、滚到哪里不丢）。
   bool _logsBuilt = false;
 
+  /// 平板的日志：和日志页一起建。由这里拿着，侧栏才知道有没有日志可看。鼠标操作的平台用应用拿着的
+  /// 那一份（见 DesktopLog），这里是 null。
+  LogCubit? _logCubit;
+
   StatefulNavigationShell get _shell => widget.navigationShell;
 
   @override
@@ -83,6 +90,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     connectPreparing.removeListener(_onPreparing);
     desktopSettingsRequest.removeListener(_onOpenSettingsRequest);
     desktopProxiesRequest.removeListener(_onOpenProxiesRequest);
+    unawaited(_logCubit?.close());
     super.dispose();
   }
 
@@ -128,6 +136,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   void _showLogs() => setState(() {
     _logs = true;
     _logsBuilt = true;
+    if (!isDesktopPlatform) _logCubit ??= LogCubit();
   });
 
   void _go(int branch) {
@@ -244,6 +253,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                       phase: phase,
                       failure: failure,
                       onLogs: _showLogs,
+                      logs: _logCubit,
                       // 没有选中的订阅时主页不画状态带（连着的时候订阅被删了）：这一块照常写
                       onHome:
                           !_logs &&
@@ -286,7 +296,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                             if (_logsBuilt)
                               TickerMode(
                                 enabled: _logs,
-                                child: ExcludeFocus(excluding: !_logs, child: const LogPage()),
+                                child: ExcludeFocus(excluding: !_logs, child: LogPage(cubit: _logCubit)),
                               )
                             else
                               const SizedBox.shrink(),
@@ -339,7 +349,13 @@ class _ShellScaffold extends StatelessWidget {
 /// 侧栏里电源键上面那几行读数：从各个状态里取数，交给 [DesktopStatus] 写出来。
 /// 网速每秒变一次：只有它自己重建。
 class _SidebarStatus extends StatelessWidget {
-  const _SidebarStatus({required this.phase, required this.failure, required this.onLogs, required this.onHome});
+  const _SidebarStatus({
+    required this.phase,
+    required this.failure,
+    required this.onLogs,
+    required this.logs,
+    required this.onHome,
+  });
 
   /// 现在是不是在主页。鼠标操作的平台的主页自己都有：这一块不重复写。
   final bool onHome;
@@ -347,6 +363,9 @@ class _SidebarStatus extends StatelessWidget {
   final ConnectionPhase phase;
   final VpnErrorKind? failure;
   final VoidCallback onLogs;
+
+  /// 平板的日志；还没打开过日志页时为 null。鼠标操作的平台不看它。
+  final LogCubit? logs;
 
   @override
   Widget build(BuildContext context) {
@@ -367,7 +386,7 @@ class _SidebarStatus extends StatelessWidget {
     // 鼠标操作的平台的主页上不写：连着时的节点、模式、网速，没连上的原因和「看日志」，页面里都有
     if (onHome && isDesktopPlatform) return const SizedBox.shrink();
     if (phase == ConnectionPhase.failed) {
-      return ValueListenableBuilder<String?>(
+      Widget status(VoidCallback? onLogs) => ValueListenableBuilder<String?>(
         valueListenable: DesktopLog.failureReason,
         builder: (context, reason, _) =>
             DesktopStatus(
@@ -375,6 +394,15 @@ class _SidebarStatus extends StatelessWidget {
               reason: reason,
               onLogs: onLogs,
             ),
+      );
+      if (isDesktopPlatform) return status(onLogs);
+      // 平板上日志页打开过才收日志：一行都没有时点进去是空的，不放「看日志」
+      final logs = this.logs;
+      if (logs == null) return status(null);
+      return BlocSelector<LogCubit, LogState, bool>(
+        bloc: logs,
+        selector: (state) => state.logs.isNotEmpty,
+        builder: (context, hasLogs) => status(hasLogs ? onLogs : null),
       );
     }
     if (phase != ConnectionPhase.connected) return const SizedBox.shrink();
