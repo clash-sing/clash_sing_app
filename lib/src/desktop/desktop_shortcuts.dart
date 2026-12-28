@@ -66,8 +66,8 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.addSubscription => withPrimary('N'),
     DesktopCommand.search => withPrimary('F'),
     DesktopCommand.openLogs => withPrimary('6'),
-    // 和菜单栏里系统画的符号一样
-    DesktopCommand.togglePower => withPrimary(mac ? '↩' : 'Enter'),
+    // 不用菜单栏里的 ↩：emoji 字体里有它，会画成彩色的图
+    DesktopCommand.togglePower => withPrimary(mac ? '⏎' : 'Enter'),
     DesktopCommand.testLatency => mac ? '⌘R' : 'F5',
   };
 }

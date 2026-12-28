@@ -54,9 +54,9 @@ void main() {
       expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: true), '⌘R');
     });
 
-    test('回车键：Windows 写 Enter，macOS 写 ↩，和菜单栏里的写法一样', () {
+    test('回车键：Windows 写 Enter，macOS 写 ⏎（↩ 会落到 emoji 字体，画成彩色的图）', () {
       expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: false), 'Ctrl+Enter');
-      expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: true), '⌘↩');
+      expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: true), '⌘⏎');
     });
 
     test('设置：macOS 写系统通用的 ⌘,；Windows 写 Ctrl+5', () {
