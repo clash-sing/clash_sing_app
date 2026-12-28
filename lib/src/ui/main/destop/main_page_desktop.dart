@@ -51,7 +51,7 @@ class MainPageDesktop extends StatefulWidget {
   const MainPageDesktop({required this.navigationShell, super.key});
 
   /// 触控的平台上单列的页面最宽这么多，靠着侧栏排（见 [shellColumnMaxWidth]）。
-  /// 页面区够宽时主页、订阅、设置排两栏，不受它限制（见 [shellTwoPaneMin]）。
+  /// 页面区够宽时主页、订阅、设置排两栏、规则铺满，不受它限制（见 [shellTwoPaneMin]）。
   static const double contentMaxWidth = shellColumnMaxWidth;
 
   /// 触控的平台上屏幕矮于这么多（横放的手机）时侧栏只剩图标；主页也从这个高度起才排两栏（见 [homeShellLayoutOf]）。

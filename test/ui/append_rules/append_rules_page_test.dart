@@ -179,13 +179,13 @@ void main() {
     expect(clearance(), 16);
   });
 
-  testWidgets('平板、页面区很宽：内容最宽 640，靠着侧栏', (tester) async {
+  testWidgets('平板、页面区很宽：内容铺满页面区，右边不空一块', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1064, 752);
     addTearDown(tester.view.reset);
     await bootstrapDb(tester);
     await pumpPage(tester, inShell: true, sidebarShell: true);
-    expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 640, 752));
+    expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 1064, 752));
   });
 
   group('换主框架', () {
@@ -216,10 +216,10 @@ void main() {
       tester.view.physicalSize = Size(sidebar.value ? 1024 : 600, 900);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // 侧栏框架里最宽 640，靠着侧栏；手机框架里铺满。两边都占满高度
+      // 两种框架里都铺满
       expect(
         tester.getRect(find.byType(Scaffold)),
-        Rect.fromLTWH(0, 0, sidebar.value ? 640 : 600, 900),
+        Rect.fromLTWH(0, 0, sidebar.value ? 1024 : 600, 900),
       );
     }
 
