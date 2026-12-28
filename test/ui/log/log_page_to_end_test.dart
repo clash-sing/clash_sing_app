@@ -47,7 +47,7 @@ void main() {
       ClientLog(level: 4, message: 'line ${n++};${long && n.isEven ? ' node-a example.com' * 6 : ''}'),
   ]);
 
-  Future<ScrollPosition> open(WidgetTester tester, {bool long = false}) async {
+  Future<ScrollPosition> open(WidgetTester tester, {bool long = false, int count = 300, bool settle = true}) async {
     n = 0;
     tester.view.physicalSize = const Size(800, 700);
     tester.view.devicePixelRatio = 1;
@@ -61,7 +61,7 @@ void main() {
     final cubit = LogCubit(singBox: box, resident: true);
     addTearDown(cubit.close);
     cubit.beginListening();
-    push(300, long: long);
+    push(count, long: long);
     await tester.pump();
     await tester.pumpWidget(
       BlocProvider<VpnBloc>.value(
@@ -76,9 +76,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
     final p = tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
-    expect(p.pixels, p.maxScrollExtent);
+    if (settle) expect(p.pixels, p.maxScrollExtent);
     return p;
   }
 
@@ -128,6 +128,20 @@ void main() {
     expect(worst, lessThanOrEqualTo(2), reason: '超出最底下最多多少');
     await tester.pumpAndSettle();
     expect(row(n - 1).hitTestable(), findsOneWidget, reason: '最后一行看得见');
+  }
+
+  for (final (count, long) in [(40, true), (70, true), (300, true), (300, false), (5, false)]) {
+    testWidgets('第一次打开这一页（$count 行${long ? '，长短不一' : ''}）：第一帧就停在最后一行，之后不动', (tester) async {
+      final p = await open(tester, long: long, count: count, settle: false);
+      expect(row(n - 1).hitTestable(), findsOneWidget, reason: '第一帧就看得见最后一行');
+      final last = tester.getBottomLeft(row(n - 1)).dy;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.getBottomLeft(row(n - 1)).dy, last, reason: '第 ${i + 2} 帧');
+      }
+      await tester.pumpAndSettle();
+      expect(p.pixels, p.maxScrollExtent);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android}));
   }
 
   testWidgets('往上翻一段再按 End：直接停在最后一行', (tester) async {

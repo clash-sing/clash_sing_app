@@ -106,6 +106,33 @@ class _ToEndPhysics extends ScrollPhysics {
         );
 }
 
+/// 第一次排这份列表时也停在最底下。框架第一次排版不问 [ScrollPhysics]，从开头画一帧再跳到末尾，看得出来。
+class _ToEndController extends ScrollController {
+  _ToEndController(this.toEnd);
+
+  final bool Function() toEnd;
+
+  @override
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _ToEndPosition(toEnd, physics: physics, context: context, oldPosition: oldPosition);
+}
+
+class _ToEndPosition extends ScrollPositionWithSingleContext {
+  _ToEndPosition(this.toEnd, {required super.physics, required super.context, super.oldPosition});
+
+  final bool Function() toEnd;
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final first = !haveDimensions;
+    if (!super.applyContentDimensions(minScrollExtent, maxScrollExtent)) return false;
+    if (!first || !toEnd() || pixels == maxScrollExtent) return true;
+    // 换了位置，这一帧里重排一次；之后总高度再变由 [_ToEndPhysics] 接着停在底上
+    correctPixels(maxScrollExtent);
+    return false;
+  }
+}
+
 class _LogPageMobileState extends State<LogPageMobile> {
   /// 搜索：只看含这几个字的行。
   final _search = TextEditingController();
@@ -114,7 +141,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
 
   /// 列表停在最底下（最新一行）时，新行来了跟着往下走；往上翻着看时不拽回去，
   /// 翻回最底下再接着跟。打开页面时在最底下。
-  final _scroll = ScrollController();
+  late final _scroll = _ToEndController(() => _toEnd);
   var _follow = true;
 
   /// 列表里有没有选着文字。选着的时候先不跟着新行走：不然内容往上移，选中的那几行跟着离开视线。

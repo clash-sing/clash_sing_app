@@ -172,7 +172,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
     if (_curved?.parent != animation) {
       _curved?.dispose();
-      _curved = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Motion.depart);
+      _curved = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Motion.depart.flipped);
     }
     return FadeTransition(opacity: _curved!, child: child);
   }

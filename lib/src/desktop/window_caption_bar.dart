@@ -119,6 +119,11 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
     }
   }
 
+  /// 开着几层对话框，和变暗、变亮的快慢：跟着框架给后面的界面压暗的那一条曲线
+  /// （[ModalRoute.barrierCurve]，收起时倒着走），两边每一帧一样暗。
+  int _dimmed = DesktopDialogRoute.open.value;
+  Curve _dimCurve = Curves.ease;
+
   /// 窗口在不在前台。不在前台时右边三个按钮变淡，和系统画的窗口一样。
   bool _focused = true;
 
@@ -184,8 +189,13 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
       valueListenable: DesktopDialogRoute.open,
       builder: (context, open, child) {
         final scrim = DesktopDialogRoute.scrimOf(context);
+        if (open != _dimmed) {
+          _dimCurve = open > _dimmed ? Curves.ease : Curves.ease.flipped;
+          _dimmed = open;
+        }
         return AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+          curve: _dimCurve,
           foregroundDecoration: BoxDecoration(
             // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
             color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
