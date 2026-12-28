@@ -79,7 +79,7 @@ void main() {
     expect(copied, 'start service: node-a: invalid uuid');
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets('右键：菜单和应用里别的右键菜单是一个样子，「复制」复制整条原因，不用先选中', (tester) async {
+  testWidgets('右键：菜单和应用里别的右键菜单是一个样子，「复制」（Mac 上写「拷贝」）复制整条原因，不用先选中', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
@@ -93,7 +93,8 @@ void main() {
     final menu = find.byKey(const ValueKey('text-menu'));
     expect(menu, findsOneWidget);
     expect(tester.widget<Material>(menu).shape, Theme.of(tester.element(menu)).popupMenuTheme.shape);
-    await tester.tap(find.descendant(of: menu, matching: find.text('复制')));
+    final copy = defaultTargetPlatform == TargetPlatform.macOS ? '拷贝' : '复制';
+    await tester.tap(find.descendant(of: menu, matching: find.text(copy)));
     await tester.pumpAndSettle();
     expect(copied, 'start service: node-a: invalid uuid');
     expect(menu, findsNothing);
