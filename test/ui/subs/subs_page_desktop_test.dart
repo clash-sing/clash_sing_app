@@ -642,6 +642,62 @@ void main() {
     handle.dispose();
   }, variant: desktop);
 
+  group('用键盘从菜单里删掉一个订阅', () {
+    bool onRow(int id) {
+      final focus = FocusManager.instance.primaryFocus?.context;
+      return focus != null && find.descendant(of: row(id), matching: find.byWidget(focus.widget)).evaluate().contains(focus);
+    }
+
+    Future<void> walkTo(WidgetTester tester, int id) async {
+      for (var i = 0; i < 12 && !onRow(id); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(onRow(id), isTrue, reason: '测试的前提');
+    }
+
+    Future<void> confirmDelete(WidgetTester tester) async {
+      final s = l10n(tester);
+      await tester.tap(find.text(s.deleteSubscription));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.delete).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pumpAndSettle();
+    }
+
+    for (final delay in [Duration.zero, const Duration(milliseconds: 200)]) {
+      testWidgets('焦点到同一个位置的那一行；删的是最后一行就到上一行（删除用时 ${delay.inMilliseconds} 毫秒）', (tester) async {
+        await open(tester);
+        subs.deleteDelay = delay;
+        await walkTo(tester, 2);
+        await openMenu(tester);
+        await confirmDelete(tester);
+        await tester.pump(delay);
+        await tester.pumpAndSettle();
+        expect(row(2), findsNothing);
+        expect(onRow(3), isTrue);
+        await openMenu(tester);
+        await confirmDelete(tester);
+        await tester.pump(delay);
+        await tester.pumpAndSettle();
+        expect(row(3), findsNothing);
+        expect(onRow(1), isTrue);
+      }, variant: desktop);
+    }
+
+    testWidgets('用鼠标右键删的不动焦点', (tester) async {
+      await open(tester);
+      await rightClick(tester, find.text('备用订阅'));
+      await confirmDelete(tester);
+      expect(row(2), findsNothing);
+      expect(onRow(1) || onRow(3), isFalse);
+    }, variant: desktop);
+  });
+
   testWidgets('手机上仍是原来那一份', (tester) async {
     await open(tester, size: const Size(400, 800));
     expect(find.text(l10n(tester).columnName), findsNothing);

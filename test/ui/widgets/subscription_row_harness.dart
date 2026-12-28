@@ -38,6 +38,7 @@ Widget subscriptionRow(int id, {VoidCallback? onTap}) => isDesktopPlatform
           profileId: id,
           columns: SubscriptionColumns.of(context, box.maxWidth),
           onTap: (_) => onTap?.call(),
+          onDelete: () {},
         ),
       )
     : SubscriptionItem(profileId: id, onTap: onTap ?? () {});

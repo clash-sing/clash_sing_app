@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
-import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -194,7 +193,14 @@ class SubscriptionTableHeader extends StatelessWidget {
 ///
 /// 键盘一行只停一次：更新、编辑这些从右键菜单（菜单键或 Shift+F10）里选。
 class SubscriptionTableRow extends StatefulWidget {
-  const SubscriptionTableRow({super.key, required this.profileId, required this.columns, required this.onTap});
+  const SubscriptionTableRow({
+    super.key,
+    required this.profileId,
+    required this.columns,
+    this.focusNode,
+    required this.onTap,
+    required this.onDelete,
+  });
 
   final int profileId;
   final SubscriptionColumns columns;
@@ -205,6 +211,12 @@ class SubscriptionTableRow extends StatefulWidget {
 
   /// 点了这一行，给的是订阅名。
   final ValueChanged<String> onTap;
+
+  /// 这一行的键盘焦点。
+  final FocusNode? focusNode;
+
+  /// 在菜单里选了删除，也确认过了。
+  final VoidCallback onDelete;
 
   @override
   State<SubscriptionTableRow> createState() => _SubscriptionTableRowState();
@@ -253,7 +265,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     // 条目里没有读出来的配置：更新以后才能用。更新失败、编辑改名后条目会带上库里的行，配置仍然没有
     final missing = entry.singBox == null;
     final shown = entry.copyWith(profile: profile);
-    final menu = subscriptionMenuItems(context, id);
+    final menu = subscriptionMenuItems(context, id, onDelete: widget.onDelete);
     return ContextMenuRegion(
       items: menu,
       onOpenChanged: _setMenuOpen,
@@ -363,6 +375,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     return Pressable(
       scale: 1,
       hoverDim: false,
+      focusNode: widget.focusNode,
       focusRadius: PointerDensity.rowRadius,
       focusColor: tone.sel,
       selected: current,
@@ -489,7 +502,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
             onSelected: current,
             onTap: (anchor) async {
               _setMenuOpen(true);
-              await showMenuBelow(anchor, alignEnd: true, subscriptionMenuItems(this.context, widget.profileId));
+              await showMenuBelow(anchor, alignEnd: true, subscriptionMenuItems(this.context, widget.profileId, onDelete: widget.onDelete));
               _setMenuOpen(false);
             },
           ),
@@ -762,7 +775,7 @@ String _openSiteLabel(S l10n, String url) {
 }
 
 /// 一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页（有的话）、删除。
-List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId) {
+List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId, {required VoidCallback onDelete}) {
   final itemCubit = context.read<SubscriptionItemCubit>();
   final profile = _profileOf(itemCubit.state.items[profileId], profileId);
   if (profile == null) return const [];
@@ -807,7 +820,7 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId)
           confirmLabel: l10n.delete,
           destructive: true,
         ).then((ok) {
-          if (ok && context.mounted) context.read<SubsCubit>().delete(profileId);
+          if (ok && context.mounted) onDelete();
         });
       },
     ),

@@ -22,8 +22,40 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 鼠标操作的平台上的订阅页：一张表，名称、剩余流量、到期、上次更新各一列，几个订阅可以直接比。
-class SubsPageDesktop extends StatelessWidget {
+class SubsPageDesktop extends StatefulWidget {
   const SubsPageDesktop({super.key});
+
+  @override
+  State<SubsPageDesktop> createState() => _SubsPageDesktopState();
+}
+
+class _SubsPageDesktopState extends State<SubsPageDesktop> {
+  /// 每一行的焦点，按订阅的编号。
+  final Map<int, FocusNode> _nodes = {};
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  FocusNode _nodeOf(int id) => _nodes.putIfAbsent(id, FocusNode.new);
+
+  /// 删掉 [id]。键盘焦点在这一行上时，删完给同一个位置的那一行，后面没有了就给上一行。
+  /// 用鼠标点的行没有焦点，不动。
+  Future<void> _delete(int id) async {
+    final subs = context.read<SubsCubit>();
+    final ids = subs.state.profileIds;
+    final node = _nodeOf(id);
+    // 确认的那一层刚关，焦点还没回来：看这一页记着的是哪一行
+    final focused = node.enclosingScope?.focusedChild == node;
+    final at = ids.indexOf(id);
+    final next = ids.elementAtOrNull(at + 1) ?? (at > 0 ? ids[at - 1] : null);
+    await subs.delete(id);
+    if (mounted && focused && next != null) _nodeOf(next).requestFocus();
+  }
 
   /// 内容到窗口边（或侧栏）的距离。
   static const double _edge = DesktopLook.blockEdge;
@@ -95,6 +127,8 @@ class SubsPageDesktop extends StatelessWidget {
                           key: ValueKey('subscription-row-${ids[i]}'),
                           profileId: ids[i],
                           columns: columns,
+                          focusNode: _nodeOf(ids[i]),
+                          onDelete: () => _delete(ids[i]),
                           onTap: (name) => requestSwitchSubscription(
                             context,
                             id: ids[i],

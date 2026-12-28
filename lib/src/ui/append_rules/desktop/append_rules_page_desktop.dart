@@ -229,10 +229,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         (key == LogicalKeyboardKey.backspace && defaultTargetPlatform == TargetPlatform.macOS)) {
       final ids = _shownPicked;
       if (ids.isNotEmpty) {
-        _confirmDelete(ids);
+        _confirmDelete(ids, byKey: true);
       } else if (_focused case final id? when !_byMouse) {
         // 没有选中的：删焦点框所在的那一行。鼠标点过来的焦点不画框，看不见是哪一行，不删
-        _confirmDelete({id});
+        _confirmDelete({id}, byKey: true);
       } else {
         return KeyEventResult.ignored;
       }
@@ -255,10 +255,26 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       if (_picked.contains(id)) id,
   };
 
-  Future<void> _confirmDelete(Set<int> ids) async {
+  /// 删掉 [gone] 以后焦点去哪一行：同一个位置的那一行，后面没有了就是上一行。
+  /// 焦点不在要删的行上时是 null：它不会丢，不用动。
+  int? _focusAfter(Set<int> gone) {
+    final ids = _ids;
+    // 从菜单里选的时候焦点还没从菜单回来：看这一页记着的是哪一行
+    final at = ids.indexWhere((id) {
+      final node = _nodes[id];
+      return node != null && gone.contains(id) && node.enclosingScope?.focusedChild == node;
+    });
+    if (at < 0) return null;
+    bool stays(int id) => !gone.contains(id);
+    return ids.skip(at).where(stays).firstOrNull ?? ids.take(at).where(stays).lastOrNull;
+  }
+
+  /// [byKey] 是按删除键来的：删完焦点所在的那一行要画焦点框。鼠标来的不画。
+  Future<void> _confirmDelete(Set<int> ids, {bool byKey = false}) async {
     // await 之前取好 Cubit，避免跨异步间隙用 context
     final cubit = context.read<AppendRulesCubit>();
     final l10n = S.of(context);
+    final next = _focusAfter(ids);
     final ok = await showConfirmSheet(
       context,
       title: l10n.confirmDelete,
@@ -268,7 +284,12 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     );
     if (!ok) return;
     await cubit.deleteMany(ids);
-    if (mounted) setState(() => _picked.removeAll(ids));
+    if (!mounted) return;
+    setState(() {
+      _picked.removeAll(ids);
+      if (next != null) _byMouse = !byKey;
+    });
+    if (next != null) _nodeOf(next).requestFocus();
   }
 
   /// 标题。有改动等着重新连接时，提示和按钮在它右边，下面的内容不动。

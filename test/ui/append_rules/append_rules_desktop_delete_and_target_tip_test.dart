@@ -13,6 +13,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -253,6 +254,106 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('确认删除这条规则吗？'), findsOneWidget);
     }, variant: windows);
+  });
+
+  group('用键盘删掉一行以后，焦点还在表里', () {
+    final desktop = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
+
+    bool onRow(String value) {
+      final focus = FocusManager.instance.primaryFocus?.context;
+      return focus != null &&
+          find.descendant(of: row(value), matching: find.byWidget(focus.widget)).evaluate().contains(focus);
+    }
+
+    /// 等写库做完。
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    /// 从输入框按 ↓ 进表，走到第 [index] 行。
+    Future<void> walkTo(WidgetTester tester, int index) async {
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      for (var i = 0; i <= index; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    Future<void> deleteAndConfirm(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(confirm, findsWidgets);
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+    }
+
+    testWidgets('到同一个位置的那一行，接着按 Delete 删的是它', (tester) async {
+      await pump(tester, seed: three);
+      await walkTo(tester, 1);
+      expect(onRow('b.example.com'), isTrue, reason: '测试的前提');
+      await deleteAndConfirm(tester);
+      expect(find.text('b.example.com'), findsNothing);
+      expect(onRow('c.example.com'), isTrue);
+      await deleteAndConfirm(tester);
+      expect(find.text('c.example.com'), findsNothing);
+      // 删的是最后一行：到上一行
+      expect(onRow('a.example.com'), isTrue);
+    }, variant: desktop);
+
+    testWidgets('连着选几行一起删：到删掉的那一段后面的一行', (tester) async {
+      await pump(tester, seed: [...three, ('domain_suffix', 'd.example.com', 'direct')]);
+      await walkTo(tester, 1);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      await deleteAndConfirm(tester);
+      expect(find.text('b.example.com'), findsNothing);
+      expect(find.text('c.example.com'), findsNothing);
+      expect(onRow('d.example.com'), isTrue);
+    }, variant: desktop);
+
+    testWidgets('焦点不在表里时，用鼠标点行尾的删除不会把焦点拉进表里', (tester) async {
+      await pump(tester, seed: three);
+      final mouse = await hover(tester, find.text('b.example.com'));
+      await mouse.removePointer();
+      await tester.tap(find.descendant(of: row('b.example.com'), matching: find.byIcon(CsIcons.delete)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(find.text('b.example.com'), findsNothing);
+      expect(onRow('a.example.com') || onRow('c.example.com'), isFalse);
+    }, variant: desktop);
+
+    for (final menu in [false, true]) {
+      testWidgets('点过一行再用鼠标删掉它（${menu ? '右键菜单' : '行尾的删除'}）：不冒出焦点框，按 ↑ 从原来的位置接着走', (tester) async {
+        await pump(tester, seed: three);
+        await tester.tap(find.text('b.example.com'));
+        await tester.pumpAndSettle();
+        if (menu) {
+          await tester.tap(find.text('b.example.com'), buttons: kSecondaryButton);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('删除').last);
+        } else {
+          await hover(tester, find.text('b.example.com'));
+          await tester.tap(find.descendant(of: row('b.example.com'), matching: find.byIcon(CsIcons.delete)));
+        }
+        await tester.pumpAndSettle();
+        expect(confirm, findsWidgets);
+        await tester.tap(find.text('删除').last);
+        await settle(tester);
+        expect(find.text('b.example.com'), findsNothing);
+        expect(tester.widget<RuleTableRow>(row('c.example.com')).showFocus, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        expect(onRow('a.example.com'), isTrue);
+        expect(tester.widget<RuleTableRow>(row('a.example.com')).showFocus, isTrue);
+      }, variant: desktop);
+    }
   });
 
   group('被截断的去向', () {
