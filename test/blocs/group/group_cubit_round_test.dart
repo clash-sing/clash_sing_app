@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -286,6 +287,75 @@ void main() {
     await pumpEventQueue();
     expect(t.urlTests, hasLength(1));
     expect(t.fallbacks, 1);
+  });
+
+  group('退回整组测速以后，结果一个一个回来', () {
+    VpnState tested(Map<String, int> times) => VpnState(
+      proxyState: const ProxyStarted(),
+      groups: [
+        ClientGroup(
+          tag: 'proxy',
+          type: 'selector',
+          selectable: true,
+          selected: 'node-a',
+          isExpand: false,
+          items: [
+            for (final MapEntry(:key, :value) in times.entries)
+              ClientGroupItem(tag: key, type: 'shadowsocks', urlTestTime: value, urlTestDelay: value == 0 ? 0 : 80),
+          ],
+        ),
+      ],
+    );
+
+    Future<_Rig> fallback() async {
+      final t = _Rig(const [])..vpn.push(tested({'node-a': 100, 'node-b': 0}));
+      addTearDown(t.cubit.close);
+      t.test('proxy');
+      await pumpEventQueue();
+      t.finishPending();
+      await pumpEventQueue();
+      expect(t.urlTests, hasLength(1));
+      return t;
+    }
+
+    test('全部回来之前算在测：节点列表不重排', () async {
+      final t = await fallback();
+      expect(t.verdicts.testing, isTrue);
+      t.vpn.push(tested({'node-a': 200, 'node-b': 0}));
+      await pumpEventQueue();
+      expect(t.verdicts.testing, isTrue, reason: '还有节点没有结果');
+      t.vpn.push(tested({'node-a': 200, 'node-b': 201}));
+      await pumpEventQueue();
+      expect(t.verdicts.testing, isFalse);
+    });
+
+    test('测不通的节点：内核撤掉它的记录，也算回来了', () async {
+      final t = await fallback();
+      t.vpn.push(tested({'node-a': 0, 'node-b': 201}));
+      await pumpEventQueue();
+      expect(t.verdicts.testing, isFalse);
+    });
+
+    test('断开了：不再算在测', () async {
+      final t = await fallback();
+      t.vpn.push(const VpnState());
+      await pumpEventQueue();
+      expect(t.verdicts.testing, isFalse);
+    });
+
+    test('有节点一直没有结果：一段时间没有新结果以后不再算在测', () {
+      fakeAsync((async) {
+        late _Rig t;
+        fallback().then((rig) => t = rig);
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+        t.vpn.push(tested({'node-a': 200, 'node-b': 0}));
+        async.elapse(const Duration(seconds: 15));
+        expect(t.verdicts.testing, isTrue);
+        async.elapse(const Duration(seconds: 2));
+        expect(t.verdicts.testing, isFalse);
+      });
+    });
   });
 
   test('两个分组同时测速：互不作废，两边都测完、都写结论', () async {

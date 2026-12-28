@@ -34,6 +34,9 @@ class GroupCubit extends Cubit<GroupState> {
   /// 断开后很快又连上（中间的状态没被别处看到）也一样。
   int _connection = 0;
 
+  /// 还没测完的整组测速各自怎么收尾（见 [_holdDuringGroupTest]）：cubit 关掉时都收掉。
+  final Set<void Function()> _endHolds = {};
+
   /// 已经处理过「连上后自己测一次」的那次连接（见 [_testAfterConnect]）。
   int? _autoTested;
 
@@ -290,8 +293,46 @@ class GroupCubit extends Cubit<GroupState> {
     }
     if (!tested && current()) {
       onFallback?.call();
+      _holdDuringGroupTest(nodes, current);
       _vpnBloc.add(VpnUrlTest(tag));
     }
+  }
+
+  /// 整组测速的结果也是一个一个回来的：[nodes] 的记录都变过（测通的换成新的，测不通的被内核撤掉）
+  /// 之前算在测，节点列表不在用户手底下重排。原来没有记录、又测不通的节点看不出变化，所以
+  /// 一段时间没有新结果也算测完。
+  void _holdDuringGroupTest(List<String> nodes, bool Function() current) {
+    Map<String, int> records() => {
+      for (final group in _vpnBloc.state.groups ?? const <ClientGroup>[])
+        for (final item in group.items ?? const <ClientGroupItem>[]) item.tag: item.urlTestTime,
+    };
+    final before = records();
+    final waiting = nodes.toSet();
+    Timer? quiet;
+    late final StreamSubscription<dynamic> sub;
+    void end() {
+      _endHolds.remove(end);
+      quiet?.cancel();
+      unawaited(sub.cancel());
+      _verdicts.endRound();
+    }
+
+    void restart() {
+      quiet?.cancel();
+      quiet = Timer(LatencyVerdicts.settleFor(1), end);
+    }
+
+    _verdicts.beginRound();
+    sub = _vpnBloc.stream.map((s) => (s.proxyState, s.groups)).distinct().listen((_) {
+      if (!current()) return end();
+      final now = records();
+      final left = waiting.length;
+      waiting.removeWhere((node) => now[node] != before[node]);
+      if (waiting.isEmpty) return end();
+      if (waiting.length < left) restart();
+    });
+    _endHolds.add(end);
+    restart();
   }
 
   /// 内核现在给 [node] 的测速记录的时间；没有记录、分组里找不到这个节点时为 0。
@@ -321,6 +362,9 @@ class GroupCubit extends Cubit<GroupState> {
 
   @override
   Future<void> close() async {
+    for (final end in [..._endHolds]) {
+      end();
+    }
     for (final sub in _subs) {
       await sub.cancel();
     }
