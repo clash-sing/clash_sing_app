@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/common/bundled_root_certs.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,21 @@ class _PemBundle extends CachingAssetBundle {
   Future<ByteData> load(String key) async => ByteData.sublistView(utf8.encode(pem));
 }
 
+/// 按资源名读仓库里的那个文件，和打包后读到的一样。
+class _RepoBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async => ByteData.sublistView(await File(key).readAsBytes());
+}
+
+/// 下面连真服务器的几条要用 openssl 现做证书。
+bool _hasOpenssl() {
+  try {
+    return Process.runSync('openssl', ['version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 /// 新装的 Windows 系统里只有少数几个根证书，Dart 只认系统里已经有的：
 /// 随包的这一份补上缺的，校验规则一条都不变。
 void main() {
@@ -32,18 +48,24 @@ void main() {
   group('随包的根证书文件', () {
     test('每一张都读得进信任列表，常见的签发机构都在', () {
       final pem = bundled.readAsStringSync();
-      final blocks = RegExp(
-        '-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----',
-        dotAll: true,
-      ).allMatches(pem).map((m) => m.group(0)!).toList();
+      // 每张前面写着名字和 SHA-256 指纹：按指纹对证书本身，不只看名字在不在
+      final entries = RegExp(
+        r'^# (.+)\n# ((?:[0-9A-F]{2}:){31}[0-9A-F]{2})\n(-----BEGIN CERTIFICATE-----\n([\s\S]*?)-----END CERTIFICATE-----)$',
+        multiLine: true,
+      ).allMatches(pem).toList();
 
-      expect(blocks.length, greaterThan(100));
-      expect(blocks.toSet().length, blocks.length, reason: '有重复的证书');
-      for (final block in blocks) {
-        SecurityContext(withTrustedRoots: false).setTrustedCertificatesBytes(utf8.encode(block));
+      expect(entries.length, greaterThan(100));
+      expect(entries.length, '-----BEGIN CERTIFICATE-----'.allMatches(pem).length, reason: '有证书没写名字和指纹');
+      expect(entries.length, RegExp(r'^# (?:[0-9A-F]{2}:){31}', multiLine: true).allMatches(pem).length, reason: '有指纹没有证书');
+      expect(entries.map((e) => e[2]).toSet().length, entries.length, reason: '有重复的证书');
+      for (final e in entries) {
+        final der = base64.decode(e[4]!.replaceAll('\n', ''));
+        expect('${sha256.convert(der)}', e[2]!.replaceAll(':', '').toLowerCase(), reason: e[1]);
+        SecurityContext(withTrustedRoots: false).setTrustedCertificatesBytes(utf8.encode(e[3]!));
       }
+      final names = entries.map((e) => e[1]!).toList();
       for (final name in ['ISRG Root X1', 'ISRG Root X2', 'GTS Root R4', 'GlobalSign Root R46', 'USERTrust ECC']) {
-        expect(pem, contains(name));
+        expect(names, contains(startsWith(name)));
       }
     });
 
@@ -67,6 +89,11 @@ void main() {
     test('不是 Windows 时什么都不改', () async {
       expect(await BundledRootCerts.install(isWindows: false), isFalse);
       expect(HttpOverrides.current, isNull);
+    });
+
+    test('Windows 上读仓库里的那一份，整份都装得上', () async {
+      expect(await BundledRootCerts.install(isWindows: true, bundle: _RepoBundle()), isTrue);
+      expect(HttpOverrides.current, isNotNull);
     });
 
     test('文件读不到时照旧用系统的，不挡启动', () async {
@@ -184,5 +211,5 @@ void main() {
       await BundledRootCerts.install(isWindows: true, bundle: _PemBundle('$otherCaPem$otherCaPem$caPem'));
       expect(await fetch(good), 'ok');
     });
-  });
+  }, skip: _hasOpenssl() ? null : '要用 openssl 命令做证书，这台机器上没有');
 }
