@@ -90,10 +90,11 @@ flutter:
     - path: assets/fonts/
       platforms:
         - windows
-    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：同样只给 Windows
+    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：Windows 和 macOS 画它
     - path: assets/flags/
       platforms:
         - windows
+        - macos
     # 随包的根证书：Windows 自带的不全，Dart 又不会让系统补下载（见 lib/src/common/bundled_root_certs.dart）
     - path: assets/certs/
       platforms:

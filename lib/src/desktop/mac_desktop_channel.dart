@@ -126,9 +126,9 @@ class MacDesktopChannel {
   /// 顶部菜单换成 [titles] 里的写法（见 `macMenuTitles`）。和上一次一样时什么都不做。
   Future<void> setMenuTitles(Map<String, String> titles) async {
     if (!io.Platform.isMacOS || mapEquals(titles, _menuTitles)) return;
-    _menuTitles = titles;
     try {
       await _channel.invokeMethod<void>('setMenuTitles', titles);
+      _menuTitles = titles;
     } catch (e) {
       AppLogger.w('设置 macOS 菜单文字失败: $e');
     }

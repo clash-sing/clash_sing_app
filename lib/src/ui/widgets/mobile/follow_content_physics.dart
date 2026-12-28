@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 /// 内容的高度在变（一块在展开或收起）时，由 [pixelsFor] 决定这一帧页面滚到哪里。
 ///
 /// 在排版的同一帧里生效：页面和内容一起动，不会慢一帧。[pixelsFor] 返回 null 时
-/// 和系统默认一样。手指正在拖的时候不干预。滚到头以后怎么样也跟着平台：Mac 上会回弹。
-class FollowContentPhysics extends ScrollPhysics {
+/// 和系统默认一样。手指正在拖的时候不干预。
+class FollowContentPhysics extends ClampingScrollPhysics {
   const FollowContentPhysics({super.parent, required this.pixelsFor});
 
   /// 参数是这一帧能滚到的最远位置。

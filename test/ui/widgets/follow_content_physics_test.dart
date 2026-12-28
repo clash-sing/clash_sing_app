@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/src/ui/widgets/mobile/follow_content_physics.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,25 +52,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.position.pixels, closeTo(300, 0.01));
   });
-
-  // 到头以后还往下拉：Mac 上内容跟着手指再走一段、松手弹回来；Windows、安卓停在头上
-  for (final (platform, bounces) in [
-    (TargetPlatform.macOS, true),
-    (TargetPlatform.windows, false),
-    (TargetPlatform.android, false),
-  ]) {
-    testWidgets('到头以后接着拉：${bounces ? '拉得动，松手回到头上' : '停在头上'}（${platform.name}）', (tester) async {
-      final controller = ScrollController();
-      await tester.pumpWidget(page(controller, FollowContentPhysics(pixelsFor: (_) => null), ValueNotifier(true)));
-      final hand = await tester.startGesture(const Offset(400, 200), kind: PointerDeviceKind.trackpad);
-      await hand.panZoomUpdate(const Offset(400, 200), pan: const Offset(0, 40));
-      await tester.pump(const Duration(milliseconds: 16));
-      await hand.panZoomUpdate(const Offset(400, 200), pan: const Offset(0, 120));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(controller.position.pixels, bounces ? lessThan(-10) : 0);
-      await hand.panZoomEnd();
-      await tester.pumpAndSettle();
-      expect(controller.position.pixels, closeTo(0, 0.01));
-    }, variant: TargetPlatformVariant.only(platform));
-  }
 }

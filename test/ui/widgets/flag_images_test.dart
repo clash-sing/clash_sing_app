@@ -47,8 +47,8 @@ void main() {
     expect(license, contains(File('assets/fonts/LICENSE-NotoColorEmoji.txt').readAsStringSync().trim()));
   });
 
-  test('国旗图只打进 Windows 包', () {
+  test('国旗图打进 Windows 和 macOS 的包，不打进安卓的', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    expect(pubspec, contains('    - path: assets/flags/\n      platforms:\n        - windows\n'));
+    expect(pubspec, contains('    - path: assets/flags/\n      platforms:\n        - windows\n        - macos\n    #'));
   });
 }

@@ -89,4 +89,26 @@ void main() {
       expect(macScrollbarsAlwaysShown.value, isFalse);
     });
   });
+
+  testWidgets('换菜单文字没换成：下次同样的文字再送一遍；换成以后不重复送', (tester) async {
+    const wire = MethodChannel('com.clashsing.desktop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var sent = 0;
+    var broken = true;
+    messenger.setMockMethodCallHandler(wire, (call) async {
+      if (call.method != 'setMenuTitles') return null;
+      sent++;
+      if (broken) throw PlatformException(code: 'failed');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+    const titles = {'File': '文件'};
+    await MacDesktopChannel.instance.setMenuTitles(titles);
+    expect(sent, 1);
+    broken = false;
+    await MacDesktopChannel.instance.setMenuTitles(titles);
+    expect(sent, 2);
+    await MacDesktopChannel.instance.setMenuTitles(titles);
+    expect(sent, 2);
+  }, skip: !Platform.isMacOS);
 }

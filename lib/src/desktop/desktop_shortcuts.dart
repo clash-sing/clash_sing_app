@@ -76,6 +76,7 @@ String contextMenuShortcutLabel({bool? macOS}) => (macOS ?? io.Platform.isMacOS)
 ///
 /// 只在主框架是最上面的一页时响应：开着二级页面、对话框、底部面板时不抢键
 /// （那时候 Ctrl+N 之类应该没有反应，而不是在后面偷偷换页）。
+/// macOS 上菜单栏里有的那几个（⌘N、⌘,）归菜单管，不经过这里：开着别的页时先收起它们再打开。
 class DesktopShortcuts extends StatefulWidget {
   const DesktopShortcuts({super.key, required this.onCommand, required this.child, this.macOS});
 
