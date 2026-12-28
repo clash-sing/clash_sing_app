@@ -833,6 +833,13 @@ class _HomePageMobileState extends State<HomePageMobile>
     final nodeHero = _deskNode(profileId);
     // 主页只管正在用的那一个代理组（和手机主页一样）；别的组在节点页
     final homeGroup = context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
+    // 默认组能不能手动选。直连时 HomeProxiesCubit 是空的，看配置；一个组都没有时没有默认组
+    final canPick = context.select<SubscriptionItemCubit, bool>((c) {
+      final config = c.state.items[profileId]?.singBox;
+      if (config == null || config.groups.isEmpty) return false;
+      final group = config.defaultGroup;
+      return config.outbounds.any((o) => o.tag == group && o.type == OutboundType.selector);
+    });
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -1011,13 +1018,14 @@ class _HomePageMobileState extends State<HomePageMobile>
               Expanded(
                 child: KeyedSubtree(
                   key: const ValueKey('home-nodes'),
-                  // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）
+                  // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）；
+                  // 换了模式也不能手动选时，只写不经过节点
                   child: _isDirect(mode)
                       ? Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              l10n.directNodesHint,
+                              canPick ? l10n.directNodesHint : l10n.directNoProxy,
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.mut),
                             ),
