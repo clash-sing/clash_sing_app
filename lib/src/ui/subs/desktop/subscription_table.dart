@@ -445,13 +445,13 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
                   children: [
                     Unfold(
                       open: failed,
-                      child: SubscriptionFailureLine(profileId: widget.profileId, entry: entry, ink: tone.ink),
+                      child: SubscriptionFailureLine(profileId: widget.profileId, entry: entry, ink: tone.ink, highlighted: current),
                     ),
                     SubscriptionSkippedLine(
                       skipped: entry.skipped,
                       ink: tone.ink,
                       mut: tone.mut,
-                      capsuleColor: tone.ink.withValues(alpha: 0.08),
+                      capsuleColor: current ? tone.ink.withValues(alpha: 0.08) : DesktopLook.fill(tone),
                       profileName: profile.name,
                     ),
                   ],

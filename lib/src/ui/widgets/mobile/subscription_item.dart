@@ -231,10 +231,14 @@ class SubscriptionFailureLine extends StatelessWidget {
     required this.entry,
     required this.ink,
     this.onDark = false,
+    this.highlighted = false,
   });
 
   final int profileId;
   final SubscriptionItemEntry entry;
+
+  /// 鼠标操作的平台：画在选中的那一行上。那一行的底和次要按钮的底是同一种浅蓝，按钮改用淡淡的一层字色。
+  final bool highlighted;
 
   /// 动作那颗胶囊的字色。
   final Color ink;
@@ -291,7 +295,7 @@ class SubscriptionFailureLine extends StatelessWidget {
       ),
     );
     // 和右上角「…」同一种底：普通块上是淡淡的一层，深蓝块上稍亮
-    final fill = ink.withValues(alpha: onDark ? 0.2 : 0.08);
+    final fill = isDesktopPlatform && !highlighted ? DesktopLook.fill(tone) : ink.withValues(alpha: onDark ? 0.2 : 0.08);
     // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
     // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离（鼠标操作的平台是 36，上面另外补）
     final button = Capsule(
@@ -300,6 +304,8 @@ class SubscriptionFailureLine extends StatelessWidget {
       size: CapsuleSize.action,
       // 它所在的一行按 48 高排：胶囊不跟着系统字号长高，字号另外封顶
       grow: false,
+      // 自己有底：不照「平按钮」画成没有底的
+      ghost: false,
       color: fill,
       focusColor: ink,
       semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
@@ -587,6 +593,7 @@ class _SubscriptionSkippedLineState extends State<SubscriptionSkippedLine> {
             bodyKey: const ValueKey('subscription_skipped_capsule'),
             size: CapsuleSize.action,
             grow: false,
+            ghost: false,
             color: widget.capsuleColor,
             semanticLabel: '${l10n.skippedNodesView}${l10n.a11ySeparator}${l10n.skippedNodesTitle}${l10n.a11ySeparator}${widget.profileName}',
             onTap: () => showSkippedNodes(context, _shown),

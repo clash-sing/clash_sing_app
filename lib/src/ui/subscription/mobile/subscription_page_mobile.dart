@@ -672,13 +672,13 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   /// 输入框外面的那一圈：聚焦是深蓝框，[invalid] 为真时是红框。圆角和输入框这一块的一致。
   /// 鼠标操作的平台：[label] 写在框的上面。
-  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid, String? label}) {
+  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid, bool alsoInvalid = false, String? label}) {
     final r = isDesktopPlatform ? _deskRadius : radius;
     final framed = invalid == null
         ? FieldFrame(radius: r, child: field)
         : ValueListenableBuilder<bool>(
             valueListenable: invalid,
-            builder: (context, bad, child) => FieldFrame(radius: r, error: bad, child: child!),
+            builder: (context, bad, child) => FieldFrame(radius: r, error: bad || alsoInvalid, child: child!),
             child: field,
           );
     if (!isDesktopPlatform || label == null) return framed;
@@ -964,6 +964,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           top,
                           label: l10n.subscriptionLink,
                           invalid: _linkInvalid,
+                          // 说明写着「这不像订阅链接」（红字）时框也是红的
+                          alsoInvalid: isDesktopPlatform && notLink,
                           TextFormField(
                             contextMenuBuilder: buildFieldMenu,
                             textAlignVertical: _textAlign,

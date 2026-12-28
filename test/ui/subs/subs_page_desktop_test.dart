@@ -23,7 +23,7 @@ import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
 import 'package:clash_sing_app/src/ui/subs/subs_page.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show PageTitle;
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show AsleepLogo, EmptyMark, PageTitle;
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
@@ -565,6 +565,14 @@ void main() {
     final hint = find.textContaining(mac ? '⌘' : 'Ctrl');
     expect(hint, findsOneWidget);
     expect(tester.getRect(hint).top, greaterThan(tester.getRect(add).bottom));
+  }, variant: desktop);
+
+  testWidgets('一个订阅都没有：和主页是同一块——睡着的猫、同样大小的标题', (tester) async {
+    await open(tester, entries: const []);
+    expect(find.byType(AsleepLogo), findsOneWidget);
+    expect(find.byType(EmptyMark), findsNothing);
+    final style = tester.widget<Text>(find.text(l10n(tester).noSubscriptionsYet)).style!;
+    expect((style.fontSize, style.fontWeight), (20, FontWeight.w800));
   }, variant: desktop);
 
   testWidgets('订阅名：当前的粗体，别的常规字重', (tester) async {

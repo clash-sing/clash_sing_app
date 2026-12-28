@@ -52,7 +52,42 @@ void main() {
     }
   });
 
-  testWidgets('标题上面是一只小猫（和主页第一次打开时同一个标志），读屏不读它', (tester) async {
+  testWidgets('窗口很矮、字号很大：放不下时自己滚动，不溢出，按钮够得着', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(480, 260);
+      addTearDown(tester.view.reset);
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: Scaffold(
+              body: EmptyAction(
+                title: '还没有订阅',
+                tip: '添加一个订阅以后就能连接。',
+                actionKey: const ValueKey('act'),
+                actionLabel: '添加订阅',
+                onAction: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('act')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('act')));
+      expect(taps, 1);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('标题上面是一只睡着的猫（和没连接的主页同一个标志），读屏不读它', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await tester.pumpWidget(
@@ -68,7 +103,7 @@ void main() {
           ),
         ),
       );
-      final mark = find.byType(EmptyMark);
+      final mark = find.byType(AsleepLogo);
       expect(mark, findsOneWidget);
       expect(tester.getRect(mark).bottom, lessThan(tester.getRect(find.text('还没有订阅')).top));
       expect(tester.getRect(mark).center.dx, closeTo(400, 1));

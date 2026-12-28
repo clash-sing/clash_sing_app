@@ -636,6 +636,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('这不像订阅链接'), findsOneWidget);
         expect(help, findsNothing);
+        // 说明是红字：框也是红的，不是聚焦的深蓝；改对了框变回深蓝
+        FieldFrame frame() =>
+            tester.widget(find.ancestor(of: find.byType(TextField).first, matching: find.byType(FieldFrame)));
+        expect(frame().error, isTrue);
+        await tester.enterText(find.byType(TextField).first, 'https://example.com/sub');
+        await tester.pumpAndSettle();
+        expect(frame().error, isFalse);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

@@ -239,10 +239,23 @@ class EmptyMark extends StatelessWidget {
   );
 }
 
+/// 鼠标操作的平台上没连着的主页、各页还没有订阅时中间的标志：闭着眼的猫，淡一半（和托盘图标同一个意思：睁眼是已连接）。
+class AsleepLogo extends StatelessWidget {
+  const AsleepLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        'assets/images/logo-asleep.svg',
+        width: 72,
+        height: 72,
+        colorFilter: ColorFilter.mode(AppTone.of(context).sel.withValues(alpha: .5), BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
+}
+
 /// 鼠标操作的平台上的空状态：小猫、一句标题、一句说明、一颗带字的实心按钮，四样居中。
 ///
-/// 节点页和订阅页在还没有订阅时都用它，按钮的样子和主页那颗「添加订阅」一致：
-/// 同一个动作在三页上是同一种东西。
+/// 主页、节点页和订阅页在还没有订阅时都用它：同一个动作在三页上是同一种东西。放不下时自己滚动。
 class EmptyAction extends StatelessWidget {
   const EmptyAction({
     super.key,
@@ -271,6 +284,42 @@ class EmptyAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final tip = this.tip;
+    if (isDesktopPlatform) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(32, 24, 32, 24 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AsleepLogo(),
+              const SizedBox(height: 28),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: tone.ink),
+              ),
+              if (tip != null) ...[
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Text(
+                    tip,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: tone.mut, height: 1.5),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
+              IdleActionButton(key: actionKey, label: actionLabel, onTap: onAction),
+              if (shortcut != null) ...[
+                const SizedBox(height: 12),
+                Text(shortcut!, style: TextStyle(fontSize: 11, color: tone.mut)),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset),
       child: Center(
@@ -289,22 +338,14 @@ class EmptyAction extends StatelessWidget {
               Text(tip, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: tone.mut)),
             ],
             const SizedBox(height: 16),
-            // 鼠标操作的平台：和主页那颗「添加订阅」同一颗按钮，下面一行写快捷键
-            if (isDesktopPlatform) ...[
-              IdleActionButton(key: actionKey, label: actionLabel, onTap: onAction),
-              if (shortcut != null) ...[
-                const SizedBox(height: 12),
-                Text(shortcut!, style: TextStyle(fontSize: 11, color: tone.mut)),
-              ],
-            ] else
-              Capsule(
-                key: actionKey,
-                size: CapsuleSize.header,
-                grow: false,
-                color: tone.sel,
-                onTap: onAction,
-                child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
-              ),
+            Capsule(
+              key: actionKey,
+              size: CapsuleSize.header,
+              grow: false,
+              color: tone.sel,
+              onTap: onAction,
+              child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
+            ),
           ],
         ),
       ),

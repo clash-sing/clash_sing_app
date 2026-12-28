@@ -1096,7 +1096,6 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 和没连接的那一页是同一个版式（加了订阅以后只换字和按钮，位置不跳）：标志，「还没有订阅」，
   /// 一句话说下一步和订阅从哪里来，一颗「添加订阅」，下面一行小字写快捷键。
   Widget _buildDesktopEmpty() {
-    final tone = AppTone.of(context);
     final l10n = S.of(context);
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     return Scaffold(
@@ -1105,43 +1104,15 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: KeyedSubtree(
           key: const ValueKey('home-empty'),
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _AsleepLogo(),
-                  const SizedBox(height: 28),
-                  Text(
-                    l10n.noSubscriptionsYet,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: tone.ink),
-                  ),
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Text(
-                      l10n.firstRunHint,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: tone.mut, height: 1.5),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  IdleActionButton(
-                    key: const ValueKey('home-empty-add'),
-                    label: l10n.addSubscription,
-                    busy: false,
-                    onTap: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.shortcutHint(desktopShortcutLabel(DesktopCommand.addSubscription, macOS: mac)),
-                    style: TextStyle(fontSize: 11, color: tone.mut),
-                  ),
-                ],
-              ),
-            ),
+          child: EmptyAction(
+            title: l10n.noSubscriptionsYet,
+            tip: l10n.firstRunHint,
+            actionKey: const ValueKey('home-empty-add'),
+            actionLabel: l10n.addSubscription,
+            onAction: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
+            // 这一页没有标题，正居中
+            bottomInset: 0,
+            shortcut: l10n.shortcutHint(desktopShortcutLabel(DesktopCommand.addSubscription, macOS: mac)),
           ),
         ),
       ),
@@ -1210,7 +1181,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const _AsleepLogo(key: ValueKey('home-idle-logo')),
+                        const AsleepLogo(key: ValueKey('home-idle-logo')),
                         const SizedBox(height: 28),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -2815,18 +2786,4 @@ class _RawReason extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 桌面主页没连着时中间的标志：闭着眼的猫，淡一半（和托盘图标同一个意思：睁眼是已连接）。
-class _AsleepLogo extends StatelessWidget {
-  const _AsleepLogo({super.key});
-
-  @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-        'assets/images/logo-asleep.svg',
-        width: 72,
-        height: 72,
-        colorFilter: ColorFilter.mode(AppTone.of(context).sel.withValues(alpha: .5), BlendMode.srcIn),
-        excludeFromSemantics: true,
-      );
 }
