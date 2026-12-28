@@ -18,6 +18,13 @@ abstract final class DesktopLook {
   static const double textIndent = 10;
   static const double textEdge = blockEdge + textIndent;
 
+  /// 对话框四边留多少：标题、标签、输入框、文字按钮的字都从这里起，右下角的键也到这里。
+  static const double dialogInset = 24;
+
+  /// 对话框的标题。
+  static TextStyle dialogTitle(AppTone tone) =>
+      TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, color: tone.ink);
+
   /// 输入框和搜索框里的字：填好的用正文色，占位用次要色，字号、字重、字距一样（不写字距的话
   /// 跟着主题的正文多出半个像素）。
   static TextStyle fieldText(AppTone tone) => _field.copyWith(color: tone.ink);

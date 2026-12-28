@@ -744,7 +744,7 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
               label: label,
               explicitChildNodes: true,
               // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
-              child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
+              child: Padding(padding: const EdgeInsets.only(top: DesktopLook.dialogInset), child: builder(dialogContext)),
             ),
           ),
         ),

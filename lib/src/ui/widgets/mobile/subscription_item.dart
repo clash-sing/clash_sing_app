@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -608,9 +609,9 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
     builder: (sheetContext) {
       final tone = AppTone.of(sheetContext);
       // 加在这里的内容外面的高度：底部面板上面的拖动把手占 kMinInteractiveDimension 高；
-      // 鼠标操作的平台上 showPanelSheet 在内容上面补 16 的边距
+      // 鼠标操作的平台上 showPanelSheet 在内容上面补 [DesktopLook.dialogInset] 的边距
       final outside = isDesktopPlatform
-          ? 16.0
+          ? DesktopLook.dialogInset
           : (Theme.of(sheetContext).bottomSheetTheme.showDragHandle ?? false)
           ? kMinInteractiveDimension
           : 0.0;
@@ -622,7 +623,9 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
         ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: isDesktopPlatform
+                ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, DesktopLook.dialogInset)
+                : const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -632,7 +635,9 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
                     header: true,
                     child: Text(
                       l10n.skippedNodesTitle,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                      style: isDesktopPlatform
+                          ? DesktopLook.dialogTitle(tone)
+                          : TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
                     ),
                   ),
                   const SizedBox(height: 6),

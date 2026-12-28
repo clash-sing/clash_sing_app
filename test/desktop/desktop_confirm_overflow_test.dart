@@ -141,10 +141,10 @@ void main() {
         // 同一行
         expect(okRect.center.dy, closeTo(cancelRect.center.dy, 0.01));
         final (first, last) = primaryFirst ? (okRect, cancelRect) : (cancelRect, okRect);
-        // 两颗键隔 8，后一颗贴着内边距（22）的右边，下面留 16
+        // 两颗键隔 8，后一颗贴着内边距（24）的右边，下面也留 24
         expect(last.left - first.right, closeTo(8, 0.01));
-        expect(sheet.right - last.right, closeTo(22, 0.01));
-        expect(sheet.bottom - last.bottom, closeTo(16, 0.01));
+        expect(sheet.right - last.right, closeTo(24, 0.01));
+        expect(sheet.bottom - last.bottom, closeTo(24, 0.01));
         await close(tester);
       } finally {
         debugDefaultTargetPlatformOverride = null;

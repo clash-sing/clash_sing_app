@@ -15,6 +15,8 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -180,6 +182,133 @@ void main() {
     }
     if (!condition()) fail('等待超时: 保存落库未完成');
   }
+
+  group('鼠标操作的平台上对话框里的左右边线', () {
+    final sheet = find.byType(SubscriptionPageMobile);
+
+    /// 一段字画出来的左边（相对对话框）。
+    double leftOf(WidgetTester tester, Finder what) => tester.getRect(what).left - tester.getRect(sheet).left;
+
+    void expectBar(WidgetTester tester) {
+      final box = tester.getRect(sheet);
+      final keys = [
+        for (final key in ['cancel-subscription', 'save-subscription']) tester.getRect(find.byKey(ValueKey(key))),
+      ]..sort((a, b) => a.right.compareTo(b.right));
+      expect(keys.last.right, box.right - 24);
+      expect(keys.last.bottom, moreOrLessEquals(box.bottom - 24, epsilon: 0.01));
+    }
+
+    /// 输入框：框从 24 起、到右边 24，框里的字再缩进 10，字的样子和别的页一样。
+    void expectField(WidgetTester tester, String key) {
+      final box = tester.getRect(sheet);
+      final field = find.byKey(ValueKey(key));
+      final frame = tester.getRect(find.ancestor(of: field, matching: find.byType(FieldFrame)));
+      expect(frame.left, box.left + 24, reason: key);
+      expect(frame.right, box.right - 24, reason: key);
+      expect(frame.height, 36, reason: key);
+      final text = find.descendant(of: field, matching: find.byType(EditableText));
+      expect(leftOf(tester, text), 34, reason: key);
+      expect(tester.getRect(text).center.dy, closeTo(frame.center.dy, 1), reason: '$key：字不在框的中间');
+      final tone = AppTone.of(tester.element(field));
+      final style = tester.widget<EditableText>(text).style;
+      final want = DesktopLook.fieldText(tone);
+      expect((style.fontSize, style.fontWeight, style.letterSpacing, style.color), (
+        want.fontSize,
+        want.fontWeight,
+        want.letterSpacing,
+        want.color,
+      ), reason: key);
+    }
+
+    testWidgets('添加：标题、标签、输入框、「选择文件」都从 24 起；说明和框里的字对齐', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(856, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      try {
+        await bootstrapDb(tester);
+        await pumpPage(tester, pushed: true);
+        final box = tester.getRect(sheet);
+        expect(leftOf(tester, find.text('添加订阅')), 24);
+        expect(tester.getRect(find.text('添加订阅')).top, box.top + 24);
+        expect(leftOf(tester, find.text('订阅链接')), 24);
+        expect(leftOf(tester, find.text('订阅名称')), 24);
+        expectField(tester, 'subscription-link');
+        expectField(tester, 'subscription-name');
+        expect(leftOf(tester, find.byIcon(CsIcons.folderOpen)), 24);
+        expectBar(tester);
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'not a link');
+        await tester.pumpAndSettle();
+        expect(leftOf(tester, find.byKey(const ValueKey('not-a-link'))), 34);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('编辑：「覆盖订阅的默认值」和里面的标签也从 24 起', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late int profileId;
+      await tester.runAsync(() async {
+        profileId = await profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+          configJson: '{}',
+        );
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(856, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      try {
+        await pumpPage(tester, pushed: true, profileId: profileId);
+        expect(leftOf(tester, find.text('更新周期')), 24);
+        expectField(tester, 'subscription-interval');
+        // 没设时写「不自动更新」；填了数，焦点不在这里也看得到单位
+        expect(find.descendant(of: find.byKey(const ValueKey('subscription-interval')), matching: find.text('不自动更新')), findsOneWidget);
+        await tester.enterText(find.byKey(const ValueKey('subscription-interval')), '1440');
+        await tester.showKeyboard(find.byKey(const ValueKey('subscription-name')));
+        await tester.pumpAndSettle();
+        final unit = find.textContaining('分钟');
+        expect(unit, findsOneWidget);
+        expect(
+          tester.widgetList<AnimatedOpacity>(find.ancestor(of: unit, matching: find.byType(AnimatedOpacity))).map((o) => o.opacity),
+          everyElement(1),
+        );
+        expect(leftOf(tester, find.text('覆盖订阅的默认值')), 24);
+        await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+        await tester.pumpAndSettle();
+        expect(leftOf(tester, find.text('User-Agent')), 24);
+        expect(leftOf(tester, find.text('允许不安全连接')), 24);
+        expect(leftOf(tester, find.byKey(const ValueKey('allow-insecure'))), 24);
+        expectBar(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('添加：链接空着时「添加」不能点，回车仍说明原因；填了就能点', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await bootstrapDb(tester);
+        await pumpPage(tester, pushed: true);
+        DesktopPanelButton add() => tester.widget(find.byKey(const ValueKey('save-subscription')));
+        final link = find.byKey(const ValueKey('subscription-link'));
+        expect(add().onTap, isNull);
+        await tester.showKeyboard(link);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('link-error')), findsOneWidget);
+        await tester.enterText(link, '   ');
+        await tester.pump();
+        expect(add().onTap, isNull);
+        await tester.enterText(link, 'https://example.com/sub');
+        await tester.pump();
+        expect(add().onTap, isNotNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
 
   testWidgets('鼠标操作的平台、这个订阅没有个性化的值：这一节默认收起，只有一行标题；点一下展开，再点收起', (tester) async {
     final profiles = await bootstrapDb(tester);

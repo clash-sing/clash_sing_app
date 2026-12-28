@@ -130,7 +130,7 @@ void main() {
       );
       final list = tester.getRect(find.ancestor(of: find.text('打开菜单'), matching: find.byType(Scrollable)).first);
       expect(key.right + 10, lessThanOrEqualTo(list.right), reason: '滑块压在键帽上');
-      expect(tester.getRect(find.byKey(panel)).right - key.right, 22, reason: '内容宽度、键帽位置和原来一样');
+      expect(tester.getRect(find.byKey(panel)).right - key.right, 24, reason: '键帽和右下角的键右边对齐');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

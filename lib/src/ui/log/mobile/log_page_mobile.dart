@@ -389,7 +389,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
         final tone = AppTone.of(sheetContext);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            padding: isDesktopPlatform
+                ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, DesktopLook.dialogInset)
+                : const EdgeInsets.fromLTRB(14, 0, 14, 16),
             child: BlocBuilder<LogCubit, LogState>(
               bloc: logCubit,
               builder: (context, state) {
@@ -399,13 +401,17 @@ class _LogPageMobileState extends State<LogPageMobile> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+                      padding: isDesktopPlatform
+                          ? const EdgeInsets.only(bottom: 14)
+                          : const EdgeInsets.fromLTRB(6, 0, 6, 10),
                       // 面板的标题：读屏按标题报
                       child: Semantics(
                         header: true,
                         child: Text(
                           S.of(context).logLevel,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+                          style: isDesktopPlatform
+                              ? DesktopLook.dialogTitle(tone)
+                              : TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
                         ),
                       ),
                     ),

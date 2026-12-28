@@ -57,6 +57,9 @@ class DesktopPanel extends StatelessWidget {
   final List<DesktopPanelButton> actions;
   final double maxWidth;
 
+  /// 右边的内边距里给滚动条的那一份。
+  static const double _scrollbar = 12;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -83,34 +86,36 @@ class DesktopPanel extends StatelessWidget {
               explicitChildNodes: true,
               label: title,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 20, 10, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  DesktopLook.dialogInset,
+                  DesktopLook.dialogInset,
+                  DesktopLook.dialogInset - _scrollbar,
+                  DesktopLook.dialogInset,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 标题和内容放不下时自己滚动，键留在下面：说明里带着很长的名字、字号很大、
                     // 窗口很矮时不把键挤到窗口外面。放不下时滚动条一直显示（不只在滚动、悬停时），
-                    // 被切在两行之间时也看得出下面还有。右边 22 的内边距有 12 挪进滚动区里，
-                    // 一直显示的滑块落在这段空白里，不压在内容最右边；下面那排键也留出同样的 12，位置不变
+                    // 被切在两行之间时也看得出下面还有。右边的内边距有 [_scrollbar] 挪进滚动区里，
+                    // 一直显示的滑块落在这段空白里，不压在内容最右边；下面那排键也留出同样多，位置不变
                     Flexible(
                       child: ScrollbarTheme(
                         data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.only(right: 12),
+                          padding: const EdgeInsets.only(right: _scrollbar),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Semantics(
                                 header: true,
-                                child: Text(
-                                  title,
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
-                                ),
+                                child: Text(title, style: DesktopLook.dialogTitle(tone)),
                               ),
                               if (message != null)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 6),
+                                  padding: const EdgeInsets.only(top: 8),
                                   child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
                                 ),
                               ?content,
@@ -121,7 +126,7 @@ class DesktopPanel extends StatelessWidget {
                     ),
                     if (actions.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      Padding(padding: const EdgeInsets.only(right: 12), child: DesktopPanelActions(actions)),
+                      Padding(padding: const EdgeInsets.only(right: _scrollbar), child: DesktopPanelActions(actions)),
                     ],
                   ],
                 ),
@@ -194,7 +199,7 @@ class DesktopPanelButton extends StatelessWidget {
 
   final String label;
 
-  /// 为空就是现在不能点（正在保存）：底和字都退成安静的颜色。
+  /// 为空就是现在不能点（正在保存、必填的还空着）：底比次要的键淡一档，字是次要色。
   final VoidCallback? onTap;
 
   /// 主动作：深蓝的底；[destructive] 时是红底。其余是填充色的底。
@@ -224,7 +229,7 @@ class DesktopPanelButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final (color, ink) = onTap == null
-        ? (DesktopLook.fill(tone), tone.mut)
+        ? (DesktopLook.disabledFill(tone), tone.mut)
         : !primary
         ? (DesktopLook.fill(tone), tone.ink)
         : destructive

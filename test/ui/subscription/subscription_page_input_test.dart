@@ -327,7 +327,7 @@ void main() {
         await tester.pumpAndSettle();
         final page = tester.getRect(find.byType(SubscriptionPage));
         final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
-        expect(save.bottom, moreOrLessEquals(page.bottom - 16, epsilon: 0.01), reason: '$scale 倍：按钮栏没有贴着页面底边');
+        expect(save.bottom, moreOrLessEquals(page.bottom - 24, epsilon: 0.01), reason: '$scale 倍：按钮栏离页面底边不是 24');
         // 提示条出现在透明的那一层 Scaffold 里，落在它底下空出的那一截上面
         final layer = tester.widget<Scaffold>(
           find.byWidgetPredicate((w) => w is Scaffold && w.backgroundColor == Colors.transparent),

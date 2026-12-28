@@ -100,7 +100,7 @@ class ProxiesViewOptions extends StatelessWidget {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+      padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 8) : const EdgeInsets.fromLTRB(6, 0, 6, 8),
       child: Semantics(
         header: true,
         child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.mut)),
@@ -110,7 +110,9 @@ class ProxiesViewOptions extends StatelessWidget {
     return SafeArea(
       // 横屏或大字号下面板比屏幕高：可以滚动
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        padding: isDesktopPlatform
+            ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, DesktopLook.dialogInset)
+            : const EdgeInsets.fromLTRB(14, 0, 14, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -13,7 +13,6 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'dart:async' show Timer;
 import 'dart:io' as io;
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -553,9 +552,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         fillColor: DesktopLook.fill(tone),
         isDense: true,
         hintText: hint,
-        hintStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: tone.mut),
+        hintStyle: DesktopLook.fieldHint(tone),
         suffixText: suffix,
-        contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        // 框的高度由前面这块空白撑起来（只写 constraints 的话底色不跟着高）；字从它后面 4 开始
+        prefixIcon: const SizedBox.shrink(),
+        prefixIconConstraints: BoxConstraints.tightFor(
+          width: DesktopLook.textIndent - 4,
+          height: deskExtent(context, PointerDensity.control),
+        ),
+        contentPadding: const EdgeInsets.fromLTRB(0, 7, DesktopLook.textIndent - 4, 7),
         border: shape,
         enabledBorder: shape,
         disabledBorder: shape,
@@ -652,7 +657,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   String _failedInterval = '';
 
   /// 输入框下面的那一句，左边和框里的字对齐：输入框的内边距，加上描边样式在框里多留的 4。
-  static double get _noteLeft => isDesktopPlatform ? 18 : 22;
+  static double get _noteLeft => isDesktopPlatform ? DesktopLook.textIndent : 22;
 
   Widget _note(String text, {Key? key}) => Semantics(
     key: key,
@@ -684,7 +689,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
+            padding: const EdgeInsets.only(bottom: 5),
             child: Text(label, style: _deskLabel(AppTone.of(context))),
           ),
           framed,
@@ -708,10 +713,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
 
   /// 输入框里的字。鼠标操作的平台上用常规字重，和规则页、设置页的输入框一样（Windows 的微软雅黑 UI
   /// 没有半粗，w600 会画成粗体）。
-  static TextStyle get _text => TextStyle(fontSize: 14, fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w600);
+  TextStyle get _text => isDesktopPlatform
+      ? DesktopLook.fieldText(AppTone.of(context))
+      : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+
+  /// 鼠标操作的平台上框比一行字高（和别的页的输入框一样高）：字在框的中间。
+  static TextAlignVertical? get _textAlign => isDesktopPlatform ? TextAlignVertical.center : null;
 
   /// 鼠标操作的平台上的小标签：输入框上面的标签（见 [_framed]）和「允许不安全连接」那一栏的标签共用。
   static TextStyle _deskLabel(AppTone tone) => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut);
+
+  /// 鼠标操作的平台：平时没有底的按钮往左挪出它的内边距 [pad]，字和上下的标签、输入框在一条竖线上。
+  static Widget _hang(double pad, Widget child) =>
+      isDesktopPlatform ? Transform.translate(offset: Offset(-pad, 0), child: child) : child;
 
   /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
   static Widget _slot({required Widget child}) => isDesktopPlatform ? child : Expanded(child: child);
@@ -869,30 +883,43 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 「保存」在表单后面时加在它下面，在底栏时加在表单末尾：两种排法下「放不放得下」是同一个条件，
     // 不会来回换。取整，免得小数误差让两种排法算出不同的结果
     final toastRoom = tablet ? (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2 + 22 + 8).ceilToDouble() : 0.0;
-    final titleBar = Padding(
+    final titleBar = isDesktopPlatform
+        // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(DesktopLook.dialogInset, DesktopLook.dialogInset, DesktopLook.dialogInset, 14),
+            child: Semantics(
+              header: true,
+              child: Text(
+                editing ? l10n.editSubscription : l10n.addSubscription,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DesktopLook.dialogTitle(AppTone.of(context)),
+              ),
+            ),
+          )
+        : Padding(
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
               child: PageTitle(
                 title: editing ? l10n.editSubscription : l10n.addSubscription,
-                // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
-                leading: isDesktopPlatform
-                    ? null
-                    : RoundIconButton(
-                        icon: CsIcons.arrowBack,
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
+                leading: RoundIconButton(
+                  icon: CsIcons.arrowBack,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
               ),
             );
     // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
     final buttonBar = MobileContent(shrinkHeight: true, child: SafeArea(
         child: Padding(
           // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
-          padding: EdgeInsets.fromLTRB(
-            14,
-            6,
-            14,
-            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
-          ),
+          padding: isDesktopPlatform
+              ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, _barTop, DesktopLook.dialogInset, DesktopLook.dialogInset)
+              : EdgeInsets.fromLTRB(
+                  14,
+                  6,
+                  14,
+                  (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
+                ),
           child: !isDesktopPlatform
               ? save
               : DesktopPanelActions([
@@ -906,7 +933,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                     // 添加时写「添加」，编辑时写「保存」
                     label: editing ? l10n.save : l10n.add,
                     primary: true,
-                    onTap: state.isLoading ? null : () => _save(cubit),
+                    // 链接还空着时不能点（按回车会说明原因）
+                    onTap: state.isLoading || (!editing && _controllerSubscriptionLink.text.trim().isEmpty)
+                        ? null
+                        : () => _save(cubit),
                   ),
                 ]),
         ),
@@ -915,7 +945,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     final fields = _fadeEnd(NotificationListener<ScrollMetricsNotification>(
                 onNotification: _onFormMetrics,
                 child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
+                padding: isDesktopPlatform
+                    ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, 16)
+                    : EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -933,6 +965,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           invalid: _linkInvalid,
                           TextFormField(
                             contextMenuBuilder: buildFieldMenu,
+                            textAlignVertical: _textAlign,
                             // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                             // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                             onFieldSubmitted: isDesktopPlatform
@@ -972,7 +1005,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             // 有「查看解决办法」那一行时，它自己带着上下的留白
                             padding: _linkHelpUrl == null
                                 ? EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4)
-                                : const EdgeInsets.only(left: 22, right: 14),
+                                : EdgeInsets.only(left: _noteLeft, right: 14),
                             // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
@@ -1005,7 +1038,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           ),
                         ),
                       gap,
-                      Row(
+                      _hang(CapsuleSize.header.padding.left, Row(
                         children: [
                           // 编辑时换不了来源：不放一块点不了的「选择文件」
                           if (!editing)
@@ -1062,13 +1095,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                         ],
-                      ),
+                      )),
                       gap,
                       _framed(
                         editing ? mid : bottom,
                         label: l10n.subscriptionName,
                         TextFormField(
                           contextMenuBuilder: buildFieldMenu,
+                          textAlignVertical: _textAlign,
                           // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                           // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                           onFieldSubmitted: isDesktopPlatform
@@ -1098,6 +1132,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         invalid: _intervalInvalid,
                         TextFormField(
                         contextMenuBuilder: buildFieldMenu,
+                        textAlignVertical: _textAlign,
                         onFieldSubmitted: isDesktopPlatform
                             ? (_) {
                                 if (!state.isLoading) _save(cubit);
@@ -1178,15 +1213,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         child: IgnorePointer(
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            // 按钮那一截：上 6、下 16，中间是键可点的高度（36，字号大时跟着键长高，和键一样取整）
+            // 按钮那一截：上 [_barTop]、下 [DesktopLook.dialogInset]，中间是键可点的高度（36，字号大时跟着键长高，和键一样取整）
             bottomNavigationBar: SizedBox(
-              height: 6 + math.max(pointerExtent(48), scaledExtent(context, PointerDensity.control).roundToDouble()) + 16,
+              height:
+                  _barTop +
+                  deskExtent(context, PointerDensity.control) +
+                  DesktopLook.dialogInset,
             ),
           ),
         ),
       ),
     ],
   );
+
+  /// 鼠标操作的平台：表单和下面那排键之间。
+  static const double _barTop = 6;
 
   /// 平板上「保存」在表单后面和底栏之间换地方时仍是同一颗：焦点和按着的状态不丢。
   final _saveKey = GlobalKey();
@@ -1225,7 +1266,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return [
       Padding(
         // 鼠标操作的平台：和输入框上面的标签同一个样子、同一个位置（见 [_framed]）
-        padding: isDesktopPlatform ? const EdgeInsets.fromLTRB(4, 0, 4, 5) : const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 5) : const EdgeInsets.fromLTRB(6, 6, 6, 6),
         child: Semantics(
           key: _certificateKey,
           header: true,
@@ -1286,7 +1327,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
             padding: const EdgeInsets.only(top: 10),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Pressable(
+              child: _hang(6, Pressable(
                 key: const ValueKey('subscription-advanced-toggle'),
                 expanded: open,
                 focusRadius: PointerDensity.rowRadius,
@@ -1306,7 +1347,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                     ],
                   ),
                 ),
-              ),
+              )),
             ),
           )
         else
@@ -1325,6 +1366,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           label: l10n.userAgent,
           TextFormField(
           contextMenuBuilder: buildFieldMenu,
+          textAlignVertical: _textAlign,
           onFieldSubmitted: isDesktopPlatform
               ? (_) {
                   if (!state.isLoading) _save(cubit);
@@ -1352,6 +1394,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           label: l10n.testUrl,
           TextFormField(
           contextMenuBuilder: buildFieldMenu,
+          textAlignVertical: _textAlign,
           onFieldSubmitted: isDesktopPlatform
               ? (_) {
                   if (!state.isLoading) _save(cubit);

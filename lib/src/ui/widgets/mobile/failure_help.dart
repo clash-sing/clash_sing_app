@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -127,6 +128,10 @@ class FailureHelp extends StatelessWidget {
         },
       ),
     );
+    // 鼠标操作的平台上这两颗平时没有底，看得见的是字：往左挪出内边距，字和上面那一句对齐
+    final hung = isDesktopPlatform && fill == AppTone.of(context).card
+        ? Transform.translate(offset: const Offset(-_side, 0), child: actions)
+        : actions;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -135,7 +140,7 @@ class FailureHelp extends StatelessWidget {
         children: [
           note,
           if (trailing == null)
-            Padding(padding: EdgeInsets.symmetric(vertical: air), child: actions)
+            Padding(padding: EdgeInsets.symmetric(vertical: air), child: hung)
           else
             Padding(
               padding: EdgeInsets.only(top: air),
@@ -143,7 +148,7 @@ class FailureHelp extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 // 靠左、按胶囊的宽度：右边空着的地方不归这两个动作
-                Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: actions)),
+                Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: hung)),
                 const SizedBox(width: 8),
                 trailing,
               ],
