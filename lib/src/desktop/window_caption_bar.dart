@@ -71,7 +71,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
     if (!_active) return;
     DesktopWindow.instance.addListener(this);
     _listening = true;
-    _sync();
+    _read();
     // 打开时已经是全屏：一开始就是收起的样子
     _fold.value = _fullScreen ? 1 : 0;
   }
@@ -86,21 +86,27 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
     super.dispose();
   }
 
-  void _sync() {
+  /// 读窗口现在的样子，返回变了没有。没有窗口（测试里）时保持原样。
+  bool _read() {
+    final bool maximized, fullScreen;
     try {
-      final maximized = DesktopWindow.instance.isMaximized;
+      maximized = DesktopWindow.instance.isMaximized;
       // Windows 的三个按钮画在这一条里，不收
-      final fullScreen = !_drawsButtons && DesktopWindow.instance.isFullScreen;
-      if (!mounted || (maximized == _maximized && fullScreen == _fullScreen)) return;
-      final fold = fullScreen != _fullScreen;
-      setState(() {
-        _maximized = maximized;
-        _fullScreen = fullScreen;
-      });
-      if (fold) _runFold();
+      fullScreen = !_drawsButtons && DesktopWindow.instance.isFullScreen;
     } catch (_) {
-      // 没有窗口（测试里）：保持原样
+      return false;
     }
+    if (maximized == _maximized && fullScreen == _fullScreen) return false;
+    _maximized = maximized;
+    _fullScreen = fullScreen;
+    return true;
+  }
+
+  void _sync() {
+    final fullScreen = _fullScreen;
+    if (!mounted || !_read()) return;
+    setState(() {});
+    if (_fullScreen != fullScreen) _runFold();
   }
 
   void _runFold() {
