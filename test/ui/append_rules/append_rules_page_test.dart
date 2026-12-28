@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -186,6 +187,9 @@ void main() {
     await bootstrapDb(tester);
     await pumpPage(tester, inShell: true, sidebarShell: true);
     expect(tester.getRect(find.byType(Scaffold)), const Rect.fromLTWH(0, 0, 1064, 752));
+    // 标题和侧栏那一项同一个词
+    final l10n = S.of(tester.element(find.byType(PageTitle)));
+    expect(tester.widget<PageTitle>(find.byType(PageTitle)).title, l10n.appendRules);
   });
 
   group('换主框架', () {
