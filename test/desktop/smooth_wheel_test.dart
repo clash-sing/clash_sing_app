@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/desktop/smooth_wheel.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,6 +77,26 @@ void main() {
     expect(steps.every((d) => d <= 0), isTrue, reason: '$steps');
     expect(scroll.offset, closeTo(at - 100, 0.001));
   }, variant: windows);
+
+  for (final (how, act) in [
+    ('按下鼠标', (WidgetTester tester) async => tester.tapAt(const Offset(400, 300))),
+    ('按一个键', (WidgetTester tester) async => tester.sendKeyEvent(LogicalKeyboardKey.f5)),
+  ]) {
+    testWidgets('半路$how（可能换到了别的页）：剩下的一段不再走；之后再滚照常', (tester) async {
+      await open(tester);
+      await wheel(tester, 100);
+      await frames(tester, 3);
+      final at = scroll.offset;
+      expect(at, inExclusiveRange(1010, 1090));
+      await act(tester);
+      await frames(tester);
+      expect(scroll.offset, at);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await wheel(tester, 100);
+      await frames(tester);
+      expect(scroll.offset, closeTo(at + 100, 0.001));
+    }, variant: windows);
+  }
 
   testWidgets('触控板、高分辨率滚轮的小步长原样通过', (tester) async {
     await open(tester);

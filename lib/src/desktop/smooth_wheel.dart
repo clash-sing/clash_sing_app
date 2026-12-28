@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// 应用的入口用的那一份：框架默认的，加上 [SmoothWheel]。
@@ -28,8 +29,17 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
   /// 上一帧的时间；刚起步时是 null。
   Duration? _last;
 
+  /// 按下鼠标、按键都可能换到别的页、别的列表：没走完的一段不再走，不然会滚到新换上来的那一份上。
+  void _drop() => _left = _speed = Offset.zero;
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) _drop();
+    return false;
+  }
+
   @override
   void handlePointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent) _drop();
     if (event is! PointerScrollEvent ||
         defaultTargetPlatform != TargetPlatform.windows ||
         event.scrollDelta.distance < _notch) {
@@ -44,7 +54,10 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
     final moving = _event != null;
     _event = event;
     _left += delta;
-    if (!moving) scheduleFrameCallback(_onFrame);
+    if (!moving) {
+      scheduleFrameCallback(_onFrame);
+      HardwareKeyboard.instance.addHandler(_onKey);
+    }
   }
 
   void _onFrame(Duration now) {
@@ -60,6 +73,7 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
     final done = left.distance < 0.5;
     final step = done ? _left : _left - left;
     if (done) {
+      HardwareKeyboard.instance.removeHandler(_onKey);
       _event = null;
       _last = null;
       _left = Offset.zero;
