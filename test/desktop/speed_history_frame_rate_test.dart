@@ -158,7 +158,7 @@ Path _stroke(WidgetTester tester) {
 /// 出帧的次数跟着线挪的距离走：每挪约两个像素一帧，看起来是连续的；挪得快时最多每秒 30 帧。
 /// Windows 上一帧要重画整个窗口：帧数就是开销。
 void main() {
-  testWidgets('网速平稳：一秒只横着挪十个像素，画 12 帧，间隔一样长', (tester) async {
+  testWidgets('网速平稳：一秒只横着挪十个像素，画 10 帧，间隔一样长', (tester) async {
     final tick = await _start(tester);
     for (var i = 0; i < 12; i++) {
       await tick(_mb);
@@ -178,8 +178,8 @@ void main() {
       gaps.add(since);
       since = 0;
     }
-    expect(frames, 12);
-    expect(gaps, {5}, reason: '每 5 次刷新一帧，不忽长忽短');
+    expect(frames, 10);
+    expect(gaps, {6}, reason: '每 6 次刷新一帧，不忽长忽短');
   });
 
   testWidgets('网速大起大落：「此刻」要走大半个图高，帧数自己加上去，每一帧挪得不多，不一跳一跳', (tester) async {
@@ -555,6 +555,6 @@ void main() {
     await tick(152 * 1024);
     final frames = await _framesOver(tester, 1);
     expect(_heightAt(tester, 540) - from, inInclusiveRange(36, 41), reason: '历史点挪了近四十个像素');
-    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上：只看「此刻」的话是 12 帧');
+    expect(frames, inInclusiveRange(18, 23), reason: '帧数和线真正挪的距离对不上：只看「此刻」的话是 10 帧');
   });
 }
