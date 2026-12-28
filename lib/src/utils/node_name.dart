@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 /// 节点名拆成的两行。
 class NodeName {
   const NodeName(this.primary, [this.secondary]);
@@ -81,4 +83,18 @@ NodeName splitNodeName(String raw) {
 bool sharesPrimaryName(Iterable<String> names, String name) {
   final primary = splitNodeName(name).primary;
   return names.any((other) => other != name && splitNodeName(other).primary == primary);
+}
+
+/// 确认框里写的订阅名：名字是外部给的，没有长度限制，太长时截断，不把两颗按钮挤出屏幕。
+/// 只截名字，后面的半句话要留着。长度限制和 `firstLineOf` 一样是 80 个码元；在字和字之间截，
+/// 由几个码元拼成的一个字（例如国旗）不从中间断开，断开的半个字画不出来。
+String shortName(String name) {
+  final line = name.replaceAll(RegExp(r'[\n\r\v\f\u0085\u2028\u2029]+'), ' ');
+  if (line.length <= 80) return line;
+  final kept = StringBuffer();
+  for (final char in line.characters) {
+    if (kept.length + char.length > 80) break;
+    kept.write(char);
+  }
+  return '$kept…';
 }

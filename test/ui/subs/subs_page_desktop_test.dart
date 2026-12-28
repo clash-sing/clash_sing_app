@@ -524,7 +524,7 @@ void main() {
     });
   });
 
-  testWidgets('标题栏是两颗带字的按钮：全部更新、添加订阅', (tester) async {
+  testWidgets('标题栏是两颗带字的按钮：更新全部、添加订阅', (tester) async {
     await open(tester);
     final s = l10n(tester);
     // 两颗平时都有底色：浅色和深色一样，不是鼠标移上去才画
@@ -544,7 +544,7 @@ void main() {
     expect(opened, [':id']);
   }, variant: desktop);
 
-  testWidgets('一个订阅都没有：没有表头和「全部更新」，只有「还没有订阅」和一颗按钮', (tester) async {
+  testWidgets('一个订阅都没有：没有表头和「更新全部」，只有「还没有订阅」和一颗按钮', (tester) async {
     await open(tester, entries: const []);
     final s = l10n(tester);
     expect(find.text(s.noSubscriptionsYet), findsOneWidget);
@@ -660,6 +660,7 @@ void main() {
       final s = l10n(tester);
       await tester.tap(find.text(s.deleteSubscription));
       await tester.pumpAndSettle();
+      expect(find.text(s.confirmDelete), findsNothing, reason: '标题写着删哪一个');
       await tester.tap(find.text(s.delete).last);
       await tester.pumpAndSettle();
     }
@@ -688,6 +689,15 @@ void main() {
         expect(onRow(1), isTrue);
       }, variant: desktop);
     }
+
+    testWidgets('确认框的标题写着删哪一个，下面只说不可撤销', (tester) async {
+      await open(tester);
+      await rightClick(tester, find.text('备用订阅'));
+      await tester.tap(find.text(l10n(tester).deleteSubscription));
+      await tester.pumpAndSettle();
+      expect(find.text('删除「备用订阅」？'), findsOneWidget);
+      expect(find.text('此操作不可撤销。'), findsOneWidget);
+    }, variant: desktop);
 
     testWidgets('用鼠标右键删的不动焦点', (tester) async {
       await open(tester);

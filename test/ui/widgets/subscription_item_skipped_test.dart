@@ -96,9 +96,9 @@ void main() {
     expect(find.text(zh.skippedNodesTitle), findsOneWidget);
     expect(find.text(zh.skippedNodesNote), findsOneWidget);
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('shadowsocks · unknown method: chacha20-poly1305'), findsOneWidget);
+    expect(find.text('Shadowsocks · unknown method: chacha20-poly1305'), findsOneWidget);
     expect(find.text('node-b'), findsOneWidget);
-    expect(find.text('vless · invalid uuid'), findsOneWidget);
+    expect(find.text('VLESS · invalid uuid'), findsOneWidget);
   });
 
   testWidgets('「查看」：原因里提到的节点名同样按界面上的样子写（不画的旗去掉）', (tester) async {
@@ -114,7 +114,7 @@ void main() {
 
     await tester.tap(view);
     await tester.pumpAndSettle();
-    expect(find.text('vless · detour outbound skipped: node-f'), findsOneWidget);
+    expect(find.text('VLESS · detour outbound skipped: node-f'), findsOneWidget);
     expect(find.textContaining(tw), findsNothing);
   });
 
@@ -152,7 +152,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: chacha20-poly1305')).hitTestable(), findsWidgets);
+    expect(find.descendant(of: sheet, matching: find.text('Shadowsocks · unknown method: chacha20-poly1305')).hitTestable(), findsWidgets);
     // 面板仍不超过屏高的 0.75
     expect(tester.getSize(sheet).height, lessThanOrEqualTo(320 * 0.75 + 0.5));
   });
@@ -215,8 +215,8 @@ void main() {
       find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? '').trim().isEmpty)),
       findsNothing,
     );
-    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: x')), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('vless · invalid uuid')), findsWidgets);
+    expect(find.descendant(of: sheet, matching: find.text('Shadowsocks · unknown method: x')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('VLESS · invalid uuid')), findsWidgets);
     // 名字不空的照常有标题
     expect(find.descendant(of: sheet, matching: find.text('node-b')), findsOneWidget);
   });

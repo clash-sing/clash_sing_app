@@ -302,6 +302,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '换栏以后点「删除」抛了异常');
     expect(confirm, findsOneWidget);
+    expect(find.textContaining('删除「'), findsOneWidget, reason: '标题写着删哪一个');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(rig.subs.deleted, [2]);

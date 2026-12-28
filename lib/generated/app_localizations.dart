@@ -413,6 +413,18 @@ abstract class S {
   /// **'确定要删除订阅 \"{profileName}\" 吗？此操作不可撤销。'**
   String confirmDeleteMsg(String profileName);
 
+  /// 删除一个订阅前的确认框：标题写着删哪一个，说明接 cannotUndo
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」？'**
+  String deleteNamedTitle(String name);
+
+  /// 确认框的说明：标题已经写了删什么
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作不可撤销。'**
+  String get cannotUndo;
+
   /// No description provided for @cancel.
   ///
   /// In zh, this message translates to:
@@ -446,7 +458,7 @@ abstract class S {
   /// No description provided for @logLevel.
   ///
   /// In zh, this message translates to:
-  /// **'日志等级'**
+  /// **'日志级别'**
   String get logLevel;
 
   /// No description provided for @userAgent.
@@ -1271,6 +1283,24 @@ abstract class S {
   /// **'可以重试，或到下载页下载安装包，再手动安装。'**
   String get updateFailedMessageWindows;
 
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：下载时断网或收不到数据
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中断了。'**
+  String get updateFailedInterrupted;
+
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：下载的安装包和签过名的清单不一样
+  ///
+  /// In zh, this message translates to:
+  /// **'安装包校验不符。'**
+  String get updateFailedMismatch;
+
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：系统不让写或不让运行安装包
+  ///
+  /// In zh, this message translates to:
+  /// **'没有权限打开安装包。'**
+  String get updateFailedNoPermission;
+
   /// No description provided for @webImport.
   ///
   /// In zh, this message translates to:
@@ -1646,7 +1676,7 @@ abstract class S {
   /// Windows：连不上系统服务（没有安装、停着没有启动、刚启动还没准备好）时的原因和怎么办（侧栏、主页、托盘提示、提示条、窄窗口的电源键上方）
   ///
   /// In zh, this message translates to:
-  /// **'连不上系统服务。再连接一次，有提示时按提示安装或启动它'**
+  /// **'连不上系统服务。请重试，有提示时按提示安装或启动。'**
   String get connectFailNoService;
 
   /// 桌面端：Windows 的系统服务启动内核时出错、又认不出是哪一类时写的一句。主页和侧栏在下面接内核的原文，提示条和托盘提示只写这一句（订阅配置有误时也写它）
@@ -1874,7 +1904,7 @@ abstract class S {
   /// No description provided for @updateAll.
   ///
   /// In zh, this message translates to:
-  /// **'全部更新'**
+  /// **'更新全部'**
   String get updateAll;
 
   /// No description provided for @columnName.
@@ -2681,6 +2711,18 @@ abstract class S {
   /// **'还没保存的修改会丢失。'**
   String get discardChangesMessage;
 
+  /// 添加订阅时填了没保存就返回：确认框的标题（编辑时用 discardChangesTitle）
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃添加？'**
+  String get discardAddTitle;
+
+  /// 同上，确认框的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'填的内容会丢失。'**
+  String get discardAddMessage;
+
   /// No description provided for @keepEditing.
   ///
   /// In zh, this message translates to:
@@ -2792,7 +2834,7 @@ abstract class S {
   /// No description provided for @filterLogLevel.
   ///
   /// In zh, this message translates to:
-  /// **'筛选日志等级'**
+  /// **'筛选日志级别'**
   String get filterLogLevel;
 
   /// No description provided for @noProxies.
@@ -3239,10 +3281,10 @@ abstract class S {
   /// **'关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭'**
   String get tvLogFilterNote;
 
-  /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
+  /// 电视设置页：「日志」组里选日志级别的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
   ///
   /// In zh, this message translates to:
-  /// **'日志等级'**
+  /// **'日志级别'**
   String get tvLogLevel;
 
   /// 电视「用手机添加订阅」页：第一步

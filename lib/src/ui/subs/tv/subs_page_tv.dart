@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -627,20 +628,6 @@ class _SubCard extends StatelessWidget {
     );
   }
 
-  /// 确认框里写的订阅名：名字是外部给的，没有长度限制，太长时截断，不把两颗按钮挤出屏幕。
-  /// 只截名字，后面的半句话要留着。长度限制和 `firstLineOf` 一样是 80 个码元；在字和字之间截，
-  /// 由几个码元拼成的一个字（例如国旗）不从中间断开，断开的半个字画不出来。
-  static String _shortName(String name) {
-    final line = name.replaceAll(RegExp(r'[\n\r\v\f\u0085\u2028\u2029]+'), ' ');
-    if (line.length <= 80) return line;
-    final kept = StringBuffer();
-    for (final char in line.characters) {
-      if (kept.length + char.length > 80) break;
-      kept.write(char);
-    }
-    return '$kept…';
-  }
-
   /// 删除前再确认一次（文案和手机的确认框相同）。焦点先落在「取消」上：
   /// 连按两下确认键不会把订阅删掉。
   Future<void> _confirmDelete(BuildContext context, String? name) async {
@@ -659,7 +646,7 @@ class _SubCard extends StatelessWidget {
                 Flexible(
                   child: TvScrollText(
                     child: Text(
-                      l10n.confirmDeleteMsg(name == null ? '--' : _shortName(name)),
+                      l10n.confirmDeleteMsg(name == null ? '--' : shortName(name)),
                       style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
                     ),
                   ),

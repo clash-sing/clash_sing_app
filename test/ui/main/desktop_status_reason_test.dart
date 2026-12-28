@@ -74,7 +74,7 @@ void main() {
   test('连不上系统服务：只写怎么办，不写英文原文（原文在日志里）', () {
     expect(
       DesktopStatus.reasonText(zh, VpnErrorKind.serviceNotRunning, 'DioException [connection error]: refused'),
-      '连不上系统服务。再连接一次，有提示时按提示安装或启动它',
+      '连不上系统服务。请重试，有提示时按提示安装或启动。',
     );
   });
 

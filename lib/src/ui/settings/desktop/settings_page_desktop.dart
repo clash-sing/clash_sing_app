@@ -71,11 +71,15 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
   }
 
   Future<void> _checkUpdate() async {
+    void done() {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+
     setState(() => _checkingUpdate = true);
     try {
-      await checkForUpdatesAndNotify(context, userTriggered: true);
+      await checkForUpdatesAndNotify(context, userTriggered: true, onFound: done);
     } finally {
-      if (mounted) setState(() => _checkingUpdate = false);
+      done();
     }
   }
 

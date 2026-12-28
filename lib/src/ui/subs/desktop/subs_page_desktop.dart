@@ -150,7 +150,7 @@ class _SubsPageDesktopState extends State<SubsPageDesktop> {
     );
   }
 
-  /// 「全部更新」和「添加订阅」。窄得放不下字时是两颗圆形的图标按钮。
+  /// 「更新全部」和「添加订阅」。窄得放不下字时是两颗圆形的图标按钮。
   List<Widget> _actions(BuildContext context, S l10n, {required bool labelled}) {
     final tone = AppTone.of(context);
     void updateAll() => syncAllFromSubscriptionsPage(context, context.read<SubsCubit>(), l10n);

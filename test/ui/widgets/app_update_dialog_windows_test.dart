@@ -112,6 +112,8 @@ void main() {
     await open(tester);
     expect(tester.widget<DesktopPanel>(find.byType(DesktopPanel)).maxWidth, 400);
     expect(find.text(l10n.goToDownload), findsNothing);
+    // 点「更新」之前就知道 App 会关、连接会断
+    expect(find.textContaining(l10n.updateInstallNoteWindows), findsOneWidget);
     await tester.tap(find.text(l10n.updateNow));
     await tester.pump();
     expect(find.text(l10n.updateDownloading('9.9.9')), findsOneWidget);
@@ -219,6 +221,36 @@ void main() {
     }
     expect(find.text(l10n.updateFailedMessageWindows), findsOneWidget);
     expect(tester.takeAnnouncements().single.message, contains(l10n.updateFailedTitle));
+  }, variant: windows);
+
+  for (final (what, error, reason) in [
+    ('断网', DioException(requestOptions: RequestOptions(), type: DioExceptionType.connectionError), '下载中断了。'),
+    ('下到一半收不到数据', DioException(requestOptions: RequestOptions(), type: DioExceptionType.receiveTimeout), '下载中断了。'),
+    ('收到一半对方断开', const HttpException('Connection closed while receiving data'), '下载中断了。'),
+    ('安装包和清单不一样', const PackageMismatchException('sha256 不一致'), '安装包校验不符。'),
+    ('没有权限写文件', const PathAccessException('update', OSError('Access is denied', 5)), '没有权限打开安装包。'),
+    ('没有权限启动安装程序', const ProcessException('new.exe', [], 'Access is denied', 5), '没有权限打开安装包。'),
+  ]) {
+    testWidgets('没有完成更新（$what）：先写原因，再写怎么办；播报也带原因', (tester) async {
+      await open(tester);
+      await tester.tap(find.text(l10n.updateNow));
+      await tester.pump();
+      updater.done.completeError(error);
+      await tester.pumpAndSettle();
+      expect(find.text('$reason\n${l10n.updateFailedMessageWindows}'), findsOneWidget);
+      expect(tester.takeAnnouncements().single.message, contains(reason));
+    }, variant: windows);
+  }
+
+  testWidgets('认不出原因的（例如下载站没有这一版）：只写怎么办，不猜', (tester) async {
+    await open(tester);
+    await tester.tap(find.text(l10n.updateNow));
+    await tester.pump();
+    updater.done.completeError(
+      DioException.badResponse(statusCode: 404, requestOptions: RequestOptions(), response: Response(requestOptions: RequestOptions())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.updateFailedMessageWindows), findsOneWidget);
   }, variant: windows);
 
   for (final locale in ['zh', 'en']) {

@@ -27,6 +27,11 @@ String? apkAbi(Abi abi) => switch (abi) {
   _ => null,
 };
 
+/// 下载的内容和签过名的清单不一样：可能是下载损坏，也可能不是本项目发布的。
+class PackageMismatchException extends FormatException {
+  const PackageMismatchException(super.message);
+}
+
 typedef _Package = ({String name, int size, String sha256, String url, String githubUrl});
 
 /// 安卓和 Windows 的 App 内更新：下载新版本的安装包，再安装。
@@ -111,7 +116,7 @@ class AppUpdater {
           return file;
         }
         await file.delete();
-        error = FormatException('安装包的 sha256 和清单不一致: $url');
+        error = PackageMismatchException('安装包的 sha256 和清单不一致: $url');
       } catch (e) {
         if (cancelToken?.isCancelled ?? false) rethrow;
         error = e;
@@ -148,28 +153,31 @@ class AppUpdater {
   Future<void> install(File package) async {
     if (_verifySums == null) return _channel.invokeMethod<void>('installApk', {'path': package.path});
     // 下载好以后可能过了很久才点「安装」，启动前再核对一次
-    if (await _sha256Of(package) != _verifiedSha256) throw const FormatException('安装包和核对过的不一样');
+    if (await _sha256Of(package) != _verifiedSha256) throw const PackageMismatchException('安装包和核对过的不一样');
     await (_windowsInstaller ??= WindowsInstaller()).run(package);
   }
 
   /// Windows：SHA256SUMS 的签名对得上，并且里面这个安装包的 sha256 和清单写的一样，才算是本项目发布的。
   /// 文件名里带着版本号，所以拿旧版本的 SHA256SUMS 冒充不了。先从下载站取，不行再从 GitHub 取。
   Future<void> _checkSource(_Package package, CancelToken? cancelToken) async {
+    Object? error;
     for (final url in [package.url, package.githubUrl]) {
       try {
         final sums = await _readBytes(Uri.parse(url).resolve('SHA256SUMS'), cancelToken);
         final signature = await _readBytes(Uri.parse(url).resolve('SHA256SUMS.sig'), cancelToken);
-        if (!_verifySums!(sums, signature)) throw const FormatException('SHA256SUMS 的签名不对');
+        if (!_verifySums!(sums, signature)) throw const PackageMismatchException('SHA256SUMS 的签名不对');
         if (!const LineSplitter().convert(utf8.decode(sums)).contains('${package.sha256}  ${package.name}')) {
-          throw FormatException('SHA256SUMS 里没有 ${package.name}，或 sha256 和清单不一致');
+          throw PackageMismatchException('SHA256SUMS 里没有 ${package.name}，或 sha256 和清单不一致');
         }
         return;
       } catch (e) {
         if (cancelToken?.isCancelled ?? false) rethrow;
         AppLogger.w('核对安装包来源失败: $url', error: e);
+        // 有一处的内容不对，就说内容不对
+        if (error is! PackageMismatchException) error = e;
       }
     }
-    throw FormatException('没能核对 ${package.name} 的来源');
+    throw error!;
   }
 
   Future<List<int>> _readBytes(Uri url, CancelToken? cancelToken) async =>

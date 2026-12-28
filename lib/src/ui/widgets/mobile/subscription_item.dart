@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/utils/protocol_name.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -510,8 +511,8 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
                     if (!host.mounted) return;
                     showConfirmSheet(
                       host,
-                      title: l10n.confirmDelete,
-                      message: l10n.confirmDeleteMsg(profile.name),
+                      title: l10n.deleteNamedTitle(shortName(profile.name)),
+                      message: l10n.cannotUndo,
                       confirmLabel: l10n.delete,
                       destructive: true,
                     ).then((ok) {
@@ -659,7 +660,7 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
                           ],
                           Text(
                             // 原因里可能带着别的节点名（例如被跳过的前置节点），同样按界面上节点名的样子写
-                            '${node.type} · ${displayNodeName(node.reason)}',
+                            '${protocolName(node.type)} · ${displayNodeName(node.reason)}',
                             style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
                           ),
                         ],

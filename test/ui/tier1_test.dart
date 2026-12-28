@@ -70,7 +70,7 @@ void main() {
       expect(filledAt, greaterThan(0));
       final outline = declared(source.substring(0, filledAt)), filled = declared(source.substring(filledAt));
       expect(outline.length, greaterThanOrEqualTo(36));
-      expect(filled.length, 5);
+      expect(filled.length, 7);
       final inOutline = codepointsOf('assets/fonts/CsSymbols-Outline.ttf').where((c) => c >= 0xe000).toSet();
       final inFilled = codepointsOf('assets/fonts/CsSymbols-Filled.ttf').where((c) => c >= 0xe000).toSet();
       expect(inOutline.containsAll(outline), isTrue, reason: '线框字体里缺 ${outline.difference(inOutline)}');

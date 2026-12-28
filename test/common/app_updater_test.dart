@@ -411,6 +411,19 @@ void main() {
       expect(paths(), isNot(contains('/mirror/$exe')));
     });
 
+    test('分得清「内容不对」和「没连上」：前者是校验不符，后者是网络的异常', () async {
+      routes[exeSig] = bytes(utf8.encode('假的'));
+      await expectLater(
+        windows().download(tag, onProgress: (_, _) {}),
+        throwsA(isA<PackageMismatchException>()),
+      );
+      Future<void> drop(HttpRequest r) async => (await r.response.detachSocket(writeHeaders: false)).destroy();
+      routes
+        ..[exeSum] = drop
+        ..['/github/SHA256SUMS'] = drop;
+      await expectLater(windows().download(tag, onProgress: (_, _) {}), throwsA(isA<DioException>()));
+    });
+
     test('下载站上还没有签名：从 GitHub 取', () async {
       routes
         ..remove(exeSig)

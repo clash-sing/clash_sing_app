@@ -69,6 +69,9 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   _Phase _phase = _Phase.ask;
   File? _apk;
 
+  /// 没有完成的那一次出的错
+  Object? _error;
+
   /// 已下载和总共的字节数；还没开始收到安装包时为 null
   (int, int)? _progress;
 
@@ -199,11 +202,29 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   void _fail(Object error) {
     if (!mounted) return;
     AppLogger.w('App 内更新没有完成', error: error);
-    setState(() => _phase = _Phase.failed);
+    setState(() {
+      _phase = _Phase.failed;
+      _error = error;
+    });
     if (isDesktopPlatform) {
       final l10n = S.of(context);
-      _announce('${l10n.updateFailedTitle}\n${l10n.updateFailedMessageWindows}');
+      _announce('${l10n.updateFailedTitle}\n${_failedMessage(l10n)}');
     }
+  }
+
+  /// Windows：认得出原因的先写原因，再写怎么办
+  String _failedMessage(S l10n) {
+    final reason = switch (_error) {
+      // 对方有回应、只是没有这个文件的，不是中断
+      DioException(:final type) when type != DioExceptionType.badResponse => l10n.updateFailedInterrupted,
+      // 收到一半断开的
+      HttpException() || SocketException() => l10n.updateFailedInterrupted,
+      PackageMismatchException() => l10n.updateFailedMismatch,
+      // 5 是 Windows 的「拒绝访问」
+      PathAccessException() || ProcessException(errorCode: 5) => l10n.updateFailedNoPermission,
+      _ => null,
+    };
+    return [?reason, l10n.updateFailedMessageWindows].join('\n');
   }
 
   /// 安装时 App 会怎样
@@ -230,7 +251,12 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     final retry = _apk == null ? (l10n.retry, _download) : null;
     // 每一步的标题、说明、按钮（主动作在前）
     final (String title, String message, List<(String, VoidCallback)> actions) = switch (_phase) {
-      _Phase.ask => (l10n.updateAvailableTitle, widget.message, [(l10n.updateNow, _download), cancel]),
+      _Phase.ask => (
+        l10n.updateAvailableTitle,
+        // 电脑上点「更新」以后可能很快就装好了：App 会关、连接会断，点之前就写
+        isDesktopPlatform ? '${widget.message}\n$installNote' : widget.message,
+        [(l10n.updateNow, _download), cancel],
+      ),
       _Phase.downloading => (
         l10n.updateDownloading(version),
         installNote,
@@ -253,7 +279,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       _Phase.failed when isTv => (l10n.updateFailedTitle, l10n.tvUpdateScanTip, [?retry, (l10n.tvUpdateGotIt, _close)]),
       _Phase.failed => (
         l10n.updateFailedTitle,
-        isDesktopPlatform ? l10n.updateFailedMessageWindows : l10n.updateFailedMessage,
+        isDesktopPlatform ? _failedMessage(l10n) : l10n.updateFailedMessage,
         [
           ?retry,
           (

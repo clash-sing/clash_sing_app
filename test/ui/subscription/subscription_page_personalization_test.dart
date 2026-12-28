@@ -1866,7 +1866,7 @@ void main() {
       expect(find.byKey(const ValueKey('save-failure')), findsNothing);
     }
 
-    testWidgets('添加时保存进行中按系统返回：取消这次保存，留在这一页，链接保留；再按返回才问「放弃修改？」', (tester) async {
+    testWidgets('添加时保存进行中按系统返回：取消这次保存，留在这一页，链接保留；再按返回才问「放弃添加？」', (tester) async {
       final profiles = await bootstrapDb(tester);
       final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
       await startPendingSave(tester, pending);
@@ -1874,11 +1874,12 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.text('放弃添加？'), findsNothing);
       await expectCancelled(tester, profiles, pending);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(find.text('放弃添加？'), findsOneWidget);
+      expect(find.text('填的内容会丢失。'), findsOneWidget);
     });
 
     testWidgets('添加时保存进行中点转圈下面的「取消」：和按返回一样，并撤掉上一次的失败', (tester) async {
@@ -2071,7 +2072,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(find.text('放弃添加？'), findsOneWidget);
       await tester.tap(find.text('放弃'));
       await tester.pumpAndSettle();
       expect(find.byType(SubscriptionPageMobile), findsNothing);
@@ -2080,7 +2081,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.text('放弃添加？'), findsNothing);
       expect(find.byType(SubscriptionPageMobile), findsNothing);
     });
 

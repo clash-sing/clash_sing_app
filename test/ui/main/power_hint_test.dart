@@ -278,7 +278,7 @@ void powerHintOnceTests() {
     testWidgets('连不上系统服务：只写原因和怎么办', (tester) async {
       await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.serviceNotRunning));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(line).data, '连不上系统服务。再连接一次，有提示时按提示安装或启动它');
+      expect(tester.widget<Text>(line).data, '连不上系统服务。请重试，有提示时按提示安装或启动。');
     });
 
     testWidgets('读不到当前订阅的配置文件：只写原因和怎么办，不写「再点一次重试」（重试没有用）', (tester) async {

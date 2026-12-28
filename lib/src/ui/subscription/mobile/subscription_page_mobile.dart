@@ -212,7 +212,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return _profile != null && state.allowInsecure != _profile!.allowInsecure;
   }
 
-  /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃修改？」。
+  /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃添加？」「放弃修改？」。
   bool _saving = false;
 
   /// 取消正在进行的添加保存：不再转圈，留在这一页，链接留着；上一次失败的那一句也撤掉，
@@ -234,10 +234,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 有没保存的修改时返回：先问一句。
   Future<void> _confirmLeave() async {
     final l10n = S.of(context);
+    final adding = widget.profileId == null;
     final leave = await showConfirmSheet(
       context,
-      title: l10n.discardChangesTitle,
-      message: l10n.discardChangesMessage,
+      title: adding ? l10n.discardAddTitle : l10n.discardChangesTitle,
+      message: adding ? l10n.discardAddMessage : l10n.discardChangesMessage,
       confirmLabel: l10n.discard,
       cancelLabel: l10n.keepEditing,
       destructive: true,
@@ -257,7 +258,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           // 已经保存、等着关页：也不放行。这时 pop 这一页会连带删掉路由表里刚打开、还没画出来的页
           canPop: !_dirty(state) && !_saving && !state.isLoading && !closingOwnRoute,
           onPopInvokedWithResult: (didPop, result) {
-            // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问「放弃修改？」
+            // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问
             if (didPop || showScanner || closingOwnRoute) return;
             // 添加时正在下载（盖着转圈）：返回就是取消这次保存，留在这一页
             if (state.isLoading) {

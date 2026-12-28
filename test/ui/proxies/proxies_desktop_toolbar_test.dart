@@ -406,7 +406,7 @@ void main() {
       expect(wide.left - rail.right, closeTo(14, 1));
       // 类型那一列和列头对齐，也变宽了
       double header() => tester.getRect(find.text('类型')).left;
-      final type = find.descendant(of: find.byType(ProxyTile).first, matching: find.text('socks'));
+      final type = find.descendant(of: find.byType(ProxyTile).first, matching: find.text('SOCKS'));
       expect(tester.getRect(type).left, header());
       final typeAt1600 = wide.right - header();
       await pump(tester, width: 1040);
@@ -581,13 +581,13 @@ void main() {
       expect(tester.getRect(find.byType(ProxyTile).first).left, 14);
 
       // 多列的每一格也写类型（名字下面一行）
-      expect(find.text('socks'), findsWidgets);
+      expect(find.text('SOCKS'), findsWidgets);
 
       await at(860);
       expect(find.byType(GridView), findsNothing);
       expect(find.byType(ListView), findsWidgets);
       // 单列和节点页一样有类型那一列
-      expect(find.text('socks'), findsWidgets);
+      expect(find.text('SOCKS'), findsWidgets);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -1001,7 +1001,7 @@ void main() {
       expect(find.text('名称'), findsNothing);
       expect(find.text('延迟'), findsNothing);
       expect(find.text('自动选择'), findsOneWidget);
-      expect(find.text('socks'), findsOneWidget);
+      expect(find.text('SOCKS'), findsOneWidget);
       final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
       expect(tiles.map((t) => t.name), ['auto', 'node-0']);
       expect(tiles[0].type, '自动选择');
@@ -1013,7 +1013,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('node-0.*正在使用')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-in-use')), findsOneWidget);
       expect(tiles[0].isGroup, isTrue);
-      expect(tiles[1].type, 'socks');
+      expect(tiles[1].type, 'SOCKS');
       expect(tiles[1].isGroup, isFalse);
       expect(find.byKey(const ValueKey('proxy-open-auto')), findsOneWidget);
       expect(find.byKey(const ValueKey('proxy-open-node-0')), findsNothing);

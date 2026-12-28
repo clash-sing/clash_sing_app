@@ -178,6 +178,14 @@ class SZh extends S {
   }
 
   @override
+  String deleteNamedTitle(String name) {
+    return '删除「$name」？';
+  }
+
+  @override
+  String get cannotUndo => '此操作不可撤销。';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -193,7 +201,7 @@ class SZh extends S {
   String get globalSettings => '全局设置';
 
   @override
-  String get logLevel => '日志等级';
+  String get logLevel => '日志级别';
 
   @override
   String get userAgent => 'User-Agent';
@@ -630,6 +638,15 @@ class SZh extends S {
   String get updateFailedMessageWindows => '可以重试，或到下载页下载安装包，再手动安装。';
 
   @override
+  String get updateFailedInterrupted => '下载中断了。';
+
+  @override
+  String get updateFailedMismatch => '安装包校验不符。';
+
+  @override
+  String get updateFailedNoPermission => '没有权限打开安装包。';
+
+  @override
   String get webImport => '用手机添加订阅';
 
   @override
@@ -823,7 +840,7 @@ class SZh extends S {
   String get connectFailNoConfig => '读不到当前订阅的配置文件，请更新这个订阅或换一个订阅';
 
   @override
-  String get connectFailNoService => '连不上系统服务。再连接一次，有提示时按提示安装或启动它';
+  String get connectFailNoService => '连不上系统服务。请重试，有提示时按提示安装或启动。';
 
   @override
   String get connectFailKernel => '启动内核时出错，全部原因在日志里。';
@@ -951,7 +968,7 @@ class SZh extends S {
   }
 
   @override
-  String get updateAll => '全部更新';
+  String get updateAll => '更新全部';
 
   @override
   String get columnName => '名称';
@@ -1436,6 +1453,12 @@ class SZh extends S {
   String get discardChangesMessage => '还没保存的修改会丢失。';
 
   @override
+  String get discardAddTitle => '放弃添加？';
+
+  @override
+  String get discardAddMessage => '填的内容会丢失。';
+
+  @override
   String get keepEditing => '继续编辑';
 
   @override
@@ -1505,7 +1528,7 @@ class SZh extends S {
   String get deselectAll => '取消全选';
 
   @override
-  String get filterLogLevel => '筛选日志等级';
+  String get filterLogLevel => '筛选日志级别';
 
   @override
   String get noProxies => '暂无节点';
@@ -1762,7 +1785,7 @@ class SZh extends S {
   String get tvLogFilterNote => '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭';
 
   @override
-  String get tvLogLevel => '日志等级';
+  String get tvLogLevel => '日志级别';
 
   @override
   String get tvImportStep1 => '用手机相机扫右边的二维码';
@@ -2059,6 +2082,14 @@ class SZhHant extends SZh {
   }
 
   @override
+  String deleteNamedTitle(String name) {
+    return '刪除「$name」？';
+  }
+
+  @override
+  String get cannotUndo => '此操作不可撤銷。';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -2074,7 +2105,7 @@ class SZhHant extends SZh {
   String get globalSettings => '全域設定';
 
   @override
-  String get logLevel => '日誌等級';
+  String get logLevel => '日誌級別';
 
   @override
   String get userAgent => 'User-Agent';
@@ -2511,6 +2542,15 @@ class SZhHant extends SZh {
   String get updateFailedMessageWindows => '可以重試，或到下載頁下載安裝檔，再手動安裝。';
 
   @override
+  String get updateFailedInterrupted => '下載中斷了。';
+
+  @override
+  String get updateFailedMismatch => '安裝檔校驗不符。';
+
+  @override
+  String get updateFailedNoPermission => '沒有權限開啟安裝檔。';
+
+  @override
   String get webImport => '用手機新增訂閱';
 
   @override
@@ -2704,7 +2744,7 @@ class SZhHant extends SZh {
   String get connectFailNoConfig => '讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱';
 
   @override
-  String get connectFailNoService => '連不上系統服務。再連線一次，有提示時按提示安裝或啟動它';
+  String get connectFailNoService => '連不上系統服務。請重試，有提示時按提示安裝或啟動。';
 
   @override
   String get connectFailKernel => '啟動核心時出錯，全部原因在日誌裡。';
@@ -2832,7 +2872,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get updateAll => '全部更新';
+  String get updateAll => '更新全部';
 
   @override
   String get columnName => '名稱';
@@ -3317,6 +3357,12 @@ class SZhHant extends SZh {
   String get discardChangesMessage => '尚未儲存的修改會遺失。';
 
   @override
+  String get discardAddTitle => '放棄新增？';
+
+  @override
+  String get discardAddMessage => '填寫的內容會遺失。';
+
+  @override
   String get keepEditing => '繼續編輯';
 
   @override
@@ -3386,7 +3432,7 @@ class SZhHant extends SZh {
   String get deselectAll => '取消全選';
 
   @override
-  String get filterLogLevel => '篩選日誌等級';
+  String get filterLogLevel => '篩選日誌級別';
 
   @override
   String get noProxies => '尚無節點';
@@ -3643,7 +3689,7 @@ class SZhHant extends SZh {
   String get tvLogFilterNote => '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉';
 
   @override
-  String get tvLogLevel => '日誌等級';
+  String get tvLogLevel => '日誌級別';
 
   @override
   String get tvImportStep1 => '用手機相機掃右邊的二維碼';

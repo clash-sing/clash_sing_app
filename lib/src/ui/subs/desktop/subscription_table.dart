@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -815,8 +816,8 @@ List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId,
         if (!context.mounted) return;
         showConfirmSheet(
           context,
-          title: l10n.confirmDelete,
-          message: l10n.confirmDeleteMsg(profile.name),
+          title: l10n.deleteNamedTitle(shortName(profile.name)),
+          message: l10n.cannotUndo,
           confirmLabel: l10n.delete,
           destructive: true,
         ).then((ok) {

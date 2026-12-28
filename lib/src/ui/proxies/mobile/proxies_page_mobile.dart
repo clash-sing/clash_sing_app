@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/utils/protocol_name.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:flutter/semantics.dart';
@@ -1573,7 +1574,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         dense: _dense,
         // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
         type: !(_dense && isGroup)
-            ? item.type
+            ? protocolName(item.type)
             : item.type == OutboundType.urltest
             ? S.of(context).groupAuto
             : S.of(context).groupManual,

@@ -22,7 +22,13 @@ import 'package:url_launcher/url_launcher.dart';
 ///
 /// 供设置页「检查更新」与启动时自动检查两个入口共用。拿到了最新版本号返回 true（不论有没有
 /// 新版本），读不到、或有新版本却因页面已关掉没能提醒时返回 false：启动时的自动检查据此记下今天已经检查过。
-Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userTriggered}) async {
+///
+/// [onFound] 在弹出「发现新版本」之前调用：检查到这里就做完了，返回则要等对话框关掉。
+Future<bool> checkForUpdatesAndNotify(
+  BuildContext context, {
+  required bool userTriggered,
+  VoidCallback? onFound,
+}) async {
   // l10n 与错误文案在 await 之前取好,避免跨 async gap 使用 context
   final l10n = S.of(context);
   final checker = UpdateChecker.instance;
@@ -43,6 +49,7 @@ Future<bool> checkForUpdatesAndNotify(BuildContext context, {required bool userT
     }
     // 有新版本但没提醒到：不算检查过，下次启动再查
     if (!context.mounted) return false;
+    onFound?.call();
     if (!inApp) {
       final download = await showConfirmSheet(
         context,

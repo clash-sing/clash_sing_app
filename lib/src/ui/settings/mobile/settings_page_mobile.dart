@@ -37,11 +37,15 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
 
   /// 手动触发检查更新,期间显示加载状态
   Future<void> _onCheckUpdate() async {
+    void done() {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+
     setState(() => _checkingUpdate = true);
     try {
-      await checkForUpdatesAndNotify(context, userTriggered: true);
+      await checkForUpdatesAndNotify(context, userTriggered: true, onFound: done);
     } finally {
-      if (mounted) setState(() => _checkingUpdate = false);
+      done();
     }
   }
 

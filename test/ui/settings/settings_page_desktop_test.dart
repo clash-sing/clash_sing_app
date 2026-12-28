@@ -18,6 +18,7 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show CsSwitch;
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -653,6 +654,28 @@ void main() {
       }, variant: windows);
     }
   });
+
+  testWidgets('检查更新：对话框出来时这一行已经不写「正在检查更新」了', (tester) async {
+    final site = InterceptorsWrapper(
+      onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
+    );
+    DioClient().dio.interceptors.add(site);
+    addTearDown(() => DioClient().dio.interceptors.remove(site));
+    const plugin = MethodChannel('flutter_sing_box_method');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(plugin, (_) async => '1.0.0');
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(plugin, null));
+    await open(tester, size: const Size(664, 1400));
+    final l10n = S.of(tester.element(ua));
+    await tester.tap(find.text(l10n.checkUpdate));
+    await tester.pump();
+    expect(find.text(l10n.checkingUpdate), findsOneWidget);
+    // Dio 的拦截器链跑在真实的异步上
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.updateAvailableTitle), findsOneWidget);
+    expect(find.text(l10n.checkingUpdate), findsNothing);
+    expect(find.text(l10n.checkUpdate), findsOneWidget);
+  }, variant: both);
 
   testWidgets('行距：只有名字的一行至少 44 高；右边的图标 20', (tester) async {
     await open(tester, size: const Size(900, 1400));

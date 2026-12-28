@@ -192,6 +192,14 @@ class SEn extends S {
   }
 
   @override
+  String deleteNamedTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get cannotUndo => 'This action cannot be undone.';
+
+  @override
   String get cancel => 'Cancel';
 
   @override
@@ -660,6 +668,17 @@ class SEn extends S {
       'Try again, or download the installer from the download page and install it yourself.';
 
   @override
+  String get updateFailedInterrupted => 'The download was interrupted.';
+
+  @override
+  String get updateFailedMismatch =>
+      'The installer didn\'t pass verification.';
+
+  @override
+  String get updateFailedNoPermission =>
+      'No permission to open the installer.';
+
+  @override
   String get webImport => 'Add from phone';
 
   @override
@@ -860,7 +879,7 @@ class SEn extends S {
 
   @override
   String get connectFailNoService =>
-      'Can\'t reach the system service. Connect again and follow the prompt if one appears';
+      'Can\'t reach the system service. Try again, and follow any prompt to install or start it.';
 
   @override
   String get connectFailKernel =>
@@ -1514,6 +1533,12 @@ class SEn extends S {
   @override
   String get discardChangesMessage =>
       'Changes you haven\'t saved will be lost.';
+
+  @override
+  String get discardAddTitle => 'Stop adding?';
+
+  @override
+  String get discardAddMessage => 'What you\'ve entered will be lost.';
 
   @override
   String get keepEditing => 'Keep editing';
