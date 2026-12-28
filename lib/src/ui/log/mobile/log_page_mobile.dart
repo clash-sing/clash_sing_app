@@ -75,10 +75,11 @@ class LogPageMobile extends StatefulWidget {
   State<LogPageMobile> createState() => _LogPageMobileState();
 }
 
-/// 换了分界的那一帧，在排版里就把位置定到最底下。别的时候和系统默认一样。
+/// 没有在滚的时候，有两种情况在排版里就把位置定到最底下。别的时候和系统默认一样。
 ///
-/// 分界一换，总高度可能从几万变成一两千。位置在这一帧里刚动过的话，框架不把它收回来，
-/// 列表会空着，从很远的地方慢慢弹回来。
+/// 一是换了分界的那一帧：总高度可能从几万变成一两千。二是跳到了最底下，排出末尾以后底往上缩：
+/// 总高度是估出来的，会偏大。位置在这一帧里刚动过的话，框架不把它收回来，列表会空着，慢慢弹回来。
+/// 原来就越过底部的（在底上回弹）不算第二种。
 class _ToEndPhysics extends ScrollPhysics {
   const _ToEndPhysics(this.toEnd, {super.parent});
 
@@ -93,7 +94,10 @@ class _ToEndPhysics extends ScrollPhysics {
     required ScrollMetrics newPosition,
     required bool isScrolling,
     required double velocity,
-  }) => !isScrolling && toEnd()
+  }) =>
+      !isScrolling &&
+          (toEnd() ||
+              (newPosition.pixels > newPosition.maxScrollExtent && newPosition.pixels <= oldPosition.maxScrollExtent))
       ? newPosition.maxScrollExtent
       : super.adjustPositionForNewDimensions(
           oldPosition: oldPosition,
