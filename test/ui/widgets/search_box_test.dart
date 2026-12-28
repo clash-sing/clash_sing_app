@@ -116,11 +116,13 @@ void main() {
     expect(hint.color, tone.mut);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
-  testWidgets('手机上占位字的字重不变', (tester) async {
+  testWidgets('手机上占位字是常规字重：不像已经填好的值', (tester) async {
     await pump(tester);
     final hint = DefaultTextStyle.of(tester.element(find.text('search'))).style.merge(
       tester.widget<Text>(find.text('search')).style,
     );
-    expect(hint.fontWeight, FontWeight.w600);
+    expect(hint.fontWeight, FontWeight.w400);
+    // 默认的 0.5 让汉字显得松
+    expect(tester.widget<EditableText>(find.byType(EditableText)).style.letterSpacing, 0);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }

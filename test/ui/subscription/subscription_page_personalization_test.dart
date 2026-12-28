@@ -2119,6 +2119,15 @@ void main() {
       expect(find.text('放弃修改？'), findsNothing);
     });
   });
+
+  testWidgets('手机上输入框里的字离左边 18，和下面的拼块一样', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final frame = tester.getRect(find.ancestor(of: field, matching: find.byType(FieldFrame)));
+    expect(tester.getRect(find.descendant(of: field, matching: find.byType(EditableText))).left - frame.left, 18);
+  });
 }
 
 /// 下载已经回来、正在写库的那一段：保存停在 [done] 上，取消不起作用。

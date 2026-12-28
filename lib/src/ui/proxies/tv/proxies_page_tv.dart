@@ -537,7 +537,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       final hasProfile = profileId > 0;
       return Scaffold(
         backgroundColor: const Color(0x00000000),
-        appBar: tvAppBar(context, title: l10n.proxyManagement),
+        appBar: tvAppBar(context, title: l10n.navProxies),
         body: Center(
           child: Text(
             // 有订阅时分组还在加载，留空，不写「暂无订阅」
@@ -568,7 +568,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
-      appBar: tvAppBar(context, title: l10n.proxyManagement),
+      appBar: tvAppBar(context, title: l10n.navProxies),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -735,16 +735,19 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         );
       },
     );
-    final count = group.items?.length ?? 0;
-    // 网格上方一行：组名和项数，后面是对这一组的测速（测的就是下面这些节点）。
-    // 名字很长时截断的是名字，「· N 项」留在后面；读屏仍读成一句
+    final items = group.items ?? const <ClientGroupItem>[];
+    final count = items.length;
+    final nodeCount = items.where((i) => i.type != OutboundType.selector && i.type != OutboundType.urltest).length;
+    // 网格上方一行：组名和节点数，后面是对这一组的测速（测的就是下面这些节点）。
+    // 名字很长时截断的是名字，「· N 个节点」留在后面；读屏仍读成一句
+    // 上面和左边那一栏让出一样多，胶囊和第一个组同高；下面的网格和第二个组同高
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
+      padding: const EdgeInsets.fromLTRB(4, TvStyle.focusGrowRoomY, TvStyle.pageX, 8),
       child: Row(
         children: [
           Flexible(
             child: Semantics(
-              label: l10n.proxyGroupNamed(group.tag, count),
+              label: groupNameWithCount(l10n, group.tag, nodes: nodeCount, total: count),
               excludeSemantics: true,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -759,8 +762,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                     ),
                   ),
                   Text(
-                    // 三种语言里名字都在最前面：去掉名字，剩下的就是「 · N 项」
-                    l10n.proxyGroupNamed('', count),
+                    groupNameWithCount(l10n, '', nodes: nodeCount, total: count),
                     maxLines: 1,
                     style: TextStyle(fontSize: TvStyle.body, color: tone.mut),
                   ),

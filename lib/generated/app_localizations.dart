@@ -104,7 +104,7 @@ abstract class S {
   /// No description provided for @homepage.
   ///
   /// In zh, this message translates to:
-  /// **'主页'**
+  /// **'项目主页'**
   String get homepage;
 
   /// No description provided for @subscriptions.
@@ -406,12 +406,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'确认删除'**
   String get confirmDelete;
-
-  /// No description provided for @confirmDeleteMsg.
-  ///
-  /// In zh, this message translates to:
-  /// **'确定要删除订阅 \"{profileName}\" 吗？此操作不可撤销。'**
-  String confirmDeleteMsg(String profileName);
 
   /// 删除一个订阅前的确认框：标题写着删哪一个，说明接 cannotUndo
   ///
@@ -935,12 +929,6 @@ abstract class S {
   /// **'代理组'**
   String get proxyGroup;
 
-  /// No description provided for @proxyManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'节点管理'**
-  String get proxyManagement;
-
   /// No description provided for @expandAll.
   ///
   /// In zh, this message translates to:
@@ -952,12 +940,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'全部折叠'**
   String get collapseAll;
-
-  /// No description provided for @subscriptionManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'订阅管理'**
-  String get subscriptionManagement;
 
   /// No description provided for @proxyLogs.
   ///
@@ -1631,12 +1613,6 @@ abstract class S {
   /// **'规则'**
   String get navRules;
 
-  /// No description provided for @exitShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'出口'**
-  String get exitShort;
-
   /// No description provided for @ipUnavailable.
   ///
   /// In zh, this message translates to:
@@ -1708,6 +1684,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。'**
   String get connectFailBadConfig;
+
+  /// 手机、平板、电视的提示条：订阅的配置内核读不了
+  ///
+  /// In zh, this message translates to:
+  /// **'连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商'**
+  String get connectFailBadConfigTouch;
 
   /// No description provided for @daysUnit.
   ///

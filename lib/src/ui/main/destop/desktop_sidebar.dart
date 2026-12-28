@@ -116,7 +116,8 @@ class DesktopSidebar extends StatelessWidget {
       (dense ? Icons.language : CsIcons.public, CsIconsFilled.public, l10n.navProxies),
       // 和订阅页的标题、按钮同一个词（手机底栏的位置窄，英文用短词 navProfiles）
       (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.subscriptions),
-      (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, l10n.navRules),
+      // 平板的页面标题写全称「附加规则」；鼠标操作的平台上标题和导航都用短词
+      (CsIcons.playlistAdd, CsIconsFilled.playlistAdd, dense ? l10n.navRules : l10n.appendRules),
       (CsIcons.settings, CsIconsFilled.settings, l10n.navSettings),
       // 日志是一张文档：原来的四条横线和附加规则（几条横线加「+」）在只剩图标的窄侧栏里分不开。
       // 图标字体 CsSymbols 里没有文档，用 Material 图标字体里的（随框架打包）。
@@ -157,7 +158,13 @@ class DesktopSidebar extends StatelessWidget {
       child: SizedBox(
         width: rail ? railWidth : width,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: rail ? _railMargin : margin, vertical: margin),
+          // 触控的平台上靠屏幕的那一边多 2，和页面离另一边一样
+          padding: EdgeInsetsDirectional.fromSTEB(
+            rail ? _railMargin : (isDesktopPlatform ? margin : margin + 2),
+            margin,
+            rail ? _railMargin : margin,
+            margin,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

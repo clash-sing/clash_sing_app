@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 
 /// 连接失败属于哪一类。界面按类别给普通用户能看懂的提示。
@@ -97,6 +98,8 @@ abstract final class VpnErrorText {
   /// Windows 上启动内核时出错各有一句；认不出时是 null，由调用的地方写原文。
   static String? sentenceOf(S l10n, String reason) => switch (hintOf(reason)) {
     VpnErrorHint.portInUse => l10n.connectFailPortInUseCloseApp,
+    // 鼠标操作的平台主页上写得更细，还带着原文；路由规则里有人自己加的，不说成订阅的问题
+    VpnErrorHint.badConfig when !isDesktopPlatform && !reason.contains('route.rules') => l10n.connectFailBadConfigTouch,
     _ when reason.contains('start failed:') => l10n.connectFailKernel,
     _ => null,
   };

@@ -335,7 +335,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
     }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
-      appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
+      appBar: tvAppBar(context, title: S.of(context).subscriptions),
       // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
       body: MultiBlocListener(
@@ -636,7 +636,12 @@ class _SubCard extends StatelessWidget {
       builder: (dialogContext) {
         final l10n = S.of(dialogContext);
         return AlertDialog(
-          title: Text(l10n.confirmDelete),
+          // 标题写着删哪一个，正文只写后果（和手机、电脑一样）
+          title: Text(
+            name == null ? l10n.confirmDelete : l10n.deleteNamedTitle(shortName(name)),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -646,7 +651,7 @@ class _SubCard extends StatelessWidget {
                 Flexible(
                   child: TvScrollText(
                     child: Text(
-                      l10n.confirmDeleteMsg(name == null ? '--' : shortName(name)),
+                      l10n.cannotUndo,
                       style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
                     ),
                   ),

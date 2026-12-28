@@ -221,12 +221,13 @@ class ProxyTile extends StatelessWidget {
       semanticLabel: label,
       customSemanticsActions: customSemanticsActions,
       color: dark ? tone.sel : tone.card,
-      // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
+      // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高。上面多一点：字的上半截本来就空，
+      // 一样多的话看起来偏上
       padding: EdgeInsets.fromLTRB(
-        compact ? 12 : 16,
-        compact ? 7 : 9,
+        compact ? 12 : 18,
+        compact ? 8.5 : 9,
         compact ? 10 : 14,
-        compact ? 8 : 10,
+        compact ? 6.5 : 10,
       ),
       minHeight: 48,
       selected: selected,
@@ -448,6 +449,9 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
+  /// 双列的第二行：字的基线离这一行上边多远。
+  static const double _tailBaseline = 12.5;
+
   // 双列的两行各写什么，和延迟占多宽
   static final Map<(String, String?, double, TextScaler, bool, String), (String, String, double)> _compactLines = {};
 
@@ -508,31 +512,39 @@ class ProxyTile extends StatelessWidget {
                 color: dark ? tone.onSel : tone.ink,
               ),
             ),
-            // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
-            // 名字都留在同一条线上
+            // 第二行的高度和基线都固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
+            // 两边的字都在同一条线上
             SizedBox(
               height: scaler.scale(16),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: second.isEmpty
                         ? const SizedBox.shrink()
-                        : Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
+                        : Baseline(
+                            baseline: scaler.scale(_tailBaseline),
+                            baselineType: TextBaseline.alphabetic,
+                            child: Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
+                          ),
                   ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: BoxConstraints(minWidth: latencyWidth),
                     child: Align(
-                      alignment: Alignment.bottomRight,
+                      alignment: Alignment.topRight,
                       widthFactor: 1,
                       heightFactor: 1,
-                      child: LatencyText(
-                        delay: delay,
-                        tested: tested,
-                        size: 11,
-                        timeoutSize: 11,
-                        onSel: dark,
+                      child: Baseline(
+                        baseline: scaler.scale(_tailBaseline),
+                        baselineType: TextBaseline.alphabetic,
+                        child: LatencyText(
+                          delay: delay,
+                          tested: tested,
+                          size: 11,
+                          timeoutSize: 11,
+                          onSel: dark,
+                        ),
                       ),
                     ),
                   ),

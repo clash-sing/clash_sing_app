@@ -129,6 +129,9 @@ class DesktopStatus extends StatelessWidget {
     final node = this.node;
     if (node == null && mode == null) return const SizedBox.shrink();
     final up = uplink, down = downlink;
+    // 触屏：和主页那一行同样的顺序，上行在前
+    final speeds = ['↓ ${down ?? '--'}', '↑ ${up ?? '--'}'];
+    final ordered = isDesktopPlatform ? speeds : speeds.reversed.toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -159,7 +162,7 @@ class DesktopStatus extends StatelessWidget {
             style: isDesktopPlatform ? small.copyWith(color: tone.ink) : small,
           ),
         if (mode != null)
-          // 下行在前：放不下时被省略的是上行。读屏不读箭头。
+          // 鼠标操作的平台下行在前：放不下时被省略的是上行。读屏不读箭头。
           // 第一个数还没到时这一行也占着：数到了才长出来的话，会把上面的节点名顶一下
           Semantics(
             label: up == null || down == null ? null : l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
@@ -171,7 +174,7 @@ class DesktopStatus extends StatelessWidget {
                   // 按最宽的读数定，不按此刻的数：数变长变短时这一块不跟着长高变矮
                   final oneLine = textLineWidth(context, _widestSpeedLine, style) <= box.maxWidth;
                   return Text(
-                    oneLine ? '↓ ${down ?? '--'}   ↑ ${up ?? '--'}' : '↓ ${down ?? '--'}\n↑ ${up ?? '--'}',
+                    ordered.join(oneLine ? '   ' : '\n'),
                     key: const ValueKey('desktop-status-speed'),
                     maxLines: oneLine ? 1 : 2,
                     overflow: TextOverflow.ellipsis,

@@ -235,7 +235,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.sendKeyUpEvent(ok);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.text(l10n.confirmDelete), findsOneWidget);
+    expect(find.text(l10n.cannotUndo), findsOneWidget);
     await press(tester, ok);
 
     // 别的订阅上按住数字键盘的确认键、手柄的 A 键：只设为当前，不接着更新
@@ -305,11 +305,11 @@ void main() {
       await press(tester, right);
       await press(tester, down);
       await press(tester, ok);
-      expect(find.text(l10n.confirmDelete), findsOneWidget);
+      expect(find.text(l10n.cannotUndo), findsOneWidget);
       // 奇数次连发：如果连发会把确认框再打开、再关掉，停下时它是开着的
       await hold(tester, ok, 3);
 
-      expect(find.text(l10n.confirmDelete), findsNothing);
+      expect(find.text(l10n.cannotUndo), findsNothing);
       expect(focusIn(remove(2)), isTrue);
       expect(subs.deleted, isEmpty);
     });
@@ -530,14 +530,14 @@ void main() {
     await press(tester, right);
     await press(tester, down);
     await press(tester, ok);
-    expect(find.text(l10n.confirmDelete), findsOneWidget);
+    expect(find.text(l10n.cannotUndo), findsOneWidget);
     expect(focusIn(inDialog(l10n.cancel)), isTrue);
     // 「删除」单独一块，不和「取消」拼在一起
     expect(radiusOf(tester, inDialog(l10n.cancel)), const BorderRadius.all(big));
     expect(radiusOf(tester, inDialog(l10n.delete)), const BorderRadius.all(big));
     await press(tester, ok);
     expect(subs.deleted, isEmpty);
-    expect(find.text(l10n.confirmDelete), findsNothing);
+    expect(find.text(l10n.cannotUndo), findsNothing);
     // 取消以后焦点回到「删除」胶囊上
     expect(focusIn(remove(2)), isTrue);
 

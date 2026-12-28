@@ -54,15 +54,6 @@
   "projectHomepage": "Project homepage",
   "version": "Version",
   "confirmDelete": "Confirm delete",
-  "confirmDeleteMsg": "Are you sure you want to delete \"{profileName}\"? This action cannot be undone.",
-  "@confirmDeleteMsg": {
-    "placeholders": {
-      "profileName": {
-        "type": "String",
-        "example": "Profile name"
-      }
-    }
-  },
   "deleteNamedTitle": "Delete “{name}”?",
   "cannotUndo": "This action cannot be undone.",
   "cancel": "Cancel",
@@ -152,10 +143,8 @@
   "selectedProxy": "Selected proxy",
   "allProxies": "All proxies",
   "proxyGroup": "Proxy group",
-  "proxyManagement": "Proxy management",
   "expandAll": "Expand all",
   "collapseAll": "Collapse all",
-  "subscriptionManagement": "Subscription management",
   "proxyLogs": "Proxy logs",
   "defaultValue": "Default",
   "noSubscriptions": "No subscriptions",
@@ -337,7 +326,6 @@
   "navProfiles": "Profiles",
   "navSettings": "Settings",
   "navRules": "Rules",
-  "exitShort": "Exit",
   "ipUnavailable": "Unavailable",
   "retryHint": "Tap again to retry",
   "retryHintAllowVpn": "Tap again, then tap OK in the system prompt",
@@ -350,6 +338,7 @@
   "connectFailRuleSetHint": "The first connection downloads routing rules, and the download failed. Check your network, then retry.",
   "connectFailPortInUseCloseApp": "A local port is taken by another program. Close it, then connect again.",
   "connectFailBadConfig": "The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.",
+  "connectFailBadConfigTouch": "Couldn’t connect: there’s a problem with the subscription’s configuration. Update it first; if that doesn’t help, contact your provider.",
   "daysUnit": "{days, plural, =1{day} other{days}}",
   "neverExpires": "Never",
   "noExpiryDate": "No expiry date",

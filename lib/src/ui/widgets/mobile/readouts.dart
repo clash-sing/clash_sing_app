@@ -350,7 +350,8 @@ class NodeLabel extends StatelessWidget {
             second,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: secondaryFontSize, color: mutedColor ?? tone.mut, height: 1.35),
+            // 字重写明：外面（例如能滑动选中的一组）给的默认字重可能是粗的
+            style: TextStyle(fontSize: secondaryFontSize, fontWeight: FontWeight.w400, color: mutedColor ?? tone.mut, height: 1.35),
           ),
       ],
     );
@@ -509,6 +510,12 @@ String spokenLatency(S l10n, {required int delay, required bool tested}) =>
 /// 节点名读给读屏的说法：名字里的「|」是分隔符，读成停顿。
 String spokenNodeName(String name, [String separator = '，']) =>
     displayNodeName(name).split('|').map((part) => part.trim()).where((part) => part.isNotEmpty).join(separator);
+
+/// 代理组的名字和里面有几个节点：「proxy · 10 个节点」。嵌套的代理组不算（订阅页、节点页写的
+/// 也是节点数）；里面全是代理组时写一共几项。[name] 给空就只有后面那一段：名字很长时
+/// 截断的是名字，后面这段留着。
+String groupNameWithCount(S l10n, String name, {required int nodes, required int total}) =>
+    nodes == 0 ? l10n.proxyGroupNamed(name, total) : '$name · ${l10n.nodeTotal('$nodes')}';
 
 /// 订阅那一块读给读屏的一句话。画面上是分开的几段大小字，照着读是
 /// 「87.3，GB，剩余流量，共 100 GB，103，天…」，数字和它的意思对不上。

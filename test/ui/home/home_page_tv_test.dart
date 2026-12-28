@@ -842,6 +842,11 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('没有订阅：两句说明各占一行，不在一句的中间折行', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+    expect(find.text('Add a subscription to connect.\nYour provider gives you the subscription link.'), findsOneWidget);
+  });
 }
 
 /// 不触碰平台通道的空插件替身：4 条流返回空流。

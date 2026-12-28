@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/utils/protocol_name.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
@@ -246,6 +247,9 @@ class SubscriptionFailureLine extends StatelessWidget {
   /// 画在深蓝底上。
   final bool onDark;
 
+  /// 动作那颗胶囊的字最多跟着系统字号放大到几倍。
+  static const double _actionMaxScale = 1.3;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -257,6 +261,10 @@ class SubscriptionFailureLine extends StatelessWidget {
       localFile: isLocalFileSubscription(profile.url),
     );
     final actionLabel = syncFailureActionLabel(l10n, action);
+    // 手机窄，原因要留得下：英文写短的，读屏念完整的
+    final shownLabel = action == SyncFailureAction.certificate && !isDesktopPlatform
+        ? l10n.syncActionCertificateShort
+        : actionLabel;
     final helpUrl = subscriptionHelpUrl(Localizations.localeOf(context), entry.failure, link: profile.url);
     // 读屏：原因已经在这一块的一句话名称里
     final note = ExcludeSemantics(
@@ -311,12 +319,9 @@ class SubscriptionFailureLine extends StatelessWidget {
       semanticLabel: '$actionLabel${l10n.a11ySeparator}${profile.name}',
       onTap: busy ? null : () => _act(context, action, profileId, l10n),
       child: CapsuleLabel(
-        // 手机窄，原因要留得下：英文写短的，读屏念完整的
-        action == SyncFailureAction.certificate && !isDesktopPlatform
-            ? l10n.syncActionCertificateShort
-            : actionLabel,
+        shownLabel,
         size: CapsuleSize.action,
-        maxScale: 1.3,
+        maxScale: _actionMaxScale,
         // 重试期间变淡：正在重试，不能再点
         color: ink.withValues(alpha: busy ? 0.4 : 1),
       ),
@@ -350,6 +355,12 @@ class SubscriptionFailureLine extends StatelessWidget {
       subject: profile.name,
       note: note,
       trailing: button,
+      trailingWidth: textLineWidth(
+        context,
+        shownLabel,
+        CapsuleLabel.styleOf(CapsuleSize.action, ink),
+        maxScale: _actionMaxScale,
+      ) + CapsuleSize.action.padding.horizontal,
     );
   }
 

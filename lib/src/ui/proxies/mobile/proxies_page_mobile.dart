@@ -104,7 +104,10 @@ class ProxiesViewOptions extends StatelessWidget {
       padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 8) : const EdgeInsets.fromLTRB(6, 0, 6, 8),
       child: Semantics(
         header: true,
-        child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.mut)),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: isDesktopPlatform ? 12 : 11, fontWeight: FontWeight.w700, color: tone.mut),
+        ),
       ),
     );
     Widget label(String text) => FitLabel(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
@@ -1146,7 +1149,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return SizedBox(
       key: const ValueKey('proxies-group-tabs'),
       // 系统字号调大时跟着长高，不裁字
-      height: _dense ? deskExtent(context, PointerDensity.row) : scaledExtent(context, 48),
+      // （只加字长高的那一点：整条按比例放大的话，和下面节点之间的空越来越大）
+      height: _dense
+          ? deskExtent(context, PointerDensity.row)
+          : 48 + math.max(0, (MediaQuery.textScalerOf(context).scale(AppType.s13) - AppType.s13) * 1.3),
       child: EdgeFade(
         // 还能往哪一头滚，哪一头渐隐：最边上的一项不被一刀切掉
         child: SingleChildScrollView(

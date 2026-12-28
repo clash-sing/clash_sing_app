@@ -1,7 +1,7 @@
 {
   "@@locale": "zh_Hant",
   "appTitle": "Clash Sing",
-  "homepage": "首頁",
+  "homepage": "專案首頁",
   "subscriptions": "訂閱",
   "subscriptionLabel": "訂閱",
   "settings": "設定",
@@ -54,15 +54,6 @@
   "projectHomepage": "專案首頁",
   "version": "版本",
   "confirmDelete": "確認刪除",
-  "confirmDeleteMsg": "確定要刪除訂閱 \"{profileName}\" 嗎？此操作不可撤銷。",
-  "@confirmDeleteMsg": {
-    "placeholders": {
-      "profileName": {
-        "type": "String",
-        "example": "Profile name"
-      }
-    }
-  },
   "deleteNamedTitle": "刪除「{name}」？",
   "cannotUndo": "此操作不可撤銷。",
   "cancel": "取消",
@@ -152,10 +143,8 @@
   "selectedProxy": "目前節點",
   "allProxies": "全部節點",
   "proxyGroup": "代理群組",
-  "proxyManagement": "節點管理",
   "expandAll": "全部展開",
   "collapseAll": "全部摺疊",
-  "subscriptionManagement": "訂閱管理",
   "proxyLogs": "代理日誌",
   "defaultValue": "預設",
   "noSubscriptions": "暫無訂閱",
@@ -337,7 +326,6 @@
   "navProfiles": "訂閱",
   "navSettings": "設定",
   "navRules": "規則",
-  "exitShort": "出口",
   "ipUnavailable": "未取得",
   "retryHint": "再點一次重試",
   "retryHintAllowVpn": "再點一次，在系統提示裡點「確定」",
@@ -350,6 +338,7 @@
   "connectFailRuleSetHint": "首次連線要下載分流規則，沒有下載下來：檢查網路後重試。",
   "connectFailPortInUseCloseApp": "本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。",
   "connectFailBadConfig": "訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給服務商。",
+  "connectFailBadConfigTouch": "連線失敗：訂閱的設定有問題，先更新訂閱，還不行就聯絡服務商",
   "daysUnit": "天",
   "neverExpires": "長期",
   "noExpiryDate": "沒有到期日",

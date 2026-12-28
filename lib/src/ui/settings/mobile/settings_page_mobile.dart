@@ -218,14 +218,14 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                         ? S.of(context).checkingUpdate
                         : '${S.of(context).version} ${PubspecReader().version}',
                   ),
-                  trailing: SpinWhile(
+                  trailing: _tail(SpinWhile(
                     active: _checkingUpdate,
                     child: Icon(
                       CsIcons.refresh,
                       size: 20,
                       color: AppTone.of(context).mut,
                     ),
-                  ),
+                  )),
                   onTap: _checkingUpdate ? null : _onCheckUpdate,
                 ),
                 ListTile(
@@ -240,10 +240,6 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
                   },
                 ),
               ],
-            ),
-            _buildNote(
-              context,
-              'Clash Sing ${S.of(context).version} ${PubspecReader().version}',
             ),
           ];
           final list = ListView(
@@ -293,12 +289,14 @@ class _SettingsPageMobileState extends State<SettingsPageMobile> {
   Widget _choiceRow({required String title, required String value, required VoidCallback onTap}) =>
       ListTile(title: Text(title), subtitle: Text(value), trailing: _down(context), onTap: onTap);
 
+  /// 行尾的图标：大小各不相同，都放在一样宽的格子中间，上下几行对着同一条线。
+  Widget _tail(Widget icon) => SizedBox.square(dimension: 22, child: Center(child: icon));
   Widget _go(BuildContext context) =>
-      Icon(CsIcons.chevronRight, size: 20, color: AppTone.of(context).mut);
+      _tail(Icon(CsIcons.chevronRight, size: 20, color: AppTone.of(context).mut));
   Widget _down(BuildContext context) =>
-      Icon(CsIcons.expandMore, size: 22, color: AppTone.of(context).mut);
+      _tail(Icon(CsIcons.expandMore, size: 22, color: AppTone.of(context).mut));
   Widget _out(BuildContext context) =>
-      Icon(CsIcons.openInNew, size: 18, color: AppTone.of(context).mut);
+      _tail(Icon(CsIcons.openInNew, size: 18, color: AppTone.of(context).mut));
 
   Widget _buildNote(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),

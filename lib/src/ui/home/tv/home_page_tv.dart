@@ -675,7 +675,8 @@ class _Empty extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Text(
-            l10n.firstRunHint,
+            // 两句话各占一行：在一句的中间折行不好读
+            l10n.firstRunHint.replaceAll(RegExp(r'(?<=[。.])\s*(?=\S)'), '\n'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
           ),

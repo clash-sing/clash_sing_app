@@ -755,11 +755,11 @@ class _SelectedIconTheme extends StatelessWidget {
 /// （把字号调到 2 倍的人，看到的字只大了一成多）。到这个比例还放不下就换排法。
 const double kMinFitScale = 0.85;
 
-double _textWidth(BuildContext context, String text, TextStyle? style) {
+double _textWidth(BuildContext context, String text, TextStyle? style, {double maxScale = double.infinity}) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
     textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxScale),
     maxLines: 1,
   )..layout();
   final width = painter.width;
@@ -767,8 +767,9 @@ double _textWidth(BuildContext context, String text, TextStyle? style) {
   return width;
 }
 
-/// 一行字按此处的字体、系统字号排出来有多宽。
-double textLineWidth(BuildContext context, String text, TextStyle? style) => _textWidth(context, text, style);
+/// 一行字按此处的字体、系统字号（最多放大到 [maxScale] 倍）排出来有多宽。
+double textLineWidth(BuildContext context, String text, TextStyle? style, {double maxScale = double.infinity}) =>
+    _textWidth(context, text, style, maxScale: maxScale);
 
 /// 鼠标操作的平台上 [SlideStrip] 的一格：高 [PointerDensity.segment]，字左右各空 14。
 class SegmentCell extends StatelessWidget {

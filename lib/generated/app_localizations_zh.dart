@@ -13,7 +13,7 @@ class SZh extends S {
   String get appTitle => 'Clash Sing';
 
   @override
-  String get homepage => '主页';
+  String get homepage => '项目主页';
 
   @override
   String get subscriptions => '订阅';
@@ -171,11 +171,6 @@ class SZh extends S {
 
   @override
   String get confirmDelete => '确认删除';
-
-  @override
-  String confirmDeleteMsg(String profileName) {
-    return '确定要删除订阅 \"$profileName\" 吗？此操作不可撤销。';
-  }
 
   @override
   String deleteNamedTitle(String name) {
@@ -447,16 +442,10 @@ class SZh extends S {
   String get proxyGroup => '代理组';
 
   @override
-  String get proxyManagement => '节点管理';
-
-  @override
   String get expandAll => '全部展开';
 
   @override
   String get collapseAll => '全部折叠';
-
-  @override
-  String get subscriptionManagement => '订阅管理';
 
   @override
   String get proxyLogs => '代理日志';
@@ -817,9 +806,6 @@ class SZh extends S {
   String get navRules => '规则';
 
   @override
-  String get exitShort => '出口';
-
-  @override
   String get ipUnavailable => '未取到';
 
   @override
@@ -856,6 +842,9 @@ class SZh extends S {
 
   @override
   String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。';
+
+  @override
+  String get connectFailBadConfigTouch => '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商';
 
   @override
   String daysUnit(int days) {
@@ -1938,7 +1927,7 @@ class SZhHant extends SZh {
   String get appTitle => 'Clash Sing';
 
   @override
-  String get homepage => '首頁';
+  String get homepage => '專案首頁';
 
   @override
   String get subscriptions => '訂閱';
@@ -2096,11 +2085,6 @@ class SZhHant extends SZh {
 
   @override
   String get confirmDelete => '確認刪除';
-
-  @override
-  String confirmDeleteMsg(String profileName) {
-    return '確定要刪除訂閱 \"$profileName\" 嗎？此操作不可撤銷。';
-  }
 
   @override
   String deleteNamedTitle(String name) {
@@ -2372,16 +2356,10 @@ class SZhHant extends SZh {
   String get proxyGroup => '代理群組';
 
   @override
-  String get proxyManagement => '節點管理';
-
-  @override
   String get expandAll => '全部展開';
 
   @override
   String get collapseAll => '全部摺疊';
-
-  @override
-  String get subscriptionManagement => '訂閱管理';
 
   @override
   String get proxyLogs => '代理日誌';
@@ -2742,9 +2720,6 @@ class SZhHant extends SZh {
   String get navRules => '規則';
 
   @override
-  String get exitShort => '出口';
-
-  @override
   String get ipUnavailable => '未取得';
 
   @override
@@ -2781,6 +2756,9 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給服務商。';
+
+  @override
+  String get connectFailBadConfigTouch => '連線失敗：訂閱的設定有問題，先更新訂閱，還不行就聯絡服務商';
 
   @override
   String daysUnit(int days) {

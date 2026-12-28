@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
@@ -207,5 +208,46 @@ void main() {
     await tester.tap(find.text('应用主题'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('手机上行尾的几种图标在同一条中线上', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(411, 3000);
+    addTearDown(tester.view.reset);
+    final bloc = VpnBloc(singBox: NoopFlutterSingBox());
+    addTearDown(bloc.close);
+    sl.registerSingleton<VpnBloc>(bloc);
+    addTearDown(() => sl.unregister<VpnBloc>());
+    final profileCubit = ProfileCubit(vpnBloc: bloc, initialProfileId: 0);
+    addTearDown(profileCubit.close);
+    sl.registerSingleton<ProfileCubit>(profileCubit);
+    addTearDown(() => sl.unregister<ProfileCubit>());
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: bloc),
+          BlocProvider<ProfileCubit>.value(value: profileCubit),
+          BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          home: const SettingsPageMobile(),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    final centers = {
+      for (final icon in [CsIcons.chevronRight, CsIcons.expandMore, CsIcons.openInNew, CsIcons.refresh])
+        icon: tester.getCenter(find.descendant(of: find.byType(ListTile), matching: find.byIcon(icon)).first).dx,
+    };
+    expect(centers.values.toSet(), hasLength(1), reason: '$centers');
+    // 版本号写在「检查更新」那一行，页尾不再写一遍
+    expect(find.textContaining('Clash Sing 版本'), findsNothing);
+    // 「主页」是底部栏那一页的名字
+    expect(find.text('主页'), findsNothing);
+    expect(find.text('项目主页'), findsNWidgets(2));
   });
 }

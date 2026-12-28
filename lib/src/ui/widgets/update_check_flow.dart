@@ -64,7 +64,7 @@ Future<bool> checkForUpdatesAndNotify(
     }
     Widget dialog(BuildContext _) => AppUpdateDialog(
       tag: tag,
-      message: l10n.updateAvailableMessage(isWindows ? stripTagPrefix(tag) : tag, checker.currentVersion),
+      message: l10n.updateAvailableMessage(stripTagPrefix(tag), checker.currentVersion),
       downloadUrl: downloadUrl,
     );
     // 点旁边不关：下载到一半时误碰会把下载停掉

@@ -353,4 +353,36 @@ void main() {
     expect(find.text('应用A'), findsOneWidget);
     semantics.dispose();
   });
+
+  testWidgets('搜索框里的字离左边 18，和别的拼块一样', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final box = find.byType(TextField);
+    expect(tester.getRect(find.descendant(of: box, matching: find.byType(EditableText))).left - tester.getRect(box).left, 18);
+  });
+
+  testWidgets('应用列表下面还有时下沿渐隐，滚到底就不渐隐；搜索框的提示字是常规字重', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method != 'getLauncherApps'
+          ? null
+          : [
+              for (var i = 0; i < 40; i++)
+                {'appName': '应用$i', 'packageName': 'com.example.a$i', 'firstInstallTime': i, 'isSystemApp': false},
+            ],
+    );
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final fade = find.descendant(of: page, matching: find.byType(ShaderMask));
+    expect(fade, findsOneWidget);
+    expect(tester.widget<Text>(find.text('搜索应用')).style?.fontWeight, FontWeight.w400);
+    final list = tester.state<ScrollableState>(
+      find.descendant(of: find.descendant(of: page, matching: find.byType(CustomScrollView)), matching: find.byType(Scrollable)).first,
+    );
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(fade, findsNothing);
+  });
 }

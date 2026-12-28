@@ -27,6 +27,7 @@ class FailureHelp extends StatelessWidget {
     this.copyKey,
     this.subject,
     this.trailing,
+    this.trailingWidth = 0,
   });
 
   final Widget note;
@@ -46,6 +47,9 @@ class FailureHelp extends StatelessWidget {
 
   /// 和动作同一行、靠右的一颗键（订阅条目的「重试」）。
   final Widget? trailing;
+
+  /// [trailing] 有多宽：一行放不放得下三颗要先知道。
+  final double trailingWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -90,48 +94,44 @@ class FailureHelp extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: scaler,
       )..layout();
-      final width = painter.width + _side * 2 + _iconGap + _icon;
+      final width = painter.width + _side * 2;
       painter.dispose();
       return width;
     }
 
     // 两颗胶囊之间的空隙不算点中外面的那一块（例如设为当前）
-    final actions = GestureDetector(
+    Widget actions({required bool icons}) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTap: () {},
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // 屏窄、字长，一行放不下时先去掉图标，再放不下才折行
-          final icons = widthOf(l10n.viewHelp) + _between + widthOf(l10n.copyProblem) <= box.maxWidth;
-          return Wrap(
-            spacing: _between,
-            runSpacing: air,
-            children: [
-              action(
-                l10n.viewHelp,
-                // 打开的是网页
-                icons ? CsIcons.openInNew : null,
-                key: linkKey,
-                tapHint: l10n.opensInBrowser,
-                onTap: () => launchUrl(Uri.parse(url)),
-              ),
-              if (problem != null)
-                action(
-                  l10n.copyProblem,
-                  icons ? CsIcons.contentCopy : null,
-                  key: copyKey,
-                  onTap: () => copyText(context, problem, message: l10n.problemCopied),
-                ),
-            ],
-          );
-        },
+      child: Wrap(
+        spacing: _between,
+        runSpacing: air,
+        children: [
+          action(
+            l10n.viewHelp,
+            // 打开的是网页
+            icons ? CsIcons.openInNew : null,
+            key: linkKey,
+            tapHint: l10n.opensInBrowser,
+            onTap: () => launchUrl(Uri.parse(url)),
+          ),
+          if (problem != null)
+            action(
+              l10n.copyProblem,
+              icons ? CsIcons.contentCopy : null,
+              key: copyKey,
+              onTap: () => copyText(context, problem, message: l10n.problemCopied),
+            ),
+        ],
       ),
     );
+    final bare = widthOf(l10n.viewHelp) + (problem == null ? 0 : _between + widthOf(l10n.copyProblem));
+    final withIcons = bare + (_iconGap + _icon) * (problem == null ? 1 : 2);
     // 鼠标操作的平台上这两颗平时没有底，看得见的是字：往左挪出内边距，字和上面那一句对齐
-    final hung = isDesktopPlatform && fill == AppTone.of(context).card
-        ? Transform.translate(offset: const Offset(-_side, 0), child: actions)
-        : actions;
+    Widget hung({required bool icons}) => isDesktopPlatform && fill == AppTone.of(context).card
+        ? Transform.translate(offset: const Offset(-_side, 0), child: actions(icons: icons))
+        : actions(icons: icons);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -139,29 +139,53 @@ class FailureHelp extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           note,
-          if (trailing == null)
-            Padding(padding: EdgeInsets.symmetric(vertical: air), child: hung)
-          else
-            Padding(
-              padding: EdgeInsets.only(top: air),
-              child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // 靠左、按胶囊的宽度：右边空着的地方不归这两个动作
-                Expanded(child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: hung)),
-                const SizedBox(width: 8),
-                trailing,
-              ],
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              if (trailing == null) {
+                // 屏窄、字长，一行放不下时先去掉图标，再放不下才折行
+                return Padding(
+                  padding: EdgeInsets.symmetric(vertical: air),
+                  child: hung(icons: withIcons <= box.maxWidth),
+                );
+              }
+              // 三颗放得进一行：两颗靠左、按胶囊的宽度（右边空着的地方不归它们），右边是那颗键。
+              // 放不下时那颗键另起一行，三颗都靠左
+              final room = box.maxWidth - _beside - trailingWidth;
+              final oneLine = bare <= room;
+              final pair = hung(icons: withIcons <= (oneLine ? room : box.maxWidth));
+              return Padding(
+                padding: EdgeInsets.only(top: air),
+                child: oneLine
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: pair),
+                          ),
+                          const SizedBox(width: _beside),
+                          trailing,
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [pair, trailing],
+                      ),
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  static const double _fontSize = 12;
+  /// 和「重试」这类动作一样大；鼠标操作的平台上跟着那里的小字。
+  static double get _fontSize => isDesktopPlatform ? 12 : CapsuleSize.action.fontSize;
   static const double _side = 10;
   static const double _icon = 13;
   static const double _iconGap = 4;
   static const double _between = 6;
+
+  /// 两颗胶囊和右边那颗键之间至少空多少。
+  static const double _beside = 8;
 }

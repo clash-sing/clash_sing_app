@@ -84,7 +84,9 @@ void main() {
       final l10n = S.of(context);
       await openDialog(tester, context);
 
-      expect(find.textContaining('v9.9.9'), findsOneWidget);
+      // 两个版本号都不带 v
+      expect(find.textContaining('最新版本 9.9.9，'), findsOneWidget);
+      expect(find.textContaining('v9.9.9'), findsNothing);
       expect(find.byType(QrCodeView), findsNothing);
       expect(find.text(l10n.goToDownload), findsNothing, reason: '很多电视盒子没有浏览器');
       expect(find.text(l10n.cancel), findsOneWidget);

@@ -187,11 +187,6 @@ class SEn extends S {
   String get confirmDelete => 'Confirm delete';
 
   @override
-  String confirmDeleteMsg(String profileName) {
-    return 'Are you sure you want to delete \"$profileName\"? This action cannot be undone.';
-  }
-
-  @override
   String deleteNamedTitle(String name) {
     return 'Delete “$name”?';
   }
@@ -466,16 +461,10 @@ class SEn extends S {
   String get proxyGroup => 'Proxy group';
 
   @override
-  String get proxyManagement => 'Proxy management';
-
-  @override
   String get expandAll => 'Expand all';
 
   @override
   String get collapseAll => 'Collapse all';
-
-  @override
-  String get subscriptionManagement => 'Subscription management';
 
   @override
   String get proxyLogs => 'Proxy logs';
@@ -853,9 +842,6 @@ class SEn extends S {
   String get navRules => 'Rules';
 
   @override
-  String get exitShort => 'Exit';
-
-  @override
   String get ipUnavailable => 'Unavailable';
 
   @override
@@ -898,6 +884,10 @@ class SEn extends S {
   @override
   String get connectFailBadConfig =>
       'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
+
+  @override
+  String get connectFailBadConfigTouch =>
+      'Couldn’t connect: there’s a problem with the subscription’s configuration. Update it first; if that doesn’t help, contact your provider.';
 
   @override
   String daysUnit(int days) {

@@ -263,7 +263,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                   ),
                 ),
                 Expanded(
-                  child: DesktopShellScope(
+                  // 靠侧栏的那一边，侧栏已经让开了系统栏和挖孔：页面不再让一次
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: !rtl,
+                    removeRight: rtl,
+                    child: DesktopShellScope(
                     openLogs: _showLogs,
                     child: _Sheet(
                       child: LayoutBuilder(
@@ -304,6 +309,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                         ),
                       ),
                       ),
+                    ),
                     ),
                     ),
                   ),

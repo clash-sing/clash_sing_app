@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -1685,26 +1686,27 @@ void main() {
     await open(tester);
     await tester.pumpAndSettle();
     final l10n = S.of(tester.element(find.byType(HomePageMobile)));
-    // 订阅里这个选择器叫 proxy，里面 14 项
-    expect(l10n.proxyGroupNamed('proxy', 14), 'proxy · 14 项');
-    // 画面上是名字和「 · 14 项」两段挨着（名字太长时只截名字）；读屏读成一句
+    // 订阅里这个选择器叫 proxy，里面 14 个节点
+    expect(groupNameWithCount(l10n, 'proxy', nodes: 14, total: 15), 'proxy · 14 个节点');
+    expect(groupNameWithCount(l10n, 'proxy', nodes: 0, total: 3), 'proxy · 3 项', reason: '里面全是代理组');
+    // 画面上是名字和「 · 14 个节点」两段挨着（名字太长时只截名字）；读屏读成一句
     final name = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-name')));
     final count = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-count')));
-    expect(tester.widget<Text>(name).data! + tester.widget<Text>(count).data!, 'proxy · 14 项');
+    expect(tester.widget<Text>(name).data! + tester.widget<Text>(count).data!, 'proxy · 14 个节点');
     expect(tester.getTopLeft(count).dx, closeTo(tester.getTopRight(name).dx, 0.01));
-    expect(find.bySemanticsLabel(RegExp('proxy · 14 项')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('proxy · 14 个节点')), findsOneWidget);
     expect(find.textContaining('代理组'), findsNothing);
   });
 
-  testWidgets('代理组的名字很长：截断的是名字，「· N 项」留在后面看得见', (tester) async {
+  testWidgets('代理组的名字很长：截断的是名字，「· N 个节点」留在后面看得见', (tester) async {
     final long = '🇭🇰 香港 IEPL 专线 · 流媒体解锁 · 自动选择最快的节点 · 备用线路 ${'很长' * 20}';
     await open(tester, groupTag: long);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final name = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-name')));
     final count = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-count')));
-    expect(tester.widget<Text>(count).data, ' · 14 项');
-    // 「· 14 项」完整地在这一块里面，没有被名字挤出去
+    expect(tester.widget<Text>(count).data, ' · 14 个节点');
+    // 「· 14 个节点」完整地在这一块里面，没有被名字挤出去
     final tile = tester.getRect(groupTile);
     final countRect = tester.getRect(count);
     expect(countRect.width, greaterThan(30));
@@ -2565,27 +2567,14 @@ void main() {
     expect(find.descendant(of: tile, matching: find.textContaining('node-0')), findsNothing);
   });
 
-  group('页头左右对齐（光学对齐：汉字的墨迹比字母高）', () {
-    Future<(double, double)> gaps(WidgetTester tester, Locale locale) async {
+  testWidgets('页头：图标、应用名和状态圆点在同一条中线上（中文、英文）', (tester) async {
+    for (final locale in const [Locale('zh'), Locale('en')]) {
       await open(tester, connected: true, locale: locale);
       await tester.pumpAndSettle();
       final dot = tester.getCenter(find.byKey(const ValueKey('status-dot'))).dy;
-      final logo = tester.getCenter(find.byType(SvgPicture)).dy;
-      final title = tester.getCenter(find.text('Clash Sing')).dy;
-      return (dot - logo, dot - title);
+      expect(tester.getCenter(find.byType(SvgPicture)).dy, moreOrLessEquals(dot, epsilon: 0.01), reason: '$locale');
+      expect(tester.getCenter(find.text('Clash Sing')).dy, moreOrLessEquals(dot, epsilon: 0.01), reason: '$locale');
     }
-
-    testWidgets('状态词是汉字：左边的图标和应用名比状态圆点高 1 个逻辑像素', (tester) async {
-      final (logo, title) = await gaps(tester, const Locale('zh'));
-      expect(logo, moreOrLessEquals(1, epsilon: 0.01));
-      expect(title, moreOrLessEquals(1, epsilon: 0.01));
-    });
-
-    testWidgets('状态词是英文：两边都是字母，不提', (tester) async {
-      final (logo, title) = await gaps(tester, const Locale('en'));
-      expect(logo, moreOrLessEquals(0, epsilon: 0.01));
-      expect(title, moreOrLessEquals(0, epsilon: 0.01));
-    });
   });
 
   testWidgets('刷新键在加载中也能点：重新取；上一次晚回来的结果不算', (tester) async {
@@ -2638,5 +2627,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('连接失败'), findsNothing);
     });
+  });
+
+  testWidgets('英文界面的出口那一行写「Exit IP」', (tester) async {
+    await open(tester, locale: const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit IP '), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('上行、下行网速用同一个单位写，一眼比得出大小', (tester) async {
+    final rig = await open(tester);
+    rig.vpn.push(
+      _connected().copyWith(
+        clientStatus: ClientStatus(
+          memory: 1,
+          goroutines: 1,
+          connectionsIn: 1,
+          connectionsOut: 1,
+          trafficAvailable: true,
+          uplink: 234906,
+          downlink: 3355443,
+          uplinkTotal: 1,
+          downlinkTotal: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('↑ 0.2 MB/s', findRichText: true), findsOneWidget);
+    expect(find.text('↓ 3.2 MB/s', findRichText: true), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const kernelExited =
@@ -96,6 +97,22 @@ void main() {
       VpnErrorHint.portInUse,
     );
     expect(VpnErrorText.hintOf('$kernelExited decode config: EOF'), VpnErrorHint.badConfig);
+  });
+
+  test('订阅的配置内核读不了：手机的提示条写一句中文，电脑上照旧写原文；人自己加的规则不算订阅的', () {
+    final l10n = lookupS(const Locale('zh'));
+    const decode = 'start service: decode config: outbounds[3].method: unknown method';
+    const node = 'start service: initialize outbound[2]: unknown method: example';
+    const rule = 'start service: decode config: route.rules[0].domain_regex: example';
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    for (final raw in [decode, node]) {
+      expect(VpnErrorText.sentenceOf(l10n, raw), '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商');
+    }
+    expect(VpnErrorText.sentenceOf(l10n, rule), isNull);
+    expect(VpnErrorText.sentenceOf(l10n, 'start service: something else'), isNull, reason: '认不出的写原文');
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(VpnErrorText.sentenceOf(l10n, decode), isNull);
   });
 
   group('VpnErrorText.isVpnPermissionDenied', () {

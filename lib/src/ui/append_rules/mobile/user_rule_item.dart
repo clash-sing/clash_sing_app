@@ -160,7 +160,7 @@ class _UserRuleTileState extends State<UserRuleTile> {
                     turns: _open ? 0.5 : 0,
                     duration: still ? Duration.zero : (_open ? Motion.open : Motion.close),
                     curve: Motion.slide,
-                    child: Icon(CsIcons.expandMore, size: 20, color: tone.mut),
+                    child: Icon(CsIcons.expandMore, size: 22, color: tone.mut),
                   ),
               ],
             ),

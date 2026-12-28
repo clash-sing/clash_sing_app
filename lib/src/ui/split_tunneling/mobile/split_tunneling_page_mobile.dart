@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -353,33 +354,36 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       // 翻页键（PageDown / PageUp）：视口里含钉住的部分，框架按整个视口的 0.8 翻页会跳过被盖住的那一截，
       // 改成按露出列表的那一截算；按行滚动等其余情况仍交给框架
       actions: {ScrollIntent: _pageScroll},
-      child: CustomScrollView(
-        // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
-        semanticChildCount: message == null ? apps.length : null,
-        slivers: [
-          _PageHead(
-            key: _headSliverKey,
-            minListExtent: 2 * row + Tiles.gap + _listBottom,
-            tail: _tailLink,
-            child: head,
-          ),
-          // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
-          if (listed)
-            PinnedHeaderSliver(
-              child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone, row))),
+      // 下面还有应用时下沿渐隐，不在「保存」上面一刀切断
+      child: BottomFade(
+        child: CustomScrollView(
+          // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
+          semanticChildCount: message == null ? apps.length : null,
+          slivers: [
+            _PageHead(
+              key: _headSliverKey,
+              minListExtent: 2 * row + Tiles.gap + _listBottom,
+              tail: _tailLink,
+              child: head,
             ),
-          if (message != null)
-            SliverFillRemaining(hasScrollBody: false, child: message)
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, _listBottom),
-              sliver: SliverList.separated(
-                itemCount: apps.length,
-                separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
-                itemBuilder: item,
+            // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
+            if (listed)
+              PinnedHeaderSliver(
+                child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone, row))),
               ),
-            ),
-        ],
+            if (message != null)
+              SliverFillRemaining(hasScrollBody: false, child: message)
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, _listBottom),
+                sliver: SliverList.separated(
+                  itemCount: apps.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+                  itemBuilder: item,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -396,13 +400,14 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         // 上面不多留：多留的那一截伸出钉住的部分，滚动会当它没钉住，把列表拉回搜索框原来的位置
         scrollPadding: EdgeInsets.fromLTRB(20, 0, 20, 20 + row),
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
         decoration: InputDecoration(
           filled: true,
           fillColor: tone.card,
           hintText: l10n.searchApps,
-          hintStyle: TextStyle(fontSize: 14, color: tone.mut),
-          contentPadding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
+          // 这种边框自己在左右各多留 4：字从 18 开始，和别的拼块一样
+          contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
           // 只用来给底色定圆角，不画线
           border: _searchShape,
           enabledBorder: _searchShape,

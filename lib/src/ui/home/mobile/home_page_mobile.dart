@@ -53,7 +53,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/steady_fit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
-import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1769,8 +1768,6 @@ class _HomePageMobileState extends State<HomePageMobile>
       ConnectionPhase.disconnecting => l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
-    // 页头左边（图标、应用名）的上提量：只在状态词含汉字时提，两边都是字母时不提（见下面的说明）
-    final headerLift = CjkLift.hasCjk(word) ? const Offset(0, -1) : Offset.zero;
     return SizedBox(
       height: 44,
       // 状态词最宽到「这一行减去图标和缝」：再宽就整体缩小，不把这一行撑破
@@ -1779,20 +1776,13 @@ class _HomePageMobileState extends State<HomePageMobile>
         builder: (_, box) => Row(
         children: [
           const SizedBox(width: 2),
-          // 图标和应用名上提 1 个逻辑像素（只挪画的位置）。几何上这一行左右是同一条中线，
-          // 但右边的状态词是汉字，墨迹顶到字框上沿；左边是带小写字母的拉丁字，墨迹集中在下半。
-          // 不提的话左边看起来比右边低（在真机上看得出来）。英文界面两边都是
-          // 字母，不提
-          Transform.translate(
-            offset: headerLift,
-            child: SvgPicture.asset(
-              'assets/images/logo.svg',
-              width: 22,
-              height: 22,
-              colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
-              // 装饰：读屏不停在一张没有名字的图上
-              excludeFromSemantics: true,
-            ),
+          SvgPicture.asset(
+            'assets/images/logo.svg',
+            width: 22,
+            height: 22,
+            colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
+            // 装饰：读屏不停在一张没有名字的图上
+            excludeFromSemantics: true,
           ),
           const SizedBox(width: 8),
           // 字号放得很大、状态词又长（英文）时，应用名让出地方并截断；状态词必须完整
@@ -1806,10 +1796,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   TextStyle(fontSize: AppType.s16, fontWeight: FontWeight.w700, color: tone.ink),
                   name.maxWidth,
                 );
-                return Transform.translate(
-                  offset: headerLift,
-                  child: Text(l10n.appTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-                );
+                return Text(l10n.appTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
               },
             ),
           ),
@@ -1884,6 +1871,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
         ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
     ];
+    final rowWidth = width ?? MediaQuery.sizeOf(context).width.clamp(0, 600);
     return SizedBox(
       // 这一行的高度就是刷新键可点的高度
       height: pointerExtent(48),
@@ -1892,9 +1880,15 @@ class _HomePageMobileState extends State<HomePageMobile>
         mainAxisSize: tight ? MainAxisSize.min : MainAxisSize.max,
         children: [
           if (!bare) ...[
-          const SizedBox(width: 4),
-          // 「出口」两个字并进胶囊的读屏名称里，不单独读一次
-          ExcludeSemantics(child: Text('${l10n.exitShort} ', style: small)),
+          const SizedBox(width: 2),
+          // 「出口 IP」并进胶囊的读屏名称里，不单独读一次
+          // 屏窄又放大了字号时它让出地方：地址本身看得出是什么
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: rowWidth * 0.22),
+            child: ExcludeSemantics(
+              child: Text('${l10n.exitIpShort} ', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+            ),
+          ),
           ],
           // 出口 IP 是一块小胶囊：点它遮蔽，再点显示。被遮蔽的是地址，所以直接点地址，
           // 不另外放一颗键。有底色表示能点；里面的小眼睛说明点了会怎样。
@@ -1905,7 +1899,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             key: const ValueKey('exit-ip-chip'),
             // 读数类：看得见的胶囊高 26（系统字号调大时跟着长高），可点的高度 48
             size: CapsuleSize.readout,
-            maxWidth: (width ?? MediaQuery.sizeOf(context).width.clamp(0, 600)) * 0.46,
+            maxWidth: rowWidth * 0.46,
             padding: const EdgeInsets.only(left: 9, right: 8),
             color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             // 读屏：名称说内容，点按提示说动作
@@ -1993,7 +1987,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               },
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           ],
         ],
       ),
@@ -2381,6 +2375,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               ? '${item.tag} (${item.groupOutbounds!.length})'
               : item.tag,
           current: selectedOf[item.tag],
+          isGroup: item.type == OutboundType.selector || item.type == OutboundType.urltest,
         ),
     ];
   }
@@ -2414,6 +2409,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final liveName = state.defaultGroup;
     if (liveName != null && liveName.isNotEmpty) _lastGroupName = liveName;
     final groupName = _lastGroupName;
+    final nodeCount = options.where((o) => !o.isGroup).length;
     const inner = BorderRadius.all(Radius.circular(Tiles.inner));
     // 直连、block、刚连上还没拿到代理组：这一行没有东西可选，不显示
     if (options.isEmpty) return const SizedBox.shrink();
@@ -2447,9 +2443,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                           style: TextStyle(fontSize: 11, color: tone.mut),
                         )
                       else
-                        // 名字很长时截断的是名字，「· N 项」留在后面。读屏仍读成一句
+                        // 名字很长时截断的是名字，「· N 个节点」留在后面。读屏仍读成一句
                         Semantics(
-                          label: l10n.proxyGroupNamed(groupName, options.length),
+                          label: groupNameWithCount(l10n, groupName, nodes: nodeCount, total: options.length),
                           excludeSemantics: true,
                           child: Row(
                             children: [
@@ -2463,8 +2459,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ),
                               ),
                               Text(
-                                // 三种语言里名字都在最前面：去掉名字，剩下的就是「 · N 项」
-                                l10n.proxyGroupNamed('', options.length),
+                                groupNameWithCount(l10n, '', nodes: nodeCount, total: options.length),
                                 key: const ValueKey('proxy-group-count'),
                                 maxLines: 1,
                                 style: TextStyle(fontSize: 11, color: tone.mut),
@@ -2723,8 +2718,8 @@ Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
   );
 }
 
-/// 网速最宽的写法（`BytesFormat` 在进位前最多 4 位整数；M 比 K 宽），用来定缩放。
-const String _widestSpeed = '1023.9 MB/s';
+/// 网速最宽的写法（最多三位整数，见 [pairSpeeds]；M 比 K 宽），用来定缩放。
+const String _widestSpeed = '999.9 MB/s';
 
 /// 页头右边的实时网速。内核状态更新很频繁，所以单独成一个组件，只有这两行跟着重建。
 class _SpeedText extends StatelessWidget {
@@ -2740,10 +2735,9 @@ class _SpeedText extends StatelessWidget {
         final status = state.clientStatus;
         // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
         if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) return null;
-        return (
-          up: BytesFormat.format(status.uplink, decimals: 1),
-          down: BytesFormat.format(status.downlink, decimals: 1),
-        );
+        // 两个数用同一个单位（和侧栏那一行一样），一眼比得出大小
+        final (down, up, unit) = pairSpeeds(down: status.downlink, up: status.uplink);
+        return (up: '$up $unit', down: '$down $unit');
       },
       builder: (context, speed) {
         if (speed == null) return const SizedBox.shrink();

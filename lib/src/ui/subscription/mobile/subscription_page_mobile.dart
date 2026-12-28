@@ -513,9 +513,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       labelText: label,
       labelStyle: TextStyle(fontSize: 14, color: tone.mut),
       hintText: hint,
-      hintStyle: TextStyle(fontSize: 14, color: tone.mut),
+      hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
       suffixText: suffix,
-      contentPadding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+      // 有底色的输入框自己在左右各多留 4：字从 18 开始，和别的拼块一样
+      contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       border: shape,
       enabledBorder: shape,
       disabledBorder: shape,
@@ -650,7 +651,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 没有半粗，w600 会画成粗体）。
   TextStyle get _text => isDesktopPlatform
       ? DesktopLook.fieldText(AppTone.of(context))
-      : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+      : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0);
 
   /// 鼠标操作的平台上框比一行字高（和别的页的输入框一样高）：字在框的中间。
   static TextAlignVertical? get _textAlign => isDesktopPlatform ? TextAlignVertical.center : null;
@@ -1203,13 +1204,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return [
       Padding(
         // 鼠标操作的平台：和输入框上面的标签同一个样子、同一个位置（见 [_framed]）
-        padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 5) : const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 5) : const EdgeInsets.fromLTRB(6, 12, 6, 6),
         child: Semantics(
           key: _certificateKey,
           header: true,
           child: Text(
             l10n.skipCertificateCheck,
-            style: isDesktopPlatform ? _deskLabel(tone) : TextStyle(fontSize: 11, color: tone.mut),
+            style: isDesktopPlatform
+                ? _deskLabel(tone)
+                : TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
           ),
         ),
       ),

@@ -111,7 +111,7 @@ class _SearchBoxState extends State<SearchBox> {
           onChanged: onChanged,
           onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
           textInputAction: TextInputAction.search,
-          style: dense ? DesktopLook.fieldText(tone) : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: dense ? DesktopLook.fieldText(tone) : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -119,7 +119,7 @@ class _SearchBoxState extends State<SearchBox> {
             fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             hint: dense ? FieldHint(hint) : null,
             hintText: dense ? null : hint,
-            hintStyle: TextStyle(fontSize: 14, color: tone.mut),
+            hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),
             contentPadding: EdgeInsets.symmetric(vertical: dense ? 7 : 12),
             // 图标从 10 起，到字 8（输入框自己在图标后面空 4）

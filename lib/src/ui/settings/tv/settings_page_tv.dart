@@ -272,7 +272,7 @@ String _sortLabel(BuildContext context, ProxiesSortMode mode) => switch (mode) {
 
 /// 组名：一行小号的次要色粗体（同手机设置页的组名）。
 Widget _header(BuildContext context, String header) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 0, 8),
+      padding: const EdgeInsets.fromLTRB(24, 0, 0, 8),
       child: Semantics(
         header: true,
         child: Text(

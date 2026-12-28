@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 展开的代理组列表里的一项。
 class GroupOption {
-  const GroupOption({required this.tag, required this.label, this.current});
+  const GroupOption({required this.tag, required this.label, this.current, this.isGroup = false});
 
   final String tag;
 
@@ -19,6 +19,9 @@ class GroupOption {
 
   /// 这个组当前用的节点；不是组时为 null。
   final String? current;
+
+  /// 这一项是一个组，不是节点。
+  final bool isGroup;
 }
 
 /// 主页的代理组在原地展开：各个组从「代理组」那一行的下沿滑出来，排成两列。

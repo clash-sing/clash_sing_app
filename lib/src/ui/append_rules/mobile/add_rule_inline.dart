@@ -244,7 +244,7 @@ class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
                         onSubmitted: (_) => _submit(),
                         // 匹配方式跟着内容变
                         onChanged: (_) => setState(() => ruleError = null),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
                         decoration: InputDecoration(
                           filled: false,
                           floatingLabelBehavior: FloatingLabelBehavior.always,

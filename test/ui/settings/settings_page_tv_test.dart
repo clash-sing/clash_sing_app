@@ -431,6 +431,12 @@ void main() {
     final node = Focus.of(tester.element(find.descendant(of: insecure, matching: find.byType(TvSurface), skipOffstage: false)));
     expect(node.hasPrimaryFocus, isTrue);
   });
+
+  testWidgets('组名和下面拼块里的字左对齐', (tester) async {
+    await pumpSettings(tester);
+    final l10n = S.of(tester.element(find.byType(SettingsPage)));
+    expect(tester.getRect(find.text(l10n.appearanceAndLanguage)).left, tester.getRect(find.text(l10n.appTheme)).left);
+  });
 }
 
 // 页面级依赖由 BlocProvider / get_it 提供，不再需要 StateWrapperVM 替身。

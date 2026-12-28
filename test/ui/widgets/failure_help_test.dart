@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -27,7 +28,13 @@ void main() {
   });
 
   /// 在 [width] 宽的地方画一处失败说明，系统字号 [scale] 倍。
-  Future<void> pump(WidgetTester tester, {required double width, double scale = 1, Widget? trailing}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required double width,
+    double scale = 1,
+    Widget? trailing,
+    double trailingWidth = 0,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
@@ -51,6 +58,7 @@ void main() {
                 linkKey: _link,
                 copyKey: _copy,
                 trailing: trailing,
+                trailingWidth: trailingWidth,
               ),
             ),
           ),
@@ -114,12 +122,28 @@ void main() {
     expect(tester.getSize(find.byType(FailureHelp)).height, 8 + _noteHeight + 48);
   });
 
-  testWidgets('右边有键、折成两行时，两块底色之间仍隔 16，总高度仍是两行', (tester) async {
-    await pump(tester, width: 296, scale: 2, trailing: const SizedBox(width: 80, height: 48));
-    final link = plate(tester, _link);
-    final copy = plate(tester, _copy);
-    expect(copy.left, link.left, reason: '应当折成两行');
-    expect(copy.top - link.bottom, closeTo(16, 0.01));
+  testWidgets('右边有键、三颗放不进一行：两颗胶囊在一行，那颗键另起一行，都靠左；两块底色之间隔 16', (tester) async {
+    const retry = ValueKey('retry');
+    const key = SizedBox(key: retry, width: 80, height: 48);
+    // 两颗放得下、三颗放不下的宽度
+    await pump(tester, width: 256, trailing: key, trailingWidth: 80);
+    final link = plate(tester, _link), copy = plate(tester, _copy), action = tester.getRect(find.byKey(retry));
+    expect(copy.top, link.top, reason: '两个帮助按钮不拆开');
+    expect(action.left, link.left);
+    expect(action.top + 8 - link.bottom, closeTo(16, 0.01));
     expect(tester.getSize(find.byType(FailureHelp)).height, 8 + _noteHeight + 48 * 2);
+
+    // 宽一点，三颗在同一行：那颗键靠右
+    await pump(tester, width: 390, trailing: key, trailingWidth: 80);
+    expect(tester.getRect(find.byKey(retry)).right, 390);
+    expect(tester.getSize(find.byType(FailureHelp)).height, 8 + _noteHeight + 48);
+  });
+
+  testWidgets('手机上两颗胶囊的字和「重试」一样大', (tester) async {
+    await pump(tester, width: 340);
+    for (final word in ['How to fix this', 'Copy for AI']) {
+      final text = find.text(word);
+      expect(tester.widget<Text>(text).style!.fontSize, CapsuleSize.action.fontSize, reason: word);
+    }
   });
 }

@@ -198,7 +198,7 @@ class _InlineFieldState extends State<_InlineField> {
           if (_invalid) setState(() => _invalid = false);
         },
         onSubmitted: (_) => _focus.unfocus(),
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
         decoration: InputDecoration(
           filled: false,
           floatingLabelBehavior: FloatingLabelBehavior.always,
