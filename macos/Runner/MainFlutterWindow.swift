@@ -31,6 +31,12 @@ class MainFlutterWindow: NSWindow {
       escape.forEach(sendEvent)
       return true
     }
+    // ⌘↩ 一直按着时只算第一下。窗口收起时第一下由菜单执行，窗口出来以后界面没见过这颗键按下，
+    // 会把重复的当成新按的一下，把刚连上的又断开
+    if event.type == .keyDown, event.isARepeat, event.charactersIgnoringModifiers == "\r",
+       event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command {
+      return true
+    }
     return super.performKeyEquivalent(with: event)
   }
 }

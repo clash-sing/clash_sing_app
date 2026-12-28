@@ -120,6 +120,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     // 界面已经决定不响应的按键（例如在输入框里按 ⌘↩）：不从菜单再执行一次。
     // 窗口收起、最小化时按键不经过界面，直接到这里，照常执行
     if (mainFlutterWindow as? MainFlutterWindow)?.isReturningKey == true { return }
+    // 一直按着时只算第一下。用鼠标点菜单时不是按键事件，读 isARepeat 会抛异常：先看类型
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
     guard let command = sender.identifier?.rawValue else { return }
     revealMainWindow()
     desktopChannel?.invokeMethod("onMenuCommand", arguments: command)
