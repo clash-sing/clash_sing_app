@@ -37,6 +37,8 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 ; 装到 Program Files，必须管理员权限
 PrivilegesRequired=admin
+; Flutter 和 Go 都不再支持更早的系统。不写时安装程序放行到 Windows 7，装完打不开
+MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 OutputDir=build\installer
@@ -53,6 +55,10 @@ WizardStyle=modern dynamic
 ; （位于编译器 Languages\ 目录；此前中文为社区维护的 Unofficial 语言，需自行下载）。
 ; App 本身是中文，向导语言与其保持一致；单一语言不会弹出语言选择框。
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[Messages]
+; 系统太旧、处理器不对时都弹这一句；自带的那句不说需要什么系统
+WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。
 
 [Files]
 ; 主程序及其依赖。

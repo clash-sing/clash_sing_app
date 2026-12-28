@@ -24,6 +24,18 @@ void main() {
     return null;
   }
 
+  test('Windows 10 以前的系统、32 位系统：安装程序不往下装，说明需要什么系统', () {
+    String? section(String name) =>
+        RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1);
+    // 不写时安装程序放行到 Windows 7，装完打不开
+    expect(section('Setup'), contains(RegExp(r'^MinVersion=10\.0$', multiLine: true)));
+    // 系统太旧和处理器不对用的是同一条提示，自带的那句不说需要什么
+    expect(
+      section('Messages'),
+      contains('WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。'),
+    );
+  });
+
   for (final scheme in schemes) {
     test('$scheme:// 注册成 URL 协议，打开命令把整条链接作为一个参数交给 App', () {
       final key = 'Software\\Classes\\$scheme';

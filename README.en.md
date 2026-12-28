@@ -50,7 +50,7 @@ Get the installers from the [Releases page](https://github.com/clash-sing/clash_
 
 No installers for macOS, Linux, or iOS yet.
 
-- **Requirements**: Android 8.0 or later; Windows 10 or 11 on x64, or Windows 11 on arm64.
+- **Requirements**: Android 8.0 or later; Windows 10 or 11 on x64, or Windows 11 on arm64; macOS 13 or later (no installer yet).
 - **Android tablets**: use an Android APK from the table above (the same installer as for phones). Large screens use sidebar navigation, list nodes directly on the home screen, and show Home, Subscriptions, and Settings in two columns in landscape.
 - **Android TV and TV boxes**: use an Android APK from the table above (the same installer as for phones). When the app detects a TV device, it switches automatically to the TV interface built for a remote control.
 - **Windows 11 on arm64**: install the x64 installer; the app runs under x64 emulation.
