@@ -313,6 +313,26 @@ void main() {
     return pixels;
   }
 
+  testWidgets('系统关了动画：断开时出口那一行右边的网速直接撤掉，不淡出', (tester) async {
+    phone(tester);
+    final rig = _Rig();
+    addTearDown(rig.dispose);
+    rig.vpn.push(_connected());
+    await tester.pump();
+    await tester.pumpWidget(
+      MediaQuery(data: const MediaQueryData(size: Size(390, 600), disableAnimations: true), child: rig.page()),
+    );
+    await tester.pumpAndSettle();
+    final speed = find.byKey(const ValueKey('strip-speed'));
+    expect(speed, findsOneWidget);
+    rig.vpn.push(const VpnState());
+    // 状态送到页面、页面重建各一帧
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(speed, findsNothing);
+  });
+
   testWidgets('在桌面主框架里：主页不画自己的页头和电源键（都在侧栏），换成和别的页一样的标题', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(640, 500);

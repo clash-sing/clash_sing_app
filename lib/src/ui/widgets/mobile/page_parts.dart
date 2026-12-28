@@ -527,16 +527,16 @@ class CsSwitch extends StatelessWidget {
     // 读屏报「已开启 / 已关闭」；它所在的那一行（ListTile）会把这个状态并进去
     return Semantics(
       toggled: value,
-      child: _track(tone),
+      child: _track(tone, MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade),
     );
   }
 
-  Widget _track(AppTone tone) {
+  Widget _track(AppTone tone, Duration duration) {
     // 开和关之间渐变的是「开的程度」，不是颜色本身：颜色每一帧直接取当时的色调。
     // 用隐式动画去追颜色的话，连接、断开、换明暗时色调自己在渐变，开关会落在后面
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value ? 1 : 0),
-      duration: Motion.fade,
+      duration: duration,
       builder: (context, t, child) => Container(
         // 鼠标操作的平台和侧栏的连接开关一样大
         width: isDesktopPlatform ? DesktopLook.toggle.width : 44,
@@ -555,7 +555,7 @@ class CsSwitch extends StatelessWidget {
                 color: Color.lerp(tone.sel.withValues(alpha: 0), tone.sel, t),
               ),
         child: AnimatedAlign(
-          duration: Motion.fade,
+          duration: duration,
           curve: Motion.slide,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           // 圆钮的位置占 20；关闭时圆钮本身缩到 14，在这个位置里居中
@@ -563,7 +563,7 @@ class CsSwitch extends StatelessWidget {
             dimension: 20,
             child: Center(
               child: AnimatedContainer(
-                duration: Motion.fade,
+                duration: duration,
                 width: value || isDesktopPlatform ? 20 : 14,
                 height: value || isDesktopPlatform ? 20 : 14,
                 child: Container(

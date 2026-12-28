@@ -1931,7 +1931,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                     child: AnimatedOpacity(
                       // 加载时地址变淡；遮蔽时写的是「已隐藏」，不跟着变淡
                       opacity: chip.dim ? 0.3 : 1,
-                      duration: Motion.fade,
+                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                       // 很长的 IPv6 地址在胶囊里写不全：鼠标停上去看完整地址
                       child: FullTextTip(
                         message: ipText,
@@ -1974,7 +1974,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 和页头的状态词同一拍
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.fade,
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
               layoutBuilder: (current, previous) =>
                   Stack(alignment: Alignment.centerRight, children: [...previous, ?current]),
               child: switch (phase) {

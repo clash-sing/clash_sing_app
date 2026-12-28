@@ -685,7 +685,7 @@ class _SlideStripState extends State<SlideStrip>
                               child: KeyedSubtree(
                                 key: _inner[i],
                                 child: AnimatedDefaultTextStyle(
-                                  duration: Motion.fade,
+                                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                                   style: Theme.of(context).textTheme.labelLarge!
                                       .copyWith(
                                         color: i == widget.selected

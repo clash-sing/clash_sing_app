@@ -185,7 +185,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
       builder: (context, open, child) {
         final scrim = DesktopDialogRoute.scrimOf(context);
         return AnimatedContainer(
-          duration: Motion.fade,
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
           foregroundDecoration: BoxDecoration(
             // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
             color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
@@ -238,7 +238,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
     // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
     return AnimatedOpacity(
       opacity: _focused ? 1 : 0.45,
-      duration: Motion.fade,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

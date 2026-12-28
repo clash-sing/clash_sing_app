@@ -188,7 +188,11 @@ class LatencyText extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: latencyTesting,
       builder: (context, testing, child) =>
-          AnimatedOpacity(opacity: testing ? 0.28 : 1, duration: Motion.fade, child: child),
+          AnimatedOpacity(
+            opacity: testing ? 0.28 : 1,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+            child: child,
+          ),
       child: _buildText(context),
     );
   }
