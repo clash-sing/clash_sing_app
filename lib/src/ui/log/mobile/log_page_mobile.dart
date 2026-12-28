@@ -20,6 +20,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -112,6 +113,50 @@ class _LogPageMobileState extends State<LogPageMobile> {
     if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries - 1));
   }
 
+  /// 整页的键盘焦点（鼠标操作的平台）：日志的行自己不接焦点，打开这一页时焦点先放在这里，翻页的键才有人接。
+  late final _pageFocus = FocusNode(skipTraversal: true, onKeyEvent: _onPageKey);
+
+  /// 列表的键盘焦点：点过列表以后在它上面（选中文字用的就是它）。
+  final _listFocus = FocusNode();
+  bool _showing = false;
+
+  /// PageUp、PageDown、Home、End、上下方向键翻日志。走法和滚轮是同一条路（[ScrollPosition.pointerScroll]）：
+  /// 往上一点就不跟着最新一行，回到最底下接着跟。
+  KeyEventResult _onPageKey(FocusNode node, KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        !_scroll.hasClients ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    // Home、End 在搜索框里是移动光标
+    final typing = _searchFocus.hasFocus;
+    // 上下键在页头的按钮上是换焦点
+    final reading = node.hasPrimaryFocus || _listFocus.hasPrimaryFocus;
+    final p = _scroll.position;
+    // 一行和一页多少，和框架的滚动快捷键一样
+    final page = p.viewportDimension * 0.8;
+    final delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.pageUp => -page,
+      LogicalKeyboardKey.pageDown => page,
+      LogicalKeyboardKey.arrowUp when reading => -50.0,
+      LogicalKeyboardKey.arrowDown when reading => 50.0,
+      LogicalKeyboardKey.home when !typing => p.minScrollExtent - p.pixels,
+      LogicalKeyboardKey.end when !typing => p.maxScrollExtent - p.pixels,
+      _ => null,
+    };
+    if (delta == null) return KeyEventResult.ignored;
+    p.pointerScroll(delta);
+    // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
+    if (event.logicalKey == LogicalKeyboardKey.end) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
+    }
+    return KeyEventResult.handled;
+  }
+
   void _focusSearch() {
     if (mounted && _searchFocus.context != null) _searchFocus.requestFocus();
   }
@@ -122,6 +167,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
     _scroll.dispose();
     _search.dispose();
     _searchFocus.dispose();
+    _pageFocus.dispose();
+    _listFocus.dispose();
     super.dispose();
   }
 
@@ -140,6 +187,19 @@ class _LogPageMobileState extends State<LogPageMobile> {
         final cubit = context.read<LogCubit>();
         if (!cubit.resident && !cubit.state.isListening) cubit.beginListening();
       }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final showing = TickerMode.valuesOf(context).enabled;
+    if (showing == _showing) return;
+    _showing = showing;
+    if (!showing || !isDesktopPlatform) return;
+    // 换到这一页：焦点放过来。等这一帧排完，那时主框架才让这一页接焦点
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_pageFocus.hasFocus) _pageFocus.requestFocus();
     });
   }
 
@@ -163,7 +223,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final inShell = DesktopShellScope.has(context);
     // 搜索、复制全部、每行的时间、断开后保留上一次的日志：鼠标操作的平台才有
     final desk = isDesktopPlatform;
-    final page = Scaffold(
+    final body = Scaffold(
       backgroundColor: inShell ? Colors.transparent : null,
       body: MobileContent(wide: true, child: SafeArea(
         bottom: false,
@@ -241,6 +301,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                           focusNode: _searchFocus,
                           hint: l10n.searchLogs,
                           dense: isDesktopPlatform,
+                          onArrowDown: _pageFocus.requestFocus,
                           onChanged: (v) => setState(() => _query = v),
                         ),
                       ),
@@ -279,6 +340,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       )),
     );
+    // 不报给读屏：报的话整页读成一个能聚焦的东西
+    final page = desk ? Focus(focusNode: _pageFocus, includeSemantics: false, child: body) : body;
     // 整窗的日志页（窗口窄的时候从设置进来的）：主框架被它盖着，听不到键。这一页自己接 Ctrl+F
     if (inShell || !isDesktopPlatform) return page;
     return DesktopShortcuts(
@@ -396,6 +459,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 列表按新的行排好以后，停在最底下的接着到最底下
     WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
+      focusNode: _listFocus,
       contextMenuBuilder: (context, region) =>
           buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
       child: ListView.separated(
