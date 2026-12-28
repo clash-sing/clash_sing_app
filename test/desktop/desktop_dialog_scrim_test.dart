@@ -60,26 +60,28 @@ void main() {
       }
     });
 
-    testWidgets('$name：对话框开着时窗口顶条压暗用同一个颜色', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      DesktopDialogRoute.open.value = 1;
-      try {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: const Scaffold(body: WindowCaptionBar(child: Text('内容'))),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final box = tester.widget<AnimatedContainer>(
-          find.ancestor(of: find.byKey(const ValueKey('window-caption')), matching: find.byType(AnimatedContainer)),
-        );
-        // 叠层的算法有浮点误差：按 8 位的颜色比
-        expect((box.foregroundDecoration! as BoxDecoration).color!.toARGB32(), scrim.toARGB32());
-      } finally {
-        DesktopDialogRoute.open.value = 0;
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+    for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {
+      testWidgets('$name：对话框开着时窗口顶条压暗用同一个颜色（${platform.name}）', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        DesktopDialogRoute.open.value = 1;
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: const Scaffold(body: WindowCaptionBar(child: Text('内容'))),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final box = tester.widget<AnimatedContainer>(
+            find.ancestor(of: find.byKey(const ValueKey('window-caption')), matching: find.byType(AnimatedContainer)),
+          );
+          // 叠层的算法有浮点误差：按 8 位的颜色比
+          expect((box.foregroundDecoration! as BoxDecoration).color!.toARGB32(), scrim.toARGB32());
+        } finally {
+          DesktopDialogRoute.open.value = 0;
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
   }
 }

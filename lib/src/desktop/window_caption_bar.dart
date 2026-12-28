@@ -16,7 +16,8 @@ import 'package:window_manager/window_manager.dart';
 bool ownsTitleBar(TargetPlatform platform) =>
     !kIsWeb && (platform == TargetPlatform.windows || platform == TargetPlatform.macOS);
 
-/// 不要系统标题栏的平台（见 [ownsTitleBar]）上，窗口顶上的一条：整条能拖动窗口，双击最大化。
+/// 不要系统标题栏的平台（见 [ownsTitleBar]）上，窗口顶上的一条：整条能拖动窗口，双击最大化
+/// （macOS 上双击做什么跟系统设置走）。
 /// Windows 的最小化、最大化（或还原）、关闭画在它的右边；macOS 的红黄绿三个按钮由系统画在它的
 /// 左边，这里只留出位置。别的平台原样返回 [child]。
 ///
@@ -26,7 +27,7 @@ class WindowCaptionBar extends StatefulWidget {
 
   final Widget child;
 
-  /// 和 Windows 的标题栏按钮同高。macOS 的三个按钮中心离窗口顶边 16，正好在这一条的正中。
+  /// 和 Windows 的标题栏按钮同高。macOS 26 上三个按钮的中心离窗口顶边 16，正好在这一条的正中。
   static const double height = 32;
 
   @override
