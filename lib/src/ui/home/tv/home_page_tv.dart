@@ -9,7 +9,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
-import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
@@ -22,9 +22,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
-import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
-import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
@@ -87,7 +85,19 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
   final GlobalKey _stackKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    connectPreparing.addListener(_onPreparing);
+  }
+
+  /// 连接请求被接受或者收掉了：状态词和电源键跟着重画。
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    connectPreparing.removeListener(_onPreparing);
     tvHomeShowsFailure.value = false;
     _introWait?.cancel();
     _introCurve?.dispose();
@@ -174,7 +184,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
         (ModalRoute.isCurrentOf(context) ?? true) &&
         TickerMode.valuesOf(context).enabled &&
         powerOperable(profileId: profileId, state: proxyState);
-    final phase = connectionPhaseOf(proxyState, hasError: hasError);
+    final phase = withPreparing(connectionPhaseOf(proxyState, hasError: hasError));
     final l10n = S.of(context);
     // 系统关了动画：不放开场
     if (_introFrom != null && MediaQuery.disableAnimationsOf(context)) _introFrom = null;
@@ -193,7 +203,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
                   canRequestFocus: false,
                   skipTraversal: true,
                   onKeyEvent: _onPowerKey,
-                  child: _PowerButton(state: proxyState, focusNode: _power),
+                  child: _PowerButton(phase: phase, focusNode: _power),
                 ),
                 // 连接中停在电源键外面的那一圈不压到状态词：状态词从那一圈的外沿再往下一点开始
                 const SizedBox(height: _HomeWash.halo - _PowerButton.size / 2 + 6),
@@ -822,9 +832,9 @@ class _Hint extends StatelessWidget {
 /// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心。正在启停时不转圈（见下面）。
 /// 聚焦时外面一圈焦点框并放大一点（见 [TvStyle]）。
 class _PowerButton extends StatefulWidget {
-  const _PowerButton({required this.state, required this.focusNode});
+  const _PowerButton({required this.phase, required this.focusNode});
 
-  final ProxyState state;
+  final ConnectionPhase phase;
   final FocusNode focusNode;
 
   static const double size = 152;
@@ -839,28 +849,17 @@ class _PowerButton extends StatefulWidget {
 class _PowerButtonState extends State<_PowerButton> {
   FocusNode get _node => widget.focusNode;
 
-  /// 正在启动/停止：按确认键不响应（焦点仍留在这里）
-  bool get _busy => switch (widget.state) {
-    ProxyStopped() || ProxyStarted() => false,
-    ProxyStarting() || ProxyStopping() => true,
-  };
+  /// 正在启动/停止（含连接前的检查还在走）：按确认键不响应（焦点仍留在这里）
+  bool get _busy => widget.phase == ConnectionPhase.connecting || widget.phase == ConnectionPhase.disconnecting;
 
   Future<void> _activate() async {
-    switch (widget.state) {
-      case ProxyStopped():
-        // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
-        await notificationPermissionChecker(context);
-        if (!mounted) return;
-        // 与手机端一致：Android 17 起本地网络权限也在连接前申请（best-effort）
-        await localNetworkPermissionChecker(context);
-        if (!mounted) return;
-        // 与手机端一致：连接前检查订阅是否过期，超时/失败都放行
-        await ensureSubscriptionFresh();
-        if (!mounted) return;
-        context.read<VpnBloc>().add(const VpnStartRequested());
-      case ProxyStarted():
-        context.read<VpnBloc>().add(const VpnStopRequested());
-      case ProxyStarting() || ProxyStopping():
+    switch (widget.phase) {
+      case ConnectionPhase.idle || ConnectionPhase.failed:
+        // 和手机同一套连接前的检查；检查还在走的时候再按不重走
+        await requestConnect(context);
+      case ConnectionPhase.connected:
+        requestDisconnect(context);
+      case ConnectionPhase.connecting || ConnectionPhase.disconnecting:
         break;
     }
   }

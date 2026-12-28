@@ -7,8 +7,6 @@ import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
-import 'package:clash_sing_app/src/ui/main/mobile/floating_bar.dart';
-import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -34,8 +32,6 @@ void main() {
     await tester.sendKeyUpEvent(primary);
     await tester.pump();
   }
-
-  ConnectionPhase barPhase(WidgetTester tester) => tester.widget<FloatingBar>(find.byType(FloatingBar)).phase;
 
   ConnectionPhase switchPhase(WidgetTester tester) =>
       tester.widget<ConnectSwitch>(find.byType(ConnectSwitch)).phase;
@@ -88,32 +84,6 @@ void main() {
       await tester.pump();
       await togglePower(tester);
       expect(rig.vpn.events, isEmpty);
-      rig.vpn.push(const VpnState());
-      await tester.pump(const Duration(seconds: 5));
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
-
-  testWidgets('触控的平台：底部栏只跟内核的状态，不看准备中的标记', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    final rig = ShellRig();
-    addTearDown(rig.dispose);
-    try {
-      await rig.pump(tester, width: 600);
-      connectPreparing.value = true;
-      addTearDown(() => connectPreparing.value = false);
-      await tester.pump();
-      expect(barPhase(tester), ConnectionPhase.idle);
-      rig.vpn.push(const VpnState(failure: VpnErrorKind.other));
-      await tester.pump();
-      await tester.pump();
-      expect(barPhase(tester), ConnectionPhase.failed);
-      connectPreparing.value = false;
-      rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
-      await tester.pump();
-      await tester.pump();
-      expect(barPhase(tester), ConnectionPhase.connecting);
       rig.vpn.push(const VpnState());
       await tester.pump(const Duration(seconds: 5));
     } finally {

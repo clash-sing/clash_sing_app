@@ -69,8 +69,8 @@ void main() {
     gate.complete();
     await tester.pump();
     await tester.pump();
-    // 发出请求后最多等三秒看内核有没有反应
-    await tester.pump(const Duration(seconds: 4));
+    // 发出请求后等一会儿看内核有没有反应（鼠标操作的平台三秒，触控的十五秒）
+    await tester.pump(const Duration(seconds: 16));
   }
 
   Iterable<VpnStartRequested> starts() => vpn.events.whereType<VpnStartRequested>();
@@ -161,17 +161,15 @@ void main() {
     }
   });
 
-  testWidgets('触控的平台：用的是调用方自己的 context，它卸载了就不发', (tester) async {
+  testWidgets('触控的平台：发起的入口卸载了、没有人接手，检查走完不发启动请求', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       await tester.pumpWidget(host(['a', 'b'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      expect(connectPreparing.value, isFalse);
+      expect(connectPreparing.value, isTrue);
       await tester.pumpWidget(host(['b']));
-      gate.complete();
-      await tester.pump();
-      await tester.pump();
+      await release(tester);
       expect(starts(), isEmpty);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -184,9 +182,7 @@ void main() {
       await tester.pumpWidget(host(['a'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      gate.complete();
-      await tester.pump();
-      await tester.pump();
+      await release(tester);
       expect(starts(), hasLength(1));
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -214,9 +210,7 @@ void main() {
       await tester.pumpWidget(host(['a'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      gate.complete();
-      await tester.pump();
-      await tester.pump();
+      await release(tester);
       expect(calls, ['notification', 'localNetwork'], reason: '两个权限都申请完才发启动请求');
       expect(starts(), hasLength(1), reason: '权限被拒是 best-effort，不阻断启动');
     } finally {

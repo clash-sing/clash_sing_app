@@ -19,6 +19,8 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
@@ -570,6 +572,25 @@ void main() {
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
+  });
+
+  testWidgets('按下电源键、连接前的检查还在走：马上写连接中；再按不重走', (tester) async {
+    final gate = Completer<void>();
+    var checks = 0;
+    freshGate = () {
+      checks++;
+      return gate.future;
+    };
+    addTearDown(() => freshGate = ensureSubscriptionFresh);
+    await pumpHome(tester, proxyState: const ProxyStopped());
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsOneWidget);
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue, reason: '焦点留在电源键上');
+    await pressOk(tester);
+    expect(checks, 1);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('停止态激活开关：先请求通知权限，再启动内核', (tester) async {

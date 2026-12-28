@@ -22,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 /// 托盘、侧栏、快捷键都从这里进；这一段里内核的状态还是「已停止」，挡不住重复的请求。
 bool _connecting = false;
 
-/// 鼠标操作的平台上，一次连接请求从被接受到内核有反应的这一段。
+/// 一次连接请求从被接受到内核有反应的这一段。
 ///
 /// 前置检查（等订阅更新最多八秒）走完之前内核的状态还是「已停止」。界面只跟内核的状态
 /// 的话，这一段仍然写「未连接」，看不出已经在连。界面用 [withPreparing] 把这一段也算成连接中。
@@ -37,7 +37,7 @@ bool _sent = false;
 /// 最近一次接受连接请求的时刻。
 DateTime? _requestedAt;
 
-/// 鼠标操作的平台上，这一次请求最近是从哪个入口发起的（侧栏、主页、托盘都能发起）。
+/// 这一次请求最近是从哪个入口发起的（鼠标操作的平台上侧栏、主页、托盘都能发起）。
 /// 前置检查里取消以后可以换一个入口再连：检查走完时看的是它还在不在，启动请求也从它发。
 BuildContext? _requestContext;
 
@@ -47,8 +47,7 @@ Future<void> Function() freshGate = ensureSubscriptionFresh;
 
 /// 把「请求已接受、内核还没有反应」的这一段也算成连接中。
 ConnectionPhase withPreparing(ConnectionPhase phase) =>
-    isDesktopPlatform &&
-        connectPreparing.value &&
+    connectPreparing.value &&
         (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed)
     ? ConnectionPhase.connecting
     : phase;
@@ -86,11 +85,6 @@ void requestCancelConnect(BuildContext context) {
 }
 
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
-  // 手机和平板只有一个入口（电源键），保持原来的行为
-  if (!isDesktopPlatform) {
-    await _runConnect(context, beforePrompt: beforePrompt);
-    return;
-  }
   if (_connecting) {
     // 前置检查里取消过、检查还没有走完时又来一次：接着原来那一次走，不再走第二遍检查
     if (_abandoned) {
@@ -111,7 +105,7 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
     final bloc = context.read<VpnBloc>();
     final sent = await _runConnect(context, beforePrompt: beforePrompt);
     // 请求发出去到状态有反应（变成「连接中」，或者报了错）之间还有一小段：这一段里也不接第二次。
-    // 没有发出请求就不等；最多等三秒
+    // 没有发出请求就不等；一直没有反应也有个上限
     if (sent) await _awaitReaction(bloc);
   } finally {
     _connecting = false;
@@ -130,7 +124,8 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
     // 只认连接失败本身的报错：上一次失败留下的记录、别的命令（例如切出站模式）的报错都不算
     if ((s.proxyState is! ProxyStopped || s.errorIsFailure) && !done.isCompleted) done.complete();
   });
-  final timer = Timer(const Duration(seconds: 3), () {
+  // 安卓第一次连接时系统要问一次授权，人看完、点完之前没有反应：多等一会儿，不在授权框后面变回「未连接」
+  final timer = Timer(Duration(seconds: isDesktopPlatform ? 3 : 15), () {
     if (!done.isCompleted) done.complete();
   });
   try {
@@ -143,8 +138,8 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
 }
 
 Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
-  // 鼠标操作的平台：看最近一次发起这次请求的入口；别的平台就是调用方
-  BuildContext? entry() => isDesktopPlatform ? _requestContext : context;
+  // 看最近一次发起这次请求的入口
+  BuildContext? entry() => _requestContext;
   bool gone() => !(entry()?.mounted ?? false);
   await notificationPermissionChecker(context);
   if (gone() || _abandoned) return false;

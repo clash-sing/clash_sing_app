@@ -33,7 +33,11 @@ class MainPageMobile extends StatelessWidget {
   static const double _barMaxWidth = 560;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // 点了电源键、连接前的检查还在走的那一段也算连接中（见 withPreparing）
+      ValueListenableBuilder(valueListenable: connectPreparing, builder: (context, _, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
     // 失败留到下一次开始连接或连上为止（见 VpnState.failure）
     final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
@@ -45,7 +49,7 @@ class MainPageMobile extends StatelessWidget {
       state: proxyState,
     );
     final phase = hasSubscription
-        ? connectionPhaseOf(proxyState, hasError: hasError)
+        ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = Theme.of(context).brightness == Brightness.dark;
