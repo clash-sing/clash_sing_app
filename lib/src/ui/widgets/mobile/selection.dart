@@ -33,12 +33,19 @@ class SlideGrid extends StatefulWidget {
     this.slabColor,
     this.slabLine,
     this.slabInk,
+    this.slabShader,
+    this.slabRepaint,
   });
 
   /// 选中那一块的底、细边、上面的字：不给就是深蓝、没有边、反白。画在窗口外框上时给。
   final Color? slabColor;
   final Color? slabLine;
   final Color? slabInk;
+
+  /// 选中那一块的底（line 是细边）此刻不是一种颜色时用的渐变，坐标是整组自己的；返回 null 就用
+  /// [slabColor]、[slabLine]。[slabRepaint] 通知时重画。
+  final Shader? Function(RenderBox grid, {required bool line})? slabShader;
+  final Listenable? slabRepaint;
 
   /// 块与块之间的空隙。
   final double gap;
@@ -228,7 +235,17 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   key: const ValueKey('slide-grid-slab-layer'),
                   child: CustomPaint(
                     key: const ValueKey('slide-grid-slab'),
-                    painter: SlideSlabPainter(_t, slab, widget.slabColor ?? tone.sel, widget.slabLine),
+                    painter: SlideSlabPainter(
+                      _t,
+                      slab,
+                      widget.slabColor ?? tone.sel,
+                      line: widget.slabLine,
+                      repaint: widget.slabRepaint,
+                      shader: switch (widget.slabShader) {
+                        null => null,
+                        final of => ({required line}) => of(this.context.findRenderObject()! as RenderBox, line: line),
+                      },
+                    ),
                   ),
                 ),
               // 能点的那一层。滑动期间全部是没选中的样子（选中的样子在上面那一层里）
@@ -343,7 +360,8 @@ class _HoverFillState extends State<_HoverFill> with SingleTickerProviderStateMi
 
 /// 画 [SlideGrid] 的深蓝块：位置和圆角每一帧现算。
 class SlideSlabPainter extends CustomPainter {
-  SlideSlabPainter(Animation<double> t, this.shape, this.color, [this.line]) : super(repaint: t);
+  SlideSlabPainter(Animation<double> t, this.shape, this.color, {this.line, this.shader, Listenable? repaint})
+    : super(repaint: Listenable.merge([t, repaint]));
 
   /// 深蓝此刻的位置和圆角（这一组自己的坐标）。
   final RRect Function() shape;
@@ -352,15 +370,21 @@ class SlideSlabPainter extends CustomPainter {
   /// 里面一圈 1 像素的细边；没有就不画。
   final Color? line;
 
+  /// 见 [SlideGrid.slabShader]。
+  final Shader? Function({required bool line})? shader;
+
   @override
   void paint(Canvas canvas, Size size) {
     final slab = shape();
-    canvas.drawRRect(slab, Paint()..color = color);
+    canvas.drawRRect(slab, Paint()
+      ..color = color
+      ..shader = shader?.call(line: false));
     if (line case final line?) {
       canvas.drawRRect(
         slab.deflate(0.5),
         Paint()
           ..color = line
+          ..shader = shader?.call(line: true)
           ..style = PaintingStyle.stroke,
       );
     }

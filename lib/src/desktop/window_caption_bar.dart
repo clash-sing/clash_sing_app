@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/frame_front.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,25 +156,25 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
   }
 
   /// 这三颗按钮本身没有读屏名称：包一层，读成一个带名称的按钮。
-  Widget _named(String? label, VoidCallback onPressed, Widget Function(VoidCallback onPressed) build) => Semantics(
+  /// 按钮画在窗口的外框上，画深的还是白的看它身后的外框：深蓝沿着顶条过来，三个按钮一个接一个换。
+  Widget _named(
+    String? label,
+    VoidCallback onPressed,
+    Widget Function(VoidCallback onPressed, Brightness brightness) build,
+  ) => Semantics(
     container: true,
     button: true,
     label: label,
     onTap: onPressed,
     excludeSemantics: true,
-    child: build(onPressed),
+    child: OnWindowFrame(
+      child: Builder(
+        builder: (context) =>
+            build(onPressed, ThemeData.estimateBrightnessForColor(DesktopTone.of(context).frame.page)),
+      ),
+    ),
   );
 
-  /// 三个按钮每一个的宽。
-  static const double _buttonWidth = 46;
-
-  /// 右边数第 [fromRight] 个按钮（从 0 数）画深的还是白的。按钮画在窗口的外框上：
-  /// 它中间那一点的外框是深的（深蓝铺到了那里，或者深色主题）就用白的。
-  Brightness _brightnessOf(BuildContext context, int fromRight) {
-    final center = Offset(_buttonWidth * (fromRight + 0.5), WindowCaptionBar.height / 2);
-    final page = DesktopTone.onFrame(context, (cover) => cover.covers(center) ? 1 : 0).frame.page;
-    return ThemeData.estimateBrightnessForColor(page);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -233,10 +234,6 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
   }
 
   Widget _buttons(BuildContext context) {
-    // 深蓝是斜着扫过这个角的，三个按钮各按自己的位置换颜色
-    final minimize = _brightnessOf(context, 2);
-    final maximize = _brightnessOf(context, 1);
-    final close = _brightnessOf(context, 0);
     final l10n = Localizations.of<S>(context, S);
     // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
     return AnimatedOpacity(
@@ -248,24 +245,24 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
           _named(
             l10n?.windowMinimize,
             () => _run(DesktopWindow.instance.minimize),
-            (onPressed) => WindowCaptionButton.minimize(brightness: minimize, onPressed: onPressed),
+            (onPressed, brightness) => WindowCaptionButton.minimize(brightness: brightness, onPressed: onPressed),
           ),
           if (_maximized)
             _named(
               l10n?.windowRestore,
               () => _run(DesktopWindow.instance.unmaximize),
-              (onPressed) => WindowCaptionButton.unmaximize(brightness: maximize, onPressed: onPressed),
+              (onPressed, brightness) => WindowCaptionButton.unmaximize(brightness: brightness, onPressed: onPressed),
             )
           else
             _named(
               l10n?.windowMaximize,
               () => _run(DesktopWindow.instance.maximize),
-              (onPressed) => WindowCaptionButton.maximize(brightness: maximize, onPressed: onPressed),
+              (onPressed, brightness) => WindowCaptionButton.maximize(brightness: brightness, onPressed: onPressed),
             ),
           _named(
             l10n?.windowClose,
             () => _run(DesktopWindow.instance.requestClose),
-            (onPressed) => WindowCaptionButton.close(brightness: close, onPressed: onPressed),
+            (onPressed, brightness) => WindowCaptionButton.close(brightness: brightness, onPressed: onPressed),
           ),
         ],
       ),

@@ -32,16 +32,14 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {
-    test('${platform.name}：平常的过渡不超过 200 毫秒，连上时铺满窗口不超过 320 毫秒，收起不比展开慢', () {
+    test('${platform.name}：平常的过渡不超过 200 毫秒，收起不比展开慢', () {
       on(platform, () {
         for (final d in [
-          Motion.press, Motion.fade, Motion.page, Motion.select, Motion.tone, Motion.washOut,
-          Motion.halo, Motion.unfold, Motion.fold, Motion.open, Motion.close,
+          Motion.press, Motion.fade, Motion.page, Motion.select, Motion.tone,
+          Motion.unfold, Motion.fold, Motion.open, Motion.close,
         ]) {
           expect(d.inMilliseconds, inInclusiveRange(80, 200));
         }
-        expect(Motion.washIn.inMilliseconds, inInclusiveRange(240, 320));
-        expect(Motion.washOut, lessThanOrEqualTo(Motion.washIn));
         expect(Motion.fold, lessThanOrEqualTo(Motion.unfold));
         expect(Motion.close, lessThanOrEqualTo(Motion.open));
       });

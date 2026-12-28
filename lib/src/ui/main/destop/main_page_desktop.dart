@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/frame_front.dart';
 import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -220,11 +221,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
           child: WashBackground(
             phase: phase,
             origin: origin,
-            halo: rail
-                ? DesktopSidebar.railSwitchHalo
-                : isDesktopPlatform
-                ? DesktopSidebar.switchHalo
-                : WashBackground.powerHalo,
+            sidebar: rail ? DesktopSidebar.railWidth : DesktopSidebar.width,
             child: Row(
               children: [
                 // 侧栏自己一层：换页、电源键转圈时只重画它
@@ -416,7 +413,6 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     // 还剩几成没收：顶条收起的过程里，圆角和上边的细线跟着一起变小、变细
     final left = 1 - WindowCaptionBar.foldOf(context);
     final line = DesktopLook.sheetLine(tone);
@@ -439,9 +435,46 @@ class _Sheet extends StatelessWidget {
               start: line,
             ),
           ),
-          child: ColoredBox(color: DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light), child: child),
+          child: CustomPaint(
+            painter: _SheetGround(
+              FrameFront.maybeOf(context),
+              Theme.of(context).brightness,
+              DesktopLook.sheet(tone, Theme.of(context).brightness),
+            ),
+            // 换底色的那半秒里只重画底色，不重画整页内容
+            child: RepaintBoundary(child: child),
+          ),
         ),
       ),
     );
   }
+}
+
+/// 内容面的底色。深色主题里跟着外框的前沿从没连上的换到连上的；浅色主题的两种几乎一样，用主题上的 [color]。
+class _SheetGround extends CustomPainter {
+  _SheetGround(this.front, this.brightness, this.color)
+    : super(repaint: brightness == Brightness.dark ? front : null);
+
+  final FrameFront? front;
+  final Brightness brightness;
+  final Color color;
+
+  Color _of({required bool connected}) =>
+      DesktopLook.sheet(AppTone.resolve(brightness, connected: connected, desktop: true), brightness);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final front = this.front;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = front == null || brightness == Brightness.light
+            ? color
+            : Color.lerp(_of(connected: false), _of(connected: true), front.pane)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SheetGround old) =>
+      front != old.front || brightness != old.brightness || color != old.color;
 }

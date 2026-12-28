@@ -18,11 +18,11 @@ class WashBackground extends StatefulWidget {
     required this.phase,
     required this.origin,
     required this.child,
-    this.halo = powerHalo,
+    this.halo = _powerHalo,
+    this.sidebar = 0,
   });
 
-  /// 电源键用的 [halo]。
-  static const double powerHalo = 74;
+  static const double _powerHalo = 74;
 
   final ConnectionPhase phase;
 
@@ -31,6 +31,9 @@ class WashBackground extends StatefulWidget {
 
   /// 连接中那一小圈的半径（逻辑像素）：要比电源键大一圈才看得见。
   final double halo;
+
+  /// 侧栏多宽。只有鼠标操作的平台用它。
+  final double sidebar;
   final Widget child;
 
   @override
@@ -75,7 +78,7 @@ class _WashBackgroundState extends State<WashBackground> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     if (isDesktopPlatform) {
-      return WindowWashSource(phase: widget.phase, origin: widget.origin, halo: widget.halo, child: widget.child);
+      return WindowWashSource(phase: widget.phase, origin: widget.origin, sidebar: widget.sidebar, child: widget.child);
     }
     final brightness = Theme.of(context).brightness;
     final off = AppTone.resolve(brightness, connected: false).page;

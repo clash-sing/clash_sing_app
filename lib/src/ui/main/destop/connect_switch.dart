@@ -74,6 +74,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
     final failed = phase == ConnectionPhase.failed;
     final still = MediaQuery.disableAnimationsOf(context);
     final duration = still ? Duration.zero : Motion.select;
+    // 关掉时轨道先变灰：深蓝还在往下退，开关已经说「关了」
+    final trackDuration = still || on ? duration : Motion.fade;
     // 正在断开时不接点击；正在连接时接（取消这一次连接）
     final blocked = phase == ConnectionPhase.disconnecting;
     final onTap = blocked ? null : widget.onTap;
@@ -126,7 +128,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
                   scale: _scale,
                   child: AnimatedContainer(
                       key: const ValueKey('connect-switch-track'),
-                      duration: duration,
+                      duration: trackDuration,
                       curve: Motion.slide,
                       width: _width,
                       height: _height,

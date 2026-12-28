@@ -311,9 +311,11 @@ abstract final class Motion {
   static const Duration page = Duration(milliseconds: 160);
   static Duration get select => _ms(320, 160);
   static Duration get tone => _ms(400, 200);
-  static Duration get washIn => _ms(620, 320);
-  static Duration get washOut => _ms(320, 200);
-  static Duration get halo => _ms(220, 150);
+
+  /// 底色从电源键铺开、收回，和连接中的那一小圈。鼠标操作的平台另有画法（`WindowWash`），不用它们。
+  static const Duration washIn = Duration(milliseconds: 620);
+  static const Duration washOut = Duration(milliseconds: 320);
+  static const Duration halo = Duration(milliseconds: 220);
   static Duration get unfold => _ms(420, 200);
   static Duration get fold => _ms(320, 160);
   static Duration get open => _ms(340, 180);

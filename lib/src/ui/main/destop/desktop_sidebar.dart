@@ -3,6 +3,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/frame_front.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -88,20 +89,16 @@ class DesktopSidebar extends StatelessWidget {
     margin + _barPad + PowerButton.size / 2,
   );
 
-  /// 连接开关的中心离侧栏左边、窗口下边的距离：鼠标操作的平台上，连上时底色从这里铺开。
+  /// 连接开关的中心离侧栏左边、窗口下边的距离：鼠标操作的平台上，连上以后外框在这里略亮。
   /// 开关那一行：右边留 7（轨道的右边对着细线的右边），开关连同可点的一圈宽 56、高 36，行在侧栏底边距之上。
   static const Offset switchCenter = Offset(width - margin - 7 - 28, margin + 18);
-
-  /// 连接中开关四周那一圈的半径：比开关大一圈，到内容面的边为止，不被它切掉。
-  static const double switchHalo = 40;
 
   /// 只剩图标时的宽度：正好放下连接开关，两边各留 8。
   static const double railWidth = 72;
   static const double _railMargin = 8;
 
-  /// 只剩图标时连接开关的中心（同 [switchCenter]）和连接中那一圈的半径（同 [switchHalo]）。
+  /// 只剩图标时连接开关的中心（同 [switchCenter]）。
   static const Offset railSwitchCenter = Offset(railWidth / 2, margin + 18);
-  static const double railSwitchHalo = railWidth / 2;
 
   @override
   Widget build(BuildContext context) => OnWindowFrame(child: Builder(builder: _build));
@@ -126,6 +123,16 @@ class DesktopSidebar extends StatelessWidget {
     // 鼠标操作的平台上六项一样，选中的靠底色和字重区分，图标不换成实心的（日志没有实心的一份，
     // 齿轮变成实心时中间的圆点反过来）。平板照手机的底部栏，换成实心的
     IconData iconOf(int i, bool selected) => selected && !dense ? items[i].$2 : items[i].$1;
+    // 选中的那一项上面的字和图标
+    Color picked(AppTone tone) => isDesktopPlatform ? tone.sel : tone.onSel;
+    Widget icon(int i, bool selected, double size) => FrameInk(
+      colorOf: selected ? picked : (tone) => tone.mut,
+      child: Icon(iconOf(i, selected), size: size),
+    );
+    // 选中的那一块底跟着外框的底色换
+    final front = isDesktopPlatform ? FrameFront.maybeOf(context) : null;
+    final brightness = Theme.of(context).brightness;
+    final on = DesktopTone.resolve(brightness, connected: true), off = DesktopTone.resolve(brightness, connected: false);
     String wordOf(ConnectionPhase phase) => switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
@@ -161,21 +168,29 @@ class DesktopSidebar extends StatelessWidget {
                   children: [
                     // 标志的中心对着导航图标，应用名的左边对着导航文字
                     if (!rail) SizedBox(width: dense ? 11 : 8),
-                    SvgPicture.asset(
-                      'assets/images/logo.svg',
-                      width: dense ? 24 : 22,
-                      height: dense ? 24 : 22,
-                      colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
-                      // 装饰：读屏不停在一张没有名字的图上
-                      excludeFromSemantics: true,
+                    FrameInk(
+                      colorOf: (tone) => tone.sel,
+                      child: Builder(
+                        builder: (context) => SvgPicture.asset(
+                          'assets/images/logo.svg',
+                          width: dense ? 24 : 22,
+                          height: dense ? 24 : 22,
+                          colorFilter: ColorFilter.mode(IconTheme.of(context).color!, BlendMode.srcIn),
+                          // 装饰：读屏不停在一张没有名字的图上
+                          excludeFromSemantics: true,
+                        ),
+                      ),
                     ),
                     if (!rail) SizedBox(width: dense ? 11 : 8),
                     if (!rail) Expanded(
-                      child: Text(
-                        l10n.appTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: dense ? 17 : AppType.s16, fontWeight: FontWeight.w700, color: tone.ink),
+                      child: FrameInk(
+                        colorOf: (tone) => tone.ink,
+                        child: Text(
+                          l10n.appTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: dense ? 17 : AppType.s16, fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ],
@@ -202,25 +217,34 @@ class DesktopSidebar extends StatelessWidget {
                     slabInk: isDesktopPlatform ? tone.sel : null,
                     labelOf: (i) => items[i].$3,
                     onSelect: (i) => onLogs != null && i == items.length - 1 ? onLogs!() : onDestination(i),
+                    slabShader: front == null ? null : (grid, {required line}) => front.groundShader(
+                      grid,
+                      on: line ? on.slabLine : on.slab,
+                      off: line ? off.slabLine : off.slab,
+                    ),
+                    slabRepaint: front,
                     itemBuilder: (context, i, selected) => rail
                         ? _RailHint(
                             items[i].$3,
-                            child: Center(child: Icon(iconOf(i, selected), size: dense ? 24 : 22)),
+                            child: Center(child: icon(i, selected, dense ? 24 : 22)),
                           )
                         : Padding(
                       padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 16),
                       child: Row(
                         children: [
-                          Icon(iconOf(i, selected), size: dense ? _denseIcon : 20),
+                          icon(i, selected, dense ? _denseIcon : 20),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              items[i].$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: dense ? _denseLabel : AppType.s14,
-                                fontWeight: dense ? (selected ? FontWeight.w700 : FontWeight.w400) : FontWeight.w700,
+                            child: FrameInk(
+                              colorOf: selected ? picked : (tone) => tone.ink,
+                              child: Text(
+                                items[i].$3,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: dense ? _denseLabel : AppType.s14,
+                                  fontWeight: dense ? (selected ? FontWeight.w700 : FontWeight.w400) : FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
@@ -235,14 +259,14 @@ class DesktopSidebar extends StatelessWidget {
               if (status != null && !rail)
                 Padding(
                   padding: EdgeInsets.fromLTRB(foot, margin, foot, 0),
-                  child: OnWindowFrame.besideSwitch(child: status!),
+                  child: OnWindowFrame(child: status!),
                 ),
               const SizedBox(height: margin),
               if (dense) ...[
                 // 鼠标操作的平台：一条细线，下面一行是状态词和开关。不要悬浮的底和大圆键
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: rail ? 8 : foot),
-                  child: OnWindowFrame.besideSwitch(
+                  child: OnWindowFrame(
                     child: Builder(
                       builder: (context) => SizedBox(height: 1, child: ColoredBox(color: AppTone.of(context).track)),
                     ),
@@ -254,7 +278,7 @@ class DesktopSidebar extends StatelessWidget {
                     // 状态词没有地方写：放进提示。连没连上看开关和底色
                     child: _RailHint(
                       word,
-                      child: OnWindowFrame.besideSwitch(
+                      child: OnWindowFrame(
                         child: ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower),
                       ),
                     ),
@@ -262,7 +286,7 @@ class DesktopSidebar extends StatelessWidget {
                 else
                 Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(foot, 8, foot - ConnectSwitch.inset, 0),
-                  child: OnWindowFrame.besideSwitch(child: LayoutBuilder(
+                  child: OnWindowFrame(child: LayoutBuilder(
                     builder: (context, box) {
                       final failed = phase == ConnectionPhase.failed;
                       final toggle = ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower);

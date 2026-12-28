@@ -81,15 +81,6 @@ void main() {
     }
   });
 
-  test('正在连接：开关和它外面那一圈不低于 3:1，焦点框同样', () {
-    for (final brightness in Brightness.values) {
-      final frame = DesktopTone.resolve(brightness, connected: false).frame;
-      final halo = WindowFrame.halo(brightness).first;
-      expect(_contrast(frame.power, halo), greaterThanOrEqualTo(3), reason: '${brightness.name} 轨道');
-      expect(_contrast(frame.sel, halo), greaterThanOrEqualTo(3), reason: '${brightness.name} 焦点框');
-    }
-  });
-
   test('连上时侧栏选中的一项比外框亮一档：看得出是哪一项，又比连接开关安静', () {
     for (final brightness in Brightness.values) {
       final look = DesktopTone.resolve(brightness, connected: true);

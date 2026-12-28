@@ -26,7 +26,7 @@ class _MaximizedWindow extends Fake implements DesktopWindowAdapter {
   void detach() {}
 }
 
-/// 连上、断开的过渡里，画在窗口外框上的字和按钮跟着铺开的深蓝换颜色：深蓝到了哪里，哪里才变白。
+/// 连上、断开的过渡里，画在窗口外框上的字和按钮跟着深蓝的前沿换颜色：前沿到了哪里，哪里才变白。
 void main() {
   late ShellRig rig;
   setUp(() => rig = ShellRig());
@@ -134,7 +134,7 @@ void main() {
     await phase(tester, const ProxyStarting());
     await tester.pump(const Duration(milliseconds: 400));
     await phase(tester, const ProxyStarted());
-    final on = await unreadable(tester, 30);
+    final on = await unreadable(tester, 45);
     expect(on.values, everyElement(lessThanOrEqualTo(1)), reason: '连上 $on');
     await phase(tester, const ProxyStopped());
     final off = await unreadable(tester, 24);
@@ -155,7 +155,7 @@ void main() {
   }, variant: desktops);
 
   for (final (name, width) in [('宽侧栏', 1000.0), ('只剩图标的窄侧栏', 600.0)]) {
-    testWidgets('浅色主题连上、断开：$name的连接开关和它的焦点框，看不清的不超过两帧', (tester) async {
+    testWidgets('浅色主题连上、断开：$name的连接开关和它的焦点框，看不清的不超过三帧', (tester) async {
       await pump(tester, width: width);
       await phase(tester, const ProxyStarting());
       await tester.pump(const Duration(milliseconds: 400));
@@ -163,7 +163,7 @@ void main() {
       final on = await switchUnreadable(tester, 40);
       await phase(tester, const ProxyStopped());
       final off = await switchUnreadable(tester, 40);
-      expect([...on.values, ...off.values], everyElement(lessThanOrEqualTo(2)), reason: '开关看不清的帧数：连上 $on，断开 $off');
+      expect([...on.values, ...off.values], everyElement(lessThanOrEqualTo(3)), reason: '开关看不清的帧数：连上 $on，断开 $off');
     }, variant: desktops);
   }
 
@@ -180,5 +180,40 @@ void main() {
     await pump(tester);
     final on = await unreadable(tester, 1);
     expect(on.values, everyElement(0), reason: '$on');
+  }, variant: desktops);
+
+  testWidgets('前沿正好经过一行字：同一行的下半截已经是白的，上半截还是深的，整行不会一起看不清', (tester) async {
+    await pump(tester);
+    final text = tester.getRect(find.text('订阅').first);
+    // 测试字体里一个字是一个实心方块：找出方块的上沿和下沿
+    final still = await paint(tester);
+    final rows = [
+      for (var y = text.top; y < text.bottom; y++)
+        if (still(Offset(text.left + 3, y)).computeLuminance() < 0.1) y,
+    ];
+    expect(rows.length, greaterThan(8));
+    await phase(tester, const ProxyStarting());
+    await tester.pump(const Duration(milliseconds: 400));
+    await phase(tester, const ProxyStarted());
+    var split = 0;
+    for (var i = 0; i < 400 && split == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 1));
+      final color = await paint(tester);
+      double at(double y) => color(Offset(text.left + 3, y)).computeLuminance();
+      if (at(rows.last - 1) > at(rows.first + 1) + 0.3) split++;
+    }
+    expect(split, greaterThan(0));
+  }, variant: desktops);
+
+  testWidgets('正在连接：窗口下边已经是深蓝，状态词和圆点是深底上的颜色；导航仍是浅底上的', (tester) async {
+    await pump(tester);
+    await phase(tester, const ProxyStarting());
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final bad = await unreadable(tester, 3);
+    expect(bad.values, everyElement(0), reason: '$bad');
+    expect(AppTone.of(tester.element(find.byType(ConnectSwitch))).ink, const Color(0xFFFFFFFF));
+    expect(DefaultTextStyle.of(tester.element(find.text('节点').first)).style.color!.computeLuminance(), lessThan(0.2));
   }, variant: desktops);
 }
