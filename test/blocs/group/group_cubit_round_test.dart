@@ -6,6 +6,8 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
+// fake_async 随 flutter_test 一起来（SDK 依赖），不单独声明
+// ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
