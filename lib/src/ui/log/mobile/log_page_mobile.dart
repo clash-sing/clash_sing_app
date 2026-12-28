@@ -19,7 +19,7 @@ import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollDirection, SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +82,17 @@ class _LogPageMobileState extends State<LogPageMobile> {
   final _scroll = ScrollController();
   var _follow = true;
 
+  /// 列表里有没有选着文字。选着的时候先不跟着新行走：不然内容往上移，选中的那几行跟着离开视线。
+  /// [_follow] 不变，取消选区以后该跟的接着跟。
+  var _selecting = false;
+
+  void _onSelectionChanged(SelectedContent? content) {
+    final selecting = content != null && content.plainText.isNotEmpty;
+    if (selecting == _selecting) return;
+    _selecting = selecting;
+    if (!selecting) _followToEnd();
+  }
+
   /// 一往上走就不跟了，哪怕只走了几像素：还在跟的话，来一行新的就被拽回最底下，
   /// 手指、触控板正在进行的这一次滚动也跟着断掉。
   void _onScroll() {
@@ -95,22 +106,23 @@ class _LogPageMobileState extends State<LogPageMobile> {
 
   void _updateRows(List<SingBoxLog> logs) {
     // 从最前面丢掉了几行。清空过的、中间全换掉了的找不到，照收下的行来
-    final dropped = _follow || logs.isEmpty ? 0 : _rows.indexOf(logs.first);
+    final dropped = (_follow && !_selecting) || logs.isEmpty ? 0 : _rows.indexOf(logs.first);
     // 一直停在上面看：留着的也有个上限
     _rows = dropped <= 0 || dropped > LogCubit.maxLogs ? logs : [..._rows.take(dropped), ...logs];
   }
 
-  void _followToEnd([int tries = 3]) {
+  /// [asked]：人按了 End，选着文字也去。
+  void _followToEnd({int tries = 3, bool asked = false}) {
     if (!mounted || !_scroll.hasClients) return;
     final p = _scroll.position;
     // 列表短到一屏以内：已经没有「往上翻着看」的位置，回到跟着最新一行（没有滚动，监听里改不到）
     if (p.maxScrollExtent <= p.minScrollExtent) _follow = true;
     // 列表变短、位置被挪到了新的底部（这样挪不通知监听）：和自己滚到底一样，接着跟
     if (p.pixels >= p.maxScrollExtent) _follow = true;
-    if (!_follow || p.pixels >= p.maxScrollExtent) return;
+    if (!_follow || (_selecting && !asked) || p.pixels >= p.maxScrollExtent) return;
     p.jumpTo(p.maxScrollExtent);
     // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
-    if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries - 1));
+    if (tries > 1) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(tries: tries - 1, asked: asked));
   }
 
   /// 整页的键盘焦点（鼠标操作的平台）：日志的行自己不接焦点，打开这一页时焦点先放在这里，翻页的键才有人接。
@@ -152,7 +164,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     p.pointerScroll(delta);
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
     if (event.logicalKey == LogicalKeyboardKey.end) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
     }
     return KeyEventResult.handled;
   }
@@ -440,6 +452,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
     if (logState.logs.isEmpty) {
       _follow = true;
+      _selecting = false;
       // 鼠标操作的平台上暂停着（列表只在连着的时候出来）：写已经暂停、怎么继续，不写「还没有日志」
       final paused = isDesktopPlatform && !logState.isListening;
       return _EmptyLogs(paused ? S.of(context).logsPausedEmpty : S.of(context).noLogsYet);
@@ -448,6 +461,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 搜索没有结果：说一句，不留一整页空白。同上，回到跟着最新一行
     if (logs.isEmpty) {
       _follow = true;
+      _selecting = false;
       return Align(
         alignment: const Alignment(0, -0.3),
         child: Text(
@@ -460,6 +474,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
       focusNode: _listFocus,
+      onSelectionChanged: _onSelectionChanged,
       contextMenuBuilder: (context, region) =>
           buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
       child: ListView.separated(

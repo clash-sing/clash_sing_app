@@ -6,8 +6,10 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,4 +180,91 @@ void main() {
     expect(yOf(tester, n - 1), isNotNull);
     expect(p.pixels, p.maxScrollExtent);
   }, variant: desktop);
+
+  group('选着文字', () {
+    /// 现在看得见的中间那一行是第几行。
+    int middleRow(WidgetTester tester) {
+      final rows = find.textContaining(RegExp(r'line \d+;'), findRichText: true);
+      final middle = tester.widgetList<RichText>(rows).elementAt(rows.evaluate().length ~/ 2);
+      return int.parse(RegExp(r'line (\d+);').firstMatch(middle.text.toPlainText())![1]!);
+    }
+
+    /// 用鼠标在第 [row] 行上拖出一段选区。
+    Future<void> select(WidgetTester tester, int row) async {
+      final at = tester.getRect(find.textContaining('line $row;', findRichText: true).first);
+      final g = await tester.startGesture(at.centerLeft + const Offset(4, 0), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await g.moveBy(const Offset(60, 0));
+      await tester.pump();
+      await g.moveBy(const Offset(60, 0));
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    /// 点一下列表里的空处：取消选区。
+    Future<void> clear(WidgetTester tester) async {
+      // 离上一次点得够久，不算成双击
+      await tester.pump(const Duration(seconds: 1));
+      final g = await tester.startGesture(tester.getCenter(list), kind: PointerDeviceKind.mouse);
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('停在最底下选中文字：新行来了内容不动；取消选区以后回到最新一行，接着跟', (tester) async {
+      final p = await open(tester, 200);
+      final row = middleRow(tester);
+      final y = yOf(tester, row);
+      await select(tester, row);
+      push(5);
+      await tester.pumpAndSettle();
+      expect(yOf(tester, row), y);
+      await clear(tester);
+      expect(p.pixels, p.maxScrollExtent);
+      expect(yOf(tester, n - 1), isNotNull);
+      push(5);
+      await tester.pumpAndSettle();
+      expect(yOf(tester, n - 1), isNotNull);
+    }, variant: desktop);
+
+    testWidgets('收满以后选中文字：最前面的行被丢掉时内容也不动', (tester) async {
+      await open(tester, LogCubit.maxLogs);
+      final row = middleRow(tester);
+      final y = yOf(tester, row);
+      await select(tester, row);
+      push(5);
+      await tester.pumpAndSettle();
+      expect(yOf(tester, row), y);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('往上翻着看时选中再取消：留在原处，不拉到最底下', (tester) async {
+      final p = await open(tester, 200);
+      p.jumpTo(1000);
+      await tester.pumpAndSettle();
+      await select(tester, middleRow(tester));
+      push(5);
+      await clear(tester);
+      expect(p.pixels, 1000);
+    }, variant: desktop);
+
+    testWidgets('选着文字按 End：照样到最底下', (tester) async {
+      final p = await open(tester, 200);
+      await select(tester, middleRow(tester));
+      // 新来的行折成好几行，总高度一开始估得不准
+      box.logs.add([for (var i = 0; i < 8; i++) ClientLog(level: 4, message: 'long ' * 60)]);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(p.pixels, p.maxScrollExtent);
+    }, variant: desktop);
+
+    testWidgets('选着文字时清空日志：之后来的新行照样跟着', (tester) async {
+      await open(tester, 200);
+      await select(tester, middleRow(tester));
+      await tester.tap(find.byIcon(CsIcons.deleteSweep));
+      await tester.pumpAndSettle();
+      push(200);
+      await tester.pumpAndSettle();
+      expect(yOf(tester, n - 1), isNotNull);
+    }, variant: desktop);
+  });
 }
