@@ -135,8 +135,13 @@ class RuleConfig {
     if (_groupRefusedByCore.hasMatch(bare.replaceAll(RegExp(r'\[\^?\]?[^\]]*\]'), ''))) return false;
     // `(?i)`、`(?P<a>…)` 这类写法只有内核认得，这里编译不了，不检查
     if (value.contains('(?')) return true;
-    // `\x{4e00}` 也只有内核认得，换成一个普通的字，其余部分照样检查；`\\x{4e00}` 是转义的反斜杠，不换
-    final plain = value.replaceAllMapped(RegExp(r'(\\\\)|\\x\{[0-9A-Fa-f]+\}'), (m) => m[1] ?? '一');
+    // `\x{4e00}` 也只有内核认得，换成这里认得的 `\u4e00`，其余部分照样检查（范围的两头谁大谁小也照旧）；
+    // `\\x{4e00}` 是转义的反斜杠，不换。四位写不下的（表情这类）都当成最大的那个
+    final plain = value.replaceAllMapped(RegExp(r'(\\\\)|\\x\{([0-9A-Fa-f]+)\}'), (m) {
+      if (m[1] != null) return m[1]!;
+      final hex = m[2]!.replaceFirst(RegExp('^0+'), '');
+      return '\\u${hex.length > 4 ? 'ffff' : hex.padLeft(4, '0')}';
+    });
     try {
       RegExp(plain);
       return true;
