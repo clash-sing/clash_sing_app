@@ -669,7 +669,7 @@ void main() {
     testWidgets('macOS：沙盒不支持进程规则，不展示选择程序及应用分组，占位不含进程路径，粘贴路径不识别为进程规则', (tester) async {
       await pump(tester);
       expect(button, findsNothing);
-      expect(tester.widget<TextField>(input).decoration!.hintText, '域名、IP 或端口');
+      expect((tester.widget<TextField>(input).decoration!.hint! as FieldHint).text, '域名、IP 或端口');
 
       await tester.tap(key('rule-type'));
       await tester.pumpAndSettle();
@@ -1057,11 +1057,12 @@ void main() {
       final drop = tester
           .widget<Text>(find.descendant(of: key('rule-type'), matching: find.byType(Text)).first)
           .style!;
-      expect(shape(field.style!), shape(field.decoration!.hintStyle!));
+      final hint = tester.widget<Text>(find.descendant(of: find.byType(FieldHint), matching: find.byType(Text)).first).style!;
+      expect(shape(field.style!), shape(hint));
       expect(shape(field.style!), shape(drop));
       expect(field.style!.letterSpacing, 0);
       expect(field.style!.color, tone.ink);
-      expect(field.decoration!.hintStyle!.color, tone.mut);
+      expect(hint.color, tone.mut);
     }, variant: both);
 
     testWidgets('「添加」在内容、匹配方式、去向后面：窄窗口在第二行的末尾，宽窗口在这一行的末尾；Tab 也按这个先后', (tester) async {

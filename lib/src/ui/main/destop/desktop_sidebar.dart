@@ -292,11 +292,12 @@ class DesktopSidebar extends StatelessWidget {
                     builder: (context, box) {
                       final failed = phase == ConnectionPhase.failed;
                       final toggle = ConnectSwitch(phase: phase, enabled: hasSubscription, onTap: onPower);
-                      // 五种状态词有一个在开关旁边排不成一行（英文、字号调大时），就都写在开关上面那一行，
-                      // 占满侧栏的宽，放不下再折成两行。按最长的那个定，换状态时版式不跳；开关始终在最下面
+                      // 五种状态词都写在开关旁边；差一点放不下时（英文）五个一起缩小一点，最长的那个折成两行，
+                      // 这一行一直留着两行的高。差得多（字号调大）时都写在开关上面那一行，占满侧栏的宽。
+                      // 按最长的那个定，换状态时字号和版式都不跳；开关始终在最下面
                       final beside = box.maxWidth - 8 - ConnectSwitch.extent;
-                      final fits = words.every((w) => StatusWord.singleLineWidth(context, w) <= beside);
-                      if (!fits) {
+                      final shrink = StatusWord.shrinkToFit(context, words, beside);
+                      if (shrink == null) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -305,17 +306,20 @@ class DesktopSidebar extends StatelessWidget {
                           ],
                         );
                       }
-                      return Row(
+                      return ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: shrink < 1 ? StatusWord.twoLines(context, shrink) : 0),
+                        child: Row(
                         children: [
                           Expanded(
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
-                              child: StatusWord(word: word, failed: failed, maxWidth: beside, atStart: true),
+                              child: StatusWord(word: word, failed: failed, maxWidth: beside, atStart: true, shrink: shrink),
                             ),
                           ),
                           const SizedBox(width: 8),
                           toggle,
                         ],
+                      ),
                       );
                     },
                   )),

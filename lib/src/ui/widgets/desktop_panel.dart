@@ -93,6 +93,26 @@ class DesktopPanel extends StatelessWidget {
   /// 右边的内边距里给滚动条的那一份。
   static const double _scrollbar = 12;
 
+  /// 标题里「」」后面紧跟着问号（删除「某某」？）：两个全角标点各占一个字宽，挨着时中间空出一大块。
+  /// 「」」只留半个字宽，和正文里别的字与标点之间一样紧。
+  Widget _title(BuildContext context, TextStyle style) {
+    final parts = title.split('」？');
+    if (parts.length == 1) return Text(title, style: style);
+    // 字距不跟着系统字号放大，自己乘
+    final tight = TextStyle(letterSpacing: -MediaQuery.textScalerOf(context).scale(style.fontSize!) / 2);
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final (i, part) in parts.indexed) ...[
+            if (i > 0) ...[TextSpan(text: '」', style: tight), const TextSpan(text: '？')],
+            TextSpan(text: part),
+          ],
+        ],
+      ),
+      style: style,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -144,7 +164,7 @@ class DesktopPanel extends StatelessWidget {
                             children: [
                               Semantics(
                                 header: true,
-                                child: Text(title, style: DesktopLook.dialogTitle(tone)),
+                                child: _title(context, DesktopLook.dialogTitle(tone)),
                               ),
                               if (message != null)
                                 Padding(

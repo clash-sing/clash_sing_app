@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -9,9 +11,9 @@ import 'package:material_ui/material_ui.dart';
 /// 圆点跟着平移——不会先错开半个字、等旧词撤掉再跳回来。
 ///
 /// [atStart] 给靠起始边排的地方用（桌面侧栏）：圆点和词的起点都不动，旧词淡完新词才出现；
-/// 放不下时不缩小，按词折成两行，两行还写不全的用省略号，鼠标停上去看全文。圆点对着第一行。
+/// 放不下时按词折成两行，两行还写不全的用省略号，鼠标停上去看全文。圆点对着第一行。
 class StatusWord extends StatelessWidget {
-  const StatusWord({super.key, required this.word, required this.failed, this.maxWidth, this.atStart = false});
+  const StatusWord({super.key, required this.word, required this.failed, this.maxWidth, this.atStart = false, this.shrink = 1});
 
   final String word;
 
@@ -25,6 +27,9 @@ class StatusWord extends StatelessWidget {
   /// 靠起始边排（见类的说明）；默认靠右。
   final bool atStart;
 
+  /// 字号乘多少（见 [shrinkToFit]）。
+  final double shrink;
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -37,12 +42,12 @@ class StatusWord extends StatelessWidget {
     final label = CjkLift(
       key: ValueKey(word),
       text: word,
-      fontSize: 16,
+      fontSize: _style.fontSize! * shrink,
       child: Text(
         word,
         maxLines: atStart ? 2 : null,
         overflow: atStart ? TextOverflow.ellipsis : null,
-        style: _style.copyWith(color: tone.ink),
+        style: _style.copyWith(color: tone.ink, fontSize: _style.fontSize! * shrink),
       ),
     );
     final moving = AnimatedSize(
@@ -76,7 +81,7 @@ class StatusWord extends StatelessWidget {
         // 折成两行时圆点对着第一行：放进一个一行高的格子里居中
         if (atStart)
           SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(_style.fontSize!) * _style.height!,
+            height: MediaQuery.textScalerOf(context).scale(_style.fontSize! * shrink) * _style.height!,
             child: Center(widthFactor: 1, child: dot),
           )
         else
@@ -103,8 +108,29 @@ class StatusWord extends StatelessWidget {
   static const double _dotSize = 9;
   static const double _gap = 7;
 
-  /// [word] 排成一行要多宽（连同圆点）：桌面侧栏拿它判断状态词放不放得下开关旁边。
-  static double singleLineWidth(BuildContext context, String word) {
+  /// [words] 在 [room] 宽里（连同圆点）字号乘多少：排成一行放得下是 1，差一点时一起缩小。
+  /// 缩到 [_least] 一行还放不下的（英文的「Connection failed」）按两个词折成两行算；
+  /// 折了也放不下是 null。
+  static double? shrinkToFit(BuildContext context, Iterable<String> words, double room) {
+    final free = room - _dotSize - _gap;
+    var fit = 1.0;
+    for (final word in words) {
+      var own = free / _textWidth(context, word);
+      if (own < _least) own = free / word.split(' ').map((w) => _textWidth(context, w)).reduce(math.max);
+      fit = math.min(fit, own);
+    }
+    // 往小里取到百分之一：字宽不是严格按字号走的
+    if (fit < 1) fit = (fit * 100).floor() / 100;
+    return fit >= _least ? fit : null;
+  }
+
+  /// 折成两行时多高。
+  static double twoLines(BuildContext context, double shrink) =>
+      (MediaQuery.textScalerOf(context).scale(_style.fontSize! * shrink) * _style.height! * 2).ceilToDouble();
+
+  static const double _least = 0.86;
+
+  static double _textWidth(BuildContext context, String word) {
     final painter = TextPainter(
       text: TextSpan(text: word, style: DefaultTextStyle.of(context).style.merge(_style)),
       textDirection: Directionality.of(context),
@@ -114,6 +140,6 @@ class StatusWord extends StatelessWidget {
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return _dotSize + _gap + width;
+    return width;
   }
 }

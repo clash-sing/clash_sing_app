@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -69,6 +70,25 @@ class _FieldFrameState extends State<FieldFrame> {
             : DecoratedBox(key: ValueKey(key), decoration: decoration),
       ),
     ),
+    );
+  }
+}
+
+/// 鼠标操作的平台上输入框里的占位字，给 [InputDecoration.hint]（不用 hintText）。
+///
+/// 汉字的墨迹在行框里偏下，在一行高的框里看得出来：挪到正中（见 [CjkLift]）。拉丁字母和填好的字不动。
+class FieldHint extends StatelessWidget {
+  const FieldHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DesktopLook.fieldHint(AppTone.of(context));
+    return CjkLift(
+      text: text,
+      fontSize: style.fontSize!,
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
     );
   }
 }

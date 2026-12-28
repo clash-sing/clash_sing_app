@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -670,6 +671,32 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('主页快速切换的个数：写得下就写全，写不下就整句不写，不留半截', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'few', type: OutboundType.selector, selectable: true, selected: 'n0', isExpand: false, items: [
+          for (var i = 0; i < 4; i++) ClientGroupItem(tag: 'n$i', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+        ]),
+      ];
+      final note = find.text('共 4 个节点');
+      var shown = 0, hidden = 0;
+      for (var width = 360.0; width <= 700; width += 20) {
+        await pumpEmbedded(tester, 'few', width: width);
+        if (note.evaluate().isEmpty) {
+          hidden++;
+          continue;
+        }
+        shown++;
+        final p = tester.renderObject<RenderParagraph>(find.descendant(of: note, matching: find.byType(RichText)));
+        expect(p.didExceedMaxLines, isFalse, reason: '$width 宽');
+      }
+      expect((shown > 0, hidden > 0), (true, true), reason: '测试的前提：两种情形都走到');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('电脑上的主页是快速切换：节点多时只列选中的和最快的 8 个，表头写清楚列的是哪些；去节点页看全部', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;

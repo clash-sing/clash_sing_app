@@ -852,7 +852,11 @@ void main() {
     }
     return [
       for (final field in tester.widgetList<TextField>(find.byType(TextField)))
-        if (field.decoration?.hintText?.startsWith('跟随') ?? false) field.decoration?.hintText,
+        for (final hint in [
+          field.decoration?.hintText,
+          if (field.decoration?.hint case final FieldHint hint) hint.text,
+        ])
+          if (hint?.startsWith('跟随') ?? false) hint,
     ];
   }
 

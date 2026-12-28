@@ -552,8 +552,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         filled: true,
         fillColor: DesktopLook.fill(tone),
         isDense: true,
-        hintText: hint,
-        hintStyle: DesktopLook.fieldHint(tone),
+        hint: hint == null ? null : FieldHint(hint),
         suffixText: suffix,
         // 框的高度由前面这块空白撑起来（只写 constraints 的话底色不跟着高）；字从它后面 4 开始
         prefixIcon: const SizedBox.shrink(),

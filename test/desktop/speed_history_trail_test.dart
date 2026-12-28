@@ -94,6 +94,8 @@ void main() {
       }
       expect(await lean(570), greaterThan(150), reason: '右边是蓝的');
       expect(await lean(20), lessThan(-50), reason: '左边是尾色');
+      // 圆点（和它散开的光晕）右边什么都不画：线在圆点处结束，下面的渐变也是
+      expect(await lean(599), 0, reason: '圆点右边没有线，也没有渐变');
       await show(_line);
       await tester.pump();
       expect(await lean(20), greaterThan(50), reason: '尾色换了，曲线跟着重画');

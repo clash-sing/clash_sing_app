@@ -1,6 +1,9 @@
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,16 +16,23 @@ void main() {
 
   const windows = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS});
   const nodes = ValueKey('home-nodes');
+  const names = ['a-node-with-a-rather-long-name-that-wraps-onto-a-second-line', 'node-b', 'node-c'];
 
-  Future<void> open(WidgetTester tester, Size size, double scale) async {
+  Future<void> open(
+    WidgetTester tester,
+    Size size,
+    double scale, {
+    Locale locale = const Locale('zh'),
+    SubscriptionItemEntry? entry,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
-    final rig = DesktopHomeRig(nodes: ['a-node-with-a-rather-long-name-that-wraps-onto-a-second-line', 'node-b', 'node-c']);
+    final rig = DesktopHomeRig(entry: entry, nodes: names);
     addTearDown(rig.dispose);
     rig.vpn.push(connectedState());
     await tester.pump();
-    await tester.pumpWidget(rig.page(textScale: scale));
+    await tester.pumpWidget(rig.page(textScale: scale, locale: locale));
     await tester.pumpAndSettle();
   }
 
@@ -84,5 +94,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(nodes)).bottom, moreOrLessEquals(1100, epsilon: 0.5));
     expect(tester.element(find.byKey(const ValueKey('nodes-stub'))), same(before));
+  }, variant: windows);
+
+  testWidgets('字号大：出口 IP 和刷新键之间仍隔开 8', (tester) async {
+    await open(tester, const Size(520, 568), 1.65);
+    final refresh = tester.getRect(find.byKey(const ValueKey('exit-ip-refresh-body')));
+    final chip = tester.getRect(find.byKey(const ValueKey('exit-ip-chip')));
+    expect(refresh.left - chip.right, greaterThanOrEqualTo(8 - 0.01));
+  }, variant: windows);
+
+  testWidgets('字号大、英文：剩余流量和到期写得全，一行放不下时到期换到下一行', (tester) async {
+    const gb = 1024 * 1024 * 1024;
+    await open(
+      tester,
+      const Size(560, 568),
+      1.2,
+      locale: const Locale('en'),
+      entry: SubscriptionItemEntry(
+        profile: ProfileEntry(
+          id: 1,
+          userOrder: 0,
+          name: 'example',
+          url: 'https://example.com/sub',
+          totalBytes: 200 * gb,
+          downloadBytes: 37 * gb,
+          uploadBytes: 0,
+          expireAt: DateTime.now().add(const Duration(days: 48)).millisecondsSinceEpoch ~/ 1000,
+        ),
+        singBox: homeFixture(nodes: names),
+        syncStatus: SyncStatus.success,
+      ),
+    );
+    final line = find.byKey(const ValueKey('home-sub-line'));
+    for (final part in ['163 GB left', 'Expires in']) {
+      final text = find.descendant(of: line, matching: find.textContaining(part));
+      expect(text, findsOneWidget, reason: '测试的前提');
+      final p = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText), matchRoot: true).first,
+      );
+      expect(p.didExceedMaxLines, isFalse, reason: part);
+    }
+    expect(tester.takeException(), isNull);
   }, variant: windows);
 }

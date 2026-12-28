@@ -282,8 +282,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
-  /// 带下拉箭头的胶囊。鼠标操作的平台上：箭头画出来的边比图标的框往里 4.5，看得见的边正好缩进 10。
-  EdgeInsets get _menuPadding => EdgeInsets.only(left: 14, right: _dense ? DesktopLook.textIndent - 4.5 : 8);
+  /// 带下拉箭头的胶囊。鼠标操作的平台上两边都缩进 10：箭头画出来的边比图标的框往里 4.5。
+  EdgeInsets get _menuPadding => _dense
+      ? const EdgeInsets.only(left: DesktopLook.textIndent, right: DesktopLook.textIndent - 4.5)
+      : const EdgeInsets.only(left: 14, right: 8);
 
   /// 带下拉箭头的胶囊里的「名称 值」：鼠标操作的平台上名称淡、值重，平板上是一段同样的字。
   Widget _menuLabel(BuildContext context, String label, String value, CapsuleSize size) => _dense
@@ -344,7 +346,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                 ),
               ),
               if (roomForSort) ...[
-                const SizedBox(width: 12),
+                SizedBox(width: _dense ? 8 : 12),
                 Builder(
                   builder: (anchor) => Capsule(
                     key: const ValueKey('proxies-sort-inline'),
@@ -923,13 +925,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     ),
                   ),
                   const SizedBox(width: 8),
+                  // 写不全就整句不写：「共 8 个…」不说明什么
                   Flexible(
-                    child: Text(
-                      note,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      style: TextStyle(fontSize: 12, color: tone.mut),
+                    child: LayoutBuilder(
+                      builder: (context, room) {
+                        final style = TextStyle(fontSize: 12, color: tone.mut);
+                        if (textLineWidth(context, note, style) > room.maxWidth) return const SizedBox.shrink();
+                        return Text(note, maxLines: 1, softWrap: false, style: style);
+                      },
                     ),
                   ),
                   if (pill) ...[

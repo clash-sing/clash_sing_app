@@ -277,9 +277,7 @@ class _RuleToolRowState extends State<RuleToolRow> with AddRuleForm {
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
-                      hintText: RuleRegistry.rules[chosenType]?.example ?? ruleInputHint(context),
-                      hintMaxLines: 1,
-                      hintStyle: DesktopLook.fieldHint(tone),
+                      hint: FieldHint(RuleRegistry.rules[chosenType]?.example ?? ruleInputHint(context)),
                       contentPadding: const EdgeInsets.fromLTRB(DesktopLook.textIndent, 8, 8, 8),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,

@@ -881,7 +881,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 出口那一段最多多宽（胶囊按最宽的算）
           const modeStyle = TextStyle(fontSize: AppType.s13);
           final modeNeed = labelsWidth(context, modeLabels, style: modeStyle, pad: 6);
-          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipBeside + pointerExtent(48);
+          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipBeside + _MiniButton.widthOn(context);
           final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
           // 出口自己占一行时不用再让
           final chipMax = exitBelow ? 220.0 : chipBeside;
@@ -1713,7 +1713,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   firstLine([?subName]),
-                                  Row(children: usage(flexible: true)),
+                                  // 一行写不下时到期写到下一行，不截断
+                                  Wrap(children: usage(flexible: false)),
                                 ],
                               );
                             }
@@ -2653,11 +2654,17 @@ class _MiniButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
 
+  /// 占多宽。鼠标操作的平台上圆靠右，左边和出口 IP 隔开 8：系统字号调大、圆跟着长大时也留着。
+  static double widthOn(BuildContext context) => isDesktopPlatform
+      ? math.max(pointerExtent(48), CapsuleSize.readout.heightOn(context, grow: true) + 8)
+      : pointerExtent(48);
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     // 和旁边的出口 IP 一样高
     final size = CapsuleSize.readout.heightOn(context, grow: isDesktopPlatform);
+    final width = widthOn(context);
     return Tooltip(
       message: tooltip,
       // 读屏名称已经在按钮上：提示文字不再单独挂一个同名节点
@@ -2667,8 +2674,8 @@ class _MiniButton extends StatelessWidget {
         onTap: onTap,
         semanticLabel: tooltip,
         child: SizedBox(
-          width: pointerExtent(48),
-          height: pointerExtent(48),
+          width: width,
+          height: math.max(pointerExtent(48), size),
           child: Align(
             // 鼠标操作的平台：圆的右边就是这一排的右边
             alignment: isDesktopPlatform ? Alignment.centerRight : Alignment.centerLeft,

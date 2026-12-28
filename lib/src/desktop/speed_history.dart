@@ -633,7 +633,7 @@ class _WavePainter extends CustomPainter {
     if (n == 0) {
       top0
         ..moveTo(0, base)
-        ..lineTo(size.width, base);
+        ..lineTo(head, base);
     } else {
       final m = state._smooth.length;
       final t = state._slide.value;
@@ -653,11 +653,11 @@ class _WavePainter extends CustomPainter {
       left = math.min(0, pts.first.dx);
       top0.moveTo(left, pts.first.dy);
       _monotone(top0, pts);
-      top0.lineTo(size.width, pts.last.dy);
       now = pts.last;
     }
+    // 线到「此刻」的圆点为止，下面的渐变也到那里：圆点右边还没有数
     final area = Path.from(top0)
-      ..lineTo(size.width, size.height)
+      ..lineTo(head, size.height)
       ..lineTo(left, size.height)
       ..close();
     // 滑出左边缘的那一段不画

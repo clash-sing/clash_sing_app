@@ -117,8 +117,9 @@ class _SearchBoxState extends State<SearchBox> {
             filled: true,
             // 鼠标操作的平台：框画在内容面上，用那里分得开的填充色
             fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
-            hintText: hint,
-            hintStyle: dense ? DesktopLook.fieldHint(tone) : TextStyle(fontSize: 14, color: tone.mut),
+            hint: dense ? FieldHint(hint) : null,
+            hintText: dense ? null : hint,
+            hintStyle: TextStyle(fontSize: 14, color: tone.mut),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),
             contentPadding: EdgeInsets.symmetric(vertical: dense ? 7 : 12),
             // 图标从 10 起，到字 8（输入框自己在图标后面空 4）

@@ -360,6 +360,20 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
     ),
     // 鼠标操作的平台：鼠标停一会儿才出提示，扫过一排图标键时不逐个弹出来
     tooltipTheme: isDesktopPlatform ? const TooltipThemeData(waitDuration: Duration(milliseconds: 500)) : null,
+    // 鼠标操作的平台：滚动条平时也看得见，鼠标停在上面、拖着时更深（默认的平时只有一成，几乎看不出）
+    scrollbarTheme: isDesktopPlatform
+        ? ScrollbarThemeData(
+            thumbColor: WidgetStateProperty.resolveWith(
+              (states) => tone.ink.withValues(
+                alpha: states.contains(WidgetState.dragged)
+                    ? 0.65
+                    : states.contains(WidgetState.hovered)
+                    ? 0.55
+                    : 0.3,
+              ),
+            ),
+          )
+        : null,
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
       // 鼠标操作的平台、深色：菜单的面比后面的内容面亮一档，再加一圈细边
