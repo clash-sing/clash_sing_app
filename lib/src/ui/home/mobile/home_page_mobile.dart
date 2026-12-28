@@ -1369,11 +1369,21 @@ class _HomePageMobileState extends State<HomePageMobile>
               // 最下面一行：订阅是哪个，现在的出口
               Padding(
                 padding: const EdgeInsets.fromLTRB(DesktopLook.textEdge, 0, DesktopLook.blockEdge, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      // 量这一段有多宽：更新失败那一行最多占满它（见下）
-                      child: LayoutBuilder(
+                child: LayoutBuilder(
+                  builder: (context, line) {
+                    final exitLabel = '${l10n.exitIpShort}  ';
+                    final exitFixed = textLineWidth(context, exitLabel, quiet) + _MiniButton.widthOn(context);
+                    final failNeed = _SubSyncFailed.minWidthOn(context) + 8;
+                    // 更新失败那一行和红字各占一半（见下）
+                    final subNeed = !_syncFailedShown(entry)
+                        ? 0.0
+                        : subName != null && subAlarm.isNotEmpty
+                        ? failNeed * 2
+                        : failNeed;
+                    // 和出口放不进一行（窗口窄、系统字号调大）：出口写到下面一行
+                    final exitBelow = line.maxWidth - 12 - exitFixed - 220 < subNeed;
+                    // 量这一段有多宽：更新失败那一行最多占满它（见下）
+                    final subLine = LayoutBuilder(
                         builder: (context, room) => Row(
                         children: [
                           // 后面跟着更新失败那一行时：名字最多 180。那一行先按自己的宽度排，名字用剩下的：
@@ -1428,18 +1438,31 @@ class _HomePageMobileState extends State<HomePageMobile>
                           ],
                         ],
                       ),
+                      );
+                    final exit = <Widget>[
+                      ExcludeSemantics(child: Text(exitLabel, style: quiet)),
+                      KeyedSubtree(
+                        key: const ValueKey('home-strip'),
+                        child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
+                          builder: (context, ipState) => _buildStrip(
+                            phase,
+                            ipState,
+                            width: (exitBelow ? (line.maxWidth - exitFixed).clamp(0.0, 220.0) : 220.0) / 0.46,
+                            bare: true,
+                            speed: false,
+                            tight: true,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: quiet)),
-                    KeyedSubtree(
-                      key: const ValueKey('home-strip'),
-                      child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
-                        builder: (context, ipState) =>
-                            _buildStrip(phase, ipState, width: 220 / 0.46, bare: true, speed: false, tight: true),
-                      ),
-                    ),
-                  ],
+                    ];
+                    if (!exitBelow) {
+                      return Row(children: [Expanded(child: subLine), const SizedBox(width: 12), ...exit]);
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [subLine, Row(children: exit)],
+                    );
+                  },
                 ),
               ),
             ],
@@ -2662,6 +2685,12 @@ class _SubSyncFailed extends StatelessWidget {
   final int profileId;
   final SyncFailure? failure;
   final Color color;
+
+  /// 至少要多宽：图标、「重试」都写得下，原因留三个字。
+  static double minWidthOn(BuildContext context) =>
+      33 +
+      textLineWidth(context, S.of(context).retry, const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)) +
+      MediaQuery.textScalerOf(context).scale(36);
 
   @override
   Widget build(BuildContext context) {
