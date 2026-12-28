@@ -102,11 +102,10 @@ void main() {
       // 离底一屏：已经不跟了，但这个位置比只剩一半行时的底还靠下
       page.pos().jumpTo(page.pos().maxScrollExtent - viewport);
       await tester.pump();
-      final before = page.pos().pixels;
       await tester.enterText(searchField(), 'alpha');
       await tester.pumpAndSettle();
-      expect(page.pos().maxScrollExtent, greaterThan(0), reason: '搜索后的列表仍超过一屏');
-      expect(page.pos().maxScrollExtent, lessThan(before), reason: '原来的位置越过了新的底部');
+      expect(page.pos().maxScrollExtent, greaterThan(page.pos().minScrollExtent), reason: '搜索后的列表仍超过一屏');
+      expect(page.pos().pixels, page.pos().maxScrollExtent, reason: '正在看的往后不到一屏：停在新的底部');
       await page.push(30, 'alpha');
       await tester.pumpAndSettle();
       expectLatestVisible(tester, page.last());

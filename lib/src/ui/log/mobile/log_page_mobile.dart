@@ -22,7 +22,8 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection, SelectedContent;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, ScrollDirection, SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,10 +195,77 @@ class _LogPageMobileState extends State<LogPageMobile> {
   bool _toEnd = false;
   late final _physics = _ToEndPhysics(() => _toEnd);
 
+  /// 往上翻着看时换了级别筛选、搜索：正在看的是哪一行，离列表顶上多远。下一次排列表时用掉。
+  (SingBoxLog, double)? _reading;
+
+  /// 换级别筛选、搜索之前调用：记下看得见的第一行（只露出底下一点的不算，那里可能只有一条细线）。
+  /// 滚着的时候不记（这一次滚动会接着走原来的路线）。
+  void _keepReading() {
+    if (_follow || !_scroll.hasClients || _scroll.position.isScrollingNotifier.value) return;
+    (SingBoxLog, double)? first;
+    for (final (log, top, height) in _laidOut()) {
+      if (top + height > 13 && (first == null || top < first.$2)) first = (log, top);
+    }
+    _reading = first;
+  }
+
+  /// 列表里排好的行：是哪一行，顶边离列表顶上多远，多高。
+  List<(SingBoxLog, double, double)> _laidOut() {
+    final result = <(SingBoxLog, double, double)>[];
+    void visit(Element element) {
+      if (element.widget case IndexedSemantics(key: ObjectKey(value: final SingBoxLog log))) {
+        final box = element.renderObject;
+        if (box is RenderBox && box.attached && box.hasSize) {
+          final top = box.localToGlobal(Offset.zero, ancestor: RenderAbstractViewport.of(box)).dy;
+          result.add((log, top, box.size.height));
+        }
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    _scroll.position.context.notificationContext?.visitChildElements(visit);
+    return result;
+  }
+
+  /// 换了筛选以后，让正在看的那一行（没有留下来的话，是它后面留下来的第一行）还在原来的高度；
+  /// 它后面一行都没有留下来就到最底下。没有记下来时返回 null，照平常的分法。
+  int? _anchorAtReading(List<SingBoxLog> logs) {
+    final reading = _reading;
+    _reading = null;
+    if (reading == null || _follow || !_scroll.hasClients) return null;
+    final (row, y) = reading;
+    final from = _rows.indexOf(row);
+    if (from < 0) return null;
+    final later = Set<SingBoxLog>.identity()..addAll(_rows.skip(from));
+    final at = logs.indexWhere(later.contains);
+    if (at < 0) {
+      _anchor = null;
+      _toEnd = true;
+      return null;
+    }
+    _anchor = logs[at];
+    // 分界那一行从 0 开始往下排；它是第一行时上面有 4 的留白
+    _scroll.position.correctPixels(at == 0 ? math.max(0, 4 - y) : -y);
+    return at;
+  }
+
+  /// 分界往后的行没有铺满一屏，最底下空着一块：从最后几屏重新排起，停在最底下。
+  void _fillEnd(List<SingBoxLog> logs) {
+    if (!mounted || !_scroll.hasClients || identical(_anchor, logs.first)) return;
+    final p = _scroll.position;
+    if (p.maxScrollExtent > 0 || p.isScrollingNotifier.value) return;
+    setState(() {
+      _anchor = null;
+      _toEnd = true;
+    });
+  }
+
   /// 分在第几行。人在看的时候尽量不换：换了，内容在屏幕上的位置就变了。
   int _anchorIn(List<SingBoxLog> logs) {
     // 分界往后的行至少铺满一屏（一行连同细线不低于 20），不然最底下会空一块
     final screen = (MediaQuery.sizeOf(context).height / 20).ceil();
+    if (_anchorAtReading(logs) case final int at) return at;
     var at = _anchor == null ? -1 : logs.indexOf(_anchor!);
     if (at < 0 && _anchor != null) {
       // 被筛掉了：换成它后面还在的第一行
@@ -211,7 +279,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 还在滚（甩到底、在底上回弹）的时候不换：这一次滚动会接着走原来的路线，把列表带到很远的地方
     final moving = _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
     final far = _follow && !_selecting && !moving && logs.length - at > 10 * screen;
-    if (at < 0 || far || logs.length - at < screen) {
+    // 行数不到一屏那么多，但行高、已经铺满了：往上翻着看时不换
+    final filled = at >= 0 && !_follow && _scroll.hasClients && _scroll.position.maxScrollExtent > 0;
+    if (at < 0 || far || (logs.length - at < screen && !filled)) {
       at = math.max(0, logs.length - 2 * screen);
       if (_follow && !_selecting) _toEnd = true;
     }
@@ -471,7 +541,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
                           hint: l10n.searchLogs,
                           dense: isDesktopPlatform,
                           onArrowDown: _pageFocus.requestFocus,
-                          onChanged: (v) => setState(() => _query = v),
+                          onChanged: (v) {
+                            _keepReading();
+                            setState(() => _query = v);
+                          },
                         ),
                       ),
                     ),
@@ -497,7 +570,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.mut),
                       ),
                     ),
-                  BlocBuilder<LogCubit, LogState>(
+                  BlocConsumer<LogCubit, LogState>(
+                    listenWhen: (before, now) => showing && !mapEquals(before.levelFilters, now.levelFilters),
+                    listener: (_, _) => _keepReading(),
                     buildWhen: (_, _) => showing,
                     // 看不见的时候跳过了几次：不用传进来的那一份，读现在的
                     builder: (context, _) => _buildLogList(context, appColors, cubit.state),
@@ -640,6 +715,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _toEnd = false;
       _followToEnd();
+      _fillEnd(logs);
     });
     return SelectionArea(
       focusNode: _listFocus,
@@ -656,6 +732,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
           if (anchor > 0) SliverPadding(
             padding: EdgeInsets.fromLTRB(side, 4, side, 0),
             sliver: SliverList.builder(
+              // 换了分界就重新排：留着的话，框架按原来记的位置接着排，行重新折行以后两边对不上
+              key: ObjectKey(logs[anchor]),
               itemCount: anchor,
               addSemanticIndexes: false,
               itemBuilder: (context, index) => _indexed(
@@ -673,6 +751,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
             // 最后一行不落在系统导航键下面
             padding: EdgeInsets.fromLTRB(side, anchor == 0 ? 4 : 0, side, 24 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverList.separated(
+              key: ObjectKey(logs[anchor]),
               itemCount: logs.length - anchor,
               addSemanticIndexes: false,
               separatorBuilder: (context, _) => _buildLine(context),
