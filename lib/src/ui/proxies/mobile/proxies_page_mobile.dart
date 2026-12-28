@@ -1313,16 +1313,34 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           },
         );
       }
+      // 鼠标操作的平台上每一行一样高（[ProxyTile.denseHeight]）：连同下面的空隙写明行高，一次跳很远时
+      // 不用把中间的行都排一遍。触控的行高矮不一（名字长的折成两行），照旧一行一行排
+      if (_dense) {
+        final gap = PointerDensity.gap;
+        final extent = ProxyTile.denseHeight(context, PointerDensity.row) + gap;
+        return ListView.builder(
+          controller: scroll.arrange(layout: (1, extent), tags: tags),
+          physics: const AlwaysScrollableScrollPhysics(),
+          // 最后一行下面也带着空隙：从底边里扣掉
+          padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom - gap),
+          itemCount: sortedItems.length,
+          itemExtent: extent,
+          itemBuilder: (context, index) => Padding(
+            padding: EdgeInsets.only(bottom: gap),
+            child: _buildItem(group, sortedItems[index], PointerDensity.rowRadius),
+          ),
+        );
+      }
       return ListView.separated(
         controller: scroll.arrange(layout: (1, scale), tags: tags, step: 2),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
         itemCount: sortedItems.length,
-        separatorBuilder: (context, index) => SizedBox(height: _dense ? PointerDensity.gap : Tiles.gap),
+        separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
         itemBuilder: (context, index) => _buildItem(
           group,
           sortedItems[index],
-          _dense ? PointerDensity.rowRadius : tileRadius(index: index, count: sortedItems.length),
+          tileRadius(index: index, count: sortedItems.length),
         ),
       );
     }

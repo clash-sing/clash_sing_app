@@ -111,6 +111,10 @@ class ProxyTile extends StatelessWidget {
   static double typeWidth(double row, double scale) => (96 + DesktopLook.extraColumn(row / scale, 0.25)) * scale;
   static const double signalGap = 6;
 
+  /// [dense] 的一行多高：[base] 是默认字号下的，系统字号调大时跟着长高。
+  static double denseHeight(BuildContext context, double base) =>
+      MediaQuery.textScalerOf(context).scale(base).clamp(base, base * 1.6);
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
@@ -139,8 +143,7 @@ class ProxyTile extends StatelessWidget {
               ? DesktopLook.hover(tone)
               : tone.card.withValues(alpha: 0),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          // 系统字号调大时跟着长高
-          minHeight: MediaQuery.textScalerOf(context).scale(height).clamp(height, height * 1.6),
+          minHeight: denseHeight(context, height),
           selected: selected,
           adapt: false,
           onTap: onTap,
