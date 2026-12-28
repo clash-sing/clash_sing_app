@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
@@ -976,7 +977,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                   child: KeyedSubtree(
                     key: const ValueKey('home-status'),
                     child: SizedBox(
-                      height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0),
+                      // 取整：下面的分隔线和节点列表才落在整像素上
+                      height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0).roundToDouble(),
                       child: Row(
                         children: [
                           // 开关和说明占一整段：它们用不完的宽度留在这一段里，出口才顶到右边
@@ -1175,7 +1177,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           child: Column(
             children: [
               Expanded(
-                child: Center(
+                child: PixelCenter(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                     child: Column(

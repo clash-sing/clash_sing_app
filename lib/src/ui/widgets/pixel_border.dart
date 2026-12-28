@@ -46,3 +46,38 @@ class _RenderPixelBorder extends RenderDecoratedBox {
     ).paint(context.canvas, rect, borderRadius: box.borderRadius?.resolve(configuration.textDirection));
   }
 }
+
+/// 居中，但上下的位置取整个物理像素：剩下的高度是单数时 [Center] 会把里面的东西放在半个像素上，
+/// 按钮的上下边就糊。
+class PixelCenter extends Center {
+  const PixelCenter({super.key, super.child});
+
+  @override
+  RenderPositionedBox createRenderObject(BuildContext context) =>
+      _RenderPixelCenter(dpr: MediaQuery.devicePixelRatioOf(context), textDirection: Directionality.maybeOf(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderPositionedBox renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderPixelCenter).dpr = MediaQuery.devicePixelRatioOf(context);
+  }
+}
+
+class _RenderPixelCenter extends RenderPositionedBox {
+  _RenderPixelCenter({required this._dpr, super.textDirection});
+
+  double _dpr;
+  set dpr(double value) {
+    if (_dpr == value) return;
+    _dpr = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (child == null) return;
+    final data = child!.parentData! as BoxParentData;
+    data.offset = Offset(data.offset.dx, (data.offset.dy * _dpr).floorToDouble() / _dpr);
+  }
+}

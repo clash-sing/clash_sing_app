@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -15,14 +16,21 @@ void main() {
 
   const width = 624.0;
 
-  Future<void> open(WidgetTester tester, Future<void> Function() body, {double w = width, Locale locale = const Locale('zh')}) async {
+  Future<void> open(
+    WidgetTester tester,
+    Future<void> Function() body, {
+    double w = width,
+    Locale locale = const Locale('zh'),
+    bool connected = true,
+    double height = 668,
+  }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(w, 668);
+    tester.view.physicalSize = Size(w, height);
     addTearDown(tester.view.reset);
     final rig = DesktopHomeRig();
     addTearDown(rig.dispose);
-    rig.vpn.push(connectedState());
+    rig.vpn.push(connected ? connectedState() : const VpnState());
     try {
       await tester.pumpWidget(rig.page(textScale: kDesktopTextScale, locale: locale));
       await tester.pumpAndSettle();
@@ -67,5 +75,23 @@ void main() {
       expect(tester.renderObject<RenderParagraph>(hint).didExceedMaxLines, isFalse);
       expect(tester.getRect(hint).top, lessThan(tester.getRect(find.byKey(const ValueKey('mode-tiles'))).bottom), reason: '在同一排');
     });
+  });
+
+  testWidgets('100% 缩放：出站模式、出口、分隔线、节点列表都从整像素开始，不糊', (tester) async {
+    await open(tester, () async {
+      for (final key in ['mode-tiles', 'exit-ip-refresh-body', 'home-nodes']) {
+        final r = tester.getRect(find.byKey(ValueKey(key)));
+        expect((r.top % 1, r.height % 1), (0, 0), reason: key);
+      }
+    });
+  });
+
+  testWidgets('100% 缩放：没连接时「连接」按钮从整像素开始，窗口高度是单是双都一样', (tester) async {
+    for (final height in [668.0, 669.0]) {
+      await open(tester, connected: false, height: height, () async {
+        final r = tester.getRect(find.byKey(const ValueKey('home-idle-connect')));
+        expect((r.top % 1, r.height % 1), (0, 0), reason: '$height');
+      });
+    }
   });
 }
