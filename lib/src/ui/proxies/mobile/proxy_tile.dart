@@ -489,7 +489,8 @@ class NodeTileBody extends StatelessWidget {
       fontSize: 11,
       color: muted,
       height: 1.35,
-      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+      // 字重写明：主页展开的那一组给的默认字重是粗的
+      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : FontWeight.w400,
     );
     final scaler = MediaQuery.textScalerOf(context);
     final timeout = S.of(context).latencyTimeout;

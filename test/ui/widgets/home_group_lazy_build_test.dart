@@ -171,4 +171,15 @@ void main() {
     await tester.pumpWidget(app(many.sublist(0, 20), 0));
     expect(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Pressable)), findsWidgets);
   });
+
+  testWidgets('格子第二行的小字是平常的粗细，和节点页的双列一样', (tester) async {
+    await tester.pumpWidget(app([
+      for (final name in ['node-a', 'node-b']) GroupOption(tag: name, label: '$name | IEPL', delay: 38, tested: true),
+    ], 0));
+    await tester.pumpAndSettle();
+    final tails = tester.widgetList<RichText>(
+      find.descendant(of: find.byType(HomeGroupPicker), matching: find.text('IEPL', findRichText: true)),
+    );
+    expect(tails.map((t) => t.text.style?.fontWeight ?? FontWeight.w400), [FontWeight.w400, FontWeight.w400]);
+  });
 }
