@@ -2261,6 +2261,18 @@ abstract class S {
   /// **'对准订阅的二维码'**
   String get scanHint;
 
+  /// 扫码层：没有相机权限（下面一颗「去设置」）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有相机权限，扫不了二维码'**
+  String get cameraNotAllowed;
+
+  /// 扫码层：相机打不开（不是权限的原因）
+  ///
+  /// In zh, this message translates to:
+  /// **'打不开相机，可以改用粘贴'**
+  String get cameraFailed;
+
   /// No description provided for @autoGroupHint.
   ///
   /// In zh, this message translates to:

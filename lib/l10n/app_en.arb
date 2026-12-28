@@ -446,6 +446,8 @@
   "addedTapPower": "Added. Tap the power button at the bottom right to connect",
   "subscriptionAdded": "Added",
   "scanHint": "Point the camera at the subscription QR code",
+  "cameraNotAllowed": "No camera permission, so the QR code can’t be scanned",
+  "cameraFailed": "Couldn’t open the camera. Paste the link instead",
   "autoGroupHint": "This group picks a proxy automatically",
   "splitOffDesc": "All apps go through the proxy",
   "searchApps": "Search apps",

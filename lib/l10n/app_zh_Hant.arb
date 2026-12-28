@@ -446,6 +446,8 @@
   "addedTapPower": "已新增，按右下角的電源鍵連線",
   "subscriptionAdded": "已新增",
   "scanHint": "對準訂閱的 QR Code",
+  "cameraNotAllowed": "沒有相機權限，掃不了二維碼",
+  "cameraFailed": "打不開相機，可以改用貼上",
   "autoGroupHint": "這個分組自動選節點，不能手動選",
   "splitOffDesc": "所有應用程式都經過代理",
   "searchApps": "搜尋應用程式",

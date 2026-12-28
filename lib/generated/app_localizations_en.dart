@@ -1264,6 +1264,13 @@ class SEn extends S {
   String get scanHint => 'Point the camera at the subscription QR code';
 
   @override
+  String get cameraNotAllowed =>
+      'No camera permission, so the QR code can’t be scanned';
+
+  @override
+  String get cameraFailed => 'Couldn’t open the camera. Paste the link instead';
+
+  @override
   String get autoGroupHint => 'This group picks a proxy automatically';
 
   @override

@@ -15,7 +15,6 @@ import 'dart:async' show Timer;
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
-import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
@@ -34,6 +33,7 @@ import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/subscription/mobile/scan_layer.dart';
 import 'package:clash_sing_app/src/ui/widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
@@ -43,7 +43,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 
@@ -282,83 +281,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   showScanner = false;
                   setState(() {});
                 },
-                // 相机画面铺满整屏。上面要有看得见的出口和一句说明：
-                // 只靠系统返回退出的话，用手势导航的人会以为卡住了
-                // Material 提供文字的默认样式（少了它文字下面会出现黄色下划线）
                 // 读屏：扫码层打开时，后面的表单读不到（那里的「返回」会退出整页）
                 child: BlockSemantics(
-                child: Material(
-                  color: Colors.black,
-                  child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    MobileScanner(
-                      tapToFocus: true,
-                      onDetect: (barcodes) {
-                        if (barcodes.barcodes.isNotEmpty) {
-                          _controllerSubscriptionLink.text =
-                              barcodes.barcodes.first.displayValue ?? '';
-                        }
-                        showScanner = false;
-                        setState(() {});
-                      },
-                    ),
-                    SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                RoundIconButton(
-                                  key: const ValueKey('close-scanner'),
-                                  icon: CsIcons.arrowBack,
-                                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                                  color: const Color(0x99000000),
-                                  iconColor: Colors.white,
-                                  onTap: () => setState(() => showScanner = false),
-                                ),
-                                const SizedBox(width: 8),
-                                // 相机画面可能很亮：标题和底部说明一样垫一块深色底
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                                  decoration: const ShapeDecoration(
-                                    shape: StadiumBorder(),
-                                    color: Color(0x99000000),
-                                  ),
-                                  child: Text(
-                                    S.of(context).scanQRCode,
-                                    style: const TextStyle(
-                                      fontSize: AppType.s16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                decoration: const ShapeDecoration(
-                                  shape: StadiumBorder(),
-                                  color: Color(0x99000000),
-                                ),
-                                child: Text(
-                                  S.of(context).scanHint,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                  child: ScanLayer(
+                    onDetect: (barcodes) {
+                      if (barcodes.barcodes.isNotEmpty) {
+                        _controllerSubscriptionLink.text =
+                            barcodes.barcodes.first.displayValue ?? '';
+                      }
+                      showScanner = false;
+                      setState(() {});
+                    },
+                    onClose: () => setState(() => showScanner = false),
                   ),
-                ),
                 ),
               )
             : SizedBox.shrink(),

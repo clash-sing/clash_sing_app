@@ -1186,6 +1186,12 @@ class SZh extends S {
   String get scanHint => '对准订阅的二维码';
 
   @override
+  String get cameraNotAllowed => '没有相机权限，扫不了二维码';
+
+  @override
+  String get cameraFailed => '打不开相机，可以改用粘贴';
+
+  @override
   String get autoGroupHint => '这个分组自动选节点，不能手动选';
 
   @override
@@ -3094,6 +3100,12 @@ class SZhHant extends SZh {
 
   @override
   String get scanHint => '對準訂閱的 QR Code';
+
+  @override
+  String get cameraNotAllowed => '沒有相機權限，掃不了二維碼';
+
+  @override
+  String get cameraFailed => '打不開相機，可以改用貼上';
 
   @override
   String get autoGroupHint => '這個分組自動選節點，不能手動選';
