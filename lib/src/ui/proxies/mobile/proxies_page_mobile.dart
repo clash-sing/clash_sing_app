@@ -511,13 +511,18 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 切到主页选的那个代理组。它不是分组（是单个节点）或还没加载到时不动。
   void _applyFocus() {
     final tag = proxiesFocusGroup.value;
+    final before = _tabController;
+    if (tag == null || before == null || !mounted) return;
+    // 这一页藏着的时候没有跟着重建：先对上现在有哪些组
+    final state = _shownState = context.read<ProxiesCubit>().state;
+    _syncTabController(state.groups);
     final controller = _tabController;
-    if (tag == null || controller == null || !mounted) return;
-    final index = context.read<ProxiesCubit>().state.groups.indexWhere(
+    if (controller != before) setState(() {});
+    final index = state.groups.indexWhere(
       (g) => g.tag == tag,
     );
     proxiesFocusGroup.value = null;
-    if (index < 0) return;
+    if (index < 0 || controller == null) return;
     // 指名要看这个组：清掉搜索词，不然这个组的成员可能被上一次的搜索词筛空
     if (_search.text.isNotEmpty || _query.isNotEmpty) {
       _search.clear();
@@ -624,15 +629,19 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   @override
   Widget build(BuildContext context) {
-    // 平板的主页嵌着一份，节点页是另一份，两份都留在树里。排序和视图的偏好改了不发通知，这一份不会
-    // 跟着变：依赖 TickerMode（导航的分支藏起来、重新显示时会变），回到主页时重建一次，重新读偏好
-    if (widget.embedded && touchShellOf(context)) TickerMode.valuesOf(context);
+    // 主页嵌着一份，节点页是另一份，两份都留在树里。导航的分支藏起来、重新显示时 TickerMode 会变：
+    // 藏着的时候不跟着每一次测速结果重建，回来的那一帧读现在的。排序和视图的偏好改了不发通知，
+    // 也是回来时重建这一次重新读
+    final showing = TickerMode.valuesOf(context).enabled;
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((
       context.select<ProfileCubit, int>((c) => c.state.profileId),
       context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStarted),
     ));
-    final state = context.watch<ProxiesCubit>().state;
+    final state =
+        context.select<ProxiesCubit, ProxiesState?>((c) => showing ? c.state : null) ??
+        _shownState ??
+        context.read<ProxiesCubit>().state;
     _syncTabController(state.groups);
     final controller = _tabController;
     final l10n = S.of(context);

@@ -1,10 +1,12 @@
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'proxies_scroll_rig.dart';
 
-/// 正在看的代理组：窗口变宽变窄、订阅更新以后，看的还是它。
+/// 正在看的代理组：窗口变宽变窄、订阅更新、这一页被别的页盖住以后，看的还是它。
 void main() {
   final windows = TargetPlatformVariant.only(TargetPlatform.windows);
   const all = TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android});
@@ -13,6 +15,7 @@ void main() {
   setUp(() {
     SettingsStorage.mockInit();
     SettingsStorage().proxiesViewMode = 1;
+    proxiesFocusGroup.value = null;
     rig = ProxiesScrollRig();
   });
 
@@ -63,5 +66,40 @@ void main() {
     rig.show(groupsOf(['丙', '丁']));
     await tester.pumpAndSettle();
     expect(topNodes(tester).single, startsWith('丙-'));
+  }, variant: all);
+
+  testWidgets('被别的页盖着时，测速结果回来不重建；回到这一页的第一帧就是新的', (tester) async {
+    await rig.open(tester, {'proxy': nodes(300), 'second': nodes(3)});
+    rig.front.value = false;
+    await tester.pump();
+    rig.takeBuilt();
+    for (var i = 1; i <= 5; i++) {
+      rig.show({'proxy': nodes(300, (_) => 100 + i), 'second': nodes(3)});
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(rig.takeBuilt(), 0);
+    rig.front.value = true;
+    await tester.pump();
+    final delays = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).map((tile) => tile.delay);
+    expect(delays, isNotEmpty);
+    expect(delays, everyElement(105));
+    // 回来以后照常跟着变
+    rig.show({'proxy': nodes(300, (_) => 200), 'second': nodes(3)});
+    await tester.pump();
+    expect(tester.widget<ProxyTile>(find.byType(ProxyTile).first).delay, 200);
+  }, variant: all);
+
+  testWidgets('被盖着时代理组变了，这时从别的页指名打开一个新的组：打开的就是它', (tester) async {
+    await rig.open(tester, groupsOf(['甲', '乙']));
+    rig.front.value = false;
+    await tester.pump();
+    rig.show(groupsOf(['甲', '丙', '丁', '戊']));
+    await tester.pump();
+    proxiesFocusGroup.value = '戊';
+    await tester.pump();
+    rig.front.value = true;
+    await tester.pumpAndSettle();
+    expect(topNodes(tester), ['戊-0']);
+    expect(tester.takeException(), isNull);
   }, variant: all);
 }
