@@ -8,7 +8,6 @@ import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
-import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -155,8 +154,10 @@ class _TrayBindingState extends State<TrayBinding> {
       failureReason: DesktopLog.failureReason.value,
       node: _node(vpn),
     );
-    // Mac 屏幕顶部菜单里的那一项写同一个词
-    unawaited(MacDesktopChannel.instance.setMenuTitles(macPowerTitle(model.powerLabel)));
+    // Mac 屏幕顶部菜单里的那一项写同一个词。没有订阅时也能点：那里会打开添加订阅
+    unawaited(
+      MacDesktopChannel.instance.setMenuPower(model.powerLabel, enabled: phase != ConnectionPhase.disconnecting),
+    );
     traySync(
       model,
       onNode: _onNode,

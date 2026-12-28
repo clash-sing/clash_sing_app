@@ -586,6 +586,26 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
   }
 
+  testWidgets('节点页左边一列代理组放不下，macOS：下沿渐隐；Windows 不渐隐', (tester) async {
+    proxies.groupsOverride = [
+      for (var i = 0; i < 30; i++)
+        ClientGroup(
+          tag: 'group-$i',
+          type: OutboundType.selector,
+          selectable: true,
+          selected: 'node-0',
+          isExpand: false,
+          items: _FakeProxiesCubit._items,
+        ),
+    ];
+    await pump(tester, width: 1300);
+    final rail = find.byKey(const ValueKey('proxies-group-rail'));
+    expect(
+      find.ancestor(of: rail, matching: find.byType(ShaderMask)),
+      defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
   // 默认出站是单个节点：主页写着没有节点，不能去测看不见的那一组
   testWidgets('嵌在主页里、要显示的那一组不在：测延迟的快捷键不测别的组', (tester) async {
     tester.view.devicePixelRatio = 1;

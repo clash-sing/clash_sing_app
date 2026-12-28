@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
@@ -191,6 +192,33 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     }
     expect(said, ['取消连接', '断开', '正在断开', '连接']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: !Platform.isMacOS);
+
+  testWidgets('Mac 屏幕顶部菜单里的那一项只有正在断开时是灰的；窗口收起、没有帧时断开完了也恢复', (tester) async {
+    const wire = MethodChannel('com.clashsing.desktop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var enabled = <Object?>[];
+    messenger.setMockMethodCallHandler(wire, (call) async {
+      if (call.method == 'setMenuCommands') enabled = call.arguments as List<Object?>;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+    await pump(tester);
+    // 界面说这两个都能点
+    await MacDesktopChannel.instance.setMenuCommands(['home', 'togglePower']);
+    expect(enabled, ['home', 'togglePower']);
+    await push(tester, const VpnState(proxyState: ProxyStopping()));
+    expect(enabled, ['home']);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    try {
+      vpn.push(const VpnState(proxyState: ProxyStopped()));
+      await tester.idle();
+      expect(enabled, ['home', 'togglePower']);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: !Platform.isMacOS);
 
   testWidgets('触控的平台：菜单只跟内核的状态，不看准备中的标记，也不多一层监听', (tester) async {

@@ -824,12 +824,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       _ => g.type,
     };
     // 一次排出全部的组（不按需排）：换到屏幕外的组时要找得到那一行，才能把它滚出来（见 _onTabChanged）
-    return SingleChildScrollView(
-      key: const ValueKey('proxies-group-rail'),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (var i = 0; i < state.groups.length; i++) _buildRailRow(state.groups[i], i, shown, controller, way)],
+    return BottomFade.onMac(
+      child: SingleChildScrollView(
+        key: const ValueKey('proxies-group-rail'),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < state.groups.length; i++) _buildRailRow(state.groups[i], i, shown, controller, way)],
+        ),
       ),
     );
   }

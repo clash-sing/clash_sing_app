@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,5 +50,48 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byType(ShaderMask), findsNothing);
+  });
+
+  // 用键盘往下走时，焦点所在的那一行贴着下沿：渐隐会把它的焦点框淡掉
+  testWidgets('用方向键走到里面时不渐隐；焦点走开、用鼠标点时照常渐隐', (tester) async {
+    final nodes = [for (var i = 0; i < 20; i++) FocusNode()];
+    final outside = FocusNode();
+    [...nodes, outside].map((n) => n.dispose).forEach(addTearDown);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            Focus(focusNode: outside, child: const SizedBox(height: 40, width: 300)),
+            SizedBox(
+              width: 300,
+              height: 200,
+              child: BottomFade(
+                child: ListView(
+                  children: [
+                    for (final node in nodes) Focus(focusNode: node, child: const SizedBox(height: 40)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final faded = find.byType(ShaderMask);
+    expect(faded, findsOneWidget);
+    outside.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(nodes.any((n) => n.hasFocus), isTrue, reason: '前提：焦点走进了列表');
+    expect(faded, findsNothing);
+    outside.requestFocus();
+    await tester.pumpAndSettle();
+    expect(faded, findsOneWidget);
+    // 没有按着键：是鼠标点的
+    nodes[1].requestFocus();
+    await tester.pumpAndSettle();
+    expect(faded, findsOneWidget);
   });
 }

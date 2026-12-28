@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand;
+import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart' show macPowerTitle;
 import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter/foundation.dart';
@@ -26,7 +27,10 @@ class MacDesktopChannel {
   bool _attached = false;
   int _mainWindowAddress = 0;
   final Map<String, String> _menuTitles = {};
+  /// 界面说能点的命令，和上一次送出去的（少了 [_powerEnabled] 不许的那一个）。
+  List<String> _availableCommands = const [];
   List<String>? _menuCommands;
+  bool _powerEnabled = true;
   Future<void> Function(DesktopCommand command)? _onMenuCommand;
 
   /// 主 `NSWindow*` 原生地址（供隐藏启动时 `DesktopWindow` 兜底绑定原生句柄）。
@@ -146,7 +150,25 @@ class MacDesktopChannel {
   }
 
   /// 菜单里应用自己的命令，[names]（[DesktopCommand] 的名字）能点，别的是灰的。
-  Future<void> setMenuCommands(List<String> names) async {
+  Future<void> setMenuCommands(List<String> names) {
+    _availableCommands = names;
+    return _sendMenuCommands();
+  }
+
+  /// 「文件」里连接那一项：写 [label]，[enabled] 是 false 时是灰的。
+  ///
+  /// 由 TrayBinding 按连接状态直接送，不等界面重建：窗口收起时没有帧，而菜单这时还在用。
+  Future<void> setMenuPower(String label, {required bool enabled}) async {
+    _powerEnabled = enabled;
+    await setMenuTitles(macPowerTitle(label));
+    await _sendMenuCommands();
+  }
+
+  Future<void> _sendMenuCommands() async {
+    final names = [
+      for (final name in _availableCommands)
+        if (_powerEnabled || name != DesktopCommand.togglePower.name) name,
+    ];
     if (!io.Platform.isMacOS || listEquals(names, _menuCommands)) return;
     _menuCommands = names;
     try {
