@@ -871,6 +871,7 @@ class _PowerButtonState extends State<_PowerButton> {
     final focused = _node.hasFocus;
     final busy = _busy;
     const size = _PowerButton.size;
+    final l10n = S.of(context);
     final button = FocusableActionDetector(
       focusNode: _node,
       // 焦点变化需手动重建子树，刷新放大和外面的焦点框
@@ -922,7 +923,21 @@ class _PowerButtonState extends State<_PowerButton> {
         ),
       ),
     );
-    return button;
+    // 读屏：和手机的电源键一样，是一颗开关，名称是现在的状态
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !busy,
+      toggled: widget.phase == ConnectionPhase.connected || widget.phase == ConnectionPhase.connecting,
+      label: switch (widget.phase) {
+        ConnectionPhase.idle => l10n.notConnected,
+        ConnectionPhase.connecting => l10n.connecting,
+        ConnectionPhase.connected => l10n.connected,
+        ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
+        ConnectionPhase.failed => l10n.connectFailed,
+      },
+      child: button,
+    );
   }
 }
 

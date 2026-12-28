@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
@@ -12,6 +14,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -340,6 +343,24 @@ void main() {
     expectNotClipped(tester, first);
   });
 
+
+  testWidgets('读屏：筛选里每个等级读出名字和勾没勾', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(LogState(
+      isListening: true,
+      logs: const [],
+      levelFilters: const {LogLevel.info: true},
+    )));
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+    SemanticsData row(LogLevel level) => tester
+        .getSemantics(find.ancestor(of: find.text(level.name), matching: find.byType(TvSurface)).first)
+        .getSemanticsData();
+    expect(row(LogLevel.info).label, LogLevel.info.name);
+    expect(row(LogLevel.info).flagsCollection.isChecked, CheckedState.isTrue);
+    expect(row(LogLevel.trace).flagsCollection.isChecked, CheckedState.isFalse);
+    handle.dispose();
+  });
 }
 
 /// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；

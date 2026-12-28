@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
@@ -27,6 +28,7 @@ import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -582,7 +584,8 @@ void main() {
       return gate.future;
     };
     addTearDown(() => freshGate = ensureSubscriptionFresh);
-    await pumpHome(tester, proxyState: const ProxyStopped());
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStopped(), singBox: _RecordingSingBox(calls));
     await pressOk(tester);
     expect(find.text('Connecting'), findsOneWidget);
     expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue, reason: '焦点留在电源键上');
@@ -591,6 +594,7 @@ void main() {
     gate.complete();
     await tester.pump();
     await tester.pump(const Duration(seconds: 16));
+    expect(calls, ['startVpn']);
   });
 
   testWidgets('停止态激活开关：先请求通知权限，再启动内核', (tester) async {
@@ -610,6 +614,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('权限被拒不阻断启动：检查返回 false 仍要 startVpn', (tester) async {
@@ -629,6 +635,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('先请求通知权限、再请求本地网络权限，拒绝也启动内核', (tester) async {
@@ -652,6 +660,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['notification', 'localNetwork', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('右边各行末尾不放「›」：电视上它像「按右键」，按右键却不动；拿到焦点的样子已经说明能按', (tester) async {
@@ -787,6 +797,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle(const Duration(milliseconds: 50));
       expect(calls, contains('startVpn'));
+      // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+      await tester.pump(const Duration(seconds: 16));
     });
 
     testWidgets('系统关了动画：不放开场，主屏直接出来', (tester) async {
@@ -808,6 +820,28 @@ void main() {
     });
   });
 
+
+  for (final (state, failure, label, on, enabled) in const [
+    (ProxyStopped(), null, 'Not connected', Tristate.isFalse, Tristate.isTrue),
+    (ProxyStarting(), null, 'Connecting', Tristate.isTrue, Tristate.isFalse),
+    (ProxyStarted(), null, 'Connected', Tristate.isTrue, Tristate.isTrue),
+    (ProxyStopping(), null, 'Disconnecting', Tristate.isFalse, Tristate.isFalse),
+    (ProxyStopped(), VpnErrorKind.configMissing, 'Connection failed', Tristate.isFalse, Tristate.isTrue),
+  ]) {
+    testWidgets('读屏：电源键是一颗开关，名称是现在的状态（$label），和手机一样', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester, proxyState: state, failure: failure);
+      final data = tester.getSemantics(find.byKey(const ValueKey('tv-power-button'))).getSemanticsData();
+      expect(data.label, label);
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isToggled, on);
+      expect(data.flagsCollection.isEnabled, enabled);
+      // 遥控器的焦点还在它上面
+      expect(data.flagsCollection.isFocused, Tristate.isTrue);
+      expect(data.hasAction(SemanticsAction.tap), enabled == Tristate.isTrue);
+      handle.dispose();
+    });
+  }
 }
 
 /// 不触碰平台通道的空插件替身：4 条流返回空流。

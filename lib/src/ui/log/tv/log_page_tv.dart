@@ -306,6 +306,7 @@ class _LogPageTvState extends State<LogPageTv> {
                           // 打开时焦点落在第一个等级上
                           autofocus: level == LogLevel.trace,
                           title: Text(level.name),
+                          checked: checked,
                           trailing: checked ? const Icon(CsIcons.check, size: 26) : null,
                           onActivate: () => logCubit.onFilterChanged(level, !checked),
                         );
