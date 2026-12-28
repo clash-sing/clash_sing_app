@@ -307,7 +307,7 @@ class SubscriptionFailureLine extends StatelessWidget {
     final fill = isDesktopPlatform && !highlighted ? DesktopLook.fill(tone) : ink.withValues(alpha: onDark ? 0.2 : 0.08);
     // 下一步跟着原因走：重试有用的才是「重试」。可点的范围是 48（这一行的高度），
     // 看得见的胶囊高 32，上下各 8 是它和上面、和块底之间的距离（鼠标操作的平台是 36，上面另外补）
-    final button = Capsule(
+    final capsule = Capsule(
       key: const ValueKey('subscription_failure_action'),
       bodyKey: const ValueKey('subscription_failure_capsule'),
       size: CapsuleSize.action,
@@ -326,6 +326,13 @@ class SubscriptionFailureLine extends StatelessWidget {
         // 重试期间变淡：正在重试，不能再点
         color: ink.withValues(alpha: busy ? 0.4 : 1),
       ),
+    );
+    // 正在重试时点它没有作用：不能落到下面的整行上，那会把这个订阅设为当前
+    final button = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: busy ? () {} : null,
+      child: capsule,
     );
     const key = ValueKey('subscription_failure');
     if (helpUrl == null) {

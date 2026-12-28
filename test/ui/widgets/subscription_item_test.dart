@@ -473,6 +473,39 @@ void main() {
 
   final action = find.byKey(const ValueKey('subscription_failure_action'));
 
+  testWidgets('更新还没有回来时又点了「重试」：不把这个订阅设为当前', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final id = profiles.getProfiles().single.id;
+    var used = 0;
+    var hang = false;
+    final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+    final cubit = await pumpItem(
+      tester,
+      id,
+      fetcher: (profile) async => hang ? await pending.future : throw TimeoutException('slow'),
+      onTap: () => used++,
+    );
+    await waitFor(tester, () => find.text('订阅A').evaluate().isNotEmpty);
+    await tester.runAsync(() => cubit.sync(id, silent: true));
+    await tester.pumpAndSettle();
+
+    hang = true;
+    await tester.tap(action);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(cubit.state.entryOf(id)!.syncStatus, SyncStatus.loading);
+    expect(used, 0);
+
+    await tester.tap(action, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(used, 0);
+
+    await tester.runAsync(() async {
+      pending.completeError(TimeoutException('slow'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('失败行的样子：红字前面有失败的标志；右上角仍是「…」，名称不带「更新失败」', (tester) async {
     await failWith(tester, TimeoutException('slow'));
     await tester.pumpAndSettle();
