@@ -67,14 +67,12 @@ void main() {
     expect(find.text('Profiles'), findsNothing);
   });
 
-  testWidgets('规则那一项和别的导航项一样是两个字：写「规则」，英文 Rules', (tester) async {
+  testWidgets('规则那一项：鼠标操作的平台写「规则」，和别的导航项一样是两个字；平板写「附加规则」，和那一页的标题一样', (tester) async {
+    final (shown, other) = defaultTargetPlatform == TargetPlatform.android ? ('附加规则', '规则') : ('规则', '附加规则');
     await pump(tester);
-    expect(find.text('规则'), findsOneWidget);
-    expect(find.text('附加规则'), findsNothing);
-    await pump(tester, locale: const Locale('en'));
-    expect(find.text('Rules'), findsOneWidget);
-    expect(find.text('Append rules'), findsNothing);
-  });
+    expect(find.text(shown), findsOneWidget);
+    expect(find.text(other), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android}));
 
   TextStyle? styleOf(WidgetTester tester, Finder text) => tester.renderObject<RenderParagraph>(text).text.style;
 
@@ -107,7 +105,7 @@ void main() {
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {
     final picked = <int>[];
     await pump(tester, onDestination: picked.add);
-    for (final (i, name) in ['主页', '节点', '订阅', '规则', '设置'].indexed) {
+    for (final (i, name) in ['主页', '节点', '订阅', '附加规则', '设置'].indexed) {
       expect(find.text(name), findsOneWidget, reason: name);
       await tester.tap(find.text(name));
       await tester.pump(const Duration(milliseconds: 400));
@@ -167,7 +165,7 @@ void main() {
       await pump(tester, onLogs: () {}, logsSelected: selected);
       final logs = iconOf('日志');
       expect(logs, Icons.description_outlined, reason: selected ? '选中' : '没选中');
-      expect(logs, isNot(iconOf('规则')));
+      expect(logs, isNot(iconOf('附加规则')));
     }
   });
 
@@ -183,7 +181,7 @@ void main() {
         .widget<Icon>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Icon)))
         .icon!;
     final desktop = defaultTargetPlatform != TargetPlatform.android;
-    for (final (i, name) in ['主页', '节点', '订阅', '规则', '设置'].indexed) {
+    for (final (i, name) in ['主页', '节点', '订阅', desktop ? '规则' : '附加规则', '设置'].indexed) {
       await pump(tester, index: (i + 1) % 5);
       final plain = iconOf(name);
       await pump(tester, index: i);

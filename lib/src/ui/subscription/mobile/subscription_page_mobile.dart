@@ -593,7 +593,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   String _failedInterval = '';
 
   /// 输入框下面的那一句，左边和框里的字对齐：输入框的内边距，加上描边样式在框里多留的 4。
-  static double get _noteLeft => isDesktopPlatform ? DesktopLook.textIndent : 22;
+  static double get _noteLeft => isDesktopPlatform ? DesktopLook.textIndent : 18;
 
   Widget _note(String text, {Key? key}) => Semantics(
     key: key,

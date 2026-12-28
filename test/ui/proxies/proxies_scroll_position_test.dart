@@ -219,18 +219,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 16));
     final before = nodePosition(tester).pixels;
-    rig.show({'proxy': nodes(1200, (i) => 3000 - i), 'second': nodes(3)});
+    // 前后两半对调：正在看的那一行落在列表中间，前后都还有地方滑
+    rig.show({'proxy': nodes(1200, (i) => 100 + (i + 600) % 1200), 'second': nodes(3)});
     await tester.pump(const Duration(milliseconds: 16));
     var last = nodePosition(tester).pixels;
     expect(last, greaterThan(before + 3000));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       final now = nodePosition(tester).pixels;
-      expect(now, greaterThanOrEqualTo(last), reason: '第 $i 帧');
+      expect(now, greaterThan(last), reason: '第 $i 帧');
       last = now;
     }
     await tester.pumpAndSettle();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.macOS}));
 
   testWidgets('按延迟排序，停在最上面时顺序变了：还停在最上面，看到的是最快的那个', (tester) async {
     SettingsStorage().proxiesSortMode = ProxiesSortMode.delay;

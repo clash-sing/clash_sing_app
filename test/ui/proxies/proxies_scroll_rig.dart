@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -129,7 +130,8 @@ class ProxiesScrollRig {
           BlocProvider<ProxiesCubit>.value(value: _proxies),
         ],
         child: MaterialApp(
-          theme: lightTheme,
+          // 主题只建一次，平台停在先跑的那个测试上：换成这一个的，滚动的手感才对
+          theme: lightTheme.copyWith(platform: defaultTargetPlatform),
           locale: const Locale('zh'),
           localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: S.supportedLocales,

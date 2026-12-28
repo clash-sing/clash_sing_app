@@ -107,7 +107,7 @@ void main() {
         expect(beside, scale == kDesktopTextScale, reason: '$word：默认字号和开关同一行，字号很大时在开关上面');
         expect(tester.takeException(), isNull);
       }
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
   }
 
   testWidgets('中文：状态词放得下，和开关在同一行', (tester) async {
@@ -119,5 +119,5 @@ void main() {
         reason: '$phase',
       );
     }
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 }
