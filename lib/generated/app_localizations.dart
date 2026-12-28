@@ -2303,6 +2303,18 @@ abstract class S {
   /// **'没有找到应用'**
   String get noMatchingApps;
 
+  /// 分应用代理：读应用列表没有成功，下面有「重试」
+  ///
+  /// In zh, this message translates to:
+  /// **'读不到应用列表'**
+  String get appsLoadFailed;
+
+  /// 分应用代理：读应用列表时那个圈的读屏名字
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取应用列表'**
+  String get a11yLoadingApps;
+
   /// No description provided for @ruleTargetProxy.
   ///
   /// In zh, this message translates to:

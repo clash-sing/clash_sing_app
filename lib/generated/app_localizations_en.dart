@@ -1286,6 +1286,12 @@ class SEn extends S {
   String get noMatchingApps => 'No apps found';
 
   @override
+  String get appsLoadFailed => 'Couldn’t read the app list';
+
+  @override
+  String get a11yLoadingApps => 'Reading the app list';
+
+  @override
   String get ruleTargetProxy => 'Proxy';
 
   @override

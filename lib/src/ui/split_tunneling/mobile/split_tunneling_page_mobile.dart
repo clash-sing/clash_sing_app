@@ -23,7 +23,6 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:material_ui/material_ui.dart';
@@ -226,7 +225,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     List<AppPackageModel> apps,
   ) {
     final off = state.mode == SplitTunnelingMode.off;
-    final listed = !state.isLoading && state.error == null && !off;
+    final listed = !state.isLoading && !state.failed && !off;
     final labels = [l10n.off, l10n.whitelist, l10n.blacklist];
     // 钉住的部分盖在滚上来的应用上面：铺上和页面一样的底色
     final page = Theme.of(context).scaffoldBackgroundColor;
@@ -313,12 +312,18 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       ),
     );
     final Widget? message = state.isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : state.error != null
+        ? Center(child: CircularProgressIndicator(semanticsLabel: l10n.a11yLoadingApps))
+        : state.failed
         ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(state.error!, textAlign: TextAlign.center, style: TextStyle(color: tone.bad)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(l10n.appsLoadFailed, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: tone.bad)),
+                ),
+                _pill(l10n.retry, cubit.load),
+              ],
             ),
           )
         : off
@@ -518,26 +523,19 @@ class _AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = context.select<SplitTunnelingCubit, Uint8List?>(
-      (cubit) => cubit.state.icons[packageName],
-    );
-    if (icon == null) {
-      // 未请求/无图标：首帧后触发懒加载（Cubit 内部按包名去重）
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          context.read<SplitTunnelingCubit>().loadIcon(packageName);
-        }
-      });
-      return const SizedBox.square(dimension: 36);
-    }
-    return Image.memory(
-      icon,
-      width: 36,
-      height: 36,
-      cacheWidth: 80,
-      cacheHeight: 80,
-      filterQuality: FilterQuality.low,
-      gaplessPlayback: true,
+    return ValueListenableBuilder(
+      valueListenable: context.read<SplitTunnelingCubit>().iconOf(packageName),
+      builder: (context, icon, _) => icon == null
+          ? const SizedBox.square(dimension: 36)
+          : Image.memory(
+              icon,
+              width: 36,
+              height: 36,
+              cacheWidth: 80,
+              cacheHeight: 80,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+            ),
     );
   }
 }

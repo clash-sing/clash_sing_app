@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -324,5 +325,32 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('应用列表读不到：写一句中文加「重试」，不写异常原文；重试读到了就列出来；转圈时读屏有名字', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Completer<Object?>? reply;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'getLauncherApps') return null;
+      if (reply == null) throw PlatformException(code: 'unavailable', message: 'boom');
+      return reply.future;
+    });
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+    await open(tester);
+    expect(find.text('读不到应用列表'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('PlatformException'), findsNothing);
+
+    reply = Completer();
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('正在读取应用列表'), findsOneWidget);
+    expect(find.text('读不到应用列表'), findsNothing);
+    reply.complete([
+      {'appName': '应用A', 'packageName': 'com.example.a', 'firstInstallTime': 1, 'isSystemApp': false},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('应用A'), findsOneWidget);
+    semantics.dispose();
   });
 }

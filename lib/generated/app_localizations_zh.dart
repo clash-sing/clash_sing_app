@@ -1207,6 +1207,12 @@ class SZh extends S {
   String get noMatchingApps => '没有找到应用';
 
   @override
+  String get appsLoadFailed => '读不到应用列表';
+
+  @override
+  String get a11yLoadingApps => '正在读取应用列表';
+
+  @override
   String get ruleTargetProxy => '代理';
 
   @override
@@ -3124,6 +3130,12 @@ class SZhHant extends SZh {
 
   @override
   String get noMatchingApps => '沒有找到應用程式';
+
+  @override
+  String get appsLoadFailed => '讀不到應用程式列表';
+
+  @override
+  String get a11yLoadingApps => '正在讀取應用程式列表';
 
   @override
   String get ruleTargetProxy => '代理';

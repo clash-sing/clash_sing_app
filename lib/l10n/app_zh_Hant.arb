@@ -453,6 +453,8 @@
   "searchApps": "搜尋應用程式",
   "savedReconnect": "已儲存，重新連線後生效",
   "noMatchingApps": "沒有找到應用程式",
+  "appsLoadFailed": "讀不到應用程式列表",
+  "a11yLoadingApps": "正在讀取應用程式列表",
   "ruleTargetProxy": "代理",
   "add": "新增",
   "andMore": "{first} 等 {count} 個",

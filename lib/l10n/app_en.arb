@@ -453,6 +453,8 @@
   "searchApps": "Search apps",
   "savedReconnect": "Saved. Reconnect to apply.",
   "noMatchingApps": "No apps found",
+  "appsLoadFailed": "Couldn’t read the app list",
+  "a11yLoadingApps": "Reading the app list",
   "ruleTargetProxy": "Proxy",
   "add": "Add",
   "andMore": "{first} and {count} more",
