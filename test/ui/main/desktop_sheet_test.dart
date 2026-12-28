@@ -1,11 +1,30 @@
 import 'dart:ui' as ui;
 
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'shell_rig.dart';
+
+class _FullScreenWindow extends Fake implements DesktopWindowAdapter {
+  @override
+  bool get isFullScreen => true;
+
+  @override
+  bool get isMaximized => false;
+
+  @override
+  void attach(DesktopWindowEventCallback onEvent) {}
+
+  @override
+  void detach() {}
+
+  @override
+  void setPreventClose(bool prevent) {}
+}
 
 void main() {
   late ShellRig rig;
@@ -44,6 +63,28 @@ void main() {
     expect(at(sheet.left + 1, sheet.center.dy), plain, reason: '只有一个像素宽');
     expect([at(999, sheet.center.dy), at(sheet.center.dx, 699)], everyElement(plain));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('macOS 全屏：内容面的上边贴住屏幕，没有圆角和上边的细线；靠侧栏的细线照旧', (tester) async {
+    DesktopWindow.instance.debugAdapter = _FullScreenWindow();
+    addTearDown(() => DesktopWindow.instance.debugAdapter = null);
+    const key = ValueKey('window');
+    await rig.pump(
+      tester,
+      width: 1000,
+      builder: (_, child) => RepaintBoundary(key: key, child: WindowCaptionBar(child: child!)),
+    );
+    final sheet = tester.getRect(find.byWidget(sheetOf(tester)));
+    expect(sheet.top, 0);
+    final data = await tester.runAsync(() async {
+      final image = await tester.renderObject<RenderRepaintBoundary>(find.byKey(key)).toImage();
+      return image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    });
+    int at(double x, double y) => data!.getUint32((y.toInt() * 1000 + x.toInt()) * 4);
+    final plain = at(sheet.center.dx, sheet.center.dy);
+    expect(at(sheet.center.dx, 0), plain, reason: '上边没有细线');
+    expect(at(sheet.left + 1, 0), plain, reason: '左上角是直的');
+    expect(at(sheet.left, sheet.center.dy), isNot(plain), reason: '靠侧栏的细线');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('鼠标操作的平台：每一页都拿到整个页面区，多宽由页面自己限', (tester) async {
     final rig = ShellRig();

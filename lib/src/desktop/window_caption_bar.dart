@@ -19,7 +19,8 @@ bool ownsTitleBar(TargetPlatform platform) =>
 /// 不要系统标题栏的平台（见 [ownsTitleBar]）上，窗口顶上的一条：整条能拖动窗口，双击最大化
 /// （macOS 上双击做什么跟系统设置走）。
 /// Windows 的最小化、最大化（或还原）、关闭画在它的右边；macOS 的红黄绿三个按钮由系统画在它的
-/// 左边，这里只留出位置。别的平台原样返回 [child]。
+/// 左边，这里只留出位置；全屏时系统收起那三个按钮，这一条也收起，内容铺到屏幕最上面。
+/// 别的平台原样返回 [child]。
 ///
 /// 这一条没有自己的底色：透出下面的窗口外框，和侧栏是同一块。
 class WindowCaptionBar extends StatefulWidget {
@@ -30,12 +31,29 @@ class WindowCaptionBar extends StatefulWidget {
   /// 和 Windows 的标题栏按钮同高。macOS 26 上三个按钮的中心离窗口顶边 16，正好在这一条的正中。
   static const double height = 32;
 
+  /// 顶上这一条现在收起了没有（macOS 全屏时）：内容面据此不画靠着它的圆角和细线。
+  static bool collapsedOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CaptionScope>()?.collapsed ?? false;
+
   @override
   State<WindowCaptionBar> createState() => _WindowCaptionBarState();
 }
 
+/// 把 [WindowCaptionBar.collapsedOf] 传给下面的页面。
+class _CaptionScope extends InheritedWidget {
+  const _CaptionScope({required this.collapsed, required super.child});
+
+  final bool collapsed;
+
+  @override
+  bool updateShouldNotify(_CaptionScope oldWidget) => collapsed != oldWidget.collapsed;
+}
+
 class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowListener {
   bool _maximized = false;
+
+  /// macOS 全屏：那三个按钮收起了。
+  bool _fullScreen = false;
 
   bool get _active => ownsTitleBar(defaultTargetPlatform);
 
@@ -45,7 +63,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
   @override
   void initState() {
     super.initState();
-    if (!_drawsButtons) return;
+    if (!_active) return;
     DesktopWindow.instance.addListener(this);
     _listening = true;
     _sync();
@@ -62,8 +80,14 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
 
   void _sync() {
     try {
-      final value = DesktopWindow.instance.isMaximized;
-      if (mounted && value != _maximized) setState(() => _maximized = value);
+      final maximized = DesktopWindow.instance.isMaximized;
+      // Windows 的三个按钮画在这一条里，不收
+      final fullScreen = !_drawsButtons && DesktopWindow.instance.isFullScreen;
+      if (!mounted || (maximized == _maximized && fullScreen == _fullScreen)) return;
+      setState(() {
+        _maximized = maximized;
+        _fullScreen = fullScreen;
+      });
     } catch (_) {
       // 没有窗口（测试里）：保持原样
     }
@@ -87,6 +111,15 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
 
   @override
   void onWindowUnmaximize() => _sync();
+
+  @override
+  void onWindowFullScreenChanged() => _sync();
+
+  /// 全屏的事件要等系统的动画放完才来。窗口在动画里就变了大小：那时先看一次，内容不会最后才跳上去。
+  @override
+  void onWindowResized() {
+    if (!_drawsButtons) _sync();
+  }
 
   void _run(VoidCallback action) {
     try {
@@ -122,6 +155,10 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
     if (!_active) return widget.child;
     return Column(
       children: [
+        // 收起时留一个空的占住位置：下面的页面不换位置，填到一半的内容和滚到哪里都不丢
+        if (_fullScreen)
+          const SizedBox.shrink()
+        else
         // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
         ValueListenableBuilder<int>(
           valueListenable: DesktopDialogRoute.open,
@@ -161,7 +198,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
           ),
         ),
         ),
-        Expanded(child: widget.child),
+        Expanded(child: _CaptionScope(collapsed: _fullScreen, child: widget.child)),
       ],
     );
   }

@@ -405,7 +405,8 @@ class _SidebarStatus extends StatelessWidget {
 /// （平板走这个框架时）没有这张面。
 ///
 /// 面是窗口的一部分，不是浮在窗口上的卡片：右边、下边贴住窗口，只有靠侧栏的上角是圆的
-/// （从侧栏和顶条里切出来的那一角）。窗口自己的圆角由系统裁。
+/// （从侧栏和顶条里切出来的那一角）。窗口自己的圆角由系统裁。macOS 全屏时顶条收起，
+/// 上边也贴住屏幕：没有圆角，也没有细线。
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.child});
 
@@ -416,18 +417,24 @@ class _Sheet extends StatelessWidget {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    const radius = BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius));
+    final flush = WindowCaptionBar.collapsedOf(context);
+    final radius = flush
+        ? null
+        : const BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius));
     return Padding(
       // 上面是窗口的顶条（WindowCaptionBar，包在应用最外层）时已经隔开了：上面不再留
       padding: EdgeInsets.only(top: ownsTitleBar(defaultTargetPlatform) ? 0 : 10),
       child: ClipRRect(
-        borderRadius: radius,
+        borderRadius: radius ?? BorderRadius.zero,
         child: DecoratedBox(
           // 细线画在内容的上面，不占地方；贴着窗口的右边和下边没有
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: radius,
-            border: BorderDirectional(top: DesktopLook.sheetLine(tone), start: DesktopLook.sheetLine(tone)),
+            border: BorderDirectional(
+              top: flush ? BorderSide.none : DesktopLook.sheetLine(tone),
+              start: DesktopLook.sheetLine(tone),
+            ),
           ),
           child: ColoredBox(color: DesktopLook.sheet(tone, dark ? Brightness.dark : Brightness.light), child: child),
         ),
