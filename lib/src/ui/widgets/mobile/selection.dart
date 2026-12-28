@@ -132,6 +132,8 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   bool get _flat => widget.flat || isDesktopPlatform;
 
   void _setHover(int i) => setState(() {
+    // 系统关了动画：离开的那一块没有褪色的过程，当场撤掉
+    if (MediaQuery.disableAnimationsOf(context)) _lit.clear();
     _hover = i;
     if (i >= 0) _lit.add(i);
   });
