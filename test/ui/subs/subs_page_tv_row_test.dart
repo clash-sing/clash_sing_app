@@ -1,21 +1,13 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'subs_page_tv_harness.dart';
 
-/// 电视订阅行的样子：行高、按钮离边多远、名称和大数字的基线。
+/// 电视订阅行的样子：行高、按钮离边多远、名称和流量在行里的位置。
 void main() {
-  double baselineOf(WidgetTester tester, Finder text) {
-    final box = tester.renderObject<RenderParagraph>(
-      find.descendant(of: text, matching: find.byType(RichText)).first,
-    );
-    final drop = box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
-    return MatrixUtils.transformPoint(box.getTransformTo(null), Offset(0, drop)).dy;
-  }
-
   Future<void> pump(WidgetTester tester, {required int currentId}) async {
     final page = await pumpSubsTv(
       tester,
@@ -54,13 +46,15 @@ void main() {
   });
 
   for (final current in [true, false]) {
-    testWidgets('订阅名和流量的大数字在同一条基线上（${current ? '当前订阅' : '别的订阅'}）', (tester) async {
+    testWidgets('名称那一段和流量那一段都在行里上下居中（${current ? '当前订阅' : '别的订阅'}）', (tester) async {
       await pump(tester, currentId: current ? 2 : 1);
       final row = find.byKey(const ValueKey('tv-sub-card-2'));
-      final name = find.descendant(of: row, matching: find.text('node-a'));
-      final number = find.descendant(of: row, matching: find.text('123'));
-      expect(number, findsOneWidget);
-      expect(baselineOf(tester, name), closeTo(baselineOf(tester, number), 0.6));
+      final middle = tester.getRect(row).center.dy;
+      final name = tester.getRect(find.descendant(of: row, matching: find.text('node-a')));
+      final note = tester.getRect(find.descendant(of: row, matching: find.textContaining('proxies')));
+      expect((name.top + note.bottom) / 2, closeTo(middle, 0.6));
+      final numbers = tester.getRect(find.descendant(of: row, matching: find.byType(SubscriptionReadout)));
+      expect(numbers.center.dy, closeTo(middle, 0.6));
     });
   }
 }

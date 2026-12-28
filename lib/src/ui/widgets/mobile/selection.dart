@@ -687,8 +687,13 @@ class _SlideStripState extends State<SlideStrip>
                               widthFactor: 1,
                               heightFactor: 1,
                               // 胶囊的高度取内容的高度
-                              child: KeyedSubtree(
+                              child: DecoratedBox(
                                 key: _inner[i],
+                                // 第一帧还没量过位置，滑动的那一块画不出来：选中的这一项先自己带底
+                                decoration: ShapeDecoration(
+                                  color: rect == null && i == widget.selected ? tone.sel : null,
+                                  shape: const StadiumBorder(),
+                                ),
                                 child: AnimatedDefaultTextStyle(
                                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                                   style: Theme.of(context).textTheme.labelLarge!

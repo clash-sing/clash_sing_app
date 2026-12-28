@@ -166,6 +166,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     for (final c in [_controllerName, _controllerUserAgent, _controllerTestUrl]) {
       c.addListener(() => setState(() {}));
     }
+    _controllerTestUrl.addListener(() {
+      if (_controllerTestUrl.text != _failedTestUrl) _testUrlInvalid.value = false;
+    });
     _initial = _snapshot();
     if (widget.focusCertificate) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -341,6 +344,11 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   final _shakeLink = ValueNotifier<int>(0);
   final _shakeInterval = ValueNotifier<int>(0);
 
+  /// 测试 URL 填的不是网址：红框，标签换成要怎么写，留到改了内容为止。
+  final _testUrlInvalid = ValueNotifier<bool>(false);
+  String? _failedTestUrl;
+  final _testUrlBox = GlobalKey();
+
   /// 链接、更新周期这两栏，连同各自下面的那一句。
   final _linkBox = GlobalKey();
   final _intervalBox = GlobalKey();
@@ -376,7 +384,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     final intervalShown = _intervalInvalid.value;
     _linkInvalid.value = link != null;
     _intervalInvalid.value = interval != null;
-    if (link == null && interval == null) return true;
+    final testUrl = _profile != null && GlobalSettingsCubit.normalizeTestUrl(_controllerTestUrl.text) == null;
+    if (testUrl) {
+      _failedTestUrl = _controllerTestUrl.text;
+      _testUrlInvalid.value = true;
+      // 桌面上这一节可能收着：展开才看得到是哪一栏
+      setState(() => _advancedOpen = true);
+    }
+    if (link == null && interval == null) {
+      if (!testUrl) return true;
+      SemanticsService.sendAnnouncement(View.of(context), l10n.testUrlInvalid, Directionality.of(context));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reveal(_testUrlBox);
+      });
+      return false;
+    }
     // 那一句已经在页面上（内容没改又点了一次，或者输入时就提醒了「这不像订阅链接」）：
     // 不会再自己播报，替读屏说一遍
     final (said, shown) = link != null
@@ -1329,9 +1351,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         ),
         ),
         gap,
-        _framed(
+        KeyedSubtree(
+          key: _testUrlBox,
+          child: _framed(
           mid,
-          label: l10n.testUrl,
+          label: _testUrlInvalid.value ? l10n.testUrlInvalid : l10n.testUrl,
+          invalid: _testUrlInvalid,
           TextFormField(
           contextMenuBuilder: buildFieldMenu,
           textAlignVertical: _textAlign,
@@ -1345,11 +1370,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           style: _text,
           decoration: _deco(
             mid,
-            label: l10n.testUrl,
+            label: _testUrlInvalid.value ? l10n.testUrlInvalid : l10n.testUrl,
             // 空输入 = 跟随全局：和 User-Agent 一个写法，括号里是当前全局回退值（全局未设则插件默认）
             hint: _followDefaultWith(l10n, SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl),
           ),
           onSaved: (value) => cubit.updateTestUrl(value),
+        ),
         ),
         ),
         gap,
@@ -1404,6 +1430,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     _controllerInterval.dispose();
     _controllerUserAgent.dispose();
     _controllerTestUrl.dispose();
+    _testUrlInvalid.dispose();
     _shakeLink.dispose();
     _shakeInterval.dispose();
     super.dispose();

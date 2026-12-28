@@ -1359,6 +1359,17 @@ void main() {
       expect(inList('--'), findsNWidgets(2));
     });
 
+    testWidgets('收着的时候测速结果才回来：点开就是新的数字', (tester) async {
+      final rig = await open(tester, nodes: 4, groupState: groups({}));
+      await tester.pumpAndSettle();
+      rig.group.push(groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('230 ms'), findsWidgets);
+      expect(inList('--'), findsNWidgets(2));
+    });
+
     testWidgets('测速测不通的写「超时」，内核留着的上一次的延迟不用', (tester) async {
       await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
       await tester.pumpAndSettle();

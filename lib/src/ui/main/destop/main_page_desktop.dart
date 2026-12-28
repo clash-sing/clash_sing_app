@@ -139,7 +139,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   void _showLogs() => setState(() {
     _logs = true;
     _logsBuilt = true;
-    if (!isDesktopPlatform) _logCubit ??= LogCubit();
+    // 已经有了就按设置重算一次级别：离开以后可能在设置里改过
+    if (!isDesktopPlatform) (_logCubit ??= LogCubit()).refreshLevels();
   });
 
   void _go(int branch) {

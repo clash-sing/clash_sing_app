@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -221,5 +222,33 @@ void main() {
         expect(shaded[i], closeTo(plain[i], 2), reason: i == 0 ? '填充' : '细边');
       }
     });
+  });
+
+  testWidgets('标签条打开的第一帧：选中的那一项已经有深蓝底，不会浅字压在浅底上', (tester) async {
+    Widget strip() => MaterialApp(
+      theme: lightTheme,
+      home: Scaffold(
+        body: SlideStrip(
+          count: 2,
+          selected: 0,
+          onSelect: (_) {},
+          itemBuilder: (_, i, _) => Padding(padding: const EdgeInsets.all(10), child: Text('t$i')),
+        ),
+      ),
+    );
+    final blue = AppTone.resolve(Brightness.light, connected: false).sel;
+    Finder under(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.decoration is ShapeDecoration && (w.decoration as ShapeDecoration).color == blue,
+      ),
+    );
+    await tester.pumpWidget(strip());
+    expect(under('t0'), findsOneWidget);
+    expect(under('t1'), findsNothing);
+    await tester.pump();
+    // 量到位置以后换成会滑动的那一块，不叠两层
+    expect(under('t0'), findsNothing);
+    expect(find.byKey(const ValueKey('slide-capsule')), findsOneWidget);
   });
 }

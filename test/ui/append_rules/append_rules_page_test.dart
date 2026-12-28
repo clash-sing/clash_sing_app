@@ -600,6 +600,45 @@ void main() {
       expect(find.byType(AppendRulesPage), findsNothing);
     });
 
+    testWidgets('正在多选、这一页被别的页盖住（平板打开了日志）：返回不归它管，多选留着', (tester) async {
+      final h = await bootstrapDb(tester);
+      await tester.runAsync(() async {
+        for (final v in ['a.example.com', 'b.example.com']) {
+          await h.rules.add(target: 'direct', ruleType: 'domain', value: v);
+        }
+      });
+      final nav = GlobalKey<NavigatorState>();
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      await pumpPage(
+        tester,
+        initialProfileId: 1,
+        home: Navigator(
+          key: nav,
+          onGenerateInitialRoutes: (_, _) => [
+            MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('上一页'))),
+            MaterialPageRoute<void>(
+              builder: (_) => ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, on, child) => TickerMode(enabled: on, child: child!),
+                child: const AppendRulesPage(switchScope: true, inShell: true),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      final route = ModalRoute.of(tester.element(find.byType(AppendRulesPage)))!;
+      expect(route.popDisposition, RoutePopDisposition.doNotPop, reason: '前提：看得见时先退出多选');
+      shown.value = false;
+      await tester.pumpAndSettle();
+      expect(route.popDisposition, RoutePopDisposition.pop);
+      shown.value = true;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rules-delete-selected')), findsOneWidget);
+    });
+
     testWidgets('规则填到一半：先问一句；选继续编辑，内容还在；选放弃才离开', (tester) async {
       final back = await pushed(tester);
       await fill(tester, 'half.example');

@@ -644,6 +644,49 @@ void main() {
     }
   });
 
+  testWidgets('手机：测试 URL 填的不是网址：不保存，标签换成要怎么写；改对了照常保存', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.widgetWithText(TextFormField, 'https://example.com/latency');
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'example.com/latency');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('要以 http:// 或 https:// 开头'), findsOneWidget);
+    expect(profiles.getProfile(profileId)!.testUrl, 'https://example.com/latency');
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'example.com/latency'), 'https://example.com/new');
+    await tester.pumpAndSettle();
+    expect(find.text('要以 http:// 或 https:// 开头'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await waitFor(tester, () => profiles.getProfile(profileId)?.testUrl == 'https://example.com/new');
+  });
+
+  testWidgets('鼠标操作的平台：测试 URL 填错又收起了那一节：保存时展开给人看', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      await tester.enterText(find.widgetWithText(TextFormField, 'https://example.com/latency'), 'example.com');
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('example.com'), findsNothing, reason: '前提：收起了');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('example.com'), findsOneWidget);
+      expect(find.text('要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(profiles.getProfile(profileId)!.testUrl, 'https://example.com/latency');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   group('鼠标操作的平台：在更新周期、User-Agent、测试 URL 里按回车就保存', () {
     Future<void> enterAndSubmit(WidgetTester tester, Finder field, String text) async {
       await tester.ensureVisible(field);

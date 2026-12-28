@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
@@ -712,6 +713,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
                 layout.connected != previous.connected)) {
           _spotMoved = true;
         }
+        final groupsByTag = {for (final g in state.groups) g.tag: g};
         return GridView.builder(
           // 每个分组一个网格、一个滚动位置：切到别的组不带着上一组的位置
           key: ValueKey('tv-proxy-grid-${group.tag}-$_gridGeneration'),
@@ -731,6 +733,7 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
             sortedItems[index],
             radius: tileRadius(index: index, count: sortedItems.length, columns: columns),
             note: note,
+            groups: groupsByTag,
           ),
         );
       },
@@ -840,12 +843,16 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
     ClientGroupItem item, {
     required BorderRadius radius,
     required String? note,
+    required Map<String, ClientGroup> groups,
   }) {
     final tone = AppTone.of(context);
     final selected = group.selected == item.tag;
     final pickable = note == null;
     // 测过但没有结果（逐个测速时测不通，或整组测速过了超时还没有结果）写「超时」
-    final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: item.urlTestTime, node: item.tag);
+    // 这一项是分组、自己没有测速记录时，写它最后落到的那个节点的延迟
+    final (last, landed) = landedNodeOf(item.tag, groups);
+    final shown = latencyShownFor(item, landed);
+    final timedOut = latencyVerdicts.timedOut(group.tag, urlTestTime: shown.time, node: last);
     final card = TvCard(
       key: ValueKey('tv-proxy-card-${item.tag}'),
       // 格子左右挨着格子：放大时每边多出来的不超过缝
@@ -874,8 +881,8 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
           ),
           const SizedBox(width: 10),
           LatencyText(
-            delay: timedOut ? 0 : item.urlTestDelay,
-            tested: timedOut || item.urlTestTime != 0,
+            delay: timedOut ? 0 : shown.delay,
+            tested: timedOut || shown.time != 0,
             size: TvStyle.title,
             unitSize: 12,
             timeoutSize: TvStyle.label,

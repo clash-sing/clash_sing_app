@@ -101,9 +101,9 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
     final originalRows = originalRowsOf(rulesState.originalRules);
-    // 正在多选时按返回：先退出多选
+    // 正在多选时按返回：先退出多选。平板上打开了日志、这一页盖在下面时不归它管
     return PopScope(
-      canPop: !_selecting,
+      canPop: !_selecting || !TickerMode.valuesOf(context).enabled,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _selecting) _setSelecting(false);
       },

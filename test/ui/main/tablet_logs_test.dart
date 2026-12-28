@@ -105,4 +105,17 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(find.textContaining('first line'), findsOneWidget);
   });
+
+  testWidgets('看过日志以后在设置里放开了更多级别：再进日志页，新级别的行收得到', (tester) async {
+    rig.vpn.push(const VpnState(proxyState: ProxyStarting()));
+    await rig.pump(tester, width: 1100);
+    await go(tester, '日志');
+    await go(tester, '设置');
+    SettingsStorage().logLevel = LogLevel.debug;
+    await go(tester, '日志');
+    box.lines.add([ClientLog(level: 5, message: 'DEBUG lookup node-a')]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('lookup node-a'), findsOneWidget);
+  });
 }

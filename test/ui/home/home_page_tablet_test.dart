@@ -365,14 +365,14 @@ void main() {
     expect(page(tester).pixels, 60, reason: '转屏以后滚动位置丢了');
   });
 
-  testWidgets('横过来的手机（很矮）：仍是一列，代理组点开才展开；内容最宽 640', (tester) async {
+  testWidgets('横过来的手机（很矮）：仍是一列，代理组点开才展开；和节点、订阅页一样铺满页面区', (tester) async {
     await pump(tester, phoneLandscape, state: connectedState());
     expect(nodes, findsNothing);
     expect(group, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await pump(tester, const Size(900, 372), state: connectedState());
     expect(nodes, findsNothing);
-    expect(tester.getRect(subscription).right, lessThanOrEqualTo(640));
+    expect(tester.getRect(subscription).right, 900 - 14);
   });
 
   testWidgets('竖屏、字号放得很大：状态那一段放不下时回到一整页滚动，不溢出', (tester) async {

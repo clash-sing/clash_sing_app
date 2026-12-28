@@ -118,20 +118,23 @@ class RuleConfig {
   /// 格式检查。Windows 上写法不同的另给一份。
   String? get regex => _windows ? _windowsRegex ?? _regex : _regex;
 
-  /// 别的语言里能用、内核（Go 的 regexp）不支持的正则写法：前后断言、原子组、注释、反向引用，
-  /// 和它不认得的 `\字母`（如 `\u0041`）。
-  static final _refusedByCore = RegExp(r'\(\?(?:[=!>#]|<[=!])|\\(?![abfnrtvdDsSwWBAzCQEpPx])[A-Za-z1-9]');
+  /// 别的语言里能用、内核（Go 的 regexp）不支持的正则写法：前后断言、原子组、注释，
+  static final _groupRefusedByCore = RegExp(r'\(\?(?:[=!>#]|<[=!])');
+
+  /// 和反向引用、它不认得的 `\字母`（如 `\u0041`，在方括号里也不认得）。
+  static final _escapeRefusedByCore = RegExp(r'\\(?![abfnrtvdDsSwWBAzCQEpPx])[A-Za-z1-9]');
 
   /// [value] 的格式对不对。写错的正则内核编译不了，会拒收整份配置。
   bool accepts(String value) {
     final regex = this.regex;
     if (regex != null) return RegExp(regex).hasMatch(value);
     if (name != RuleRegistry.domainRegex) return true;
-    // 转义的标点、方括号里的字不是写法，先去掉再找
-    final bare = value.replaceAll(RegExp(r'\\[^A-Za-z0-9]'), '').replaceAll(RegExp(r'\[\^?\]?[^\]]*\]'), '');
-    if (_refusedByCore.hasMatch(bare)) return false;
-    // `(?i)`、`(?P<a>…)` 这类写法只有内核认得，这里编译不了，不检查
-    if (value.contains('(?')) return true;
+    // 转义的标点不是写法，先去掉再找；方括号里的括号也不是
+    final bare = value.replaceAll(RegExp(r'\\[^A-Za-z0-9]'), '');
+    if (_escapeRefusedByCore.hasMatch(bare)) return false;
+    if (_groupRefusedByCore.hasMatch(bare.replaceAll(RegExp(r'\[\^?\]?[^\]]*\]'), ''))) return false;
+    // `(?i)`、`(?P<a>…)`、`\x{4e00}` 这类写法只有内核认得，这里编译不了，不检查
+    if (value.contains('(?') || value.contains(r'\x{')) return true;
     try {
       RegExp(value);
       return true;

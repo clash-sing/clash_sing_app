@@ -567,9 +567,7 @@ class _SubCard extends StatelessWidget {
       expireAt: expiryDate(profile.expireAt),
     );
     return Row(
-      // 订阅名和右边的大数字在同一条基线上
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+      // 两段各自在行里上下居中：更新失败多一行字时也一样
       children: [
         Expanded(
           flex: 5,

@@ -65,7 +65,8 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
         if (_c.value == 0 && !widget.open) return const SizedBox(width: double.infinity);
         return ClipRect(
           child: Align(
-            alignment: Alignment.topCenter,
+            // 内容可能比这一栏窄（按钮折行以后）：靠左，和上下的内容对齐
+            alignment: AlignmentDirectional.topStart,
             heightFactor: _t.value,
             // 正在收起的内容不再接点击（例如收到一半的「删除」）
             child: IgnorePointer(

@@ -36,4 +36,14 @@ void main() {
     await check(Motion.close);
     expect(fade, findsNothing);
   });
+
+  testWidgets('里面的内容比这一栏窄：靠左放，和上下的内容对齐', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [Unfold(open: true, child: const SizedBox(key: ValueKey('narrow'), width: 100, height: 20))],
+      ),
+    ));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('narrow'))).dx, 0);
+  });
 }

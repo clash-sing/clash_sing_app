@@ -679,7 +679,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (profileId <= 0) {
       return LayoutBuilder(
         builder: (context, box) => homeShellLayoutOf(box.biggest, textScale: textScale) == HomeShellLayout.page
-            ? column
+            ? page
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -775,7 +775,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           child: status,
         );
         return switch (homeShellLayoutOf(box.biggest, textScale: textScale)) {
-          HomeShellLayout.page => column,
+          // 横过来的手机：铺满页面区，和节点页、订阅页一样宽
+          HomeShellLayout.page => page,
           HomeShellLayout.split => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2600,13 +2601,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     return _memberLatency = {
       for (final item in home.items ?? const <ClientGroupItem>[])
         item.tag: () {
-          var last = item.tag;
-          ClientGroupItem? landed;
-          for (final seen = <String>{}; seen.add(last) && byTag[last] != null;) {
-            final group = byTag[last]!;
-            last = group.selected;
-            landed = group.items?.where((i) => i.tag == last).firstOrNull;
-          }
+          final (last, landed) = landedNodeOf(item.tag, byTag);
           final shown = latencyShownFor(item, landed);
           final timedOut = {home.tag, tested}.any(
             (key) => latencyVerdicts.timedOut(key, urlTestTime: shown.time, node: last),
@@ -2616,10 +2611,11 @@ class _HomePageMobileState extends State<HomePageMobile>
     };
   }
 
-  /// 延迟变了只重建展开的列表；收着的时候不跟着变，展开那一下整块会重建。
+  /// 延迟变了只重建展开的列表；收着的时候不跟着变，展开那一下整块会重建。那时 builder 拿到的
+  /// 仍是上一次重建时的状态（中间的都被 buildWhen 挡掉了），所以现读。
   Widget _buildGroupPicker((List<GroupOption>, String?) view) => BlocBuilder<GroupCubit, GroupState>(
     buildWhen: (_, _) => _groupOpen,
-    builder: (context, groups) => _buildPicker(view, _latencyOf(groups)),
+    builder: (context, _) => _buildPicker(view, _latencyOf(context.read<GroupCubit>().state)),
   );
 
   Widget _buildPicker((List<GroupOption>, String?) view, Map<String, ({int delay, bool tested})> latency) {

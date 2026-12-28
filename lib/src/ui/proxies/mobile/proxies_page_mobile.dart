@@ -1649,6 +1649,18 @@ class _Appear extends StatelessWidget {
   );
 }
 
+/// 从 [tag] 起一路选下去最后落到哪个节点；[tag] 本身就是节点时是它自己（后一项为 null）。
+(String, ClientGroupItem?) landedNodeOf(String tag, Map<String, ClientGroup> groups) {
+  var last = tag;
+  ClientGroupItem? landed;
+  for (final seen = <String>{}; seen.add(last) && groups[last] != null;) {
+    final group = groups[last]!;
+    last = group.selected;
+    landed = group.items?.where((i) => i.tag == last).firstOrNull;
+  }
+  return (last, landed);
+}
+
 /// 节点页的一块上显示谁的延迟。[finalItem] 是这一项（一个分组）最后落到的节点；这一项本身
 /// 就是节点时为 null。分组这一项自己没有测速记录、最终节点有的话，用最终节点的。
 ({int time, int delay}) latencyShownFor(ClientGroupItem item, ClientGroupItem? finalItem) {
