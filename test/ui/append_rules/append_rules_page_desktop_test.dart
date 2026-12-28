@@ -235,6 +235,22 @@ void main() {
 
 
   group('工具行', () {
+  testWidgets('填到一半换范围：填的内容、匹配方式还在，加到换过去的那一层；去向里的代理组换回默认', (tester) async {
+    await pump(tester, groups: ['节点选择', '备用组']);
+    await tester.enterText(input, 'example');
+    await tester.pump();
+    await pick(tester, 'rule-type', '域名关键字');
+    await pick(tester, 'rule-target', '备用组');
+
+    await tester.tap(inside('rule-scope', '全局规则'));
+    await settle(tester);
+    expect(text(tester).text, 'example');
+    await add(tester);
+    await settle(tester);
+    expect(stored(), ['domain_keyword=example>match']);
+    expect(stored(profileId: 1), isEmpty);
+  }, variant: windows);
+
   testWidgets('在侧栏的框架里：标题是「规则」，和侧栏那一项同一个词', (tester) async {
     await pump(tester);
     expect(find.text('规则'), findsOneWidget);

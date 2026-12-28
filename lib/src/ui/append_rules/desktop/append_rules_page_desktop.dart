@@ -493,8 +493,6 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                   Padding(
                     padding: inset,
                     child: RuleToolRow(
-                      // 换范围时换一个新的
-                      key: ValueKey('rule-tools-${widget.profileId}'),
                       profileId: widget.profileId,
                       groups: state.groups,
                       quiet: pending,

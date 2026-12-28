@@ -55,6 +55,9 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   bool _selecting = false;
   final Set<int> _picked = {};
 
+  /// 换范围时整个列表换成新的一个，正在填的那一条靠这个 key 搬过去。
+  final _form = GlobalKey();
+
   void _setSelecting(bool on) => setState(() {
     _selecting = on;
     _picked.clear();
@@ -63,9 +66,8 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   @override
   void didUpdateWidget(AppendRulesPageMobile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 换了范围：表单换成新的一个（key 带着数据域），是收着的；多选也退出
+    // 换了范围：退出多选。正在填的那一条留着
     if (oldWidget.profileId != widget.profileId) {
-      _formOpen = false;
       _selecting = false;
       _picked.clear();
     }
@@ -265,11 +267,10 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
-                      // 换范围时换一个新的（key 带着数据域）
                       child: ValueListenableBuilder<bool>(
                         valueListenable: cubit.pendingReconnect,
                         builder: (context, pending, _) => AddRuleInline(
-                          key: ValueKey('add-rule-$profileId'),
+                          key: _form,
                           profileId: profileId,
                           groups: rulesState.groups,
                           joinBottom: entries.isNotEmpty,

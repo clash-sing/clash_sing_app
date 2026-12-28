@@ -783,6 +783,33 @@ void main() {
     expect(page().profileId, 2);
   });
 
+  testWidgets('填到一半换范围：表单仍展开着，填的内容还在，加到换过去的那一层', (tester) async {
+    final h = await bootstrapDb(tester);
+    late int id;
+    await tester.runAsync(() async {
+      id = await h.profiles.addProfile(
+        entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+        configJson: '{}',
+      );
+    });
+    await pumpPage(tester, initialProfileId: id, switchScope: true);
+    await tester.tap(find.byKey(const ValueKey('add-rule')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('rule-value')), 'example.com');
+    await tester.pump();
+
+    final scope = tester.getRect(find.byKey(const ValueKey('rule-scope')));
+    await tester.tapAt(Offset(scope.right - scope.width / 4, scope.center.dy));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppendRulesPageMobile>(find.byType(AppendRulesPageMobile)).profileId, id);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('rule-value'))).controller!.text, 'example.com');
+    await tester.tap(find.byKey(const ValueKey('rule-confirm')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(h.rules.globalRules(), isEmpty);
+    expect([for (final r in h.rules.rulesOf(id)) r.value], ['example.com']);
+  });
+
   testWidgets('看着「全局规则」时当前订阅换了：不受影响，仍是全局规则', (tester) async {
     await bootstrapDb(tester);
     await pumpPage(tester, initialProfileId: 2, switchScope: true);
