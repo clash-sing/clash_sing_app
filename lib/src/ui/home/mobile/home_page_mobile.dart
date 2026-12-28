@@ -2590,9 +2590,11 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   Map<String, ({int delay, bool tested})> _latencyOf(GroupState groups) {
     final cubit = context.read<HomeProxiesCubit>();
-    final byTag = {for (final g in groups.groups) g.tag: g};
-    final home = byTag[cubit.state.defaultGroup];
+    final chain = {for (final g in groups.groups) g.tag: g};
+    final home = chain[cubit.state.defaultGroup];
     if (home == null) return _memberLatency;
+    // [groups] 里只有正在用的那条链上的组，没选中的分组落到哪个节点要看内核给的全部组
+    final byTag = {for (final g in context.read<VpnBloc>().state.groups ?? const <ClientGroup>[]) g.tag: g, ...chain};
     // 整组测速按时间估的「超时」只对测的那一组算数：在节点页测的是这一组，在主页测的可能是里面的一组
     final tested = cubit.getSelectedGroup() == home.tag ? homeLatencyKey(home.tag) : home.tag;
     return _memberLatency = {

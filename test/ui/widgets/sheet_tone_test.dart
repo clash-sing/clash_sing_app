@@ -73,6 +73,20 @@ void main() {
     });
   }
 
+  testWidgets('危险的确认，深色：红块上的字还是页面底色那样的深色，不跟着面板变蓝', (tester) async {
+    showConfirmSheet(
+      await host(tester, Brightness.dark),
+      title: '标题',
+      confirmLabel: '删除',
+      destructive: true,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.text('删除')).style!.color,
+      AppTone.resolve(Brightness.dark, connected: true).page,
+    );
+  });
+
   testWidgets('更新弹窗，深色：和底部面板同一个底色', (tester) async {
     final context = await host(tester, Brightness.dark);
     showDialog<void>(

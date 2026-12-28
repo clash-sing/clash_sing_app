@@ -863,6 +863,8 @@ Future<bool> showConfirmSheet(
     );
     return ok ?? false;
   }
+  // 红块上的字用页面的底色，不用面板的（深色主题里面板是蓝的）
+  final onBad = AppTone.of(context).page;
   final ok = await showTouchSheet<bool>(
     context,
     isScrollControlled: false,
@@ -934,7 +936,7 @@ Future<bool> showConfirmSheet(
                     confirmLabel,
                     true,
                     destructive ? tone.bad : tone.sel,
-                    destructive ? tone.page : tone.onSel,
+                    destructive ? onBad : tone.onSel,
                     const BorderRadius.horizontal(left: inner, right: outer),
                     const ValueKey('confirm-ok'),
                   ),

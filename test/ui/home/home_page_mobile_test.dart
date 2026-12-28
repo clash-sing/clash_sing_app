@@ -1339,6 +1339,26 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('没选中的分组自己没有测速记录：写它落到的那个节点的延迟，和节点页一样', (tester) async {
+      final inner = ClientGroup(
+        tag: 'node-2',
+        type: OutboundType.urltest,
+        selectable: false,
+        selected: 'inner',
+        isExpand: false,
+        items: [ClientGroupItem(tag: 'inner', type: OutboundType.socks, urlTestTime: 1, urlTestDelay: 77)],
+      );
+      // 派生状态里只有正在用的那条链上的组，没选中的分组要到内核给的全部组里找
+      final state = groups({0: 48});
+      final rig = await open(tester, nodes: 4, groupState: state);
+      rig.vpn.push(rig.vpn.state.copyWith(groups: [...state.groups, inner]));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('77 ms'), findsOneWidget);
+      expect(inList('--'), findsNWidgets(2));
+    });
+
     testWidgets('测速测不通的写「超时」，内核留着的上一次的延迟不用', (tester) async {
       await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
       await tester.pumpAndSettle();
