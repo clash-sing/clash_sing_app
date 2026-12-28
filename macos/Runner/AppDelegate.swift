@@ -163,6 +163,8 @@ class AppDelegate: FlutterAppDelegate {
     case "showWindow":
       revealMainWindow()
       result(nil)
+    case "getReduceMotion":
+      result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     case "getAutoStartEnabled":
       result(SMAppService.mainApp.status == .enabled)
     case "setAutoStartEnabled":

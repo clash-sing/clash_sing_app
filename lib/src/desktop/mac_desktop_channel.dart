@@ -93,6 +93,9 @@ class MacDesktopChannel {
     }
   }
 
+  /// 系统的「减弱动态效果」开没开。
+  Future<bool> getReduceMotion() async => await _channel.invokeMethod<bool>('getReduceMotion') ?? false;
+
   /// 唤起并激活 macOS 主窗口（配合托盘菜单点击「显示窗口」从后台/隐藏态切到前台）。
   Future<void> showWindow() async {
     if (!io.Platform.isMacOS) return;

@@ -121,7 +121,7 @@ lib/
     ├── common/            # app_router（GoRouter）、pubspec_reader（运行时读版本号）、rule_definition（规则类型注册表）、dropdown_state_service（下拉菜单状态广播）、update_checker（版本检查）、app_updater（安卓和 Windows 的 App 内更新）、release_signature（Windows：核对 SHA256SUMS 的签名，发版公钥在这里）、subscription_auto_updater（订阅自动更新调度）、background_subscription_update（安卓：界面进程不在时由系统任务更新订阅）、emoji_font_loader（Windows 彩色 emoji 字体）、cjk_font_loader（Windows 随包的中文字体 CsSansSC）
     ├── constants/         # 常量（排序模式、日志级别、追加规则目标等）
     ├── data/              # api/（DioClient 网络层）+ models/（json_serializable 数据模型）
-    ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按代理状态与设置停代理）、WindowsInstaller（App 内更新：启动安装程序，管理员确认后退出 App）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、window_wash / frame_front（连上、断开时外框从下往上换颜色）、speed_history（网速曲线）、smooth_wheel（Windows 上滚轮的平滑滚动，对所有页面生效）
+    ├── desktop/           # 桌面端服务与桌面专属表现：TrayService（托盘 + 菜单模型）、AutoStartService（开机自启）、ExitProxyService（退出时按代理状态与设置停代理）、WindowsInstaller（App 内更新：启动安装程序，管理员确认后退出 App）、desktop_platform / desktop_shortcuts / desktop_look（平台判定、快捷键、鼠标平台尺寸与配色）、initial_window / window_caption_bar（窗口初始化与自绘标题栏）、window_wash / frame_front（连上、断开时外框从下往上换颜色）、reduced_motion（读系统有没有关动画）、speed_history（网速曲线）、smooth_wheel（Windows 上滚轮的平滑滚动，对所有页面生效）
     ├── storage/           # 持久化：SettingsStorage（MMKV 偏好）、SettingsResolver（按订阅回退解析 UA / 测试 URL / 证书校验）、db/（drift：AppDatabase、ProfileRepository、AppendRuleRepository、LegacyMigrator / migration_runner）
     ├── theme/             # Material 3 主题（明暗模式）、桌面配色 app_tone、设计尺寸 design_scale、出厂屏幕密度 stable_density、TV 主题
     ├── tv/                # TV 形态检测 TvDetectService、局域网 Web 导入服务（见「Android TV 形态」）

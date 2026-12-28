@@ -33,6 +33,7 @@ import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/reduced_motion.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/main/destop/main_page_desktop.dart'
     show desktopSettingsRequest;
@@ -130,6 +131,7 @@ void main(List<String> args) async {
       (io.Platform.isMacOS &&
           (args.contains(autoStartArg) || AutoStartService.instance.launchedAtLogin));
   await prepareDesktopWindow();
+  await ReducedMotion.instance.refresh();
   await TrayService.instance.init();
   // Windows 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
   if (io.Platform.isWindows && AutoStartService.instance.isEnabled) {
@@ -391,6 +393,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   // 最大化时只记「是最大化的」，位置和尺寸留着还原以后的那一份
   @override
   void onWindowFocus() {
+    unawaited(ReducedMotion.instance.refresh());
     if (io.Platform.isMacOS) {
       unawaited(AutoStartService.instance.refresh());
     }
@@ -439,7 +442,11 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => isDesktopPlatform
+      ? ReducedMotionScope(motion: ReducedMotion.instance, child: Builder(builder: _build))
+      : _build(context);
+
+  Widget _build(BuildContext context) {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
     // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（不弹的几种情况见 VpnErrorListener）
@@ -448,7 +455,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
     final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
       child: MaterialApp.router(
-        themeAnimationDuration: Motion.tone,
+        themeAnimationDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
         scaffoldMessengerKey: scaffoldMessengerKey,
         onGenerateTitle: (context) => S.of(context).appTitle,
         theme: themes.$1,
@@ -482,7 +489,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                 // 鼠标操作的平台上汉字写明用哪个字体：繁体界面用繁体的系统字体
                 traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
               ),
-              duration: Motion.tone,
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
               child: Builder(
                 builder: (context) {
