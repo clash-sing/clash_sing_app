@@ -278,6 +278,9 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
           builder: (context, selected) => _body(
             context,
             shown,
+            // 换当前订阅时两种样子各画一份：焦点只挂在能点的那一份上。两份都挂的话，
+            // 滑完撤掉一份时焦点跟着丢，这一行也不再接焦点
+            focusNode: selected == current ? widget.focusNode : null,
             current: selected,
             active: hovered || _menuOpen,
             menu: menu,
@@ -291,6 +294,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
   Widget _body(
     BuildContext context,
     SubscriptionItemEntry entry, {
+    required FocusNode? focusNode,
     required bool current,
     required bool active,
     required List<ContextMenuItem> menu,
@@ -376,7 +380,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     return Pressable(
       scale: 1,
       hoverDim: false,
-      focusNode: widget.focusNode,
+      focusNode: focusNode,
       focusRadius: PointerDensity.rowRadius,
       focusColor: tone.sel,
       selected: current,
