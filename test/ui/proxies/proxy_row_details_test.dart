@@ -1,4 +1,6 @@
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
@@ -142,6 +144,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('复制名称'), findsNothing);
       expect(lit(), isFalse);
+    });
+  });
+
+  // 「|」后面那一截是区分两个组的：不写它，两行一模一样
+  for (final width in [624.0, 420.0]) {
+    testWidgets('$width 宽：名字只在「|」后面不同的两个代理组，分得开，也都看得到现在用的节点', (tester) async {
+      await run(tester, () async {
+        await ProxiesScrollRig().open(
+          tester,
+          {
+            'proxy': [('香港 | 自动', 40), ('香港 | 手动', 40), ('node-c', 8)],
+            '香港 | 自动': [('日本 01', 40)],
+            '香港 | 手动': [('日本 01', 40)],
+          },
+          size: Size(width, 668),
+          textScale: kDesktopTextScale,
+        );
+        for (final (group, tail) in [('香港 | 自动', '自动'), ('香港 | 手动', '手动')]) {
+          expect(inRow(group, find.textContaining(tail, findRichText: true)), findsOneWidget, reason: group);
+          expect(inRow(group, find.textContaining('→ 日本 01', findRichText: true)), findsOneWidget, reason: group);
+        }
+      });
+    });
+  }
+
+  testWidgets('多列的格子：两个组的主名字一样时也写「|」后面那一截', (tester) async {
+    await run(tester, () async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light, connected: false),
+          locale: const Locale('zh'),
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(
+            body: SizedBox(
+              width: 260,
+              child: ProxyTile(
+                name: '香港 | 自动',
+                delay: 40,
+                tested: true,
+                radius: BorderRadius.zero,
+                compact: true,
+                dense: true,
+                isGroup: true,
+                type: 'URLTest',
+                landing: '日本 01',
+                showSuffix: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(inRow('香港 | 自动', find.textContaining('自动', findRichText: true)), findsOneWidget);
+      expect(inRow('香港 | 自动', find.textContaining('→ 日本 01', findRichText: true)), findsOneWidget);
     });
   });
 }

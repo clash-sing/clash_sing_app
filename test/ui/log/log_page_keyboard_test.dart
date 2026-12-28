@@ -240,4 +240,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(other.hasPrimaryFocus, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('离开以后来了几千行，再回来：在最新一行，只排几屏的行', (tester) async {
+    await pump(tester, rows: 30);
+    shown.value = false;
+    await tester.pumpAndSettle();
+    await push(tester, 4000);
+    var built = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget case Text(:final textSpan?) when textSpan.toPlainText().contains('line ')) built++;
+    };
+    try {
+      shown.value = true;
+      await tester.pumpAndSettle();
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+    expect(find.textContaining('line ${n - 1};', findRichText: true).hitTestable(), findsOneWidget);
+    expect(built, lessThan(400), reason: '回来时排的行数');
+    // 前面的行都还在，接着来的也跟着
+    await push(tester, 1);
+    expect(pos(tester).pixels, pos(tester).maxScrollExtent);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(find.textContaining('line 0;', findRichText: true).hitTestable(), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('只比一屏多一点：按 Home 停在最上面，来了新行也不走', (tester) async {
+    await pump(tester, rows: 60);
+    final p = pos(tester);
+    tester.view.physicalSize = Size(800, 700 + p.maxScrollExtent - p.minScrollExtent - 12);
+    await tester.pumpAndSettle();
+    expect(p.maxScrollExtent - p.minScrollExtent, closeTo(12, 4));
+    expect(p.pixels, p.maxScrollExtent);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(p.pixels, p.minScrollExtent);
+    await push(tester, 1);
+    expect(p.pixels, p.minScrollExtent);
+  }, variant: desktop);
 }

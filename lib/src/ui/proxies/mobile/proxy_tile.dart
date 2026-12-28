@@ -247,13 +247,12 @@ class ProxyTile extends StatelessWidget {
     final showType = compact ? type != null : typeWidth != null;
     final now = isGroup && landing != null ? '→ ${splitFlag(splitNodeName(landing!).primary).$2}' : null;
     final second = isGroup ? now : type;
-    final tail = isGroup && showType
-        ? null
+    final suffix = compact && !showSuffix ? null : parts.secondary;
+    final tail = isGroup
+        ? [?suffix, if (!showType) ?now].join('  ')
         : via != null
         ? '→ ${splitNodeName(via!).primary}'
-        : compact && !showSuffix
-        ? null
-        : parts.secondary;
+        : suffix;
     // 名字前面的记号（国旗、代理组的方块）占一样宽的一格：后面的名字从同一条线开始。国旗看得见的左边
     // 贴着这一格的左边（和列头、标题的字对齐），方块在国旗的中线上
     final flagSize = MediaQuery.textScalerOf(context).scale(_flagSize);

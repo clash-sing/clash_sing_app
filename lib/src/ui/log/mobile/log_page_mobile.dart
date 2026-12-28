@@ -131,16 +131,19 @@ class _LogPageMobileState extends State<LogPageMobile> {
         at = logs.indexWhere(later.contains);
       }
     }
-    if (at < 0 || logs.length - at < screen) at = math.max(0, logs.length - 2 * screen);
+    // 跟着最新一行时分界离得太远（离开这一页以后来了几千行）：到最底下要把中间的都排一遍，换近一点
+    final far = _follow && !_selecting && logs.length - at > 10 * screen;
+    if (at < 0 || far || logs.length - at < screen) at = math.max(0, logs.length - 2 * screen);
     _anchor = logs[at];
     return at;
   }
 
   /// 去最上面：从第一行开始往下排，中间的不用排。
   void _toStart() {
-    _follow = false;
     setState(() => _anchor = _rows.first);
     _scroll.jumpTo(0);
+    // 放在跳完以后：内容只比一屏多一点时，跳的那一下会被当成「还在最底下」（见 _onScroll）
+    _follow = false;
   }
 
   /// [asked]：人按了 End，选着文字也去。

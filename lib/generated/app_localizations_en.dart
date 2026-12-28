@@ -98,7 +98,7 @@ class SEn extends S {
 
   @override
   String get permanentlyDeniedNotificationPermissionTip =>
-      'Notification permission has been permanently denied. You need to go to your phone’s:\n’Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
+      'Notification permission has been permanently denied. You need to go to your phone’s:\n\'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
 
   @override
   String get deniedLocalNetworkPermissionTip =>

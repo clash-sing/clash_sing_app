@@ -211,13 +211,14 @@ class ContextMenuRegion extends StatelessWidget {
   final List<ContextMenuItem> items;
 
   /// 菜单打开、关上时各叫一次：菜单开着时 [child] 可以一直画成鼠标停着的样子，看得出是对哪一项的。
+  /// 关上时这一块可能已经不在了（列表重新排过）：接的一方自己看还在不在。
   final ValueChanged<bool>? onOpenChanged;
   final Widget child;
 
   Future<void> _open(BuildContext context, Offset position) async {
     onOpenChanged?.call(true);
     await showContextMenuAt(context, position, items);
-    if (context.mounted) onOpenChanged?.call(false);
+    onOpenChanged?.call(false);
   }
 
   @override

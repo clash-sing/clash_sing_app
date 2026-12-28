@@ -387,4 +387,29 @@ void main() {
       expect(tester.getSize(find.byType(PopupMenuItem<int>)).width, 280);
     });
   });
+
+  testWidgets('菜单开着时那一项换了位置、被重建：关上时照样通知', (tester) async {
+    final seen = <bool>[];
+    Widget page(Key key) => MaterialApp(
+      theme: lightTheme,
+      home: Scaffold(
+        body: Center(
+          child: ContextMenuRegion(
+            key: key,
+            items: [ContextMenuItem(label: '复制名称', onSelected: () {})],
+            onOpenChanged: seen.add,
+            child: const Text('target'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(page(const ValueKey(1)));
+    await tester.tap(find.text('target'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page(const ValueKey(2)));
+    expect(seen, [true]);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(seen, [true, false]);
+  });
 }
