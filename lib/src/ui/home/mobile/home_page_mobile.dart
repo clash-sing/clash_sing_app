@@ -1678,7 +1678,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                   if (under.isNotEmpty)
                                     TextSpan(
                                       text: '  $under',
-                                      style: quiet.copyWith(fontWeight: FontWeight.w500),
+                                      style: quiet.copyWith(fontWeight: AppType.medium),
                                     ),
                                 ],
                               ),

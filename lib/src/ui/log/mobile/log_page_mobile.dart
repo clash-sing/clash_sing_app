@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -344,7 +345,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                                           logLevelLabel(S.of(context), level),
                                           style: TextStyle(
                                             fontSize: 14,
-                                            fontWeight: isDesktopPlatform ? (on ? FontWeight.w700 : FontWeight.w500) : FontWeight.w700,
+                                            fontWeight: isDesktopPlatform ? (on ? FontWeight.w700 : AppType.medium) : FontWeight.w700,
                                             color: on && !isDesktopPlatform ? tone.onSel : tone.ink,
                                           ),
                                         ),

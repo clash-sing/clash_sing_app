@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
@@ -346,7 +347,7 @@ class ProxyTile extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         height: 1.3,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: selected ? FontWeight.w700 : AppType.medium,
         color: selected ? tone.sel : tone.ink,
       ),
     );
@@ -390,7 +391,7 @@ class ProxyTile extends StatelessWidget {
             name: name,
             secondary: via == null ? null : '→ $via',
             fontSize: 13,
-            weight: selected ? FontWeight.w700 : FontWeight.w500,
+            weight: selected ? FontWeight.w700 : AppType.medium,
             color: dark ? tone.onSel : tone.ink,
             mutedColor: dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut,
           ),
@@ -418,7 +419,7 @@ class ProxyTile extends StatelessWidget {
 
   Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
-    const nameStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
+    final nameStyle = TextStyle(fontSize: 13, fontWeight: AppType.medium, height: 1.3);
     // 系统开了粗体时 Text 会自己加粗：量的时候也按粗体
     final tailStyle = TextStyle(
       fontSize: 11,

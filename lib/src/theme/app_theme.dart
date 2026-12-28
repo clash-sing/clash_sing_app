@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -54,6 +55,11 @@ abstract final class AppType {
 
   /// 标题：应用名、状态词、页内标题。
   static const double s16 = 16;
+
+  /// 比常规重一档、又不到粗体的字（没选中的节点名）。Windows 上汉字只有常规和粗体两档：写 500 时汉字
+  /// 落到 400、数字是 500，同一个名字里数字比汉字粗，所以用 400。
+  static FontWeight get medium =>
+      defaultTargetPlatform == TargetPlatform.windows ? FontWeight.w400 : FontWeight.w500;
 
   static TextStyle numerals({
     required double fontSize,
@@ -322,7 +328,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
       labelColor: tone.ink,
       unselectedLabelColor: tone.mut,
       labelStyle: textTheme.titleSmall,
-      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: AppType.medium),
       indicatorColor: tone.sel,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: Colors.transparent,
