@@ -770,12 +770,12 @@ class SheetTone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tone = AppTone.of(context).sheet(theme.brightness);
     return Theme(
       data: theme.copyWith(
-        extensions: [
-          ...theme.extensions.values.where((e) => e is! AppTone),
-          AppTone.of(context).sheet(theme.brightness),
-        ],
+        // 没有指定颜色的拼块取的是主题里的这一项
+        colorScheme: theme.colorScheme.copyWith(surfaceContainerLow: tone.card),
+        extensions: [...theme.extensions.values.where((e) => e is! AppTone), tone],
       ),
       child: child,
     );

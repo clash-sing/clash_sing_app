@@ -39,7 +39,17 @@ void main() {
         child: const Text('甲'),
       ),
     ),
+    '不写颜色的拼块': (c) => showTouchSheet<void>(
+      c,
+      builder: (_) => Tile(radius: BorderRadius.zero, onTap: () {}, child: const Text('甲')),
+    ),
   };
+
+  /// 画出来的拼块底色（不写颜色时由主题给，看 `Tile.color` 看不出来）。
+  Set<Color?> painted(WidgetTester tester) => tester
+      .widgetList<DecoratedBox>(find.descendant(of: find.byType(Tile), matching: find.byType(DecoratedBox)))
+      .map((b) => (b.decoration as BoxDecoration).color)
+      .toSet();
 
   for (final MapEntry(key: name, value: open) in opens.entries) {
     for (final connected in [false, true]) {
@@ -48,7 +58,7 @@ void main() {
         open(await host(tester, Brightness.dark, connected: connected));
         await tester.pumpAndSettle();
         expect(surface(tester, BottomSheet), tone.bar);
-        final tiles = tester.widgetList<Tile>(find.byType(Tile)).map((t) => t.color).toSet();
+        final tiles = painted(tester);
         expect(tiles, contains(tone.sheet(Brightness.dark).card));
         expect(tiles, isNot(contains(tone.card)));
       });
@@ -59,7 +69,7 @@ void main() {
       open(await host(tester, Brightness.light));
       await tester.pumpAndSettle();
       expect(surface(tester, BottomSheet), tone.page);
-      expect(tester.widgetList<Tile>(find.byType(Tile)).map((t) => t.color), contains(tone.card));
+      expect(painted(tester), contains(tone.card));
     });
   }
 
