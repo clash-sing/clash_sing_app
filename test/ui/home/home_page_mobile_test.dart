@@ -2269,6 +2269,8 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('group-tile')), matching: find.text('inner (3)')),
         findsOneWidget,
       );
+      // 三个成员里一个是代理组：和节点页一样只数节点
+      expect(tester.widget<Text>(find.byKey(const ValueKey('proxy-group-count'))).data, ' · 2 个节点');
     });
 
     testWidgets('读屏名称和看得见的小字一致：能换节点时读提示、节点名和「超时」', (tester) async {
