@@ -522,7 +522,7 @@ class _SubCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            padding: const EdgeInsets.fromLTRB(0, 14, 18, 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -567,7 +567,9 @@ class _SubCard extends StatelessWidget {
       expireAt: expiryDate(profile.expireAt),
     );
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      // 订阅名和右边的大数字在同一条基线上
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
         Expanded(
           flex: 5,
@@ -576,6 +578,8 @@ class _SubCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Flexible(
                     child: Text(
@@ -722,7 +726,7 @@ class _CardFocus extends StatelessWidget {
 
 /// 卡片最右边的一颗胶囊（「更新」「删除」）。两颗一样宽：按几种写法里最长的那个留宽度，
 /// 「更新」变成「更新中」时不变宽，卡片里的读数不跟着挪。底色用页面色（`page`）：
-/// 卡片拿到焦点时底色换成 `bar`，胶囊用这两种颜色都会和卡片混在一起；深蓝的当前订阅上也是这个颜色。
+/// 用面板色会和卡片混在一起；深蓝的当前订阅上也是这个颜色。
 /// 胶囊拿到焦点时底色不变，只画描边。
 class _ActionChip extends StatelessWidget {
   const _ActionChip({

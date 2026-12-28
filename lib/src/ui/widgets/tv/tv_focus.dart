@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tv_style.dart';
 
-/// TV 上一块能拿焦点的面：底色、形状，拿到焦点时里面一圈描边、底色略深，并放大一点。
+/// TV 上一块能拿焦点的面：底色、形状，拿到焦点时里面一圈描边、放大一点，底色不变。
 ///
 /// 底色说状态（[selected] 是深蓝），描边说焦点（贴着块的边画在里面，形状跟着块的圆角走），
 /// 两者可以同时出现：深蓝的块拿到焦点时，描边用深蓝上的字色。见 [TvStyle]。
@@ -50,7 +50,7 @@ class TvSurface extends StatelessWidget {
   /// 每个角的圆角（拼块的形状，由 `tileRadius` 算出）。不给时按 [capsule] 取胶囊或 [TvStyle.radius]。
   final BorderRadius? radius;
 
-  /// 底色。不给时是面板色（拿到焦点时略深）；[selected] 时一律是深蓝。
+  /// 底色。不给时是面板色；[selected] 时一律是深蓝。
   final Color? color;
   final EdgeInsetsGeometry padding;
   final double minHeight;
@@ -59,7 +59,7 @@ class TvSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final dark = selected || primary;
-    final fill = dark ? tone.sel : (color ?? (focused ? tone.bar : tone.card));
+    final fill = dark ? tone.sel : (color ?? tone.card);
     final ink = dark ? tone.onSel : tone.ink;
     final surface = CustomPaint(
       painter: _FillPainter(color: fill, radius: radius, capsule: capsule),

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'tv_focus.dart';
 import 'tv_style.dart';
 
-/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、底色略深，并放大一点（见 [TvSurface]）。
+/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、放大一点，底色不变（见 [TvSurface]）。
 /// 一组挨着的卡片拼成一个大圆角矩形：圆角由 [radius] 给（`tileRadius`，见 [TvTileColumn]）。
 /// OK 键 / 空格 / 点击 触发 [onActivate]。方向键不在这里处理：交给外面（页面自己的按键处理，
 /// 或者框架默认的方向遍历）。
