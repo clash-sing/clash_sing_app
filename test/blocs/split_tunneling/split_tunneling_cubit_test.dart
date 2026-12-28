@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +46,33 @@ void main() {
     await pumpEventQueue();
     return cubit;
   }
+
+  for (final fails in [false, true]) {
+    test('应用列表读取中就离开这一页，读${fails ? '失败' : '完'}以后不再改状态', () async {
+      final reply = Completer<List<Object?>>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) => reply.future,
+      );
+      final cubit = SplitTunnelingCubit();
+      final loaded = cubit.load();
+      await cubit.close();
+      fails ? reply.completeError(PlatformException(code: 'x')) : reply.complete(const []);
+      await expectLater(loaded, completes);
+    });
+  }
+
+  test('重试读取期间「清空」不起作用：读完以后名单和看到的一样', () async {
+    final cubit = await createLoaded();
+    cubit.updateMode(SplitTunnelingMode.values.last);
+    cubit.selectAll(['com.example.a']);
+    final loading = cubit.load();
+    expect(cubit.state.isLoading, isTrue);
+    cubit.clearSelection();
+    expect(cubit.state.selectedPackages, {'com.example.a'}, reason: '读取中不能清空');
+    await loading;
+    expect(cubit.state.selectedPackages, {'com.example.a'});
+  });
 
   test('load 读取应用列表与持久化模式', () async {
     final cubit = await createLoaded();

@@ -47,6 +47,7 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
       _apps = result
           .map((e) => AppPackageModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
+      if (isClosed) return;
       emit(
         SplitTunnelingState(
           appList: _selectedFirst(selected),
@@ -57,6 +58,7 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
       );
     } catch (e, stack) {
       AppLogger.w('读不到应用列表', error: e, stackTrace: stack);
+      if (isClosed) return;
       emit(
         SplitTunnelingState(
           appList: const [],
@@ -101,8 +103,9 @@ class SplitTunnelingCubit extends Cubit<SplitTunnelingState> {
     emit(state.copyWith(selectedPackages: {...state.selectedPackages, ...packageNames}));
   }
 
-  /// 全部取消选中。
+  /// 全部取消选中。应用列表读取中不收：读完会按开始读时的名单写回来，清掉的又都选上。
   void clearSelection() {
+    if (state.isLoading) return;
     emit(state.copyWith(selectedPackages: <String>{}));
   }
 

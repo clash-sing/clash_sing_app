@@ -303,7 +303,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
                           apps.isEmpty ? null : () => cubit.selectAll([for (final a in apps) a.packageName]),
                         ),
                         const SizedBox(width: 4),
-                        _pill(l10n.clearSelection, state.selectedPackages.isEmpty ? null : cubit.clearSelection),
+                        _pill(
+                          l10n.clearSelection,
+                          state.isLoading || state.selectedPackages.isEmpty ? null : cubit.clearSelection,
+                        ),
                       ],
                     ),
                   ),
