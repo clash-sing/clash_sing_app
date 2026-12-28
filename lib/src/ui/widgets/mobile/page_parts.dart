@@ -912,39 +912,40 @@ class IdleActionButton extends StatelessWidget {
       button: true,
       enabled: !busy,
       label: spokenLabel ?? label,
-      // 读屏的点按：里面那一层整个被排除了，动作挂在这里
+      // 读屏的点按：里面那一层的点按和文字都不报，动作挂在这里。键盘焦点的标志由里面那一层给出
       onTap: busy ? null : onTap,
-      child: ExcludeSemantics(
-        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
-        child: FocusOutline(
-          radius: const BorderRadius.all(Radius.circular(999)),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Material(
-          color: quiet ? DesktopLook.fill(tone) : tone.sel,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            // 只在鼠标操作的平台出现
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 148),
-              height: PointerDensity.primary,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Center(
-                  widthFactor: 1,
-                  child: busy
-                      ? SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
-                        )
-                      : text,
+      // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
+      child: FocusOutline(
+        radius: const BorderRadius.all(Radius.circular(999)),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Material(
+            color: quiet ? DesktopLook.fill(tone) : tone.sel,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: busy ? null : onTap,
+              excludeFromSemantics: true,
+              // 只在鼠标操作的平台出现
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 148),
+                height: PointerDensity.primary,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Center(
+                    widthFactor: 1,
+                    child: ExcludeSemantics(
+                      child: busy
+                          ? SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
+                            )
+                          : text,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
           ),
         ),
       ),

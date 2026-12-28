@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -228,9 +229,11 @@ void main() {
       expect(tester.getSemantics(find.bySemanticsLabel('规则')), matchesSemantics(
         label: '规则', isButton: true, hasSelectedState: true, isSelected: true,
         hasEnabledState: true, isEnabled: true, hasTapAction: true,
+        // 桌面的读屏跟着键盘焦点走，要知道它能聚焦；安卓上不报
+        isFocusable: isDesktopPlatform, hasFocusAction: isDesktopPlatform,
       ));
       handle.dispose();
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows, TargetPlatform.macOS}));
   });
 
   group('SubscriptionReadout', () {

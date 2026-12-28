@@ -101,7 +101,6 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
       // 连接失败：滑块上的「!」读屏看不到，窄侧栏里也没有状态词。只给值，不主动播报
       value: widget.enabled && failed ? l10n.connectFailed : null,
       onTap: onTap,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: !blocked,
         mouseCursor: blocked ? MouseCursor.defer : SystemMouseCursors.basic,
@@ -109,7 +108,8 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
         onShowFocusHighlight: (v) {
           if (mounted && _focused != v) setState(() => _focused = v);
         },
-        child: GestureDetector(
+        // 名称和动作在外面给了，里面的不再读。只排除内容：键盘焦点的标志由上面那一层给出，读屏靠它跟着焦点走
+        child: ExcludeSemantics(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           // 可点的范围比看得见的轨道大一圈
@@ -192,7 +192,7 @@ class _ConnectSwitchState extends State<ConnectSwitch> with SingleTickerProvider
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }
