@@ -3,10 +3,32 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/data/api/ip_api.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('查到的出口地址不写进系统日志', () async {
+    final printed = <String?>[];
+    final old = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message);
+    addTearDown(() => debugPrint = old);
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: <String, dynamic>{'ip': '203.0.113.7', 'country_code': 'US', 'city': 'Test'},
+            ),
+          ),
+        ),
+      );
+    expect((await IpApi(dio: dio).getIpInfo()).ip, '203.0.113.7');
+    expect(printed.where((line) => line!.contains('203.0.113.7')), isEmpty);
+  });
+
   test('首个源返回不可解析内容时回退到下一个源', () async {
     final requested = <String>[];
     final dio = Dio();

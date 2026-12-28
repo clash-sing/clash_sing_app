@@ -84,6 +84,7 @@ bool onUncaughtError(Object error, StackTrace stack) {
 }
 
 void main(List<String> args) async {
+  AppLogger.muteDebugPrint();
   if (io.Platform.isWindows) {
     DesktopBinding();
   } else {

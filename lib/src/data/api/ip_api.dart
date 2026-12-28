@@ -6,7 +6,6 @@ export 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// 出口查询走哪里（[HttpClient.findProxy] 的写法）。
 ///
@@ -57,7 +56,6 @@ class IpApi {
   Future<IpModel> getIpInfo() async {
     Object? lastError;
     for (final api in _apis) {
-      debugPrint('[IpApi] ${api.url}');
       try {
         final srcResp = await _dio.get(
           api.url,
@@ -75,7 +73,6 @@ class IpApi {
             json = api.map(jsonDecode(srcResp.data));
           }
         }
-        debugPrint('[IpApi] ${api.url}, ${json.toString()}');
         // final response = await _dio.get<Map<String, dynamic>>(api.url);
         // final json = api.map(response.data!);
         final ip = json['ip'] as String;

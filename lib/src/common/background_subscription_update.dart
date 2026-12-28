@@ -108,6 +108,7 @@ Future<void> catchUpWithBackground() async {
 /// 系统任务的入口。无论成败都要回报 finish，任务才会结束；带上下一次的时间。
 @pragma('vm:entry-point')
 Future<void> backgroundSubscriptionUpdate() async {
+  AppLogger.muteDebugPrint();
   WidgetsFlutterBinding.ensureInitialized();
   DateTime? next = DateTime.now().add(_failureBackoff);
   final stop = Completer<Never>();
