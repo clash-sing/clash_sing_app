@@ -14,42 +14,50 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_path_provider.dart';
 
 void main() {
-  testWidgets('更新时内核拒收配置：提示条写中文的原因，不写异常的原文', (tester) async {
-    await tester.runAsync(() async {
-      final dir = await Directory.systemTemp.createTemp('sync_rejected_toast');
-      mockPathProviderChannel(dir.path);
-      final db = AppDatabase(NativeDatabase.memory());
-      final repo = ProfileRepository(db: db, pathOf: testProfilePathOf(dir.path));
-      await repo.ready;
-      sl.registerSingleton<ProfileRepository>(repo);
-      addTearDown(() async {
-        sl.reset();
-        await db.close();
-        await dir.delete(recursive: true);
+  for (final (error, text) in <(Exception, String)>[
+    (const ConfigRejectedException(), '更新失败：订阅的配置有错'),
+    (
+      Exception('Invalid nodes cannot be skipped: route.final references node-b: x (skipped: node-b (vless): x)'),
+      '更新失败：节点 node-b 不能用',
+    ),
+  ]) {
+    testWidgets('更新失败的提示条写中文的原因，不写异常的原文：$text', (tester) async {
+      await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('sync_rejected_toast');
+        mockPathProviderChannel(dir.path);
+        final db = AppDatabase(NativeDatabase.memory());
+        final repo = ProfileRepository(db: db, pathOf: testProfilePathOf(dir.path));
+        await repo.ready;
+        sl.registerSingleton<ProfileRepository>(repo);
+        addTearDown(() async {
+          sl.reset();
+          await db.close();
+          await dir.delete(recursive: true);
+        });
       });
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        locale: const Locale('zh'),
-        localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
-        supportedLocales: S.supportedLocales,
-        home: const Scaffold(),
-      ),
-    );
-    final cubit = SubscriptionItemCubit(fetcher: (_) async => throw const ConfigRejectedException());
-    addTearDown(cubit.close);
-    await tester.runAsync(() async {
-      final id = await sl<ProfileRepository>().addProfile(
-        entry: const ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          locale: const Locale('zh'),
+          localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(),
+        ),
       );
-      await cubit.sync(id);
-    });
-    await tester.pump();
+      final cubit = SubscriptionItemCubit(fetcher: (_) async => throw error);
+      addTearDown(cubit.close);
+      await tester.runAsync(() async {
+        final id = await sl<ProfileRepository>().addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
+        );
+        await cubit.sync(id);
+      });
+      await tester.pump();
 
-    expect(find.text('更新失败：订阅的配置有错'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
-  });
+      expect(find.text(text), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+  }
 }

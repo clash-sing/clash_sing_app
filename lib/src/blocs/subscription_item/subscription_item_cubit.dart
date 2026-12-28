@@ -432,9 +432,10 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
 
   static String _failureToast(Object error) {
     if (error is DioException) return translateSubscriptionError(error);
+    final failure = classifySyncFailure(error);
     final context = SnackBarUtil.messengerContext;
-    if (error is ConfigRejectedException && context != null) {
-      return syncFailedText(S.of(context), SyncFailure.configRejected);
+    if (failure != SyncFailure.other && context != null) {
+      return syncFailedText(S.of(context), failure, nodes: rejectedNodesOf(error));
     }
     return error.toString();
   }
