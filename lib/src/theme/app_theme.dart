@@ -162,6 +162,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
 }
 
 ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
+  final sheet = isDesktopPlatform ? tone : tone.sheet(brightness);
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
   final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
@@ -348,13 +349,13 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
     ),
     dialogTheme: DialogThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       titleTextStyle: textTheme.titleLarge,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       modalBarrierColor: tone.scrim,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(

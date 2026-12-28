@@ -249,6 +249,39 @@ class AppTone extends ThemeExtension<AppTone> {
     slowOnSel: Color(0xFF7A0A0A),
   );
 
+  /// 弹层（手机和平板的底部面板、更新弹窗）里用的那一组。深色主题里页面底色和压暗的页面几乎同色，
+  /// 看不出弹层的边：底色换成底部栏那一档，里面的拼块再亮一档。浅色主题不变。
+  AppTone sheet(Brightness brightness) => brightness == Brightness.light
+      ? this
+      : _with(page: bar, card: _lift(0.07), bar: _lift(0.14));
+
+  /// 底部栏的底色往选中色靠 [t]。
+  Color _lift(double t) => Color.lerp(bar, sel, t)!;
+
+  AppTone _with({required Color page, required Color card, required Color bar}) => AppTone(
+    page: page,
+    card: card,
+    bar: bar,
+    ink: ink,
+    mut: mut,
+    sel: sel,
+    onSel: onSel,
+    track: track,
+    power: power,
+    onPower: onPower,
+    powerRing: powerRing,
+    dot: dot,
+    bad: bad,
+    scrim: scrim,
+    shadow: shadow,
+    fast: fast,
+    medium: medium,
+    slow: slow,
+    fastOnSel: fastOnSel,
+    mediumOnSel: mediumOnSel,
+    slowOnSel: slowOnSel,
+  );
+
   @override
   AppTone copyWith() => this;
 

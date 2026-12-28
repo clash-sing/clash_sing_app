@@ -389,11 +389,8 @@ Future<(T,)?> showChoiceSheet<T>(
     if (groups.isEmpty || headers.containsKey(option.$1)) groups.add([]);
     groups.last.add(option);
   }
-  return showModalBottomSheet<(T,)>(
-    context: context,
-    // 从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被底部栏盖住
-    useRootNavigator: true,
-    isScrollControlled: true,
+  return showTouchSheet<(T,)>(
+    context,
     // 选项多、屏幕矮时面板会铺满：标题留在顶部系统栏下面
     useSafeArea: true,
     builder: (sheetContext) {
@@ -746,6 +743,41 @@ mixin CloseOwnRouteWhenShown<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// 触控的平台从底部升起的面板。从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被它盖住。
+Future<T?> showTouchSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isScrollControlled = true,
+  bool useSafeArea = false,
+}) => showModalBottomSheet<T>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: isScrollControlled,
+  useSafeArea: useSafeArea,
+  builder: (_) => SheetTone(child: Builder(builder: builder)),
+);
+
+/// 里面的内容用弹层的那一组色调（见 [AppTone.sheet]）。底色由主题给。
+class SheetTone extends StatelessWidget {
+  const SheetTone({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        extensions: [
+          ...theme.extensions.values.where((e) => e is! AppTone),
+          AppTone.of(context).sheet(theme.brightness),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 /// 一块放选项的面板（节点页的排序和视图、日志的级别）。
 ///
 /// 触控的平台：从底部升起（手指够得着）。鼠标操作的平台：窗口中间的一块小面板，
@@ -753,13 +785,7 @@ mixin CloseOwnRouteWhenShown<T extends StatefulWidget> on State<T> {
 /// （面板的标题）：给了，读屏进入时播报它。触控的平台用不上。
 Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder builder, String? label}) async {
   if (!isDesktopPlatform) {
-    return showModalBottomSheet<T>(
-      context: context,
-      // 从整屏弹出，不被悬浮底部栏盖住
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: builder,
-    );
+    return showTouchSheet<T>(context, builder: builder);
   }
   return showDesktopDialog<T>(
     context,
@@ -833,9 +859,9 @@ Future<bool> showConfirmSheet(
     );
     return ok ?? false;
   }
-  final ok = await showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
+  final ok = await showTouchSheet<bool>(
+    context,
+    isScrollControlled: false,
     builder: (sheetContext) {
       final tone = AppTone.of(sheetContext);
       const inner = Radius.circular(Tiles.inner);

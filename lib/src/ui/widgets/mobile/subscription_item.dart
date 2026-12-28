@@ -441,12 +441,9 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
   // 面板里的动作用这一页所在的导航器的 context，不用列表项自己的：面板开着时转屏、改分屏大小，
   // 订阅页会换一种滚动组件，列表项卸载重建，它的 context 就不能用了；导航器随主框架搬移，一直在
   final host = Navigator.of(context).context;
-  return showModalBottomSheet<void>(
-    context: context,
-    // 从整屏弹出，不被悬浮底部栏盖住
-    useRootNavigator: true,
-    // 矮屏（手机横屏）放不下四行时可以滚动，最下面的「删除」不被裁掉
-    isScrollControlled: true,
+  // 矮屏（手机横屏）放不下四行时可以滚动，最下面的「删除」不被裁掉
+  return showTouchSheet<void>(
+    context,
     builder: (sheetContext) {
       final tone = AppTone.of(sheetContext);
       final l10n = S.of(sheetContext);

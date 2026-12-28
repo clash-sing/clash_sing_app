@@ -35,6 +35,31 @@ void main() {
     '深色已连接（桌面）': AppTone.resolve(Brightness.dark, connected: true, desktop: true),
   };
 
+  group('弹层（底部面板、更新弹窗）', () {
+    for (final connected in [false, true]) {
+      test('深色${connected ? '已连接' : '未连接'}：和压暗的页面分得开，里面的拼块比它亮一档，字不低于 4.5:1', () {
+        final t = AppTone.resolve(Brightness.dark, connected: connected), sheet = t.sheet(Brightness.dark);
+        expect(sheet.page, t.bar);
+        for (final under in [t.page, t.card]) {
+          expect(contrast(sheet.page, Color.alphaBlend(t.scrim, under)), greaterThanOrEqualTo(1.3), reason: '$under');
+        }
+        expect(contrast(sheet.card, sheet.page), greaterThanOrEqualTo(1.14));
+        expect(sheet.card.computeLuminance(), greaterThan(sheet.page.computeLuminance()));
+        for (final surface in [sheet.page, sheet.card]) {
+          for (final text in [sheet.ink, sheet.mut, sheet.bad, sheet.sel]) {
+            expect(contrast(text, surface), greaterThanOrEqualTo(4.5), reason: '$text / $surface');
+          }
+        }
+        expect(contrast(sheet.page, sheet.bad), greaterThanOrEqualTo(4.5), reason: '红底上的字');
+      });
+
+      test('浅色${connected ? '已连接' : '未连接'}：不变', () {
+        final t = AppTone.resolve(Brightness.light, connected: connected);
+        expect(identical(t.sheet(Brightness.light), t), isTrue);
+      });
+    }
+  });
+
   test('深色：选中色比未连接时电源键的环暗；电源键的环和图标不跟着变', () {
     for (final connected in [false, true]) {
       final t = AppTone.resolve(Brightness.dark, connected: connected);
