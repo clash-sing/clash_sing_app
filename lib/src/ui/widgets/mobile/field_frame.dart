@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 输入框的焦点框：里面的输入框获得焦点时，整块一圈 2 宽的深蓝框；出错时是红框
@@ -51,20 +52,23 @@ class _FieldFrameState extends State<FieldFrame> {
     );
   }
 
-  Widget _ring(String key, Color color, {double width = 2, required bool shown}) => Positioned.fill(
+  Widget _ring(String key, Color color, {double width = 2, required bool shown}) {
+    final decoration = BoxDecoration(
+      borderRadius: widget.radius,
+      border: Border.all(color: color, width: width),
+    );
+    return Positioned.fill(
     child: IgnorePointer(
       child: AnimatedOpacity(
         opacity: shown ? 1 : 0,
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.press,
         // 颜色直接取色调，不做渐变（不追着色调跑）
-        child: DecoratedBox(
-          key: ValueKey(key),
-          decoration: BoxDecoration(
-            borderRadius: widget.radius,
-            border: Border.all(color: color, width: width),
-          ),
-        ),
+        // 鼠标操作的平台屏幕的缩放低，线落在半个像素上看得出来
+        child: isDesktopPlatform
+            ? PixelBorder(key: ValueKey(key), decoration: decoration)
+            : DecoratedBox(key: ValueKey(key), decoration: decoration),
       ),
     ),
-  );
+    );
+  }
 }

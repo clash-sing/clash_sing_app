@@ -29,6 +29,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -244,8 +245,8 @@ void main() {
   testWidgets('「类型」「目标」两个下拉框和输入框一样，外面有一圈 1 宽的灰线', (tester) async {
     await pump(tester);
     for (final name in ['rule-type', 'rule-target']) {
-      final box = tester.widget<Container>(find.descendant(of: key(name), matching: find.byType(Container)).first);
-      final side = ((box.foregroundDecoration! as BoxDecoration).border! as Border).top;
+      final box = tester.widget<PixelBorder>(find.descendant(of: key(name), matching: find.byType(PixelBorder)));
+      final side = ((box.decoration as BoxDecoration).border! as Border).top;
       expect(side.width, 1, reason: name);
       expect(side.color, DesktopLook.fieldLine(AppTone.of(tester.element(key(name)))), reason: name);
     }
@@ -419,9 +420,8 @@ void main() {
             of: key('rule-type'),
             matching: find.byWidgetPredicate(
               (w) =>
-                  w is Container &&
-                  w.foregroundDecoration is BoxDecoration &&
-                  ((w.foregroundDecoration! as BoxDecoration).border! as Border).top.color ==
+                  w is PixelBorder &&
+                  ((w.decoration as BoxDecoration).border! as Border).top.color ==
                       AppTone.of(tester.element(input)).bad,
             ),
           )

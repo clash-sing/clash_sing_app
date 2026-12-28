@@ -362,8 +362,8 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
     tooltipTheme: isDesktopPlatform ? const TooltipThemeData(waitDuration: Duration(milliseconds: 500)) : null,
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
-      color: tone.page,
-      // 鼠标操作的平台、深色：菜单的面和后面的内容面几乎同色，加一圈细边
+      // 鼠标操作的平台、深色：菜单的面比后面的内容面亮一档，再加一圈细边
+      color: isDesktopPlatform && tone.page.computeLuminance() < 0.2 ? DesktopLook.group(tone) : tone.page,
       shape: isDesktopPlatform ? rounded.copyWith(side: DesktopLook.edge(tone)) : rounded,
     ),
     snackBarTheme: SnackBarThemeData(

@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -465,18 +466,19 @@ class _DropField extends StatelessWidget {
       focusRadius: PointerDensity.rowRadius,
       // 出错时拿到焦点（认不出内容时焦点正是给它的）：焦点框也是红的，不把红框盖成深蓝
       focusColor: error ? tone.bad : null,
-      onTap: () => showMenuBelow(context, items()),
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.only(left: DesktopLook.textIndent, right: 8),
-        decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
-        // 画在上面一层，不占位：框出现时里面的字不动
-        foregroundDecoration: BoxDecoration(
+      onTap: () => showMenuBelow(context, items(), field: true),
+      // 线画在上面一层，不占位：框出现时里面的字不动
+      child: PixelBorder(
+        decoration: BoxDecoration(
           borderRadius: PointerDensity.rowRadius,
           border: error
               ? Border.all(color: tone.bad, width: 2)
               : Border.all(color: DesktopLook.fieldLine(tone)),
         ),
+        child: Container(
+        height: height,
+        padding: const EdgeInsets.only(left: DesktopLook.textIndent, right: 8),
+        decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
         child: Row(
           children: [
             Expanded(
@@ -490,6 +492,7 @@ class _DropField extends StatelessWidget {
             Icon(CsIcons.expandMore, size: 18, color: tone.mut),
           ],
         ),
+      ),
       ),
     );
   }

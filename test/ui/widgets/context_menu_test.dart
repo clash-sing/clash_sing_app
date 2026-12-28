@@ -354,17 +354,16 @@ void main() {
       expectFull(tester, item.$2);
     }, variant: windows);
 
-    testWidgets('说明是常规字重：和旁边的名字分得开', (tester) async {
+    testWidgets('说明小一号、颜色淡：和旁边的名字分得开', (tester) async {
       final (label, note) = (await open(tester, width: 856)).first;
-      FontWeight? weight(String text) => tester
+      TextStyle style(String text) => tester
           .renderObject<RenderParagraph>(
             find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(text)).first,
           )
           .text
-          .style!
-          .fontWeight;
-      expect(weight(note), FontWeight.w400);
-      expect(weight(label)!.value, greaterThan(400));
+          .style!;
+      expect(style(note).fontSize, lessThan(style(label).fontSize!));
+      expect(style(note).color, isNot(style(label).color));
     }, variant: windows);
 
     testWidgets('字号 1.5 倍：菜单跟着变宽，名字看得全', (tester) async {
