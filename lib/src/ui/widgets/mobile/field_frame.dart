@@ -1,8 +1,11 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 输入框的焦点框：里面的输入框获得焦点时，整块一圈 2 宽的深蓝框；出错时是红框
-/// （没聚焦也在）。没聚焦、没出错时没有任何线。
+/// （没聚焦也在）。没聚焦、没出错时，触控的平台没有任何线；鼠标操作的平台有一圈 1 宽的灰线：
+/// 那里输入框的底色和它所在的面只差一点。
 ///
 /// 为什么不用 `InputDecoration` 自己的边框：
 /// - 底线（`UnderlineInputBorder`）只加深下边一条，两头还会沿着圆角翘起来，不像是这一块
@@ -39,6 +42,8 @@ class _FieldFrameState extends State<FieldFrame> {
         children: [
           widget.child,
           // 两圈各自淡入淡出：聚焦时出错、改对，是一圈换成另一圈，不是一帧里换颜色
+          if (isDesktopPlatform)
+            _ring('field-line', DesktopLook.fieldLine(tone), width: 1, shown: !_focused && !widget.error),
           _ring('field-frame', tone.sel, shown: _focused && !widget.error),
           _ring('field-frame-error', tone.bad, shown: widget.error),
         ],
@@ -46,7 +51,7 @@ class _FieldFrameState extends State<FieldFrame> {
     );
   }
 
-  Widget _ring(String key, Color color, {required bool shown}) => Positioned.fill(
+  Widget _ring(String key, Color color, {double width = 2, required bool shown}) => Positioned.fill(
     child: IgnorePointer(
       child: AnimatedOpacity(
         opacity: shown ? 1 : 0,
@@ -56,7 +61,7 @@ class _FieldFrameState extends State<FieldFrame> {
           key: ValueKey(key),
           decoration: BoxDecoration(
             borderRadius: widget.radius,
-            border: Border.all(color: color, width: 2),
+            border: Border.all(color: color, width: width),
           ),
         ),
       ),

@@ -256,6 +256,7 @@ Future<void> prepareDesktopWindow() async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
+  final minimum = minimumWindowSizeFor(available);
   // 上次关掉时的位置和尺寸：还在某一块屏幕上（Windows 上还要缩放和启动窗口现在的相同）就照着开（见 restoredWindowBounds）
   Rect? restored;
   try {
@@ -269,7 +270,7 @@ Future<void> prepareDesktopWindow() async {
         for (final d in displays)
           if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
       ],
-      minimum: minimumWindowSize,
+      minimum: minimum,
     );
   } catch (_) {}
   // 上次退出时是最大化的：留到显示窗口那一步再最大化（对隐藏的窗口最大化会把它显示出来）
@@ -277,7 +278,7 @@ Future<void> prepareDesktopWindow() async {
     _maximizeOnFirstShow = true;
   }
   final size =
-      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumWindowSize, available: available);
+      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimum, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。取不到可用区域时不定位，位置交给系统
   final position =
       restored?.topLeft ??
@@ -286,7 +287,7 @@ Future<void> prepareDesktopWindow() async {
           : initialWindowPosition(size: size, origin: origin, available: available));
   DesktopWindow.instance.configure(
     size: size,
-    minimumSize: minimumWindowSize,
+    minimumSize: minimum,
     title: 'Clash Sing',
     // Windows、macOS 不要系统标题栏（它的灰和界面的底色对不上）：窗口顶上那一条见 WindowCaptionBar，
     // Windows 的三个按钮自己画，macOS 的红黄绿由系统画在那一条的左边。Linux 仍是系统标题栏

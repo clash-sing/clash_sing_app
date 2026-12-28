@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
@@ -56,6 +57,24 @@ void main() {
     expect(tester.getTopLeft(find.text('标签')), label);
     expect(tester.getSize(find.byType(FieldFrame)), size);
   });
+
+  testWidgets('鼠标操作的平台：没聚焦时也有一圈 1 宽的灰线，看得出哪里能填；聚焦、出错时换成 2 宽的框；大小不变', (tester) async {
+    await tester.pumpWidget(field(framed: false));
+    final size = tester.getSize(find.byType(TextField));
+    await tester.pumpWidget(field());
+    await tester.pumpAndSettle();
+    final line = find.byKey(const ValueKey('field-line'));
+    final side = (decoration(tester, of: line).border! as Border).top;
+    expect(side.width, 1);
+    expect(side.color, DesktopLook.fieldLine(AppTone.of(tester.element(line))));
+    expect(decoration(tester, of: line).borderRadius, radius);
+    expect(opacity(tester, of: line), 1);
+    expect(tester.getSize(find.byType(FieldFrame)), size);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(opacity(tester), 1);
+    expect(opacity(tester, of: line), 0, reason: '不留在圆角边上露出来');
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('聚焦：整块一圈 2 宽的深蓝框，圆角是给它的那个；120ms 出现；框不占位、不挡点击', (tester) async {
     final focus = FocusNode();

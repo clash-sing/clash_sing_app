@@ -241,6 +241,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: both);
 
+  testWidgets('「类型」「目标」两个下拉框和输入框一样，外面有一圈 1 宽的灰线', (tester) async {
+    await pump(tester);
+    for (final name in ['rule-type', 'rule-target']) {
+      final box = tester.widget<Container>(find.descendant(of: key(name), matching: find.byType(Container)).first);
+      final side = ((box.foregroundDecoration! as BoxDecoration).border! as Border).top;
+      expect(side.width, 1, reason: name);
+      expect(side.color, DesktopLook.fieldLine(AppTone.of(tester.element(key(name)))), reason: name);
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, variant: both);
+
   testWidgets('字重：规则内容、目标和输入框里的字是常规字重', (tester) async {
     await pump(tester, seed: three);
     TextStyle? styleOf(Finder f) => tester.renderObject<RenderParagraph>(f).text.style;
@@ -393,7 +404,13 @@ void main() {
       bool typeError() => find
           .descendant(
             of: key('rule-type'),
-            matching: find.byWidgetPredicate((w) => w is Container && w.foregroundDecoration != null),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Container &&
+                  w.foregroundDecoration is BoxDecoration &&
+                  ((w.foregroundDecoration! as BoxDecoration).border! as Border).top.color ==
+                      AppTone.of(tester.element(input)).bad,
+            ),
           )
           .evaluate()
           .isNotEmpty;

@@ -871,6 +871,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
+  /// 嵌套的代理组怎么选节点。订阅里这样的组常常就叫「自动选择」：名字已经说了，不再写一遍。
+  String _wayBesideName(ClientGroupItem item) {
+    final way = item.type == OutboundType.urltest ? S.of(context).groupAuto : S.of(context).groupManual;
+    return item.tag.contains(way) ? '' : way;
+  }
+
   static bool _isGroupType(String type) => type == OutboundType.selector || type == OutboundType.urltest;
 
   /// 嵌入时列表上面的一行：有多少个节点（自动选择的组多一个标记），右边「测速」和去节点页看全部代理组的入口。
@@ -1573,11 +1579,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         compact: compact,
         dense: _dense,
         // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
-        type: !(_dense && isGroup)
-            ? protocolName(item.type)
-            : item.type == OutboundType.urltest
-            ? S.of(context).groupAuto
-            : S.of(context).groupManual,
+        type: !(_dense && isGroup) ? protocolName(item.type) : _wayBesideName(item),
         isGroup: _dense && isGroup,
         reserveOpen: _dense && !compact,
         openLabel: S.of(context).viewGroupNodes(item.tag),

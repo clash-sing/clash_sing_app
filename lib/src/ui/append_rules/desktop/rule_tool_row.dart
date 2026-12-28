@@ -471,12 +471,12 @@ class _DropField extends StatelessWidget {
         padding: const EdgeInsets.only(left: DesktopLook.textIndent, right: 8),
         decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
         // 画在上面一层，不占位：框出现时里面的字不动
-        foregroundDecoration: error
-            ? BoxDecoration(
-                borderRadius: PointerDensity.rowRadius,
-                border: Border.all(color: tone.bad, width: 2),
-              )
-            : null,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: PointerDensity.rowRadius,
+          border: error
+              ? Border.all(color: tone.bad, width: 2)
+              : Border.all(color: DesktopLook.fieldLine(tone)),
+        ),
         child: Row(
           children: [
             Expanded(

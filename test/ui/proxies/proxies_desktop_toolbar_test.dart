@@ -1031,6 +1031,23 @@ void main() {
     }
   });
 
+  testWidgets('嵌套的组名字里有「自动选择」：类型那一栏不再写一遍', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      proxies.groupsOverride = [
+        ClientGroup(tag: 'mix', type: OutboundType.selector, selectable: true, selected: 'node-0', isExpand: false,
+            items: [it('♻️ 自动选择', OutboundType.urltest), it('node-0', OutboundType.socks)]),
+        ClientGroup(tag: '♻️ 自动选择', type: OutboundType.urltest, selectable: false, selected: 'node-0', isExpand: false,
+            items: [it('node-0', OutboundType.socks)]),
+      ];
+      await pumpEmbedded(tester, 'mix');
+      expect(find.textContaining('自动选择', findRichText: true), findsOneWidget);
+      expect(find.text('SOCKS'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('嵌套的组行尾的入口：点哪一行的，请求打开的就是哪个组（两个嵌套的组各点一次，组名各是各的）', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => proxiesFocusGroup.value = null);

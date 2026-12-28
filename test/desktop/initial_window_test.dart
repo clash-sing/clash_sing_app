@@ -39,6 +39,19 @@ void main() {
     );
   });
 
+  group('窗口能拖到的最小尺寸', () {
+    test('平常是 520×600；屏幕的可用高度不到 600 时跟着变矮，窗口底边不落到任务栏后面', () {
+      expect(minimumWindowSizeFor(const Size(1920, 1040)), minimumWindowSize);
+      // 1366×768 的屏幕、125% 缩放、任务栏高 48
+      expect(minimumWindowSizeFor(const Size(1093, 566)), const Size(520, 566));
+    });
+
+    test('取不到可用区域时是 520×600', () {
+      expect(minimumWindowSizeFor(null), minimumWindowSize);
+      expect(minimumWindowSizeFor(Size.zero), minimumWindowSize);
+    });
+  });
+
   test('取不到可用区域时用默认尺寸', () {
     expect(fitInitialWindowSize(preferred: preferred, minimum: minimum), preferred);
     expect(

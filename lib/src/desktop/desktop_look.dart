@@ -107,6 +107,10 @@ abstract final class DesktopLook {
   /// 深色改用再亮一档的栏色。
   static Color fill(AppTone tone) => _dark(tone) ? tone.bar : tone.card;
 
+  /// 输入框和下拉框外面的一圈 1 宽的线：[fill] 和内容面只差一点，靠它看得出哪里能填。
+  /// 对框里框外的底色都在 3:1 以上。
+  static Color fieldLine(AppTone tone) => _dark(tone) ? const Color(0xFF747B88) : const Color(0xFF7D848F);
+
   /// 现在不能点的按钮的底，上面的字用次要色。比 [fill] 淡：不然和次要按钮（[fill] 的底、正文色的字）
   /// 只差字的深浅，看不出不能点。
   static Color disabledFill(AppTone tone) => hover(tone);

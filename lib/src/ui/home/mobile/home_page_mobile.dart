@@ -822,7 +822,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   ///    底色：连没连上由窗口的外框说。没连接时是另一种版式（[_buildDesktopIdle]）。
   /// 2. 一排：出站模式和它的一句说明在左，出口在右。
   /// 3. 换节点：正在用的那一个代理组，上面一行是组名和「测速」，下面整宽的列表，点一下就换。
-  ///    占掉剩下的高度。
+  ///    占掉剩下的高度；剩下的放不下两行节点时（窗口矮、字号大）整页一起滚动。
   Widget _buildDesktop({
     required int profileId,
     required ConnectionPhase phase,
@@ -896,8 +896,9 @@ class _HomePageMobileState extends State<HomePageMobile>
           // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
           final modeRow = box.maxWidth - edge * 2 - (exitBelow ? 0 : 12 + exitMax);
           final hintBelow = box.maxWidth < 660 || (modeRow - 14) / 2 < modeNeed;
-          return Column(
+          final above = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
               // 第一层：走的哪个节点、断开、此刻的网速和曲线
               Column(
@@ -1047,24 +1048,36 @@ class _HomePageMobileState extends State<HomePageMobile>
               ],
               Padding(padding: const EdgeInsets.symmetric(horizontal: edge), child: line()),
               const SizedBox(height: 6),
-              // 第三层：换节点
-              Expanded(
-                child: KeyedSubtree(
-                  key: const ValueKey('home-nodes'),
-                  // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）；
-                  // 换了模式也不能手动选时，只写不经过节点
-                  child: _isDirect(mode)
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              canPick ? l10n.directNodesHint : l10n.directNoProxy,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.mut),
-                            ),
-                          ),
-                        )
-                      : widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
+            ],
+          );
+          // 第三层：换节点
+          final nodes = KeyedSubtree(
+            key: const ValueKey('home-nodes'),
+            // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）；
+            // 换了模式也不能手动选时，只写不经过节点
+            child: _isDirect(mode)
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        canPick ? l10n.directNodesHint : l10n.directNoProxy,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.mut),
+                      ),
+                    ),
+                  )
+                : widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
+          );
+          final minNodes = deskExtent(context, _minNodesHeight);
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(child: above),
+              SliverLayoutBuilder(
+                builder: (context, view) => SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: math.max(minNodes, view.viewportMainAxisExtent - view.precedingScrollExtent),
+                    child: nodes,
+                  ),
                 ),
               ),
             ],
@@ -1488,6 +1501,9 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   /// 网速曲线占多高。
   static const double _waveHeight = 80;
+
+  /// 电脑的主页上节点那一段至少多高：表头、一个小标题和两行节点。
+  static const double _minNodesHeight = 148;
 
   /// 电脑上主页的最上面（只在已连接时画）：国旗（节点名自己带的才有）、节点名（这一页最大的字）和
   /// 它是怎么选出来的，下面一行是「已连接」和订阅。这里不能点（要换节点，下面就是列表）。

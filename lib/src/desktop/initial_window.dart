@@ -6,6 +6,13 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 /// 窗口能拖到的最小尺寸。再窄，去掉图标侧栏（72）以后主页那一排——出站模式、出口 IP——写不全。
 const minimumWindowSize = Size(520, 600);
 
+/// 窗口在可用区域是 [available] 的屏幕上能拖到的最小尺寸：可用高度比 [minimumWindowSize] 还矮的屏幕
+/// （1366×768、缩放 125% 时只有 566）上用可用高度，不然窗口底边一直落在任务栏后面。
+/// 矮的时候各页自己滚动。取不到可用区域时用 [minimumWindowSize]。
+Size minimumWindowSizeFor(Size? available) => available == null || available.isEmpty
+    ? minimumWindowSize
+    : Size(minimumWindowSize.width, math.min(minimumWindowSize.height, available.height));
+
 /// 第一次显示窗口时用的尺寸：默认尺寸 [preferred] 放进屏幕的可用区域 [available]
 /// （屏幕去掉任务栏、程序坞之后的部分，逻辑像素）。
 ///
