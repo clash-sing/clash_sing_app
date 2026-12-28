@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
-import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -95,14 +94,12 @@ class _LogPageTvState extends State<LogPageTv> {
     _controller.addListener(_noteAtEnd);
     // 与 mobile 版一致：页面经 ResponsiveLayout 在 layout 阶段挂载，
     // 同步修改 provider 会触发 Riverpod "building 时修改" 断言，
-    // 故延迟到第一帧渲染完成后再启动监听
+    // 故延迟到第一帧渲染完成后再启动监听。
+    // 还没连上也先订阅着：停在这一页时连上了，从第一行起就收得到
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        if (!context.read<LogCubit>().state.isListening) {
-          context.read<LogCubit>().beginListening();
-        }
-      }
+      final cubit = context.read<LogCubit>();
+      if (!cubit.state.isListening) cubit.beginListening();
     });
   }
 
