@@ -1382,6 +1382,89 @@ void main() {
       expect(inList('230 ms'), findsNothing);
     });
 
+    /// 主页测速退回整组测速、没有结果：[measured] 是测的那一组。
+    void groupTestExpired(String measured) {
+      latencyVerdicts.markTested(homeLatencyKey(measured), now: DateTime.now().subtract(const Duration(minutes: 1)));
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+    }
+
+    testWidgets('主页整组测速没有结果，默认组选中的是节点：测的就是这一组，没有记录的每一项都写「超时」', (tester) async {
+      await open(tester, nodes: 4, groupState: groups({1: 230}));
+      await tester.pumpAndSettle();
+      groupTestExpired('proxy');
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('超时'), findsNWidgets(3), reason: '选中的 node-0 和没选中的 node-2、node-3 都在测的那一组里');
+      expect(inList('230 ms'), findsWidgets, reason: 'node-1 有这次的延迟');
+      expect(inList('--'), findsNothing);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('主页整组测速没有结果，默认组选中的是嵌套分组：只有选中的那一项写「超时」，没测到的仍写「--」', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // proxy 选中 inner，inner 选中 auto，auto 落到 node-0；other 没选中，落到 node-1
+      const members = {
+        'proxy': ['inner', 'other', 'node-2'],
+        'inner': ['auto'],
+        'auto': ['node-0'],
+        'other': ['node-1'],
+      };
+      final all = [
+        for (final MapEntry(key: tag, value: items) in members.entries)
+          ClientGroup(
+            tag: tag,
+            type: OutboundType.selector,
+            selectable: true,
+            selected: items.first,
+            isExpand: false,
+            items: [
+              for (final item in items)
+                ClientGroupItem(
+                  tag: item,
+                  type: members.containsKey(item) ? OutboundType.selector : OutboundType.socks,
+                  urlTestTime: 0,
+                  urlTestDelay: 0,
+                ),
+            ],
+          ),
+      ];
+      final singBox = SingBox.fromJson({
+        'dns': <String, dynamic>{},
+        'inbounds': <dynamic>[],
+        'route': <String, dynamic>{},
+        'outbounds': [
+          for (final MapEntry(key: tag, value: items) in members.entries)
+            {'type': 'selector', 'tag': tag, 'outbounds': items},
+          for (var i = 0; i < 3; i++) {'type': 'socks', 'tag': 'node-$i', 'server': '127.0.0.1', 'server_port': 1},
+        ],
+      });
+      final rig = await open(
+        tester,
+        entry: SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success),
+        groupState: GroupState(groups: all.take(3).toList(), defaultGroup: 'proxy'),
+      );
+      rig.vpn.push(rig.vpn.state.copyWith(groups: all));
+      await tester.pumpAndSettle();
+      expect(rig.proxies.getSelectedGroup(), 'auto', reason: '前提：主页测速测的是最里面的那一组');
+      groupTestExpired('auto');
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+
+      String spoken(String tag) =>
+          tester.getSemantics(find.descendant(of: find.byType(HomeGroupPicker), matching: find.bySemanticsLabel(RegExp('^$tag')))).label;
+      expect(spoken('inner'), contains('超时'), reason: '选中的嵌套分组没有写主页整组测速的「超时」');
+      expect(spoken('other'), isNot(contains('超时')), reason: '没选中的分组没有测到');
+      expect(spoken('node-2'), isNot(contains('超时')), reason: '没选中的节点没有测到');
+      expect(inList('超时'), findsOneWidget);
+      expect(inList('--'), findsNWidgets(2));
+      semantics.dispose();
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('断开、收起的那一小段时间里：数字留着，不先变成「--」', (tester) async {
       final rig = await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
       await tester.pumpAndSettle();

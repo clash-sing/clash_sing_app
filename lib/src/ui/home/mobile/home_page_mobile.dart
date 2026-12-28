@@ -2596,14 +2596,18 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (home == null) return _memberLatency;
     // [groups] 里只有正在用的那条链上的组，没选中的分组落到哪个节点要看内核给的全部组
     final byTag = {for (final g in context.read<VpnBloc>().state.groups ?? const <ClientGroup>[]) g.tag: g, ...chain};
-    // 整组测速按时间估的「超时」只对测的那一组算数：在节点页测的是这一组，在主页测的可能是里面的一组
-    final tested = cubit.getSelectedGroup() == home.tag ? homeLatencyKey(home.tag) : home.tag;
+    // 整组测速按时间估的「超时」只对测的那一组算数。在节点页测的是这一组，对每一项都算；在主页测的是
+    // 选中的那条链上最里面的一组：就是这一组时对每一项都算，是里面的一组时只对现在选中的那一项算
+    final measured = cubit.getSelectedGroup();
     return _memberLatency = {
       for (final item in home.items ?? const <ClientGroupItem>[])
         item.tag: () {
           final (last, landed) = landedNodeOf(item.tag, byTag);
           final shown = latencyShownFor(item, landed);
-          final timedOut = {home.tag, tested}.any(
+          final timedOut = {
+            home.tag,
+            if (measured == home.tag || item.tag == home.selected) homeLatencyKey(measured),
+          }.any(
             (key) => latencyVerdicts.timedOut(key, urlTestTime: shown.time, node: last),
           );
           return (delay: timedOut ? 0 : shown.delay, tested: timedOut || shown.time != 0);
