@@ -1,9 +1,11 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
@@ -30,7 +32,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     : fetcher = fetcher ?? _defaultFetcher,
       super(const SubscriptionItemsState());
 
-  /// 实际抓取入口；默认实现与直接调用 [ProfileService.fetchAndParse] 等价。
+  /// 实际抓取入口；默认实现与直接调用 [fetchSubscription] 等价。
   /// 后台更新在外面包一层，让下载可以中途停下。
   ProfileFetcher fetcher;
 
@@ -41,7 +43,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   ) {
     return withDownloadPolicy(
       profile: profile,
-      download: () => ProfileService().fetchAndParse(
+      download: () => fetchSubscription(
         link: Uri.parse(profile.url),
         name: profile.name,
         userAgent: resolveUserAgent(profile),
@@ -422,12 +424,19 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       if (!silent && toast && !_quietRun.contains(profileId)) {
         // 提示条用下载错误自己的那句话（连接超时、接收超时、HTTP 状态码各不相同），
         // TV、桌面、手机都一样。条目里留的那一行才用类别
-        SnackBarUtil.showError(
-          e is DioException ? translateSubscriptionError(e) : e.toString(),
-        );
+        SnackBarUtil.showError(_failureToast(e));
       }
       return false;
     }
+  }
+
+  static String _failureToast(Object error) {
+    if (error is DioException) return translateSubscriptionError(error);
+    final context = SnackBarUtil.messengerContext;
+    if (error is ConfigRejectedException && context != null) {
+      return syncFailedText(S.of(context), SyncFailure.configRejected);
+    }
+    return error.toString();
   }
 
   /// 删除订阅后清理缓存（避免已删除 profile 的条目残留）。

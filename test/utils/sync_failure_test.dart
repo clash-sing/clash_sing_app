@@ -175,7 +175,13 @@ void main() {
       expect(saveFailedText(zh, SyncFailure.noUsableNodes), '保存失败：订阅里没有能用的节点，请联系服务商');
       expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：订阅里有不能用的节点，请联系服务商');
       expect(saveFailedText(zh, SyncFailure.noUsableNodes, localFile: true), '保存失败：订阅里没有能用的节点');
+      expect(saveFailedText(zh, SyncFailure.configRejected), '保存失败：订阅的配置有错，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.configRejected, localFile: true), '保存失败：订阅的配置有错');
       final en = await S.delegate.load(const Locale('en'));
+      expect(
+        saveFailedText(en, SyncFailure.configRejected),
+        'Couldn’t save: the subscription’s config has errors. Contact your provider',
+      );
       expect(
         saveFailedText(en, SyncFailure.noUsableNodes),
         "Couldn’t save: no usable proxies in the subscription. Contact your provider",
@@ -195,6 +201,7 @@ void main() {
           saveFailedText(l10n, SyncFailure.notSubscription),
           saveFailedText(l10n, SyncFailure.noUsableNodes),
           saveFailedText(l10n, SyncFailure.nodesRejected),
+          saveFailedText(l10n, SyncFailure.configRejected),
           saveFailedText(l10n, SyncFailure.nodeLink),
           for (final code in [400, 404, 410, 429, 502]) saveFailedText(l10n, SyncFailure.other, statusCode: code),
         ]) {

@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -97,10 +98,10 @@ typedef SubscriptionFetch =
 /// `GlobalKey<FormState>` 由页面持有，页面完成 validate/save 后再调用保存方法。
 class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
   AddSubscriptionCubit({SubscriptionFetch? fetch})
-    : _fetch = fetch ?? ProfileService().fetchAndParse,
+    : _fetch = fetch ?? fetchSubscription,
       super(const AddSubscriptionState());
 
-  /// 实际的下载入口；默认就是 [ProfileService.fetchAndParse]。
+  /// 实际的下载入口；默认就是 [fetchSubscription]。
   final SubscriptionFetch _fetch;
 
   void updateName(String? value) {

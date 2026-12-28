@@ -37,6 +37,7 @@ void main() {
       SyncFailure.notSubscription,
       SyncFailure.noUsableNodes,
       SyncFailure.nodesRejected,
+      SyncFailure.configRejected,
       SyncFailure.other,
       null,
     ]) {
@@ -133,6 +134,7 @@ void main() {
           (SyncFailure.notSubscription, l10n.saveFailedNoNodes),
           (SyncFailure.noUsableNodes, l10n.syncFailureNoUsableNodes),
           (SyncFailure.nodesRejected, l10n.syncFailureNodesRejectedUnnamed),
+          (SyncFailure.configRejected, l10n.syncFailureConfigRejected),
           (SyncFailure.other, l10n.syncFailed),
           (SyncFailure.other, l10n.saveFailed),
           (SyncFailure.other, l10n.errSubscriptionDownloadFailed),

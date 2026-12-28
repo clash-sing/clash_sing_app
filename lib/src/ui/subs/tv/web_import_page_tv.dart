@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
@@ -141,7 +142,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
     return withDownloadPolicy(
       download: () async {
-        final result = await ProfileService().fetchAndParse(
+        final result = await fetchSubscription(
           link: link,
           name: name,
           // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）

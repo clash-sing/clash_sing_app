@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
+import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/constants/log_level.dart';
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:clash_sing_app/src/utils/tun_stack.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_sing_box/flutter_sing_box_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_path_provider.dart';
+import '../helpers/noop_flutter_sing_box.dart';
+
+/// 顶替内核：记下交给它检查的配置，返回事先定好的结果。
+class _Kernel extends FlutterSingBoxPlatform {
+  final List<Map<String, dynamic>> checked = [];
+  ConfigCheckResult Function(Map<String, dynamic> config) answer = (_) => const ConfigCheckPassed();
+
+  @override
+  bool get canCheckConfig => true;
+
+  @override
+  Future<ConfigCheckResult> checkConfig(Uint8List config, {required Duration timeout}) async {
+    checked.add(jsonDecode(utf8.decode(config)) as Map<String, dynamic>);
+    return answer(checked.last);
+  }
+}
+
+Map<String, dynamic> _node(String tag) => {
+  'type': 'socks',
+  'tag': tag,
+  'server': 'example.com',
+  'server_port': 1080,
+};
+
+Map<String, dynamic> _config([Map<String, dynamic> extra = const {}]) => {
+  'dns': <String, dynamic>{},
+  'inbounds': [
+    {'type': 'tun', 'tag': 'tun', 'address': ['172.18.0.1/30'], 'stack': 'system'},
+    {'type': 'mixed', 'tag': 'mixed', 'listen': '0.0.0.0', 'listen_port': 1234},
+  ],
+  'outbounds': [
+    {
+      'type': 'selector',
+      'tag': 'proxy',
+      'outbounds': ['auto', 'node-a', 'node-b'],
+    },
+    {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-a', 'node-b'], 'url': 'https://example.com/old'},
+    _node('node-a'),
+    _node('node-b'),
+    {'type': 'direct', 'tag': 'direct'},
+  ],
+  'route': {
+    'rules': [
+      // 多余的动作参数：连接时会去掉，不去掉内核会拒收整份配置
+      {'domain': ['example.org'], 'action': 'reject', 'outbound': 'proxy'},
+    ],
+    'final': 'proxy',
+  },
+  ...extra,
+};
+
+void main() {
+  late AppDatabase db;
+  late Directory dir;
+  late ProfileRepository repo;
+  late _Kernel kernel;
+  final realPlatform = FlutterSingBoxPlatform.instance;
+
+  setUp(() async {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    resetDownloadPolicyChain();
+    KernelCheck.resetForTest();
+    dir = await Directory.systemTemp.createTemp('subscription_check_test');
+    mockPathProviderChannel(dir.path);
+    db = AppDatabase(NativeDatabase.memory());
+    repo = ProfileRepository(db: db, pathOf: testProfilePathOf(dir.path));
+    final rules = AppendRuleRepository(db: db);
+    await repo.ready;
+    await rules.ready;
+    sl.registerSingleton<ProfileRepository>(repo);
+    sl.registerSingleton<AppendRuleRepository>(rules);
+    sl.registerLazySingleton<VpnBloc>(() => VpnBloc(singBox: NoopFlutterSingBox()));
+    sl.registerLazySingleton<ProfileCubit>(ProfileCubit.new);
+    sl.registerLazySingleton<SubsCubit>(SubsCubit.new);
+    sl.registerLazySingleton<SubscriptionItemCubit>(SubscriptionItemCubit.new);
+    FlutterSingBoxPlatform.instance = kernel = _Kernel();
+    MergeSingboxConfig.debugKernelRunsAsService = true;
+  });
+
+  tearDown(() async {
+    FlutterSingBoxPlatform.instance = realPlatform;
+    MergeSingboxConfig.debugKernelRunsAsService = null;
+    debugResolveTunStack = null;
+    sl.reset();
+    await db.close();
+    await dir.delete(recursive: true);
+  });
+
+  Future<SaveResult> add(Object config) async {
+    final file = File('${dir.path}/source.json');
+    await file.writeAsString(jsonEncode(config));
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..updateName('示例订阅')
+      ..updateLink(file.uri.toString());
+    return cubit.saveSubscription();
+  }
+
+  group('检查的是连接时内核拿到的那一份', () {
+    final subscriptions = {
+      '普通的': _config(),
+      '带日志文件、监听地址、额外的段': _config({
+        'log': {'level': 'info', 'output': 'extra/box.log'},
+        'ntp': {'enabled': true, 'server': 'time.example.com', 'write_to_system': true},
+        'services': [
+          {'type': 'example-service', 'tag': 'svc-a'},
+        ],
+        'endpoints': [
+          {'type': 'example-endpoint', 'tag': 'ep-a'},
+        ],
+        'experimental': {
+          'cache_file': {'enabled': true, 'path': 'extra/cache.db'},
+        },
+      }),
+    };
+    for (final asService in [true, false]) {
+      for (final stack in [null, 'gvisor']) {
+        for (final MapEntry(key: name, value: config) in subscriptions.entries) {
+          test('$name（系统服务启动内核：$asService，协议栈：$stack）', () async {
+            MergeSingboxConfig.debugKernelRunsAsService = asService;
+            debugResolveTunStack = () async => stack;
+            expect((await add(config)).isSuccess, isTrue);
+
+            await MergeSingboxConfig.merge();
+            final used =
+                jsonDecode(await (await CoreStorage().getUsingConfig()).readAsString()) as Map<String, dynamic>;
+            // 端口是 App 的设置，不是订阅的内容
+            Map<String, dynamic> withoutPorts(Map<String, dynamic> config) {
+              final copy = jsonDecode(jsonEncode(config)) as Map<String, dynamic>;
+              for (final inbound in copy['inbounds'] as List) {
+                (inbound as Map).remove('listen_port');
+              }
+              ((copy['experimental'] as Map)['clash_api'] as Map).remove('external_controller');
+              return copy;
+            }
+
+            expect(withoutPorts(kernel.checked.single), withoutPorts(used));
+          });
+        }
+      }
+    }
+  });
+
+  test('App 会换掉的几项写错了也不算订阅的错：不交给内核', () async {
+    MergeSingboxConfig.debugKernelRunsAsService = false;
+    SettingsStorage().logLevel = LogLevel.warn;
+    final config = _config({
+      'log': {'level': 'no-such-level'},
+      'experimental': {
+        // external_ui 是本机目录，原样留着整份会跳过检查
+        'clash_api': {'external_controller': 'bad', 'external_ui': '/tmp/ui'},
+      },
+    });
+    expect((await add(config)).isSuccess, isTrue);
+
+    final text = jsonEncode(kernel.checked.single);
+    for (final gone in ['no-such-level', 'external_ui', '"bad"', 'https://example.com/old']) {
+      expect(text, isNot(contains(gone)));
+    }
+  });
+
+  test('用户自己的规则不参加检查', () async {
+    await sl<AppendRuleRepository>().add(
+      profileId: null,
+      ruleType: 'domain',
+      value: 'mine.example.com',
+      target: 'direct',
+    );
+    expect((await add(_config())).isSuccess, isTrue);
+    expect(jsonEncode(kernel.checked.single), isNot(contains('mine.example.com')));
+  });
+
+  group('内核拒收', () {
+    ConfigCheckResult refused(_) => const ConfigCheckRefused(
+      'FATAL[0000] initialize router: secret-from-subscription',
+    );
+
+    test('添加：不保存，说是订阅的配置有错', () async {
+      kernel.answer = refused;
+      final result = await add(_config());
+      expect(result.isSuccess, isFalse);
+      expect(result.failure, SyncFailure.configRejected);
+      expect('${result.errorMsg}', isNot(contains('secret')));
+      expect(repo.getProfiles(), isEmpty);
+    });
+
+    test('更新：存着的配置一个字节都不变', () async {
+      expect((await add(_config())).isSuccess, isTrue);
+      final id = repo.getProfiles().single.id;
+      final saved = File(testProfilePath(dir.path, id));
+      final before = await saved.readAsBytes();
+
+      await File('${dir.path}/source.json').writeAsString(jsonEncode(_config({'log': {'level': 'debug'}})));
+      kernel.answer = refused;
+      final items = sl<SubscriptionItemCubit>();
+      expect(await items.sync(id, silent: true), isFalse);
+
+      expect(kernel.checked, hasLength(2));
+      expect(await saved.readAsBytes(), before);
+      expect(items.state.entryOf(id)?.failure, SyncFailure.configRejected);
+    });
+
+    test('指明了一个节点：跳过它，其余照常保存', () async {
+      kernel.answer = (config) => (config['outbounds'] as List).any((o) => (o as Map)['tag'] == 'node-b')
+          ? const ConfigCheckRefused('FATAL[0000] initialize outbound[3]: TLS required')
+          : const ConfigCheckPassed();
+      // 两个节点写得一样时会一起跳过
+      final config = _config();
+      ((config['outbounds'] as List)[3] as Map)['username'] = 'u';
+      expect((await add(config)).isSuccess, isTrue);
+
+      final id = repo.getProfiles().single.id;
+      final saved = await File(testProfilePath(dir.path, id)).readAsString();
+      expect(saved, contains('node-a'));
+      expect(saved, isNot(contains('node-b')));
+      final items = sl<SubscriptionItemCubit>();
+      await items.ensureLoaded(id);
+      expect(items.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-b']);
+    });
+  });
+
+  test('检查没有做完：照常保存', () async {
+    kernel.answer = (_) => const ConfigCheckIncomplete('timeout');
+    expect((await add(_config())).isSuccess, isTrue);
+    expect(repo.getProfiles(), hasLength(1));
+  });
+}

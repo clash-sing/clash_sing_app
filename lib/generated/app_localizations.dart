@@ -2333,6 +2333,12 @@ abstract class S {
   /// **'节点 {names} 等 {count} 个不能用'**
   String syncFailureNodesRejectedMore(String names, int count);
 
+  /// 导入时内核检查没有通过、又不是某个节点的错。前面接「更新失败：」或「保存失败：」
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅的配置有错'**
+  String get syncFailureConfigRejected;
+
   /// No description provided for @nodeNameSeparator.
   ///
   /// In zh, this message translates to:

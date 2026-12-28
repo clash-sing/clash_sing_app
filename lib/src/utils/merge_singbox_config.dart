@@ -46,10 +46,7 @@ class MergeSingboxConfig {
       if (await srcFile.exists()) {
         final content = await srcFile.readAsString();
         final bool restrict = _kernelRunsAsService;
-        final json = jsonDecode(content) as Map<String, dynamic>;
-        _dropStrayActionKeys(json);
-        if (restrict) _withoutDialOverrides(json);
-        final singBox = SingBox.fromJson(json);
+        final singBox = _readSubscription(jsonDecode(content) as Map<String, dynamic>, restrict: restrict);
         if (restrict) {
           // 只有 tun 的取值要用模板；没有 tun 的订阅不读模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
@@ -66,6 +63,57 @@ class MergeSingboxConfig {
         await _writeUsingConfig(singBox, entry);
       }
     }
+  }
+
+  /// 导入、更新订阅时交给内核检查的，是连接时内核会拿到的那一份：订阅的原文里有些写法连接时会去掉，
+  /// 直接检查会拦下能用的订阅。
+  ///
+  /// 只含订阅的内容。用户自己的规则、模式和端口有错不是订阅的错，不放进来；连接时由 App 决定的几项
+  /// 换成固定的值。
+  ///
+  /// 要用的数据取不到时返回 null，这次不检查。
+  static Future<KernelInput?> kernelInput() async {
+    try {
+      final bool restrict = _kernelRunsAsService;
+      return _kernelInput(
+        restrict: restrict,
+        templateTun: restrict ? await _templateTun() : null,
+        keepLog: SettingsStorage().logLevel == null,
+        tunStack: await resolveTunStack(),
+      );
+    } catch (error) {
+      AppLogger.w('取不到检查订阅要用的数据，不检查', tag: 'MergeSingboxConfig', error: error);
+      return null;
+    }
+  }
+
+  // 返回的函数在 isolate 里运行：单独写成一个函数，只带上这几个参数。
+  // 已有的出站不能增删、换位置：内核报错按下标指明是哪一个
+  static KernelInput _kernelInput({
+    required bool restrict,
+    required TunInbound? templateTun,
+    required bool keepLog,
+    required String? tunStack,
+  }) => (config) {
+    final SingBox singBox = _readSubscription(config, restrict: restrict);
+    if (restrict) _restrictSubscription(singBox, templateTun);
+    if (!keepLog) singBox.log = null;
+    for (final outbound in singBox.outbounds.whereType<UrltestOutbound>()) {
+      outbound.url = FlutterSingBoxConstants.defaultTestUrl;
+    }
+    (singBox.experimental ??= ExperimentalOptions()).clashApi = ClashAPIOptions()
+      ..externalController = '127.0.0.1:9090';
+    singBox.inbounds = applyModeToInbounds(singBox.inbounds, ProxyMode.tun, 7890, isDesktop: false);
+    final Map<String, dynamic> result = singBox.toJson();
+    applyTunStack(result, tunStack);
+    return result;
+  };
+
+  /// 读订阅的配置，去掉内核不接受和不该由订阅决定的键。改动 [json]。
+  static SingBox _readSubscription(Map<String, dynamic> json, {required bool restrict}) {
+    _dropStrayActionKeys(json);
+    if (restrict) _withoutDialOverrides(json);
+    return SingBox.fromJson(json);
   }
 
   /// `reject`、`route-options` 这两种规则动作各自认得的参数：路由规则的，DNS 规则的。

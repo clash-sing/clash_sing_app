@@ -1216,6 +1216,9 @@ class SZh extends S {
   }
 
   @override
+  String get syncFailureConfigRejected => '订阅的配置有错';
+
+  @override
   String get nodeNameSeparator => '、';
 
   @override
@@ -3218,6 +3221,9 @@ class SZhHant extends SZh {
   String syncFailureNodesRejectedMore(String names, int count) {
     return '節點 $names 等 $count 個不能用';
   }
+
+  @override
+  String get syncFailureConfigRejected => '訂閱的設定有錯';
 
   @override
   String get nodeNameSeparator => '、';

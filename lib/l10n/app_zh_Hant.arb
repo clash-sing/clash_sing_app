@@ -449,6 +449,7 @@
   "syncFailureNodesRejected": "節點 {names} 不能用",
   "syncFailureNodesRejectedUnnamed": "訂閱裡有不能用的節點",
   "syncFailureNodesRejectedMore": "節點 {names} 等 {count} 個不能用",
+  "syncFailureConfigRejected": "訂閱的設定有錯",
   "nodeNameSeparator": "、",
   "skippedNodesRow": "跳過 {count} 個不能用的節點",
   "skippedNodesView": "查看",

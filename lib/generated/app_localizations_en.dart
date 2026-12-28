@@ -1279,6 +1279,10 @@ class SEn extends S {
   }
 
   @override
+  String get syncFailureConfigRejected =>
+      'the subscription’s config has errors';
+
+  @override
   String get nodeNameSeparator => ', ';
 
   @override

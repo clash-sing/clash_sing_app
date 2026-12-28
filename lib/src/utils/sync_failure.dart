@@ -1,4 +1,4 @@
-import 'package:flutter_sing_box/flutter_sing_box.dart' show ProfileService;
+import 'package:flutter_sing_box/flutter_sing_box.dart' show ConfigRejectedException, ProfileService;
 import 'dart:async';
 import 'dart:io';
 
@@ -42,6 +42,9 @@ enum SyncFailure {
   /// 订阅里有内核用不了的节点，而配置别处（分流规则、默认出站、转发等）离不开它们，
   /// 不能只跳过这些节点。节点名见 [rejectedNodesOf]。
   nodesRejected,
+
+  /// 内核检查订阅的配置时拒收，又不是跳过某个节点能解决的。
+  configRejected,
 
   /// 填的是单个节点的分享链接（ss://、vmess:// 等），不是订阅链接。只在添加订阅时认，
   /// 不去下载。
@@ -96,6 +99,7 @@ SyncFailure classifySyncFailure(Object error) {
   if (error is FileSystemException) return SyncFailure.fileUnreadable;
   if (error is Exception && error.toString().contains('File not exists')) return SyncFailure.fileUnreadable;
   if (error is TimeoutException) return SyncFailure.timeout;
+  if (error is ConfigRejectedException) return SyncFailure.configRejected;
   // 坏节点：要在「内容不是订阅」之前认，插件把这两种也包成普通的 Exception
   if (_isNoUsableNodes(error)) return SyncFailure.noUsableNodes;
   if (_isNodesRejected(error)) return SyncFailure.nodesRejected;
@@ -179,7 +183,7 @@ enum SyncFailureAction {
 /// 这一类失败的下一步是什么。重试有用的才给「重试」：
 /// - 连不上、超时、服务器出错、请求太频繁、文件读不了、原因不明：多半是一时的，再试一次
 ///   （本地文件订阅不能改链接，文件放回去以后再试就行）。
-/// - 节点用不了（没有能用的节点、配置离不开用不了的节点）：链接没错，改链接没用；
+/// - 节点用不了（没有能用的节点、配置离不开用不了的节点）、配置有错：链接没错，改链接没用；
 ///   要等订阅那边改好，再试一次。
 /// - 链接失效、内容不是订阅：链接本身不对，重试多少次都一样，去改链接。
 /// - 证书校验没过：去这个订阅自己的「允许不安全连接」。不指向设置里的全局开关：全局开关会
@@ -214,6 +218,7 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.fileUnreadable => l10n.syncFailureFileUnreadable,
   SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
   SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
+  SyncFailure.configRejected => l10n.syncFailureConfigRejected,
   SyncFailure.nodeLink => l10n.syncFailureNodeLink,
   SyncFailure.other => l10n.syncFailureOther,
 };
@@ -248,7 +253,7 @@ String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const 
 ///   太频繁，链接没错，下一步是等一会儿。
 /// - 服务器出错（5xx）：写出状态码，下一步是过几分钟再试。
 /// - 单个节点链接：说清楚它是什么，要填的是服务商给的订阅链接。
-/// - 订阅里没有能用的节点，或有不能用的节点：类别后面加「请联系服务商」；本地文件没有服务商可找，不加。
+/// - 订阅里没有能用的节点，有不能用的节点，或配置有错：类别后面加「请联系服务商」；本地文件没有服务商可找，不加。
 /// - 没有单独一句的类别：「保存失败：文件读不了」。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
@@ -281,7 +286,11 @@ String saveFailedText(
   if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
     final label = syncFailureLabel(l10n, failure, nodes: nodes);
-    final askProvider = failure == SyncFailure.noUsableNodes || failure == SyncFailure.nodesRejected;
+    final askProvider = const {
+      SyncFailure.noUsableNodes,
+      SyncFailure.nodesRejected,
+      SyncFailure.configRejected,
+    }.contains(failure);
     return askProvider && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
   }
   final line = firstLineOf(detail);

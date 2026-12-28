@@ -577,6 +577,8 @@
   "syncFailureNodesRejectedUnnamed": "订阅里有不能用的节点",
   "syncFailureNodesRejectedMore": "节点 {names} 等 {count} 个不能用",
   "@syncFailureNodesRejectedMore": {"placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
+  "syncFailureConfigRejected": "订阅的配置有错",
+  "@syncFailureConfigRejected": {"description": "导入时内核检查没有通过、又不是某个节点的错。前面接「更新失败：」或「保存失败：」"},
   "nodeNameSeparator": "、",
   "skippedNodesRow": "跳过 {count} 个不能用的节点",
   "@skippedNodesRow": {"placeholders": {"count": {"type": "int"}}},
