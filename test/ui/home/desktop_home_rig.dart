@@ -188,9 +188,10 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。
+  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。[phone]：放在手机的主框架里。
   Widget page({
     bool stubNodes = true,
+    bool phone = false,
     VoidCallback? openLogs,
     Locale locale = const Locale('zh'),
     double textScale = 1,
@@ -215,7 +216,7 @@ class DesktopHomeRig {
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
-      home: DesktopShellScope(
+      home: phone ? const MobileShellScope(child: HomePageMobile()) : DesktopShellScope(
         openLogs: openLogs,
         child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
       ),

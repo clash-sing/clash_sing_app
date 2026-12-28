@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
@@ -1864,23 +1865,28 @@ class _HomePageMobileState extends State<HomePageMobile>
       CapsuleSize.readout,
       tone.ink,
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    // 网速分两行，用 10 号
-    final speedSmall = small.copyWith(fontSize: 10);
-    final speedStrong = strong.copyWith(fontSize: 10);
+    // 字号调大以后地址和网速一行放不下：网速换到下一行，两样都写全、都跟着字号放大
+    final stacked = speed && !tight && largeTextOf(context);
+    // 网速分两行，用 10 号；单独一行时地方够，用 11 号
+    final speedSmall = small.copyWith(fontSize: stacked ? 11 : 10);
+    final speedStrong = strong.copyWith(fontSize: stacked ? 11 : 10);
     // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
     final menu = [
       if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
         ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
     ];
     final rowWidth = width ?? MediaQuery.sizeOf(context).width.clamp(0, 600);
-    return SizedBox(
+    // 字再大一些时，前面的「出口 IP」也让出地方，地址才写得全（地址本身看得出是什么；写着「已隐藏」
+    // 「未取到」时留着）
+    final label = !bare && !(stacked && MediaQuery.textScalerOf(context).scale(10) > 16 && !hideIp && !failed);
+    final line = SizedBox(
       // 这一行的高度就是刷新键可点的高度
       height: pointerExtent(48),
       child: Row(
         // [tight]：只占内容那么宽（电脑上它靠右排在一排的末尾）
         mainAxisSize: tight ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          if (!bare) ...[
+          if (label) ...[
           const SizedBox(width: 2),
           // 「出口 IP」并进胶囊的读屏名称里，不单独读一次
           // 屏窄又放大了字号时它让出地方：地址本身看得出是什么
@@ -1893,14 +1899,14 @@ class _HomePageMobileState extends State<HomePageMobile>
           ],
           // 出口 IP 是一块小胶囊：点它遮蔽，再点显示。被遮蔽的是地址，所以直接点地址，
           // 不另外放一颗键。有底色表示能点；里面的小眼睛说明点了会怎样。
-          // 最多占半行（IPv6 很长），右边的网速或提示靠右
-          ContextMenuRegion(
+          // 最多占半行（IPv6 很长），右边的网速或提示靠右。网速在下一行时，这一行剩下的都给它
+          Flexible(flex: stacked ? 1 : 0, child: ContextMenuRegion(
             items: menu,
             child: Capsule(
             key: const ValueKey('exit-ip-chip'),
             // 读数类：看得见的胶囊高 26（系统字号调大时跟着长高），可点的高度 48
             size: CapsuleSize.readout,
-            maxWidth: rowWidth * 0.46,
+            maxWidth: stacked ? null : rowWidth * 0.46,
             padding: const EdgeInsets.only(left: 9, right: 8),
             color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             // 读屏：名称说内容，点按提示说动作
@@ -1955,7 +1961,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 ],
             ),
           ),
-          ),
+          )),
           // 鼠标操作的平台上圆在可点的那一格里靠右，左边已经空出 8
           if (!isDesktopPlatform) const SizedBox(width: 4),
           _MiniButton(
@@ -1967,7 +1973,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: () => context.read<HomeConnectCubit>().refresh(),
           ),
 
-          if (!tight) ...[
+          if (!tight && !stacked) ...[
           const SizedBox(width: 8),
           // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候淡入淡出，
           // 和页头的状态词同一拍
@@ -1992,6 +1998,25 @@ class _HomePageMobileState extends State<HomePageMobile>
           ],
         ],
       ),
+    );
+    if (!stacked) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        // 没连上时没有这一行，不留空的；连上时和下面的几块一起展开
+        Unfold(
+          open: phase == ConnectionPhase.connected,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+            child: SteadyFit(
+              alignment: Alignment.centerLeft,
+              widest: speedLines(speedSmall, speedStrong, _widestSpeed, _widestSpeed, inline: true),
+              child: RepaintBoundary(child: _SpeedText(style: speedSmall, strong: speedStrong, inline: true)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -2411,6 +2436,8 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (liveName != null && liveName.isNotEmpty) _lastGroupName = liveName;
     final groupName = _lastGroupName;
     final nodeCount = options.where((o) => !o.isGroup).length;
+    // 字号调大以后一行写不下名字：折到第二行，不截断
+    final large = largeTextOf(context);
     const inner = BorderRadius.all(Radius.circular(Tiles.inner));
     // 直连、block、刚连上还没拿到代理组：这一行没有东西可选，不显示
     if (options.isEmpty) return const SizedBox.shrink();
@@ -2436,10 +2463,12 @@ class _HomePageMobileState extends State<HomePageMobile>
                     children: [
                       // 小字写这个选择器在订阅里的名字（和节点页第一个标签一样），不写笼统的
                       // 「代理组」：它里面不都是组，也有单个节点。拿不到名字时才退回「代理组」
-                      if (groupName == null)
+                      if (groupName == null || large)
                         Text(
-                          l10n.proxyGroupCount(options.length),
-                          maxLines: 1,
+                          groupName == null
+                              ? l10n.proxyGroupCount(options.length)
+                              : groupNameWithCount(l10n, groupName, nodes: nodeCount, total: options.length),
+                          maxLines: large ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, color: tone.mut),
                         )
@@ -2470,7 +2499,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                         ),
                       Text(
                         current?.label ?? value ?? '--',
-                        maxLines: 1,
+                        maxLines: large ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14,
@@ -2738,7 +2767,7 @@ class _MiniButton extends StatelessWidget {
 /// 网速读数：上传一行、下载一行，靠右。排成一行时，出口 IP 显示着的话只剩 85 个逻辑像素，
 /// 两个数要缩到一半大小才放得下（真机上看不清）；分两行就能用原字号。
 @visibleForTesting
-Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
+Widget speedLines(TextStyle style, TextStyle strong, String up, String down, {bool inline = false}) {
   Widget line(String arrow, String value) => Text.rich(
     TextSpan(
       style: style,
@@ -2749,6 +2778,9 @@ Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
     ),
     maxLines: 1,
   );
+  if (inline) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [line('↑', up), const SizedBox(width: 16), line('↓', down)]);
+  }
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
@@ -2761,10 +2793,13 @@ const String _widestSpeed = '999.9 MB/s';
 
 /// 页头右边的实时网速。内核状态更新很频繁，所以单独成一个组件，只有这两行跟着重建。
 class _SpeedText extends StatelessWidget {
-  const _SpeedText({required this.style, required this.strong});
+  const _SpeedText({required this.style, required this.strong, this.inline = false});
 
   final TextStyle style;
   final TextStyle strong;
+
+  /// 上行、下行排在一行里。
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -2782,7 +2817,7 @@ class _SpeedText extends StatelessWidget {
         // 读屏不读箭头和「/s」。不设 liveRegion：网速每秒都在变
         return Semantics(
           label: S.of(context).a11ySpeed(speed.up, speed.down),
-          child: ExcludeSemantics(child: speedLines(style, strong, '${speed.up}/s', '${speed.down}/s')),
+          child: ExcludeSemantics(child: speedLines(style, strong, '${speed.up}/s', '${speed.down}/s', inline: inline)),
         );
       },
     );

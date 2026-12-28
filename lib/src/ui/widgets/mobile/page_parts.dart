@@ -13,6 +13,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 触控的平台上系统字号调到了 1.2 倍以上：平时一行的几处读数改成两行，写全、不缩小。
+/// 鼠标操作的平台窗口宽，各页另有自己的排法，不算。
+bool largeTextOf(BuildContext context) => !isDesktopPlatform && MediaQuery.textScalerOf(context).scale(10) > 12;
+
 /// 页面左上角的大标题，右边可以放几个圆形图标按钮。
 ///
 /// 中文标题用粗体、不加宽；特粗只留给数字和拉丁字母。

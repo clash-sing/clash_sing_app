@@ -198,7 +198,8 @@ class SubscriptionItem extends StatelessWidget {
           ExcludeSemantics(
             child: Text(
             tail,
-            maxLines: 1,
+            // 字号调大以后一行写不下更新时间：折到第二行
+            maxLines: largeTextOf(context) ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11, color: mut),
           ),
