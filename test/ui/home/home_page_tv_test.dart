@@ -569,6 +569,22 @@ void main() {
     expect((disc.decoration as BoxDecoration).boxShadow ?? const [], isEmpty);
   });
 
+  testWidgets('直连时写「直连中」，电源键的读屏名称也是；换回规则写「已连接」', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    final l10n = S.of(tester.element(find.byType(HomePage)));
+    for (final (mode, text) in [(ClashMode.direct, l10n.connectedDirect), ('Rule', l10n.connected)]) {
+      vpn.push(
+        vpn.state.copyWith(
+          clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(text), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsLabel(text)), isSemantics(label: text, isToggled: true));
+    }
+  });
+
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 

@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/floating_bar.dart';
@@ -51,6 +52,7 @@ class MainPageMobile extends StatelessWidget {
     final phase = hasSubscription
         ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final inset = MediaQuery.paddingOf(context).bottom;
     final dark = Theme.of(context).brightness == Brightness.dark;
     // 电源键中心离右边、下边的距离：栏的边距 + 栏的内边距 + 半个电源键。
@@ -81,6 +83,7 @@ class MainPageMobile extends StatelessWidget {
       // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
       child: PhaseAnnouncer(
       phase: phase,
+      direct: direct,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -157,6 +160,7 @@ class MainPageMobile extends StatelessWidget {
                       ),
                       phase: phase,
                       hasSubscription: hasSubscription,
+                      direct: direct,
                       onPower: power,
                     ),
                   ),

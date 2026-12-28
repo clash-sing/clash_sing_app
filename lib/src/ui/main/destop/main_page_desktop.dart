@@ -161,9 +161,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final phase = hasSubscription
         ? withPreparing(connectionPhaseOf(proxyState, hasError: failure != null))
         : ConnectionPhase.idle;
-    final direct =
-        isDesktopPlatform &&
-        isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;

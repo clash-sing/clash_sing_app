@@ -1814,7 +1814,7 @@ abstract class S {
   /// No description provided for @addOneToConnect.
   ///
   /// In zh, this message translates to:
-  /// **'添加一个订阅，才能连接'**
+  /// **'粘贴服务商给你的订阅链接，就能连接'**
   String get addOneToConnect;
 
   /// No description provided for @connectToSeeProxies.

@@ -144,7 +144,8 @@ void main() {
         FloatingBar(index: 0, onDestination: (_) {}, phase: ConnectionPhase.idle, onPower: () {}, hasSubscription: true),
       );
       expect(find.byIcon(CsIcons.playlistAdd), findsNothing);
-      expect(find.byIcon(CsIcons.public), findsOneWidget);
+      // 线框的地球：和旁边几个描线图标一样轻，不像已经选中
+      expect(find.byIcon(Icons.language), findsOneWidget);
       expect(find.byIcon(CsIcons.bookmark), findsOneWidget);
       expect(find.byIcon(CsIcons.settings), findsOneWidget);
     });
@@ -249,6 +250,15 @@ void main() {
       expect(find.text('104'), findsOneWidget);
       expect(find.text('天'), findsOneWidget);
       expect(find.text('2027-03-01 到期'), findsOneWidget);
+    });
+
+    testWidgets('大数字不收字距（相邻两个字的笔画不连上），用不等宽的数字（开头的「1」不缩进去）', (tester) async {
+      await pump(tester, SubscriptionReadout(summary: of(used: (12.7 * gb).round(), total: 100 * gb, expire: DateTime(2027, 3, 1))));
+      for (final number in ['87.3', '104']) {
+        final style = tester.widget<Text>(find.text(number)).style!;
+        expect(style.letterSpacing, 0, reason: number);
+        expect(style.fontFeatures, const [FontFeature.proportionalFigures()], reason: number);
+      }
     });
 
     testWidgets('系统字号很大（2 倍）时，流量说明和到期日期可以折成两行，不截成「2027-03-…」', (tester) async {

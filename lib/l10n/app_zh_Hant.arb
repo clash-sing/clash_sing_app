@@ -360,7 +360,7 @@
   "nodesNeedSubscriptionTip": "新增訂閱以後，在這裡挑節點、測延遲。",
   "nodesNotConnectedNote": "還沒有連線。連線後才能換節點和測延遲。",
   "nodesSection": "節點",
-  "addOneToConnect": "新增一個訂閱，才能連線",
+  "addOneToConnect": "貼上服務商給你的訂閱連結，就能連線",
   "connectToSeeProxies": "連線後才能看到節點",
   "tapPowerHint": "按右下角的電源鍵連線",
   "latencyTimeout": "逾時",

@@ -21,6 +21,7 @@ import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
@@ -2567,6 +2568,23 @@ void main() {
     final l10n = S.of(tester.element(tile));
     expect(find.descendant(of: tile, matching: find.text(l10n.directNoProxy)), findsOneWidget);
     expect(find.descendant(of: tile, matching: find.textContaining('node-0')), findsNothing);
+  });
+
+  testWidgets('页头的状态词：直连时写「直连中」，换回规则写「已连接」', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    final word = find.byType(StatusWord);
+    Finder said(String text) => find.descendant(of: word, matching: find.text(text));
+    expect(said('已连接'), findsOneWidget);
+    for (final (mode, text) in [(ClashMode.direct, '直连中'), ('Rule', '已连接')]) {
+      rig.vpn.push(
+        rig.vpn.state.copyWith(
+          clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(said(text), findsOneWidget);
+    }
   });
 
   testWidgets('页头：图标、应用名和状态圆点在同一条中线上（中文、英文）', (tester) async {

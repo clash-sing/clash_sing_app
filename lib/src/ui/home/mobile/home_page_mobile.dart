@@ -1761,10 +1761,11 @@ class _HomePageMobileState extends State<HomePageMobile>
   Widget _buildHeader(ConnectionPhase phase) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
       ConnectionPhase.disconnecting => l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };

@@ -911,7 +911,7 @@ class SZh extends S {
   String get nodesSection => '节点';
 
   @override
-  String get addOneToConnect => '添加一个订阅，才能连接';
+  String get addOneToConnect => '粘贴服务商给你的订阅链接，就能连接';
 
   @override
   String get connectToSeeProxies => '连接后才能看到节点';
@@ -2825,7 +2825,7 @@ class SZhHant extends SZh {
   String get nodesSection => '節點';
 
   @override
-  String get addOneToConnect => '新增一個訂閱，才能連線';
+  String get addOneToConnect => '貼上服務商給你的訂閱連結，就能連線';
 
   @override
   String get connectToSeeProxies => '連線後才能看到節點';

@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
@@ -696,10 +697,11 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
       ConnectionPhase.disconnecting => l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
@@ -867,6 +869,7 @@ class _PowerButtonState extends State<_PowerButton> {
 
   @override
   Widget build(BuildContext context) {
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final tone = AppTone.of(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final focused = _node.hasFocus;
@@ -933,7 +936,7 @@ class _PowerButtonState extends State<_PowerButton> {
       label: switch (widget.phase) {
         ConnectionPhase.idle => l10n.notConnected,
         ConnectionPhase.connecting => l10n.connecting,
-        ConnectionPhase.connected => l10n.connected,
+        ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
         ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
         ConnectionPhase.failed => l10n.connectFailed,
       },

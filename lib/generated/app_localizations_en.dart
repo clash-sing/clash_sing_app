@@ -964,7 +964,7 @@ class SEn extends S {
   String get nodesSection => 'Proxies';
 
   @override
-  String get addOneToConnect => 'Add one to connect';
+  String get addOneToConnect => 'Paste the link from your provider to connect';
 
   @override
   String get connectToSeeProxies => 'Connect to see proxies';

@@ -438,7 +438,7 @@ class SubscriptionReadout extends StatelessWidget {
             fontWeight: FontWeight.w800,
             letterSpacing: cjk ? wordSize * 0.06 : -0.3,
           )
-        : AppType.numerals(fontSize: numSize, color: color, height: 1);
+        : AppType.numerals(fontSize: numSize, color: color, height: 1, tabular: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

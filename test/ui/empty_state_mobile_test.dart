@@ -145,7 +145,7 @@ void main() {
     await pumpEmptySubs(tester);
 
     expect(find.text('No subscriptions yet'), findsOneWidget);
-    expect(find.text('Add one to connect'), findsOneWidget);
+    expect(find.text('Paste the link from your provider to connect'), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-tile')), findsOneWidget);
   });
 }

@@ -18,6 +18,7 @@ class PowerButton extends StatefulWidget {
     required this.phase,
     required this.onTap,
     this.enabled = true,
+    this.direct = false,
   });
 
   final ConnectionPhase phase;
@@ -27,6 +28,9 @@ class PowerButton extends StatefulWidget {
 
   /// 没有订阅时为 false：看起来是灰的，但仍然可以点（点了去添加订阅）。
   final bool enabled;
+
+  /// 连着、出站模式是直连：读屏名称是「直连中」。
+  final bool direct;
 
   static const double size = 56;
 
@@ -105,7 +109,7 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
     final label = switch (widget.phase) {
       ConnectionPhase.idle => widget.enabled ? l10n.notConnected : l10n.addSubscription,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => widget.direct ? l10n.connectedDirect : l10n.connected,
       // 读屏名称：「断开连接」听起来像一颗停用的按钮，读状态
       ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
       ConnectionPhase.failed => l10n.connectFailed,

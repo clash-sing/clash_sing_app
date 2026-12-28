@@ -360,7 +360,7 @@
   "nodesNeedSubscriptionTip": "Add a subscription, then pick proxies and test latency here.",
   "nodesNotConnectedNote": "Not connected. Connect to switch proxies and test latency.",
   "nodesSection": "Proxies",
-  "addOneToConnect": "Add one to connect",
+  "addOneToConnect": "Paste the link from your provider to connect",
   "connectToSeeProxies": "Connect to see proxies",
   "tapPowerHint": "Tap the power button, bottom right",
   "latencyTimeout": "Timeout",

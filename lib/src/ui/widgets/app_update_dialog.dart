@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
@@ -329,9 +331,11 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         child: panel,
       );
     }
+    final tone = AppTone.of(context);
     return AlertDialog(
       scrollable: true,
-      title: Text(title),
+      // 和底部面板的标题一样大
+      title: Text(title, style: const TextStyle(fontSize: AppType.s16)),
       // 宽度固定：换到下一步时对话框不忽宽忽窄（窄屏上占满能占的宽度）
       content: SizedBox(
         width: 400,
@@ -345,7 +349,17 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         ),
       ),
       actions: [
-        for (final (label, onPressed) in actions.reversed) TextButton(onPressed: onPressed, child: Text(label)),
+        // 主动作是实底的胶囊。下载中只有「取消」，不是要人去点的，照旧没有底
+        for (final (i, (label, onPressed)) in actions.indexed.toList().reversed)
+          if (i == 0 && _phase != _Phase.downloading)
+            Capsule(
+              size: CapsuleSize.header,
+              color: tone.sel,
+              onTap: onPressed,
+              child: CapsuleLabel(label, size: CapsuleSize.header, color: tone.onSel),
+            )
+          else
+            TextButton(onPressed: onPressed, child: Text(label)),
       ],
     );
   }

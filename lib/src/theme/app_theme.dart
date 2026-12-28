@@ -61,10 +61,13 @@ abstract final class AppType {
   static FontWeight get medium =>
       defaultTargetPlatform == TargetPlatform.windows ? FontWeight.w400 : FontWeight.w500;
 
+  /// [tabular]：每个数字一样宽，读数在变的时候不左右晃。不常变的大读数传 false：等宽时「1」的
+  /// 左边留着一截空，和下面的说明字对不齐。
   static TextStyle numerals({
     required double fontSize,
     Color? color,
     double height = 1.05,
+    bool tabular = true,
   }) {
     return TextStyle(
       fontSize: fontSize,
@@ -73,8 +76,8 @@ abstract final class AppType {
       // 加宽的特粗数字（Roboto Flex，宽度 112）
       fontFamily: 'RobotoFlexWide',
       fontWeight: FontWeight.w800,
-      letterSpacing: fontSize >= 28 ? -fontSize * 0.02 : 0,
-      fontFeatures: const [FontFeature.tabularFigures()],
+      letterSpacing: 0,
+      fontFeatures: [if (tabular) const FontFeature.tabularFigures() else const FontFeature.proportionalFigures()],
     );
   }
 }

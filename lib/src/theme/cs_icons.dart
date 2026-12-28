@@ -7,7 +7,10 @@ import 'package:material_ui/material_ui.dart';
 abstract final class CsIcons {
   static const _family = 'CsSymbolsOutline';
   static const IconData home = IconData(0xe9b2, fontFamily: _family);
-  static const IconData public = IconData(0xe80b, fontFamily: _family);
+
+  /// 经纬线的地球。CsSymbols 里那一个的陆地是实心的，线框的和实心的看不出分别，
+  /// 没选中时也比旁边几个描线图标重；所以用 Material 图标字体里的（随框架打包）。
+  static const IconData public = Icons.language;
   static const IconData bookmark = IconData(0xe8e7, fontFamily: _family);
   static const IconData playlistAdd = IconData(0xe03b, fontFamily: _family);
   static const IconData settings = IconData(0xe8b8, fontFamily: _family);
