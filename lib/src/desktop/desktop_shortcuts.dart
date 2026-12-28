@@ -171,6 +171,8 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     if (!_onTop) return false;
     final keyboard = HardwareKeyboard.instance;
     final mac = _mac;
+    // ⌃⌘F 这类组合是系统的（进入全屏幕），留给菜单栏
+    if (mac && keyboard.isControlPressed) return false;
     final command = desktopCommandFor(
       event.logicalKey,
       primary: mac ? keyboard.isMetaPressed : keyboard.isControlPressed,

@@ -123,6 +123,25 @@ void main() {
       expect(got, isEmpty);
     });
 
+    // ⌃⌘F 是系统的「进入全屏幕」：不拿来搜索，把键留给菜单栏
+    testWidgets('macOS：⌘ 加上 ⌃ 的组合不响应，键也不吞掉', (tester) async {
+      final got = <DesktopCommand>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(macOS: true, onCommand: got.add, child: const Scaffold()),
+        ),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(got, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(got, [DesktopCommand.search]);
+    });
+
     testWidgets('焦点在输入框里：Ctrl+Enter 不连接、不断开；别的命令照常', (tester) async {
       final got = <DesktopCommand>[];
       await tester.pumpWidget(
