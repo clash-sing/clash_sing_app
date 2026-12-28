@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/desktop/reduced_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -42,6 +43,8 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
     if (event is PointerDownEvent) _drop();
     if (event is! PointerScrollEvent ||
         defaultTargetPlatform != TargetPlatform.windows ||
+        // 系统关了动画：一格直接到位
+        ReducedMotion.instance.value ||
         event.scrollDelta.distance < _notch) {
       return super.handlePointerEvent(event);
     }

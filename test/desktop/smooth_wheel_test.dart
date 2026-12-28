@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/reduced_motion.dart';
 import 'package:clash_sing_app/src/desktop/smooth_wheel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -104,6 +105,18 @@ void main() {
     expect(scroll.offset, 1012);
     await tester.pumpAndSettle();
     expect(scroll.offset, 1012);
+  }, variant: windows);
+
+  testWidgets('系统关了动画：一格直接到位，不滑过去', (tester) async {
+    final before = ReducedMotion.instance;
+    addTearDown(() => ReducedMotion.instance = before);
+    ReducedMotion.instance = ReducedMotion(read: () async => true);
+    await ReducedMotion.instance.refresh();
+    await open(tester);
+    await wheel(tester, 100);
+    expect(scroll.offset, 1100);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 1100);
   }, variant: windows);
 
   testWidgets('到头：停在头上，不再出帧', (tester) async {

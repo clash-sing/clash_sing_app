@@ -14,7 +14,8 @@ import 'package:win32/win32.dart';
 class ReducedMotion extends ChangeNotifier {
   ReducedMotion({Future<bool> Function()? read}) : _read = read ?? _readSystem;
 
-  static final ReducedMotion instance = ReducedMotion();
+  /// 不是 final：测试里换成自己的一份。
+  static ReducedMotion instance = ReducedMotion();
 
   final Future<bool> Function() _read;
 
