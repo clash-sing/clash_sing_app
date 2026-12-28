@@ -34,6 +34,10 @@ class FlagBadge extends StatelessWidget {
   static const double _bitmapHeight = 128 / _ppem;
   static const double _bitmapAboveBaseline = 101 / _ppem;
 
+  /// 旗的位图左右各有 5 像素透明的边：[size] 号字时，旗看得见的左边比这个部件的左边往里多少、旗有多宽。
+  static double insetFor(double size) => size * 5 / _ppem;
+  static double visibleWidthFor(double size) => size * 126 / _ppem;
+
   /// 这面旗随包的图；没有图（或者不是一面旗）返回 null。
   static String? assetOf(String flag) {
     const first = 0x1F1E6; // 区域指示符 A

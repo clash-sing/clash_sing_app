@@ -965,7 +965,7 @@ void main() {
 
   ClientGroupItem it(String tag, String type) => ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
 
-  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；行里写类型（节点写协议，嵌套的组写它怎么选节点）；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
+  testWidgets('主页里的节点列表：表头只写「节点 · 几个」，不写组名和协议；行里写类型（节点写协议，嵌套的组写它现在用的节点）；嵌套的组行尾有去看它的入口，节点没有', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       proxies.groupsOverride = [
@@ -985,7 +985,7 @@ void main() {
       expect(tester.getRect(find.text('auto')).bottom, lessThanOrEqualTo(tester.getRect(nodesCaption).top));
       expect(
         tester.getRect(nodesCaption).bottom,
-        lessThanOrEqualTo(tester.getRect(find.textContaining('node-0', findRichText: true)).top),
+        lessThanOrEqualTo(tester.getRect(find.text('node-0', findRichText: true)).top),
       );
       // 实际在用的那一行，看得见的字里也写「正在使用」（不只是一个小圆点）
       expect(find.textContaining('正在使用', findRichText: true), findsOneWidget);
@@ -1000,11 +1000,10 @@ void main() {
       // 只剩名字和延迟两样，不要列头那一行（节点页有三栏，照常有列头）
       expect(find.text('名称'), findsNothing);
       expect(find.text('延迟'), findsNothing);
-      expect(find.text('自动选择'), findsOneWidget);
+      expect(find.text('→ node-0'), findsOneWidget);
       expect(find.text('SOCKS'), findsOneWidget);
       final tiles = tester.widgetList<ProxyTile>(find.byType(ProxyTile)).toList();
       expect(tiles.map((t) => t.name), ['auto', 'node-0']);
-      expect(tiles[0].type, '自动选择');
       // 主页里选中的组不写「→ 落到的节点」：状态带已经写了是哪个节点、经哪个组选的
       expect(tiles[0].selected, isTrue);
       expect(tiles[0].via, isNull);
@@ -1024,7 +1023,7 @@ void main() {
       expect(proxiesFocusGroup.value, 'auto');
       proxiesFocusGroup.value = null;
       // 点这一行本身仍是「让这个组走它」
-      await tester.tap(find.textContaining('node-0', findRichText: true));
+      await tester.tap(find.text('node-0', findRichText: true));
       expect(proxies.picked, [('mix', 'node-0')]);
     } finally {
       debugDefaultTargetPlatformOverride = null;

@@ -876,12 +876,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
-  /// 嵌套的代理组怎么选节点。订阅里这样的组常常就叫「自动选择」：名字已经说了，不再写一遍。
-  String _wayBesideName(ClientGroupItem item) {
-    final way = item.type == OutboundType.urltest ? S.of(context).groupAuto : S.of(context).groupManual;
-    return item.tag.contains(way) ? '' : way;
-  }
-
   static bool _isGroupType(String type) => type == OutboundType.selector || type == OutboundType.urltest;
 
   /// 嵌入时列表上面的一行：有多少个节点（自动选择的组多一个标记），右边「测速」和去节点页看全部代理组的入口。
@@ -1523,6 +1517,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return last.group == group.tag && last.node == item.tag;
   }
 
+  /// 代理组这一项现在用的是哪个节点（[_resolveSelectedItem] 的结果）。没有选中、绕成了环：不知道。
+  static String? _nowUsing(List<String> chain, ClientGroupItem? item) =>
+      chain.length < 2 || (item != null && _isGroupType(item.type)) ? null : chain.last;
+
+  /// 右键菜单开着的那一行（组名/节点名）。
+  String? _menuOn;
+
   /// 这个组选中的是另一个组时，最后落到的节点名；选中的本来就是节点时没有。
   String? _landing(ProxiesState state, ClientGroup group) {
     final (chain, item) = _resolveSelectedItem(state, group.selected, {});
@@ -1569,6 +1570,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         ];
         return ContextMenuRegion(
           items: menu,
+          onOpenChanged: (open) {
+            if (mounted) setState(() => _menuOn = open ? '${group.tag}/${item.tag}' : null);
+          },
           child: ProxyTile(
         name: item.tag,
         customSemanticsActions: contextMenuSemanticsActions(menu),
@@ -1583,8 +1587,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         willUse: _willUse(group, item),
         compact: compact,
         dense: _dense,
-        // 嵌套的代理组不写内核的术语（urltest、selector），写它是怎么选节点的
-        type: !(_dense && isGroup) ? protocolName(item.type) : _wayBesideName(item),
+        // 嵌套的代理组不写内核的术语（urltest、selector），写它现在用的是哪个节点
+        type: protocolName(item.type),
+        landing: _dense && isGroup ? _nowUsing(chain, finalItem) : null,
+        menuOpen: _menuOn == '${group.tag}/${item.tag}',
         isGroup: _dense && isGroup,
         reserveOpen: _dense && !compact,
         openLabel: S.of(context).viewGroupNodes(item.tag),

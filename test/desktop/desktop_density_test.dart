@@ -217,7 +217,7 @@ void main() {
       expect(dot.left, greaterThanOrEqualTo(tile.left));
     });
 
-    testWidgets('鼠标的平台：选中的行行首有一条深蓝的竖条（不只靠底色和悬停的行分开），名字的位置不变；没选中的行没有', (tester) async {
+    testWidgets('鼠标的平台：选中的行名字的位置不变', (tester) async {
       Widget row(bool selected) => ProxyTile(
         key: ValueKey('sel-$selected'),
         name: 'node-a',
@@ -230,25 +230,13 @@ void main() {
         onTap: () {},
       );
       await pump(tester, Column(children: [row(false), row(true)]));
-      Rect nameIn(bool selected) {
+      Offset nameIn(bool selected) {
         final tile = find.byKey(ValueKey('sel-$selected'));
-        final name = tester.getRect(find.descendant(of: tile, matching: find.byType(RichText)).first);
-        return name.shift(-tester.getRect(tile).topLeft);
+        final name = find.descendant(of: tile, matching: find.byType(RichText)).first;
+        return tester.getTopLeft(name) - tester.getTopLeft(tile);
       }
 
-      expect(nameIn(true).left, nameIn(false).left);
-      expect(nameIn(true).top, nameIn(false).top);
-      final mark = find.byKey(const ValueKey('proxy-selected-mark'));
-      expect(find.descendant(of: find.byKey(const ValueKey('sel-false')), matching: mark), findsNothing);
-      final bar = tester.getRect(find.descendant(of: find.byKey(const ValueKey('sel-true')), matching: mark));
-      final tile = tester.getRect(find.byKey(const ValueKey('sel-true')));
-      expect(bar.width, 3);
-      expect(bar.height, greaterThanOrEqualTo(14));
-      expect(bar.center.dy, closeTo(tile.center.dy, 0.6));
-      expect(bar.left, greaterThanOrEqualTo(tile.left));
-      expect(bar.right, lessThan(tile.left + nameIn(true).left));
-      final tone = AppTone.of(tester.element(mark));
-      expect((tester.widget<Container>(mark).decoration! as BoxDecoration).color, tone.sel);
+      expect(nameIn(true), nameIn(false));
     });
 
     testWidgets('鼠标的平台：列表行和输入框是 8 的圆角；导航项仍是胶囊', (tester) async {
