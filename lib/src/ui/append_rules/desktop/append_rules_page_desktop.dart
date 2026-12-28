@@ -269,12 +269,13 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     return ids.skip(at).where(stays).firstOrNull ?? ids.take(at).where(stays).lastOrNull;
   }
 
-  /// [byKey] 是按删除键来的：删完焦点所在的那一行要画焦点框。鼠标来的不画。
+  /// [byKey] 是按删除键来的：删完焦点所在的那一行要画焦点框。别的来法照原来的：原来画着就接着画。
   Future<void> _confirmDelete(Set<int> ids, {bool byKey = false}) async {
     // await 之前取好 Cubit，避免跨异步间隙用 context
     final cubit = context.read<AppendRulesCubit>();
     final l10n = S.of(context);
     final next = _focusAfter(ids);
+    final byMouse = _byMouse && !byKey;
     final ok = await showConfirmSheet(
       context,
       title: l10n.confirmDelete,
@@ -285,11 +286,14 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     if (!ok) return;
     await cubit.deleteMany(ids);
     if (!mounted) return;
-    setState(() {
-      _picked.removeAll(ids);
-      if (next != null) _byMouse = !byKey;
-    });
-    if (next != null) _nodeOf(next).requestFocus();
+    setState(() => _picked.removeAll(ids));
+    if (next == null) return;
+    // 等少了几行的列表排好：往上移的行是重新建的，先给焦点的话新建的那一份不画焦点框；
+    // 要不要滚也得看移过以后的位置
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() => _byMouse = byMouse);
+    _focusRow(next);
   }
 
   /// 标题。有改动等着重新连接时，提示和按钮在它右边，下面的内容不动。
@@ -559,8 +563,11 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       skipTraversal: true,
       onKeyEvent: _onKey,
       onFocusChange: (focused) {
+        if (focused || !_byMouse) return;
+        // 只是上面开了菜单、对话框：关上以后焦点还回到这一行，不算走开
+        if (_nodes.containsValue(FocusScope.of(context, createDependency: false).focusedChild)) return;
         // 下次再用键盘走进来时要画焦点框
-        if (!focused && _byMouse) setState(() => _byMouse = false);
+        setState(() => _byMouse = false);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
