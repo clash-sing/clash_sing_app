@@ -10,14 +10,17 @@ import 'package:material_ui/material_ui.dart';
 import 'shell_rig.dart';
 
 class _FullScreenWindow extends Fake implements DesktopWindowAdapter {
+  bool fullScreen = true;
+  late DesktopWindowEventCallback send;
+
   @override
-  bool get isFullScreen => true;
+  bool get isFullScreen => fullScreen;
 
   @override
   bool get isMaximized => false;
 
   @override
-  void attach(DesktopWindowEventCallback onEvent) {}
+  void attach(DesktopWindowEventCallback onEvent) => send = onEvent;
 
   @override
   void detach() {}
@@ -84,6 +87,29 @@ void main() {
     expect(at(sheet.center.dx, 0), plain, reason: '上边没有细线');
     expect(at(sheet.left + 1, 0), plain, reason: '左上角是直的');
     expect(at(sheet.left, sheet.center.dy), isNot(plain), reason: '靠侧栏的细线');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('macOS 进全屏的过程里，内容面的圆角跟着顶条一起变小，不是一下子变直', (tester) async {
+    final window = _FullScreenWindow()..fullScreen = false;
+    DesktopWindow.instance.debugAdapter = window;
+    addTearDown(() => DesktopWindow.instance.debugAdapter = null);
+    await rig.pump(tester, width: 1000, builder: (_, child) => WindowCaptionBar(child: child!));
+    double radius() => (sheetOf(tester).borderRadius.resolve(TextDirection.ltr)).topLeft.x;
+    double top() => tester.getRect(find.byWidget(sheetOf(tester))).top;
+    expect(radius(), 14);
+
+    window.fullScreen = true;
+    window.send(DesktopWindowEvent.resized);
+    await tester.pump();
+    var between = 0;
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(radius() / 14, closeTo(top() / WindowCaptionBar.height, 0.02));
+      if (radius() > 0 && radius() < 14) between++;
+    }
+    expect(between, greaterThan(8));
+    expect(radius(), 0);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('鼠标操作的平台：每一页都拿到整个页面区，多宽由页面自己限', (tester) async {

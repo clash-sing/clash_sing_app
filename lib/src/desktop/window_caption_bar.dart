@@ -31,29 +31,34 @@ class WindowCaptionBar extends StatefulWidget {
   /// 和 Windows 的标题栏按钮同高。macOS 26 上三个按钮的中心离窗口顶边 16，正好在这一条的正中。
   static const double height = 32;
 
-  /// 顶上这一条现在收起了没有（macOS 全屏时）：内容面据此不画靠着它的圆角和细线。
-  static bool collapsedOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_CaptionScope>()?.collapsed ?? false;
+  /// 顶上这一条现在收起了几成（macOS 进出全屏时从 0 到 1 或者反过来）：内容面靠着它的圆角和
+  /// 细线跟着一起收。
+  static double foldOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CaptionScope>()?.fold ?? 0;
 
   @override
   State<WindowCaptionBar> createState() => _WindowCaptionBarState();
 }
 
-/// 把 [WindowCaptionBar.collapsedOf] 传给下面的页面。
+/// 把 [WindowCaptionBar.foldOf] 传给下面的页面。
 class _CaptionScope extends InheritedWidget {
-  const _CaptionScope({required this.collapsed, required super.child});
+  const _CaptionScope({required this.fold, required super.child});
 
-  final bool collapsed;
+  final double fold;
 
   @override
-  bool updateShouldNotify(_CaptionScope oldWidget) => collapsed != oldWidget.collapsed;
+  bool updateShouldNotify(_CaptionScope oldWidget) => fold != oldWidget.fold;
 }
 
-class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowListener {
+class _WindowCaptionBarState extends State<WindowCaptionBar>
+    with DesktopWindowListener, SingleTickerProviderStateMixin {
   bool _maximized = false;
 
   /// macOS 全屏：那三个按钮收起了。
   bool _fullScreen = false;
+
+  /// 这一条收起了几成。比界面里别的过渡长一些：它和系统的全屏动画同时走，那个动画接近一秒。
+  late final AnimationController _fold = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
 
   bool get _active => ownsTitleBar(defaultTargetPlatform);
 
@@ -67,6 +72,8 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
     DesktopWindow.instance.addListener(this);
     _listening = true;
     _sync();
+    // 打开时已经是全屏：一开始就是收起的样子
+    _fold.value = _fullScreen ? 1 : 0;
   }
 
   /// 登记过窗口监听没有：销毁时按它摘，不重新判断平台。
@@ -75,6 +82,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
   @override
   void dispose() {
     if (_listening) DesktopWindow.instance.removeListener(this);
+    _fold.dispose();
     super.dispose();
   }
 
@@ -84,12 +92,23 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
       // Windows 的三个按钮画在这一条里，不收
       final fullScreen = !_drawsButtons && DesktopWindow.instance.isFullScreen;
       if (!mounted || (maximized == _maximized && fullScreen == _fullScreen)) return;
+      final fold = fullScreen != _fullScreen;
       setState(() {
         _maximized = maximized;
         _fullScreen = fullScreen;
       });
+      if (fold) _runFold();
     } catch (_) {
       // 没有窗口（测试里）：保持原样
+    }
+  }
+
+  void _runFold() {
+    final to = _fullScreen ? 1.0 : 0.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _fold.value = to;
+    } else {
+      _fold.animateTo(to, curve: Motion.slide);
     }
   }
 
@@ -153,53 +172,57 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
-    return Column(
-      children: [
-        // 收起时留一个空的占住位置：下面的页面不换位置，填到一半的内容和滚到哪里都不丢
-        if (_fullScreen)
-          const SizedBox.shrink()
-        else
-        // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
-        ValueListenableBuilder<int>(
-          valueListenable: DesktopDialogRoute.open,
-          builder: (context, open, child) {
-            final scrim = DesktopDialogRoute.scrimOf(context);
-            return AnimatedContainer(
-              duration: Motion.fade,
-              foregroundDecoration: BoxDecoration(
-                // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
-                color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
-              ),
-              child: child,
-            );
-          },
-          child: SizedBox(
-          key: const ValueKey('window-caption'),
-          height: WindowCaptionBar.height,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Windows 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
-              // 不接的话这个菜单就没有入口
-              Expanded(
-                child: GestureDetector(
-                  key: const ValueKey('window-caption-drag'),
-                  behavior: HitTestBehavior.translucent,
-                  onSecondaryTapUp: _drawsButtons
-                      ? (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition))
-                      : null,
-                  // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
-                  // ignore: prefer_const_constructors
-                  child: DragToMoveArea(child: const SizedBox.expand()),
-                ),
-              ),
-              if (_drawsButtons) _buttons(context),
-            ],
+    // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
+    final strip = ValueListenableBuilder<int>(
+      valueListenable: DesktopDialogRoute.open,
+      builder: (context, open, child) {
+        final scrim = DesktopDialogRoute.scrimOf(context);
+        return AnimatedContainer(
+          duration: Motion.fade,
+          foregroundDecoration: BoxDecoration(
+            // 叠了几层就压暗几层（对话框里再弹确认框时，后面的界面被压暗了两次）
+            color: scrim.withValues(alpha: 1 - math.pow(1 - scrim.a, open.clamp(0, 4)).toDouble()),
           ),
+          child: child,
+        );
+      },
+      child: SizedBox(
+        key: const ValueKey('window-caption'),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Windows 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
+            // 不接的话这个菜单就没有入口
+            Expanded(
+              child: GestureDetector(
+                key: const ValueKey('window-caption-drag'),
+                behavior: HitTestBehavior.translucent,
+                onSecondaryTapUp: _drawsButtons
+                    ? (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition))
+                    : null,
+                // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
+                // ignore: prefer_const_constructors
+                child: DragToMoveArea(child: const SizedBox.expand()),
+              ),
+            ),
+            if (_drawsButtons) _buttons(context),
+          ],
         ),
-        ),
-        Expanded(child: _CaptionScope(collapsed: _fullScreen, child: widget.child)),
-      ],
+      ),
+    );
+    return AnimatedBuilder(
+      animation: _fold,
+      child: widget.child,
+      builder: (context, child) => Column(
+        children: [
+          // 收起时留一个空的占住位置：下面的页面不换位置，填到一半的内容和滚到哪里都不丢
+          if (_fold.value == 1)
+            const SizedBox.shrink()
+          else
+            SizedBox(height: WindowCaptionBar.height * (1 - _fold.value), child: strip),
+          Expanded(child: _CaptionScope(fold: _fold.value, child: child!)),
+        ],
+      ),
     );
   }
 

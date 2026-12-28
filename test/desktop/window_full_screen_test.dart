@@ -40,7 +40,7 @@ void main() {
   Future<void> to(WidgetTester tester, bool fullScreen, DesktopWindowEvent event) async {
     window.fullScreen = fullScreen;
     window.send(event);
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   testWidgets('macOS：进全屏时顶上那一条收起，内容铺到最上面；退出时回来，正在填的内容不丢', (tester) async {
@@ -65,11 +65,49 @@ void main() {
     expect(top(tester), 0);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+  for (final fullScreen in [true, false]) {
+    testWidgets('macOS：${fullScreen ? '进' : '退'}全屏时那一条平滑地${fullScreen ? '收起' : '展开'}，不跳', (tester) async {
+      window.fullScreen = !fullScreen;
+      await tester.pumpWidget(app);
+      final from = top(tester);
+      window.fullScreen = fullScreen;
+      window.send(DesktopWindowEvent.resized);
+      await tester.pump();
+      expect(top(tester), from, reason: '第一帧还在原来的位置');
+      final tops = [from];
+      while (tester.binding.hasScheduledFrame) {
+        await tester.pump(const Duration(milliseconds: 16));
+        tops.add(top(tester));
+        // 系统的动画放完时又来一次：接着走，不重新起步
+        if (tops.length == 6) window.send(DesktopWindowEvent.fullScreenChanged);
+      }
+      expect(tops.last, fullScreen ? 0 : WindowCaptionBar.height);
+      final steps = [for (var i = 1; i < tops.length; i++) fullScreen ? tops[i - 1] - tops[i] : tops[i] - tops[i - 1]];
+      expect(steps.every((d) => d >= 0 && d < 6), isTrue, reason: '一直朝一个方向走，没有一步跨很远：$steps');
+      expect(tops.length, inInclusiveRange(15, 32));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  testWidgets('macOS：系统关了动画，直接收起', (tester) async {
+    await tester.pumpWidget(const MediaQuery(data: MediaQueryData(disableAnimations: true), child: app));
+    window.fullScreen = true;
+    window.send(DesktopWindowEvent.resized);
+    await tester.pump();
+    expect(top(tester), 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('macOS：打开时已经是全屏，一开始就不留那一条', (tester) async {
     window.fullScreen = true;
     await tester.pumpWidget(app);
     expect(top(tester), 0);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('没有这一条的平台：打开再关掉窗口不出错', (tester) async {
+    await tester.pumpWidget(app);
+    expect(top(tester), 0);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.android}));
 
   testWidgets('Windows：三个按钮画在这一条里，一直留着', (tester) async {
     await tester.pumpWidget(app);
