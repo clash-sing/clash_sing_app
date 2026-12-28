@@ -372,11 +372,15 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       l10n.appendRulesGlobalTitle,
       profileName == null ? l10n.appendRulesProfileTitle : '${l10n.appendRulesProfileTitle} · $profileName',
     ];
-    final note = Text(
-      l10n.appendRulesOrderNote,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
+    // 不在块里的字：两边都停在字的边线上，和下面的说明、表头对齐
+    final note = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: DesktopLook.textEdge - DesktopLook.blockEdge),
+      child: Text(
+        l10n.appendRulesOrderNote,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
+      ),
     );
     return LayoutBuilder(
       builder: (context, box) {

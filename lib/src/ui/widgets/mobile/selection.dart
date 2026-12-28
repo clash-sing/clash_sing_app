@@ -783,23 +783,9 @@ class SegmentCell extends StatelessWidget {
   );
 }
 
-/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），每个都用 [FitLabel] 写成一行
-/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge），[style] 是另外改的。
-double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style}) =>
-    _labelsWidth(context, texts, gap: gap, style: style, scale: kMinFitScale);
-
-/// 同样的一排，字不缩、每个词左右各空 [pad] 时多宽。
-double labelsWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style, required double pad}) =>
-    _labelsWidth(context, texts, gap: gap, style: style, scale: 1, pad: pad);
-
-double _labelsWidth(
-  BuildContext context,
-  List<String> texts, {
-  required double gap,
-  required TextStyle? style,
-  required double scale,
-  double pad = 0,
-}) {
+/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），字不缩、每个词左右各空 [pad] 时这一排
+/// 多宽。字用格子里的那一档（labelLarge），[style] 是另外改的。
+double labelsWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style, required double pad}) {
   if (texts.isEmpty) return 0;
   style = Theme.of(context).textTheme.labelLarge?.merge(style);
   var widest = 0.0;
@@ -807,7 +793,7 @@ double _labelsWidth(
     widest = math.max(widest, _textWidth(context, t, style));
   }
   // 多留一个像素：量出来正好等于时，排版的取整不至于把它挤成两行
-  return texts.length * (widest * scale + pad * 2 + 1) + gap * (texts.length - 1);
+  return texts.length * (widest + pad * 2 + 1) + gap * (texts.length - 1);
 }
 
 /// 一行放不下的标题怎么排：先整行缩小（不低于 [kMinFitScale]）；还放不下，[twoLines] 时折成

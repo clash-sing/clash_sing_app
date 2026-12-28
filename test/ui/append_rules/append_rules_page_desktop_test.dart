@@ -272,6 +272,19 @@ void main() {
   }, variant: both);
 
   // 有几个订阅时要知道「本订阅」是哪一个
+  for (final (size, scale, label) in [(const Size(900, 668), 1.0, '同一排时右边停在'), (const Size(446, 568), 1.5, '写到下一行时左边从')]) {
+    testWidgets('先后说明和别的字对齐：$label字的边线', (tester) async {
+      await pump(tester, groups: ['节点选择'], size: size, textScale: scale);
+      final note = tester.getRect(find.text('排在订阅自带规则前面，先匹配的先生效'));
+      if (scale == 1) {
+        expect(note.right, closeTo(size.width - DesktopLook.textEdge, 0.5));
+      } else {
+        expect(note.left, closeTo(DesktopLook.textEdge, 0.5));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }, variant: both);
+  }
+
   testWidgets('「本订阅规则」带着当前订阅的名字', (tester) async {
     await pump(tester, groups: ['节点选择']);
     expect(inside('rule-scope', '本订阅规则 · 示例订阅'), findsOneWidget);

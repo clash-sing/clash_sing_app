@@ -887,9 +887,10 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
             ),
           ];
-          // 出站模式的三个词都写成一行至少要多宽；出口那一段最多多宽（胶囊按最宽的算）
+          // 出站模式的三个词都写成一行、不缩小、左右至少留 6（选中的那一格有底色，字不贴着边）要多宽；
+          // 出口那一段最多多宽（胶囊按最宽的算）
           const modeStyle = TextStyle(fontSize: AppType.s13);
-          final modeNeed = fitLabelsMinWidth(context, modeLabels, style: modeStyle);
+          final modeNeed = labelsWidth(context, modeLabels, style: modeStyle, pad: 6);
           final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + pointerExtent(48);
           final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
