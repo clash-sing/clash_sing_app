@@ -92,23 +92,17 @@ void main() {
     expect(first, lessThan(last));
   });
 
-  testWidgets('Windows：换页时第一帧就看得到新页面，100 毫秒以后完全显示', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  testWidgets('鼠标操作的平台：换页时直接换，第一帧就是完整的新页面', (tester) async {
     Widget page(int index) => Directionality(
       textDirection: TextDirection.ltr,
       child: TabFade(index: index, child: Text('$index')),
     );
     await tester.pumpWidget(page(0));
     await tester.pumpWidget(page(1));
-    double opacity() => tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value;
-    final first = opacity();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    final last = opacity();
-    debugDefaultTargetPlatformOverride = null;
-    expect(first, greaterThan(0), reason: '第一帧不能是空白');
-    expect(last, 1);
-  });
+    expect(find.text('1'), findsOneWidget);
+    expect(tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value, 1);
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: '没有过渡在走');
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('Android：换页从看不见开始淡入，160 毫秒走完', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

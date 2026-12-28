@@ -94,6 +94,9 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   /// 鼠标停在第几块上（只在 [SlideGrid.flat] 时记）。
   int _hover = -1;
 
+  /// 停留的底色还看得见的那几块：鼠标停着的，加上刚离开、还没褪完的。
+  final _lit = <int>{};
+
   bool _valid(int i) => i >= 0 && i < widget.count;
 
   @override
@@ -121,15 +124,10 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   /// 没选中的只有字，深蓝在字之间滑动。
   bool get _flat => widget.flat || isDesktopPlatform;
 
-  Widget _hoverable(int i, Widget child) => !_flat
-      ? child
-      : MouseRegion(
-          onEnter: (_) => setState(() => _hover = i),
-          onExit: (_) {
-            if (_hover == i) setState(() => _hover = -1);
-          },
-          child: child,
-        );
+  void _setHover(int i) => setState(() {
+    _hover = i;
+    if (i >= 0) _lit.add(i);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -200,19 +198,27 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
           child: Stack(
             children: [
               for (var i = first; i < end; i++)
-                // 平的一组：只有鼠标停着的那一块画底色
-                if (!_flat || i == _hover)
-                Positioned.fromRect(
-                  key: ValueKey('slide-grid-card-$i'),
-                  rect: rectOf(i),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      // 平的一组里这是鼠标停着的底：用内容面上分得开的那一种
-                      color: _flat ? DesktopLook.fill(tone) : tone.card,
+                if (!_flat)
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-card-$i'),
+                    rect: rectOf(i),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: tone.card, borderRadius: radiusOf(i)),
+                    ),
+                  )
+                // 平的一组：只有鼠标停着的（和刚离开的）那一块画底色
+                else if (_lit.contains(i))
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-card-$i'),
+                    rect: rectOf(i),
+                    child: _HoverFill(
+                      on: i == _hover,
+                      // 用内容面上分得开的那一种
+                      color: DesktopLook.fill(tone),
                       borderRadius: radiusOf(i),
+                      onGone: () => setState(() => _lit.remove(i)),
                     ),
                   ),
-                ),
               // 深蓝是画出来的，跟着动画重画，不重建也不重新排版。这一组在 LayoutBuilder 里面：
               // 里面只要有东西逐帧重建，LayoutBuilder 就要重新排版，一路传到外面的一列，
               // 外面跟着重画——下面设的重画范围就白设了
@@ -231,19 +237,32 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   // 按序号挂着：滚动时换了要建的行，留下来的块还是原来那一个（焦点、按下的状态不丢）
                   key: ValueKey('slide-grid-item-$i'),
                   rect: rectOf(i),
-                  child: _hoverable(
-                    i,
-                    Pressable(
-                      focusRadius: radiusOf(i),
-                      // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
-                      focusColor: i == selected ? widget.slabInk : null,
-                      onTap: () => widget.onSelect(i),
-                      selected: i == selected,
-                      semanticLabel: widget.labelOf?.call(i),
-                      child: content(i, i == selected && !sliding),
-                    ),
+                  child: Pressable(
+                    focusRadius: radiusOf(i),
+                    // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
+                    focusColor: i == selected ? widget.slabInk : null,
+                    onTap: () => widget.onSelect(i),
+                    selected: i == selected,
+                    semanticLabel: widget.labelOf?.call(i),
+                    child: content(i, i == selected && !sliding),
                   ),
                 ),
+              // 看鼠标停在哪一块的那一层：块与块之间的空隙一边一半也算进去，移过去的时候底色不断。
+              // 盖在最上面、什么都不挡：点、按、右键都落到下面那一层
+              if (_flat)
+                for (var i = first; i < end; i++)
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-hover-$i'),
+                    rect: rectOf(i).inflate(gap / 2).intersect(Offset.zero & Size(box.maxWidth, height)),
+                    child: MouseRegion(
+                      opaque: false,
+                      hitTestBehavior: HitTestBehavior.translucent,
+                      onEnter: (_) => _setHover(i),
+                      onExit: (_) {
+                        if (_hover == i) _setHover(-1);
+                      },
+                    ),
+                  ),
               // 滑动期间：深蓝盖着的那一部分露出选中的样子。只是一层画，不接点击、不进读屏
               if (sliding)
                 Positioned.fill(
@@ -271,6 +290,55 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
       },
     );
   }
+}
+
+/// 鼠标停着的底色：移上来渐渐出现，移开渐渐褪掉，褪完叫 [onGone]。
+///
+/// 只有透明度在动，不重建也不重新排版（[SlideGrid] 在 LayoutBuilder 里面，理由见那里）。
+class _HoverFill extends StatefulWidget {
+  const _HoverFill({required this.on, required this.color, required this.borderRadius, required this.onGone});
+
+  final bool on;
+  final Color color;
+  final BorderRadius borderRadius;
+  final VoidCallback onGone;
+
+  @override
+  State<_HoverFill> createState() => _HoverFillState();
+}
+
+class _HoverFillState extends State<_HoverFill> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.hover)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && mounted) widget.onGone();
+    });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _c.duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.hover;
+    if (widget.on && _c.isDismissed) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_HoverFill old) {
+    super.didUpdateWidget(old);
+    if (old.on != widget.on) widget.on ? _c.forward() : _c.reverse();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _c,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: widget.color, borderRadius: widget.borderRadius),
+    ),
+  );
 }
 
 /// 画 [SlideGrid] 的深蓝块：位置和圆角每一帧现算。

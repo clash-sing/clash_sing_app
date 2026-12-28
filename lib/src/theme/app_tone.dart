@@ -300,12 +300,15 @@ abstract final class Motion {
 
   static Duration get press => _ms(120, 100);
 
+  /// 鼠标停上去、移开时底色出现和褪掉。
+  static const Duration hover = Duration(milliseconds: 90);
+
   /// 转一圈、摆一下（更新中的图标、测速的图标、延迟数字变淡再回来）。
   static const Duration spin = Duration(milliseconds: 900);
   static Duration get fade => _ms(200, 120);
 
-  /// 换到另一个页面。
-  static Duration get page => _ms(160, 100);
+  /// 换到另一个页面。鼠标操作的平台上直接换，不用它。
+  static const Duration page = Duration(milliseconds: 160);
   static Duration get select => _ms(320, 160);
   static Duration get tone => _ms(400, 200);
   static Duration get washIn => _ms(620, 320);

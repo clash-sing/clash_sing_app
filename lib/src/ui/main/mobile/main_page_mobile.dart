@@ -198,7 +198,8 @@ class BackToHome extends StatelessWidget {
   }
 }
 
-/// 切到另一个页面时，新页面淡入（[Motion.page]）。
+/// 切到另一个页面时，新页面淡入（[Motion.page]）。鼠标操作的平台上直接换：内容面不动，
+/// 淡入看着像闪了一下。
 class TabFade extends StatefulWidget {
   const TabFade({super.key, required this.index, required this.child});
 
@@ -219,9 +220,8 @@ class TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(TabFade oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index == widget.index || MediaQuery.disableAnimationsOf(context)) return;
-    // 鼠标操作的平台：第一帧就看得到新页面，不先空白一下
-    _c.forward(from: isDesktopPlatform ? 0.2 : 0);
+    if (oldWidget.index == widget.index || isDesktopPlatform || MediaQuery.disableAnimationsOf(context)) return;
+    _c.forward(from: 0);
   }
 
   @override
