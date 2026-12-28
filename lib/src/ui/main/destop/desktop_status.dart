@@ -27,6 +27,7 @@ class DesktopStatus extends StatelessWidget {
     this.downlink,
     this.failure,
     this.reason,
+    this.noReason,
     this.onLogs,
   });
 
@@ -67,6 +68,9 @@ class DesktopStatus extends StatelessWidget {
   /// 其余的失败写它，没有才写「连接失败」。
   final String? reason;
 
+  /// 说不出原因时写什么；不给就写「连接失败」。
+  final String? noReason;
+
   /// 失败时「看日志」点了做什么。
   final VoidCallback? onLogs;
 
@@ -78,7 +82,7 @@ class DesktopStatus extends StatelessWidget {
     final failure = this.failure;
     if (failure != null) {
       // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
-      final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
+      final reason = reasonText(l10n, failure, this.reason) ?? noReason ?? l10n.connectFailed;
       final style = small.copyWith(color: tone.bad, fontWeight: FontWeight.w600);
       // 前面有一句「怎么办」时（见 [reasonText]）分开排：那一句最多 3 行，下面的原文至少露出 1 行
       // （那一句可能让人把原文发出去），加起来仍是 4 行

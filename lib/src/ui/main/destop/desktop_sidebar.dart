@@ -13,6 +13,7 @@ import 'package:clash_sing_app/src/ui/main/destop/connect_switch.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart' show LastInput;
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -38,7 +39,8 @@ class DesktopSidebar extends StatelessWidget {
     this.rail = false,
   });
 
-  /// 只剩图标的窄侧栏（鼠标操作的平台上窗口窄的时候）：名称放进悬停提示，底部只留连接开关。
+  /// 只剩图标的窄侧栏。鼠标操作的平台上窗口窄的时候：名称放进悬停提示，底部只留连接开关。
+  /// 触控的平台上屏幕矮的时候（横放的手机）：不画标志，地方给导航项；底部是状态词和电源键，长按图标看名称。
   final bool rail;
 
   /// 按鼠标的尺寸排（导航项矮一些，没选中的平时没有底色）。默认跟着平台：电脑上是，
@@ -101,6 +103,9 @@ class DesktopSidebar extends StatelessWidget {
 
   /// 只剩图标时连接开关的中心（同 [switchCenter]）。
   static const Offset railSwitchCenter = Offset(railWidth / 2, margin + 18);
+
+  /// 触控的平台上只剩图标时电源键的中心。
+  static const Offset railPowerCenter = Offset(railWidth / 2, margin + PowerButton.size / 2);
 
   @override
   Widget build(BuildContext context) => OnWindowFrame(child: Builder(builder: _build));
@@ -169,7 +174,7 @@ class DesktopSidebar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 品牌一行：和页面标题同一条基线。没有系统标题栏的平台（见 ownsTitleBar）上这一行能拖动窗口
-              _Draggable(
+              if (dense || !rail) _Draggable(
                 child: SizedBox(
                 height: 44,
                 child: Row(
@@ -206,10 +211,13 @@ class DesktopSidebar extends StatelessWidget {
                 ),
               ),
               ),
-              const SizedBox(height: 10),
+              if (dense || !rail) const SizedBox(height: 10),
               // 窗口很矮时导航项自己滚，底部那一条不动
               Expanded(
-                child: SingleChildScrollView(
+                child: _NavScroll(
+                  // 换到露不全的一项时把它滚进来：从返回键、别的页的按钮也会换页
+                  selected: dense ? null : (logsSelected && onLogs != null ? items.length - 1 : index),
+                  extent: _itemHeight + Tiles.gap,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -270,8 +278,12 @@ class DesktopSidebar extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(foot, margin, foot, 0),
                   child: OnWindowFrame(child: status!),
                 ),
-              const SizedBox(height: margin),
-              if (dense) ...[
+              SizedBox(height: rail && !dense ? 8 : margin),
+              if (rail && !dense) ...[
+                _RailWord(word, failed: phase == ConnectionPhase.failed),
+                const SizedBox(height: 4),
+                Center(child: PowerButton(phase: phase, enabled: hasSubscription, onTap: onPower)),
+              ] else if (dense) ...[
                 // 鼠标操作的平台：一条细线，下面一行是状态词和开关。不要悬浮的底和大圆键
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: rail ? 8 : foot),
@@ -366,6 +378,112 @@ class DesktopSidebar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 导航项放不下时滚动的那一块。给了 [selected]（触控的平台）时，选中的那一项一直滚进来，
+/// 下面还有别的项时底边淡出。
+class _NavScroll extends StatefulWidget {
+  const _NavScroll({required this.selected, required this.extent, required this.child});
+
+  final int? selected;
+
+  /// 一项连同空隙多高。
+  final double extent;
+  final Widget child;
+
+  @override
+  State<_NavScroll> createState() => _NavScrollState();
+}
+
+class _NavScrollState extends State<_NavScroll> {
+  final _scroll = ScrollController();
+  double? _height;
+
+  /// 底边淡出的那一段：选中的一项不留在这里面。
+  static const double _fade = 16;
+
+  @override
+  void didUpdateWidget(_NavScroll old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _reveal() {
+    final selected = widget.selected;
+    if (selected == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final at = _scroll.position;
+      final top = selected * widget.extent, bottom = top + widget.extent;
+      // 露全了就不动；露不全时多滚半项，看得出那边还有
+      final double to;
+      if (bottom + _fade > at.pixels + at.viewportDimension && at.pixels < at.maxScrollExtent) {
+        to = bottom + widget.extent / 2 - at.viewportDimension;
+      } else if (top < at.pixels) {
+        to = top - widget.extent / 2;
+      } else {
+        return;
+      }
+      final target = to.clamp(at.minScrollExtent, at.maxScrollExtent);
+      if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(target);
+      _scroll.animateTo(target, duration: Motion.select, curve: Motion.slide);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.selected == null) return SingleChildScrollView(child: widget.child);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 第一次排、转屏以后也要看一次
+        if (_height != box.maxHeight) {
+          _height = box.maxHeight;
+          _reveal();
+        }
+        return BottomFade(
+          extent: _fade,
+          child: SingleChildScrollView(controller: _scroll, child: widget.child),
+        );
+      },
+    );
+  }
+}
+
+/// 触控的窄侧栏里电源键上面的状态词：小字居中，放不下时折行，单个长词缩小。
+class _RailWord extends StatelessWidget {
+  const _RailWord(this.word, {required this.failed});
+
+  final String word;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return Column(
+      children: [
+        for (final part in word.split(' '))
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              part,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: AppType.s11,
+                height: 1.25,
+                fontWeight: FontWeight.w700,
+                color: failed ? tone.bad : tone.ink,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

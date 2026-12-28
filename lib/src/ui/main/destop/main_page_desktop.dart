@@ -54,6 +54,9 @@ class MainPageDesktop extends StatefulWidget {
   /// 页面区够宽时主页、订阅、设置排两栏，不受它限制（见 [shellTwoPaneMin]）。
   static const double contentMaxWidth = shellColumnMaxWidth;
 
+  /// 触控的平台上屏幕矮于这么多（横放的手机）时侧栏只剩图标；主页也从这个高度起才排两栏（见 [homeShellLayoutOf]）。
+  static const double touchRailBelow = 480;
+
   /// 节点页在第几个分支：它是多列的格子，用满宽度。
   static const int proxiesBranch = 1;
 
@@ -166,9 +169,12 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final width = MediaQuery.sizeOf(context).width;
     // 底色从电源键铺开：WashBackground 要的是电源键中心离右边、下边的距离。
     // 鼠标操作的平台上那里是连接开关，位置不同
-    final rail = isDesktopPlatform && width < desktopBreakpoint;
+    // 触控的平台看高度：横放的手机上带字的侧栏只露得出两三项
+    final rail = isDesktopPlatform
+        ? width < desktopBreakpoint
+        : MediaQuery.sizeOf(context).height < MainPageDesktop.touchRailBelow;
     final center = rail
-        ? DesktopSidebar.railSwitchCenter
+        ? (isDesktopPlatform ? DesktopSidebar.railSwitchCenter : DesktopSidebar.railPowerCenter)
         : isDesktopPlatform
         ? DesktopSidebar.switchCenter
         : DesktopSidebar.powerCenter;
@@ -220,6 +226,19 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       }
     }
 
+    final status = _SidebarStatus(
+      phase: phase,
+      failure: failure,
+      onLogs: _showLogs,
+      logs: _logCubit,
+      rail: rail,
+      // 没有选中的订阅时主页不画状态带（连着的时候订阅被删了）：这一块照常写
+      onHome:
+          !_logs &&
+          index == MainPageDesktop.homeBranch &&
+          context.select<ProfileCubit, int>((c) => c.state.profileId) > 0,
+    );
+
     // 横屏的手机和平板也走这个框架：日志不算主页，返回键先回主页
     return BackToHome(
       atHome: !_logs && index == MainPageDesktop.homeBranch,
@@ -249,17 +268,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                     onLogs: _showLogs,
                     logsSelected: _logs,
                     direct: direct,
-                    status: _SidebarStatus(
-                      phase: phase,
-                      failure: failure,
-                      onLogs: _showLogs,
-                      logs: _logCubit,
-                      // 没有选中的订阅时主页不画状态带（连着的时候订阅被删了）：这一块照常写
-                      onHome:
-                          !_logs &&
-                          index == MainPageDesktop.homeBranch &&
-                          context.select<ProfileCubit, int>((c) => c.state.profileId) > 0,
-                    ),
+                    status: status,
                   ),
                 ),
                 Expanded(
@@ -288,7 +297,9 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                               : MainPageDesktop.contentMaxWidth,
                         ),
                         // 两份都留在树里：从日志回来，原来那一页的滚动位置、展开的状态都在
-                        child: IndexedStack(
+                        child: _RailFailure(
+                          status: rail && !isDesktopPlatform && phase == ConnectionPhase.failed ? status : null,
+                          child: IndexedStack(
                           index: _logs ? 1 : 0,
                           sizing: StackFit.expand,
                           children: [
@@ -306,6 +317,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                             else
                               const SizedBox.shrink(),
                           ],
+                        ),
                         ),
                       ),
                       ),
@@ -352,6 +364,32 @@ class _ShellScaffold extends StatelessWidget {
   }
 }
 
+/// 触控的窄侧栏里没有地方写为什么没连上：写在页面下面，一直留到下一次连接。
+class _RailFailure extends StatelessWidget {
+  const _RailFailure({required this.status, required this.child});
+
+  final Widget? status;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = this.status;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeBottom: status != null, child: child),
+        ),
+        if (status != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 6, 20 + MediaQuery.paddingOf(context).right, 6 + MediaQuery.viewPaddingOf(context).bottom),
+            child: status,
+          ),
+      ],
+    );
+  }
+}
+
 /// 侧栏里电源键上面那几行读数：从各个状态里取数，交给 [DesktopStatus] 写出来。
 /// 网速每秒变一次：只有它自己重建。
 class _SidebarStatus extends StatelessWidget {
@@ -361,7 +399,11 @@ class _SidebarStatus extends StatelessWidget {
     required this.onLogs,
     required this.logs,
     required this.onHome,
+    required this.rail,
   });
+
+  /// 侧栏只剩图标。触控的平台上这时状态词就在旁边写着「连接失败」：说不出原因就写怎么办。
+  final bool rail;
 
   /// 现在是不是在主页。鼠标操作的平台的主页自己都有：这一块不重复写。
   final bool onHome;
@@ -398,6 +440,7 @@ class _SidebarStatus extends StatelessWidget {
             DesktopStatus(
               failure: failure ?? VpnErrorKind.other,
               reason: reason,
+              noReason: rail && !isDesktopPlatform ? S.of(context).retryHint : null,
               onLogs: onLogs,
             ),
       );

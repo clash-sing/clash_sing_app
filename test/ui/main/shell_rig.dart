@@ -34,12 +34,13 @@ class ShellRig {
   Future<void> pump(
     WidgetTester tester, {
     required double width,
+    double height = 700,
     TransitionBuilder? builder,
     HomeProxiesCubit? proxies,
     ThemeData? theme,
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, 700);
+    tester.view.physicalSize = Size(width, height);
     addTearDown(tester.view.reset);
     final router = GoRouter(
       navigatorKey: navigatorKey,
