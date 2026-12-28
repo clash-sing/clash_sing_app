@@ -4,6 +4,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 /// 原生侧照着换（见 `MainMenuTitles.swift`）。
 ///
 /// 不用系统的 `.strings`：那个跟着系统的语言走，应用自己换了界面语言时菜单不会跟着换。「进入全屏幕」不在里面：那一项的文字系统自己写，进出全屏时还会换。
+/// 「连接或断开」也不在里面：它跟着连接状态换（见 [macPowerTitle]）。
 Map<String, String> macMenuTitles(S l10n) => {
   'About Clash Sing': l10n.menuAbout,
   'Settings…': l10n.menuSettings,
@@ -14,7 +15,6 @@ Map<String, String> macMenuTitles(S l10n) => {
   'Quit Clash Sing': l10n.menuQuit,
   'File': l10n.menuFile,
   'Add Subscription…': l10n.menuAddSubscription,
-  'Connect or Disconnect': l10n.menuTogglePower,
   'Close': l10n.menuClose,
   'Edit': l10n.menuEdit,
   'Undo': l10n.menuUndo,
@@ -42,3 +42,6 @@ Map<String, String> macMenuTitles(S l10n) => {
   'Help': l10n.menuHelp,
   'Clash Sing Help': l10n.menuHelpDocs,
 };
+
+/// 「文件」里连接那一项现在写什么：[label] 是托盘菜单里同一项的词（连接、取消连接、断开、正在断开）。
+Map<String, String> macPowerTitle(String label) => {'Connect or Disconnect': label};

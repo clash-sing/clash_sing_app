@@ -267,6 +267,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
               !(index == MainPageDesktop.proxiesBranch ||
                   index == MainPageDesktop.homeBranch && phase == ConnectionPhase.connected && !direct))
             DesktopCommand.testLatency,
+          // 正在断开：等它停完
+          if (phase == ConnectionPhase.disconnecting) DesktopCommand.togglePower,
         },
         child: _ShellScaffold(
           child: WashBackground(

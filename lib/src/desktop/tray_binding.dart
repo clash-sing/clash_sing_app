@@ -7,6 +7,8 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -143,17 +145,20 @@ class _TrayBindingState extends State<TrayBinding> {
     final phase = hasSubscription
         ? withPreparing(connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null))
         : ConnectionPhase.idle;
+    final model = trayMenuModelOf(
+      phase: phase,
+      hasSubscription: hasSubscription,
+      clashMode: vpn.clashMode,
+      l10n: S.of(context),
+      // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
+      failure: vpn.failure,
+      failureReason: DesktopLog.failureReason.value,
+      node: _node(vpn),
+    );
+    // Mac 屏幕顶部菜单里的那一项写同一个词
+    unawaited(MacDesktopChannel.instance.setMenuTitles(macPowerTitle(model.powerLabel)));
     traySync(
-      trayMenuModelOf(
-        phase: phase,
-        hasSubscription: hasSubscription,
-        clashMode: vpn.clashMode,
-        l10n: S.of(context),
-        // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
-        failure: vpn.failure,
-        failureReason: DesktopLog.failureReason.value,
-        node: _node(vpn),
-      ),
+      model,
       onNode: _onNode,
       onPower: (action) async {
         if (!context.mounted) return;

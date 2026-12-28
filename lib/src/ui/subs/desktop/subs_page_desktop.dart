@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -118,24 +119,26 @@ class _SubsPageDesktopState extends State<SubsPageDesktop> {
                     // 换当前订阅时选中的底色从旧的一行滑到新的一行
                     child: SelectionSlide(
                       selectedId: currentId,
-                      child: ListView.separated(
-                        key: const PageStorageKey('subs-list'),
-                        padding: inset.add(const EdgeInsets.only(bottom: 16)),
-                        itemCount: ids.length,
-                        separatorBuilder: (_, _) => SizedBox(height: PointerDensity.gap),
-                        itemBuilder: (context, i) => SubscriptionTableRow(
-                          key: ValueKey('subscription-row-${ids[i]}'),
-                          profileId: ids[i],
-                          columns: columns,
-                          focusNode: _nodeOf(ids[i]),
-                          onDelete: () => _delete(ids[i]),
-                          onTap: (name) => requestSwitchSubscription(
-                            context,
-                            id: ids[i],
-                            currentId: currentId,
-                            name: name,
-                            proxyState: context.read<VpnBloc>().state.proxyState,
-                            select: context.read<SubsCubit>().select,
+                      child: BottomFade.onMac(
+                        child: ListView.separated(
+                          key: const PageStorageKey('subs-list'),
+                          padding: inset.add(const EdgeInsets.only(bottom: 16)),
+                          itemCount: ids.length,
+                          separatorBuilder: (_, _) => SizedBox(height: PointerDensity.gap),
+                          itemBuilder: (context, i) => SubscriptionTableRow(
+                            key: ValueKey('subscription-row-${ids[i]}'),
+                            profileId: ids[i],
+                            columns: columns,
+                            focusNode: _nodeOf(ids[i]),
+                            onDelete: () => _delete(ids[i]),
+                            onTap: (name) => requestSwitchSubscription(
+                              context,
+                              id: ids[i],
+                              currentId: currentId,
+                              name: name,
+                              proxyState: context.read<VpnBloc>().state.proxyState,
+                              select: context.read<SubsCubit>().select,
+                            ),
                           ),
                         ),
                       ),

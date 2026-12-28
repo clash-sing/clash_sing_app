@@ -85,8 +85,8 @@ void main() {
 
     test('菜单里的每一项都有翻译，没有多出来的；英文和原生文件里写的一样', () async {
       final en = await of(const Locale('en'));
-      // 「Clash Sing」是应用名；进出全屏那一项系统自己写
-      expect(en.keys.toSet(), titles.toSet()..removeAll(['Clash Sing', 'Enter Full Screen']));
+      // 「Clash Sing」是应用名；进出全屏那一项系统自己写；连接那一项跟着连接状态换（见 TrayBinding）
+      expect(en.keys.toSet(), titles.toSet()..removeAll(['Clash Sing', 'Enter Full Screen', 'Connect or Disconnect']));
       for (final MapEntry(:key, :value) in en.entries) {
         expect(value, key);
       }

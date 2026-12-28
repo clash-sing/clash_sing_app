@@ -199,8 +199,6 @@
   "@menuFile": {"description": "菜单栏：「文件」菜单"},
   "menuAddSubscription": "添加订阅…",
   "@menuAddSubscription": {"description": "菜单栏「文件」里：添加订阅"},
-  "menuTogglePower": "连接或断开",
-  "@menuTogglePower": {"description": "菜单栏「文件」里：没连时连接，连着时断开"},
   "menuClose": "关闭",
   "@menuClose": {"description": "菜单栏「文件」里：关闭窗口"},
   "menuEdit": "编辑",

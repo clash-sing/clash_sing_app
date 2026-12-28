@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/utils/copy_text.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/edge_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
@@ -1427,7 +1428,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             LayoutBuilder(
               builder: (context, box) => _buildColumnHeader(box.maxWidth - 48),
             ),
-          Expanded(child: list()),
+          Expanded(child: BottomFade.onMac(child: list())),
         ],
       );
     }
@@ -1440,29 +1441,31 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
           if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return table();
-          return GridView.builder(
-            controller: scroll.arrange(layout: (columns, scale), tags: tags, order: order),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              // 行高固定，不随宽度比例变：大字号下文字不会被裁
-              mainAxisExtent: _dense ? deskExtent(context, PointerDensity.cell) : 48 * scale.clamp(1.0, 1.6),
-              crossAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
-              mainAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
-            ),
-            itemCount: sortedItems.length,
-            itemBuilder: (context, index) => _buildItem(
-              group,
-              sortedItems[index],
-              _dense
-                  ? PointerDensity.rowRadius
-                  : tileRadius(
-                      index: index,
-                      count: sortedItems.length,
-                      columns: columns,
-                    ),
-              compact: true,
+          return BottomFade.onMac(
+            child: GridView.builder(
+              controller: scroll.arrange(layout: (columns, scale), tags: tags, order: order),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                // 行高固定，不随宽度比例变：大字号下文字不会被裁
+                mainAxisExtent: _dense ? deskExtent(context, PointerDensity.cell) : 48 * scale.clamp(1.0, 1.6),
+                crossAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
+                mainAxisSpacing: _dense ? PointerDensity.gap : Tiles.gap,
+              ),
+              itemCount: sortedItems.length,
+              itemBuilder: (context, index) => _buildItem(
+                group,
+                sortedItems[index],
+                _dense
+                    ? PointerDensity.rowRadius
+                    : tileRadius(
+                        index: index,
+                        count: sortedItems.length,
+                        columns: columns,
+                      ),
+                compact: true,
+              ),
             ),
           );
         },

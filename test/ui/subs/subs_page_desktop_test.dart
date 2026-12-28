@@ -261,6 +261,17 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: desktop);
 
+  testWidgets('订阅放不下，macOS：下沿渐隐，看得出下面还有；Windows 不渐隐', (tester) async {
+    await open(tester);
+    final list = find.byKey(const PageStorageKey('subs-list'));
+    final faded = find.ancestor(of: list, matching: find.byType(ShaderMask));
+    expect(faded, findsNothing, reason: '放得下');
+    tester.view.physicalSize = Size(tester.view.physicalSize.width, 190);
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position.maxScrollExtent, greaterThan(2));
+    expect(faded, defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing);
+  }, variant: desktop);
+
   testWidgets('数字不比订阅名大；快用完、快到期的标红，其余不标', (tester) async {
     await open(tester);
     final tone = AppTone.of(tester.element(row(1)));

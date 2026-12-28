@@ -558,6 +558,34 @@ void main() {
     await tester.pump(const Duration(minutes: 11));
   });
 
+  for (final embedded in [true, false]) {
+    testWidgets('${embedded ? '主页里的' : '节点页的'}节点放不下，macOS：下沿渐隐，看得出下面还有；Windows 不渐隐', (tester) async {
+      vpn.push(const VpnState(proxyState: ProxyStarted()));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(700, 300);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<VpnBloc>.value(value: vpn),
+            BlocProvider<ProfileCubit>.value(value: profile),
+            BlocProvider<ProxiesCubit>.value(value: proxies),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('zh'),
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            home: DesktopShellScope(child: ProxiesPageMobile(embedded: embedded, group: embedded ? 'proxy' : null)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final faded = find.ancestor(of: find.byType(ProxyTile).first, matching: find.byType(ShaderMask));
+      expect(faded, defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+  }
+
   // 默认出站是单个节点：主页写着没有节点，不能去测看不见的那一组
   testWidgets('嵌在主页里、要显示的那一组不在：测延迟的快捷键不测别的组', (tester) async {
     tester.view.devicePixelRatio = 1;

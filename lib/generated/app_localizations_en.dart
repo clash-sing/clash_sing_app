@@ -570,9 +570,6 @@ class SEn extends S {
   String get menuAddSubscription => 'Add Subscription…';
 
   @override
-  String get menuTogglePower => 'Connect or Disconnect';
-
-  @override
   String get menuClose => 'Close';
 
   @override

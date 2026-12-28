@@ -546,9 +546,6 @@ class SZh extends S {
   String get menuAddSubscription => '添加订阅…';
 
   @override
-  String get menuTogglePower => '连接或断开';
-
-  @override
   String get menuClose => '关闭';
 
   @override
@@ -2551,9 +2548,6 @@ class SZhHant extends SZh {
 
   @override
   String get menuAddSubscription => '新增訂閱⋯';
-
-  @override
-  String get menuTogglePower => '連線或中斷連線';
 
   @override
   String get menuClose => '關閉';

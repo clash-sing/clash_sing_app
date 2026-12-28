@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 竖着滚的一块：下面还有内容时下沿渐隐，看得出还能往下滚；滚到底就不渐隐。
 ///
-/// 给不常显示滚动条的地方用（对话框里的表单；Mac 上的规则表和小对话框，见 [onMac]）：内容被下面的按钮栏一刀切掉时，
+/// 给不常显示滚动条的地方用（对话框里的表单；Mac 上的几张表和小对话框，见 [onMac]）：内容被下面的按钮栏一刀切掉时，
 /// 看不出下面还有东西。
 class BottomFade extends StatefulWidget {
   const BottomFade({super.key, required this.child, this.extent = 24});

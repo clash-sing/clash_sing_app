@@ -1127,12 +1127,6 @@ abstract class S {
   /// **'添加订阅…'**
   String get menuAddSubscription;
 
-  /// 菜单栏「文件」里：没连时连接，连着时断开
-  ///
-  /// In zh, this message translates to:
-  /// **'连接或断开'**
-  String get menuTogglePower;
-
   /// 菜单栏「文件」里：关闭窗口
   ///
   /// In zh, this message translates to:

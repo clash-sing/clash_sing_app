@@ -25,7 +25,7 @@ class MacDesktopChannel {
   Future<Map<String, Object?>?> Function()? _onPrepareForTerminate;
   bool _attached = false;
   int _mainWindowAddress = 0;
-  Map<String, String>? _menuTitles;
+  final Map<String, String> _menuTitles = {};
   List<String>? _menuCommands;
   Future<void> Function(DesktopCommand command)? _onMenuCommand;
 
@@ -131,15 +131,16 @@ class MacDesktopChannel {
     }
   }
 
-  /// 顶部菜单换成 [titles] 里的写法（见 `macMenuTitles`）。和上一次一样时什么都不做。
+  /// 顶部菜单换成 [titles] 里的写法（见 `macMenuTitles`、`macPowerTitle`），没写到的项不动。
+  /// 每一项都和上一次一样时什么都不做。
   Future<void> setMenuTitles(Map<String, String> titles) async {
-    if (!io.Platform.isMacOS || mapEquals(titles, _menuTitles)) return;
-    _menuTitles = titles;
+    if (!io.Platform.isMacOS || titles.entries.every((e) => _menuTitles[e.key] == e.value)) return;
+    _menuTitles.addAll(titles);
     try {
       await _channel.invokeMethod<void>('setMenuTitles', titles);
     } catch (e) {
       // 没换成：下次同样的文字再送一遍
-      _menuTitles = null;
+      titles.keys.forEach(_menuTitles.remove);
       AppLogger.w('设置 macOS 菜单文字失败: $e');
     }
   }
