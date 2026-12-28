@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -192,6 +194,10 @@ class SubscriptionTableRow extends StatefulWidget {
   final int profileId;
   final SubscriptionColumns columns;
 
+  /// 现在几点。测试里换掉。
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
   /// 点了这一行，给的是订阅名。
   final ValueChanged<String> onTap;
 
@@ -200,6 +206,26 @@ class SubscriptionTableRow extends StatefulWidget {
 }
 
 class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
+  /// 「今天」「还剩几天」是按画的那一刻算的，应用常驻时过了零点要重画。每分钟看一次日期：
+  /// 定时到零点的话，电脑睡过零点再醒来会晚很久。
+  late final Timer _dayCheck;
+  int _day = SubscriptionTableRow.clock().day;
+
+  @override
+  void initState() {
+    super.initState();
+    _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) {
+      final day = SubscriptionTableRow.clock().day;
+      if (day != _day) setState(() => _day = day);
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayCheck.cancel();
+    super.dispose();
+  }
+
   /// 这一行的菜单开着：鼠标已经在菜单上了，这一行仍是停着的样子。
   bool _menuOpen = false;
 
@@ -270,7 +296,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     // 这一行下面有一小行（失败的原因、跳过的节点）
     final noted = failed || entry.skipped.isNotEmpty;
     final count = '${profile.outboundsCount ?? '--'}';
-    final updated = updatedShort(l10n, profile.lastUpdated);
+    final updated = updatedShort(l10n, profile.lastUpdated, now: SubscriptionTableRow.clock());
     final small = TextStyle(fontSize: AppType.s11, color: tone.mut);
     final name = Semantics(
       // 整行读成一句话，挂在名字这一段上；其余几格不再各读一遍

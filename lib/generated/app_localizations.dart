@@ -188,7 +188,7 @@ abstract class S {
   /// No description provided for @disabled.
   ///
   /// In zh, this message translates to:
-  /// **'已禁用'**
+  /// **'不自动更新'**
   String get disabled;
 
   /// No description provided for @subscriptionUpdating.
@@ -1738,6 +1738,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'直连，不经过节点'**
   String get directNoProxy;
+
+  /// No description provided for @directNodesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到规则或全局后，在这里选节点'**
+  String get directNodesHint;
 
   /// No description provided for @noSubscriptionsYet.
   ///

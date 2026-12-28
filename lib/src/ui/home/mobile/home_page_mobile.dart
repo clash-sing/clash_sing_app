@@ -1011,7 +1011,19 @@ class _HomePageMobileState extends State<HomePageMobile>
               Expanded(
                 child: KeyedSubtree(
                   key: const ValueKey('home-nodes'),
-                  child: widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
+                  // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）
+                  child: _isDirect(mode)
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              l10n.directNodesHint,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.mut),
+                            ),
+                          ),
+                        )
+                      : widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
                 ),
               ),
             ],

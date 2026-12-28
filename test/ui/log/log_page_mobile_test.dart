@@ -3,7 +3,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -147,7 +146,7 @@ void main() {
     }
   });
 
-  testWidgets('深色、鼠标操作的平台：标题栏的圆形按钮和「复制全部」用内容面上的填充色，看得出是按钮；手机不变', (tester) async {
+  testWidgets('深色、鼠标操作的平台：标题栏的圆形按钮用内容面上的填充色，看得出是按钮，「复制全部」平时没有底；手机不变', (tester) async {
     for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
       debugDefaultTargetPlatformOverride = platform;
       try {
@@ -191,7 +190,11 @@ void main() {
             .firstWhere((d) => d.shape == BoxShape.circle);
         if (platform == TargetPlatform.windows) {
           expect(circle.color, DesktopLook.fill(tone), reason: '圆形按钮的底色和内容面几乎同色');
-          expect(tester.widget<Capsule>(find.byKey(const ValueKey('logs-copy-all'))).color, DesktopLook.fill(tone));
+          // 带字的动作平时没有底，浅色和深色一样
+          final copy = tester.widget<Container>(
+            find.descendant(of: find.byKey(const ValueKey('logs-copy-all')), matching: find.byType(Container)).first,
+          );
+          expect((copy.decoration! as ShapeDecoration).color!.a, 0, reason: '「复制全部」平时画了底');
         } else {
           expect(circle.color, tone.card);
         }

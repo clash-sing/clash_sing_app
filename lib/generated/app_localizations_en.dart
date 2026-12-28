@@ -71,7 +71,7 @@ class SEn extends S {
   String get updateIntervalError => 'At least 15 minutes';
 
   @override
-  String get disabled => 'Disabled';
+  String get disabled => 'Never';
 
   @override
   String get subscriptionUpdating => 'Updating subscription…';
@@ -918,6 +918,9 @@ class SEn extends S {
 
   @override
   String get directNoProxy => 'Direct, no proxy';
+
+  @override
+  String get directNodesHint => 'Switch to Rule or Global to pick a proxy here';
 
   @override
   String get noSubscriptionsYet => 'No subscriptions yet';

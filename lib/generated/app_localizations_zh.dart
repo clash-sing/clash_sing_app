@@ -59,7 +59,7 @@ class SZh extends S {
   String get updateIntervalError => '至少 15 分钟';
 
   @override
-  String get disabled => '已禁用';
+  String get disabled => '不自动更新';
 
   @override
   String get subscriptionUpdating => '正在更新订阅…';
@@ -871,6 +871,9 @@ class SZh extends S {
 
   @override
   String get directNoProxy => '直连，不经过节点';
+
+  @override
+  String get directNodesHint => '切换到规则或全局后，在这里选节点';
 
   @override
   String get noSubscriptionsYet => '还没有订阅';
@@ -1937,7 +1940,7 @@ class SZhHant extends SZh {
   String get updateIntervalError => '至少 15 分鐘';
 
   @override
-  String get disabled => '已停用';
+  String get disabled => '不自動更新';
 
   @override
   String get subscriptionUpdating => '正在更新訂閱…';
@@ -2749,6 +2752,9 @@ class SZhHant extends SZh {
 
   @override
   String get directNoProxy => '直連，不經過節點';
+
+  @override
+  String get directNodesHint => '切換到規則或全域後，在這裡選節點';
 
   @override
   String get noSubscriptionsYet => '還沒有訂閱';
