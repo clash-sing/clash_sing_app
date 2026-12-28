@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -66,7 +67,8 @@ void main() {
       BlocProvider<VpnBloc>.value(
         value: vpn,
         child: MaterialApp(
-          theme: appTheme(Brightness.light, connected: false),
+          // 主题按亮暗缓存，里面带着第一次建它时的平台：照这一次的平台写，滚动方式才对
+          theme: appTheme(Brightness.light, connected: false).copyWith(platform: defaultTargetPlatform),
           locale: const Locale('zh'),
           home: LogPage(cubit: cubit),
           localizationsDelegates: S.localizationsDelegates,
@@ -216,4 +218,42 @@ void main() {
       expect(p.pixels, p.maxScrollExtent, reason: '翻上去 $distance 再回来，接着跟新行');
     }
   }, variant: desktop);
+
+  testWidgets('行高长短不一，PageDown 停在离底不到一行：最后一行看得见，来了新行接着跟', (tester) async {
+    final p = await open(tester, long: true);
+    push(8);
+    await tester.pumpAndSettle();
+    var near = 0;
+    for (var distance = 486.0; distance <= 504; distance += 3) {
+      await wheelUp(tester, p, distance);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      final left = p.maxScrollExtent - p.pixels;
+      if (left > 0 && left <= 24) near++;
+      push(5);
+      await tester.pumpAndSettle();
+      if (left <= 24) expect(p.pixels, p.maxScrollExtent, reason: '翻上去 $distance，停在离底 $left');
+      p.jumpTo(p.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    expect(near, greaterThan(0), reason: '真的有停在离底不到一行的');
+  }, variant: desktop);
+
+  testWidgets('触控板往下滑过了底、还在弹回来时按 End：来了新行接着跟', (tester) async {
+    final p = await open(tester);
+    final g = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+    await g.panZoomStart(tester.getCenter(list));
+    for (var i = 0; i < 6; i++) {
+      await g.panZoomUpdate(tester.getCenter(list), pan: Offset(0, -40.0 * (i + 1)));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.panZoomEnd();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(p.pixels, greaterThan(p.maxScrollExtent), reason: '滑过了底');
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    push(5);
+    await tester.pumpAndSettle();
+    expect(p.pixels, p.maxScrollExtent);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

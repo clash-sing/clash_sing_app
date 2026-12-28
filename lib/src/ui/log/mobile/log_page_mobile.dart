@@ -139,11 +139,14 @@ class _LogPageMobileState extends State<LogPageMobile> {
     });
   }
 
+  /// 离最底下不到一行（列表下面的留白那么多）：最后一行看得见，算到底了。
+  static bool _atEnd(ScrollPosition p) => p.pixels >= p.maxScrollExtent - 24;
+
   /// 一往上走就不跟了，哪怕只走了几像素：还在跟的话，来一行新的就被拽回最底下，
   /// 手指、触控板正在进行的这一次滚动也跟着断掉。
   void _onScroll() {
     final p = _scroll.position;
-    _follow = p.userScrollDirection != ScrollDirection.forward && p.pixels >= p.maxScrollExtent - 24;
+    _follow = p.userScrollDirection != ScrollDirection.forward && _atEnd(p);
   }
 
   /// 列表里现在有的行。跟着最新一行时就是收下的行；往上翻着看时，收下的行因为太多从最前面丢掉的
@@ -271,9 +274,14 @@ class _LogPageMobileState extends State<LogPageMobile> {
     }
     p.pointerScroll(delta);
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
-    final end = event.logicalKey == LogicalKeyboardKey.end;
-    // 往下翻一页也可能正好到底：那时底是在排版里定下来的，不经过 [_onScroll]，在这里看一次到没到
-    if (delta > 0) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: end));
+    if (event.logicalKey == LogicalKeyboardKey.end) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
+    } else if (delta > 0) {
+      // 往下翻一页也可能正好到底：那时底是在排版里定下来的，不经过 [_onScroll]，在这里看一次到没到
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients && _atEnd(_scroll.position)) _follow = true;
+      });
+    }
     return KeyEventResult.handled;
   }
 
