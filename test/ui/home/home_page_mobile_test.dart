@@ -380,15 +380,16 @@ void main() {
           final wave = rectOf(tester, 'home-wave');
           expect(wave.left, 0);
           expect(wave.width, width);
-          expect(rectOf(tester, 'home-disconnect').right, width - 20);
-          expect(tester.getRect(find.byKey(status)).right, width - 19);
+          // 按钮的边离内容区右边 14，文字的边离 24
+          expect(rectOf(tester, 'home-disconnect').right, width - 14);
+          expect(tester.getRect(find.byKey(status)).right, width - 14);
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
       });
     }
 
-    testWidgets('看到了这一次连接的开始：读数那一行的右边写「本次」连了多久、用了多少，和「断开」右边对齐', (tester) async {
+    testWidgets('看到了这一次连接的开始：读数那一行的右边写「本次」连了多久、用了多少，靠内容区右边 24（文字的边）', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
       addTearDown(() => LiveTraffic.since.value = null);
@@ -400,7 +401,7 @@ void main() {
         final speed = rectOf(tester, 'home-speed');
         for (final line in tester.widgetList<Text>(find.descendant(of: usage, matching: find.byType(Text)))) {
           final rect = tester.getRect(find.byWidget(line));
-          expect(rect.right, closeTo(rectOf(tester, 'home-disconnect').right, 4), reason: line.data);
+          expect(rect.right, closeTo(540 - 24, 4), reason: line.data);
           expect(rect.top, greaterThanOrEqualTo(speed.top), reason: line.data);
           expect(rect.bottom, lessThanOrEqualTo(speed.bottom), reason: line.data);
         }
@@ -421,9 +422,9 @@ void main() {
         expect(LiveTraffic.since.value, isNull);
         expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage)), findsNothing);
         final speed = rectOf(tester, 'home-speed');
-        // 左边留 24，右边留 20：右边和「断开」对齐
+        // 左右都留 24：文字的边
         expect(speed.left, 24);
-        expect(speed.right, closeTo(rectOf(tester, 'home-disconnect').right, 0.5));
+        expect(speed.right, closeTo(540 - 24, 0.5));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -435,7 +436,7 @@ void main() {
       try {
         await open(tester, 1400);
         final usage = find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage));
-        final edge = rectOf(tester, 'home-disconnect').right;
+        const edge = 1400.0 - 24;
         expect(usage, findsNothing, reason: '前提：没看到连接开始时没有「本次」');
         expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5));
         LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
@@ -445,7 +446,7 @@ void main() {
         LiveTraffic.since.value = null;
         await tester.pump();
         expect(usage, findsNothing, reason: '清掉连接开始以后「本次」还在');
-        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5), reason: '没有「本次」时网速的右边没有收回到「断开」');
+        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5), reason: '没有「本次」时网速的右边没有收回');
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

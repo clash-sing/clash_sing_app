@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/search_box.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,7 @@ void main() {
   late List<String> changes;
   var submitted = 0, down = 0, escapedOut = 0;
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> pump(WidgetTester tester, {double textScale = 1, bool dense = false}) async {
     controller = TextEditingController();
     addTearDown(controller.dispose);
     changes = [];
@@ -35,6 +36,7 @@ void main() {
                   child: SearchBox(
                     controller: controller,
                     hint: 'search',
+                    dense: dense,
                     onChanged: changes.add,
                     onSubmitted: () => submitted++,
                     onArrowDown: () => down++,
@@ -98,16 +100,20 @@ void main() {
     expect(tester.getSize(find.byType(SearchBox)).height, 48);
   });
 
-  // 占位字是粗体时看着像已经填好的值。桌面上和别处的输入框一样用常规字重；手机不变
-  testWidgets('桌面上占位字是常规字重，输入的字是粗体', (tester) async {
-    await pump(tester);
+  // 桌面上和别处的输入框一样用常规字重，填好的和占位的靠深浅分；手机不变
+  testWidgets('桌面上占位字、输入的字都是常规字重，输入的字更深', (tester) async {
+    await pump(tester, dense: true);
     final hint = DefaultTextStyle.of(tester.element(find.text('search'))).style.merge(
       tester.widget<Text>(find.text('search')).style,
     );
     expect(hint.fontWeight, FontWeight.w400);
     await tester.enterText(find.byType(TextField), 'node');
     await tester.pump();
-    expect(tester.widget<EditableText>(find.byType(EditableText)).style.fontWeight, FontWeight.w600);
+    final typed = tester.widget<EditableText>(find.byType(EditableText)).style;
+    final tone = AppTone.of(tester.element(find.byType(EditableText)));
+    expect(typed.fontWeight, FontWeight.w400);
+    expect(typed.color, tone.ink);
+    expect(hint.color, tone.mut);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('手机上占位字的字重不变', (tester) async {

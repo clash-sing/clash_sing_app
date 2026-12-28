@@ -67,7 +67,7 @@ void main() {
     }
   });
 
-  for (final width in [660.0, 700.0]) {
+  for (final width in [620.0, 660.0]) {
     testWidgets('英文、1.5 倍字号、内容宽 $width：开关和说明同排只分到一半宽度时，说明换到下一行，三个词都是一行', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {

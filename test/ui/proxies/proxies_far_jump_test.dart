@@ -52,7 +52,8 @@ void main() {
         },
         textScale: scale,
       );
-      final height = (36 * scale).clamp(36.0, 57.6);
+      // 默认字号（系统字号的 1.1 倍）和更小时 40，再大跟着长，最多到 1.6 倍字号，取整数
+      final height = (40 * (scale / 1.1).clamp(1.0, 1.6 / 1.1)).roundToDouble();
       final view = tester.getRect(nodeList);
       final rows = [for (final e in find.byType(ProxyTile).evaluate()) tester.getRect(find.byWidget(e.widget))];
       expect(rows.first.top, view.top);

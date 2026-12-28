@@ -73,9 +73,9 @@ void main() {
     final item = find.byKey(const ValueKey('slide-grid-item-1'));
     final card = find.byKey(const ValueKey('slide-grid-card-1'));
 
-    testWidgets('鼠标的平台：行高 42（比表格的行高），没选中的平时没有底色，鼠标移上去才有', (tester) async {
+    testWidgets('鼠标的平台：行高 46（比表格的行高），没选中的平时没有底色，鼠标移上去才有', (tester) async {
       await pump(tester, sidebar(dense: true));
-      expect(tester.getSize(item).height, 42);
+      expect(tester.getSize(item).height, 46);
       expect(card, findsNothing);
       await hover(tester, item);
       expect(card, findsOneWidget);
@@ -126,9 +126,9 @@ void main() {
       return box.color!;
     }
 
-    testWidgets('鼠标的平台：一行高 36，写出类型；平时没有底色，鼠标移上去有', (tester) async {
+    testWidgets('鼠标的平台：一行高 40，写出类型；平时没有底色，鼠标移上去有', (tester) async {
       await pump(tester, tile(dense: true));
-      expect(tester.getSize(find.byType(ProxyTile)).height, 36);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 40);
       expect(find.text('Shadowsocks'), findsOneWidget);
       expect(fillOf(tester).a, 0);
       await hover(tester, find.byType(ProxyTile));
@@ -169,7 +169,7 @@ void main() {
       final flag = tester.widget<Text>(find.text('🇯🇵'));
       expect(flag.style!.fontSize, greaterThan(13));
       expect(find.text('示例 01'), findsOneWidget);
-      expect(tester.getSize(find.byType(ProxyTile)).height, 36);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 40);
     });
 
     testWidgets('鼠标的平台：系统文字放大时，延迟那一格和类型一栏跟着变宽，数字不被缩回去', (tester) async {
@@ -255,7 +255,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         expect(PointerDensity.rowRadius, const BorderRadius.all(Radius.circular(8)));
-        expect(PointerDensity.radius, BorderRadius.all(Radius.circular(PointerDensity.row / 2)));
+        expect(PointerDensity.radius, BorderRadius.all(Radius.circular(PointerDensity.control / 2)));
         // 一般的拼块在这里画成一行：用行的圆角，不用传进来的那个
         await pump(
           tester,
@@ -484,7 +484,7 @@ void main() {
       ],
     );
 
-    testWidgets('Windows：块高 40，圆形按钮可点 36、看得见 30，标题行高 40', (tester) async {
+    testWidgets('Windows：块高 40，圆形按钮 36，标题行高 40', (tester) async {
       await on(TargetPlatform.windows, () async {
         expect(pointerExtent(48), 36);
         expect(pointerExtent(52), 40);
@@ -493,7 +493,7 @@ void main() {
         expect(tester.getSize(find.byType(RoundIconButton)), const Size(36, 36));
         expect(
           tester.getSize(find.descendant(of: find.byType(RoundIconButton), matching: find.byType(Container)).first),
-          const Size(30, 30),
+          const Size(36, 36),
         );
         expect(tester.getSize(find.byType(PageTitle)).height, 40);
       });

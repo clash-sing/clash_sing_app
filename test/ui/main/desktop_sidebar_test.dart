@@ -88,12 +88,12 @@ void main() {
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
-  testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 42 高、间隔 4）', (tester) async {
+  testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 46 高、间隔 4）', (tester) async {
     await pump(tester, index: 0);
     expect(tester.getSize(find.byType(DesktopSidebar)).width, 232);
     expect(tester.widget<Icon>(find.byIcon(Icons.language)).size, 22);
     final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
-    expect(step, 46);
+    expect(step, 50);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('macOS 的侧栏和 Windows 一样：最上面是标志和应用名，也能拖动窗口', (tester) async {

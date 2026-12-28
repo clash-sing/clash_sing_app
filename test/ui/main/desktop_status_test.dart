@@ -26,8 +26,10 @@ void main() {
       width: 400,
     );
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('出站模式 规则'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('desktop-status-mode'))).data, '出站模式 规则');
+    expect(
+      tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode'))).text.toPlainText(),
+      '出站模式 规则',
+    );
     expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
   });
 

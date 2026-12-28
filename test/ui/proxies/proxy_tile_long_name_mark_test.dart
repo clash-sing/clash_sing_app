@@ -103,14 +103,14 @@ void main() {
     expect(paragraphWith(tester, '正在使用').didExceedMaxLines, isFalse, reason: '「正在使用」不应当被省略号截掉');
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets('名字放得下：标记紧跟在名字后面，11 号、w600、浅色；这一行仍高 36', (tester) async {
+  testWidgets('名字放得下：标记紧跟在名字后面，11 号、w600、浅色；这一行仍高 40', (tester) async {
     await pump(tester, tile('node-a', willUse: true), width: 600);
     final name = rectOf(tester, 'node-a');
     final mark = rectOf(tester, '连接后使用');
     // 中间只隔着两个 11 号的空格
     expect(mark.left - name.right, inInclusiveRange(0, 2 * 11 + 1));
     expect(mark.bottom, closeTo(name.bottom, 3));
-    expect(tester.getSize(find.byType(ProxyTile)).height, 36);
+    expect(tester.getSize(find.byType(ProxyTile)).height, 40);
     final p = paragraphWith(tester, '连接后使用');
     TextStyle? styleOf(InlineSpan span) {
       TextStyle? found;
