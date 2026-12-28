@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -93,7 +94,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final selecting = content != null && content.plainText.isNotEmpty;
     if (selecting == _selecting) return;
     _selecting = selecting;
-    if (!selecting) _followToEnd();
+    if (selecting) return;
+    if (!_follow || !_scroll.hasClients || !_farFromEnd) return _followToEnd();
+    // 选着的时候来了几千行：不排中间的。全选会先取消选择、马上又选上，等这一下过完还没选着才换，
+    // 不然刚选上的行被换掉
+    scheduleMicrotask(() {
+      if (mounted && !_selecting) _restartNearEnd();
+    });
   }
 
   /// 一往上走就不跟了，哪怕只走了几像素：还在跟的话，来一行新的就被拽回最底下，
@@ -146,7 +153,18 @@ class _LogPageMobileState extends State<LogPageMobile> {
     _follow = false;
   }
 
-  /// [asked]：人按了 End，选着文字也去。
+  /// 离最底下很远：到那里要把中间的行都排一遍。
+  bool get _farFromEnd => _scroll.position.extentAfter > 10 * _scroll.position.viewportDimension;
+
+  /// 从最后几屏重新排起，再到最底下：中间的不用排。
+  void _restartNearEnd() {
+    _follow = true;
+    setState(() => _anchor = null);
+    // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
+  }
+
+  /// [asked]：选着文字也去（人按了 End，或者已经从最后几屏重新排起）。
   void _followToEnd({int tries = 3, bool asked = false}) {
     if (!mounted || !_scroll.hasClients) return;
     final p = _scroll.position;
@@ -200,13 +218,11 @@ class _LogPageMobileState extends State<LogPageMobile> {
       _toStart();
       return KeyEventResult.handled;
     }
-    // 离最底下很远：从最后几屏重新排起，不排中间的
-    if (event.logicalKey == LogicalKeyboardKey.end && delta > 10 * p.viewportDimension) {
-      _follow = true;
-      setState(() => _anchor = null);
-    } else {
-      p.pointerScroll(delta);
+    if (event.logicalKey == LogicalKeyboardKey.end && _farFromEnd) {
+      _restartNearEnd();
+      return KeyEventResult.handled;
     }
+    p.pointerScroll(delta);
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
     if (event.logicalKey == LogicalKeyboardKey.end) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
