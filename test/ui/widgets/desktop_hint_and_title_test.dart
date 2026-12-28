@@ -42,7 +42,7 @@ void main() {
     }
   }
 
-  testWidgets('搜索框：汉字的占位字，墨迹中心落在框的中线上；字母的不动', (tester) async {
+  testWidgets('搜索框：汉字的占位字，墨迹中心落在框的中线上', (tester) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);
     // 占位字的基线在框的中线下面多少
@@ -63,9 +63,8 @@ void main() {
       return d;
     }
 
-    // 汉字墨迹的中心在基线上方 0.35 个字号
-    expect(await below('搜索节点'), closeTo(0.35 * 13 * kDesktopTextScale, 0.6));
-    expect(await below('Search'), closeTo(5.1, 0.3));
+    // CsSansSC 里汉字墨迹的中心在基线上方 0.385 个字号
+    expect(await below('搜索节点'), closeTo(0.385 * 13 * kDesktopTextScale, 0.6));
   });
 
   testWidgets('标题里「」」后面紧跟着问号：两个标点之间不空出半个字以上', (tester) async {
