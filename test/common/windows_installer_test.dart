@@ -29,10 +29,16 @@ void main() {
         RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1);
     // 不写时安装程序放行到 Windows 7，装完打不开
     expect(section('Setup'), contains(RegExp(r'^MinVersion=10\.0$', multiLine: true)));
+    expect(section('Setup'), contains(RegExp(r'^ArchitecturesAllowed=x64compatible$', multiLine: true)));
     // 系统太旧和处理器不对用的是同一条提示，自带的那句不说需要什么
     expect(
       section('Messages'),
-      contains('WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。'),
+      contains(
+        RegExp(
+          r'^WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。$',
+          multiLine: true,
+        ),
+      ),
     );
   });
 
