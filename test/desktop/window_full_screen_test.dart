@@ -59,51 +59,26 @@ void main() {
     expect(find.text('填到一半'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets('macOS：窗口一变成整屏的大小就收起，不等系统的全屏动画放完', (tester) async {
-    await tester.pumpWidget(app);
-    await to(tester, true, DesktopWindowEvent.resized);
-    expect(top(tester), 0);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
-
+  // 系统的全屏动画放的是它先拍下的窗口画面：App 在动画里再动，看到的是动画放完时跳一下。
+  // 所以窗口换成新大小后画的第一帧就要是最后的样子，这时还没有任何窗口事件
   for (final fullScreen in [true, false]) {
-    testWidgets('macOS：${fullScreen ? '进' : '退'}全屏时那一条平滑地${fullScreen ? '收起' : '展开'}，不跳', (tester) async {
-      // 走一遍，记下每一帧的位置；[repeats]：走到第几帧时又来一次什么事件
-      Future<List<double>> run([Map<int, DesktopWindowEvent> repeats = const {}]) async {
-        await tester.pumpWidget(const SizedBox());
-        window.fullScreen = !fullScreen;
-        await tester.pumpWidget(app);
-        final from = top(tester);
-        window.fullScreen = fullScreen;
-        window.send(DesktopWindowEvent.resized);
-        await tester.pump();
-        expect(top(tester), from, reason: '第一帧还在原来的位置');
-        final tops = [from];
-        while (tester.binding.hasScheduledFrame) {
-          await tester.pump(const Duration(milliseconds: 16));
-          tops.add(top(tester));
-          if (repeats[tops.length] case final event?) window.send(event);
-        }
-        return tops;
-      }
+    testWidgets('macOS：${fullScreen ? '进' : '退'}全屏时，窗口换了大小的第一帧就是最后的样子', (tester) async {
+      addTearDown(tester.view.reset);
+      const screen = Size(1728, 1084), normal = Size(856, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = fullScreen ? normal : screen;
+      window.fullScreen = !fullScreen;
+      await tester.pumpWidget(app);
+      expect(top(tester), fullScreen ? WindowCaptionBar.height : 0);
 
-      final plain = await run();
-      // 系统的动画里窗口大小又变了一次，放完时又来一次：接着走，不重新起步
-      final tops = await run({6: DesktopWindowEvent.fullScreenChanged, 12: DesktopWindowEvent.resized});
-      expect(tops, plain, reason: '重复的事件不改变任何一帧的位置');
-      expect(tops.last, fullScreen ? 0 : WindowCaptionBar.height);
-      final steps = [for (var i = 1; i < tops.length; i++) fullScreen ? tops[i - 1] - tops[i] : tops[i] - tops[i - 1]];
-      expect(steps.every((d) => d >= 0 && d < 6), isTrue, reason: '一直朝一个方向走，没有一步跨很远：$steps');
-      expect(tops.length, inInclusiveRange(15, 32));
+      window.fullScreen = fullScreen;
+      tester.view.physicalSize = fullScreen ? screen : normal;
+      await tester.pump();
+      expect(tester.getRect(find.byKey(const ValueKey('content'))).bottom, tester.view.physicalSize.height);
+      expect(top(tester), fullScreen ? 0 : WindowCaptionBar.height);
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: '后面没有动画');
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   }
-
-  testWidgets('macOS：系统关了动画，直接收起', (tester) async {
-    await tester.pumpWidget(const MediaQuery(data: MediaQueryData(disableAnimations: true), child: app));
-    window.fullScreen = true;
-    window.send(DesktopWindowEvent.resized);
-    await tester.pump();
-    expect(top(tester), 0);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('macOS：打开时已经是全屏，一开始就不留那一条', (tester) async {
     window.fullScreen = true;

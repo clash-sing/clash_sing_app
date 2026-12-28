@@ -484,7 +484,7 @@ class _SidebarStatus extends StatelessWidget {
 ///
 /// 面是窗口的一部分，不是浮在窗口上的卡片：右边、下边贴住窗口，只有靠侧栏的上角是圆的
 /// （从侧栏和顶条里切出来的那一角）。窗口自己的圆角由系统裁。macOS 全屏时顶条收起，
-/// 上边也贴住屏幕：没有圆角，也没有细线，和顶条一起渐渐收掉。
+/// 上边也贴住屏幕：没有圆角，也没有细线。
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.child});
 
@@ -494,13 +494,13 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isDesktopPlatform) return child;
     final tone = AppTone.of(context);
-    // 还剩几成没收：顶条收起的过程里，圆角和上边的细线跟着一起变小、变细
-    final left = 1 - WindowCaptionBar.foldOf(context);
+    // 顶条收起了：上边贴住屏幕
+    final flush = WindowCaptionBar.collapsedOf(context);
     final line = DesktopLook.sheetLine(tone);
     // 只剩一条边时要给空：给零圆角的话 Flutter 不画
-    final radius = left == 0
+    final radius = flush
         ? null
-        : BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius * left));
+        : const BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius));
     return Padding(
       // 上面是窗口的顶条（WindowCaptionBar，包在应用最外层）时已经隔开了：上面不再留
       padding: EdgeInsets.only(top: ownsTitleBar(defaultTargetPlatform) ? 0 : 10),
@@ -511,10 +511,7 @@ class _Sheet extends StatelessWidget {
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: radius,
-            border: BorderDirectional(
-              top: left == 0 ? BorderSide.none : line.copyWith(width: left),
-              start: line,
-            ),
+            border: BorderDirectional(top: flush ? BorderSide.none : line, start: line),
           ),
           child: CustomPaint(
             painter: _SheetGround(

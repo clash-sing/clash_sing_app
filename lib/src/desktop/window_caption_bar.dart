@@ -32,34 +32,30 @@ class WindowCaptionBar extends StatefulWidget {
   /// 和 Windows 的标题栏按钮同高。macOS 26 上三个按钮的中心离窗口顶边 16，正好在这一条的正中。
   static const double height = 32;
 
-  /// 顶上这一条现在收起了几成（macOS 进出全屏时从 0 到 1 或者反过来）：内容面靠着它的圆角和
-  /// 细线跟着一起收。
-  static double foldOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_CaptionScope>()?.fold ?? 0;
+  /// 顶上这一条收起了（macOS 全屏）：内容面靠着它的圆角和细线也不要了。
+  static bool collapsedOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CaptionScope>()?.collapsed ?? false;
 
   @override
   State<WindowCaptionBar> createState() => _WindowCaptionBarState();
 }
 
-/// 把 [WindowCaptionBar.foldOf] 传给下面的页面。
+/// 把 [WindowCaptionBar.collapsedOf] 传给下面的页面。
 class _CaptionScope extends InheritedWidget {
-  const _CaptionScope({required this.fold, required super.child});
+  const _CaptionScope({required this.collapsed, required super.child});
 
-  final double fold;
+  final bool collapsed;
 
   @override
-  bool updateShouldNotify(_CaptionScope oldWidget) => fold != oldWidget.fold;
+  bool updateShouldNotify(_CaptionScope oldWidget) => collapsed != oldWidget.collapsed;
 }
 
 class _WindowCaptionBarState extends State<WindowCaptionBar>
-    with DesktopWindowListener, SingleTickerProviderStateMixin {
+    with DesktopWindowListener, WidgetsBindingObserver {
   bool _maximized = false;
 
   /// macOS 全屏：那三个按钮收起了。
   bool _fullScreen = false;
-
-  /// 这一条收起了几成。比界面里别的过渡长一些：它和系统的全屏动画同时走，那个动画接近一秒。
-  late final AnimationController _fold = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
 
   bool get _active => ownsTitleBar(defaultTargetPlatform);
 
@@ -71,10 +67,9 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
     super.initState();
     if (!_active) return;
     DesktopWindow.instance.addListener(this);
+    WidgetsBinding.instance.addObserver(this);
     _listening = true;
     _read();
-    // 打开时已经是全屏：一开始就是收起的样子
-    _fold.value = _fullScreen ? 1 : 0;
   }
 
   /// 登记过窗口监听没有：销毁时按它摘，不重新判断平台。
@@ -82,8 +77,10 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
 
   @override
   void dispose() {
-    if (_listening) DesktopWindow.instance.removeListener(this);
-    _fold.dispose();
+    if (_listening) {
+      DesktopWindow.instance.removeListener(this);
+      WidgetsBinding.instance.removeObserver(this);
+    }
     super.dispose();
   }
 
@@ -104,19 +101,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
   }
 
   void _sync() {
-    final fullScreen = _fullScreen;
-    if (!mounted || !_read()) return;
-    setState(() {});
-    if (_fullScreen != fullScreen) _runFold();
-  }
-
-  void _runFold() {
-    final to = _fullScreen ? 1.0 : 0.0;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _fold.value = to;
-    } else {
-      _fold.animateTo(to, curve: Motion.slide);
-    }
+    if (mounted && _read()) setState(() {});
   }
 
   /// 开着几层对话框，和变暗、变亮的快慢：跟着框架给后面的界面压暗的那一条曲线
@@ -146,9 +131,10 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
   @override
   void onWindowFullScreenChanged() => _sync();
 
-  /// 全屏的事件要等系统的动画放完才来。窗口在动画里就变了大小：那时先看一次，内容不会最后才跳上去。
+  /// macOS 进出全屏时先把窗口换成新的大小，拍下画面，再放动画；上面那个事件要等动画放完才来。
+  /// 拍下的画面要和放完以后一样，否则放完时会跳一下：换大小后的第一帧就换好，这里不加过渡。
   @override
-  void onWindowResized() {
+  void didChangeMetrics() {
     if (!_drawsButtons) _sync();
   }
 
@@ -227,19 +213,12 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
         ),
       ),
     );
-    return AnimatedBuilder(
-      animation: _fold,
-      child: widget.child,
-      builder: (context, child) => Column(
-        children: [
-          // 收起时留一个空的占住位置：下面的页面不换位置，填到一半的内容和滚到哪里都不丢
-          if (_fold.value == 1)
-            const SizedBox.shrink()
-          else
-            SizedBox(height: WindowCaptionBar.height * (1 - _fold.value), child: strip),
-          Expanded(child: _CaptionScope(fold: _fold.value, child: child!)),
-        ],
-      ),
+    return Column(
+      children: [
+        // 收起时留一个空的占住位置：下面的页面不换位置，填到一半的内容和滚到哪里都不丢
+        if (_fullScreen) const SizedBox.shrink() else SizedBox(height: WindowCaptionBar.height, child: strip),
+        Expanded(child: _CaptionScope(collapsed: _fullScreen, child: widget.child)),
+      ],
     );
   }
 
