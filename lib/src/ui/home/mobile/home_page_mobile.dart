@@ -97,6 +97,10 @@ class HomePageMobile extends StatefulWidget {
   /// 主页上铺开的节点列表（鼠标操作的平台和平板）。不给就是嵌入的那一份；测试里换成占位。
   final Widget? nodesPane;
 
+  /// 现在几点。测试里换掉。
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
   @override
   State<HomePageMobile> createState() => _HomePageMobileState();
 }
@@ -318,6 +322,11 @@ class _HomePageMobileState extends State<HomePageMobile>
   bool _exitIpStale = false;
   late final AppLifecycleListener _lifecycle;
 
+  /// 鼠标操作的平台：到期还剩几天是按画的那一刻算的，应用常驻时过了零点要重画。每分钟看一次日期：
+  /// 定时到零点的话，电脑睡过零点再醒来会晚很久。触控的平台没有这个定时器。
+  Timer? _dayCheck;
+  int _day = HomePageMobile.clock().day;
+
   /// 换了节点或出站模式以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
   /// 取一次。界面看不见时（后台、收进托盘）先不取：自动选择组定期测速也会换节点，没有人在看
   /// 的时候不去请求查询站点。
@@ -342,6 +351,12 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
+    if (isDesktopPlatform) {
+      _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) {
+        final day = HomePageMobile.clock().day;
+        if (day != _day) setState(() => _day = day);
+      });
+    }
   }
 
   /// 测速的超时过了：当前节点没有结果时从「--」换成「超时」，重画一次。
@@ -358,6 +373,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     _pageScroll.dispose();
     _justConnectedTimer?.cancel();
     _groupCloseTimer?.cancel();
+    _dayCheck?.cancel();
     _unfold.dispose();
     super.dispose();
   }
@@ -1132,6 +1148,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,
             expireAt: expiryDate(profile.expireAt),
+            now: HomePageMobile.clock(),
           );
     final subAlarm = [
       if (sub != null && sub.trafficAlarm)
@@ -1517,6 +1534,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,
             expireAt: expiryDate(profile.expireAt),
+            now: HomePageMobile.clock(),
           );
     final left = switch (sub?.traffic) {
       TrafficKind.remaining => l10n.remainingShort('${sub!.trafficNumber} ${sub.trafficUnit}'),

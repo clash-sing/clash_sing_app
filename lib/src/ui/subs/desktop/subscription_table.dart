@@ -286,6 +286,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
       usedBytes: entry.usedData,
       totalBytes: entry.totalData,
       expireAt: expiryDate(profile.expireAt),
+      now: SubscriptionTableRow.clock(),
     );
     final busy = entry.syncStatus == SyncStatus.loading;
     // 配置文件读不出来（[missing]）：名字下面写「更新后可用」，读不出来本身不算更新失败，更新失败了照常写原因
