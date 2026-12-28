@@ -174,15 +174,17 @@ class _SpeedHistoryState extends State<SpeedHistory> {
   /// 整条线贴着基线（没有流量、只有零星流量）、窗口不可见（最小化、别的页面盖着）或系统关了动画时不出帧。
   static const _slideTime = Duration(seconds: 1);
 
-  /// 这一次滑动均匀地画几帧：横着、竖着平均每挪 [_pixelsPerFrame] 个像素一帧，见 [_framesFor]。
-  /// 网速平稳时线一秒只横着走十几个像素，十帧就看着是连续的；大起大落时最多每秒 [_maxFrames] 帧。
+  /// 这一次滑动均匀地画几帧：竖着每挪 [_pixelsPerFrame] 个像素、横着每挪 [_pixelsAcross] 个像素一帧，
+  /// 见 [_framesFor]。网速平稳时线一秒只横着走十几到二十几个像素，十帧就看着是连续的；大起大落时最多
+  /// 每秒 [_maxFrames] 帧。
   /// 最少 [_minFrames] 帧：再少的话「此刻」的光晕看得出一级一级；60 Hz 屏幕上正好每 6 次刷新一帧。
-  /// Windows 上每一帧都要重画整个窗口，帧数就是开销，由下面三个数决定。
+  /// Windows 上每一帧都要重画整个窗口，帧数就是开销，由下面四个数决定。
   /// 位置按这一帧的时间算，帧早一点晚一点线都在该在的地方。
   int _frames = _maxFrames;
   static const _maxFrames = 30;
   static const _minFrames = 10;
   static const _pixelsPerFrame = 2;
+  static const _pixelsAcross = 3;
 
   /// 下一帧的定时器提前这么久到期：60 Hz 屏幕半次刷新，排上的帧正好落在该画的那次刷新上。
   static const _frameLead = Duration(milliseconds: 8);
@@ -348,7 +350,8 @@ class _SpeedHistoryState extends State<SpeedHistory> {
       rise = math.max(rise, (_heightOf(i, 1) - _from[i]).abs());
     }
     final step = (_area.width - SpeedHistory.waveTail) / (SpeedSamples.capacity - 1);
-    return (math.max(step, rise * _area.height) / _pixelsPerFrame).ceil().clamp(_minFrames, _maxFrames);
+    final frames = math.max(step / _pixelsAcross, rise * _area.height / _pixelsPerFrame);
+    return frames.ceil().clamp(_minFrames, _maxFrames);
   }
 
   /// [v] 在量程 [scale] 下有多高：0 到 1。
