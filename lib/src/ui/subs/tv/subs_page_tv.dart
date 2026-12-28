@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -496,7 +497,7 @@ class _SubCard extends StatelessWidget {
             ],
           );
         }
-        return _buildContent(context, entry);
+        return NewDayBuilder(builder: (context, now) => _buildContent(context, entry, now));
       },
     );
     final chipWidth = _ActionChip.widthFor(context, [l10n.tvSubUpdate, l10n.tvSubUpdating, l10n.delete]);
@@ -555,7 +556,7 @@ class _SubCard extends StatelessWidget {
   }
 
   /// data 态内容：左边名称、节点数和上次更新（更新中、更新失败写在下面），右边两格读数
-  Widget _buildContent(BuildContext context, SubscriptionItemEntry data) {
+  Widget _buildContent(BuildContext context, SubscriptionItemEntry data, DateTime now) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final profile = data.profile!;
@@ -565,6 +566,7 @@ class _SubCard extends StatelessWidget {
       usedBytes: data.usedData,
       totalBytes: data.totalData,
       expireAt: expiryDate(profile.expireAt),
+      now: now,
     );
     return Row(
       // 两段各自在行里上下居中：更新失败多一行字时也一样

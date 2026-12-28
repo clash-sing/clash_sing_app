@@ -328,7 +328,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   late final AppLifecycleListener _lifecycle;
 
   /// 鼠标操作的平台：到期还剩几天是按画的那一刻算的，应用常驻时过了零点要重画。每分钟看一次日期：
-  /// 定时到零点的话，电脑睡过零点再醒来会晚很久。触控的平台没有这个定时器。
+  /// 定时到零点的话，电脑睡过零点再醒来会晚很久。触控的平台没有这个定时器，回到前台时看一次。
   Timer? _dayCheck;
   int _day = HomePageMobile.clock().day;
 
@@ -352,16 +352,19 @@ class _HomePageMobileState extends State<HomePageMobile>
     _lifecycle = AppLifecycleListener(
       onShow: () {
         if (_exitIpStale) _refreshExitIp();
+        _checkDay();
       },
     );
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
     if (isDesktopPlatform) {
-      _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) {
-        final day = HomePageMobile.clock().day;
-        if (day != _day) setState(() => _day = day);
-      });
+      _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) => _checkDay());
     }
+  }
+
+  void _checkDay() {
+    final day = HomePageMobile.clock().day;
+    if (day != _day) setState(() => _day = day);
   }
 
   /// 测速的超时过了：当前节点没有结果时从「--」换成「超时」，重画一次。
@@ -2093,6 +2096,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   usedBytes: entry.usedData,
                   totalBytes: entry.totalData,
                   expireAt: expiryDate(profile.expireAt),
+                  now: HomePageMobile.clock(),
                 )
               : null,
         ),
@@ -2132,6 +2136,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 usedBytes: entry.usedData,
                 totalBytes: entry.totalData,
                 expireAt: expiryDate(profile.expireAt),
+                now: HomePageMobile.clock(),
               ),
             )
           else

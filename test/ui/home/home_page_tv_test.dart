@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -34,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/background_and_back.dart';
 import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/tv_min_font.dart';
 import '../../helpers/tv_mode_helper.dart';
@@ -184,6 +186,17 @@ void main() {
   }
 
   String location(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();
+
+  testWidgets('电视待机过了一夜再打开：到期天数跟着少一天', (tester) async {
+    var now = DateTime(2030, 12, 29, 22);
+    NewDayBuilder.clock = () => now;
+    addTearDown(() => NewDayBuilder.clock = DateTime.now);
+    await pumpHome(tester, proxyState: const ProxyStopped(), withSubscriptionData: true);
+    int days() => tester.widget<SubscriptionReadout>(find.byType(SubscriptionReadout)).summary!.days;
+    expect(days(), 3);
+    await backgroundAndBack(tester, () => now = DateTime(2030, 12, 30, 8));
+    expect(days(), 2);
+  });
 
   testWidgets('未启动状态：电源键加「按确认键连接」，焦点默认在电源键上', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped());

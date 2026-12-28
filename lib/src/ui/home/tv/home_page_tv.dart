@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -558,7 +559,9 @@ class _SubEntry extends StatelessWidget {
   final BorderRadius? radius;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NewDayBuilder(builder: _build);
+
+  Widget _build(BuildContext context, DateTime now) {
     final l10n = S.of(context);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
       (cubit) => cubit.state.items[profileId],
@@ -594,6 +597,7 @@ class _SubEntry extends StatelessWidget {
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,
             expireAt: expiryDate(profile.expireAt),
+            now: now,
           ),
         ),
       ),

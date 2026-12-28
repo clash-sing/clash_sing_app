@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/utils/protocol_name.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -54,7 +55,9 @@ class SubscriptionItem extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NewDayBuilder(builder: _build);
+
+  Widget _build(BuildContext context, DateTime now) {
     final selectedProfileId = context.select<ProfileCubit, int>((cubit) => cubit.state.profileId);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
       (cubit) => cubit.state.items[profileId],
@@ -78,6 +81,7 @@ class SubscriptionItem extends StatelessWidget {
       usedBytes: entry.usedData,
       totalBytes: entry.totalData,
       expireAt: expiryDate(profile.expireAt),
+      now: now,
     );
     // 失败行在不在：失败了，或者失败以后正在重试（这期间不收起）
     final busy = entry.syncStatus == SyncStatus.loading;
