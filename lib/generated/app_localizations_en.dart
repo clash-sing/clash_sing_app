@@ -1986,8 +1986,7 @@ class SEn extends S {
   String get shortcutActions => 'Actions';
 
   @override
-  String get userAgentNote =>
-      'Tells the subscription server which client is downloading';
+  String get userAgentNote => 'Tells the server which client is downloading';
 
   @override
   String get testUrlNote => 'The address visited when testing latency';

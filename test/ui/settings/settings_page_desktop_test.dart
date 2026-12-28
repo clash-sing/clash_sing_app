@@ -761,6 +761,26 @@ void main() {
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue, reason: '$field');
     }
   }, variant: windows);
+
+  // 放在最后：装上的真实字体对后面的用例也有效
+  testWidgets('英文，默认窗口：User-Agent 的说明一行写得下', (tester) async {
+    // 整段放在真实时间里：读字体的 Future 在假时间里建的话，等不到它完成
+    await tester.runAsync(() async {
+      final loader = FontLoader('RobotoFlex');
+      for (final weight in [400, 500, 600, 700, 800]) {
+        loader.addFont(
+          Future.value(ByteData.sublistView(io.File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync())),
+        );
+      }
+      await loader.load();
+    });
+    await tester.pump();
+    await open(tester, size: const Size(624, 1400), locale: const Locale('en'), textScale: kDesktopTextScale);
+    final note = tester.renderObject<RenderParagraph>(
+      find.descendant(of: find.textContaining('which client'), matching: find.byType(RichText)),
+    );
+    expect(note.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: note.text.toPlainText().length)), hasLength(1));
+  }, variant: windows);
 }
 
 class _Vpn extends VpnBloc {
