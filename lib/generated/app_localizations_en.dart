@@ -1999,6 +1999,9 @@ class SEn extends S {
   String get testUrlNote => 'The address visited when testing latency';
 
   @override
+  String get testUrlInvalid => 'Start with http:// or https://';
+
+  @override
   String get appendRulesOrderNote =>
       'Apply before the subscription’s built-in rules; first match wins';
 

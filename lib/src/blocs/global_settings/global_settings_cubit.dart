@@ -49,10 +49,20 @@ class GlobalSettingsCubit extends Cubit<GlobalSettingsState> {
     emit(state.copyWith(userAgent: userAgent.trim()));
   }
 
-  void updateTestUrl(String testUrl) {
+  /// 测试 URL 整理成要存的样子：空着是用默认值；不是 http、https 的网址时返回 null（内核测不了）。
+  static String? normalizeTestUrl(String text) {
+    final url = text.trim();
+    if (url.isEmpty) return url;
+    final uri = url.contains(RegExp(r'\s')) ? null : Uri.tryParse(url);
+    return uri != null && (uri.isScheme('http') || uri.isScheme('https')) && uri.host.isNotEmpty ? url : null;
+  }
+
+  /// 修改测试 URL：流程同模式切换（测速用的网址写在配置里）。
+  Future<void> updateTestUrl(String testUrl) async {
     SettingsStorage().testUrl = testUrl;
-    MergeSingboxConfig.merge();
     emit(state.copyWith(testUrl: testUrl.trim()));
+    await MergeSingboxConfig.merge();
+    _maybeReload();
   }
 
   /// 切换代理模式：写设置 → 更新 state → 重生成配置 → 已连接则重载内核。

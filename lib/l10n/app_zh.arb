@@ -917,6 +917,8 @@
   "@userAgentNote": {"description": "桌面设置页：User-Agent 一行的说明"},
   "testUrlNote": "测节点延迟时访问的网址",
   "@testUrlNote": {"description": "桌面设置页：测试 URL 一行的说明"},
+  "testUrlInvalid": "要以 http:// 或 https:// 开头",
+  "@testUrlInvalid": {"description": "测试 URL 填的不是网址：输入框的标签（手机）或名字下面那一行（桌面）换成这一句"},
   "appendRulesOrderNote": "排在订阅自带规则前面，先匹配的先生效",
   "@appendRulesOrderNote": {"description": "桌面规则页：附加规则排在哪里"},
   "labeledValue": "{label} {value}",

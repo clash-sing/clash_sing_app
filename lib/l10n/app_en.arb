@@ -718,6 +718,7 @@
   "shortcutActions": "Actions",
   "userAgentNote": "Tells the server which client is downloading",
   "testUrlNote": "The address visited when testing latency",
+  "testUrlInvalid": "Start with http:// or https://",
   "appendRulesOrderNote": "Apply before the subscription’s built-in rules; first match wins",
   "labeledValue": "{label}: {value}",
   "shortcutContextMenu": "Open menu",

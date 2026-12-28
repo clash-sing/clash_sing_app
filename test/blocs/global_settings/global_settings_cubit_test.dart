@@ -111,6 +111,27 @@ void main() {
     expect(vpn.events, [isA<VpnReloadRequested>()]);
   });
 
+  test('运行中改测试 URL：重载内核，测速马上按新的网址走；没连着时不动内核', () async {
+    for (final (state, reloads) in const [(VpnState(proxyState: ProxyStarted()), 1), (VpnState(), 0)]) {
+      final vpn = _FakeVpnBloc(state);
+      final cubit = GlobalSettingsCubit(vpnBloc: vpn, defaultUserAgentLoader: () async => '');
+      addTearDown(cubit.close);
+      await cubit.updateTestUrl('https://example.com/204');
+      expect(SettingsStorage().testUrl, 'https://example.com/204');
+      expect(cubit.state.testUrl, 'https://example.com/204');
+      expect(vpn.events.whereType<VpnReloadRequested>(), hasLength(reloads));
+    }
+  });
+
+  test('测试 URL 只收 http、https 的网址；空着是用默认值', () {
+    for (final ok in ['', 'http://a.example', ' https://example.com/generate_204 ', 'HTTPS://example.com']) {
+      expect(GlobalSettingsCubit.normalizeTestUrl(ok), ok.trim(), reason: ok);
+    }
+    for (final bad in ['example.com', 'ftp://example.com', 'https://', 'http:/example.com', '随便写的', 'https://a b']) {
+      expect(GlobalSettingsCubit.normalizeTestUrl(bad), isNull, reason: bad);
+    }
+  });
+
   test('未运行时修改端口不触发内核事件', () async {
     final vpn = _FakeVpnBloc(const VpnState());
     final cubit = GlobalSettingsCubit(

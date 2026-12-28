@@ -3485,6 +3485,12 @@ abstract class S {
   /// **'测节点延迟时访问的网址'**
   String get testUrlNote;
 
+  /// 测试 URL 填的不是网址：输入框的标签（手机）或名字下面那一行（桌面）换成这一句
+  ///
+  /// In zh, this message translates to:
+  /// **'要以 http:// 或 https:// 开头'**
+  String get testUrlInvalid;
+
   /// 桌面规则页：附加规则排在哪里
   ///
   /// In zh, this message translates to:

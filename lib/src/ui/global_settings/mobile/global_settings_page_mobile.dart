@@ -17,10 +17,8 @@ class GlobalSettingsPageMobile extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<GlobalSettingsCubit>().state;
     final tone = AppTone.of(context);
-    final items = [
-      _buildUserAgent(context, state),
-      _buildTestUrl(context, state),
-    ];
+    // 每一项按自己在这一组里的位置取圆角
+    final items = [_buildUserAgent, _buildTestUrl];
     return Scaffold(
       body: MobileContent(child: SafeArea(
         bottom: false,
@@ -62,11 +60,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
                         color: tone.card,
                         borderRadius: tileRadius(index: i, count: items.length),
                         clipBehavior: Clip.antiAlias,
-                        // 输入框那两块：聚焦时整块一圈深蓝框，圆角和这一块的底色一样
-                        child: FieldFrame(
-                          radius: tileRadius(index: i, count: items.length),
-                          child: items[i],
-                        ),
+                        child: items[i](context, state, tileRadius(index: i, count: items.length)),
                       ),
                     ),
                   ],
@@ -82,10 +76,11 @@ class GlobalSettingsPageMobile extends StatelessWidget {
     );
   }
 
-  Widget _buildUserAgent(BuildContext context, GlobalSettingsState state) {
+  Widget _buildUserAgent(BuildContext context, GlobalSettingsState state, BorderRadius radius) {
     // 「默认」语义：本项是各订阅个性化 UA 的全局回退默认值
     return _InlineField(
       key: const ValueKey('global-user-agent'),
+      radius: radius,
       label: S.of(context).globalSettingsDefaultUserAgent,
       value: state.userAgent,
       hint: state.defaultUserAgent,
@@ -93,13 +88,16 @@ class GlobalSettingsPageMobile extends StatelessWidget {
     );
   }
 
-  Widget _buildTestUrl(BuildContext context, GlobalSettingsState state) {
+  Widget _buildTestUrl(BuildContext context, GlobalSettingsState state, BorderRadius radius) {
     return _InlineField(
       key: const ValueKey('global-test-url'),
+      radius: radius,
       label: S.of(context).globalSettingsDefaultTestUrl,
       value: state.testUrl,
       hint: state.defaultTestUrl,
       keyboardType: TextInputType.url,
+      normalize: GlobalSettingsCubit.normalizeTestUrl,
+      invalidText: S.of(context).testUrlInvalid,
       onSave: context.read<GlobalSettingsCubit>().updateTestUrl,
     );
   }
@@ -107,7 +105,7 @@ class GlobalSettingsPageMobile extends StatelessWidget {
 }
 
 /// 直接在这一块里编辑的设置项：标签在框里，空着时用灰字写出默认值。
-/// 按键盘的完成键或点到别处就保存，保存后右边出现一下「已保存」。
+/// 按键盘的完成键或点到别处就保存，保存后右边出现一下「已保存」；不能用的值不保存，标签换成原因。
 class _InlineField extends StatefulWidget {
   const _InlineField({
     super.key,
@@ -115,8 +113,20 @@ class _InlineField extends StatefulWidget {
     required this.value,
     required this.hint,
     required this.onSave,
+    required this.radius,
     this.keyboardType,
+    this.normalize,
+    this.invalidText,
   });
+
+  /// 聚焦、出错时那一圈框的圆角，和这一块的底色一样。
+  final BorderRadius radius;
+
+  /// 把填的字整理成要存的样子；不能用时返回 null。不给就是去掉两头的空格。
+  final String? Function(String text)? normalize;
+
+  /// [normalize] 返回 null 时写的原因。
+  final String? invalidText;
 
   final String label;
   final String value;
@@ -132,6 +142,7 @@ class _InlineFieldState extends State<_InlineField> {
   late final _controller = TextEditingController(text: widget.value);
   final _focus = FocusNode();
   bool _saved = false;
+  bool _invalid = false;
 
   @override
   void initState() {
@@ -151,8 +162,13 @@ class _InlineFieldState extends State<_InlineField> {
   }
 
   void _save() {
-    final text = _controller.text.trim();
-    if (text == widget.value) return;
+    final raw = _controller.text.trim();
+    if (raw == widget.value) return;
+    final text = widget.normalize == null ? raw : widget.normalize!(raw);
+    if (text == null) {
+      setState(() => _invalid = true);
+      return;
+    }
     widget.onSave(text);
     setState(() => _saved = true);
     Future<void>.delayed(const Duration(milliseconds: 1600), () {
@@ -170,42 +186,50 @@ class _InlineFieldState extends State<_InlineField> {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    return TextField(
-      controller: _controller,
-      focusNode: _focus,
-      keyboardType: widget.keyboardType,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _focus.unfocus(),
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        filled: false,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        labelText: widget.label,
-        labelStyle: TextStyle(fontSize: 14, color: tone.mut),
-        hintText: widget.hint,
-        hintStyle: TextStyle(fontSize: 14, color: tone.mut),
-        contentPadding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        suffixIcon: AnimatedOpacity(
-          opacity: _saved ? 1 : 0,
-          duration: Motion.fade,
-          child: Semantics(
-            // 只在刚保存时播报；平时这几个字是透明的，读屏不该读到
-            liveRegion: _saved,
-            excludeSemantics: !_saved,
-            child: Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(CsIcons.check, size: 16, color: tone.mut),
-                const SizedBox(width: 4),
-                Text(S.of(context).savedMark, style: TextStyle(fontSize: 11, color: tone.mut)),
-              ],
-            ),
-          ),
+    return FieldFrame(
+      radius: widget.radius,
+      error: _invalid,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        keyboardType: widget.keyboardType,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (_invalid) setState(() => _invalid = false);
+        },
+        onSubmitted: (_) => _focus.unfocus(),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        decoration: InputDecoration(
+          filled: false,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          labelText: _invalid ? widget.invalidText : widget.label,
+          labelStyle: TextStyle(fontSize: 14, color: _invalid ? tone.bad : tone.mut),
+          hintText: widget.hint,
+          hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
+          contentPadding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          // 只在出现时占位：平时输入框写得到右边
+          suffixIconConstraints: const BoxConstraints(),
+          suffixIcon: AnimatedSwitcher(
+            duration: Motion.fade,
+            child: !_saved
+                ? const SizedBox.shrink()
+                : Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(CsIcons.check, size: 16, color: tone.mut),
+                          const SizedBox(width: 4),
+                          Text(S.of(context).savedMark, style: TextStyle(fontSize: 11, color: tone.mut)),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),

@@ -820,7 +820,7 @@ class _Global extends GlobalSettingsCubit {
   }
 
   @override
-  void updateTestUrl(String testUrl) {
+  Future<void> updateTestUrl(String testUrl) async {
     urls.add(testUrl);
     emit(state.copyWith(testUrl: testUrl));
   }

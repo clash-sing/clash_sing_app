@@ -1896,6 +1896,9 @@ class SZh extends S {
   String get testUrlNote => '测节点延迟时访问的网址';
 
   @override
+  String get testUrlInvalid => '要以 http:// 或 https:// 开头';
+
+  @override
   String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
 
   @override
@@ -3810,6 +3813,9 @@ class SZhHant extends SZh {
 
   @override
   String get testUrlNote => '測節點延遲時存取的網址';
+
+  @override
+  String get testUrlInvalid => '要以 http:// 或 https:// 開頭';
 
   @override
   String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';

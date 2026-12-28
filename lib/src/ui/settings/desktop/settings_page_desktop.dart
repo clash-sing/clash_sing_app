@@ -241,6 +241,8 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
         hint: state.defaultTestUrl,
         width: fieldWidth,
         keyboardType: TextInputType.url,
+        normalize: GlobalSettingsCubit.normalizeTestUrl,
+        invalidText: l10n.testUrlInvalid,
         onSave: cubit.updateTestUrl,
       ),
       _SwitchRow(
