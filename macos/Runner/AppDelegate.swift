@@ -117,8 +117,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
 
   /// 菜单里应用自己的命令（换页、连接、搜索、测延迟）：叫什么写在菜单项的 identifier 里，由 Dart 层执行。
   @IBAction func runCommand(_ sender: NSMenuItem) {
-    // 按快捷键时先问过界面了：到了菜单这里，是界面决定不响应（例如在输入框里按 ⌘↩）
-    if let event = NSApp.currentEvent, event.type == .keyDown, event.modifierFlags.contains(.command) { return }
+    // 界面已经决定不响应的按键（例如在输入框里按 ⌘↩）：不从菜单再执行一次。
+    // 窗口收起、最小化时按键不经过界面，直接到这里，照常执行
+    if (mainFlutterWindow as? MainFlutterWindow)?.isReturningKey == true { return }
     guard let command = sender.identifier?.rawValue else { return }
     revealMainWindow()
     desktopChannel?.invokeMethod("onMenuCommand", arguments: command)

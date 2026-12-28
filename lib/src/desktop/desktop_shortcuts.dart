@@ -121,7 +121,9 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
-    _menu = desktopMenuCommands.stream.listen((command) {
+    _menu = desktopMenuCommands.stream.listen((command) async {
+      // 窗口藏着的时候不出帧，连接状态变了界面也没跟上：等重建完再执行，不按旧的状态做
+      await WidgetsBinding.instance.endOfFrame;
       if (mounted && _onTop && !widget.unavailable.contains(command)) widget.onCommand(command);
     });
   }

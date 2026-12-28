@@ -558,6 +558,37 @@ void main() {
     await tester.pump(const Duration(minutes: 11));
   });
 
+  // 默认出站是单个节点：主页写着没有节点，不能去测看不见的那一组
+  testWidgets('嵌在主页里、要显示的那一组不在：测延迟的快捷键不测别的组', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(700, 700);
+    addTearDown(tester.view.reset);
+    vpn.push(const VpnState(proxyState: ProxyStarted()));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VpnBloc>.value(value: vpn),
+          BlocProvider<ProfileCubit>.value(value: profile),
+          BlocProvider<ProxiesCubit>.value(value: proxies),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: S.supportedLocales,
+          home: const DesktopShellScope(child: ProxiesPageMobile(embedded: true, group: 'node-a')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('proxies-test')), findsNothing, reason: '前提：没有列出节点');
+    homeTestRequest.value++;
+    await tester.pump();
+    expect(latencyTesting.value, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 11));
+  });
+
   testWidgets('电脑上嵌在主页里：比一张表宽时排成多列，铺满整个宽度；不够宽时仍是一张表（节点页选的视图不管这里）', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {

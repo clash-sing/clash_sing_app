@@ -29,9 +29,11 @@ void main() {
 
     expect(await press(), (1, 0));
     desktopMenuCommands.add(DesktopCommand.proxies);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(await press(), (0, 1));
     desktopMenuCommands.add(DesktopCommand.settings);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(await press(), (0, 0));
   }, variant: TargetPlatformVariant.desktop());

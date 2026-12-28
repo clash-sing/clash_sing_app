@@ -243,6 +243,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   void _testFromShortcut() {
     final state = _shownState, controller = _shownController;
     if (!mounted || state == null || controller == null || state.groups.isEmpty) return;
+    // 嵌入的那一份没有要显示的组时写着没有节点：不去测看不见的那一组
+    if (widget.embedded && !state.groups.any((g) => g.tag == widget.group)) return;
     _testCurrentGroup(state, controller);
   }
 

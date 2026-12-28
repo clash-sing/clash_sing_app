@@ -155,6 +155,7 @@ void main() {
       );
       expect(await tester.sendKeyEvent(LogicalKeyboardKey.f5), isFalse);
       desktopMenuCommands.add(DesktopCommand.testLatency);
+      await tester.pump();
       await ctrl(tester, LogicalKeyboardKey.digit2);
       expect(got, [DesktopCommand.proxies]);
     });
@@ -169,6 +170,28 @@ void main() {
       desktopMenuCommands.add(DesktopCommand.togglePower);
       await tester.pump();
       expect(got, hasLength(1));
+    });
+
+    // 窗口藏着的时候不出帧：连接状态变了，界面还没跟上，菜单的命令要按显示出来以后的状态做
+    testWidgets('Mac 菜单栏里点的：等界面跟上最新的状态再执行', (tester) async {
+      final got = <String>[];
+      late StateSetter change;
+      var phase = '连着';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              change = setState;
+              final now = phase;
+              return DesktopShortcuts(macOS: false, onCommand: (_) => got.add(now), child: const Scaffold());
+            },
+          ),
+        ),
+      );
+      change(() => phase = '断开');
+      desktopMenuCommands.add(DesktopCommand.togglePower);
+      await tester.pump();
+      expect(got, ['断开']);
     });
 
     testWidgets('Mac 菜单栏里哪些能点：开着对话框时都不能，关掉以后恢复，做不了的一直不能', (tester) async {
