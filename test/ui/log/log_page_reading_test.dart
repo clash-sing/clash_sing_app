@@ -39,7 +39,7 @@ void main() {
 
   late _LogSingBox box;
   late int n;
-  final list = find.byType(ListView);
+  final list = find.byKey(const ValueKey('logs-list'));
 
   /// 来 [count] 行，和 Windows 上的内核一样一行一次。
   void push(int count) {

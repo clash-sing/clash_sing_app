@@ -40,7 +40,7 @@ void main() {
   late ValueNotifier<bool> shown;
   final other = FocusNode();
   tearDownAll(other.dispose);
-  final list = find.byType(ListView);
+  final list = find.byKey(const ValueKey('logs-list'));
   final search = find.byKey(const ValueKey('logs-search'));
 
   Future<void> push(WidgetTester tester, int count) async {

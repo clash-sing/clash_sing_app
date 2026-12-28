@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,5 +206,50 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  // 收满 5000 行时第一次打开：只排得看得见的那些行，不为了到最底下把每一行都排一遍（那样要停一两秒）
+  for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+    testWidgets('$platform：收满以后打开、按 Home 和 End，都只排几屏的行', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      var built = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget case Text(:final textSpan?) when textSpan.toPlainText().contains('line ')) built++;
+      };
+      try {
+        final page = await openPage(tester, first: LogCubit.maxLogs);
+        expect(page.pos().pixels, page.pos().maxScrollExtent);
+        expectLatestVisible(tester, page.last());
+        expect(built, lessThan(400), reason: '打开时排的行数');
+
+        if (platform != TargetPlatform.windows) return;
+        built = 0;
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.pumpAndSettle();
+        expectLatestVisible(tester, 'line 0 end');
+        expect(page.pos().pixels, page.pos().minScrollExtent);
+        expect(built, lessThan(400), reason: '到最上面排的行数');
+
+        built = 0;
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(page.pos().pixels, page.pos().maxScrollExtent);
+        expectLatestVisible(tester, page.last());
+        expect(built, lessThan(400), reason: '回到最底下排的行数');
+      } finally {
+        debugOnRebuildDirtyWidget = null;
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('窗口拉得很高时，行还是从最上面排到最底下，不留空', (tester) async {
+    final page = await openPage(tester, first: 400);
+    tester.view.physicalSize = const Size(800, 3000);
+    await tester.pumpAndSettle();
+    expect(page.pos().pixels, page.pos().maxScrollExtent);
+    expectLatestVisible(tester, page.last());
+    final last = tester.getRect(find.textContaining(page.last(), findRichText: true));
+    expect(last.bottom, greaterThan(2900));
   });
 }

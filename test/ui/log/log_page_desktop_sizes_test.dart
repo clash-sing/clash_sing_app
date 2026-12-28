@@ -96,9 +96,10 @@ void main() {
     expect(search, const Rect.fromLTWH(DesktopLook.blockEdge, 54, 360, 36));
     final row = tester.getRect(find.textContaining('line 0;', findRichText: true));
     expect(row.left, DesktopLook.textEdge);
-    final list = tester.widget<ListView>(find.byType(ListView));
-    final padding = list.padding!.resolve(TextDirection.ltr);
-    expect((padding.left, padding.right), (DesktopLook.textEdge, DesktopLook.textEdge));
+    // 一行的字能写到多宽：右边也留 24
+    final width = tester.getSize(find.byKey(const ValueKey('logs-list'))).width;
+    final line = tester.renderObject<RenderBox>(find.textContaining('line 0;', findRichText: true));
+    expect(line.constraints.maxWidth, width - 2 * DesktopLook.textEdge);
   }, variant: desktop);
 
   testWidgets('在接收时，暂停键和旁边两颗一个样子，图标是实心的两条；暂停了才换成深蓝的继续键', (tester) async {
@@ -110,7 +111,7 @@ void main() {
 
     cubit.pauseListening();
     await tester.pumpAndSettle();
-    final sel = AppTone.of(tester.element(find.byType(ListView))).sel;
+    final sel = AppTone.of(tester.element(find.byKey(const ValueKey('logs-list')))).sel;
     expect(button(tester, l10n.resumeLogs).icon, CsIconsFilled.playArrow);
     expect(circle(tester, l10n.resumeLogs).color, sel);
   }, variant: desktop);

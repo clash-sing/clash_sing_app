@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -112,6 +114,35 @@ class _LogPageMobileState extends State<LogPageMobile> {
     _rows = dropped <= 0 || dropped > LogCubit.maxLogs ? logs : [..._rows.take(dropped), ...logs];
   }
 
+  /// 列表从这一行分成两段：它和后面的往下排，前面的往上排。行高不一样，框架要知道第几行在哪，
+  /// 只能从这里一行一行排过去；从最前面排起的话，收满 5000 行时到最底下要停一两秒。
+  SingBoxLog? _anchor;
+
+  /// 分在第几行。人在看的时候尽量不换：换了，内容在屏幕上的位置就变了。
+  int _anchorIn(List<SingBoxLog> logs) {
+    // 分界往后的行至少铺满一屏（一行连同细线不低于 20），不然最底下会空一块
+    final screen = (MediaQuery.sizeOf(context).height / 20).ceil();
+    var at = _anchor == null ? -1 : logs.indexOf(_anchor!);
+    if (at < 0 && _anchor != null) {
+      // 被筛掉了：换成它后面还在的第一行
+      final from = _rows.indexOf(_anchor!);
+      if (from >= 0) {
+        final later = Set<SingBoxLog>.identity()..addAll(_rows.skip(from));
+        at = logs.indexWhere(later.contains);
+      }
+    }
+    if (at < 0 || logs.length - at < screen) at = math.max(0, logs.length - 2 * screen);
+    _anchor = logs[at];
+    return at;
+  }
+
+  /// 去最上面：从第一行开始往下排，中间的不用排。
+  void _toStart() {
+    _follow = false;
+    setState(() => _anchor = _rows.first);
+    _scroll.jumpTo(0);
+  }
+
   /// [asked]：人按了 End，选着文字也去。
   void _followToEnd({int tries = 3, bool asked = false}) {
     if (!mounted || !_scroll.hasClients) return;
@@ -157,12 +188,22 @@ class _LogPageMobileState extends State<LogPageMobile> {
       LogicalKeyboardKey.pageDown => page,
       LogicalKeyboardKey.arrowUp when reading => -50.0,
       LogicalKeyboardKey.arrowDown when reading => 50.0,
-      LogicalKeyboardKey.home when !typing => p.minScrollExtent - p.pixels,
+      LogicalKeyboardKey.home when !typing => double.negativeInfinity,
       LogicalKeyboardKey.end when !typing => p.maxScrollExtent - p.pixels,
       _ => null,
     };
     if (delta == null) return KeyEventResult.ignored;
-    p.pointerScroll(delta);
+    if (delta == double.negativeInfinity) {
+      _toStart();
+      return KeyEventResult.handled;
+    }
+    // 离最底下很远：从最后几屏重新排起，不排中间的
+    if (event.logicalKey == LogicalKeyboardKey.end && delta > 10 * p.viewportDimension) {
+      _follow = true;
+      setState(() => _anchor = null);
+    } else {
+      p.pointerScroll(delta);
+    }
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
     if (event.logicalKey == LogicalKeyboardKey.end) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
@@ -490,6 +531,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    final anchor = _anchorIn(logs);
     // 鼠标操作的平台上，一行的字和别的页对齐
     final side = isDesktopPlatform ? DesktopLook.textEdge : 20.0;
     // 列表按新的行排好以后，停在最底下的接着到最底下
@@ -499,54 +541,81 @@ class _LogPageMobileState extends State<LogPageMobile> {
       onSelectionChanged: _onSelectionChanged,
       contextMenuBuilder: (context, region) =>
           buildTextMenu(context, region.contextMenuAnchors, region.contextMenuButtonItems),
-      child: ListView.separated(
+      child: CustomScrollView(
+        key: const ValueKey('logs-list'),
         controller: _scroll,
-        // 最后一行不落在系统导航键下面
-        padding: EdgeInsets.fromLTRB(side, 4, side, 24 + MediaQuery.paddingOf(context).bottom),
-        // 日志是读数：一条一段，中间一条细线，没有底色
-        separatorBuilder: (BuildContext context, int index) =>
-            // 鼠标操作的平台上行距收紧：一屏多看几行
-            Divider(height: isDesktopPlatform ? 9 : 13, thickness: 1, color: AppTone.of(context).track),
-        itemCount: logs.length,
-        itemBuilder: (BuildContext context, int index) {
-          final singBoxLog = logs[index];
-          Color? levelColor = switch (singBoxLog.level) {
-            LogLevel.trace => Theme.of(context).colorScheme.onSurface,
-            LogLevel.debug => appColors.logDebug,
-            LogLevel.info => appColors.logInfo,
-            LogLevel.warn => appColors.logWarn,
-            LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
-            _ => null,
-          };
-          return Text.rich(
-            TextSpan(
-              style: const TextStyle(fontSize: 12, height: 1.45),
-              children: [
-                // 收到这一行的时间：认出「刚才那一次」靠它。等宽数字，上下行对齐
-                if (isDesktopPlatform && singBoxLog.time != null)
-                  TextSpan(
-                    text: '${logTimeLabel(singBoxLog.time)}  ',
-                    style: TextStyle(
-                      color: AppTone.of(context).mut,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                if (levelColor != null && singBoxLog.level != null)
-                  TextSpan(
-                    text: '${singBoxLog.level!.name} ',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: levelColor),
-                  ),
-                TextSpan(
-                  text: '${singBoxLog.log}\u000D',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontStyle: levelColor == null ? FontStyle.italic : null,
-                  ),
-                ),
-              ],
+        center: _rowsFrom,
+        semanticChildCount: logs.length,
+        slivers: [
+          if (anchor > 0) SliverPadding(
+            padding: EdgeInsets.fromLTRB(side, 4, side, 0),
+            sliver: SliverList.builder(
+              itemCount: anchor,
+              itemBuilder: (context, index) => Column(
+                key: ObjectKey(logs[anchor - 1 - index]),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_buildRow(context, appColors, logs[anchor - 1 - index]), _buildLine(context)],
+              ),
             ),
-          );
-        },
+          ),
+          SliverPadding(
+            key: _rowsFrom,
+            // 最后一行不落在系统导航键下面
+            padding: EdgeInsets.fromLTRB(side, anchor == 0 ? 4 : 0, side, 24 + MediaQuery.paddingOf(context).bottom),
+            sliver: SliverList.separated(
+              itemCount: logs.length - anchor,
+              separatorBuilder: (context, _) => _buildLine(context),
+              itemBuilder: (context, index) => _buildRow(context, appColors, logs[anchor + index]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _rowsFrom = ValueKey('logs-from');
+
+  /// 日志是读数：一条一段，中间一条细线，没有底色。鼠标操作的平台上行距收紧：一屏多看几行。
+  Widget _buildLine(BuildContext context) =>
+      Divider(height: isDesktopPlatform ? 9 : 13, thickness: 1, color: AppTone.of(context).track);
+
+  Widget _buildRow(BuildContext context, AppColors appColors, SingBoxLog singBoxLog) {
+    final levelColor = switch (singBoxLog.level) {
+      LogLevel.trace => Theme.of(context).colorScheme.onSurface,
+      LogLevel.debug => appColors.logDebug,
+      LogLevel.info => appColors.logInfo,
+      LogLevel.warn => appColors.logWarn,
+      LogLevel.error || LogLevel.fatal || LogLevel.panic => appColors.logError,
+      _ => null,
+    };
+    return Text.rich(
+      // 分界换了以后同一个位置是另一行：连同选着的状态一起换掉，不留在原处改字
+      key: ObjectKey(singBoxLog),
+      TextSpan(
+        style: const TextStyle(fontSize: 12, height: 1.45),
+        children: [
+          // 收到这一行的时间：认出「刚才那一次」靠它。等宽数字，上下行对齐
+          if (isDesktopPlatform && singBoxLog.time != null)
+            TextSpan(
+              text: '${logTimeLabel(singBoxLog.time)}  ',
+              style: TextStyle(
+                color: AppTone.of(context).mut,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          if (levelColor != null && singBoxLog.level != null)
+            TextSpan(
+              text: '${singBoxLog.level!.name} ',
+              style: TextStyle(fontWeight: FontWeight.bold, color: levelColor),
+            ),
+          TextSpan(
+            text: '${singBoxLog.log}\u000D',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontStyle: levelColor == null ? FontStyle.italic : null,
+            ),
+          ),
+        ],
       ),
     );
   }
