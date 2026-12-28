@@ -50,7 +50,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   ///
   /// 页面是声明出来的时候（路由表、Navigator 的 pages），导航器在构建期里调 didPush、didAdd、
   /// dispose。看这个数的部件在导航器外面，构建期里不能让它重画：这时等这一帧结束再改。
-  static void _publish(int delta) {
+  static void publish(int delta) {
     void apply() {
       final next = open.value + delta;
       open.value = next < 0 ? 0 : next;
@@ -65,13 +65,13 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
 
   @override
   TickerFuture didPush() {
-    _publish(1);
+    publish(1);
     return super.didPush();
   }
 
   @override
   void didAdd() {
-    _publish(1);
+    publish(1);
     super.didAdd();
   }
 
@@ -87,7 +87,7 @@ class DesktopDialogRoute<T> extends PopupRoute<T> {
   void _release() {
     if (_released) return;
     _released = true;
-    _publish(-1);
+    publish(-1);
   }
 
   @override

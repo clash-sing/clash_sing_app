@@ -16,7 +16,14 @@ Future<T?> showDesktopDialog<T>(
   bool barrierDismissible = true,
   required WidgetBuilder builder,
 }) async {
-  DesktopDialogRoute.open.value++;
+  DesktopDialogRoute.publish(1);
+  var open = true;
+  void release() {
+    if (!open) return;
+    open = false;
+    DesktopDialogRoute.publish(-1);
+  }
+
   try {
     return await showDialog<T>(
       context: context,
@@ -27,11 +34,34 @@ Future<T?> showDesktopDialog<T>(
       animationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
           : AnimationStyle(duration: Motion.fade, reverseDuration: Motion.fade),
-      builder: builder,
+      // 所在的导航器整个被拆掉时对话框没有关闭这一步，下面的 finally 不会跑：它自己没了的时候也还
+      builder: (_) => _OnGone(release, child: Builder(builder: builder)),
     );
   } finally {
-    if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
+    release();
   }
+}
+
+/// 从界面上撤掉时叫 [onGone]。
+class _OnGone extends StatefulWidget {
+  const _OnGone(this.onGone, {required this.child});
+
+  final VoidCallback onGone;
+  final Widget child;
+
+  @override
+  State<_OnGone> createState() => _OnGoneState();
+}
+
+class _OnGoneState extends State<_OnGone> {
+  @override
+  void dispose() {
+    widget.onGone();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// 小对话框的那块面板：标题，说明或别的内容，右下角一排键。

@@ -411,6 +411,16 @@ void main() {
       expect(paths(), isNot(contains('/mirror/$exe')));
     });
 
+    test('下载站的安装包内容不对、GitHub 又连不上：说的是校验不符，不是没连上', () async {
+      routes['/mirror/$exe'] = bytes(utf8.encode('假的安装包'));
+      routes['/github/$exe'] = (r) async => (await r.response.detachSocket(writeHeaders: false)).destroy();
+      await expectLater(
+        windows().download(tag, onProgress: (_, _) {}),
+        throwsA(isA<PackageMismatchException>()),
+      );
+      expect(paths(), contains('/github/$exe'));
+    });
+
     test('分得清「内容不对」和「没连上」：前者是校验不符，后者是网络的异常', () async {
       routes[exeSig] = bytes(utf8.encode('假的'));
       await expectLater(

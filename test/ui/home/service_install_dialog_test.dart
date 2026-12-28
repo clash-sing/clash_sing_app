@@ -244,11 +244,13 @@ void main() {
     await tester.pumpWidget(app(const ValueKey(2)));
     await tester.pumpAndSettle();
     expect(find.byKey(panel), findsNothing);
+    expect(DesktopDialogRoute.open.value, 0, reason: '顶条看这个数，要还回去');
 
     var done = false;
     unawaited(showServiceInstallDialog(context, install: install).then((_) => done = true));
     await tester.pumpAndSettle();
     expect(find.text('没有检测到系统服务'), findsOneWidget);
+    expect(DesktopDialogRoute.open.value, 1, reason: '不多扣');
     await tester.tap(find.text('以后再说'));
     await tester.pumpAndSettle();
     expect(done, isTrue);

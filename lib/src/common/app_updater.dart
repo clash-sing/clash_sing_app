@@ -106,6 +106,8 @@ class AppUpdater {
     var farthest = await _sizeOf(file);
     // 连续几次没有下到新内容。弱网下断了好几次、但中间还在往下走的，一直接着下
     var stalled = 0;
+    // 哪一次的内容对不上就记着那一次：后来又断了网，说「下载中断」就没说到真正的原因
+    PackageMismatchException? mismatch;
     while (true) {
       final url = stalled < 2 ? package.url : package.githubUrl;
       Object error;
@@ -116,7 +118,7 @@ class AppUpdater {
           return file;
         }
         await file.delete();
-        error = PackageMismatchException('安装包的 sha256 和清单不一致: $url');
+        error = mismatch = PackageMismatchException('安装包的 sha256 和清单不一致: $url');
       } catch (e) {
         if (cancelToken?.isCancelled ?? false) rethrow;
         error = e;
@@ -129,7 +131,7 @@ class AppUpdater {
       } else {
         stalled++;
       }
-      if (stalled == 3) throw error;
+      if (stalled == 3) throw mismatch ?? error;
       // 刚断开时（例如从 Wi-Fi 切到移动数据）马上再连多半也连不上
       await Future<void>.delayed(_retryDelay);
     }

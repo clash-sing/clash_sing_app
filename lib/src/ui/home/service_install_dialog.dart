@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
@@ -18,17 +17,7 @@ Future<void> showServiceInstallDialog(BuildContext context, {required Future<boo
   final showing = _showing;
   if (showing != null) return showing;
   late final Future<void> future;
-  var settled = false;
-  void release({required bool popped}) {
-    if (!settled) {
-      settled = true;
-      // 所在的 Navigator 被拆掉时对话框没有 pop、showDesktopDialog 的 finally 不会跑，这里补扣回去
-      if (!popped && DesktopDialogRoute.open.value > 0) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
-        });
-      }
-    }
+  void release() {
     if (identical(_showing, future)) _showing = null;
   }
 
@@ -37,10 +26,10 @@ Future<void> showServiceInstallDialog(BuildContext context, {required Future<boo
     // 装的过程中误点外面关掉，就看不到结果了
     barrierDismissible: false,
     // 所在的 Navigator 被拆掉时对话框没有 pop、Future 不会结束，也要放开
-    builder: (_) => _ServiceInstallDialog(install: install, onDispose: () => release(popped: false)),
+    builder: (_) => _ServiceInstallDialog(install: install, onDispose: release),
   );
   _showing = future;
-  future.whenComplete(() => release(popped: true));
+  future.whenComplete(release);
   return future;
 }
 

@@ -378,15 +378,18 @@ class SlideSlabPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final slab = shape();
+    final fill = shader?.call(line: false);
+    // 有着色时颜色只留不透明的：画的时候它的透明度会再乘到着色上，半透明的块就更淡了
     canvas.drawRRect(slab, Paint()
-      ..color = color
-      ..shader = shader?.call(line: false));
+      ..color = fill == null ? color : const Color(0xFF000000)
+      ..shader = fill);
     if (line case final line?) {
+      final edge = shader?.call(line: true);
       canvas.drawRRect(
         slab.deflate(0.5),
         Paint()
-          ..color = line
-          ..shader = shader?.call(line: true)
+          ..color = edge == null ? line : const Color(0xFF000000)
+          ..shader = edge
           ..style = PaintingStyle.stroke,
       );
     }

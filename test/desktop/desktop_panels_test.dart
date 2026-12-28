@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +46,70 @@ void main() {
     expect((material.shape! as RoundedRectangleBorder).borderRadius, const BorderRadius.all(Radius.circular(18)));
     expect(DesktopDialogRoute.open.value, 1, reason: '顶条看这个数跟着压暗');
   }
+
+  group('顶条压暗的那个数，对话框不管怎么没的都要还回去', () {
+    testWidgets('开关很多次', (tester) async {
+      final context = await host(tester);
+      for (var i = 0; i < 5; i++) {
+        showShortcutsSheet(context);
+        await tester.pumpAndSettle();
+        expect(DesktopDialogRoute.open.value, 1);
+        if (i.isEven) {
+          await tester.tap(find.byKey(const ValueKey('shortcuts-close')));
+        } else {
+          await tester.tapAt(const Offset(4, 4)); // 点外面
+        }
+        await tester.pumpAndSettle();
+        expect(DesktopDialogRoute.open.value, 0, reason: '第 $i 次');
+      }
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('开着时整棵界面换掉（没有经过关闭）', (tester) async {
+      for (var i = 0; i < 2; i++) {
+        final context = await host(tester);
+        showShortcutsSheet(context);
+        await tester.pumpAndSettle();
+        expect(DesktopDialogRoute.open.value, 1);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        expect(DesktopDialogRoute.open.value, 0, reason: '第 $i 次');
+      }
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('开着时它下面的那一页被换掉', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(856, 700);
+      addTearDown(tester.view.reset);
+      Widget app(String page) => MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('zh'),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: Navigator(
+          key: const ValueKey('nav'),
+          pages: [MaterialPage(key: ValueKey(page), child: Scaffold(body: SizedBox.expand(key: ValueKey('in-$page'))))],
+          onDidRemovePage: (_) {},
+        ),
+      );
+      await tester.pumpWidget(app('a'));
+      showDesktopDialog<void>(
+        tester.element(find.byKey(const ValueKey('in-a'))),
+        builder: (_) => const DesktopPanel(name: 'x', title: '标题'),
+      );
+      await tester.pumpAndSettle();
+      expect(DesktopDialogRoute.open.value, 1);
+      await tester.pumpWidget(app('b'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('in-b'), skipOffstage: false), findsOneWidget);
+      if (find.byKey(const ValueKey('x-panel')).evaluate().isNotEmpty) {
+        // 对话框挂在根导航器上，换里面的页不动它：点外面关掉
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(const ValueKey('x-panel')), findsNothing);
+      expect(DesktopDialogRoute.open.value, 0);
+    }, variant: TargetPlatformVariant.desktop());
+  });
 
   group('键盘快捷键', () {
     const panel = ValueKey('shortcuts-panel');
