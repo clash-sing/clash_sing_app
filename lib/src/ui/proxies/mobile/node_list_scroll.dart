@@ -1,10 +1,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// 一份节点列表停在哪：那时的排法、滚了多少，最上面完整露着的是哪个节点（在最开头时没有）。
-typedef _Spot = ({Object layout, double pixels, String? top});
+/// 最上面完整露着的节点，和它离列表上边多远。
+typedef _Top = ({String tag, double inset});
 
-/// 节点列表的滚动位置：换了排法（单列、多列、几列、行高）以后，最上面露着的还是同一个节点。
+/// 一份节点列表停在哪：那时的排法、第几次的顺序、滚了多少，最上面是哪个节点（在最开头时没有）。
+typedef _Spot = ({Object layout, int order, double pixels, _Top? top});
+
+/// 节点列表的滚动位置：换了排法（单列、多列、几列、行高）、测速结果让顺序变了以后，最上面露着的
+/// 还是同一个节点。
 ///
 /// 同一个节点在不同的排法里离开头的距离不一样，只留着像素的话，换完看到的是别的节点；像素超过
 /// 新排法的长度时先是一片空白，再弹回来。所以换排法时按节点找新的位置，在排版的同一帧里摆好。
@@ -64,6 +68,7 @@ class NodeListScroll extends ScrollController {
   _Spot? _saved;
   _NodeListPosition? _position;
   Object? _layout;
+  int _order = 0;
   List<String?> _tags = const [];
   int _step = 1;
 
@@ -71,22 +76,31 @@ class NodeListScroll extends ScrollController {
   double _start = 0;
 
   /// 要摆到最上面的节点；摆好以后是 null。
-  String? _aim;
+  _Top? _aim;
 
   /// 上一次摆好时最上面是谁、停在多少像素。没有再滚过的话接着用它：窗口来回拖几次，不会因为
   /// 每次取一排里的第一个而越走越偏。
-  (String, double)? _landed;
+  ({_Top top, double pixels})? _landed;
 
   /// 列表现在是什么排法（[layout] 相同就是每个节点的位置都一样）、每一块是哪个节点（[tags]，不是
-  /// 节点的是 null）。[step] 是列表里隔几块算一项：行间的空隙自己占一块的列表是 2。
-  NodeListScroll arrange({required Object layout, required List<String?> tags, int step = 1}) {
-    if (layout != _layout) {
+  /// 节点的是 null）。[step] 是列表里隔几块算一项：行间的空隙自己占一块的列表是 2。[order] 变了
+  /// 就是排法没变、节点的先后变了：最上面那个节点留在原处，露出来的那半行也不动。
+  NodeListScroll arrange({required Object layout, required List<String?> tags, int step = 1, int order = 0}) {
+    if (layout != _layout || order != _order) {
       if (_spot ?? _saved case final from?) {
-        _aim = from.layout == layout ? null : from.top;
+        _aim = switch (from.top) {
+          final top? when from.layout != layout => (tag: top.tag, inset: 0),
+          final top? when from.order != order => top,
+          _ => null,
+        };
         _start = _aim == null ? from.pixels : 0;
+        // 行数、行高都没变时，换了先后的列表自己不会重新排版
+        final sliver = _position?._sliver;
+        if (_aim != null && sliver != null && sliver.attached) sliver.markNeedsLayout();
       }
       _saved = null;
       _layout = layout;
+      _order = order;
     }
     _tags = tags;
     _step = step;
@@ -100,17 +114,19 @@ class NodeListScroll extends ScrollController {
     final landed = _landed;
     return (
       layout: layout,
+      order: _order,
       pixels: pixels,
-      top: landed != null && landed.$2 == pixels ? landed.$1 : _topAt(position._sliver, pixels),
+      top: landed != null && landed.pixels == pixels ? landed.top : _topAt(position._sliver, pixels),
     );
   }
 
-  String? _topAt(RenderSliverMultiBoxAdaptor? sliver, double pixels) {
+  _Top? _topAt(RenderSliverMultiBoxAdaptor? sliver, double pixels) {
     if (sliver == null || pixels <= 0) return null;
     for (var child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
       final index = sliver.indexOf(child);
-      if (index % _step != 0 || (sliver.childScrollOffset(child) ?? -1) < pixels - 0.5) continue;
-      if (_tags.elementAtOrNull(index ~/ _step) case final tag?) return tag;
+      final offset = sliver.childScrollOffset(child) ?? -1;
+      if (index % _step != 0 || offset < pixels - 0.5) continue;
+      if (_tags.elementAtOrNull(index ~/ _step) case final tag?) return (tag: tag, inset: offset - pixels);
     }
     return null;
   }
@@ -144,18 +160,22 @@ class _NodeListPosition extends ScrollPositionWithSingleContext {
   final NodeListScroll _scroll;
   RenderSliverMultiBoxAdaptor? _sliver;
   int _tries = 0;
+  bool _moved = false;
 
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
-    // 刚建好、刚换了排法：位置在这一帧里摆好。返回 false 就按新的位置再排一次。行高不一的列表要
+    // 刚建好、刚换了排法或顺序：位置在这一帧里摆好。返回 false 就按新的位置再排一次。行高不一的列表要
     // 排到那一块附近才知道它在哪，试几次；框架最多让试 10 次
     if ((!haveDimensions || _scroll._aim != null) && _tries < 6) {
       _sliver = _findSliver();
-      final index = _scroll._aim == null ? -1 : _scroll._tags.indexOf(_scroll._aim);
-      final wanted = index < 0 ? pixels : _offsetOf(index * _scroll._step) ?? pixels;
+      final aim = _scroll._aim;
+      final index = aim == null ? -1 : _scroll._tags.indexOf(aim.tag);
+      final offset = index < 0 ? null : _offsetOf(index * _scroll._step);
+      final wanted = offset == null ? pixels : offset - aim!.inset;
       final to = wanted.clamp(minScrollExtent, maxScrollExtent);
       if ((to - pixels).abs() > 0.01) {
         _tries++;
+        _moved = haveDimensions;
         correctPixels(to);
         return false;
       }
@@ -163,10 +183,16 @@ class _NodeListPosition extends ScrollPositionWithSingleContext {
     _tries = 0;
     _scroll._position = this;
     if (_scroll._aim case final top?) {
-      _scroll._landed = (top, pixels);
+      _scroll._landed = (top: top, pixels: pixels);
       _scroll._aim = null;
     }
-    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    final done = super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    if (_moved) {
+      _moved = false;
+      // 还在滑：从新的位置接着滑，不然下一帧又回到原来的位置
+      activity!.applyNewDimensions();
+    }
+    return done;
   }
 
   RenderSliverMultiBoxAdaptor? _findSliver() {

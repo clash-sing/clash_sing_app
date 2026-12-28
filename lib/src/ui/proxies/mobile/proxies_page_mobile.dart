@@ -1318,6 +1318,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final bottom = barClearanceOf(context);
     final tags = [for (final item in sortedItems) item.tag];
+    final order = _order.turnOf(group.tag);
     // 行后面多留的宽度（见 table）
     var extraEnd = 0.0;
     // 系统字号放大后双列放不下节点名，退回单列
@@ -1341,6 +1342,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             layout: ('sectioned', scale),
             tags: [for (final entry in entries) entry is ClientGroupItem ? entry.tag : null],
             step: 2,
+            order: order,
           ),
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
@@ -1364,7 +1366,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         final gap = PointerDensity.gap;
         final extent = ProxyTile.denseHeight(context, PointerDensity.row) + gap;
         return ListView.builder(
-          controller: scroll.arrange(layout: (1, extent), tags: tags),
+          controller: scroll.arrange(layout: (1, extent), tags: tags, order: order),
           physics: const AlwaysScrollableScrollPhysics(),
           // 最后一行下面也带着空隙：从底边里扣掉
           padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom - gap),
@@ -1377,7 +1379,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         );
       }
       return ListView.separated(
-        controller: scroll.arrange(layout: (1, scale), tags: tags, step: 2),
+        controller: scroll.arrange(layout: (1, scale), tags: tags, step: 2, order: order),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
         itemCount: sortedItems.length,
@@ -1425,7 +1427,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
           if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return table();
           return GridView.builder(
-            controller: scroll.arrange(layout: (columns, scale), tags: tags),
+            controller: scroll.arrange(layout: (columns, scale), tags: tags, order: order),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

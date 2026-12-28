@@ -265,6 +265,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('系统字号调大时，「天」「GB」跟着放大，最多 1.3 倍；大数字不变', (tester) async {
+      Future<(double, double)> sizes(double scale) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: SubscriptionReadout(summary: of(used: (12.7 * gb).round(), total: 100 * gb, expire: DateTime(2027, 3, 1))),
+            ),
+          ),
+        );
+        double size(String text) => tester.renderObject<RenderParagraph>(find.text(text)).getMaxIntrinsicHeight(double.infinity);
+        expect(size('GB'), size('天'));
+        return (size('天'), size('104'));
+      }
+
+      final (unit, number) = await sizes(1);
+      expect(await sizes(0.85), (unit, number));
+      final (larger, sameNumber) = await sizes(1.2);
+      expect(larger, closeTo(unit * 1.2, 1));
+      expect(sameNumber, number);
+      expect((await sizes(2)).$1, closeTo(unit * 1.3, 1));
+    });
+
     testWidgets('默认字号下，流量说明和到期日期是一行（默认画面不变）', (tester) async {
       await pump(tester, SubscriptionReadout(summary: of(used: (12.7 * gb).round(), total: 100 * gb, expire: DateTime(2027, 3, 1))));
       expect(tester.widget<Text>(find.text('2027-03-01 到期')).maxLines, 1);

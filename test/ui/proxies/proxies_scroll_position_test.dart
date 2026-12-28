@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,5 +188,56 @@ void main() {
     rig.show({'proxy': nodes(60), 'second': nodes(3)});
     await tester.pump();
     expect(await framesOfTop(tester), everyElement(['node-0000']));
+  }, variant: all);
+
+  for (final mode in [0, 1]) {
+    testWidgets('按延迟排序，测速结果让顺序变了：正在看的那一行留在原处（${mode == 0 ? '多列' : '单列'}）', (tester) async {
+      SettingsStorage().proxiesViewMode = mode;
+      SettingsStorage().proxiesSortMode = ProxiesSortMode.delay;
+      await rig.open(tester, {'proxy': nodes(300, (i) => 100 + i), 'second': nodes(3)});
+      // 停在两行之间：露着的第一行不正好贴着列表的上边
+      nodePosition(tester).jumpTo(1234);
+      await tester.pump();
+      final top = topNodes(tester).first;
+      final y = tester.getTopLeft(find.text(top)).dy;
+      // 倒过来排：这一行从前面挪到了后面
+      rig.show({'proxy': nodes(300, (i) => 1000 - i), 'second': nodes(3)});
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(topNodes(tester), contains(top), reason: '第 $i 帧');
+      }
+      expect(tester.getTopLeft(find.text(top)).dy, closeTo(y, 1));
+    }, variant: all);
+  }
+
+  testWidgets('按延迟排序，列表还在滑的时候顺序变了：接着往下滑，不跳回原来的位置', (tester) async {
+    // 多列的行高写死：顺序变了，列表的总长不变，框架自己不会让滑动从新的位置接着来
+    SettingsStorage().proxiesViewMode = 0;
+    SettingsStorage().proxiesSortMode = ProxiesSortMode.delay;
+    await rig.open(tester, {'proxy': nodes(1200, (i) => 100 + i), 'second': nodes(3)});
+    await tester.fling(nodeList, const Offset(0, -300), 2000);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    final before = nodePosition(tester).pixels;
+    rig.show({'proxy': nodes(1200, (i) => 3000 - i), 'second': nodes(3)});
+    await tester.pump(const Duration(milliseconds: 16));
+    var last = nodePosition(tester).pixels;
+    expect(last, greaterThan(before + 3000));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = nodePosition(tester).pixels;
+      expect(now, greaterThanOrEqualTo(last), reason: '第 $i 帧');
+      last = now;
+    }
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('按延迟排序，停在最上面时顺序变了：还停在最上面，看到的是最快的那个', (tester) async {
+    SettingsStorage().proxiesSortMode = ProxiesSortMode.delay;
+    await rig.open(tester, {'proxy': nodes(300, (i) => 100 + i), 'second': nodes(3)});
+    rig.show({'proxy': nodes(300, (i) => 1000 - i), 'second': nodes(3)});
+    await tester.pumpAndSettle();
+    expect(nodePosition(tester).pixels, 0);
+    expect(topNodes(tester), ['node-0299']);
   }, variant: all);
 }

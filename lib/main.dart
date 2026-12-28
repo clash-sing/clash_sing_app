@@ -58,7 +58,6 @@ import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/kernel_init_policy.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
-import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -77,6 +76,13 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
+/// 没有被捕获的异步异常：只写日志。原文是给开发者看的，用户看了不知道要做什么；用户自己点的操作没有
+/// 成功时，由那个操作提示。
+bool onUncaughtError(Object error, StackTrace stack) {
+  AppLogger.e('Unhandled $error', error: error, stackTrace: stack);
+  return true;
+}
+
 void main(List<String> args) async {
   if (io.Platform.isWindows) {
     DesktopBinding();
@@ -84,11 +90,7 @@ void main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
   }
   // 捕获 Dart 层未处理的异步异常
-  PlatformDispatcher.instance.onError = (error, stack) {
-    AppLogger.e('Unhandled $error', error: error, stackTrace: stack);
-    SnackBarUtil.showError('Unhandled $error');
-    return true;
-  };
+  PlatformDispatcher.instance.onError = onUncaughtError;
   // 全局 Flutter 错误，捕获 framework 层错误（布局溢出、渲染异常等）
   FlutterError.onError = (details) {
     // FlutterError.presentError(details);

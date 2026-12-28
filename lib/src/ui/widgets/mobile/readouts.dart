@@ -419,6 +419,8 @@ class SubscriptionReadout extends StatelessWidget {
 
   Widget _cell(BuildContext context, String big, String unit, String caption, Color color, Color mut, bool word) {
     final numSize = (small ? 30.0 : 44.0) * scale;
+    // 单位是小字，跟着系统字号放大（大数字本来就大，不跟）；封顶 1.3 倍，不和数字抢
+    final unitSize = MediaQuery.textScalerOf(context).scale(13 * scale).clamp(13 * scale, 13 * scale * 1.3);
     // 大数位置上的词（长期、不限、已到期）：粗体、放宽字距，和旁边的数字落在同一条基线上。
     // 汉字的字面高度要和数字的高度相当（数字高约 0.72 个字号，汉字高约 0.82 个字号），
     // 所以汉字的字号比数字小一档；拉丁字母用特粗。放不下时整个词缩小，不折行。
@@ -473,11 +475,11 @@ class SubscriptionReadout extends StatelessWidget {
                     SizedBox(width: 4 * scale),
                     // 「天」这样的汉字单位和「长期」一样上提（汉字底边比基线低）；GB 不动
                     Transform.translate(
-                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 * scale : 0),
+                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * unitSize : 0),
                       child: Text(
                         unit,
                         textScaler: TextScaler.noScaling,
-                        style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w700, color: color),
+                        style: TextStyle(fontSize: unitSize, fontWeight: FontWeight.w700, color: color),
                       ),
                     ),
                   ],

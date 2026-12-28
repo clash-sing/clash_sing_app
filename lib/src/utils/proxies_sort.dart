@@ -1,4 +1,5 @@
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 /// 按指定方式返回节点列表的排序副本,不修改传入的原列表
@@ -77,6 +78,11 @@ class ProxiesOrder {
   /// 每个分组上一次返回的顺序，和当时的排序方式。
   final Map<String, ({ProxiesSortMode mode, List<String> tags})> _last = {};
 
+  final Map<String, int> _turns = {};
+
+  /// [group] 这一组的先后变过几次。只数排序方式没换、顺序自己变了的（测速结果回来）；用户换排序方式不算。
+  int turnOf(String group) => _turns[group] ?? 0;
+
   /// 按 [sortMode] 排 [group] 这一组的 [items]，返回新列表。[hold] 为真、按延迟排序时保持
   /// 上一次的顺序：新出现的成员排在最后，之后的位置也固定。没有上一次、或者排序方式换了，
   /// 照常重新排。
@@ -87,7 +93,9 @@ class ProxiesOrder {
       final byTag = {for (final item in sorted) item.tag: item};
       sorted = [for (final tag in last.tags) ?byTag.remove(tag), ...byTag.values];
     }
-    _last[group] = (mode: sortMode, tags: [for (final item in sorted) item.tag]);
+    final tags = [for (final item in sorted) item.tag];
+    if (last != null && last.mode == sortMode && !listEquals(last.tags, tags)) _turns[group] = turnOf(group) + 1;
+    _last[group] = (mode: sortMode, tags: tags);
     return sorted;
   }
 }
