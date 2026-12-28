@@ -2,6 +2,8 @@ import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart' show WindowFrame;
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
@@ -10,14 +12,15 @@ import 'package:flutter/painting.dart';
 /// 品牌（深蓝表示选中、底色跟着连接状态换、能按的东西是胶囊、信息的主次）所有平台一样；
 /// 这里只定桌面怎么把它画出来。颜色都从 [AppTone] 的角色算出来，不另起一套色值。
 abstract final class DesktopLook {
-  /// 表（节点、订阅、规则）连同左右的边最宽这么多：窗口再宽，多出来的留在右边，一行的左右两头不隔着整个屏幕。
-  /// 表上面那几行的右边跟着表收。
+  /// 主页里的节点（连同左右的边）比这宽时排成多列，不够宽时是一张表。
   static const double tableMaxWidth = 880;
 
-  /// 订阅页、规则页的表最宽这么多。这两张表最宽的一列是订阅名、规则内容这种长短不一的字：
-  /// 窗口变宽时多出来的给这一列，别的列宽不变，长名字、长网址少截断。再宽（超出一般的全屏）就停住，
-  /// 一行的左右两头不隔得太远。
-  static const double wideTableMaxWidth = 1280;
+  /// 表（节点、订阅、规则）铺满窗口，左右的边一样宽。窗口很宽时多出来的几列按比例分，不全给第一列：
+  /// 名字和它后面的数字不隔着整个屏幕。
+  ///
+  /// 一列分到多少：[width] 是表多宽（按默认字号折算），[share] 是这一列占多出来的几成。
+  /// 名字、规则内容不用它，占剩下的，分得最多。
+  static double extraColumn(double width, double share) => math.max(0.0, width - 1000) * share;
 
   /// 订阅页、规则页顶上一层一层之间（标题、范围切换、输入行、表头）的间距，几处用同一个。
   /// 一层里面的东西（输入行和它下面的说明、窄窗口里折成两行的输入行）靠得比这近。

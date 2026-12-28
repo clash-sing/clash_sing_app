@@ -581,24 +581,27 @@ void main() {
     expect(gap, greaterThanOrEqualTo(12));
   }, variant: desktop);
 
-  testWidgets('最大化：表格跟着窗口变宽，最宽 1280；名称那一列伸长，标题栏的按钮和表的右边对齐', (tester) async {
-    await open(tester, size: const Size(1100, 780));
+  testWidgets('最大化：表格铺满窗口，左右各留 14；多出来的宽几列按比例分，名称分得最多；标题栏的按钮和表的右边对齐', (tester) async {
+    await open(tester, size: const Size(1000, 780));
     double left(String header) => tester.getRect(find.text(header)).left;
-    final nameAt1100 = left('剩余流量') - left('名称');
-    final restAt1100 = left('上次更新') - left('剩余流量');
-    expect(tester.getSize(row(1)).width, 1100 - 28);
+    List<double> widths(double window) => [
+      left('剩余流量') - left('名称'),
+      left('到期') - left('剩余流量'),
+      left('上次更新') - left('到期'),
+      window - left('上次更新'),
+    ];
+    final before = widths(1000);
     for (final width in [1320.0, 1536.0, 1920.0]) {
       tester.view.physicalSize = Size(width, 780);
       await tester.pumpAndSettle();
       final table = tester.getRect(row(1));
-      expect(table.width, math.min(width - 28, 1280), reason: '$width');
-      expect(table.left, 14, reason: '$width');
+      expect((table.left, table.right), (14.0, width - 14), reason: '$width');
       final add = tester.getRect(keyed('subs-add'));
       expect(add.right, closeTo(table.right, 1), reason: '$width');
     }
-    // 多出来的宽给名称那一列，后面几列的宽不变
-    expect(left('剩余流量') - left('名称'), greaterThan(nameAt1100));
-    expect(left('上次更新') - left('剩余流量'), restAt1100);
+    final grown = [for (final (i, w) in widths(1920).indexed) w - before[i]];
+    expect(grown, everyElement(greaterThan(0)));
+    expect(grown.first, greaterThan(920 / 2));
   }, variant: desktop);
 
   for (final locale in const [Locale('zh'), Locale('en')]) {

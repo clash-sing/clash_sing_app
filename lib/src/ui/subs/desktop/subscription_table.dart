@@ -80,7 +80,12 @@ class SubscriptionColumns {
     final scale = scaledExtent(context, 1);
     const allKeys = _keySize * 3 + 4;
     final (double? traffic, double expiry, double? updated, double keys) = switch (width / scale) {
-      >= 800 => (190, 150, 130, allKeys),
+      >= 800 && final w => (
+        190 + DesktopLook.extraColumn(w, 0.16),
+        150 + DesktopLook.extraColumn(w, 0.13),
+        130 + DesktopLook.extraColumn(w, 0.11),
+        allKeys,
+      ),
       // 再窄就收掉一列：字标和名字合起来至少要有 140
       >= 600 => (132, 88, 88, allKeys),
       >= 380 => (124, 84, null, _keySize),

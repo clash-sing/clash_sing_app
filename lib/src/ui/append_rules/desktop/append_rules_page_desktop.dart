@@ -41,10 +41,6 @@ class AppendRulesPageDesktop extends StatefulWidget {
   /// 在「全局规则 / 本订阅规则」之间切换。从订阅编辑页进来的那一页只看那一个订阅，不能切。
   final ValueChanged<int?>? onScopeChanged;
 
-  /// 表格最宽这么多：窗口变宽时多出来的给规则内容那一列（长网址、长进程路径少截断）；
-  /// 再宽，内容和去向隔得太远，对不上是哪一行。
-  static const double maxWidth = DesktopLook.wideTableMaxWidth;
-
   @override
   State<AppendRulesPageDesktop> createState() => _AppendRulesPageDesktopState();
 }
@@ -435,10 +431,8 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            // 窗口很宽时内容不跟着拉满，多出来的留在右边；列表本身占满，滚动条在窗口边上
-            final extraEnd = math.max(0.0, box.maxWidth - AppendRulesPageDesktop.maxWidth - _edge * 2);
-            final inset = EdgeInsetsDirectional.only(start: _edge, end: _edge + extraEnd);
-            final columns = RuleColumns.of(context, box.maxWidth - _edge * 2 - extraEnd);
+            const inset = EdgeInsets.symmetric(horizontal: _edge);
+            final columns = RuleColumns.of(context, box.maxWidth - _edge * 2);
             return ValueListenableBuilder<bool>(
               valueListenable: cubit.pendingReconnect,
               builder: (context, pending, _) => Column(
@@ -446,10 +440,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                 children: [
                   // 标题、范围、输入行（连同下面的说明）、表格：层与层之间都是 DesktopLook.layerGap
                   Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
+                    padding: const EdgeInsets.fromLTRB(
                       _edge - PageTitle.edgeInset,
                       12,
-                      _edge - PageTitle.edgeInset + extraEnd,
+                      _edge - PageTitle.edgeInset,
                       DesktopLook.layerGap,
                     ),
                     child: _buildTitle(tone, l10n, pending: pending),

@@ -106,8 +106,8 @@ class ProxyTile extends StatelessWidget {
   /// 单列时延迟数字那一格多宽、它和信号格之间隔多少。列头用同一组数。
   static const double latencyWidth = 50;
 
-  /// 类型一栏多宽（默认字号下）。
-  static const double typeWidth = 96;
+  /// 类型一栏多宽。[row] 是一行里面（不含左右的留白）多宽，[scale] 是系统字号放大几倍。列头用同一个数。
+  static double typeWidth(double row, double scale) => (96 + DesktopLook.extraColumn(row / scale, 0.25)) * scale;
   static const double signalGap = 6;
 
   @override
@@ -148,7 +148,8 @@ class ProxyTile extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               // 写了宽度的两栏跟着系统字号变宽（列头用同一个算法）：不然数字被缩回去
-              final body = _denseBody(context, tone, showType: box.maxWidth >= 420, scale: scaledExtent(context, 1));
+              final scale = scaledExtent(context, 1);
+              final body = _denseBody(context, tone, typeWidth: box.maxWidth >= 420 ? typeWidth(box.maxWidth, scale) : null, scale: scale);
               if (!inUse && !selected) return body;
               // 行首的留白里放标记，不占名字的位置，每一行的名字仍然对齐。
               // 选中的行：一条深蓝的竖条（选中和鼠标停着只差一点底色，要有不靠底色的表示）。
@@ -236,8 +237,8 @@ class ProxyTile extends StatelessWidget {
     );
   }
 
-  /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。
-  Widget _denseBody(BuildContext context, AppTone tone, {required bool showType, required double scale}) {
+  /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。[typeWidth] 是 null 时不写类型。
+  Widget _denseBody(BuildContext context, AppTone tone, {required double? typeWidth, required double scale}) {
     // 这一行的底是淡的（选中也是）：字不反白
     final muted = tone.mut;
     final parts = splitNodeName(name);
@@ -281,10 +282,10 @@ class ProxyTile extends StatelessWidget {
                 )
               : _nameWithMark(context, tone, primary: primary, tail: tail),
         ),
-        if (!compact && showType && type != null) ...[
+        if (!compact && typeWidth != null && type != null) ...[
           const SizedBox(width: 12),
           SizedBox(
-            width: typeWidth * scale,
+            width: typeWidth,
             child: Text(
               type!,
               maxLines: 1,

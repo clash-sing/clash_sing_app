@@ -394,17 +394,23 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('窗口很宽（最大化）：单列的行有宽度上限、靠左，名字和延迟不会隔得很远；普通宽度下占满', (tester) async {
+  testWidgets('窗口很宽（最大化）：单列的行铺满右边那一栏，左右留得一样；多出来的宽类型那一列也分到，列头和行对齐', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       SettingsStorage().proxiesViewMode = 1;
       await pump(tester, width: 1600);
       final wide = tester.getRect(find.byType(ProxyTile).first);
-      // 这么宽时左边是代理组那一列：表在它右边，最宽 1100（含两边的边）
+      // 这么宽时左边是代理组那一列：表在它右边
       final rail = tester.getRect(find.byKey(const ValueKey('proxies-group-rail')));
-      expect(wide.width, lessThanOrEqualTo(1100 - 28));
-      expect(wide.left, greaterThan(rail.right));
-      expect(wide.left, lessThan(rail.right + 30));
+      expect(wide.right, 1600 - 14);
+      expect(wide.left - rail.right, closeTo(14, 1));
+      // 类型那一列和列头对齐，也变宽了
+      double header() => tester.getRect(find.text('类型')).left;
+      final type = find.descendant(of: find.byType(ProxyTile).first, matching: find.text('socks'));
+      expect(tester.getRect(type).left, header());
+      final typeAt1600 = wide.right - header();
+      await pump(tester, width: 1040);
+      expect(typeAt1600, greaterThan(tester.getRect(find.byType(ProxyTile).first).right - header()));
       await pump(tester, width: 700);
       final normal = tester.getRect(find.byType(ProxyTile).first);
       expect(normal.right, greaterThan(700 - 30));
@@ -437,7 +443,7 @@ void main() {
     }
   });
 
-  testWidgets('单列的行有宽度上限、字号放大：偏好多列但列表放不下多列时，工具栏没有视图键', (tester) async {
+  testWidgets('字号放大：偏好多列但列表放不下多列时，工具栏没有视图键', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       SettingsStorage().proxiesViewMode = 0;
@@ -445,7 +451,8 @@ void main() {
       expect(find.byType(ProxyTile), findsWidgets);
       expect(find.byType(GridView), findsNothing);
       expect(find.byKey(const ValueKey('proxies-view-inline')), findsNothing);
-      // 退回单列的表有宽度上限：工具栏的右边跟着行的右边收
+      // 退回单列的表铺满，工具栏的右边和行的右边对齐
+      expect(tester.getRect(find.byType(ProxyTile).first).right, 960 - 14);
       expect(
         tester.getRect(find.byKey(const ValueKey('proxies-sort-inline'))).right,
         moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),
@@ -455,7 +462,7 @@ void main() {
     }
   });
 
-  testWidgets('单列的行有宽度上限、字号放大：偏好单列、列表也放不下多列时，工具栏的右边跟着行的右边收', (tester) async {
+  testWidgets('字号放大：偏好单列、列表也放不下多列时，工具栏的右边跟着行的右边收', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       SettingsStorage().proxiesViewMode = 1;
@@ -471,7 +478,7 @@ void main() {
     }
   });
 
-  testWidgets('单列的行有宽度上限、字号放大：偏好单列而列表放得下多列时，工具栏有视图键', (tester) async {
+  testWidgets('字号放大：偏好单列而列表放得下多列时，工具栏有视图键', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       SettingsStorage().proxiesViewMode = 1;
@@ -479,7 +486,7 @@ void main() {
       expect(find.byType(ProxyTile), findsWidgets);
       expect(find.byType(GridView), findsNothing);
       expect(find.byKey(const ValueKey('proxies-view-inline')), findsOneWidget);
-      // 单列的表有宽度上限：视图键的右边和行的右边对齐
+      // 视图键的右边和行的右边对齐
       expect(
         tester.getRect(find.byKey(const ValueKey('proxies-view-inline'))).right,
         moreOrLessEquals(tester.getRect(find.byType(ProxyTile).first).right, epsilon: 0.5),

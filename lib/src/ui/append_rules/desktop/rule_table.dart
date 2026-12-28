@@ -30,7 +30,7 @@ class RuleColumns {
   factory RuleColumns.of(BuildContext context, double width) {
     final scale = scaledExtent(context, 1);
     final (type, target) = switch (width / scale) {
-      >= 800 => (190.0, 170.0),
+      >= 800 && final w => (190 + DesktopLook.extraColumn(w, 0.2), 170 + DesktopLook.extraColumn(w, 0.15)),
       >= 560 => (140.0, 130.0),
       >= 460 => (134.0, 96.0),
       _ => (null, 100.0),

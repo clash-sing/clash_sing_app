@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
@@ -26,9 +25,6 @@ import 'package:material_ui/material_ui.dart';
 class SubsPageDesktop extends StatelessWidget {
   const SubsPageDesktop({super.key});
 
-  /// 表格最宽多少：窗口变宽时多出来的给名称那一列；再宽的留在右边，一行太宽，名字和后面几列对不上。
-  static const double maxWidth = DesktopLook.wideTableMaxWidth;
-
   /// 内容到窗口边（或侧栏）的距离。
   static const double _edge = 14;
 
@@ -43,19 +39,18 @@ class SubsPageDesktop extends StatelessWidget {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            final extraEnd = math.max(0.0, box.maxWidth - maxWidth - _edge * 2);
-            final width = box.maxWidth - _edge * 2 - extraEnd;
+            final width = box.maxWidth - _edge * 2;
             final columns = SubscriptionColumns.of(context, width);
-            final inset = EdgeInsetsDirectional.only(start: _edge, end: _edge + extraEnd);
+            const inset = EdgeInsets.symmetric(horizontal: _edge);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
                   // 标题和表头之间：和规则页的层间距一样
-                  padding: EdgeInsetsDirectional.fromSTEB(
+                  padding: const EdgeInsets.fromLTRB(
                     _edge - PageTitle.edgeInset,
                     12,
-                    _edge - PageTitle.edgeInset + extraEnd,
+                    _edge - PageTitle.edgeInset,
                     DesktopLook.layerGap,
                   ),
                   child: PageTitle(

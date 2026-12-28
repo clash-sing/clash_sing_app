@@ -181,9 +181,9 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   /// 主页上面的曲线铺满内容区，节点也铺满，不在右边空出一大块。
   bool get _embeddedDesk => widget.embedded && _dense;
 
-  /// 单列最宽这么多（含左右各 14 的边）：鼠标操作的平台上是一张表；平板上一行 640，
-  /// 名字和延迟不隔着整个屏幕。左边有代理组那一列时右边那一栏比较宽，表也放宽（[_railListMaxWidth]）。
-  double get _tableMaxWidth => _rail ? _railListMaxWidth : (_dense ? DesktopLook.tableMaxWidth : shellColumnMaxWidth + 28);
+  /// 单列最宽这么多（含左右各 14 的边）：平板上一行 640，名字和延迟不隔着整个屏幕。
+  /// 鼠标操作的平台上是一张表，铺满，宽了几列按比例分（[DesktopLook.extraColumn]）。
+  double get _tableMaxWidth => _dense ? double.infinity : shellColumnMaxWidth + 28;
 
   /// 现在是不是左边一列代理组的排法。由页面的宽度定（[_railFor]），排版时写进来。
   bool _rail = false;
@@ -196,10 +196,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
 
   /// 左边那一列多宽（跟着系统字号变宽）。
   double get _railWidth => scaledExtent(context, 232);
-
-  /// 有左边那一列、节点是一张表时，表最宽多少（含左右各 14 的边）：再宽，名字和延迟隔得太远。
-  /// 排成多列时不限，格子铺满。
-  static const double _railListMaxWidth = 1100;
 
   /// 单列的表有宽度上限时，表上面那几行右边多留多少：它们的右边跟着表的右边收。[width] 是整个列表区的宽度。
   double _tableEnd(BuildContext context, double width) =>
@@ -1315,11 +1311,6 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           },
         );
       }
-      return LayoutBuilder(
-        builder: (context, tableBox) {
-      // 窗口很宽（最大化）时行不跟着拉满：名字在最左、延迟在最右，隔得太远对不上。
-      // 多出来的宽度留在行的后面；列表本身仍然占满，滚动条在窗口边上
-      extraEnd = math.max(0.0, tableBox.maxWidth - _tableMaxWidth);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1329,20 +1320,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
             const SizedBox(height: 6)
           else
             LayoutBuilder(
-              builder: (context, box) =>
-                  _buildColumnHeader(showType: box.maxWidth - extraEnd - 48 >= 420, extraEnd: extraEnd),
+              builder: (context, box) => _buildColumnHeader(box.maxWidth - 48),
             ),
           Expanded(child: list()),
         ],
-      );
-        },
       );
     }
 
     if (_embeddedDesk || SettingsStorage().proxiesViewMode == 0) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          if (_embeddedDesk && constraints.maxWidth <= _tableMaxWidth) return table();
+          if (_embeddedDesk && constraints.maxWidth <= DesktopLook.tableMaxWidth) return table();
           // 手机上两列；宽窗口（桌面）按宽度多排几列
           final (columns, columnWidth) = proxiesColumnsFor(constraints.maxWidth, dense: _dense);
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
@@ -1377,8 +1365,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return table();
   }
 
-  /// 单列列表的列头：名称、类型、延迟，和下面每一行的三列对齐。
-  Widget _buildColumnHeader({required bool showType, double extraEnd = 0}) {
+  /// 单列列表的列头：名称、类型、延迟，和下面每一行的三列对齐。[width] 是一行里面多宽。
+  Widget _buildColumnHeader(double width) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     // 电脑上的汉字只用常规和粗体两档：列头是说明，用常规
@@ -1386,7 +1374,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     return ExcludeSemantics(
       // 每一行的读屏名称已经是「名字，延迟」：列头只给看的人
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(14, 2, 14 + extraEnd, 4),
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
         child: Column(
           children: [
             Padding(
@@ -1394,7 +1382,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               child: Row(
                 children: [
                   Expanded(child: Text(l10n.colName, style: style)),
-                  if (showType) ...[const SizedBox(width: 12), SizedBox(width: scaledExtent(context, ProxyTile.typeWidth), child: Text(l10n.colType, style: style))],
+                  if (width >= 420) ...[
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: ProxyTile.typeWidth(width, scaledExtent(context, 1)),
+                      child: Text(l10n.colType, style: style),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   SizedBox(
                     width: LatencySignal.width + ProxyTile.signalGap + scaledExtent(context, ProxyTile.latencyWidth),

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
@@ -1191,20 +1190,30 @@ void main() {
     expect(gap, DesktopLook.layerGap);
   }, variant: windows);
 
-  testWidgets('表格跟着窗口变宽，最宽 1280，靠着侧栏；滚动条仍在窗口边上', (tester) async {
-    await pump(tester, seed: three, size: const Size(1320, 784));
+  testWidgets('表格铺满窗口，左右各留 14；多出来的宽几列按比例分，规则内容分得最多；滚动条在窗口边上', (tester) async {
+    await pump(tester, seed: three, size: const Size(1000, 784));
+    double left(String header) =>
+        tester.getRect(find.descendant(of: key('rules-header'), matching: find.text(header))).left;
+    final before = (type: left('匹配方式'), target: left('去向'));
+    var last = 1000.0;
     for (final width in [1320.0, 1536.0, 1920.0]) {
       tester.view.physicalSize = Size(width, 784);
       await tester.pumpAndSettle();
-      final table = math.min(width - 28, 1280.0);
-      expect(
-        tester.getRect(row('a.example.com')),
-        isA<Rect>().having((r) => r.left, 'left', 14).having((r) => r.width, 'width', table),
-        reason: '$width',
-      );
-      expect(tester.getRect(key('rule-confirm')).right, 14 + table, reason: '$width');
+      final table = tester.getRect(row('a.example.com'));
+      expect((table.left, table.right), (14.0, width - 14), reason: '$width');
+      expect(tester.getRect(key('rule-confirm')).right, width - 14, reason: '$width');
       expect(tester.getSize(find.byType(CustomScrollView)).width, width, reason: '$width');
+      // 每一行的去向仍对着表头
+      final target = find.descendant(of: row('a.example.com'), matching: key('rule-row-target'));
+      expect(tester.getRect(target).left + RuleColumns.targetInset, closeTo(left('去向'), 0.5), reason: '$width');
+      last = width;
     }
+    final extra = last - 1000;
+    final content = left('匹配方式') - before.type;
+    final type = left('去向') - before.target - content;
+    expect(type, greaterThan(0));
+    expect(extra - content - type, greaterThan(0), reason: '去向那一列也变宽');
+    expect(content, greaterThan(extra / 2));
   }, variant: windows);
 
   testWidgets('订阅自带的规则：平时一行，点开是同样的三列，只能看', (tester) async {
