@@ -133,10 +133,12 @@ class RuleConfig {
     final bare = value.replaceAll(RegExp(r'\\[^A-Za-z0-9]'), '');
     if (_escapeRefusedByCore.hasMatch(bare)) return false;
     if (_groupRefusedByCore.hasMatch(bare.replaceAll(RegExp(r'\[\^?\]?[^\]]*\]'), ''))) return false;
-    // `(?i)`、`(?P<a>…)`、`\x{4e00}` 这类写法只有内核认得，这里编译不了，不检查
-    if (value.contains('(?') || value.contains(r'\x{')) return true;
+    // `(?i)`、`(?P<a>…)` 这类写法只有内核认得，这里编译不了，不检查
+    if (value.contains('(?')) return true;
+    // `\x{4e00}` 也只有内核认得，换成一个普通的字，其余部分照样检查；`\\x{4e00}` 是转义的反斜杠，不换
+    final plain = value.replaceAllMapped(RegExp(r'(\\\\)|\\x\{[0-9A-Fa-f]+\}'), (m) => m[1] ?? '一');
     try {
-      RegExp(value);
+      RegExp(plain);
       return true;
     } on FormatException {
       return false;
