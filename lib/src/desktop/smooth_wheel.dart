@@ -23,6 +23,11 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
 
   PointerScrollEvent? _event;
 
+  final _resolver = _OneTargetResolver();
+
+  @override
+  PointerSignalResolver get pointerSignalResolver => _resolver;
+
   /// 还剩多少没走，现在走得多快（每秒多少像素）。
   Offset _left = Offset.zero;
   Offset _speed = Offset.zero;
@@ -55,6 +60,8 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
       _speed = Offset.zero;
     }
     final moving = _event != null;
+    // 新的一次滑动，或者鼠标挪到了别处：重新认是哪一个列表
+    if (event.position != _event?.position) _resolver.target = null;
     _event = event;
     _left += delta;
     if (!moving) {
@@ -86,6 +93,7 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
       _left = left;
       scheduleFrameCallback(_onFrame);
     }
+    _resolver.gliding = true;
     super.handlePointerEvent(
       PointerScrollEvent(
         viewId: event.viewId,
@@ -97,5 +105,22 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
         embedderId: event.embedderId,
       ),
     );
+    _resolver.gliding = false;
+  }
+}
+
+/// 一次滑动的每一小步都交给起步时的那一个列表。框架是每个事件各认一次：里面的列表滑到半路到头了，
+/// 剩下的几步会接着推外面的；外面的滑着时有别的列表滑到鼠标下面，剩下的几步会被它接走。
+class _OneTargetResolver extends PointerSignalResolver {
+  /// 现在送的是不是滑动里的一小步。别的事件照框架的来。
+  bool gliding = false;
+
+  /// 这一次滑动归谁：第一个应下来的。null 是还没认。
+  PointerSignalResolvedCallback? target;
+
+  @override
+  void register(PointerSignalEvent event, PointerSignalResolvedCallback callback) {
+    if (gliding && callback != (target ??= callback)) return;
+    super.register(event, callback);
   }
 }

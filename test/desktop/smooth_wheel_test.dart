@@ -127,6 +127,65 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   }, variant: windows);
 
+  group('列表里还有列表：一次滑动只归起步时的那一个', () {
+    late ScrollController outer;
+    late ScrollController inner;
+
+    /// 外面的列表：上面空 [gap]，然后是一块 300 高、自己能滚 700 的列表，下面还有很长。鼠标在 (400, 300)。
+    Future<void> openNested(WidgetTester tester, {required double gap, required double innerAt}) async {
+      outer = scroll = ScrollController();
+      inner = ScrollController(initialScrollOffset: innerAt);
+      addTearDown(outer.dispose);
+      addTearDown(inner.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ListView(
+            controller: outer,
+            children: [
+              SizedBox(height: gap),
+              SizedBox(
+                height: 300,
+                child: ListView(controller: inner, children: const [SizedBox(height: 1000)]),
+              ),
+              const SizedBox(height: 2000),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('里面的滑到半路到头了：剩下的不接着推外面的；停下以后再滚一格才轮到外面', (tester) async {
+      await openNested(tester, gap: 200, innerAt: 650);
+      await wheel(tester, 100);
+      await frames(tester);
+      expect(inner.offset, 700);
+      expect(outer.offset, 0);
+      await wheel(tester, 100);
+      await frames(tester);
+      expect(outer.offset, closeTo(100, 0.001));
+    }, variant: windows);
+
+    testWidgets('外面的滑着，另一个列表滑到了鼠标下面：剩下的还是外面的', (tester) async {
+      await openNested(tester, gap: 330, innerAt: 0);
+      await wheel(tester, 100);
+      await frames(tester);
+      expect(outer.offset, closeTo(100, 0.001));
+      expect(inner.offset, 0);
+    }, variant: windows);
+
+    testWidgets('滑到一半鼠标移到了另一个列表上再滚：归现在鼠标下面的那一个', (tester) async {
+      await openNested(tester, gap: 200, innerAt: 0);
+      await wheel(tester, 100);
+      await frames(tester, 3);
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: Offset(400, 100), scrollDelta: Offset(0, 100)),
+      );
+      await frames(tester);
+      expect(outer.offset, greaterThanOrEqualTo(100));
+    }, variant: windows);
+  });
+
   testWidgets('别的平台照系统的来', (tester) async {
     await open(tester);
     await wheel(tester, 100);
