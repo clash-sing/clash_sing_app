@@ -213,15 +213,26 @@ void main() {
     expect(on / (ground.computeLuminance() + 0.05), greaterThanOrEqualTo(2), reason: '$thumb');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  for (final (height, shown) in [(300.0, true), (700.0, false)]) {
-    testWidgets('导航${shown ? '放不下时，不用先滚就看得到滚动条' : '放得下时没有滚动条'}', (tester) async {
-      await pump(tester, height: height, theme: appTheme(Brightness.light, connected: false));
+  for (final (platform, height, always, shown) in [
+    (TargetPlatform.windows, 300.0, false, true),
+    (TargetPlatform.windows, 700.0, false, false),
+    // Mac 照系统的「显示滚动条」：始终显示时一直画着，不然只在滚动时出现
+    (TargetPlatform.macOS, 300.0, false, false),
+    (TargetPlatform.macOS, 300.0, true, true),
+    (TargetPlatform.macOS, 700.0, true, false),
+  ]) {
+    testWidgets('导航高 $height${always ? '、系统设成始终显示滚动条' : ''}：不用先滚就${shown ? '看得到' : '没有'}滚动条', (tester) async {
+      await pump(
+        tester,
+        height: height,
+        theme: appTheme(Brightness.light, connected: false, scrollbarsAlwaysShown: always),
+      );
       await tester.pump(const Duration(seconds: 2));
       final bar = find.descendant(of: find.byType(DesktopSidebar), matching: find.byWidgetPredicate((w) => w is RawScrollbar));
       final thumb = ScrollbarTheme.of(tester.element(find.byType(SlideGrid))).thumbColor!.resolve({})!;
       final drawn = paints..something((m, args) => m == #drawRRect && isSameColorAs(thumb).matches((args[1] as Paint).color, {}));
       expect(bar, shown ? drawn : isNot(drawn));
-    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   testWidgets('看着日志时：选中的是日志，原来那一页不标选中', (tester) async {

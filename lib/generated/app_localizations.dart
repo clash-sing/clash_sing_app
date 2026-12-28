@@ -1073,6 +1073,156 @@ abstract class S {
   /// **'退出'**
   String get trayExit;
 
+  /// 菜单栏：关于这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'关于 Clash Sing'**
+  String get menuAbout;
+
+  /// 菜单栏：打开设置
+  ///
+  /// In zh, this message translates to:
+  /// **'设置…'**
+  String get menuSettings;
+
+  /// 菜单栏：系统的「服务」子菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'服务'**
+  String get menuServices;
+
+  /// 菜单栏：隐藏这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏 Clash Sing'**
+  String get menuHide;
+
+  /// 菜单栏：隐藏别的应用
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏其他'**
+  String get menuHideOthers;
+
+  /// 菜单栏：显示所有应用
+  ///
+  /// In zh, this message translates to:
+  /// **'全部显示'**
+  String get menuShowAll;
+
+  /// 菜单栏：退出这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'退出 Clash Sing'**
+  String get menuQuit;
+
+  /// 菜单栏：「文件」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get menuFile;
+
+  /// 菜单栏「文件」里：添加订阅
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅…'**
+  String get menuAddSubscription;
+
+  /// 菜单栏「文件」里：关闭窗口
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get menuClose;
+
+  /// 菜单栏：「编辑」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get menuEdit;
+
+  /// 菜单栏「编辑」里：撤销
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get menuUndo;
+
+  /// 菜单栏「编辑」里：重做
+  ///
+  /// In zh, this message translates to:
+  /// **'重做'**
+  String get menuRedo;
+
+  /// 菜单栏「编辑」里：剪切
+  ///
+  /// In zh, this message translates to:
+  /// **'剪切'**
+  String get menuCut;
+
+  /// 菜单栏「编辑」里：拷贝（macOS 的叫法）
+  ///
+  /// In zh, this message translates to:
+  /// **'拷贝'**
+  String get menuCopy;
+
+  /// 菜单栏「编辑」里：粘贴
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get menuPaste;
+
+  /// 菜单栏「编辑」里：删除
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get menuDelete;
+
+  /// 菜单栏「编辑」里：全选
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get menuSelectAll;
+
+  /// 菜单栏：「显示」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'显示'**
+  String get menuView;
+
+  /// 菜单栏：「窗口」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口'**
+  String get menuWindow;
+
+  /// 菜单栏「窗口」里：最小化
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化'**
+  String get menuMinimize;
+
+  /// 菜单栏「窗口」里：缩放窗口
+  ///
+  /// In zh, this message translates to:
+  /// **'缩放'**
+  String get menuZoom;
+
+  /// 菜单栏「窗口」里：把这个应用的窗口都移到最前
+  ///
+  /// In zh, this message translates to:
+  /// **'前置全部窗口'**
+  String get menuBringAllToFront;
+
+  /// 菜单栏：「帮助」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'帮助'**
+  String get menuHelp;
+
+  /// 菜单栏「帮助」里：打开官网的使用帮助
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 使用帮助'**
+  String get menuHelpDocs;
+
   /// No description provided for @optionalInput.
   ///
   /// In zh, this message translates to:

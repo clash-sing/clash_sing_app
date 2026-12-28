@@ -24,11 +24,13 @@ enum DesktopCommand {
 ///
 /// [primary] 是平台的主修饰键按着没有（Windows、Linux 是 Ctrl，macOS 是 Command）。
 /// 带 Shift、Alt 的组合不认：留给系统和输入法。
+/// [macOS]：多认一个 ⌘R。Mac 键盘上 F5 默认是系统的功能键，要先按住 fn。
 DesktopCommand? desktopCommandFor(
   LogicalKeyboardKey key, {
   required bool primary,
   bool shift = false,
   bool alt = false,
+  bool macOS = false,
 }) {
   if (shift || alt) return null;
   if (!primary) return key == LogicalKeyboardKey.f5 ? DesktopCommand.testLatency : null;
@@ -43,6 +45,7 @@ DesktopCommand? desktopCommandFor(
     // 日志是侧栏的第六项，也认 6
     LogicalKeyboardKey.keyL || LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => DesktopCommand.openLogs,
     LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => DesktopCommand.togglePower,
+    LogicalKeyboardKey.keyR when macOS => DesktopCommand.testLatency,
     _ => null,
   };
 }
@@ -62,7 +65,7 @@ String desktopShortcutLabel(DesktopCommand command, {bool? macOS}) {
     DesktopCommand.openLogs => withPrimary('6'),
     // Mac 键盘上回车那颗键叫 Return
     DesktopCommand.togglePower => withPrimary(mac ? 'Return' : 'Enter'),
-    DesktopCommand.testLatency => 'F5',
+    DesktopCommand.testLatency => mac ? '⌘R' : 'F5',
   };
 }
 
@@ -115,6 +118,7 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       primary: mac ? keyboard.isMetaPressed : keyboard.isControlPressed,
       shift: keyboard.isShiftPressed,
       alt: keyboard.isAltPressed,
+      macOS: mac,
     );
     if (command == null) return false;
     // 正在输入框里打字时，Ctrl+Enter 不拿来连接、断开：这个组合在输入框里常被当作「提交」，

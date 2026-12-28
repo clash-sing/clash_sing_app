@@ -452,9 +452,9 @@ void main() {
       await tester.pumpAndSettle();
       final form = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollable));
       expect(tester.state<ScrollableState>(form.first).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
-      // 停着不动、不悬停：滚动条也画着
+      // 停着不动、不悬停：滚动条也画着；Mac 上照系统的设置，默认只在滚动时出现
       await tester.pump(const Duration(seconds: 3));
-      expect(thumb(), 1);
+      expect(thumb(), defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1);
     }, variant: desktop);
 
     testWidgets('提示条出现在对话框里面、按钮上面', (tester) async {

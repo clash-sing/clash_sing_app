@@ -519,6 +519,81 @@ class SZh extends S {
   String get trayExit => '退出';
 
   @override
+  String get menuAbout => '关于 Clash Sing';
+
+  @override
+  String get menuSettings => '设置…';
+
+  @override
+  String get menuServices => '服务';
+
+  @override
+  String get menuHide => '隐藏 Clash Sing';
+
+  @override
+  String get menuHideOthers => '隐藏其他';
+
+  @override
+  String get menuShowAll => '全部显示';
+
+  @override
+  String get menuQuit => '退出 Clash Sing';
+
+  @override
+  String get menuFile => '文件';
+
+  @override
+  String get menuAddSubscription => '添加订阅…';
+
+  @override
+  String get menuClose => '关闭';
+
+  @override
+  String get menuEdit => '编辑';
+
+  @override
+  String get menuUndo => '撤销';
+
+  @override
+  String get menuRedo => '重做';
+
+  @override
+  String get menuCut => '剪切';
+
+  @override
+  String get menuCopy => '拷贝';
+
+  @override
+  String get menuPaste => '粘贴';
+
+  @override
+  String get menuDelete => '删除';
+
+  @override
+  String get menuSelectAll => '全选';
+
+  @override
+  String get menuView => '显示';
+
+  @override
+  String get menuWindow => '窗口';
+
+  @override
+  String get menuMinimize => '最小化';
+
+  @override
+  String get menuZoom => '缩放';
+
+  @override
+  String get menuBringAllToFront => '前置全部窗口';
+
+  @override
+  String get menuHelp => '帮助';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing 使用帮助';
+
+  @override
   String get optionalInput => '选填';
 
   @override
@@ -2437,6 +2512,81 @@ class SZhHant extends SZh {
 
   @override
   String get trayExit => '結束';
+
+  @override
+  String get menuAbout => '關於 Clash Sing';
+
+  @override
+  String get menuSettings => '設定…';
+
+  @override
+  String get menuServices => '服務';
+
+  @override
+  String get menuHide => '隱藏 Clash Sing';
+
+  @override
+  String get menuHideOthers => '隱藏其他';
+
+  @override
+  String get menuShowAll => '顯示全部';
+
+  @override
+  String get menuQuit => '結束 Clash Sing';
+
+  @override
+  String get menuFile => '檔案';
+
+  @override
+  String get menuAddSubscription => '新增訂閱…';
+
+  @override
+  String get menuClose => '關閉';
+
+  @override
+  String get menuEdit => '編輯';
+
+  @override
+  String get menuUndo => '還原';
+
+  @override
+  String get menuRedo => '重做';
+
+  @override
+  String get menuCut => '剪下';
+
+  @override
+  String get menuCopy => '拷貝';
+
+  @override
+  String get menuPaste => '貼上';
+
+  @override
+  String get menuDelete => '刪除';
+
+  @override
+  String get menuSelectAll => '全選';
+
+  @override
+  String get menuView => '顯示方式';
+
+  @override
+  String get menuWindow => '視窗';
+
+  @override
+  String get menuMinimize => '縮到最小';
+
+  @override
+  String get menuZoom => '縮放';
+
+  @override
+  String get menuBringAllToFront => '將此程式所有視窗移至最前';
+
+  @override
+  String get menuHelp => '輔助說明';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing 使用說明';
 
   @override
   String get optionalInput => '選填';

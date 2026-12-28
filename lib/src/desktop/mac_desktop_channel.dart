@@ -1,12 +1,15 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// macOS 宿主原生桥接（`com.clashsing.desktop`）：
 /// - `SMAppService.mainApp` 开机自启状态读写；
 /// - 识别系统登录项静默启动（`keyAELaunchedAsLogInItem` / `--autostart`）；
-/// - 响应顶部原生菜单 `Settings… (⌘,)`；
+/// - 响应顶部原生菜单里应用自己的几项（设置、添加订阅、使用帮助），菜单的文字也由这里给；
+/// - 系统的「显示滚动条」设置（见 [macScrollbarsAlwaysShown]）；
 /// - 配合 `AppDelegate.applicationShouldTerminate` 的 `.terminateLater` 异步清理退出。
 class MacDesktopChannel {
   MacDesktopChannel._();
@@ -16,9 +19,12 @@ class MacDesktopChannel {
   static const MethodChannel _channel = MethodChannel('com.clashsing.desktop');
 
   Future<void> Function()? _onOpenSettings;
+  Future<void> Function()? _onAddSubscription;
+  Future<void> Function()? _onOpenHelp;
   Future<Map<String, Object?>?> Function()? _onPrepareForTerminate;
   bool _attached = false;
   int _mainWindowAddress = 0;
+  Map<String, String>? _menuTitles;
 
   /// 主 `NSWindow*` 原生地址（供隐藏启动时 `DesktopWindow` 兜底绑定原生句柄）。
   int get mainWindowAddress => _mainWindowAddress;
@@ -26,20 +32,34 @@ class MacDesktopChannel {
   /// 注册原生侧回推事件监听（仅 macOS 生效）。
   void attach({
     required Future<void> Function() onOpenSettings,
+    required Future<void> Function() onAddSubscription,
+    required Future<void> Function() onOpenHelp,
     required Future<Map<String, Object?>?> Function() onPrepareForTerminate,
   }) {
     if (!io.Platform.isMacOS) return;
     _onOpenSettings = onOpenSettings;
+    _onAddSubscription = onAddSubscription;
+    _onOpenHelp = onOpenHelp;
     _onPrepareForTerminate = onPrepareForTerminate;
     if (_attached) return;
     _attached = true;
-    _channel.setMethodCallHandler(_handleCall);
+    _channel.setMethodCallHandler(handleCall);
   }
 
-  Future<dynamic> _handleCall(MethodCall call) async {
+  @visibleForTesting
+  Future<dynamic> handleCall(MethodCall call) async {
     switch (call.method) {
       case 'onOpenSettings':
         await _onOpenSettings?.call();
+        return null;
+      case 'onAddSubscription':
+        await _onAddSubscription?.call();
+        return null;
+      case 'onOpenHelp':
+        await _onOpenHelp?.call();
+        return null;
+      case 'onScrollbarsAlwaysShown':
+        macScrollbarsAlwaysShown.value = call.arguments == true;
         return null;
       case 'prepareForTerminate':
         return await _onPrepareForTerminate?.call();
@@ -90,6 +110,27 @@ class MacDesktopChannel {
     } catch (e) {
       AppLogger.w('设置 macOS 开机自启失败 (enabled=$enabled): $e');
       return getAutoStartEnabled();
+    }
+  }
+
+  /// 读一次系统的「显示滚动条」；之后变了由原生侧通知。
+  Future<void> syncScrollbars() async {
+    if (!io.Platform.isMacOS) return;
+    try {
+      macScrollbarsAlwaysShown.value = await _channel.invokeMethod<bool>('getScrollbarsAlwaysShown') ?? false;
+    } catch (e) {
+      AppLogger.w('读取 macOS 滚动条设置失败: $e');
+    }
+  }
+
+  /// 顶部菜单换成 [titles] 里的写法（见 `macMenuTitles`）。和上一次一样时什么都不做。
+  Future<void> setMenuTitles(Map<String, String> titles) async {
+    if (!io.Platform.isMacOS || mapEquals(titles, _menuTitles)) return;
+    _menuTitles = titles;
+    try {
+      await _channel.invokeMethod<void>('setMenuTitles', titles);
+    } catch (e) {
+      AppLogger.w('设置 macOS 菜单文字失败: $e');
     }
   }
 

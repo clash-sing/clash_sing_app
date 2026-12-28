@@ -16,4 +16,12 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
   }
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    if let escape = event.escapeForCommandPeriod {
+      escape.forEach(sendEvent)
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
 }

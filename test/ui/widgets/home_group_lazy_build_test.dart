@@ -3,14 +3,21 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 主页展开的代理组只建看得见的那几行。
 void main() {
-  Widget app(List<GroupOption> options, int selected, {ValueChanged<int>? onSelect, bool open = true}) => MaterialApp(
-    theme: lightTheme,
+  Widget app(
+    List<GroupOption> options,
+    int selected, {
+    ValueChanged<int>? onSelect,
+    bool open = true,
+    TargetPlatform? platform,
+  }) => MaterialApp(
+    theme: lightTheme.copyWith(platform: platform),
     localizationsDelegates: S.localizationsDelegates,
     supportedLocales: S.supportedLocales,
     home: Scaffold(
@@ -182,4 +189,34 @@ void main() {
     );
     expect(tails.map((t) => t.text.style?.fontWeight ?? FontWeight.w400), [FontWeight.w400, FontWeight.w400]);
   });
+
+  for (final (platform, bounces) in [
+    (TargetPlatform.macOS, true),
+    (TargetPlatform.windows, false),
+    (TargetPlatform.android, false),
+  ]) {
+    testWidgets('滚到头还接着拉：${bounces ? '拉得动，松手回到头上' : '停在头上'}（${platform.name}）', (tester) async {
+      await tester.pumpWidget(
+        // 缓存的主题里记的是第一次建它时的平台
+        app(many, 0, platform: platform),
+      );
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      final at = tester.getCenter(find.byType(HomeGroupPicker));
+      final hand = await tester.startGesture(at, kind: PointerDeviceKind.trackpad);
+      await hand.panZoomUpdate(at, pan: const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 16));
+      await hand.panZoomUpdate(at, pan: const Offset(0, 120));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(position.pixels, bounces ? lessThan(-10) : 0);
+      expect(find.text('节点 0'), findsOneWidget);
+      await hand.panZoomEnd();
+      await tester.pumpAndSettle();
+      expect(position.pixels, closeTo(0, 0.01));
+    }, variant: TargetPlatformVariant.only(platform));
+  }
 }

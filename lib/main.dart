@@ -34,10 +34,12 @@ import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/desktop/reduced_motion.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/main/destop/main_page_desktop.dart'
-    show desktopSettingsRequest;
+    show desktopAddSubscriptionRequest, desktopSettingsRequest;
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -57,6 +59,7 @@ import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/ui/widgets/esc_to_back.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/kernel_init_policy.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:flutter/foundation.dart';
@@ -71,6 +74,7 @@ import 'dart:io' as io;
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -113,13 +117,21 @@ void main(List<String> args) async {
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
-  // macOS 原生桌面桥接：注册顶栏 Settings… (⌘,) 与 .terminateLater 异步退出清理回调，
+  // macOS 原生桌面桥接：注册顶栏菜单里应用自己的几项（设置、添加订阅、使用帮助）与 .terminateLater 异步退出清理回调，
   // 并在窗口初始化前读取 SMAppService 开机自启状态与登录项启动标记。
   if (io.Platform.isMacOS) {
     MacDesktopChannel.instance.attach(
       onOpenSettings: () async {
         await TrayService.instance.showWindow();
         desktopSettingsRequest.value++;
+      },
+      onAddSubscription: () async {
+        await TrayService.instance.showWindow();
+        desktopAddSubscriptionRequest.value++;
+      },
+      onOpenHelp: () async {
+        final context = navigatorKey.currentContext;
+        if (context != null) await launchUrl(Uri.parse(helpHomeUrl(Localizations.localeOf(context))));
       },
       onPrepareForTerminate: () async {
         await TrayService.instance.prepareQuit();
@@ -136,6 +148,7 @@ void main(List<String> args) async {
           (args.contains(autoStartArg) || AutoStartService.instance.launchedAtLogin));
   await prepareDesktopWindow();
   await ReducedMotion.instance.refresh();
+  await MacDesktopChannel.instance.syncScrollbars();
   await TrayService.instance.init();
   // Windows 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
   if (io.Platform.isWindows && AutoStartService.instance.isEnabled) {
@@ -448,7 +461,10 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
 
   @override
   Widget build(BuildContext context) => isDesktopPlatform
-      ? ReducedMotionScope(motion: ReducedMotion.instance, child: Builder(builder: _build))
+      ? ReducedMotionScope(
+          motion: ReducedMotion.instance,
+          child: ListenableBuilder(listenable: macScrollbarsAlwaysShown, builder: (context, _) => _build(context)),
+        )
       : _build(context);
 
   Widget _build(BuildContext context) {
@@ -478,6 +494,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
           // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
+            unawaited(MacDesktopChannel.instance.setMenuTitles(macMenuTitles(S.of(context))));
           });
           if (isTv) return TvRoot(child: child!);
           // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
@@ -493,6 +510,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                 connected: connected,
                 // 鼠标操作的平台上汉字写明用哪个字体：繁体界面用繁体的系统字体
                 traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
+                scrollbarsAlwaysShown: macScrollbarsAlwaysShown.value,
               ),
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）

@@ -543,6 +543,81 @@ class SEn extends S {
   String get trayExit => 'Exit';
 
   @override
+  String get menuAbout => 'About Clash Sing';
+
+  @override
+  String get menuSettings => 'Settings…';
+
+  @override
+  String get menuServices => 'Services';
+
+  @override
+  String get menuHide => 'Hide Clash Sing';
+
+  @override
+  String get menuHideOthers => 'Hide Others';
+
+  @override
+  String get menuShowAll => 'Show All';
+
+  @override
+  String get menuQuit => 'Quit Clash Sing';
+
+  @override
+  String get menuFile => 'File';
+
+  @override
+  String get menuAddSubscription => 'Add Subscription…';
+
+  @override
+  String get menuClose => 'Close';
+
+  @override
+  String get menuEdit => 'Edit';
+
+  @override
+  String get menuUndo => 'Undo';
+
+  @override
+  String get menuRedo => 'Redo';
+
+  @override
+  String get menuCut => 'Cut';
+
+  @override
+  String get menuCopy => 'Copy';
+
+  @override
+  String get menuPaste => 'Paste';
+
+  @override
+  String get menuDelete => 'Delete';
+
+  @override
+  String get menuSelectAll => 'Select All';
+
+  @override
+  String get menuView => 'View';
+
+  @override
+  String get menuWindow => 'Window';
+
+  @override
+  String get menuMinimize => 'Minimize';
+
+  @override
+  String get menuZoom => 'Zoom';
+
+  @override
+  String get menuBringAllToFront => 'Bring All to Front';
+
+  @override
+  String get menuHelp => 'Help';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing Help';
+
+  @override
   String get optionalInput => 'Optional';
 
   @override

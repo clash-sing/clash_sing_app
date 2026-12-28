@@ -7,6 +7,8 @@ class AppDelegate: FlutterAppDelegate {
   private static let desktopChannelName = "com.clashsing.desktop"
 
   private var mainWindowCloseObserver: NSObjectProtocol?
+  private var scrollerStyleObserver: NSObjectProtocol?
+  private lazy var menuTitles = NSApp.mainMenu.map(MainMenuTitles.init)
   private var desktopChannel: FlutterMethodChannel?
   private var launchedAsLoginItem = false
   private var readyToTerminate = false
@@ -15,6 +17,8 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     detectLoginItemLaunch()
+    // 趁系统还没往菜单里加自己的项，先记下每一项的原文
+    _ = menuTitles
     super.applicationWillFinishLaunching(notification)
   }
 
@@ -103,6 +107,17 @@ class AppDelegate: FlutterAppDelegate {
     desktopChannel?.invokeMethod("onOpenSettings", arguments: nil)
   }
 
+  /// 响应顶部菜单栏「文件 → 添加订阅…」。
+  @IBAction func addSubscription(_ sender: Any?) {
+    revealMainWindow()
+    desktopChannel?.invokeMethod("onAddSubscription", arguments: nil)
+  }
+
+  /// 响应顶部菜单栏「帮助 → Clash Sing 使用帮助」：用浏览器打开官网，窗口不动。
+  @IBAction func openHelp(_ sender: Any?) {
+    desktopChannel?.invokeMethod("onOpenHelp", arguments: nil)
+  }
+
   private func revealMainWindow() {
     guard let window = mainFlutterWindow else { return }
     if window.isMiniaturized {
@@ -147,6 +162,17 @@ class AppDelegate: FlutterAppDelegate {
       self.handleDesktopMethodCall(call, result: result)
     }
     desktopChannel = channel
+    // 「自动」时插拔鼠标也会变
+    scrollerStyleObserver = NotificationCenter.default.addObserver(
+      forName: NSScroller.preferredScrollerStyleDidChangeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.desktopChannel?.invokeMethod(
+        "onScrollbarsAlwaysShown",
+        arguments: NSScroller.preferredScrollerStyle == .legacy
+      )
+    }
   }
 
   private func handleDesktopMethodCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -165,6 +191,13 @@ class AppDelegate: FlutterAppDelegate {
       result(nil)
     case "getReduceMotion":
       result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    case "getScrollbarsAlwaysShown":
+      result(NSScroller.preferredScrollerStyle == .legacy)
+    case "setMenuTitles":
+      if let titles = call.arguments as? [String: String] {
+        menuTitles?.apply(titles)
+      }
+      result(nil)
     case "getAutoStartEnabled":
       result(SMAppService.mainApp.status == .enabled)
     case "setAutoStartEnabled":

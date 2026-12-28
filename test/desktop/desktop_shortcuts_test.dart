@@ -44,6 +44,14 @@ void main() {
       expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: false), 'F5');
     });
 
+    // Mac 键盘上 F5 默认是系统功能键，要先按住 fn；⌘R 是 Mac 上「重新来一次」的习惯
+    test('测延迟：macOS 用 ⌘R（F5 照样认），Windows 只有 F5', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.keyR, primary: true, macOS: true), DesktopCommand.testLatency);
+      expect(desktopCommandFor(LogicalKeyboardKey.f5, primary: false, macOS: true), DesktopCommand.testLatency);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyR, primary: true, macOS: false), isNull);
+      expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: true), '⌘R');
+    });
+
     test('回车键：Windows 写 Enter，macOS 写 Return（Mac 键盘上那颗键叫 Return）', () {
       expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: false), 'Ctrl+Enter');
       expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: true), '⌘Return');

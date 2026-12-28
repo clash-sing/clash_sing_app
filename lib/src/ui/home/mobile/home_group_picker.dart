@@ -173,11 +173,13 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
     if (!_scroll.hasClients) return;
     final p = _scroll.position;
     if (!p.hasContentDimensions) return;
-    final above = p.pixels > 2;
-    final below = p.pixels < p.maxScrollExtent - 2;
+    // Mac 上到头还能再拉一段：那一段里按停在头上算。行数一变就要重排，重排会把拉出去的这一段收回来
+    final at = p.pixels.clamp(p.minScrollExtent, p.maxScrollExtent);
+    final above = at > 2;
+    final below = at < p.maxScrollExtent - 2;
     final extent = _itemHeight + Tiles.gap;
-    final first = math.max(0, (p.pixels / extent).floor() - _spareRows);
-    final last = ((p.pixels + p.viewportDimension) / extent).floor() + _spareRows;
+    final first = math.max(0, (at / extent).floor() - _spareRows);
+    final last = ((at + p.viewportDimension) / extent).floor() + _spareRows;
     if (above != _above || below != _below || first != _firstRow || last != _lastRow) {
       setState(() {
         _above = above;
@@ -216,7 +218,6 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: SingleChildScrollView(
           controller: _scroll,
-          physics: const ClampingScrollPhysics(),
           // 一点都露不出来时（很矮的屏幕），看不见的选项不接键盘焦点，也不进读屏
           child: ExcludeFocus(
            excluding: maxHeight < 1,

@@ -43,6 +43,9 @@ import 'package:material_ui/material_ui.dart';
 /// 原生菜单栏「Settings… (⌘,)」触发切到设置页的信号（值递增即触发）。
 final ValueNotifier<int> desktopSettingsRequest = ValueNotifier<int>(0);
 
+/// 原生菜单栏「文件 → 添加订阅… (⌘N)」触发打开添加订阅的信号（值递增即触发）。
+final ValueNotifier<int> desktopAddSubscriptionRequest = ValueNotifier<int>(0);
+
 /// 托盘菜单「选节点」触发切到节点页的信号（值递增即触发）。
 final ValueNotifier<int> desktopProxiesRequest = ValueNotifier<int>(0);
 
@@ -85,6 +88,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     super.initState();
     connectPreparing.addListener(_onPreparing);
     desktopSettingsRequest.addListener(_onOpenSettingsRequest);
+    desktopAddSubscriptionRequest.addListener(_onAddSubscriptionRequest);
     desktopProxiesRequest.addListener(_onOpenProxiesRequest);
   }
 
@@ -92,6 +96,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   void dispose() {
     connectPreparing.removeListener(_onPreparing);
     desktopSettingsRequest.removeListener(_onOpenSettingsRequest);
+    desktopAddSubscriptionRequest.removeListener(_onAddSubscriptionRequest);
     desktopProxiesRequest.removeListener(_onOpenProxiesRequest);
     unawaited(_logCubit?.close());
     super.dispose();
@@ -101,9 +106,19 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
 
   Future<void> _onOpenProxiesRequest() => _openFromOutside(DesktopCommand.proxies);
 
-  /// 响应窗口外面的菜单（原生菜单栏、托盘）：一层一层关掉上面盖着的页或弹框，切到 [page]。
-  /// 用 maybePop：没保存的表单会先问「放弃修改？」。选「放弃」接着切，选「继续编辑」留在原处。
+  Future<void> _onAddSubscriptionRequest() async {
+    // 已经在添加订阅：留着，填了一半的不丢
+    if (GoRouter.of(context).state.matchedLocation == AppRouter.editSub) return;
+    if (await _uncover() && mounted) await context.push(AppRouter.editSub);
+  }
+
   Future<void> _openFromOutside(DesktopCommand page) async {
+    if (await _uncover()) _go(page.branch!);
+  }
+
+  /// 响应窗口外面的菜单（原生菜单栏、托盘）之前：一层一层关掉上面盖着的页或弹框，都关掉了返回 true。
+  /// 用 maybePop：没保存的表单会先问「放弃修改？」。选「放弃」接着关，选「继续编辑」留在原处。
+  Future<bool> _uncover() async {
     final navigator = navigatorKey.currentState;
     while (navigator != null && navigator.canPop()) {
       final top = _topRoute(navigator);
@@ -111,14 +126,13 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       // 不让关的页也会让 maybePop 返回 true，所以看它还在不在
       if (!top.isActive) continue;
       final question = _topRoute(navigator);
-      if (question == top) return;
+      if (question == top) return false;
       await question.popped;
       // 答案先回到表单那边，由它决定关不关自己
       await Future<void>.delayed(Duration.zero);
-      if (top.isActive) return;
+      if (top.isActive) return false;
     }
-    if (!mounted) return;
-    _go(page.branch!);
+    return mounted;
   }
 
   /// 最上面的路由。谓词第一次就返回 true，不关任何东西。

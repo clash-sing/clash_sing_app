@@ -835,7 +835,7 @@ void main() {
     }, variant: windows);
 
     // 字号调大、窗口小时最后一行被下沿切开：滚动条一直在，看得出下面还有
-    testWidgets('规则放不下：滚动条一直看得到，不只在滚动、悬停时', (tester) async {
+    testWidgets('规则放不下：滚动条一直看得到，不只在滚动、悬停时（Mac 上照系统的设置）', (tester) async {
       await pump(tester, seed: three, size: const Size(640, 520), textScale: 1.5);
       final list = find.byWidgetPredicate((w) => w is CustomScrollView && '${w.key}'.contains('rules-'));
       final scrollable = find.descendant(of: list, matching: find.byType(Scrollable)).first;
@@ -849,10 +849,10 @@ void main() {
         return (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value;
       }
 
-      // 停着不动、不悬停：滚动条也画着
+      // 停着不动、不悬停：Windows 上滚动条也画着；Mac 上照系统的设置，默认只在滚动时出现
       await tester.pump(const Duration(seconds: 3));
-      expect(thumb(), 1);
-    }, variant: windows);
+      expect(thumb(), defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
     testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
       final handle = tester.ensureSemantics();

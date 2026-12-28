@@ -1,0 +1,92 @@
+import 'dart:io';
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Mac 屏幕顶部的菜单：原生文件里有哪几项、每一项在三种界面语言里的写法。
+void main() {
+  final xib = File('macos/Runner/Base.lproj/MainMenu.xib').readAsStringSync();
+  final mainMenu = xib.substring(xib.indexOf('systemMenu="main"'), xib.indexOf('<window '));
+
+  /// 菜单里的项，按出现的先后：文字、快捷键（没有时是空）。
+  final items = [
+    for (final m in RegExp(r'<menuItem ([^>]*)>').allMatches(mainMenu))
+      if (RegExp(r'\btitle="([^"]*)"').firstMatch(m[1]!) case final title?)
+        (title[1]!, RegExp(r'keyEquivalent="([^"]*)"').firstMatch(m[1]!)?[1] ?? ''),
+  ];
+  final titles = [for (final (title, _) in items) title];
+
+  test('菜单的顺序：Clash Sing、文件、编辑、显示、窗口、帮助', () {
+    const bar = ['Clash Sing', 'File', 'Edit', 'View', 'Window', 'Help'];
+    expect(titles.where(bar.contains), bar);
+  });
+
+  test('「文件」里能添加订阅、关窗口，「帮助」里能打开使用帮助', () {
+    final file = items.sublist(titles.indexOf('File') + 1, titles.indexOf('Edit'));
+    expect(file, [('Add Subscription…', 'n'), ('Close', 'w')]);
+    expect(items.sublist(titles.indexOf('Help') + 1), [('Clash Sing Help', '?')]);
+  });
+
+  test('「编辑」里只有用得上的项；⌘F 没有被菜单占走', () {
+    final edit = titles.sublist(titles.indexOf('Edit') + 1, titles.indexOf('View'));
+    expect(edit, ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Delete', 'Select All']);
+    // 进出全屏是 ⌃⌘F，不是 ⌘F
+    expect([for (final (title, key) in items) if (key == 'f') title], ['Enter Full Screen']);
+  });
+
+  test('每个菜单项的动作都接得上：AppDelegate 里有，或者是系统的', () {
+    final delegate = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+    for (final m in RegExp(r'<action selector="([^":]*):" target="Voe-Tx-rLC"').allMatches(mainMenu)) {
+      expect(delegate, contains('@IBAction func ${m[1]}('), reason: m[1]);
+    }
+    for (final name in ['openSettings', 'addSubscription', 'openHelp']) {
+      expect(mainMenu, contains('<action selector="$name:" target="Voe-Tx-rLC"'), reason: name);
+    }
+  });
+
+  test('写明了支持的语言：系统自己写的那几项（进出全屏、听写、打开文件的窗口）才会是中文', () {
+    final plist = File('macos/Runner/Info.plist').readAsStringSync();
+    final languages = RegExp(r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>', dotAll: true).firstMatch(plist)?[1];
+    expect(RegExp('<string>(.*?)</string>').allMatches(languages ?? '').map((m) => m[1]), ['en', 'zh-Hans', 'zh-Hant']);
+  });
+
+  group('文字跟着界面语言', () {
+    Future<Map<String, String>> of(Locale locale) async => macMenuTitles(await S.delegate.load(locale));
+
+    test('菜单里的每一项都有翻译，没有多出来的；英文和原生文件里写的一样', () async {
+      final en = await of(const Locale('en'));
+      // 「Clash Sing」是应用名；进出全屏那一项系统自己写
+      expect(en.keys.toSet(), titles.toSet()..removeAll(['Clash Sing', 'Enter Full Screen']));
+      for (final MapEntry(:key, :value) in en.entries) {
+        expect(value, key);
+      }
+    });
+
+    test('简体、繁体：没有一项还是英文', () async {
+      for (final locale in const [Locale('zh'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
+        final all = await of(locale);
+        for (final MapEntry(:key, :value) in all.entries) {
+          expect(value, matches(RegExp(r'[\u4e00-\u9fff]')), reason: '$locale $key');
+        }
+      }
+      expect((await of(const Locale('zh')))['Add Subscription…'], '添加订阅…');
+    });
+  });
+
+  group('原生侧来的消息', () {
+    final channel = MacDesktopChannel.instance;
+
+    test('系统的「显示滚动条」变了：记下来', () async {
+      addTearDown(() => macScrollbarsAlwaysShown.value = false);
+      await channel.handleCall(const MethodCall('onScrollbarsAlwaysShown', true));
+      expect(macScrollbarsAlwaysShown.value, isTrue);
+      await channel.handleCall(const MethodCall('onScrollbarsAlwaysShown', false));
+      expect(macScrollbarsAlwaysShown.value, isFalse);
+    });
+  });
+}

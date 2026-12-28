@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
@@ -1218,7 +1219,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       ? BottomFade(
           child: Builder(
             builder: (context) => ScrollbarTheme(
-              data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+              data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
               child: scrollable,
             ),
           ),

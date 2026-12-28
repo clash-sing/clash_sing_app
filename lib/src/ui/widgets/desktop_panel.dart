@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,7 +156,7 @@ class DesktopPanel extends StatelessWidget {
                     // 一直显示的滑块落在这段空白里，不压在内容最右边；下面那排键也留出同样多，位置不变
                     Flexible(
                       child: ScrollbarTheme(
-                        data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+                        data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.only(right: _scrollbar),
                           child: Column(

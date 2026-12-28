@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -520,7 +521,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   /// 看得出下面还有。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
   Widget _barAlways(Widget list) => ScrollbarTheme(
     key: list.key,
-    data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+    data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
     child: list,
   );
 

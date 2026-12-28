@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/ui/settings/mobile/shortcuts_sheet.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,15 +176,15 @@ void main() {
         of: bar.first,
         matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is ScrollbarPainter),
       );
-      // 停着不动、不悬停：滚动条也画着
+      // 停着不动、不悬停：Windows 上滚动条也画着；Mac 上照系统的设置，默认只在滚动时出现
       await tester.pump(const Duration(seconds: 3));
       expect(
         (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value,
-        1,
+        defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
     // 滑块粗 8、离滚动区右边 2：滚动区右边要留出空白，一直显示的滑块才不压在每行最右边的键帽上
     testWidgets('最小的窗口：一直显示的滚动条不压在键帽上，键帽的位置不变', (tester) async {

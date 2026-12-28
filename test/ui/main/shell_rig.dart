@@ -3,6 +3,7 @@ import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -62,6 +63,12 @@ class ShellRig {
                 ],
               ),
           ],
+        ),
+        GoRoute(
+          path: AppRouter.editSub,
+          builder: (c, s) => Scaffold(
+            body: Text(int.tryParse(s.pathParameters['id'] ?? '') == null ? '添加订阅的页' : '编辑订阅的页'),
+          ),
         ),
       ],
     );
