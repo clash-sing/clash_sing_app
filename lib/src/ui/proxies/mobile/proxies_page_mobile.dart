@@ -282,8 +282,13 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
-  /// 带下拉箭头的胶囊：箭头画出来的边比图标的框往里 4.5，看得见的边正好缩进 10。
-  static const _menuPadding = EdgeInsets.only(left: 14, right: DesktopLook.textIndent - 4.5);
+  /// 带下拉箭头的胶囊。鼠标操作的平台上：箭头画出来的边比图标的框往里 4.5，看得见的边正好缩进 10。
+  EdgeInsets get _menuPadding => EdgeInsets.only(left: 14, right: _dense ? DesktopLook.textIndent - 4.5 : 8);
+
+  /// 带下拉箭头的胶囊里的「名称 值」：鼠标操作的平台上名称淡、值重，平板上是一段同样的字。
+  Widget _menuLabel(BuildContext context, String label, String value, CapsuleSize size) => _dense
+      ? CapsuleValueLabel(label: label, value: value, size: size)
+      : CapsuleLabel(S.of(context).labeledValue(label, value), size: size, color: AppTone.of(context).ink);
 
   /// 工具栏那一行。[extraEnd] 是右边多留出来的宽度。
   Widget _buildToolbarRow(BuildContext context, double extraEnd) {
@@ -361,7 +366,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleValueLabel(label: l10n.sortBy, value: _sortLabel(context, sort), size: barSize),
+                        _menuLabel(context, l10n.sortBy, _sortLabel(context, sort), barSize),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
@@ -394,7 +399,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CapsuleValueLabel(label: l10n.viewMode, value: grid ? gridLabel : l10n.viewList, size: barSize),
+                        _menuLabel(context, l10n.viewMode, grid ? gridLabel : l10n.viewList, barSize),
                         Icon(CsIcons.expandMore, size: 18, color: tone.mut),
                       ],
                     ),
