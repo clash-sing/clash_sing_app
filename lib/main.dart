@@ -25,6 +25,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/background_traffic.dart';
+import 'package:clash_sing_app/src/common/bundled_root_certs.dart';
 import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
@@ -152,8 +153,8 @@ void main(List<String> args) async {
   if (TvDetectService.instance.isTv) await TvIntro.armFromDevice();
   // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
   await StableDensity.instance.init();
-  // 注册 Windows 彩色 emoji 字体和随包的中文字体（两者互不依赖，一起读）
-  await Future.wait([EmojiFontLoader.load(), CjkFontLoader.load()]);
+  // 注册 Windows 彩色 emoji 字体和随包的中文字体，装上随包的根证书（互不依赖，一起读）
+  await Future.wait([EmojiFontLoader.load(), CjkFontLoader.load(), BundledRootCerts.install()]);
 
   // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
   // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)

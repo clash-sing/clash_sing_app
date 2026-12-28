@@ -94,6 +94,10 @@ flutter:
     - path: assets/flags/
       platforms:
         - windows
+    # 随包的根证书：Windows 自带的不全，Dart 又不会让系统补下载（见 lib/src/common/bundled_root_certs.dart）
+    - path: assets/certs/
+      platforms:
+        - windows
     # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包
     - assets/fonts/RobotoFlex-OFL.txt
     - assets/fonts/NotoSansSC-OFL.txt

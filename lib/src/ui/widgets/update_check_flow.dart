@@ -75,11 +75,8 @@ Future<bool> checkForUpdatesAndNotify(
     }
     return true;
   } catch (e) {
-    if (userTriggered) {
-      SnackBarUtil.showError('${l10n.checkUpdateFailed}: \n$e');
-    } else {
-      AppLogger.w('自动检查更新失败', error: e);
-    }
+    AppLogger.w('检查更新失败', error: e);
+    if (userTriggered) SnackBarUtil.showError(l10n.checkUpdateFailed);
     return false;
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show HandshakeException;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/main.dart' show scaffoldMessengerKey;
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/ui/widgets/update_check_flow.dart';
 import 'package:dio/dio.dart';
@@ -17,6 +19,7 @@ void main() {
   Future<BuildContext> host(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        scaffoldMessengerKey: scaffoldMessengerKey,
         locale: const Locale('zh'),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
@@ -95,5 +98,26 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  testWidgets('手动检查失败：只写看得懂的一句，不带异常原文', (tester) async {
+    hook = InterceptorsWrapper(
+      onRequest: (o, h) => h.reject(
+        DioException(
+          requestOptions: o,
+          error: const HandshakeException('Handshake error in client'),
+        ),
+      ),
+    );
+    DioClient().dio.interceptors.add(hook);
+    final context = await host(tester);
+
+    expect(await tester.runAsync(() => checkForUpdatesAndNotify(context, userTriggered: true)), isFalse);
+    await tester.pump();
+
+    expect(find.text('检查更新失败，请稍后重试'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
   });
 }
