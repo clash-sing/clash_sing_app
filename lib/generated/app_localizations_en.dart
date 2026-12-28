@@ -570,6 +570,9 @@ class SEn extends S {
   String get menuAddSubscription => 'Add Subscription…';
 
   @override
+  String get menuTogglePower => 'Connect or Disconnect';
+
+  @override
   String get menuClose => 'Close';
 
   @override
@@ -600,7 +603,13 @@ class SEn extends S {
   String get menuSelectAll => 'Select All';
 
   @override
+  String get menuSearch => 'Search Proxies or Logs';
+
+  @override
   String get menuView => 'View';
+
+  @override
+  String get menuTestLatency => 'Test Latency';
 
   @override
   String get menuWindow => 'Window';

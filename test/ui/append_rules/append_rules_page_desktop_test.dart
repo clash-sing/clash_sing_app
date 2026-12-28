@@ -854,6 +854,16 @@ void main() {
       expect(thumb(), defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1);
     }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
+    // Mac 上滚动条平时不出现，要有别的样子看得出下面还有
+    testWidgets('规则放不下，macOS：下沿渐隐；Windows 有滚动条，不渐隐', (tester) async {
+      await pump(tester, seed: three, size: const Size(640, 520), textScale: 1.5);
+      final list = find.byWidgetPredicate((w) => w is CustomScrollView && '${w.key}'.contains('rules-'));
+      expect(
+        find.ancestor(of: list, matching: find.byType(ShaderMask)),
+        defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+      );
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
     testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, seed: three);

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -297,7 +299,10 @@ Widget buildTextMenu(BuildContext context, TextSelectionToolbarAnchors anchors, 
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
+                        // Mac 上系统的词是「拷贝」，和菜单栏「编辑」里一样
+                        defaultTargetPlatform == TargetPlatform.macOS && item.type == ContextMenuButtonType.copy
+                            ? S.of(context).menuCopy
+                            : AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
                         maxLines: 1,
                         style: theme.textTheme.labelLarge!.copyWith(
                           fontSize: AppType.s13,

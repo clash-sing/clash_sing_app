@@ -1,11 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 竖着滚的一块：下面还有内容时下沿渐隐，看得出还能往下滚；滚到底就不渐隐。
 ///
-/// 给不常显示滚动条的地方用（对话框里的表单）：内容被下面的按钮栏一刀切掉时，
+/// 给不常显示滚动条的地方用（对话框里的表单；Mac 上的规则表和小对话框，见 [onMac]）：内容被下面的按钮栏一刀切掉时，
 /// 看不出下面还有东西。
 class BottomFade extends StatefulWidget {
   const BottomFade({super.key, required this.child, this.extent = 24});
+
+  /// 只在 Mac 上渐隐：那里的滚动条平时不出现（照系统设置），别的平台有一直画着的滚动条。
+  static Widget onMac({required Widget child}) =>
+      defaultTargetPlatform == TargetPlatform.macOS ? BottomFade(child: child) : child;
 
   /// 里面要有一个竖向的可滚动组件。
   final Widget child;

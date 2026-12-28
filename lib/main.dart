@@ -32,6 +32,7 @@ import 'package:clash_sing_app/src/common/import_link_service.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show desktopMenuCommands;
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
@@ -128,6 +129,10 @@ void main(List<String> args) async {
       onAddSubscription: () async {
         await TrayService.instance.showWindow();
         desktopAddSubscriptionRequest.value++;
+      },
+      onMenuCommand: (command) async {
+        await TrayService.instance.showWindow();
+        desktopMenuCommands.add(command);
       },
       onOpenHelp: () async {
         final context = navigatorKey.currentContext;

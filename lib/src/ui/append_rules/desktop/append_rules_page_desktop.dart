@@ -16,6 +16,7 @@ import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
 import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_tool_row.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -518,11 +519,11 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   }
 
   /// 放不下时滚动条一直显示（不只在滚动、悬停时；Mac 上照系统设置）：字号调大、窗口小时最后一行被下沿切开，
-  /// 看得出下面还有。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
+  /// 看得出下面还有；Mac 上靠下沿渐隐。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
   Widget _barAlways(Widget list) => ScrollbarTheme(
     key: list.key,
     data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
-    child: list,
+    child: BottomFade.onMac(child: list),
   );
 
   Widget _buildTable(

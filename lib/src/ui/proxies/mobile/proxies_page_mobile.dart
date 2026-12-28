@@ -49,6 +49,9 @@ final ValueNotifier<int> proxiesSearchRequest = ValueNotifier(0);
 /// 让节点页给当前这一组测速（桌面的 F5）：数值每加一次请求一次。
 final ValueNotifier<int> proxiesTestRequest = ValueNotifier(0);
 
+/// 同上，给主页里嵌着的那一份：两份都在树里，各接各的。
+final ValueNotifier<int> homeTestRequest = ValueNotifier(0);
+
 /// 系统字号是 [textScale] 倍时，节点页的双列还放不放得下节点名。
 ///
 /// 双列每块约 164 宽，默认字号下「旗帜 + 四个字 + 三位数延迟」刚好放下。
@@ -457,6 +460,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       proxiesTestRequest.addListener(_testFromShortcut);
       // 鼠标操作的平台：连接请求被接受或者收掉了，「还没有连接」那一条跟着重画
       if (isDesktopPlatform) connectPreparing.addListener(_onLatencyVerdict);
+    } else {
+      homeTestRequest.addListener(_testFromShortcut);
     }
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
   }
@@ -552,6 +557,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     proxiesFocusGroup.removeListener(_applyFocus);
     proxiesSearchRequest.removeListener(_focusSearch);
     proxiesTestRequest.removeListener(_testFromShortcut);
+    homeTestRequest.removeListener(_testFromShortcut);
     connectPreparing.removeListener(_onLatencyVerdict);
     _search.dispose();
     _searchFocus.dispose();

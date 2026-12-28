@@ -1,5 +1,6 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand;
 import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,8 @@ class MacDesktopChannel {
   bool _attached = false;
   int _mainWindowAddress = 0;
   Map<String, String>? _menuTitles;
+  List<String>? _menuCommands;
+  Future<void> Function(DesktopCommand command)? _onMenuCommand;
 
   /// 主 `NSWindow*` 原生地址（供隐藏启动时 `DesktopWindow` 兜底绑定原生句柄）。
   int get mainWindowAddress => _mainWindowAddress;
@@ -34,12 +37,14 @@ class MacDesktopChannel {
     required Future<void> Function() onOpenSettings,
     required Future<void> Function() onAddSubscription,
     required Future<void> Function() onOpenHelp,
+    required Future<void> Function(DesktopCommand command) onMenuCommand,
     required Future<Map<String, Object?>?> Function() onPrepareForTerminate,
   }) {
     if (!io.Platform.isMacOS) return;
     _onOpenSettings = onOpenSettings;
     _onAddSubscription = onAddSubscription;
     _onOpenHelp = onOpenHelp;
+    _onMenuCommand = onMenuCommand;
     _onPrepareForTerminate = onPrepareForTerminate;
     if (_attached) return;
     _attached = true;
@@ -57,6 +62,9 @@ class MacDesktopChannel {
         return null;
       case 'onOpenHelp':
         await _onOpenHelp?.call();
+        return null;
+      case 'onMenuCommand':
+        await _onMenuCommand?.call(DesktopCommand.values.byName(call.arguments as String));
         return null;
       case 'onScrollbarsAlwaysShown':
         macScrollbarsAlwaysShown.value = call.arguments == true;
@@ -133,6 +141,18 @@ class MacDesktopChannel {
       // 没换成：下次同样的文字再送一遍
       _menuTitles = null;
       AppLogger.w('设置 macOS 菜单文字失败: $e');
+    }
+  }
+
+  /// 菜单里应用自己的命令，[names]（[DesktopCommand] 的名字）能点，别的是灰的。
+  Future<void> setMenuCommands(List<String> names) async {
+    if (!io.Platform.isMacOS || listEquals(names, _menuCommands)) return;
+    _menuCommands = names;
+    try {
+      await _channel.invokeMethod<void>('setMenuCommands', names);
+    } catch (e) {
+      _menuCommands = null;
+      AppLogger.w('设置 macOS 菜单能点的命令失败: $e');
     }
   }
 

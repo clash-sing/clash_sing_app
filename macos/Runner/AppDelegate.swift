@@ -3,12 +3,14 @@ import FlutterMacOS
 import ServiceManagement
 
 @main
-class AppDelegate: FlutterAppDelegate {
+class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private static let desktopChannelName = "com.clashsing.desktop"
 
   private var mainWindowCloseObserver: NSObjectProtocol?
   private var scrollerStyleObserver: NSObjectProtocol?
   private lazy var menuTitles = NSApp.mainMenu.map(MainMenuTitles.init)
+  /// 菜单里应用自己的命令，现在哪些能点（名字见 Dart 的 `DesktopCommand`）。
+  private var menuCommands: Set<String> = []
   private var desktopChannel: FlutterMethodChannel?
   private var launchedAsLoginItem = false
   private var readyToTerminate = false
@@ -113,7 +115,21 @@ class AppDelegate: FlutterAppDelegate {
     desktopChannel?.invokeMethod("onAddSubscription", arguments: nil)
   }
 
-  /// 响应顶部菜单栏「帮助 → Clash Sing 使用帮助」：用浏览器打开官网，窗口不动。
+  /// 菜单里应用自己的命令（换页、连接、搜索、测延迟）：叫什么写在菜单项的 identifier 里，由 Dart 层执行。
+  @IBAction func runCommand(_ sender: NSMenuItem) {
+    // 按快捷键时先问过界面了：到了菜单这里，是界面决定不响应（例如在输入框里按 ⌘↩）
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.modifierFlags.contains(.command) { return }
+    guard let command = sender.identifier?.rawValue else { return }
+    revealMainWindow()
+    desktopChannel?.invokeMethod("onMenuCommand", arguments: command)
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    guard menuItem.action == #selector(runCommand(_:)) else { return true }
+    return menuItem.identifier.map { menuCommands.contains($0.rawValue) } ?? false
+  }
+
+  /// 响应顶部菜单栏「帮助 → Clash Sing 帮助」：用浏览器打开官网，窗口不动。
   @IBAction func openHelp(_ sender: Any?) {
     desktopChannel?.invokeMethod("onOpenHelp", arguments: nil)
   }
@@ -197,6 +213,9 @@ class AppDelegate: FlutterAppDelegate {
       if let titles = call.arguments as? [String: String] {
         menuTitles?.apply(titles)
       }
+      result(nil)
+    case "setMenuCommands":
+      menuCommands = Set(call.arguments as? [String] ?? [])
       result(nil)
     case "getAutoStartEnabled":
       result(SMAppService.mainApp.status == .enabled)

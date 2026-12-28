@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart' show latencyTesting;
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -546,6 +547,15 @@ void main() {
     proxiesFocusGroup.value = 'proxy';
     await tester.pump();
     expect(proxiesFocusGroup.value, 'proxy', reason: '被嵌入的那一份拿走了');
+    // 测延迟的快捷键分两份：主页的归它，节点页的不归它
+    proxiesTestRequest.value++;
+    await tester.pump();
+    expect(latencyTesting.value, isFalse);
+    homeTestRequest.value++;
+    await tester.pump();
+    expect(latencyTesting.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 11));
   });
 
   testWidgets('电脑上嵌在主页里：比一张表宽时排成多列，铺满整个宽度；不够宽时仍是一张表（节点页选的视图不管这里）', (tester) async {

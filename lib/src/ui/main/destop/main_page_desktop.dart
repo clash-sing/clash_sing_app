@@ -27,7 +27,7 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/main_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/phase_announcer.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
-import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show proxiesSearchRequest, proxiesTestRequest;
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart' show homeTestRequest, proxiesSearchRequest, proxiesTestRequest;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -232,8 +232,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
             WidgetsBinding.instance.ensureVisualUpdate();
           }
         case DesktopCommand.testLatency:
-          // 只在节点页上测：别的页上看不到结果
-          if (!_logs && index == MainPageDesktop.proxiesBranch) proxiesTestRequest.value++;
+          (index == MainPageDesktop.homeBranch ? homeTestRequest : proxiesTestRequest).value++;
         default:
           break;
       }
@@ -262,6 +261,13 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       direct: direct,
       child: DesktopShortcuts(
         onCommand: run,
+        // 测延迟只在看得到结果的页上：节点页，和连着时列着节点的主页
+        unavailable: {
+          if (_logs ||
+              !(index == MainPageDesktop.proxiesBranch ||
+                  index == MainPageDesktop.homeBranch && phase == ConnectionPhase.connected && !direct))
+            DesktopCommand.testLatency,
+        },
         child: _ShellScaffold(
           child: WashBackground(
             phase: phase,

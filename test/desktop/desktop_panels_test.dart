@@ -155,14 +155,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(menu), findsOneWidget);
         expect(find.text(contextMenuShortcutLabel()), findsOneWidget);
-        // 「打开菜单」在「返回上一页」那一行（Esc）的后面
-        expect(tester.getRect(find.text(menu)).top, greaterThan(tester.getRect(find.text('Esc')).top));
+        // 「打开菜单」在「返回上一页」那一行的后面
+        expect(tester.getRect(find.text(menu)).top, greaterThan(tester.getRect(find.text(backShortcutLabel())).top));
         expect(find.text(latency), findsOneWidget);
         expect(find.text(speed), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
+
+    // Mac 上滚动条平时不出现（照系统设置），要有别的样子看得出下面还有
+    testWidgets('最小的窗口、macOS：放不下时下沿渐隐；Windows 有滚动条，不渐隐', (tester) async {
+      final context = await host(tester, size: const Size(520, 600));
+      showShortcutsSheet(context);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byKey(panel), matching: find.byType(ShaderMask)),
+        defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+      );
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
     // 最小的窗口里排成一栏、放不下：滚动条一直在，看得出下面还有（最后一行不会像是列表到底了）
     testWidgets('最小的窗口：放不下时滚动条一直看得到，不只在滚动、悬停时', (tester) async {

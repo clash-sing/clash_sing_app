@@ -546,6 +546,9 @@ class SZh extends S {
   String get menuAddSubscription => '添加订阅…';
 
   @override
+  String get menuTogglePower => '连接或断开';
+
+  @override
   String get menuClose => '关闭';
 
   @override
@@ -576,7 +579,13 @@ class SZh extends S {
   String get menuSelectAll => '全选';
 
   @override
+  String get menuSearch => '搜索节点或日志';
+
+  @override
   String get menuView => '显示';
+
+  @override
+  String get menuTestLatency => '测试延迟';
 
   @override
   String get menuWindow => '窗口';
@@ -594,7 +603,7 @@ class SZh extends S {
   String get menuHelp => '帮助';
 
   @override
-  String get menuHelpDocs => 'Clash Sing 使用帮助';
+  String get menuHelpDocs => 'Clash Sing 帮助';
 
   @override
   String get optionalInput => '选填';
@@ -2520,7 +2529,7 @@ class SZhHant extends SZh {
   String get menuAbout => '關於 Clash Sing';
 
   @override
-  String get menuSettings => '設定…';
+  String get menuSettings => '設定⋯';
 
   @override
   String get menuServices => '服務';
@@ -2541,7 +2550,10 @@ class SZhHant extends SZh {
   String get menuFile => '檔案';
 
   @override
-  String get menuAddSubscription => '新增訂閱…';
+  String get menuAddSubscription => '新增訂閱⋯';
+
+  @override
+  String get menuTogglePower => '連線或中斷連線';
 
   @override
   String get menuClose => '關閉';
@@ -2574,7 +2586,13 @@ class SZhHant extends SZh {
   String get menuSelectAll => '全選';
 
   @override
+  String get menuSearch => '搜尋節點或日誌';
+
+  @override
   String get menuView => '顯示方式';
+
+  @override
+  String get menuTestLatency => '測試延遲';
 
   @override
   String get menuWindow => '視窗';
@@ -2592,7 +2610,7 @@ class SZhHant extends SZh {
   String get menuHelp => '輔助說明';
 
   @override
-  String get menuHelpDocs => 'Clash Sing 使用說明';
+  String get menuHelpDocs => 'Clash Sing 輔助說明';
 
   @override
   String get optionalInput => '選填';

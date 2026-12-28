@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -152,28 +153,30 @@ class DesktopPanel extends StatelessWidget {
                   children: [
                     // 标题和内容放不下时自己滚动，键留在下面：说明里带着很长的名字、字号很大、
                     // 窗口很矮时不把键挤到窗口外面。放不下时滚动条一直显示（不只在滚动、悬停时；Mac 上照系统设置），
-                    // 被切在两行之间时也看得出下面还有。右边的内边距有 [_scrollbar] 挪进滚动区里，
+                    // 被切在两行之间时也看得出下面还有；Mac 上靠下沿渐隐。右边的内边距有 [_scrollbar] 挪进滚动区里，
                     // 一直显示的滑块落在这段空白里，不压在内容最右边；下面那排键也留出同样多，位置不变
                     Flexible(
                       child: ScrollbarTheme(
                         data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.only(right: _scrollbar),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: _title(context, DesktopLook.dialogTitle(tone)),
-                              ),
-                              if (message != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                        child: BottomFade.onMac(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(right: _scrollbar),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: _title(context, DesktopLook.dialogTitle(tone)),
                                 ),
-                              ?content,
-                            ],
+                                if (message != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Text(message, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+                                  ),
+                                ?content,
+                              ],
+                            ),
                           ),
                         ),
                       ),

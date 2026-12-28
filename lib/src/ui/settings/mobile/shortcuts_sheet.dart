@@ -37,7 +37,7 @@ void showShortcutsSheet(BuildContext context) {
               // 写全称：表里没有节点页的上下文，按钮上的短词（「测速」/ "Test"）看不出测的是什么
               row(l10n.testLatency, DesktopCommand.testLatency),
               row(l10n.addSubscription, DesktopCommand.addSubscription),
-              (l10n.shortcutBack, 'Esc'),
+              (l10n.shortcutBack, backShortcutLabel()),
               // 订阅行的更新、编辑、删除，规则行换去向，都在右键菜单里：键盘也要打得开
               (l10n.shortcutContextMenu, contextMenuShortcutLabel()),
             ]),

@@ -1127,6 +1127,12 @@ abstract class S {
   /// **'添加订阅…'**
   String get menuAddSubscription;
 
+  /// 菜单栏「文件」里：没连时连接，连着时断开
+  ///
+  /// In zh, this message translates to:
+  /// **'连接或断开'**
+  String get menuTogglePower;
+
   /// 菜单栏「文件」里：关闭窗口
   ///
   /// In zh, this message translates to:
@@ -1187,11 +1193,23 @@ abstract class S {
   /// **'全选'**
   String get menuSelectAll;
 
+  /// 菜单栏「编辑」里：打开节点页或日志页的搜索
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索节点或日志'**
+  String get menuSearch;
+
   /// 菜单栏：「显示」菜单
   ///
   /// In zh, this message translates to:
   /// **'显示'**
   String get menuView;
+
+  /// 菜单栏「显示」里：给列着的节点测延迟
+  ///
+  /// In zh, this message translates to:
+  /// **'测试延迟'**
+  String get menuTestLatency;
 
   /// 菜单栏：「窗口」菜单
   ///
@@ -1226,7 +1244,7 @@ abstract class S {
   /// 菜单栏「帮助」里：打开官网的使用帮助
   ///
   /// In zh, this message translates to:
-  /// **'Clash Sing 使用帮助'**
+  /// **'Clash Sing 帮助'**
   String get menuHelpDocs;
 
   /// No description provided for @optionalInput.
