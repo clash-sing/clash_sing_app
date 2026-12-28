@@ -117,8 +117,7 @@ class DesktopSidebar extends StatelessWidget {
     final l10n = S.of(context);
     final items = [
       (CsIcons.home, CsIconsFilled.home, l10n.navHome),
-      // 鼠标操作的平台用经纬线的地球：CsSymbols 里的那一个陆地是实心的，比另外几个重
-      (dense ? Icons.language : CsIcons.public, CsIconsFilled.public, l10n.navProxies),
+      (CsIcons.public, CsIconsFilled.public, l10n.navProxies),
       // 和订阅页的标题、按钮同一个词（手机底栏的位置窄，英文用短词 navProfiles）
       (CsIcons.bookmark, CsIconsFilled.bookmark, l10n.subscriptions),
       // 平板的页面标题写全称「附加规则」；鼠标操作的平台上标题和导航都用短词

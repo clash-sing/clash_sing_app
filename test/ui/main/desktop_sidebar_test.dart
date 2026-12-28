@@ -90,7 +90,7 @@ void main() {
   testWidgets('鼠标操作的平台：侧栏宽 232，图标 22，导航项之间拉开（每项 46 高、间隔 4）', (tester) async {
     await pump(tester, index: 0);
     expect(tester.getSize(find.byType(DesktopSidebar)).width, 232);
-    expect(tester.widget<Icon>(find.byIcon(Icons.language)).size, 22);
+    expect(tester.widget<Icon>(find.byIcon(CsIcons.public)).size, 22);
     final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
     expect(step, 50);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
@@ -170,18 +170,18 @@ void main() {
     }
   });
 
-  testWidgets('鼠标操作的平台：节点是一个线条的地球（经纬线），和另外五个一样轻', (tester) async {
+  testWidgets('鼠标操作的平台：选中节点时地球不换样子', (tester) async {
     for (final selected in [false, true]) {
       await pump(tester, index: selected ? 1 : 0);
-      expect(find.byIcon(Icons.language), findsOneWidget, reason: selected ? '选中' : '没选中');
+      expect(find.byIcon(CsIcons.public), findsOneWidget, reason: selected ? '选中' : '没选中');
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('平板：节点的地球和手机底栏是同一个，不用鼠标平台的经纬线那个', (tester) async {
+  testWidgets('节点的地球和手机底栏是同一个，不用经纬线的那个', (tester) async {
     await pump(tester, index: 0);
     expect(find.byIcon(CsIcons.public), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('鼠标操作的平台：选中的一项图标不换成实心的，六项一样，只靠底色和字重；平板照旧换成实心的', (tester) async {
     IconData iconOf(String label) => tester
@@ -199,7 +199,7 @@ void main() {
   testWidgets('Windows：标志的中心对着导航图标，应用名的左边对着导航文字', (tester) async {
     await pump(tester);
     final logo = tester.getRect(find.byType(SvgPicture)), title = tester.getRect(find.text('Clash Sing'));
-    expect(logo.center.dx, tester.getRect(find.byIcon(Icons.language)).center.dx);
+    expect(logo.center.dx, tester.getRect(find.byIcon(CsIcons.public)).center.dx);
     expect(title.left, tester.getRect(find.text('节点')).left);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
