@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -195,6 +196,40 @@ void main() {
       expect(menuTopLeft(tester).dy - at.dy, inInclusiveRange(0, 12));
     });
   });
+
+  testWidgets('比窗口还高的菜单：一打开，打勾的那一项就看得见；没有打勾的从头列起', (tester) async {
+    var checked = 50;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMenuBelow(context, [
+                for (var i = 0; i < 60; i++) ContextMenuItem(label: '示例组$i', checked: i == checked, onSelected: () {}),
+              ]),
+              child: const Text('target'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Scaffold));
+    bool shown(int i) {
+      final item = tester.getRect(find.text('示例组$i'));
+      return screen.contains(item.topLeft) && screen.contains(item.bottomRight);
+    }
+
+    for (final (at, first) in [(50, false), (59, false), (1, true), (-1, true)]) {
+      checked = at;
+      await tester.tap(find.text('target'));
+      await tester.pumpAndSettle();
+      expect(shown(math.max(at, 0)), isTrue, reason: '打勾的是第 $at 项');
+      expect(shown(0), first, reason: '打勾的是第 $at 项');
+      await tester.tapAt(const Offset(790, 5));
+      await tester.pumpAndSettle();
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android}));
 
   testWidgets('没有菜单项（内容被遮蔽、还没取到）：右键什么都不出', (tester) async {
     await tester.pumpWidget(app(withItems: false));

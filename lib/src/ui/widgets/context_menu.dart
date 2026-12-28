@@ -54,6 +54,12 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
   final tone = AppTone.of(context);
   // 有打勾的项时，别的项也空出那个位置：整个菜单的字从同一条线开始
   final marks = items.any((item) => item.checked != null);
+  // 菜单比窗口高时从头列起，打勾的那一项可能在下面看不见：打开后把它滚到中间
+  final checked = GlobalKey();
+  final checkedIndex = items.indexWhere((item) => item.checked == true);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (checked.currentContext case final item?) Scrollable.ensureVisible(item, alignment: 0.5);
+  });
   final picked = await showMenu<int>(
     context: context,
     // 开在最外层的导航器上：菜单开着的时候，下面的页面不再是最上面的一页，
@@ -94,6 +100,7 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
             children: [
               if (marks)
                 SizedBox(
+                  key: i == checkedIndex ? checked : null,
                   width: 26,
                   child: item.checked == true ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
