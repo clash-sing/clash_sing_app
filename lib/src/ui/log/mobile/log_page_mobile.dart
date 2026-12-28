@@ -18,6 +18,7 @@ import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -79,9 +80,22 @@ class _LogPageMobileState extends State<LogPageMobile> {
   final _scroll = ScrollController();
   var _follow = true;
 
+  /// 一往上走就不跟了，哪怕只走了几像素：还在跟的话，来一行新的就被拽回最底下，
+  /// 手指、触控板正在进行的这一次滚动也跟着断掉。
   void _onScroll() {
     final p = _scroll.position;
-    _follow = p.pixels >= p.maxScrollExtent - 24;
+    _follow = p.userScrollDirection != ScrollDirection.forward && p.pixels >= p.maxScrollExtent - 24;
+  }
+
+  /// 列表里现在有的行。跟着最新一行时就是收下的行；往上翻着看时，收下的行因为太多从最前面丢掉的
+  /// 那些还留在这里，不然每丢一行，正在看的内容就往上跑一行。
+  List<SingBoxLog> _rows = const [];
+
+  void _updateRows(List<SingBoxLog> logs) {
+    // 从最前面丢掉了几行。清空过的、中间全换掉了的找不到，照收下的行来
+    final dropped = _follow || logs.isEmpty ? 0 : _rows.indexOf(logs.first);
+    // 一直停在上面看：留着的也有个上限
+    _rows = dropped <= 0 || dropped > LogCubit.maxLogs ? logs : [..._rows.take(dropped), ...logs];
   }
 
   void _followToEnd([int tries = 3]) {
@@ -90,7 +104,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 列表短到一屏以内：已经没有「往上翻着看」的位置，回到跟着最新一行（没有滚动，监听里改不到）
     if (p.maxScrollExtent <= p.minScrollExtent) _follow = true;
     // 列表变短、位置被挪到了新的底部（这样挪不通知监听）：和自己滚到底一样，接着跟
-    if (p.pixels >= p.maxScrollExtent - 24) _follow = true;
+    if (p.pixels >= p.maxScrollExtent) _follow = true;
     if (!_follow || p.pixels >= p.maxScrollExtent) return;
     p.jumpTo(p.maxScrollExtent);
     // 列表的行是按需排的，总高度是估出来的：跳到底以后排出了新的行，底可能又往下挪了一点
@@ -142,6 +156,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final cubit = context.read<LogCubit>();
+    // 去了别的页时这一页留在树里：看不见就不跟着每一行日志重建，回来时一次补上
+    final showing = TickerMode.valuesOf(context).enabled;
     // 在桌面主框架里它是并排的一页：没有返回键，底色由框架画
     final inShell = DesktopShellScope.has(context);
     // 搜索、复制全部、每行的时间、断开后保留上一次的日志：鼠标操作的平台才有
@@ -174,7 +190,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       color: tone.card,
                       semanticLabel: l10n.copyAll,
                       onTap: () {
-                        final rows = filterLogs(cubit.visibleLogs, _query);
+                        final rows = filterLogs(cubit.visibleOf(_rows), _query);
                         // 筛完一行都没有：不往剪贴板里写空的，也不说「已复制」
                         if (rows.isEmpty) return;
                         copyText(context, logsAsText(rows));
@@ -251,7 +267,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
                       ),
                     ),
                   BlocBuilder<LogCubit, LogState>(
-                    builder: (context, logState) => _buildLogList(context, appColors, logState),
+                    buildWhen: (_, _) => showing,
+                    // 看不见的时候跳过了几次：不用传进来的那一份，读现在的
+                    builder: (context, _) => _buildLogList(context, appColors, cubit.state),
                   ),
                 ],
               ),
@@ -352,8 +370,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
   }
 
   Widget _buildLogList(BuildContext context, AppColors appColors, LogState logState) {
+    _updateRows(logState.logs);
     // 级别筛选只管看得到哪些行：关掉的级别不显示，行还留着
-    final visible = context.read<LogCubit>().visibleLogs;
+    final visible = context.read<LogCubit>().visibleOf(_rows);
     // 还没有日志：写一句说明，不留一整页空白。列表没了，之后来的行从最新一行开始跟
     if (logState.logs.isEmpty) {
       _follow = true;

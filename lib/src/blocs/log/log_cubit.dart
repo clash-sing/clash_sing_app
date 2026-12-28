@@ -126,7 +126,10 @@ class LogCubit extends Cubit<LogState> {
 
   /// 按现在的级别筛选显示出来的行（日志页的列表和「复制全部」都用它）。应用自己加的行
   /// （[addLocal]）和没有级别的行不受筛选影响。
-  List<SingBoxLog> get visibleLogs => [for (final log in state.logs) if (_visible(log)) log];
+  List<SingBoxLog> get visibleLogs => visibleOf(state.logs);
+
+  /// [rows] 里按现在的级别筛选显示出来的行。
+  List<SingBoxLog> visibleOf(List<SingBoxLog> rows) => [for (final log in rows) if (_visible(log)) log];
 
   bool _visible(SingBoxLog log) => log.level == null || state.levelFilters[log.level] != false || _local[log] == true;
 
