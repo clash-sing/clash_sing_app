@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -175,6 +176,12 @@ void main() {
       expect(find.byIcon(Icons.language), findsOneWidget, reason: selected ? '选中' : '没选中');
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('平板：节点的地球和手机底栏是同一个，不用鼠标平台的经纬线那个', (tester) async {
+    await pump(tester, index: 0);
+    expect(find.byIcon(CsIcons.public), findsOneWidget);
+    expect(find.byIcon(Icons.language), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('鼠标操作的平台：选中的一项图标不换成实心的，六项一样，只靠底色和字重；平板照旧换成实心的', (tester) async {
     IconData iconOf(String label) => tester

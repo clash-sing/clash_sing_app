@@ -144,8 +144,8 @@ void main() {
         FloatingBar(index: 0, onDestination: (_) {}, phase: ConnectionPhase.idle, onPower: () {}, hasSubscription: true),
       );
       expect(find.byIcon(CsIcons.playlistAdd), findsNothing);
-      // 线框的地球：和旁边几个描线图标一样轻，不像已经选中
-      expect(find.byIcon(Icons.language), findsOneWidget);
+      expect(find.byIcon(CsIcons.public), findsOneWidget);
+      expect(find.byIcon(Icons.language), findsNothing);
       expect(find.byIcon(CsIcons.bookmark), findsOneWidget);
       expect(find.byIcon(CsIcons.settings), findsOneWidget);
     });
