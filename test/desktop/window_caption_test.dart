@@ -33,6 +33,18 @@ void main() {
     }
   });
 
+  testWidgets('macOS：窗口顶上同样留出一条，和 Windows 一样高，给系统的红黄绿三个按钮；自己不画按钮，整条能拖动窗口', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: WindowCaptionBar(child: Text('内容')))),
+    );
+    expect(find.byType(WindowCaptionButton), findsNothing);
+    final bar = tester.getRect(find.byKey(const ValueKey('window-caption')));
+    expect(bar.top, 0);
+    expect(bar.height, WindowCaptionBar.height);
+    expect(tester.getRect(find.byType(DragToMoveArea)), bar);
+    expect(tester.getRect(find.text('内容')).top, greaterThanOrEqualTo(bar.bottom));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('Windows：三个按钮各有读屏名称', (tester) async {
     final handle = tester.ensureSemantics();
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;

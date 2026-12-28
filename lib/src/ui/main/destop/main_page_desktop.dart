@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -417,8 +418,8 @@ class _Sheet extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     const radius = BorderRadiusDirectional.only(topStart: Radius.circular(DesktopLook.sheetRadius));
     return Padding(
-      // Windows 上面是窗口的顶条（WindowCaptionBar，包在应用最外层），已经隔开了：上面不再留
-      padding: EdgeInsets.only(top: defaultTargetPlatform == TargetPlatform.windows ? 0 : 10),
+      // 上面是窗口的顶条（WindowCaptionBar，包在应用最外层）时已经隔开了：上面不再留
+      padding: EdgeInsets.only(top: ownsTitleBar(defaultTargetPlatform) ? 0 : 10),
       child: ClipRRect(
         borderRadius: radius,
         child: DecoratedBox(

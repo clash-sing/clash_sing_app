@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// 桌面侧栏：品牌、五个导航项、底部的状态词和电源键。电源键在侧栏里，所以每一页都在。
 void main() {
@@ -93,6 +94,14 @@ void main() {
     expect(tester.widget<Icon>(find.byIcon(Icons.language)).size, 22);
     final step = tester.getTopLeft(find.text('订阅')).dy - tester.getTopLeft(find.text('节点')).dy;
     expect(step, 46);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('macOS 的侧栏和 Windows 一样：最上面是标志和应用名，也能拖动窗口', (tester) async {
+    await pump(tester, index: 0);
+    final name = find.text('Clash Sing');
+    expect(name, findsOneWidget);
+    expect(find.ancestor(of: name, matching: find.byType(DragToMoveArea)), findsOneWidget);
+    expect(tester.getTopLeft(find.text('主页')).dy, greaterThan(tester.getBottomLeft(name).dy));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('五个导航项都带名字；点哪一项就回调哪一项', (tester) async {

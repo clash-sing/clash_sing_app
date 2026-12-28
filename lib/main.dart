@@ -281,9 +281,8 @@ Future<void> prepareDesktopWindow() async {
     size: size,
     minimumSize: minimumWindowSize,
     title: 'Clash Sing',
-    // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
-    // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
-    // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
+    // Windows、macOS 不要系统标题栏（它的灰和界面的底色对不上）：窗口顶上那一条见 WindowCaptionBar，
+    // Windows 的三个按钮自己画，macOS 的红黄绿由系统画在那一条的左边。Linux 仍是系统标题栏
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
     position: position,
   );
@@ -499,7 +498,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
+                        // 窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
                         // 底色又在它外面
                         child: isDesktopPlatform
                             ? WindowWash(

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -32,16 +33,11 @@ class DesktopSidebar extends StatelessWidget {
     this.logsSelected = false,
     this.status,
     this.dense,
-    this.titleBarInset,
     this.rail = false,
   });
 
   /// 只剩图标的窄侧栏（鼠标操作的平台上窗口窄的时候）：名称放进悬停提示，底部只留连接开关。
   final bool rail;
-
-  /// 窗口没有独立的标题栏、内容顶到最上面（现在只有 macOS）：侧栏最上面一条给窗口的三个
-  /// 按钮让位，不写应用名（系统菜单栏里有），整条能拖动窗口。默认跟着平台。
-  final bool? titleBarInset;
 
   /// 按鼠标的尺寸排（导航项矮一些，没选中的平时没有底色）。默认跟着平台：电脑上是，
   /// 走这个框架的平板不是。
@@ -113,7 +109,6 @@ class DesktopSidebar extends StatelessWidget {
   Widget _build(BuildContext context) {
     final dense = this.dense ?? isDesktopPlatform;
     final desk = DesktopTone.of(context);
-    final titleBarInset = this.titleBarInset ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final items = [
@@ -157,13 +152,7 @@ class DesktopSidebar extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (titleBarInset)
-                // macOS：这一条是窗口的顶，红黄绿三个按钮在它的左边。不写应用名（系统菜单栏里有），
-                // 整条能拖动窗口
-                // ignore: prefer_const_constructors
-                DragToMoveArea(child: const SizedBox(height: 30, width: double.infinity))
-              else
-              // 品牌一行：和页面标题同一条基线。没有系统标题栏的平台（Windows）上这一行能拖动窗口
+              // 品牌一行：和页面标题同一条基线。没有系统标题栏的平台（见 ownsTitleBar）上这一行能拖动窗口
               _Draggable(
                 child: SizedBox(
                 height: 44,
@@ -439,7 +428,7 @@ class _RailHintState extends State<_RailHint> {
   }
 }
 
-/// Windows 上没有系统标题栏：包住的这一块能拖动窗口。别的平台原样返回。
+/// 没有系统标题栏的平台上（见 [ownsTitleBar]）：包住的这一块能拖动窗口。别的平台原样返回。
 class _Draggable extends StatelessWidget {
   const _Draggable({required this.child});
 
@@ -447,5 +436,5 @@ class _Draggable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? DragToMoveArea(child: child) : child;
+      ownsTitleBar(defaultTargetPlatform) ? DragToMoveArea(child: child) : child;
 }

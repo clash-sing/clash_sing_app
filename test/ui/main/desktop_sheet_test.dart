@@ -21,6 +21,7 @@ void main() {
     final sheet = tester.getRect(find.byWidget(sheetOf(tester)));
     expect(sheet.right, 1000);
     expect(sheet.bottom, 700);
+    expect(sheet.top, 0, reason: '上面是窗口的顶条，已经隔开了');
     expect(sheet.left, DesktopSidebar.width);
 
     final radius = sheetOf(tester).borderRadius.resolve(TextDirection.ltr);

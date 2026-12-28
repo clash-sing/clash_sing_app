@@ -721,40 +721,25 @@ void main() {
     });
   });
 
-  group('窗口没有独立标题栏时的侧栏', () {
-    Widget bar({required bool inset}) => Row(
-      children: [
-        DesktopSidebar(
-          index: 0,
-          onDestination: (_) {},
-          phase: ConnectionPhase.idle,
-          hasSubscription: true,
-          onPower: () {},
-          dense: true,
-          titleBarInset: inset,
-        ),
-        const Expanded(child: SizedBox()),
-      ],
+  testWidgets('Linux 用系统的标题栏：侧栏顶上写应用名，这一行不拖动窗口', (tester) async {
+    await pump(
+      tester,
+      Row(
+        children: [
+          DesktopSidebar(
+            index: 0,
+            onDestination: (_) {},
+            phase: ConnectionPhase.idle,
+            hasSubscription: true,
+            onPower: () {},
+          ),
+          const Expanded(child: SizedBox()),
+        ],
+      ),
     );
-
-    testWidgets('最上面一条给窗口的三个按钮让位：不写应用名，这一条能拖动窗口；导航项在它下面', (tester) async {
-      await pump(tester, bar(inset: true));
-      expect(find.text('Clash Sing'), findsNothing);
-      final strip = find.byType(DragToMoveArea);
-      expect(strip, findsOneWidget);
-      expect(tester.getRect(strip).height, greaterThanOrEqualTo(28));
-      expect(
-        tester.getRect(find.byKey(const ValueKey('slide-grid-item-0'))).top,
-        greaterThanOrEqualTo(tester.getRect(strip).bottom),
-      );
-    });
-
-    testWidgets('有系统标题栏时：侧栏顶上写应用名，没有拖动条', (tester) async {
-      await pump(tester, bar(inset: false));
-      expect(find.text('Clash Sing'), findsOneWidget);
-      expect(find.byType(DragToMoveArea), findsNothing);
-    });
-  });
+    expect(find.text('Clash Sing'), findsOneWidget);
+    expect(find.byType(DragToMoveArea), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   group('连接开关的各种状态', () {
     Widget lone(ConnectionPhase phase, VoidCallback onTap) => MaterialApp(

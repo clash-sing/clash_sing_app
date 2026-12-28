@@ -52,7 +52,6 @@ void main() {
                 hasSubscription: true,
                 onPower: () {},
                 dense: true,
-                titleBarInset: false,
               ),
               const Expanded(child: SizedBox()),
             ],

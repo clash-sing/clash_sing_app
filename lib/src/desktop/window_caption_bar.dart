@@ -16,8 +16,9 @@ import 'package:window_manager/window_manager.dart';
 bool ownsTitleBar(TargetPlatform platform) =>
     !kIsWeb && (platform == TargetPlatform.windows || platform == TargetPlatform.macOS);
 
-/// Windows：窗口顶上的一条。右边是最小化、最大化（或还原）、关闭，其余整条能拖动窗口，
-/// 双击最大化。别的平台原样返回 [child]。
+/// 不要系统标题栏的平台（见 [ownsTitleBar]）上，窗口顶上的一条：整条能拖动窗口，双击最大化。
+/// Windows 的最小化、最大化（或还原）、关闭画在它的右边；macOS 的红黄绿三个按钮由系统画在它的
+/// 左边，这里只留出位置。别的平台原样返回 [child]。
 ///
 /// 这一条没有自己的底色：透出下面的窗口外框，和侧栏是同一块。
 class WindowCaptionBar extends StatefulWidget {
@@ -25,7 +26,7 @@ class WindowCaptionBar extends StatefulWidget {
 
   final Widget child;
 
-  /// 和系统标题栏按钮同高。
+  /// 和 Windows 的标题栏按钮同高。macOS 的三个按钮中心离窗口顶边 16，正好在这一条的正中。
   static const double height = 32;
 
   @override
@@ -35,12 +36,15 @@ class WindowCaptionBar extends StatefulWidget {
 class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowListener {
   bool _maximized = false;
 
-  bool get _active => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  bool get _active => ownsTitleBar(defaultTargetPlatform);
+
+  /// 三个按钮由这里画（macOS 的由系统画）。
+  bool get _drawsButtons => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
     super.initState();
-    if (!_active) return;
+    if (!_drawsButtons) return;
     DesktopWindow.instance.addListener(this);
     _listening = true;
     _sync();
@@ -115,11 +119,6 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
   @override
   Widget build(BuildContext context) {
     if (!_active) return widget.child;
-    // 深蓝是斜着扫过这个角的，三个按钮各按自己的位置换颜色
-    final minimize = _brightnessOf(context, 2);
-    final maximize = _brightnessOf(context, 1);
-    final close = _brightnessOf(context, 0);
-    final l10n = Localizations.of<S>(context, S);
     return Column(
       children: [
         // 对话框开着时后面的界面是压暗的：这一条在导航器外面，自己跟着压暗，不留一道分界
@@ -142,56 +141,67 @@ class _WindowCaptionBarState extends State<WindowCaptionBar> with DesktopWindowL
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
+              // Windows 右键：系统的窗口菜单（还原、移动、大小、最小化、最大化、关闭）。标题栏是自己画的，
               // 不接的话这个菜单就没有入口
               Expanded(
                 child: GestureDetector(
                   key: const ValueKey('window-caption-drag'),
                   behavior: HitTestBehavior.translucent,
-                  onSecondaryTapUp: (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition)),
+                  onSecondaryTapUp: _drawsButtons
+                      ? (details) => _run(() => DesktopWindow.instance.showSystemMenu(details.globalPosition))
+                      : null,
                   // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
                   // ignore: prefer_const_constructors
                   child: DragToMoveArea(child: const SizedBox.expand()),
                 ),
               ),
-              // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
-              AnimatedOpacity(
-                opacity: _focused ? 1 : 0.45,
-                duration: Motion.fade,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _named(
-                      l10n?.windowMinimize,
-                      () => _run(DesktopWindow.instance.minimize),
-                      (onPressed) => WindowCaptionButton.minimize(brightness: minimize, onPressed: onPressed),
-                    ),
-                    if (_maximized)
-                      _named(
-                        l10n?.windowRestore,
-                        () => _run(DesktopWindow.instance.unmaximize),
-                        (onPressed) => WindowCaptionButton.unmaximize(brightness: maximize, onPressed: onPressed),
-                      )
-                    else
-                      _named(
-                        l10n?.windowMaximize,
-                        () => _run(DesktopWindow.instance.maximize),
-                        (onPressed) => WindowCaptionButton.maximize(brightness: maximize, onPressed: onPressed),
-                      ),
-                    _named(
-                      l10n?.windowClose,
-                      () => _run(DesktopWindow.instance.requestClose),
-                      (onPressed) => WindowCaptionButton.close(brightness: close, onPressed: onPressed),
-                    ),
-                  ],
-                ),
-              ),
+              if (_drawsButtons) _buttons(context),
             ],
           ),
         ),
         ),
         Expanded(child: widget.child),
       ],
+    );
+  }
+
+  Widget _buttons(BuildContext context) {
+    // 深蓝是斜着扫过这个角的，三个按钮各按自己的位置换颜色
+    final minimize = _brightnessOf(context, 2);
+    final maximize = _brightnessOf(context, 1);
+    final close = _brightnessOf(context, 0);
+    final l10n = Localizations.of<S>(context, S);
+    // 窗口不在前台：三个按钮变淡（系统画的窗口也这样）
+    return AnimatedOpacity(
+      opacity: _focused ? 1 : 0.45,
+      duration: Motion.fade,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _named(
+            l10n?.windowMinimize,
+            () => _run(DesktopWindow.instance.minimize),
+            (onPressed) => WindowCaptionButton.minimize(brightness: minimize, onPressed: onPressed),
+          ),
+          if (_maximized)
+            _named(
+              l10n?.windowRestore,
+              () => _run(DesktopWindow.instance.unmaximize),
+              (onPressed) => WindowCaptionButton.unmaximize(brightness: maximize, onPressed: onPressed),
+            )
+          else
+            _named(
+              l10n?.windowMaximize,
+              () => _run(DesktopWindow.instance.maximize),
+              (onPressed) => WindowCaptionButton.maximize(brightness: maximize, onPressed: onPressed),
+            ),
+          _named(
+            l10n?.windowClose,
+            () => _run(DesktopWindow.instance.requestClose),
+            (onPressed) => WindowCaptionButton.close(brightness: close, onPressed: onPressed),
+          ),
+        ],
+      ),
     );
   }
 }
