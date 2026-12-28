@@ -60,6 +60,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   bool _byMouse = false;
   bool _originalOpen = false;
 
+  /// 自带的规则里点开看全部值的是第几条。
+  final Set<int> _openOriginals = {};
+
   final _scroll = ScrollController();
 
   /// 刚加的那一行：亮一下，看得出加在了哪里。
@@ -73,6 +76,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       _picked.clear();
       _anchor = null;
       _originalOpen = false;
+      _openOriginals.clear();
     }
   }
 
@@ -147,7 +151,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   void _focusRow(int id) {
     final node = _nodeOf(id);
     node.requestFocus();
-    if (node.context case final row?) {
+    // 那一行滚远了、还没建出来：先滚到它那里，建出来时焦点落上去
+    if (node.context == null || !node.context!.mounted) unawaited(_reveal(id));
+    if (node.context case final row? when row.mounted) {
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
@@ -580,7 +586,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                             count: originalRows.length,
                             appDefault: state.appDefault,
                             open: _originalOpen,
-                            onTap: () => setState(() => _originalOpen = !_originalOpen),
+                            onTap: () => setState(() {
+                              _originalOpen = !_originalOpen;
+                              _openOriginals.clear();
+                            }),
                           ),
                         ),
                       ),
@@ -589,7 +598,14 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                           padding: inset,
                           sliver: SliverList.builder(
                             itemCount: originalRows.length,
-                            itemBuilder: (context, i) => OriginalRuleTableRow(row: originalRows[i], columns: columns),
+                            itemBuilder: (context, i) => OriginalRuleTableRow(
+                              row: originalRows[i],
+                              columns: columns,
+                              open: _openOriginals.contains(i),
+                              onTap: () => setState(() {
+                                if (!_openOriginals.remove(i)) _openOriginals.add(i);
+                              }),
+                            ),
                           ),
                         ),
                     ],

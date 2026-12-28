@@ -218,7 +218,33 @@ class RuleTableRow extends StatefulWidget {
   State<RuleTableRow> createState() => _RuleTableRowState();
 }
 
-class _RuleTableRowState extends State<RuleTableRow> {
+class _RuleTableRowState extends State<RuleTableRow> with AutomaticKeepAliveClientMixin {
+  /// 键盘焦点在这一行（确认框开着时，关掉以后要回到这一行）：滚远了也不拆掉。拆掉的话焦点丢到表格
+  /// 外面，删除、取消选中、上下键都没有反应。
+  @override
+  bool get wantKeepAlive => widget.focusNode.enclosingScope?.focusedChild == widget.focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(updateKeepAlive);
+  }
+
+  @override
+  void didUpdateWidget(RuleTableRow old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode == widget.focusNode) return;
+    old.focusNode.removeListener(updateKeepAlive);
+    widget.focusNode.addListener(updateKeepAlive);
+    updateKeepAlive();
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(updateKeepAlive);
+    super.dispose();
+  }
+
   /// 去向的菜单开着：鼠标已经在菜单上了，这一行仍是停着的样子，看得出在改哪一条。
   bool _menuOpen = false;
 
@@ -291,6 +317,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final entry = widget.entry;
@@ -507,57 +534,59 @@ class OriginalRulesHeader extends StatelessWidget {
 }
 
 /// 配置自带的一条规则：和上面同样的三列，只能看。点一下列出全部的值。
-class OriginalRuleTableRow extends StatefulWidget {
-  const OriginalRuleTableRow({super.key, required this.row, required this.columns});
+class OriginalRuleTableRow extends StatelessWidget {
+  const OriginalRuleTableRow({
+    super.key,
+    required this.row,
+    required this.columns,
+    required this.open,
+    required this.onTap,
+  });
 
   final OriginalRuleRow row;
   final RuleColumns columns;
 
-  @override
-  State<OriginalRuleTableRow> createState() => _OriginalRuleTableRowState();
-}
-
-class _OriginalRuleTableRowState extends State<OriginalRuleTableRow> {
-  bool _open = false;
+  /// 列出全部的值。由页面记着：行滚远了会拆掉，放在行里的话再回来就合上了。
+  final bool open;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final row = widget.row;
     // 「是不是局域网地址」这种开关型的规则没有值：名字写在内容里
     final lan = row.type == 'ip_is_private';
     final values = !lan
         ? row.values
         : [row.values.first == 'true' ? l10n.ruleLabelIpIsPrivate : '${l10n.ruleLabelIpIsPrivate} · ${l10n.no}'];
     final type = lan ? l10n.ruleGroupAddresses : row.typeLabel(context);
-    final text = _open ? ruleValuesText(l10n, values) : ruleValuesSummary(l10n, values);
+    final text = open ? ruleValuesText(l10n, values) : ruleValuesSummary(l10n, values);
     final target = row.targetLabel(l10n);
     return HoverBuilder(
       builder: (context, hovered) => Pressable(
         scale: 1,
         hoverDim: false,
-        expanded: _open,
+        expanded: open,
         focusRadius: PointerDensity.rowRadius,
         semanticLabel: [
           text.replaceAll('\n', l10n.a11ySeparator),
           type,
           l10n.a11yRuleTarget(target),
         ].join(l10n.a11ySeparator),
-        onTap: () => setState(() => _open = !_open),
+        onTap: onTap,
         child: Container(
           constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: _open ? 9 : 0),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: open ? 9 : 0),
           decoration: BoxDecoration(
             borderRadius: PointerDensity.rowRadius,
-            color: hovered || _open ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
+            color: hovered || open ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
           ),
-          child: widget.columns.layout(
+          child: columns.layout(
             content: Text(
               text,
-              maxLines: _open ? null : 1,
-              overflow: _open ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppType.s13, height: _open ? 1.5 : null, color: tone.ink),
+              maxLines: open ? null : 1,
+              overflow: open ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: TextStyle(fontSize: AppType.s13, height: open ? 1.5 : null, color: tone.ink),
             ),
             type: Text(
               type,

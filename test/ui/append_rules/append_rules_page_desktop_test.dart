@@ -27,6 +27,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1060,6 +1061,58 @@ void main() {
       expect(key('rules-selection'), findsNothing);
     }, variant: windows);
 
+    testWidgets('选中一行以后把它滚出去：Delete、上下键、全选、Esc 照样有效', (tester) async {
+      await pump(tester, seed: [for (var i = 100; i < 300; i++) ('domain_suffix', 'r$i.example.com', 'direct')]);
+      final list = tester
+          .state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)))
+          .position;
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('r103.example.com'));
+      await tester.pumpAndSettle();
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 1 条'), findsOneWidget);
+      // 取消以后再按一次还有效：确认框关掉，焦点回到表格
+      for (var i = 0; i < 2; i++) {
+        await press(LogicalKeyboardKey.delete);
+        expect(find.text('确认删除'), findsOneWidget, reason: '第 ${i + 1} 次');
+        await press(LogicalKeyboardKey.escape);
+        expect(find.text('确认删除'), findsNothing);
+        expect(list.pixels, 4000);
+      }
+      // 向下：选中下一条，滚回来看得见
+      await press(LogicalKeyboardKey.arrowDown);
+      final next = tester.getRect(row('r104.example.com'));
+      expect(tester.getRect(find.byType(CustomScrollView)).expandToInclude(next), tester.getRect(find.byType(CustomScrollView)));
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.delete);
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(stored(), isNot(contains('domain_suffix=r104.example.com>direct')));
+      expect(stored(), hasLength(199));
+
+      list.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('r103.example.com'));
+      await tester.pumpAndSettle();
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      final held = defaultTargetPlatform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 199 条'), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(key('rules-selection'), findsNothing);
+      expect(list.pixels, 4000);
+    }, variant: both);
+
     testWidgets('只用键盘：Tab 到一行，Delete 删的是这一行；一行只停一次', (tester) async {
       await pump(tester, seed: three);
       await tester.tap(input);
@@ -1243,6 +1296,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('z.example.com'), findsOneWidget);
     expect(key('rules-selection'), findsNothing);
+  }, variant: windows);
+
+  testWidgets('订阅自带的规则：点开看全部值的那一条，滚远再回来还是开着', (tester) async {
+    await pump(
+      tester,
+      groups: ['节点选择'],
+      builtIn: [
+        for (var i = 100; i < 300; i++)
+          {
+            'domain_suffix': [for (final part in ['x', 'y', 'z']) '$part$i.example.com'],
+            'outbound': '节点选择',
+          },
+      ],
+    );
+    await tester.tap(key('original-rules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('x102.example.com, y102.example.com 等 3 个'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('z102.example.com'), findsOneWidget);
+    final list = tester
+        .state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)))
+        .position;
+    list.jumpTo(3000);
+    await tester.pumpAndSettle();
+    list.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('z102.example.com'), findsOneWidget);
+    expect(find.textContaining('z103.example.com'), findsNothing);
+    // 整组收起再点开：每一条都是合着的
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(key('original-rules'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('z102.example.com'), findsNothing);
   }, variant: windows);
 
   testWidgets('触控的平台不变：仍是原来的添加入口', (tester) async {
