@@ -81,6 +81,30 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(shade(tester, 1), 1);
+    // 移开、再移上去：每一次都直接变
+    for (var i = 0; i < 2; i++) {
+      await mouse.moveTo(const Offset(400, 400));
+      await tester.pump();
+      await tester.pump();
+      expect(shade(tester, 1), 0);
+      await mouse.moveTo(const Offset(100, 66));
+      await tester.pump();
+      await tester.pump();
+      expect(shade(tester, 1), 1);
+    }
+  }, variant: desktop);
+
+  testWidgets('刚移上去、底色还没出来就移开：不报错，再移上去照常出现', (tester) async {
+    final mouse = await open(tester);
+    await mouse.moveTo(const Offset(100, 66));
+    await tester.pump();
+    await mouse.moveTo(const Offset(400, 400));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(shade(tester, 1), 0);
+    await mouse.moveTo(const Offset(100, 66));
+    await tester.pumpAndSettle();
+    expect(shade(tester, 1), 1);
   }, variant: desktop);
 
   testWidgets('空隙只算停留，点它不切换；最上、最下、左右两边不伸出这一组', (tester) async {
@@ -90,7 +114,8 @@ void main() {
     expect([for (var i = 0; i < 4; i++) shade(tester, i)], [0, 0, 0, 0]);
     // 焦点框画在格子外面一点：不能因为留了空隙被裁掉
     final stack = tester.renderObject(find.descendant(of: find.byType(SlideGrid), matching: find.byType(Stack)).first);
-    for (final item in find.byWidgetPredicate((w) => w is Positioned).evaluate()) {
+    final inside = find.descendant(of: find.byType(SlideGrid), matching: find.byWidgetPredicate((w) => w is Positioned));
+    for (final item in inside.evaluate()) {
       final box = item.findRenderObject()! as RenderBox;
       final at = box.localToGlobal(Offset.zero, ancestor: stack) & box.size;
       expect((Offset.zero & (stack as RenderBox).size).expandToInclude(at), Offset.zero & stack.size);
