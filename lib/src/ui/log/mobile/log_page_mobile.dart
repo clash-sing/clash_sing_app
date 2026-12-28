@@ -271,9 +271,9 @@ class _LogPageMobileState extends State<LogPageMobile> {
     }
     p.pointerScroll(delta);
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
-    if (event.logicalKey == LogicalKeyboardKey.end) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: true));
-    }
+    final end = event.logicalKey == LogicalKeyboardKey.end;
+    // 往下翻一页也可能正好到底：那时底是在排版里定下来的，不经过 [_onScroll]，在这里看一次到没到
+    if (delta > 0) WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd(asked: end));
     return KeyEventResult.handled;
   }
 

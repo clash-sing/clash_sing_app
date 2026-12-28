@@ -201,4 +201,19 @@ void main() {
       await expectStaysAtEnd(tester, p);
     }
   }, variant: desktop);
+
+  testWidgets('行高长短不一，用 PageDown 回到最后一行：再来新行时接着跟', (tester) async {
+    final p = await open(tester, long: true);
+    push(8);
+    await tester.pumpAndSettle();
+    for (final distance in [420.0, 450.0, 480.0]) {
+      await wheelUp(tester, p, distance);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(p.pixels, p.maxScrollExtent, reason: '翻上去 $distance，一页就回到底');
+      push(5);
+      await tester.pumpAndSettle();
+      expect(p.pixels, p.maxScrollExtent, reason: '翻上去 $distance 再回来，接着跟新行');
+    }
+  }, variant: desktop);
 }
