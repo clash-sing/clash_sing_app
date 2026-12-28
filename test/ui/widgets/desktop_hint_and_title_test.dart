@@ -65,6 +65,7 @@ void main() {
 
     // CsSansSC 里汉字墨迹的中心在基线上方 0.385 个字号
     expect(await below('搜索节点'), closeTo(0.385 * 13 * kDesktopTextScale, 0.6));
+    expect(await below('Search'), closeTo(5.1, 0.3));
   });
 
   testWidgets('标题里「」」后面紧跟着问号：两个标点之间不空出半个字以上', (tester) async {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
@@ -163,4 +164,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, stringContainsInOrder(['line 189;', 'line 190;', 'line 191;']));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('选着文字，来了一两百行，再全选：正在看的行不离开', (tester) async {
+    final p = await open(tester, 200);
+    await select(tester, 190);
+    push(150);
+    await tester.pumpAndSettle();
+    final at = p.pixels;
+    final y = tester.getTopLeft(row(190)).dy;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(p.pixels, at);
+    expect(tester.getTopLeft(row(190)).dy, y);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('往上翻着看时来了很多行，再用触控板甩到最底下，还在动的时候又来几行：列表不空出一块', (tester) async {
+    final p = await open(tester, 200);
+    p.jumpTo(p.maxScrollExtent - 1000);
+    await tester.pumpAndSettle();
+    push(1000);
+    await tester.pumpAndSettle();
+    // 总高度是估出来的：走近一次准一些
+    for (var i = 0; i < 6; i++) {
+      p.jumpTo(p.maxScrollExtent - 600);
+      await tester.pumpAndSettle();
+    }
+    await tester.trackpadFling(list, const Offset(0, -300), 4000);
+    var frames = 0;
+    // 停在离最底下不到 24 像素、还在动的那一刻
+    while (p.pixels < p.maxScrollExtent - 24 && frames++ < 2000) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(p.isScrollingNotifier.value, isTrue, reason: '还在动');
+    var worst = 0.0;
+    for (var i = 0; i < 60; i++) {
+      if (i % 5 == 0) push(3);
+      await tester.pump(const Duration(milliseconds: 16));
+      worst = math.max(worst, p.pixels - p.maxScrollExtent);
+    }
+    expect(worst, lessThan(300), reason: '超出最底下最多多少');
+    await tester.pumpAndSettle();
+    expect(p.pixels, p.maxScrollExtent);
+    expect(row(n - 1).hitTestable(), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('离最底下很远、还在往下甩的时候按 End：直接到最后一行，列表不空出一块', (tester) async {
+    final p = await open(tester, 200);
+    p.jumpTo(p.maxScrollExtent - 1000);
+    await tester.pumpAndSettle();
+    push(3000);
+    await tester.pumpAndSettle();
+    await tester.trackpadFling(list, const Offset(0, -300), 4000);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(p.isScrollingNotifier.value, isTrue, reason: '还在动');
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(p.pixels, p.maxScrollExtent);
+    expect(row(n - 1).hitTestable(), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

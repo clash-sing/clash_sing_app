@@ -75,6 +75,34 @@ class LogPageMobile extends StatefulWidget {
   State<LogPageMobile> createState() => _LogPageMobileState();
 }
 
+/// 换了分界的那一帧，在排版里就把位置定到最底下。别的时候和系统默认一样。
+///
+/// 分界一换，总高度可能从几万变成一两千。位置在这一帧里刚动过的话，框架不把它收回来，
+/// 列表会空着，从很远的地方慢慢弹回来。
+class _ToEndPhysics extends ScrollPhysics {
+  const _ToEndPhysics(this.toEnd, {super.parent});
+
+  final bool Function() toEnd;
+
+  @override
+  _ToEndPhysics applyTo(ScrollPhysics? ancestor) => _ToEndPhysics(toEnd, parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) => !isScrolling && toEnd()
+      ? newPosition.maxScrollExtent
+      : super.adjustPositionForNewDimensions(
+          oldPosition: oldPosition,
+          newPosition: newPosition,
+          isScrolling: isScrolling,
+          velocity: velocity,
+        );
+}
+
 class _LogPageMobileState extends State<LogPageMobile> {
   /// 搜索：只看含这几个字的行。
   final _search = TextEditingController();
@@ -95,11 +123,15 @@ class _LogPageMobileState extends State<LogPageMobile> {
     if (selecting == _selecting) return;
     _selecting = selecting;
     if (selecting) return;
-    if (!_follow || !_scroll.hasClients || !_farFromEnd) return _followToEnd();
-    // 选着的时候来了几千行：不排中间的。全选会先取消选择、马上又选上，等这一下过完还没选着才换，
-    // 不然刚选上的行被换掉
+    // 全选会先取消选择、马上又选上：等这一下过完还没选着才走，不然正在看的行离开视线
     scheduleMicrotask(() {
-      if (mounted && !_selecting) _restartNearEnd();
+      if (!mounted || _selecting) return;
+      // 选着的时候来了几千行：不排中间的
+      if (_follow && _scroll.hasClients && _farFromEnd) {
+        _restartNearEnd();
+      } else {
+        _followToEnd();
+      }
     });
   }
 
@@ -125,6 +157,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
   /// 只能从这里一行一行排过去；从最前面排起的话，收满 5000 行时到最底下要停一两秒。
   SingBoxLog? _anchor;
 
+  /// 这一帧换了分界，而且跟着最新一行：排版时就停在最底下（见 [_ToEndPhysics]），不等排完再跳。
+  bool _toEnd = false;
+  late final _physics = _ToEndPhysics(() => _toEnd);
+
   /// 分在第几行。人在看的时候尽量不换：换了，内容在屏幕上的位置就变了。
   int _anchorIn(List<SingBoxLog> logs) {
     // 分界往后的行至少铺满一屏（一行连同细线不低于 20），不然最底下会空一块
@@ -139,8 +175,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
       }
     }
     // 跟着最新一行时分界离得太远（离开这一页以后来了几千行）：到最底下要把中间的都排一遍，换近一点
-    final far = _follow && !_selecting && logs.length - at > 10 * screen;
-    if (at < 0 || far || logs.length - at < screen) at = math.max(0, logs.length - 2 * screen);
+    // 还在滚（甩到底、在底上回弹）的时候不换：这一次滚动会接着走原来的路线，把列表带到很远的地方
+    final moving = _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
+    final far = _follow && !_selecting && !moving && logs.length - at > 10 * screen;
+    if (at < 0 || far || logs.length - at < screen) {
+      at = math.max(0, logs.length - 2 * screen);
+      if (_follow && !_selecting) _toEnd = true;
+    }
     _anchor = logs[at];
     return at;
   }
@@ -158,6 +199,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
 
   /// 从最后几屏重新排起，再到最底下：中间的不用排。
   void _restartNearEnd() {
+    // 正在甩的先停住，不然重排以后从很远的地方弹回来
+    _scroll.jumpTo(_scroll.offset);
     _follow = true;
     setState(() => _anchor = null);
     // 总高度是估出来的：排出新的行以后底可能又往下挪，再补几次，停在真正的最后一行
@@ -554,7 +597,10 @@ class _LogPageMobileState extends State<LogPageMobile> {
     // 鼠标操作的平台上，一行的字和别的页对齐
     final side = isDesktopPlatform ? DesktopLook.textEdge : 20.0;
     // 列表按新的行排好以后，停在最底下的接着到最底下
-    WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _toEnd = false;
+      _followToEnd();
+    });
     return SelectionArea(
       focusNode: _listFocus,
       onSelectionChanged: _onSelectionChanged,
@@ -563,6 +609,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
       child: CustomScrollView(
         key: const ValueKey('logs-list'),
         controller: _scroll,
+        physics: _physics,
         center: _rowsFrom,
         semanticChildCount: logs.length,
         slivers: [
