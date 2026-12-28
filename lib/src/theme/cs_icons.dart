@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// 手机端新界面的图标：Material Symbols Rounded 的子集（圆角、线宽 500）。
 ///
 /// 字体在 `assets/fonts/CsSymbols-*.ttf`，只含这里列出的图标；要加图标，
-/// 先重新裁剪字体。[CsIcons] 是线框，[CsIconsFilled] 是实心（只给导航的选中项用）。
+/// 先重新裁剪字体。[CsIcons] 是线框，[CsIconsFilled] 是实心（导航的选中项，桌面日志页的暂停和继续）。
 abstract final class CsIcons {
   static const _family = 'CsSymbolsOutline';
   static const IconData home = IconData(0xe9b2, fontFamily: _family);
@@ -51,4 +51,6 @@ abstract final class CsIconsFilled {
   static const IconData bookmark = IconData(0xe8e7, fontFamily: _family);
   static const IconData playlistAdd = IconData(0xe03b, fontFamily: _family);
   static const IconData settings = IconData(0xe8b8, fontFamily: _family);
+  static const IconData pause = IconData(0xe034, fontFamily: _family);
+  static const IconData playArrow = IconData(0xe037, fontFamily: _family);
 }

@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -243,7 +244,13 @@ class _LogPageMobileState extends State<LogPageMobile> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
+              padding: EdgeInsets.fromLTRB(
+                14 - PageTitle.edgeInset,
+                12,
+                14 - PageTitle.edgeInset,
+                // 鼠标操作的平台：搜索框和节点页的在同一条线上，换页时不上下跳
+                desk ? 2 : 6,
+              ),
               child: PageTitle(
                 title: l10n.logs,
                 leading: inShell
@@ -288,12 +295,19 @@ class _LogPageMobileState extends State<LogPageMobile> {
                     tooltip: l10n.logLevel,
                     onTap: () => _showLevelFilter(context),
                   ),
-                  // 主要动作：暂停 / 继续接收日志。没连接时没有日志可收，不显示
+                  // 暂停 / 继续接收日志。没连接时没有日志可收，不显示。鼠标操作的平台上在接收时和旁边几颗
+                  // 一个样子（在接收是平常的状态），暂停了才用深蓝，提醒还停着；图标用实心的：线框的
+                  // 两条在 1 倍屏上看着像「00」
                   if (running)
                     RoundIconButton(
-                      icon: listening ? CsIcons.pause : CsIcons.playArrow,
+                      icon: switch ((listening, desk)) {
+                        (true, true) => CsIconsFilled.pause,
+                        (false, true) => CsIconsFilled.playArrow,
+                        (true, false) => CsIcons.pause,
+                        (false, false) => CsIcons.playArrow,
+                      },
                       tooltip: listening ? l10n.pauseLogs : l10n.resumeLogs,
-                      primary: true,
+                      primary: !desk || !listening,
                       onTap: listening ? cubit.pauseListening : cubit.beginListening,
                     ),
                 ],
@@ -306,7 +320,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
                   children: [
                     Flexible(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
+                        constraints: const BoxConstraints(maxWidth: 360),
                         child: SearchBox(
                           key: const ValueKey('logs-search'),
                           controller: _search,
@@ -470,6 +484,8 @@ class _LogPageMobileState extends State<LogPageMobile> {
         ),
       );
     }
+    // 鼠标操作的平台上，一行的字和别的页对齐
+    final side = isDesktopPlatform ? DesktopLook.textEdge : 20.0;
     // 列表按新的行排好以后，停在最底下的接着到最底下
     WidgetsBinding.instance.addPostFrameCallback((_) => _followToEnd());
     return SelectionArea(
@@ -480,7 +496,7 @@ class _LogPageMobileState extends State<LogPageMobile> {
       child: ListView.separated(
         controller: _scroll,
         // 最后一行不落在系统导航键下面
-        padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(side, 4, side, 24 + MediaQuery.paddingOf(context).bottom),
         // 日志是读数：一条一段，中间一条细线，没有底色
         separatorBuilder: (BuildContext context, int index) =>
             // 鼠标操作的平台上行距收紧：一屏多看几行

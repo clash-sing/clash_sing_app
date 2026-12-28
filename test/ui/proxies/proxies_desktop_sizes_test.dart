@@ -137,4 +137,15 @@ void main() {
       expect(tester.getRect(name).left - tester.getRect(tile).left, DesktopLook.textIndent);
     });
   });
+
+  testWidgets('搜索框从 14 起，360 宽、36 高，和日志页的在同一条线上', (tester) async {
+    await run(tester, () async {
+      // 测试字体比真的宽，右边的排序和视图多占地方：窗口放宽一些
+      await open(tester, size: const Size(700, 668));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('proxies-search'))),
+        const Rect.fromLTWH(DesktopLook.blockEdge, 54, 360, 36),
+      );
+    });
+  });
 }
