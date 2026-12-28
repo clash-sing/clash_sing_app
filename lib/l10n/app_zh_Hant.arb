@@ -520,6 +520,7 @@
   "a11ySeparator": "，",
   "syncActionCertificate": "憑證設定",
   "notALinkHint": "這不像訂閱連結",
+  "linkNeedsScheme": "這不像訂閱連結，要以 http:// 或 https:// 開頭",
   "viewHelp": "查看解決辦法",
   "opensInBrowser": "用瀏覽器開啟",
   "copyProblem": "複製問題",

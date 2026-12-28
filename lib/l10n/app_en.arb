@@ -520,6 +520,7 @@
   "a11ySeparator": ", ",
   "syncActionCertificate": "Certificate settings",
   "notALinkHint": "This doesn’t look like a subscription link",
+  "linkNeedsScheme": "This doesn’t look like a subscription link. It should start with http:// or https://",
   "viewHelp": "How to fix this",
   "opensInBrowser": "Open in browser",
   "copyProblem": "Copy for AI",

@@ -2669,6 +2669,12 @@ abstract class S {
   /// **'这不像订阅链接'**
   String get notALinkHint;
 
+  /// 点「保存」时链接开头不对：少写了 https://，或冒号是全角的
+  ///
+  /// In zh, this message translates to:
+  /// **'这不像订阅链接，要以 http:// 或 https:// 开头'**
+  String get linkNeedsScheme;
+
   /// 失败说明下面的胶囊：用浏览器打开官网上对应的帮助页
   ///
   /// In zh, this message translates to:

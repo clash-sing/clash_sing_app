@@ -1,6 +1,7 @@
 import 'dart:ui';
 
-import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart' show looksLikeSubscriptionLink;
+import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart'
+    show hasSubscriptionScheme, looksLikeSubscriptionLink;
 import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter/foundation.dart';
@@ -38,7 +39,11 @@ String? _subscriptionHelpPage(SyncFailure? failure, {required String link, bool 
   if (defaultTargetPlatform != TargetPlatform.android) return null;
   if (failure == SyncFailure.certificate && !certificatePage) return null;
   if (failure == SyncFailure.fileUnreadable || isLocalFileSubscription(link.trim())) return null;
-  return failure == SyncFailure.nodeLink || !looksLikeSubscriptionLink(link) || Uri.tryParse(link.trim()) == null
+  return failure == SyncFailure.nodeLink ||
+          // 没给链接的（电视导入页）按失败的类别走
+          (link.trim().isNotEmpty && !hasSubscriptionScheme(link)) ||
+          !looksLikeSubscriptionLink(link) ||
+          Uri.tryParse(link.trim()) == null
       ? 'not-a-subscription-link'
       : switch (failure) {
           SyncFailure.timeout || SyncFailure.unreachable => 'server-no-response',

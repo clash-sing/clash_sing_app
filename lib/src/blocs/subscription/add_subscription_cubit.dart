@@ -59,7 +59,7 @@ bool isLocalSubscriptionFileName(String name) {
 /// 或者是 Windows 的盘符路径、UNC 路径（保存时 [ProfileService.parseSubscribeLink] 把它们
 /// 当本地文件；判断用的是同一个函数，不另写一套）。
 ///
-/// 只用来在输入框下面提醒一句「这不像订阅链接」，不拦保存。空的不提醒；正在敲开头那几个
+/// 只用来在输入框下面提醒一句「这不像订阅链接」；拦不拦保存看 [AddSubscriptionCubit.validateLink]。空的不提醒；正在敲开头那几个
 /// 字母（「htt」）时也不提醒——还没敲完。
 bool looksLikeSubscriptionLink(String text) {
   final t = text.trim().toLowerCase();
@@ -74,6 +74,11 @@ bool looksLikeSubscriptionLink(String text) {
     return false;
   }
 }
+
+/// 开头对不对，能不能去读：http://、https://、file:，或者 Windows 的盘符路径、UNC 路径
+/// （保存时 [ProfileService.parseSubscribeLink] 把它们当本地文件）。点「保存」时看，没敲完的不算对。
+bool hasSubscriptionScheme(String text) =>
+    RegExp(r'^(https?://|file:|[a-z]:[\\/]|\\\\)', caseSensitive: false).hasMatch(text.trim());
 
 /// 单个节点的分享链接用的协议头（不分大小写）。这类链接不是订阅：保存时不去下载，直接说明。
 const _nodeLinkSchemes = {'ss', 'ssr', 'vmess', 'vless', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls'};
@@ -179,13 +184,18 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
     );
   }
 
-  String? validateLink(String? value, String emptyMsg, String errorMsg) {
+  /// [schemeMsg]：开头不是 http://、https:// 时的说明（少写了、冒号是全角的）。这样的去下载一定失败，
+  /// 报出来的原因还会像网络问题。单个节点的链接放过去，保存时另有一句说明它是什么。
+  String? validateLink(String? value, String emptyMsg, String errorMsg, String schemeMsg) {
     // 保存时会去掉首尾空白，这里校验的是同一段文字
     final link = value?.trim() ?? '';
     if (link.isEmpty) {
       return emptyMsg;
     }
-    if (Uri.tryParse(link) == null) {
+    if (!hasSubscriptionScheme(link) && !isNodeShareLink(link)) return schemeMsg;
+    try {
+      ProfileService.parseSubscribeLink(link);
+    } catch (_) {
       return errorMsg;
     }
     return null;

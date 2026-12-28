@@ -1447,7 +1447,7 @@ void main() {
       (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '写着「儲存失敗：訂閱下載失敗，請稍後重試」'),
       (const Locale('en'), "it says “Couldn’t save: Failed to download the subscription. Try again later”"),
     ]) {
-      testWidgets('贴错了内容、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
+      testWidgets('链接里没有主机名、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
         final copied = <String>[];
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
@@ -1466,7 +1466,7 @@ void main() {
             ),
           ),
         );
-        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'abc-pasted');
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https:///abc-pasted');
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('save-subscription')));
         await tester.pump();
@@ -1474,7 +1474,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('link-note-copy')));
         await tester.pump();
-        expect(copied.single, allOf(contains(said), contains('/docs/help/not-a-subscription-link/')));
+        expect(copied.single, allOf(contains(said), contains('/docs/help/subscription-failed/')));
         expect(copied.single, isNot(contains('abc-pasted')));
         await tester.pumpAndSettle(const Duration(seconds: 8));
       });
@@ -1649,6 +1649,38 @@ void main() {
       expect(tester.getRect(line).right, lessThanOrEqualTo(320));
     });
 
+    testWidgets('以前存下的链接没有 https://：编辑时没动链接，照样能保存；改成另一个不对的才拦', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late final int id;
+      await tester.runAsync(() async {
+        id = await profiles.addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '订阅A', url: 'example.com/sub'),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
+        );
+      });
+      await pumpPage(tester, profileId: id);
+      String? name() => profiles.getProfiles().single.name;
+      final save = find.byKey(const ValueKey('save-subscription'));
+
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'example.com/other');
+      await tester.enterText(find.widgetWithText(TextField, '订阅A'), '订阅B');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接，要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(name(), '订阅A');
+
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pump();
+      await waitFor(tester, () => name() == '订阅B');
+      expect(name(), '订阅B');
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
     testWidgets('编辑时保存失败（写库出错，和链接无关）：写那一行，但不把链接输入框标红', (tester) async {
       final profiles = await bootstrapDb(tester);
       late final int id;
@@ -1784,7 +1816,7 @@ void main() {
       expect(find.textContaining('http(s)://'), findsNothing);
     });
 
-    testWidgets('填的内容明显不是链接：输入框下面写「这不像订阅链接」；改对就撤掉；空的不写；不拦保存', (tester) async {
+    testWidgets('填的内容明显不是链接：输入框下面写「这不像订阅链接」；改对就撤掉；空的不写；点「保存」不去下载', (tester) async {
       await bootstrapDb(tester);
       var calls = 0;
       await pumpPage(
@@ -1819,18 +1851,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(note, findsNothing);
 
-      // 不拦保存：照样去下载
+      // 下载一定失败，不去下载：换成说清楚要怎么开头的一句，提醒的那一句不再出现
       await tester.enterText(link, 'example.com/sub');
       await tester.pumpAndSettle();
       expect(note, findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('save-subscription')));
-      await tester.pump();
-      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      expect(calls, 1, reason: '提醒不拦保存：照样去下载一次');
-      // 保存失败了：写的是保存失败那一句，两句不同时出现
-      expect(find.byKey(const ValueKey('save-failure')), findsOneWidget);
-      expect(note, findsNothing);
+      expect(calls, 0);
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing);
+      expect(find.descendant(of: note, matching: find.text('这不像订阅链接，要以 http:// 或 https:// 开头')), findsOneWidget);
       expect(find.text('这不像订阅链接'), findsNothing);
     });
 

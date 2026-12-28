@@ -696,7 +696,7 @@ void main() {
     expect(tester.takeAnnouncements().map((a) => a.message), ['请输入订阅链接']);
   });
 
-  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」，读屏播报一次', (tester) async {
+  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」换上的那一句自己播报，再点一次才替它说', (tester) async {
     await pumpAddPage(tester);
     await tester.enterText(linkField(), '1.2.3.4:8080/sub');
     await tester.pumpAndSettle();
@@ -706,10 +706,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.takeAnnouncements().map((a) => a.message),
-      ['这不像订阅链接'],
-      reason: '那一句已经在页面上，点「保存」没过时要替读屏说一遍',
+      isEmpty,
+      reason: '换上的那一句自己播报（liveRegion），不重复',
     );
+    // 没改内容再点一次：那一句没变，替读屏说一遍
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['这不像订阅链接，要以 http:// 或 https:// 开头']);
   });
+
+  testWidgets('点「保存」以后写的还是输入时提醒的那一句：第一次点就替读屏说一遍', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'vless://id@2001:db8::1:443');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(tester.takeAnnouncements().map((a) => a.message), ['这不像订阅链接']);
+  });
+
+  for (final typed in ['example.com/sub', 'https：//example.com/sub']) {
+    testWidgets('链接「$typed」点「保存」：不去下载，说清楚要怎么开头；一改对就撤掉', (tester) async {
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), typed);
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('这不像订阅链接，要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing, reason: '没有提交，就没有「保存失败」');
+      expect(find.byKey(const ValueKey('link-note-help')), findsOneWidget);
+
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('这不像订阅链接').hitTestable(), findsNothing);
+    });
+  }
 
   testWidgets('填的是单个节点、没改内容再点一次「保存」：读屏再播报一次页面上的那一句', (tester) async {
     // 过得了校验的链接，保存时会先看有没有别的订阅

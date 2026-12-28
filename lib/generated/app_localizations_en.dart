@@ -1507,6 +1507,10 @@ class SEn extends S {
   String get notALinkHint => 'This doesn’t look like a subscription link';
 
   @override
+  String get linkNeedsScheme =>
+      'This doesn’t look like a subscription link. It should start with http:// or https://';
+
+  @override
   String get viewHelp => 'How to fix this';
 
   @override

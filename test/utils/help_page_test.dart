@@ -24,6 +24,8 @@ void main() {
     expect(page(SyncFailure.nodeLink, link: 'ss://example'), url);
     expect(page(SyncFailure.other, link: 'example.com/sub'), url);
     expect(page(null, link: 'example.com/sub'), url);
+    expect(page(null, link: 'htt'), url, reason: '没敲完就点了「保存」');
+    expect(page(null, link: 'https:/'), url, reason: '没敲完就点了「保存」');
     expect(page(null, link: 'https://user:pass'), url, reason: '开头对、但解析不了的链接也算不像订阅链接');
   });
 

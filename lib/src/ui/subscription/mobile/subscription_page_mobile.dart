@@ -373,11 +373,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 留到改了那一栏为止。
   bool _check(AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
-    final link = cubit.validateLink(
-      _controllerSubscriptionLink.text,
-      l10n.pleaseEnterSubscriptionLink,
-      l10n.notALinkHint,
-    );
+    // 编辑时没动链接：不拦。以前存下的可能没有 https://，要让人能改名字和别的几项
+    final link = _controllerSubscriptionLink.text.trim() == _profile?.url
+        ? null
+        : cubit.validateLink(
+            _controllerSubscriptionLink.text,
+            l10n.pleaseEnterSubscriptionLink,
+            l10n.notALinkHint,
+            l10n.linkNeedsScheme,
+          );
     // 添加时「更新周期」那一栏不在页面上
     final interval = _profile == null ? null : cubit.validateInterval(_controllerInterval.text, l10n.updateIntervalError);
     // 改了内容，更新周期的那一句就收起了：在不在页面上，看这一次改写之前的值
@@ -399,10 +403,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       });
       return false;
     }
-    // 那一句已经在页面上（内容没改又点了一次，或者输入时就提醒了「这不像订阅链接」）：
+    // 那一句已经在页面上（内容没改又点了一次，或者输入时提醒的就是这一句）：
     // 不会再自己播报，替读屏说一遍
     final (said, shown) = link != null
-        ? (link, link == _linkError || !looksLikeSubscriptionLink(_controllerSubscriptionLink.text))
+        ? (
+            link,
+            link ==
+                (_linkError ??
+                    (looksLikeSubscriptionLink(_controllerSubscriptionLink.text) ? null : l10n.notALinkHint)),
+          )
         : (interval!, intervalShown);
     if (shown) SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
     setState(() {
@@ -765,7 +774,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     final editing = widget.profileId != null;
     // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）；开头对、后面解析不了的，点了「保存」才说
     final notLink = !_isLocalFileSub &&
-        (!looksLikeSubscriptionLink(_controllerSubscriptionLink.text) || _linkError == l10n.notALinkHint);
+        (!looksLikeSubscriptionLink(_controllerSubscriptionLink.text) || _linkError == l10n.notALinkHint || _linkError == l10n.linkNeedsScheme);
     final locale = Localizations.localeOf(context);
     final version = PubspecReader().version;
     if (_saveFailed) {
@@ -801,7 +810,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
               link: _failedLink,
             );
     } else if (notLink) {
-      _linkNote = l10n.notALinkHint;
+      // 点过「保存」的写得更清楚：要以什么开头
+      _linkNote = _linkError ?? l10n.notALinkHint;
       final link = _controllerSubscriptionLink.text;
       _linkHelpUrl = subscriptionHelpUrl(locale, null, link: link);
       _linkProblem = subscriptionProblemText(locale, null, message: _linkNote, version: version, link: link);
@@ -954,7 +964,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                         ),
                       ),
                       // 链接下面的一句话：保存失败或没通过校验的原因（留到改了链接或再保存一次）；
-                      // 或者填的内容明显不是链接时提醒一句（不拦保存）。几句不同时出现
+                      // 或者填的内容明显不是链接时提醒一句。几句不同时出现
                       Unfold(
                         open: _saveFailed || notLink || _linkError != null,
                         fade: true,

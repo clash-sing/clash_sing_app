@@ -1426,6 +1426,9 @@ class SZh extends S {
   String get notALinkHint => '这不像订阅链接';
 
   @override
+  String get linkNeedsScheme => '这不像订阅链接，要以 http:// 或 https:// 开头';
+
+  @override
   String get viewHelp => '查看解决办法';
 
   @override
@@ -3341,6 +3344,9 @@ class SZhHant extends SZh {
 
   @override
   String get notALinkHint => '這不像訂閱連結';
+
+  @override
+  String get linkNeedsScheme => '這不像訂閱連結，要以 http:// 或 https:// 開頭';
 
   @override
   String get viewHelp => '查看解決辦法';
