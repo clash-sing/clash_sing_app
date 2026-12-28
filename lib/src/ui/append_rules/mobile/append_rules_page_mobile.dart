@@ -101,7 +101,13 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
     final originalRows = originalRowsOf(rulesState.originalRules);
-    return Scaffold(
+    // 正在多选时按返回：先退出多选
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) _setSelecting(false);
+      },
+      child: Scaffold(
       backgroundColor: inShell ? Colors.transparent : tone.page,
       body: MobileContent(child: SafeArea(
         bottom: false,
@@ -271,6 +277,8 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                           joinBottom: entries.isNotEmpty,
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
+                          // 多选时返回先退出多选；平板侧栏里换走再回来，填的内容还在
+                          askOnBack: !inShell && !_selecting,
                           onOpenChanged: (open) => setState(() => _formOpen = open),
                           onAdded: (entry) {
                             cubit.afterAdd(entry);
@@ -333,6 +341,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
           ],
         ),
       )),
+      ),
     );
   }
 

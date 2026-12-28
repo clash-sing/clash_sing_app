@@ -551,6 +551,97 @@ void main() {
     });
   });
 
+  group('按返回', () {
+    /// 规则页下面垫一页，看得出有没有真的离开
+    Future<Future<void> Function()> pushed(WidgetTester tester, {bool inShell = false}) async {
+      final h = await bootstrapDb(tester);
+      await tester.runAsync(() async {
+        for (final v in ['a.example.com', 'b.example.com']) {
+          await h.rules.add(target: 'direct', ruleType: 'domain', value: v);
+        }
+      });
+      final nav = GlobalKey<NavigatorState>();
+      await pumpPage(
+        tester,
+        initialProfileId: 1,
+        home: Navigator(
+          key: nav,
+          onGenerateInitialRoutes: (_, _) => [
+            MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('上一页'))),
+            MaterialPageRoute<void>(builder: (_) => AppendRulesPage(switchScope: true, inShell: inShell)),
+          ],
+        ),
+      );
+      return () async {
+        await nav.currentState!.maybePop();
+        await tester.pumpAndSettle();
+      };
+    }
+
+    Future<void> fill(WidgetTester tester, String text) async {
+      await tester.tap(find.byKey(const ValueKey('add-rule')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('rule-value')), text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('正在多选：先退出多选，再按一次才离开', (tester) async {
+      final back = await pushed(tester);
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      await back();
+      expect(find.byType(AppendRulesPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('rules-delete-selected')), findsNothing);
+      await back();
+      expect(find.byType(AppendRulesPage), findsNothing);
+    });
+
+    testWidgets('规则填到一半：先问一句；选继续编辑，内容还在；选放弃才离开', (tester) async {
+      final back = await pushed(tester);
+      await fill(tester, 'half.example');
+      await back();
+      final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+      expect(find.text(l10n.discardAddTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.keepEditing));
+      await tester.pumpAndSettle();
+      expect(find.text('half.example'), findsOneWidget);
+
+      await back();
+      await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppendRulesPage), findsNothing);
+    });
+
+    testWidgets('表单开着但什么都没填、填了又取消：不问，直接离开', (tester) async {
+      final back = await pushed(tester);
+      await fill(tester, 'half.example');
+      await tester.tap(find.byKey(const ValueKey('rule-cancel')));
+      await tester.pumpAndSettle();
+      await fill(tester, '  ');
+      await back();
+      expect(find.byType(AppendRulesPage), findsNothing);
+    });
+
+    testWidgets('填到一半又去多选：按返回只退出多选，不问', (tester) async {
+      final back = await pushed(tester);
+      await fill(tester, 'half.example');
+      await tester.tap(find.byKey(const ValueKey('rules-select')));
+      await tester.pumpAndSettle();
+      await back();
+      final l10n = S.of(tester.element(find.byType(AppendRulesPage)));
+      expect(find.text(l10n.discardAddTitle), findsNothing);
+      expect(find.byKey(const ValueKey('rules-delete-selected')), findsNothing);
+      expect(find.text('half.example'), findsOneWidget);
+    });
+
+    testWidgets('平板侧栏里的规则页：离开时这一页还留着，填到一半也不问', (tester) async {
+      final back = await pushed(tester, inShell: true);
+      await fill(tester, 'half.example');
+      await back();
+      expect(find.byKey(const ValueKey('confirm-ok')), findsNothing);
+    });
+  });
+
   testWidgets('改的是别的订阅的规则（不是当前选中的订阅）：不为它重启当前连接', (tester) async {
     final h = await bootstrapDb(tester);
     late int other;

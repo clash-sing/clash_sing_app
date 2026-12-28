@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -32,11 +33,15 @@ class AddRuleInline extends StatefulWidget {
     this.groups,
     this.onOpenChanged,
     this.quiet = false,
+    this.askOnBack = false,
   });
 
   /// 这一页眼下有更要紧的动作（有改动等着「重新连接」）：收起时的「+」退成中性色，
   /// 深蓝让给那个动作。
   final bool quiet;
+
+  /// 填到一半时按返回，先问一句再离开。
+  final bool askOnBack;
 
   /// 数据域：null = 保存到全局层，否则保存到对应订阅层。
   final int? profileId;
@@ -105,6 +110,19 @@ class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
     ruleFocus.unfocus();
   }
 
+  Future<void> _confirmLeave() async {
+    final l10n = S.of(context);
+    final leave = await showConfirmSheet(
+      context,
+      title: l10n.discardAddTitle,
+      message: l10n.discardAddMessage,
+      confirmLabel: l10n.discard,
+      cancelLabel: l10n.keepEditing,
+      destructive: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   void _selectType(String type) => setState(() {
     chosenType = type;
     ruleError = null;
@@ -168,7 +186,13 @@ class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
     final groups = widget.groups;
     final pickGroup =
         groups != null && groups.others.isNotEmpty && formCubit.state.target == AppendRuleTarget.match;
-    return Column(
+    final canLeave = !widget.askOnBack || !_open || ruleText.text.trim().isEmpty;
+    return PopScope(
+      canPop: canLeave,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !canLeave) _confirmLeave();
+      },
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!_open)
@@ -328,6 +352,7 @@ class _AddRuleInlineState extends State<AddRuleInline> with AddRuleForm {
                 ),
         ),
       ],
+    ),
     );
   }
 }
