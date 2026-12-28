@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/desktop/smooth_wheel.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -76,7 +77,11 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
 void main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
+  if (io.Platform.isWindows) {
+    DesktopBinding();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
   // 捕获 Dart 层未处理的异步异常
   PlatformDispatcher.instance.onError = (error, stack) {
     AppLogger.e('Unhandled $error', error: error, stackTrace: stack);

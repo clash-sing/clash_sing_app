@@ -1,0 +1,101 @@
+import 'package:clash_sing_app/src/desktop/smooth_wheel.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _Binding extends AutomatedTestWidgetsFlutterBinding with SmoothWheel {}
+
+/// Windows 上滚轮一格是走过去的，不是跳过去的。
+void main() {
+  _Binding();
+  final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+  late ScrollController scroll;
+
+  Future<void> open(WidgetTester tester, {double at = 1000}) async {
+    scroll = ScrollController(initialScrollOffset: at);
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView.builder(
+          controller: scroll,
+          itemExtent: 50,
+          itemCount: 200,
+          itemBuilder: (context, i) => Text('$i'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> wheel(WidgetTester tester, double dy) =>
+      tester.sendEventToBinding(PointerScrollEvent(position: const Offset(400, 300), scrollDelta: Offset(0, dy)));
+
+  /// 一帧一帧走到停下，返回每一帧走了多少。
+  Future<List<double>> frames(WidgetTester tester, [int max = 60]) async {
+    final steps = <double>[];
+    var last = scroll.offset;
+    while (steps.length < max && tester.binding.hasScheduledFrame) {
+      await tester.pump(const Duration(microseconds: 16667));
+      steps.add(scroll.offset - last);
+      last = scroll.offset;
+    }
+    return steps;
+  }
+
+  testWidgets('一格分成很多小步走完，正好走到原来会跳到的位置，不过头；走完就不再出帧', (tester) async {
+    await open(tester);
+    await wheel(tester, 100);
+    final steps = await frames(tester);
+    expect(scroll.offset, closeTo(1100, 0.001));
+    expect(steps.every((d) => d >= 0 && d < 40), isTrue, reason: '$steps');
+    expect(steps.first, greaterThan(5), reason: '第一帧就看得到动');
+    expect(steps.where((d) => d > 0).length, inInclusiveRange(6, 14), reason: '$steps');
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  }, variant: windows);
+
+  testWidgets('连着滚：接着现在的速度走，中间不停；总路程一样，停手以后很快停下', (tester) async {
+    await open(tester);
+    final steps = <double>[];
+    for (var i = 0; i < 6; i++) {
+      await wheel(tester, 100);
+      steps.addAll(await frames(tester, 3)); // 约 50 毫秒一格
+    }
+    expect(steps.skip(2).every((d) => d > 15), isTrue, reason: '$steps');
+    expect((await frames(tester)).length, lessThan(14));
+    expect(scroll.offset, closeTo(1600, 0.001));
+  }, variant: windows);
+
+  testWidgets('半路往回滚：从现在的位置马上往回走，不先把原来那一格走完', (tester) async {
+    await open(tester);
+    await wheel(tester, 100);
+    await frames(tester, 3);
+    final at = scroll.offset;
+    await wheel(tester, -100);
+    final steps = await frames(tester);
+    expect(steps.every((d) => d <= 0), isTrue, reason: '$steps');
+    expect(scroll.offset, closeTo(at - 100, 0.001));
+  }, variant: windows);
+
+  testWidgets('触控板、高分辨率滚轮的小步长原样通过', (tester) async {
+    await open(tester);
+    await wheel(tester, 12);
+    expect(scroll.offset, 1012);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 1012);
+  }, variant: windows);
+
+  testWidgets('到头：停在头上，不再出帧', (tester) async {
+    await open(tester, at: 30);
+    await wheel(tester, -100);
+    await frames(tester);
+    expect(scroll.offset, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  }, variant: windows);
+
+  testWidgets('别的平台照系统的来', (tester) async {
+    await open(tester);
+    await wheel(tester, 100);
+    expect(scroll.offset, 1100);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux, TargetPlatform.android}));
+}
