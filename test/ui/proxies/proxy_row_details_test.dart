@@ -200,4 +200,130 @@ void main() {
       expect(inRow('香港 | 自动', find.textContaining('→ 日本 01', findRichText: true)), findsOneWidget);
     });
   });
+
+  group('名字写不全时鼠标停着的提示', () {
+    const long = '示例订阅里名字很长很长很长很长很长很长很长很长很长很长很长很长的一个自动选择';
+    const node = '日本 01 | 示例专线';
+
+    /// 只画一行，宽 [width]。
+    Future<void> pumpTile(WidgetTester tester, double width, ProxyTile tile) => tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.light, connected: false),
+        locale: const Locale('zh'),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: width, child: tile),
+          ),
+        ),
+      ),
+    );
+
+    ProxyTile tile(
+      String name, {
+      bool compact = false,
+      bool isGroup = true,
+      String? landing = node,
+      String? via,
+      bool inUse = false,
+      bool willUse = false,
+    }) => ProxyTile(
+      name: name,
+      delay: 40,
+      tested: true,
+      radius: BorderRadius.zero,
+      dense: true,
+      compact: compact,
+      isGroup: isGroup,
+      landing: landing,
+      via: via,
+      inUse: inUse,
+      willUse: willUse,
+    );
+
+    /// 鼠标停在名字上，出来的提示写什么；不出时是 null。
+    Future<String?> hoverName(WidgetTester tester, String name) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(790, 590));
+      addTearDown(mouse.removePointer);
+      final text = inRow(name, find.textContaining(name.split(' | ').first, findRichText: true)).first;
+      await mouse.moveTo(tester.getTopLeft(text) + const Offset(20, 5));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      final tips = tester
+          .widgetList<Tooltip>(find.ancestor(of: text, matching: find.byType(Tooltip)))
+          .map((t) => t.message ?? '')
+          .where((m) => m.isNotEmpty)
+          .toList();
+      if (tips.isEmpty) return null;
+      // 行里的那一段最多写一行，提示里的不限
+      final drawn = find.byWidgetPredicate(
+        (w) => w is RichText && w.maxLines == null && w.text.toPlainText() == tips.single,
+      );
+      expect(drawn, findsOneWidget, reason: '提示画出来了');
+      return tips.single;
+    }
+
+    testWidgets('窗口窄、类型那一栏收起：代理组的提示带着现在用的节点的全名', (tester) async {
+      await run(tester, () async {
+        await ProxiesScrollRig().open(
+          tester,
+          {
+            'proxy': [('node-c', 8), (long, 40)],
+            long: [(node, 40)],
+          },
+          size: const Size(420, 668),
+          textScale: kDesktopTextScale,
+        );
+        expect(await hoverName(tester, long), '$long → $node', reason: '提示里有现在用的节点');
+      });
+    });
+
+    testWidgets('类型那一栏显示时：名字的提示只写名字', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 450, tile(long));
+        expect(inRow(long, find.text('→ 日本 01', findRichText: true)), findsOneWidget);
+        expect(await hoverName(tester, long), long);
+      });
+    });
+
+    testWidgets('多列的格子不写类型时：代理组的提示也带着现在用的节点', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 260, tile(long, compact: true));
+        expect(await hoverName(tester, long), '$long → $node', reason: '提示里有现在用的节点');
+      });
+    });
+
+    testWidgets('「正在使用」「连接后使用」仍写在最后', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 300, tile(long, inUse: true));
+        expect(await hoverName(tester, long), '$long → $node  正在使用', reason: '提示里有现在用的节点');
+        await pumpTile(tester, 300, tile(long, willUse: true));
+        await tester.pump();
+        expect(
+          tester.widgetList<FullTextTip>(inRow(long, find.byType(FullTextTip))).single.message,
+          '$long → $node  连接后使用',
+        );
+      });
+    });
+
+    testWidgets('普通节点的提示只写名字；写了落点的照旧带着落点', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 300, tile(long, isGroup: false, landing: null));
+        expect(await hoverName(tester, long), long);
+        await pumpTile(tester, 300, tile(long, via: node));
+        await tester.pump();
+        expect(tester.widgetList<FullTextTip>(inRow(long, find.byType(FullTextTip))).single.message, '$long → $node');
+      });
+    });
+
+    testWidgets('写得全时不出提示', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 300, tile('组 A'));
+        expect(await hoverName(tester, '组 A'), isNull);
+      });
+    });
+  });
 }

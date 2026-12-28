@@ -266,7 +266,14 @@ class ProxyTile extends StatelessWidget {
         ),
       ),
     );
-    final nameLine = _nameWithMark(context, tone, primary: primary, tail: tail);
+    final nameLine = _nameWithMark(
+      context,
+      tone,
+      primary: primary,
+      tail: tail,
+      // 名字后面写着现在用的节点时，提示里也写；写在类型那一栏时那一栏自己有提示
+      node: via ?? (isGroup && !showType ? landing : null),
+    );
     Widget secondLine(double size) {
       final line = Text(
         second ?? '',
@@ -345,8 +352,14 @@ class ProxyTile extends StatelessWidget {
   static const double _flagSize = 17;
 
   /// 名字（后面跟副行或落点）和「正在使用」「连接后使用」标记。名字放不下时先截名字，标记留着；
-  /// 名字写不全时鼠标停着的提示里也写上标记。
-  Widget _nameWithMark(BuildContext context, AppTone tone, {required String primary, required String? tail}) {
+  /// 名字写不全时鼠标停着的提示里也写上标记，和名字后面写着的节点 [node] 的全名。
+  Widget _nameWithMark(
+    BuildContext context,
+    AppTone tone, {
+    required String primary,
+    required String? tail,
+    required String? node,
+  }) {
     final l10n = S.of(context);
     final mark = [if (inUse) l10n.nodeInUse, if (willUse) l10n.willUse];
     // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
@@ -372,7 +385,7 @@ class ProxyTile extends StatelessWidget {
         color: selected ? tone.sel : tone.ink,
       ),
     );
-    final full = via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}';
+    final full = node == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(node)}';
     if (mark.isEmpty) return FullTextTip(message: full, child: nameText);
     return FullTextTip(
       message: [full, ...mark].join('  '),
