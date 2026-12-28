@@ -889,7 +889,11 @@ class IdleActionButton extends StatelessWidget {
     this.busy = false,
     this.spokenLabel,
     this.quiet = false,
+    this.focusNode,
   });
+
+  /// 外面要把焦点放过来时给。
+  final FocusNode? focusNode;
 
   final String label;
 
@@ -925,6 +929,7 @@ class IdleActionButton extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: busy ? null : onTap,
+              focusNode: focusNode,
               excludeFromSemantics: true,
               // 只在鼠标操作的平台出现
               child: Container(

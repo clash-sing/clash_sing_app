@@ -14,11 +14,15 @@ import 'package:material_ui/material_ui.dart';
 /// 要做的事都挤在这一下），一帧隔了几百毫秒才来。按钟走的话这段时间也算数，等画面恢复时
 /// 过渡已经走完，人只看到一下跳变。这里每一帧最多只算两帧的时间。
 class MorphSwitch extends StatefulWidget {
-  const MorphSwitch({super.key, required this.stateKey, required this.child});
+  const MorphSwitch({super.key, required this.stateKey, required this.child, this.focusNode});
 
   /// 是哪一种版式。相等就只是普通的重建，不做过渡。
   final Object stateKey;
   final Widget child;
+
+  /// 这一种版式的主要按钮用的焦点节点，每种版式各有一个。换版式时键盘焦点在旧的那一颗上，
+  /// 换完就交给新的这一颗；焦点在别处、没有焦点（用鼠标点的）时不动。
+  final FocusNode? focusNode;
 
   @override
   State<MorphSwitch> createState() => _MorphSwitchState();
@@ -51,7 +55,10 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
 
   late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.unfold)
     ..addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) setState(_finish);
+      if (status == AnimationStatus.completed && mounted) {
+        setState(_finish);
+        _handOverFocus();
+      }
     });
 
   /// 新版式淡入、旧版式淡出各用的曲线。曲线对象在控制器上挂着监听：各建一次，一直用到销毁。
@@ -77,6 +84,22 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
   /// 正在离场的旧版式（过渡期间留着）。
   Widget? _outgoing;
 
+  /// 换版式时焦点在旧版式的主要按钮上，还没交给新版式的那一颗。
+  bool _owesFocus = false;
+
+  void _handOverFocus() {
+    if (!_owesFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final node = widget.focusNode;
+      // 新的那一颗现在不能按（正在断开）：等它能按了、这里再重建时给
+      if (!mounted || !_owesFocus || _outgoing != null || node == null || !node.canRequestFocus) return;
+      _owesFocus = false;
+      // 等的时候人自己把焦点放到了别处：不抢
+      final now = FocusManager.instance.primaryFocus;
+      if (now == null || now is FocusScopeNode) node.requestFocus();
+    });
+  }
+
   void _finish() {
     _outgoing = null;
     _outgoingKey = null;
@@ -85,7 +108,8 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
   @override
   void didUpdateWidget(MorphSwitch old) {
     super.didUpdateWidget(old);
-    if (old.stateKey == widget.stateKey) return;
+    if (old.stateKey == widget.stateKey) return _handOverFocus();
+    if (old.focusNode?.hasPrimaryFocus ?? false) _owesFocus = true;
     _ticker.stop();
     // 新的那一份还没露出来就又换：画面上看得见的仍是正在离场的那一份。留着它接着往下淡，
     // 没露出来的那一份直接撤掉
@@ -98,7 +122,7 @@ class _MorphSwitchState extends State<MorphSwitch> with TickerProviderStateMixin
     if (MediaQuery.disableAnimationsOf(context)) {
       _finish();
       _incomingKey = GlobalKey();
-      return;
+      return _handOverFocus();
     }
     // 键盘焦点在旧版式里：放掉。旧版式整份搬到不接焦点的那一层下面，已经拿着的焦点不会自己放掉
     final focus = FocusManager.instance.primaryFocus;

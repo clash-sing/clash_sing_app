@@ -66,6 +66,7 @@ class Capsule extends StatelessWidget {
     this.semanticLabel,
     this.tapHint,
     this.autofocus = false,
+    this.focusNode,
     this.ghost = true,
     this.focusColor,
     this.customSemanticsActions,
@@ -76,6 +77,9 @@ class Capsule extends StatelessWidget {
 
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
+
+  /// 外面要把焦点放过来时给，交给 [Pressable]。
+  final FocusNode? focusNode;
 
   /// 鼠标操作的平台上，面板色的动作平时不画底（见 [build]）。对话框右下角的键传 false：
   /// 那里没有一排色块，有底才看得出是一颗键。
@@ -124,6 +128,7 @@ class Capsule extends StatelessWidget {
       semanticLabel: semanticLabel,
       tapHint: tapHint,
       autofocus: autofocus,
+      focusNode: focusNode,
       customSemanticsActions: customSemanticsActions,
       // 实心深色的胶囊（深蓝、报警红）：焦点框和底同色就看不见，换成它上面的字色
       focusColor: focusColor ?? (!isDesktopPlatform

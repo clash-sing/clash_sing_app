@@ -138,6 +138,10 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 不隔开的话会和主页用同一个键，把主页的滚动位置盖掉。
   final _groupBucket = PageStorageBucket();
 
+  /// 桌面的两种版式里各自的主要按钮：没连接时的「连接」，连着时的「断开」。换版式时焦点从一颗交给另一颗。
+  final _connectFocus = FocusNode();
+  final _disconnectFocus = FocusNode();
+
   final _contentKey = GlobalKey();
   final _headerKey = GlobalKey();
   final _stripKey = GlobalKey();
@@ -371,6 +375,8 @@ class _HomePageMobileState extends State<HomePageMobile>
     connectPreparing.removeListener(_onLatencyVerdict);
     _groupC.dispose();
     _pageScroll.dispose();
+    _connectFocus.dispose();
+    _disconnectFocus.dispose();
     _justConnectedTimer?.cancel();
     _groupCloseTimer?.cancel();
     _dayCheck?.cancel();
@@ -527,6 +533,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           ? MorphSwitch(
               // 和 _buildDesktop 里选版式的条件一致：连着就是已连接的版式
               stateKey: connected,
+              focusNode: connected ? _disconnectFocus : _connectFocus,
               child: _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub),
             )
           : Scaffold(
@@ -910,6 +917,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                           padding: const EdgeInsets.only(top: 6),
                           child: Capsule(
                             key: const ValueKey('home-disconnect'),
+                            focusNode: _disconnectFocus,
                             size: CapsuleSize.header,
                             color: DesktopLook.fill(tone),
                             ghost: false,
@@ -1331,6 +1339,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 });
                                 return IdleActionButton(
                                   key: const ValueKey('home-idle-connect'),
+                                  focusNode: _connectFocus,
                                   // 连接中：这颗键变成「取消」，点了停下这一次连接
                                   label: connecting
                                       ? l10n.cancel
