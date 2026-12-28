@@ -21,6 +21,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/node_list_scroll.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -218,6 +219,14 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   final _resultsFocus = FocusNode(skipTraversal: true, canRequestFocus: false);
   String _query = '';
 
+  /// 每换一次搜索词是一个新的对象，没在搜索时是 null：结果总从第一条看起，清空以后回到原来的地方。
+  Object? _searchRun;
+
+  void _setQuery(String query) => setState(() {
+    if (query.trim() != _query.trim()) _searchRun = query.trim().isEmpty ? null : Object();
+    _query = query;
+  });
+
   /// 现在看的是哪一组、有哪些组：给快捷键触发的测速用（按钮自己手里有）。
   ProxiesState? _shownState;
   TabController? _shownController;
@@ -310,7 +319,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       focusNode: _searchFocus,
                       hint: l10n.searchProxies,
                       dense: _dense,
-                      onChanged: (v) => setState(() => _query = v),
+                      onChanged: _setQuery,
                       // 回车：选现在列出来的第一个
                       onSubmitted: () {
                         // 搜索框是空的时候不选：按一下回车不该把节点换了
@@ -512,7 +521,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     // 指名要看这个组：清掉搜索词，不然这个组的成员可能被上一次的搜索词筛空
     if (_search.text.isNotEmpty || _query.isNotEmpty) {
       _search.clear();
-      setState(() => _query = '');
+      _setQuery('');
     }
     if (index != controller.index) controller.index = index;
   }
@@ -1184,7 +1193,17 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           child: SelectionSlide(
             key: ValueKey('slide-${group.tag}'),
             selectedId: group.selected,
-            child: _buildGroupItemsView(group),
+            child: NodeListScope(
+              // 换了订阅、换了搜索词是另一份列表：从头看起
+              id: (
+                'proxies',
+                widget.embedded,
+                context.read<ProfileCubit>().state.profileId,
+                group.tag,
+                _searchRun,
+              ),
+              builder: (scroll) => _buildGroupItemsView(group, scroll),
+            ),
           ),
         ),
       ],
@@ -1235,7 +1254,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   }
 
   /// 分组内节点列表，按排序规则和视图模式显示双列或单列
-  Widget _buildGroupItemsView(ClientGroup group) {
+  Widget _buildGroupItemsView(ClientGroup group, NodeListScroll scroll) {
     // 排序副本：不修改 state 原始列表，"默认"排序才能还原订阅配置顺序
     // 电脑上的主页是快速切换：只列选中的和最快的几个，完整的列表在节点页
     final allItems = _embeddedDesk ? _quickPicks(group) : _sorted(group);
@@ -1253,6 +1272,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     }
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final bottom = barClearanceOf(context);
+    final tags = [for (final item in sortedItems) item.tag];
     // 行后面多留的宽度（见 table）
     var extraEnd = 0.0;
     // 系统字号放大后双列放不下节点名，退回单列
@@ -1272,7 +1292,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         ];
         final caption = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTone.of(context).mut);
         return ListView.separated(
-          key: PageStorageKey('proxies-${group.tag}'),
+          controller: scroll.arrange(
+            layout: ('sectioned', scale),
+            tags: [for (final entry in entries) entry is ClientGroupItem ? entry.tag : null],
+            step: 2,
+          ),
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
           itemCount: entries.length,
           separatorBuilder: (context, index) => SizedBox(height: PointerDensity.gap),
@@ -1289,7 +1314,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
         );
       }
       return ListView.separated(
-        key: PageStorageKey('proxies-${group.tag}'),
+        controller: scroll.arrange(layout: (1, scale), tags: tags, step: 2),
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + extraEnd, bottom),
         itemCount: sortedItems.length,
         separatorBuilder: (context, index) => SizedBox(height: _dense ? PointerDensity.gap : Tiles.gap),
@@ -1336,7 +1362,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 系统字号放大后列里放不下节点名，退回单列（按这一列实际多宽算，不只看字号）
           if (!proxiesUseGrid(textScale: scale, columnWidth: columnWidth, desktop: _dense)) return table();
           return GridView.builder(
-            key: PageStorageKey('proxies-${group.tag}'),
+            controller: scroll.arrange(layout: (columns, scale), tags: tags),
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
