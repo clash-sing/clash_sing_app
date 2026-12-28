@@ -67,20 +67,29 @@ void main() {
 
   for (final fullScreen in [true, false]) {
     testWidgets('macOS：${fullScreen ? '进' : '退'}全屏时那一条平滑地${fullScreen ? '收起' : '展开'}，不跳', (tester) async {
-      window.fullScreen = !fullScreen;
-      await tester.pumpWidget(app);
-      final from = top(tester);
-      window.fullScreen = fullScreen;
-      window.send(DesktopWindowEvent.resized);
-      await tester.pump();
-      expect(top(tester), from, reason: '第一帧还在原来的位置');
-      final tops = [from];
-      while (tester.binding.hasScheduledFrame) {
-        await tester.pump(const Duration(milliseconds: 16));
-        tops.add(top(tester));
-        // 系统的动画放完时又来一次：接着走，不重新起步
-        if (tops.length == 6) window.send(DesktopWindowEvent.fullScreenChanged);
+      // 走一遍，记下每一帧的位置；[repeats]：走到第几帧时又来一次什么事件
+      Future<List<double>> run([Map<int, DesktopWindowEvent> repeats = const {}]) async {
+        await tester.pumpWidget(const SizedBox());
+        window.fullScreen = !fullScreen;
+        await tester.pumpWidget(app);
+        final from = top(tester);
+        window.fullScreen = fullScreen;
+        window.send(DesktopWindowEvent.resized);
+        await tester.pump();
+        expect(top(tester), from, reason: '第一帧还在原来的位置');
+        final tops = [from];
+        while (tester.binding.hasScheduledFrame) {
+          await tester.pump(const Duration(milliseconds: 16));
+          tops.add(top(tester));
+          if (repeats[tops.length] case final event?) window.send(event);
+        }
+        return tops;
       }
+
+      final plain = await run();
+      // 系统的动画里窗口大小又变了一次，放完时又来一次：接着走，不重新起步
+      final tops = await run({6: DesktopWindowEvent.fullScreenChanged, 12: DesktopWindowEvent.resized});
+      expect(tops, plain, reason: '重复的事件不改变任何一帧的位置');
       expect(tops.last, fullScreen ? 0 : WindowCaptionBar.height);
       final steps = [for (var i = 1; i < tops.length; i++) fullScreen ? tops[i - 1] - tops[i] : tops[i] - tops[i - 1]];
       expect(steps.every((d) => d >= 0 && d < 6), isTrue, reason: '一直朝一个方向走，没有一步跨很远：$steps');
