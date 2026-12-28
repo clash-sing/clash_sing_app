@@ -21,8 +21,11 @@ enum SyncFailure {
   /// 链接失效：服务器明确拒绝了（4xx）。
   linkInvalid,
 
-  /// 服务器出错（5xx），或者请求太频繁被暂时拒绝（429）。
+  /// 服务器出错（5xx）。
   serverError,
+
+  /// 请求太频繁，服务器暂时不给（429）。
+  tooManyRequests,
 
   /// 证书问题（证书校验没过：证书链不完整、过期、不受信任）。
   certificate,
@@ -61,8 +64,9 @@ SyncFailure classifySyncFailure(Object error) {
         return SyncFailure.certificate;
       case DioExceptionType.badResponse:
         final status = error.response?.statusCode ?? 0;
-        // 429 是请求太频繁：链接没有失效，是服务器那边暂时不给，过一会儿再试就行
-        if (status == 429 || status >= 500) return SyncFailure.serverError;
+        // 链接没有失效，过一会儿再试就行
+        if (status == 429) return SyncFailure.tooManyRequests;
+        if (status >= 500) return SyncFailure.serverError;
         if (status >= 400) return SyncFailure.linkInvalid;
         return SyncFailure.other;
       case DioExceptionType.cancel:
@@ -173,7 +177,7 @@ enum SyncFailureAction {
 }
 
 /// 这一类失败的下一步是什么。重试有用的才给「重试」：
-/// - 连不上、超时、服务器出错、文件读不了、原因不明：多半是一时的，再试一次
+/// - 连不上、超时、服务器出错、请求太频繁、文件读不了、原因不明：多半是一时的，再试一次
 ///   （本地文件订阅不能改链接，文件放回去以后再试就行）。
 /// - 节点用不了（没有能用的节点、配置离不开用不了的节点）：链接没错，改链接没用；
 ///   要等订阅那边改好，再试一次。
@@ -204,6 +208,7 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.timeout => l10n.syncFailureTimeout,
   SyncFailure.linkInvalid => l10n.syncFailureLinkInvalid,
   SyncFailure.serverError => l10n.syncFailureServerError,
+  SyncFailure.tooManyRequests => l10n.syncFailureTooManyRequests,
   SyncFailure.certificate => l10n.syncFailureCertificate,
   SyncFailure.notSubscription => l10n.syncFailureNotSubscription,
   SyncFailure.fileUnreadable => l10n.syncFailureFileUnreadable,

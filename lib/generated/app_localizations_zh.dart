@@ -1029,6 +1029,9 @@ class SZh extends S {
   String get syncFailureServerError => '服务器出错';
 
   @override
+  String get syncFailureTooManyRequests => '请求太频繁';
+
+  @override
   String get syncFailureCertificate => '证书问题';
 
   @override
@@ -2941,6 +2944,9 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailureServerError => '伺服器出錯';
+
+  @override
+  String get syncFailureTooManyRequests => '請求太頻繁';
 
   @override
   String get syncFailureCertificate => '憑證問題';

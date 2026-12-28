@@ -31,6 +31,7 @@ void main() {
     for (final failure in [
       SyncFailure.linkInvalid,
       SyncFailure.serverError,
+      SyncFailure.tooManyRequests,
       SyncFailure.notSubscription,
       SyncFailure.noUsableNodes,
       SyncFailure.nodesRejected,
@@ -125,7 +126,7 @@ void main() {
           (SyncFailure.linkInvalid, l10n.saveFailedHttpStatus(400)),
           (SyncFailure.serverError, l10n.syncFailureServerError),
           (SyncFailure.serverError, l10n.saveFailedServerError(502)),
-          (SyncFailure.serverError, l10n.saveFailedTooManyRequests),
+          (SyncFailure.tooManyRequests, l10n.saveFailedTooManyRequests),
           (SyncFailure.notSubscription, l10n.syncFailureNotSubscription),
           (SyncFailure.notSubscription, l10n.saveFailedNoNodes),
           (SyncFailure.noUsableNodes, l10n.syncFailureNoUsableNodes),

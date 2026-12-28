@@ -484,6 +484,8 @@
   "syncFailureTimeout": "超时",
   "syncFailureLinkInvalid": "链接失效",
   "syncFailureServerError": "服务器出错",
+  "syncFailureTooManyRequests": "请求太频繁",
+  "@syncFailureTooManyRequests": {"description": "订阅更新失败的原因：请求太频繁（服务器返回 429）"},
   "syncFailureCertificate": "证书问题",
   "syncFailureNotSubscription": "内容不是订阅",
   "syncFailureOther": "原因不明",

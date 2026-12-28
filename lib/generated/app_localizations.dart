@@ -893,7 +893,7 @@ abstract class S {
   /// **'已连接'**
   String get connected;
 
-  /// 鼠标操作的平台连着、出站模式是直连时，代替「已连接」写在主页、侧栏、托盘提示里：流量不走代理
+  /// 连着、出站模式是直连时，代替「已连接」写在主页、侧栏、托盘提示里：流量不走代理
   ///
   /// In zh, this message translates to:
   /// **'直连中'**
@@ -2002,6 +2002,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'服务器出错'**
   String get syncFailureServerError;
+
+  /// 订阅更新失败的原因：请求太频繁（服务器返回 429）
+  ///
+  /// In zh, this message translates to:
+  /// **'请求太频繁'**
+  String get syncFailureTooManyRequests;
 
   /// No description provided for @syncFailureCertificate.
   ///

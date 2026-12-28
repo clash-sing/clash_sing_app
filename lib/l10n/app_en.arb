@@ -394,6 +394,7 @@
   "syncFailureTimeout": "timed out",
   "syncFailureLinkInvalid": "link no longer valid",
   "syncFailureServerError": "server error",
+  "syncFailureTooManyRequests": "too many requests",
   "syncFailureCertificate": "certificate problem",
   "syncFailureNotSubscription": "not a subscription",
   "syncFailureOther": "unknown reason",

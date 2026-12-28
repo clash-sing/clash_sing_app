@@ -1083,6 +1083,9 @@ class SEn extends S {
   String get syncFailureServerError => 'server error';
 
   @override
+  String get syncFailureTooManyRequests => 'too many requests';
+
+  @override
   String get syncFailureCertificate => 'certificate problem';
 
   @override

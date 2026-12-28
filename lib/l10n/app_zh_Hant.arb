@@ -394,6 +394,7 @@
   "syncFailureTimeout": "逾時",
   "syncFailureLinkInvalid": "連結失效",
   "syncFailureServerError": "伺服器出錯",
+  "syncFailureTooManyRequests": "請求太頻繁",
   "syncFailureCertificate": "憑證問題",
   "syncFailureNotSubscription": "內容不是訂閱",
   "syncFailureOther": "原因不明",
