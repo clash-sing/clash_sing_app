@@ -282,7 +282,9 @@ class ProxyTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: size, color: muted),
       );
-      return now == null ? line : FullTextTip(message: '→ ${displayNodeName(landing!)}', child: line);
+      return now == null
+          ? line
+          : FullTextTip(message: '→ ${displayNodeName(landing!)}', partial: _halfWritten(landing), child: line);
     }
 
     return Row(
@@ -352,6 +354,9 @@ class ProxyTile extends StatelessWidget {
 
   static const double _flagSize = 17;
 
+  /// 行里写在「→」后面的 [node] 只写了「|」前面那一半。
+  static bool _halfWritten(String? node) => node != null && splitNodeName(node).secondary != null;
+
   /// 名字（后面跟副行或落点）和「正在使用」「连接后使用」标记。名字放不下时先截名字，标记留着；
   /// 名字写不全时鼠标停着的提示里也写上标记，和名字后面写着的节点 [node] 的全名。
   Widget _nameWithMark(
@@ -387,9 +392,11 @@ class ProxyTile extends StatelessWidget {
       ),
     );
     final full = node == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(node)}';
-    if (mark.isEmpty) return FullTextTip(message: full, child: nameText);
+    final partial = _halfWritten(node);
+    if (mark.isEmpty) return FullTextTip(message: full, partial: partial, child: nameText);
     return FullTextTip(
       message: [full, ...mark].join('  '),
+      partial: partial,
       // 实际在用的那一行：行首的圆点之外，字里也写出来。没连接时上次用的那一行：和主页的「连接后使用」对上
       child: LayoutBuilder(
         builder: (context, box) {

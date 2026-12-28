@@ -321,8 +321,33 @@ void main() {
 
     testWidgets('写得全时不出提示', (tester) async {
       await run(tester, () async {
-        await pumpTile(tester, 300, tile('组 A'));
+        await pumpTile(tester, 300, tile('组 A', landing: '日本 01'));
         expect(await hoverName(tester, '组 A'), isNull);
+      });
+    });
+
+    // 行里只写「|」前面那一半：字没有被截断，但名字是不全的
+    for (final (what, row) in [('现在用的节点', tile('组 A')), ('落点', tile('组 A', via: node))]) {
+      testWidgets('名字和$what都放得下、$what只写了前一半：提示里写全名', (tester) async {
+        await run(tester, () async {
+          await pumpTile(tester, 300, row);
+          expect(await hoverName(tester, '组 A'), '组 A → $node');
+        });
+      });
+    }
+
+    testWidgets('类型那一栏里的节点只写了前一半：鼠标停在那一栏上，提示里写全名', (tester) async {
+      await run(tester, () async {
+        await pumpTile(tester, 450, tile('组 A'));
+        final now = inRow('组 A', find.text('→ 日本 01', findRichText: true));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(790, 590));
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(now));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        final tips = tester.widgetList<Tooltip>(find.ancestor(of: now, matching: find.byType(Tooltip)));
+        expect(tips.map((t) => t.message ?? '').where((m) => m.isNotEmpty), ['→ $node']);
       });
     });
   });
