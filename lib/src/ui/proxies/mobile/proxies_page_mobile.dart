@@ -550,7 +550,19 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
   void _onTabChanged() {
     if (!mounted) return;
     setState(() {});
-    // 换到屏幕外的代理组时，顶上的标签（或左边那一列）跟着滚到看得见的地方
+    _revealGroup(MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.select);
+  }
+
+  /// 上一次排版时是不是左边一列代理组的排法。
+  bool? _railBefore;
+
+  /// 下一帧把正在看的代理组滚出来，不带动画：标签和左边那一列刚换过，或者里面的组变了。
+  void _revealGroupNextFrame() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _revealGroup(Duration.zero);
+  });
+
+  /// 正在看的代理组在屏幕外时，顶上的标签（或左边那一列）滚到看得见它的地方。
+  void _revealGroup(Duration duration) {
     final index = _tabController?.index ?? 0;
     final keys = _rail ? _railKeys : _tabKeys;
     final target = index < keys.length
@@ -560,9 +572,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       Scrollable.ensureVisible(
         target,
         alignment: 0.5,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : Motion.select,
+        duration: duration,
         curve: Motion.slide,
       );
     }
@@ -623,7 +633,7 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStarted),
     ));
     final state = context.watch<ProxiesCubit>().state;
-    _syncTabController(state.groups.length);
+    _syncTabController(state.groups);
     final controller = _tabController;
     final l10n = S.of(context);
     _shownState = state;
@@ -703,6 +713,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                         key: const ValueKey('proxies-online'),
                         child: LayoutBuilder(builder: (context, page) {
                           final rail = _rail = _railFor(page.maxWidth);
+                          if (rail != (_railBefore ?? rail)) _revealGroupNextFrame();
+                          _railBefore = rail;
                           final column = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -727,7 +739,8 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                       : Motion.fade,
                   reverseDuration: Duration.zero,
                   child: KeyedSubtree(
-                    key: ValueKey(controller.index),
+                    // 按组名，不按第几个：前面多出一个组时这一份列表不重建
+                    key: ValueKey(state.groups[controller.index.clamp(0, state.groups.length - 1)].tag),
                     child: Focus(focusNode: _resultsFocus, child: _buildGroupPage(
                       state,
                       state.groups[controller.index.clamp(
@@ -1141,26 +1154,31 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
     );
   }
 
-  /// 分组数量随订阅动态变化，DefaultTabController 无法处理 length 变化，手动同步
-  void _syncTabController(int length) {
-    if (length <= 0) {
-      _tabController?.dispose();
+  /// [_tabController] 的每一格是哪个代理组。
+  List<String> _tabTags = const [];
+
+  /// 代理组随订阅动态变化，DefaultTabController 无法处理 length 变化，手动同步。
+  /// 正在看的组按名字留住：前面多了、少了别的组，看的还是它。它没有了就留在原来的第几个上。
+  void _syncTabController(List<ClientGroup> groups) {
+    final old = _tabController;
+    if (groups.isEmpty) {
+      old?.dispose();
       _tabController = null;
       return;
     }
-    if (_tabController?.length == length) return;
+    final length = groups.length;
+    final kept = old == null ? 0 : groups.indexWhere((g) => g.tag == _tabTags[old.index]);
+    _tabTags = [for (final group in groups) group.tag];
+    if (old != null && old.length == length && (kept < 0 || kept == old.index)) return;
     _tabKeys = List.generate(length, (_) => GlobalKey());
     _railKeys = List.generate(length, (_) => GlobalKey());
-    // 重建时尽量保留当前停留在的 Tab
-    final preservedIndex = _tabController == null
-        ? 0
-        : _tabController!.index.clamp(0, length - 1);
-    _tabController?.dispose();
+    old?.dispose();
     _tabController = TabController(
       length: length,
       vsync: this,
-      initialIndex: preservedIndex,
+      initialIndex: kept < 0 ? old!.index.clamp(0, length - 1) : kept,
     )..addListener(_onTabChanged);
+    if (old != null) _revealGroupNextFrame();
     // 页面第一次建好时，主页可能已经带了要打开的代理组
     // 嵌入的那一份不接这个请求（它是给完整的节点页的）
     if (!widget.embedded) WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocus());
