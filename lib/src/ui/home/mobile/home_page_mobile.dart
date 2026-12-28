@@ -262,7 +262,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final proxies = context.read<HomeProxiesCubit>();
     final profileId = context.read<ProfileCubit>().state.profileId;
     final mode = context.read<VpnBloc>().state.clashMode?.currentMode;
-    if (_isDirect(mode)) {
+    if (isDirectMode(mode)) {
       // 直连不经过节点：只记模式，不把直连和某个节点记成一对
       SettingsStorage.instance.rememberLastMode(profileId: profileId, mode: mode!);
       return;
@@ -700,7 +700,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 这几块要订阅状态：在这里建好，不放进下面按大小排版的回调里
     final subscription = _buildSubscription(profileId);
     final node = _buildNode(connected, profileId);
-    final direct = connected && _isDirect(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
+    final direct = connected && isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final loaded = context.select<SubscriptionItemCubit, bool>((c) => c.state.items[profileId]?.singBox != null);
     // 配置文件不存在或解析不了，也没有上一次的配置：要和「还在读」分开
     final unreadable = !loaded &&
@@ -1058,7 +1058,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             key: const ValueKey('home-nodes'),
             // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）；
             // 换了模式也不能手动选时，只写不经过节点
-            child: _isDirect(mode)
+            child: isDirectMode(mode)
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -1159,7 +1159,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final l10n = S.of(context);
     final connecting = phase == ConnectionPhase.connecting;
     final last = SettingsStorage.instance.lastUsedFor(profileId);
-    final lastDirect = _isDirect(last?.mode);
+    final lastDirect = isDirectMode(last?.mode);
     final willName = lastDirect ? l10n.directNoProxy : last?.node;
     final subName = context.select<SubscriptionItemCubit, String?>((c) => c.state.items[profileId]?.profile?.name);
     final entry = _watchEntry(profileId);
@@ -1515,7 +1515,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, ClientGroupItem?>((c) => c.state.selectedGroupItem);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
-    final direct = _isDirect(mode);
+    final direct = isDirectMode(mode);
     // 刚连上的头一两秒内核还没报出当前节点：先写上次用的那个
     final pendingName = !direct && node == null && _justConnected
         ? SettingsStorage.instance.lastUsedFor(profileId)?.node
@@ -1589,8 +1589,10 @@ class _HomePageMobileState extends State<HomePageMobile>
     final (flag, title) = splitFlag(parts.primary);
     final under = [?how, ?parts.secondary].join(' · ');
     final quiet = TextStyle(fontSize: 13, color: tone.mut, height: 1.35);
+    // 直连时流量不走代理，不写「已连接」
+    final stateWord = direct ? l10n.connectedDirect : l10n.connected;
     final state = Text(
-      l10n.connected,
+      stateWord,
       key: const ValueKey('home-state'),
       maxLines: 1,
       style: quiet.copyWith(color: DesktopTone.of(context).accent, fontWeight: FontWeight.w700),
@@ -1675,7 +1677,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             // 看得见的都读得到：状态、节点名（含「|」后面的部分）、怎么选出来的、订阅。
             // 订阅更新失败那一行在这一句的外面：它里面有「重试」，要能单独走到
             label: [
-              l10n.connected,
+              stateWord,
               name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
               ?timeoutText,
               ?how,
@@ -2131,12 +2133,9 @@ class _HomePageMobileState extends State<HomePageMobile>
       return SettingsStorage.instance.lastUsedFor(profileId) != null;
     }
     // 连着但还没拿到节点（刚连上、block 模式）：不显示，不拿上次的节点充数
-    return _isDirect(vpn.clashMode?.currentMode) ||
+    return isDirectMode(vpn.clashMode?.currentMode) ||
         context.read<HomeProxiesCubit>().state.selectedGroupItem != null;
   }
-
-  static bool _isDirect(String? mode) =>
-      mode?.toLowerCase() == ClashMode.direct.toLowerCase();
 
   /// 节点那一块：连接前后是同一块，只换内容。
   Widget _buildNode(bool connected, int profileId) {
@@ -2148,7 +2147,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final mode = context.select<VpnBloc, String?>(
       (b) => b.state.clashMode?.currentMode,
     );
-    final direct = _isDirect(mode);
+    final direct = isDirectMode(mode);
     final last = SettingsStorage.instance.lastUsedFor(profileId);
     // 刚连上的头一两秒内核还没报出当前节点。这时先写上次用的那个节点，
     // 不让这一块整块消失再出现。过了这段时间还没有节点（配置里没有代理组），才不显示
@@ -2227,7 +2226,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       );
     } else {
       // 上次最后用的是直连：写直连，不写节点和代理组
-      final lastDirect = _isDirect(last?.mode);
+      final lastDirect = isDirectMode(last?.mode);
       final lastName = lastDirect ? l10n.directNoProxy : last?.node;
       final where = lastDirect
           ? ''

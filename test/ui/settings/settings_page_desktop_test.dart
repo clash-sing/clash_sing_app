@@ -120,6 +120,28 @@ void main() {
       expect(find.text('退出时保持代理开启'), findsOneWidget);
     }, variant: windows);
 
+    for (final (locale, site, help, page) in [
+      (const Locale('zh'), '官网', '使用帮助', 'https://clashsing.com/docs/help/'),
+      (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '官網', '使用說明', 'https://clashsing.com/docs/help/'),
+      (const Locale('en'), 'Official website', 'Help', 'https://clashsing.com/en/docs/help/'),
+    ]) {
+      testWidgets('「关于」里「官网」的下一行是「$help」，打开 $page', (tester) async {
+        final opened = <String>[];
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+          if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, null));
+        await open(tester, size: const Size(664, 1600), locale: locale);
+        final step = tester.getCenter(find.text(help)).dy - tester.getCenter(find.text(site)).dy;
+        expect(step, inInclusiveRange(40, 70), reason: '紧挨在官网下面');
+        await tester.tap(find.text(help));
+        await tester.pumpAndSettle();
+        expect(opened, [page]);
+      }, variant: windows);
+    }
+
     testWidgets('macOS：有「连接」「本地代理端口」「开机自启」「退出时保持代理开启」；没有代理模式、系统代理端口', (tester) async {
       await open(tester, size: const Size(664, 1400));
       for (final t in ['代理模式', '系统代理端口']) {

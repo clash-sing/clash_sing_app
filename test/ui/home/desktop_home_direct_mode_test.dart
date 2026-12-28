@@ -47,12 +47,16 @@ void main() {
         await tester.pump();
         await tester.pumpWidget(rig.page());
         await tester.pumpAndSettle();
+        String state() => tester.widget<Text>(find.byKey(const ValueKey('home-state'))).data!;
+        expect(state(), '直连中', reason: '流量不走代理时不写「已连接」');
+        expect(find.bySemanticsLabel(RegExp('^直连中')), findsOneWidget);
         expect(inNodes(pickHint), findsOneWidget);
         expect(inNodes('直连，不经过节点'), findsNothing);
         expect(find.byKey(const ValueKey('nodes-stub')), findsNothing);
 
         rig.vpn.push(connectedIn('Rule'));
         await tester.pumpAndSettle();
+        expect(state(), '已连接');
         expect(find.text(pickHint), findsNothing);
         expect(find.byKey(const ValueKey('nodes-stub')), findsOneWidget);
       } finally {

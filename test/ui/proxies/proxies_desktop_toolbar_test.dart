@@ -685,7 +685,7 @@ void main() {
       expect(names, ['n5', 'n11', 'n10', 'n9', 'n8', 'n7', 'n6', 'n4', 'n3']);
       final header = find.byKey(const ValueKey('proxies-embedded-group'));
       expect(find.descendant(of: header, matching: find.text('快速切换')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('当前的和最快的 8 个 · 共 12 个')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('显示 9 个，共 12 个')), findsOneWidget);
       // 都没测过：写测速以后才列最快的
       proxies.groupsOverride = [
         ClientGroup(tag: 'many', type: OutboundType.selector, selectable: true, selected: 'n0', isExpand: false, items: [
@@ -805,7 +805,7 @@ void main() {
       final header = find.byKey(const ValueKey('proxies-embedded-group'));
       Finder note(String text) => find.descendant(of: header, matching: find.text(text));
       const untested = '测速后列出最快的 8 个 · 共 12 个';
-      const fastest = '当前的和最快的 8 个 · 共 12 个';
+      const fastest = '显示 9 个，共 12 个';
       List<ClientGroup> groups(Map<String, int> delays, {String selected = 'n0'}) => [
         many(selected, [
           for (var i = 0; i < 12; i++)
@@ -866,7 +866,7 @@ void main() {
       latencyVerdicts.beginRound();
       await pumpEmbedded(tester, 'many');
       final header = find.byKey(const ValueKey('proxies-embedded-group'));
-      expect(find.descendant(of: header, matching: find.text('当前的和最快的 8 个 · 共 12 个')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('显示 9 个，共 12 个')), findsOneWidget);
       expect(tileNames(tester).take(2), ['n0', 'n11']);
       latencyVerdicts.endRound();
       await tester.pump(const Duration(milliseconds: 1500));

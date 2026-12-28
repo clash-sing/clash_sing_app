@@ -33,6 +33,7 @@ class DesktopSidebar extends StatelessWidget {
     this.onLogs,
     this.logsSelected = false,
     this.status,
+    this.direct = false,
     this.dense,
     this.rail = false,
   });
@@ -63,6 +64,9 @@ class DesktopSidebar extends StatelessWidget {
   /// 电源键那一条上面的读数：当前节点、出站模式、网速，或者上一次为什么没连上。
   /// 每一页都看得到，不用回主页。
   final Widget? status;
+
+  /// 连着、出站模式是直连：流量不走代理，状态词写「直连中」。
+  final bool direct;
 
   /// 侧栏的宽度。
   static const double width = 232;
@@ -134,7 +138,7 @@ class DesktopSidebar extends StatelessWidget {
     String wordOf(ConnectionPhase phase) => switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
       ConnectionPhase.disconnecting => dense ? l10n.a11yDisconnecting : l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };

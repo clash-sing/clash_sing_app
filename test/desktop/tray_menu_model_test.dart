@@ -188,7 +188,7 @@ void main() {
       expect(make(ConnectionPhase.connected, node: node).tooltip, 'Clash Sing · 已连接 · 规则 · node-a');
       expect(
         make(ConnectionPhase.connected, node: node, mode: modes('Direct')).tooltip,
-        'Clash Sing · 已连接 · 直连',
+        'Clash Sing · 直连中',
       );
     });
 

@@ -899,6 +899,12 @@ abstract class S {
   /// **'已连接'**
   String get connected;
 
+  /// 鼠标操作的平台连着、出站模式是直连时，代替「已连接」写在主页、侧栏、托盘提示里：流量不走代理
+  ///
+  /// In zh, this message translates to:
+  /// **'直连中'**
+  String get connectedDirect;
+
   /// No description provided for @disconnecting.
   ///
   /// In zh, this message translates to:
@@ -1232,7 +1238,7 @@ abstract class S {
   /// 同上，Windows 上写
   ///
   /// In zh, this message translates to:
-  /// **'安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。'**
+  /// **'安装时 App 会关闭，连接会断开。\n装好后 App 自动打开，再重新连接。'**
   String get updateInstallNoteWindows;
 
   /// 同上，Windows 上打开了「退出时保持代理开启」时写：连接不断
@@ -3071,11 +3077,11 @@ abstract class S {
   /// **'快速切换'**
   String get quickSwitch;
 
-  /// No description provided for @quickSwitchFastest.
+  /// No description provided for @quickSwitchShown.
   ///
   /// In zh, this message translates to:
-  /// **'当前的和最快的 8 个 · 共 {count} 个'**
-  String quickSwitchFastest(int count);
+  /// **'显示 {shown} 个，共 {count} 个'**
+  String quickSwitchShown(int shown, int count);
 
   /// No description provided for @quickSwitchUntested.
   ///
@@ -3436,6 +3442,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'官网'**
   String get officialSite;
+
+  /// 桌面设置页：打开官网上的使用帮助
+  ///
+  /// In zh, this message translates to:
+  /// **'使用帮助'**
+  String get helpDocs;
 
   /// 快捷键清单里换页那一栏的小标题
   ///

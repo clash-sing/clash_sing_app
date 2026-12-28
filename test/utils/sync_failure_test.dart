@@ -175,7 +175,7 @@ void main() {
       final en = await S.delegate.load(const Locale('en'));
       expect(
         saveFailedText(en, SyncFailure.noUsableNodes),
-        "Couldn't save: no usable proxies in the subscription. Contact your provider",
+        "Couldn’t save: no usable proxies in the subscription. Contact your provider",
       );
     });
 

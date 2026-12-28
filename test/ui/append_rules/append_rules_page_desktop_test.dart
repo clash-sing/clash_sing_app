@@ -325,7 +325,7 @@ void main() {
   // 英文的标签叫「Subscription rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
   testWidgets('英文：先后说明写的是订阅自带的规则', (tester) async {
     await pump(tester, groups: ['节点选择'], locale: const Locale('en'));
-    expect(find.text("Apply before the subscription's built-in rules; first match wins"), findsOneWidget);
+    expect(find.text("Apply before the subscription’s built-in rules; first match wins"), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   }, variant: windows);
 
@@ -481,7 +481,7 @@ void main() {
     }, variant: windows);
 
     for (final (locale, reason) in const [
-      (Locale('en'), "Can't tell what this is. Choose how to match it."),
+      (Locale('en'), "Can’t tell what this is. Choose how to match it."),
       (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '認不出這是什麼，選一個匹配方式'),
     ]) {
       testWidgets('认不出内容的原因（$locale）', (tester) async {

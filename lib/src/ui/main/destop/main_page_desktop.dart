@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
@@ -14,7 +15,6 @@ import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/log/log_page.dart';
 import 'package:clash_sing_app/src/ui/log/mobile/log_page_mobile.dart' show logSearchRequest;
@@ -149,6 +149,9 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     final phase = hasSubscription
         ? withPreparing(connectionPhaseOf(proxyState, hasError: failure != null))
         : ConnectionPhase.idle;
+    final direct =
+        isDesktopPlatform &&
+        isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final index = _shell.currentIndex;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final width = MediaQuery.sizeOf(context).width;
@@ -215,6 +218,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
       // 阶段变了给读屏播报一次：在哪一页按的电源键都听得到
       child: PhaseAnnouncer(
       phase: phase,
+      direct: direct,
       child: DesktopShortcuts(
         onCommand: run,
         child: _ShellScaffold(
@@ -235,6 +239,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
                     onPower: power,
                     onLogs: _showLogs,
                     logsSelected: _logs,
+                    direct: direct,
                     status: _SidebarStatus(
                       phase: phase,
                       failure: failure,

@@ -52,7 +52,7 @@ void main() {
   testWidgets('桌面：英文说明里不说 node', (tester) async {
     await pumpSubscriptionRow(tester, entry: entry, configMissing: true, locale: const Locale('en'));
     await tester.pumpAndSettle();
-    expect(find.text("Can't read the config file. Update to use it."), findsOneWidget);
+    expect(find.text("Can’t read the config file. Update to use it."), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('桌面：右键菜单里有更新和删除', (tester) async {

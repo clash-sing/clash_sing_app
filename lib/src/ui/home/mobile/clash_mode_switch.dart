@@ -6,6 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// [mode] 是不是直连（内核给的大小写不固定）：流量不走代理。
+bool isDirectMode(String? mode) => mode?.toLowerCase() == ClashMode.direct.toLowerCase();
+
 /// 出站模式的名字（规则 / 直连 / 全局 / 阻断）。
 String clashModeLabel(S l10n, String mode) {
   final lower = mode.toLowerCase();

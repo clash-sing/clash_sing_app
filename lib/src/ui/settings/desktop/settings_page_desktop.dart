@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/settings/settings_cubit.dart';
@@ -348,6 +349,11 @@ class _SettingsPageDesktopState extends State<SettingsPageDesktop> {
         title: l10n.officialSite,
         icon: CsIcons.openInNew,
         onTap: () => launchUrl(Uri.parse(PubspecReader().homepage)),
+      ),
+      _ActionRow(
+        title: l10n.helpDocs,
+        icon: CsIcons.openInNew,
+        onTap: () => launchUrl(Uri.parse(helpHomeUrl(Localizations.localeOf(context)))),
       ),
       _ActionRow(
         title: 'sing-box ${_singBoxVersion ?? ''}',

@@ -897,14 +897,15 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
               child: LayoutBuilder(
                 builder: (context, box) {
                   final scale = MediaQuery.textScalerOf(context).scale(1);
-                  // 主页是快速切换：节点多时只列选中的和最快的 8 个（见 [quickPicks]），这里写清楚列的是哪些。
+                  // 主页是快速切换：节点多时只列选中的和最快的 8 个（见 [quickPicks]），这里写清楚列了几个。
                   // 只数节点：嵌套的代理组不算（订阅页写的也是节点数）
                   final nodes = (shown.items ?? const <ClientGroupItem>[]).where((i) => !_isGroupType(i.type)).toList();
-                  final note = nodes.length <= 9
+                  final listed = _quickPicks(shown).where((i) => !_isGroupType(i.type)).length;
+                  final note = listed == nodes.length
                       ? l10n.quickSwitchTotal(nodes.length)
                       // 和 [quickPicks] 同一个判据：选中的以外，测通而且没判为失败的
                       : _quickPicksFast(shown)
-                      ? l10n.quickSwitchFastest(nodes.length)
+                      ? l10n.quickSwitchShown(listed, nodes.length)
                       : l10n.quickSwitchUntested(nodes.length);
                   // 手动选择是平常的情形，不写。自动选择要写：它决定了下面的行能不能点
                   final pill = !shown.selectable && box.maxWidth >= 150 * scale;

@@ -1,5 +1,5 @@
-import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
@@ -129,10 +129,12 @@ TrayMenuModel trayMenuModelOf({
             ),
         ]
       : const <TrayModeItem>[];
+  final direct = isDirectMode(clashMode?.currentMode);
   final word = switch (phase) {
     ConnectionPhase.idle => l10n.notConnected,
     ConnectionPhase.connecting => l10n.connecting,
-    ConnectionPhase.connected => l10n.connected,
+    // 直连时流量不走代理，不写「已连接」；后面也不再写一遍出站模式
+    ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
     ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
     ConnectionPhase.failed => switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
@@ -147,9 +149,8 @@ TrayMenuModel trayMenuModelOf({
     },
   };
   final current = modes.where((m) => m.checked).firstOrNull;
-  final tooltip = [l10n.appTitle, word, ?current?.label].join(' · ');
+  final tooltip = [l10n.appTitle, word, if (!direct) ?current?.label].join(' · ');
   final connectedNode = phase == ConnectionPhase.connected ? node : null;
-  final direct = clashMode?.currentMode.toLowerCase() == ClashMode.direct.toLowerCase();
   return TrayMenuModel(
     powerLabel: label,
     powerEnabled: enabled,

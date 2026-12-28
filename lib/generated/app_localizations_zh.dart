@@ -429,6 +429,9 @@ class SZh extends S {
   String get connected => '已连接';
 
   @override
+  String get connectedDirect => '直连中';
+
+  @override
   String get disconnecting => '断开连接';
 
   @override
@@ -501,8 +504,7 @@ class SZh extends S {
   String get launchAtLoginSubtitle => '登录系统时自动启动';
 
   @override
-  String get launchAtLoginNotAllowed =>
-      '开机自启没有打开\n请到「系统设置 › 通用 › 登录项」里允许';
+  String get launchAtLoginNotAllowed => '开机自启没有打开\n请到「系统设置 › 通用 › 登录项」里允许';
 
   @override
   String get keepProxyOnExitTitle => '退出时保持代理开启';
@@ -608,7 +610,8 @@ class SZh extends S {
   String get updateInstallNote => '安装时连接会断开。装好后打开 App，重新连接。';
 
   @override
-  String get updateInstallNoteWindows => '安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。';
+  String get updateInstallNoteWindows =>
+      '安装时 App 会关闭，连接会断开。\n装好后 App 自动打开，再重新连接。';
 
   @override
   String get updateInstallNoteKeepProxy => '安装时 App 会关闭，装好后自动打开。';
@@ -1654,8 +1657,8 @@ class SZh extends S {
   String get quickSwitch => '快速切换';
 
   @override
-  String quickSwitchFastest(int count) {
-    return '当前的和最快的 8 个 · 共 $count 个';
+  String quickSwitchShown(int shown, int count) {
+    return '显示 $shown 个，共 $count 个';
   }
 
   @override
@@ -1870,6 +1873,9 @@ class SZh extends S {
 
   @override
   String get officialSite => '官网';
+
+  @override
+  String get helpDocs => '使用帮助';
 
   @override
   String get shortcutPages => '换页';
@@ -2333,6 +2339,9 @@ class SZhHant extends SZh {
   String get connected => '已連線';
 
   @override
+  String get connectedDirect => '直連中';
+
+  @override
   String get disconnecting => '中斷連線';
 
   @override
@@ -2405,8 +2414,7 @@ class SZhHant extends SZh {
   String get launchAtLoginSubtitle => '登入系統時自動啟動';
 
   @override
-  String get launchAtLoginNotAllowed =>
-      '開機自啟沒有開啟\n請到「系統設定 › 一般 › 登入項目」裡允許';
+  String get launchAtLoginNotAllowed => '開機自啟沒有開啟\n請到「系統設定 › 一般 › 登入項目」裡允許';
 
   @override
   String get keepProxyOnExitTitle => '結束時保持代理開啟';
@@ -2512,7 +2520,8 @@ class SZhHant extends SZh {
   String get updateInstallNote => '安裝時連線會斷開。裝好後開啟 App，重新連線。';
 
   @override
-  String get updateInstallNoteWindows => '安裝時 App 會關閉，連線會斷開。裝好後 App 自動開啟，再重新連線。';
+  String get updateInstallNoteWindows =>
+      '安裝時 App 會關閉，連線會斷開。\n裝好後 App 自動開啟，再重新連線。';
 
   @override
   String get updateInstallNoteKeepProxy => '安裝時 App 會關閉，裝好後自動開啟。';
@@ -3558,8 +3567,8 @@ class SZhHant extends SZh {
   String get quickSwitch => '快速切換';
 
   @override
-  String quickSwitchFastest(int count) {
-    return '目前的和最快的 8 個 · 共 $count 個';
+  String quickSwitchShown(int shown, int count) {
+    return '顯示 $shown 個，共 $count 個';
   }
 
   @override
@@ -3774,6 +3783,9 @@ class SZhHant extends SZh {
 
   @override
   String get officialSite => '官網';
+
+  @override
+  String get helpDocs => '使用說明';
 
   @override
   String get shortcutPages => '換頁';

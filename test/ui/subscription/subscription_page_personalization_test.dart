@@ -1398,7 +1398,7 @@ void main() {
     for (final (locale, said) in [
       (const Locale('zh'), '写着「保存失败：订阅下载失败，请稍后重试」'),
       (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '写着「儲存失敗：訂閱下載失敗，請稍後重試」'),
-      (const Locale('en'), "it says “Couldn't save: Failed to download the subscription. Try again later”"),
+      (const Locale('en'), "it says “Couldn’t save: Failed to download the subscription. Try again later”"),
     ]) {
       testWidgets('贴错了内容、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
         final copied = <String>[];

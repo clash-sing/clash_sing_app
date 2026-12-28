@@ -46,8 +46,11 @@ String? _subscriptionHelpPage(SyncFailure? failure, {required String link, bool 
         };
 }
 
-String _helpUrl(Locale locale, String page) {
+/// 官网上使用帮助的首页。
+String helpHomeUrl(Locale locale) => _helpUrl(locale, null);
+
+String _helpUrl(Locale locale, String? page) {
   // 官网只有中文和英文；繁体中文的界面用中文页
   final prefix = locale.languageCode == 'zh' ? '' : 'en/';
-  return 'https://clashsing.com/${prefix}docs/help/$page/';
+  return 'https://clashsing.com/${prefix}docs/help/${page == null ? '' : '$page/'}';
 }
