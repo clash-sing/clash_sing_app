@@ -148,7 +148,7 @@ void main() {
     expect(contextMenuSemanticsActions(const []), isNull);
   });
 
-  group('导航器上面还有一条（Windows 自己画的标题栏，32 高）：菜单仍出在鼠标或这一块的位置', () {
+  group('导航器上面还有一条（Windows 和 macOS 的窗口顶条，32 高）：菜单仍出在鼠标或这一块的位置', () {
     Widget barApp() => MaterialApp(
       theme: lightTheme,
       locale: const Locale('zh'),

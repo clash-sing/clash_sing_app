@@ -89,15 +89,10 @@ void main() {
     }
   });
 
-  testWidgets('macOS 和触控的平台：不画这一条（macOS 的三个按钮是系统画的）', (tester) async {
-    for (final p in [TargetPlatform.macOS, TargetPlatform.android]) {
-      debugDefaultTargetPlatformOverride = p;
-      try {
-        await tester.pumpWidget(const MaterialApp(home: Scaffold(body: WindowCaptionBar(child: Text('内容')))));
-        expect(find.byType(WindowCaptionButton), findsNothing);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    }
-  });
+  testWidgets('触控的平台（Android）：窗口顶上不画这一条，也没有三个按钮', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: WindowCaptionBar(child: Text('内容')))));
+    expect(find.text('内容'), findsOneWidget);
+    expect(find.byKey(const ValueKey('window-caption')), findsNothing);
+    expect(find.byType(WindowCaptionButton), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
