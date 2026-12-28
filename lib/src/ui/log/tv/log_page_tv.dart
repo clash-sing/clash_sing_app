@@ -66,9 +66,9 @@ class _LogPageTvState extends State<LogPageTv> {
     return KeyEventResult.ignored;
   }
 
-  /// 上次 build 时的日志条数：仅日志增长才跳底，避免 toggle/过滤等
-  /// 无关 rebuild 把用户上翻的位置拽回底部
-  int _lastLogCount = 0;
+  /// 上次 build 时的最后一行日志：最后一行换了才跳底，避免 toggle/过滤等
+  /// 无关 rebuild 把用户上翻的位置拽回底部。不比条数：收满以后来多少丢多少，条数不再变
+  SingBoxLog? _lastLog;
 
   /// 列表停在最底下（上一次滚动之后记下的）。新日志排版之后滚动范围已经变大，那时再比位置，
   /// 原来停在最底下的也成了「不在最底下」；所以滚动时就记下来，范围变大不改变它。
@@ -125,15 +125,16 @@ class _LogPageTvState extends State<LogPageTv> {
     final running =
         context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
         is ProxyStarted;
-    // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
+    // 新日志到达（最后一行换了）且内核运行中 → 滚到底；无关 rebuild
     // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (logState.logs.length > _lastLogCount && mounted && running) {
+      final last = logState.logs.lastOrNull;
+      if (last != null && !identical(last, _lastLog) && mounted && running) {
         // 拿着焦点、又不在最底下：在往回看，不拽回去。没拿着焦点：总是跟着
         if (!_listNode.hasFocus) _atEnd = true;
         _followToEnd();
       }
-      _lastLogCount = logState.logs.length;
+      _lastLog = last;
     });
     final l10n = S.of(context);
     final tone = AppTone.of(context);
