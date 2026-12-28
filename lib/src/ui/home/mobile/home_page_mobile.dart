@@ -875,8 +875,16 @@ class _HomePageMobileState extends State<HomePageMobile>
           // 下面的节点比一张表宽时排成多列（见 ProxiesPageMobile），右边和曲线一起到内容区的边上
           // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
           // 窄的时候让到 150，长地址截断
-          final chipMax = box.maxWidth < 580 ? 150.0 : 220.0;
+          final chipBeside = box.maxWidth < 580 ? 150.0 : 220.0;
           final exitLabel = '${l10n.exitIpShort}  ';
+          // 出站模式的三个词都写成一行、不缩小、左右至少留 6（选中的那一格有底色，字不贴着边）要多宽；
+          // 出口那一段最多多宽（胶囊按最宽的算）
+          const modeStyle = TextStyle(fontSize: AppType.s13);
+          final modeNeed = labelsWidth(context, modeLabels, style: modeStyle, pad: 6);
+          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipBeside + pointerExtent(48);
+          final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
+          // 出口自己占一行时不用再让
+          final chipMax = exitBelow ? 220.0 : chipBeside;
           final exit = <Widget>[
             ExcludeSemantics(child: Text(exitLabel, style: TextStyle(fontSize: 12, color: tone.mut))),
             KeyedSubtree(
@@ -887,12 +895,6 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
             ),
           ];
-          // 出站模式的三个词都写成一行、不缩小、左右至少留 6（选中的那一格有底色，字不贴着边）要多宽；
-          // 出口那一段最多多宽（胶囊按最宽的算）
-          const modeStyle = TextStyle(fontSize: AppType.s13);
-          final modeNeed = labelsWidth(context, modeLabels, style: modeStyle, pad: 6);
-          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipMax + pointerExtent(48);
-          final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
           // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
           // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
           final modeRow = box.maxWidth - edge * 2 - (exitBelow ? 0 : 12 + exitMax);
@@ -1118,7 +1120,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   ),
                   const SizedBox(height: 10),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: Text(
                       l10n.firstRunHint,
                       textAlign: TextAlign.center,

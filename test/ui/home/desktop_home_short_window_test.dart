@@ -59,7 +59,11 @@ void main() {
       expect(cell - r.width, greaterThanOrEqualTo(12));
       expect(r.height, lessThan(box.height));
     }
-    expect(tester.getRect(find.byKey(const ValueKey('home-strip'))).top, greaterThanOrEqualTo(box.bottom));
+    final exit = tester.getRect(find.byKey(const ValueKey('home-strip')));
+    expect(exit.top, greaterThanOrEqualTo(box.bottom));
+    // 自己占一行：地址用得上 220 宽，不按挤在一排里的 150 截断
+    expect(exit.width, greaterThan(220));
+    expect(exit.right, lessThanOrEqualTo(520));
   }, variant: windows);
 
   testWidgets('平常的窗口：整页不滚动，节点列表占满剩下的高度', (tester) async {
