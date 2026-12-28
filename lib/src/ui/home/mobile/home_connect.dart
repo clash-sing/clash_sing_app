@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -138,8 +139,13 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
 }
 
 Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
-  // 看最近一次发起这次请求的入口
-  BuildContext? entry() => _requestContext;
+  // 看最近一次发起这次请求的入口。检查途中转了屏幕、窗口跨过断点时，入口所在的那一套界面
+  // 整个换掉了，请求还算数：改从 App 的导航器发
+  BuildContext? entry() {
+    final from = _requestContext;
+    return from != null && from.mounted ? from : navigatorKey.currentContext;
+  }
+
   bool gone() => !(entry()?.mounted ?? false);
   await notificationPermissionChecker(context);
   if (gone() || _abandoned) return false;

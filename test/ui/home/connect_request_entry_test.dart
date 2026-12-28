@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
@@ -169,6 +170,67 @@ void main() {
       await tester.pump();
       expect(connectPreparing.value, isTrue);
       await tester.pumpWidget(host(['b']));
+      await release(tester);
+      expect(starts(), isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('检查途中转了屏幕，发起的那一套界面换掉了、App 还在：检查走完照常连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    gate = Completer<void>();
+    late BuildContext context;
+    Widget app(Widget home) => BlocProvider<VpnBloc>.value(
+      value: vpn,
+      child: MaterialApp(navigatorKey: navigatorKey, home: home),
+    );
+    Widget entry(String name) => Builder(
+      key: ValueKey(name),
+      builder: (c) {
+        context = c;
+        return Text(name);
+      },
+    );
+    try {
+      await tester.pumpWidget(app(entry('portrait')));
+      final asked = context;
+      unawaited(requestConnect(asked));
+      await tester.pump();
+      await tester.pumpWidget(app(entry('landscape')));
+      expect(asked.mounted, isFalse);
+      await release(tester);
+      expect(starts(), hasLength(1));
+      expect(connectPreparing.value, isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('检查途中转了屏幕，又点了取消：不连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    gate = Completer<void>();
+    late BuildContext context;
+    Widget app(String name) => BlocProvider<VpnBloc>.value(
+      value: vpn,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        home: Builder(
+          key: ValueKey(name),
+          builder: (c) {
+            context = c;
+            return Text(name);
+          },
+        ),
+      ),
+    );
+    try {
+      await tester.pumpWidget(app('portrait'));
+      unawaited(requestConnect(context));
+      await tester.pump();
+      await tester.pumpWidget(app('landscape'));
+      now = now.add(const Duration(seconds: 1));
+      requestCancelConnect(context);
       await release(tester);
       expect(starts(), isEmpty);
     } finally {
