@@ -107,21 +107,21 @@ void main() {
     expect(tester.getSemantics(find.byType(ProxyTile)).label, '自动选择，香港，当前使用 🇭🇰 香港 01，延迟 92 毫秒');
   });
 
-  testWidgets('主页展开的代理组：每一项读出这个组当前用的节点', (tester) async {
+  testWidgets('主页展开的代理组：每一项读出这个组当前用的节点和延迟', (tester) async {
     await pump(
       tester,
       HomeGroupPicker(
         open: true,
         options: const [
           GroupOption(tag: 'a', label: '节点选择 (3)', current: '🇭🇰 香港 01'),
-          GroupOption(tag: 'b', label: 'DIRECT'),
+          GroupOption(tag: 'b', label: 'DIRECT', delay: 92, tested: true),
         ],
         selected: 0,
         onSelect: (_) {},
       ),
     );
-    expect(find.bySemanticsLabel('节点选择 (3)，当前使用 🇭🇰 香港 01'), findsOneWidget);
-    expect(find.bySemanticsLabel('DIRECT'), findsOneWidget);
+    expect(find.bySemanticsLabel('节点选择 (3)，当前使用 🇭🇰 香港 01，未测速'), findsOneWidget);
+    expect(find.bySemanticsLabel('DIRECT，延迟 92 毫秒'), findsOneWidget);
   });
 
   testWidgets('自己加的规则展开后，三块去向带「去向」两个字', (tester) async {

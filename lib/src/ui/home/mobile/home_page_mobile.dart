@@ -2555,9 +2555,46 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  Widget _buildGroupPicker((List<GroupOption>, String?) view) {
+  /// 展开的列表里每一项的延迟，和节点页的双列同一个算法：分组自己没有测速记录时用它落到的节点的；
+  /// 测不通的写「超时」。断开的那一刻内核把代理组清空，收起的时候继续用最后一次的。
+  Map<String, ({int delay, bool tested})> _memberLatency = const {};
+
+  Map<String, ({int delay, bool tested})> _latencyOf(GroupState groups) {
     final cubit = context.read<HomeProxiesCubit>();
-    final (options, value) = view;
+    final byTag = {for (final g in groups.groups) g.tag: g};
+    final home = byTag[cubit.state.defaultGroup];
+    if (home == null) return _memberLatency;
+    // 整组测速按时间估的「超时」只对测的那一组算数：在节点页测的是这一组，在主页测的可能是里面的一组
+    final tested = cubit.getSelectedGroup() == home.tag ? homeLatencyKey(home.tag) : home.tag;
+    return _memberLatency = {
+      for (final item in home.items ?? const <ClientGroupItem>[])
+        item.tag: () {
+          var last = item.tag;
+          ClientGroupItem? landed;
+          for (final seen = <String>{}; seen.add(last) && byTag[last] != null;) {
+            final group = byTag[last]!;
+            last = group.selected;
+            landed = group.items?.where((i) => i.tag == last).firstOrNull;
+          }
+          final shown = latencyShownFor(item, landed);
+          final timedOut = {home.tag, tested}.any(
+            (key) => latencyVerdicts.timedOut(key, urlTestTime: shown.time, node: last),
+          );
+          return (delay: timedOut ? 0 : shown.delay, tested: timedOut || shown.time != 0);
+        }(),
+    };
+  }
+
+  /// 延迟变了只重建展开的列表；收着的时候不跟着变，展开那一下整块会重建。
+  Widget _buildGroupPicker((List<GroupOption>, String?) view) => BlocBuilder<GroupCubit, GroupState>(
+    buildWhen: (_, _) => _groupOpen,
+    builder: (context, groups) => _buildPicker(view, _latencyOf(groups)),
+  );
+
+  Widget _buildPicker((List<GroupOption>, String?) view, Map<String, ({int delay, bool tested})> latency) {
+    final cubit = context.read<HomeProxiesCubit>();
+    final (members, value) = view;
+    final options = [for (final o in members) o.withLatency(latency[o.tag] ?? (delay: 0, tested: false))];
     final picker = HomeGroupPicker(
       open: _groupOpen,
       trim: _trimNow(options.length),

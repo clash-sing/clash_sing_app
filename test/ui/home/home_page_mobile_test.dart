@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
@@ -107,10 +108,17 @@ class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
 class _FakeGroupCubit extends GroupCubit {
   _FakeGroupCubit(this._state, {required super.vpnBloc, required super.profileCubit, required super.subscriptionItemCubit});
 
-  final GroupState _state;
+  GroupState _state;
 
   @override
   GroupState get state => _state;
+
+  /// 换一个状态推给界面（测速的结果回来了）。
+  void push(GroupState next) {
+    _state = next;
+    // ignore: invalid_use_of_visible_for_testing_member
+    emit(next);
+  }
 
   @override
   void refresh() {}
@@ -1275,6 +1283,98 @@ void main() {
       await open(tester, 800);
       expect(find.byKey(status), findsNothing);
       expect(find.byKey(nodes), findsNothing);
+    });
+  });
+
+  group('展开的节点列表写延迟', () {
+    setUp(() => latencyVerdicts.useScope(Object()));
+
+    /// [tested]：测过的节点和它的延迟（0 是没有测通）。
+    GroupState groups(Map<int, int> tested) => GroupState(
+      groups: [
+        ClientGroup(
+          tag: 'proxy',
+          type: OutboundType.selector,
+          selectable: true,
+          selected: 'node-0',
+          isExpand: false,
+          items: [
+            for (var i = 0; i < 4; i++)
+              ClientGroupItem(
+                tag: 'node-$i',
+                type: OutboundType.socks,
+                urlTestTime: tested.containsKey(i) ? 1 : 0,
+                urlTestDelay: tested[i] ?? 0,
+              ),
+          ],
+        ),
+      ],
+      defaultGroup: 'proxy',
+    );
+    Finder inList(String text) => find.descendant(
+      of: find.byType(HomeGroupPicker),
+      matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? w.textSpan?.toPlainText()) == text),
+    );
+
+    testWidgets('每一项写自己的延迟，没测过的写「--」；测速结果回来就更新；一项的高度不变', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('48 ms'), findsWidgets);
+      expect(inList('230 ms'), findsWidgets);
+      expect(inList('--'), findsNWidgets(2));
+      expect(find.bySemanticsLabel(RegExp(r'^node-1，延迟 230 毫秒')), findsOneWidget);
+      expect(
+        tester.getSize(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(SlideGrid))).height,
+        2 * HomeGroupPicker.itemHeight + Tiles.gap,
+      );
+
+      rig.group.push(groups({0: 48, 1: 90, 2: 510}));
+      await tester.pumpAndSettle();
+      expect(inList('90 ms'), findsWidgets);
+      expect(inList('510 ms'), findsWidgets);
+      expect(inList('230 ms'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('测速测不通的写「超时」，内核留着的上一次的延迟不用', (tester) async {
+      await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      latencyVerdicts.markNodeFailed('node-1', recordTime: 1);
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('超时'), findsOneWidget);
+      expect(inList('230 ms'), findsNothing);
+    });
+
+    testWidgets('断开、收起的那一小段时间里：数字留着，不先变成「--」', (tester) async {
+      final rig = await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      rig.group.push(const GroupState());
+      rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(inList('230 ms'), findsWidgets, reason: '前提：还在收起');
+      expect(inList('--'), findsNWidgets(2));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeGroupPicker), findsNothing);
+    });
+
+    testWidgets('2 倍字号、360 宽：放得下', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, nodes: 4, groupState: groups({0: 48, 1: 1230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(inList('1230 ms'), findsWidgets);
     });
   });
 

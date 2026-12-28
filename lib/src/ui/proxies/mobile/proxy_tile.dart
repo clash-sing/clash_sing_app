@@ -233,7 +233,7 @@ class ProxyTile extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: compact
-          ? _compactBody(context, tone, dark)
+          ? NodeTileBody(name: name, via: via, delay: delay, tested: tested, selected: selected)
           : _wideBody(tone, dark),
     );
   }
@@ -448,6 +448,29 @@ class ProxyTile extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 双列的一格里的字：第一行名字，第二行左边是第一行放不下的字和「|」后面的部分（分组写「→ 落到的
+/// 节点」），右边延迟。节点页的双列和主页展开的节点列表用同一个。
+class NodeTileBody extends StatelessWidget {
+  const NodeTileBody({
+    super.key,
+    required this.name,
+    required this.delay,
+    required this.tested,
+    required this.selected,
+    this.via,
+  });
+
+  final String name;
+
+  /// 这一项是分组时，它最后落到的节点名。
+  final String? via;
+  final int delay;
+  final bool tested;
+
+  /// 压在选中的深蓝上。
+  final bool selected;
 
   /// 双列的第二行：字的基线离这一行上边多远。
   static const double _tailBaseline = 12.5;
@@ -455,7 +478,10 @@ class ProxyTile extends StatelessWidget {
   // 双列的两行各写什么，和延迟占多宽
   static final Map<(String, String?, double, TextScaler, bool, String), (String, String, double)> _compactLines = {};
 
-  Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final dark = selected;
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
     final nameStyle = TextStyle(fontSize: 13, fontWeight: AppType.medium, height: 1.3);
     // 系统开了粗体时 Text 会自己加粗：量的时候也按粗体
@@ -530,20 +556,29 @@ class ProxyTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: latencyWidth),
-                    child: Align(
+                    constraints: BoxConstraints(
+                      minWidth: math.min(latencyWidth, box.maxWidth - 6),
+                      maxWidth: box.maxWidth - 6,
+                    ),
+                    // 字号放得很大、格子又窄时，延迟缩小到放得下，不撑破这一格。只看宽度：
+                    // 文字的框比这一行高一点，按高度算的话平时也会缩
+                    child: OverflowBox(
                       alignment: Alignment.topRight,
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Baseline(
-                        baseline: scaler.scale(_tailBaseline),
-                        baselineType: TextBaseline.alphabetic,
-                        child: LatencyText(
-                          delay: delay,
-                          tested: tested,
-                          size: 11,
-                          timeoutSize: 11,
-                          onSel: dark,
+                      maxHeight: double.infinity,
+                      fit: OverflowBoxFit.deferToChild,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topRight,
+                        child: Baseline(
+                          baseline: scaler.scale(_tailBaseline),
+                          baselineType: TextBaseline.alphabetic,
+                          child: LatencyText(
+                            delay: delay,
+                            tested: tested,
+                            size: 11,
+                            timeoutSize: 11,
+                            onSel: dark,
+                          ),
                         ),
                       ),
                     ),

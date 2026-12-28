@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
@@ -80,9 +81,9 @@ void main() {
     await tester.pumpWidget(trimmed(310, selected: 22));
     await tester.pumpAndSettle();
     expect(viewport(tester), closeTo(52, 0.5));
-    // 可视区：展开区的下面 52（上面是一道 4 的缝）；选中的那一格：以字为中心的 52
+    // 可视区：展开区的下面 52（上面是一道 4 的缝）；选中的那一格：以两行字为中心的 52
     final view = tester.getRect(find.byType(HomeGroupPicker));
-    final center = tester.getCenter(find.text('节点 22')).dy;
+    final center = tester.getCenter(find.ancestor(of: find.text('节点 22'), matching: find.byType(NodeTileBody))).dy;
     expect(center - 26, greaterThanOrEqualTo(view.bottom - 52 - 0.5));
     expect(center + 26, lessThanOrEqualTo(view.bottom + 0.5));
   });
