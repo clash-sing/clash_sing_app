@@ -28,7 +28,7 @@ List<Inbound> _sampleInbounds() => [
 
 /// merge 全链路 fixture：必填四段齐备 + 一条既有 route 规则 +
 /// selector/urltest 分组（match 规则兜底与测速 URL 覆盖均依赖它们）。
-const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
     '{"type":"direct","tag":"direct"},'
@@ -37,7 +37,7 @@ const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
 
 /// 带 sniff 动作的配置：自定义域名规则必须插在嗅探之后才能匹配到域名
 /// （TUN 流量在 sniff 前只有目标 IP）。
-const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],'
@@ -45,7 +45,7 @@ const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"domain":["preexisting.example"],"outbound":"direct"}]}}';
 
 /// 带两个 remote 规则集的配置：验证 merge 时给官方规则集注入本地兜底路径。
-const kMergeConfigWithRuleSetsJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigWithRuleSetsJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],'
@@ -85,7 +85,9 @@ const kMergeConfigWithExtraFieldsJson = '{'
 
 /// 组装一份原生 sing-box JSON 订阅；只给出测试关心的段。
 String _subscription({
-  List<Map<String, dynamic>> inbounds = const [],
+  List<Map<String, dynamic>> inbounds = const [
+    {'type': 'tun', 'tag': 'tun'},
+  ],
   required List<Map<String, dynamic>> outbounds,
   List<Object?>? endpoints,
   Map<String, dynamic>? route,
@@ -275,7 +277,7 @@ void main() {
     test('指定了代理组的规则:走那个组;组不在了、没有成员、同名的不是组时走默认代理', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
             '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
             '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
             '{"type":"selector","tag":"empty","outbounds":[]},'
@@ -301,7 +303,7 @@ void main() {
     test('进程名、进程路径规则:写成不分大小写的路径正则;走代理的不含局域网地址和 DNS 查询', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
             '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
             '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
             '{"type":"direct","tag":"direct"}],'
@@ -358,7 +360,7 @@ void main() {
     test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
             '{"type":"direct","tag":"direct"},'
             '{"type":"selector","tag":"proxy","outbounds":["direct"]}],'
             '"route":{"final":"direct","rules":[]}}',
@@ -524,7 +526,9 @@ void main() {
               'servers': [{'type': 'local', 'tag': 'dns-a'}],
               'rules': [for (final (from, _) in dnsRules) from],
             },
-            'inbounds': <Object>[],
+            'inbounds': [
+              {'type': 'tun', 'tag': 'tun'},
+            ],
             'outbounds': [{'type': 'direct', 'tag': 'direct'}],
             'route': {
               'rules': [for (final (from, _) in routeRules) from],
@@ -1549,24 +1553,56 @@ void main() {
         expect(tun['mtu'], 9000);
       });
 
-      test('tun 入站由 App 决定：没有 tun 的订阅不新增 tun', () async {
+      test('订阅自己写了 tun：不加入站，路由也不动', () async {
         await profileRepo.addProfile(
-          entry: _entryOf('没有 tun 的订阅'),
+          entry: _entryOf('带 tun 的订阅'),
           configJson: _subscription(
-            inbounds: [
-              {'type': 'mixed', 'tag': 'mixed'},
-            ],
             outbounds: [
               {'type': 'direct', 'tag': 'direct'},
             ],
           ),
         );
-        final merged = await mergeAndRead();
-        expect(
-          (merged['inbounds'] as List<dynamic>).map((e) => (e as Map)['type']),
-          ['mixed'],
-        );
+        for (final service in [true, false]) {
+          MergeSingboxConfig.debugKernelRunsAsService = service;
+          final merged = await mergeAndRead();
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['tag']), ['tun']);
+          expect(merged['route'], {'rules': isEmpty});
+        }
       });
+
+      for (final (label, inbounds) in [
+        ('只写了 mixed 入站', [{'type': 'mixed', 'tag': 'mixed-in'}]),
+        ('一个入站都没有', <Map<String, dynamic>>[]),
+      ]) {
+        test('订阅$label，用 Tun 模式：补上插件模板的 tun，流量不会不出声地直连', () async {
+          await profileRepo.addProfile(
+            entry: _entryOf('没有 tun 的订阅'),
+            configJson: _subscription(
+              inbounds: inbounds,
+              outbounds: [
+                {'type': 'selector', 'tag': 'proxy', 'outbounds': ['node-a']},
+                {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+              ],
+            ),
+          );
+          final template = jsonDecode(await rootBundle.loadString(FlutterSingBoxConstants.templateConfig));
+          final templateTun = ((template as Map)['inbounds'] as List).firstWhere((e) => (e as Map)['type'] == 'tun') as Map;
+          for (final service in [true, false]) {
+            MergeSingboxConfig.debugKernelRunsAsService = service;
+            final merged = await mergeAndRead();
+            expect(tunOf(merged)['auto_route'], isTrue);
+            expect(tunOf(merged)['dns_mode'], templateTun['dns_mode'], reason: '订阅没有给 tun 写的 DNS 规则');
+            expect((merged['inbounds'] as List).length, inbounds.length + 1);
+            final route = merged['route'] as Map<String, dynamic>;
+            expect(route['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
+            expect(
+              ((route['rules'] as List).first as Map)['action'],
+              'sniff',
+              reason: '进 tun 的连接只有 IP，按域名分流要先识别域名',
+            );
+          }
+        });
+      }
     });
 
     group('读取插件模板的 tun', () {
@@ -1587,31 +1623,6 @@ void main() {
             .setMockMessageHandler('flutter/assets', null);
         rootBundle.evict(FlutterSingBoxConstants.templateConfig);
       });
-
-      final mixedOnly = _subscription(
-        inbounds: [
-          {'type': 'mixed', 'tag': 'mixed'},
-        ],
-        outbounds: [
-          {'type': 'direct', 'tag': 'direct'},
-        ],
-      );
-
-      for (final (label, content) in [('读取失败', null), ('不是合法 JSON', '{')]) {
-        test('读取插件模板的 tun：模板$label时，没有 tun 的订阅照常合并', () async {
-          replaceTemplate(content);
-          await profileRepo.addProfile(
-            entry: _entryOf('没有 tun 的订阅'),
-            configJson: mixedOnly,
-          );
-          final merged = await mergeAndRead();
-          expect(
-            (merged['inbounds'] as List<dynamic>).map((e) => (e as Map)['type']),
-            ['mixed'],
-          );
-          expect(_outboundOf(merged, 'direct')?['type'], 'direct');
-        });
-      }
 
       test('读取插件模板的 tun：模板里没有 tun 入站时，带 tun 的订阅合并失败、不写生效配置', () async {
         final template = jsonDecode(

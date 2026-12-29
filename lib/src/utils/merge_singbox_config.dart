@@ -620,11 +620,24 @@ class MergeSingboxConfig {
   }
 
   static Future<void> _mergeInbounds(SingBox singBox) async {
+    final ProxyMode mode = CsSettingsStorage().proxyMode;
+    final bool isDesktop = io.Platform.isWindows || io.Platform.isLinux;
+    // 订阅没写 tun 的，补上插件模板的：不然没有流量进内核，界面写着已连接，实际全部直连
+    if ((mode == ProxyMode.tun || !isDesktop) && !singBox.inbounds.any((ib) => ib is TunInbound)) {
+      singBox.inbounds = [await _templateTun(), ...singBox.inbounds];
+      // 订阅的路由不是给 tun 写的。不按网卡出去的话，连节点的流量会绕回 tun；进 tun 的连接只有 IP，
+      // 按域名分流要先识别域名
+      singBox.route.autoDetectInterface = true;
+      final List<Rule> rules = singBox.route.rules ??= [];
+      if (!rules.any((rule) => rule.action == RuleAction.sniff)) {
+        rules.insert(0, Rule.fromJson({'action': RuleAction.sniff}));
+      }
+    }
     singBox.inbounds = applyModeToInbounds(
       singBox.inbounds,
-      CsSettingsStorage().proxyMode,
+      mode,
       CsSettingsStorage().mixedPort,
-      isDesktop: io.Platform.isWindows || io.Platform.isLinux,
+      isDesktop: isDesktop,
     );
   }
 }
