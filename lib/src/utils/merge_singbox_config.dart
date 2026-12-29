@@ -104,6 +104,9 @@ class MergeSingboxConfig {
     (singBox.experimental ??= ExperimentalOptions()).clashApi = ClashAPIOptions()
       ..externalController = '127.0.0.1:9090';
     singBox.inbounds = applyModeToInbounds(singBox.inbounds, ProxyMode.tun, 7890, isDesktop: false);
+    // 安卓的服务启动内核时，第一个 tun 的 auto_redirect 按 App 的设置（默认关）覆盖
+    final TunInbound? tun = singBox.inbounds.whereType<TunInbound>().firstOrNull;
+    if (!restrict && tun?.autoRedirect == true) tun!.autoRedirect = false;
     final Map<String, dynamic> result = singBox.toJson();
     applyTunStack(result, tunStack);
     return result;

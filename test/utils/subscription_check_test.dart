@@ -187,6 +187,14 @@ void main() {
     }
   });
 
+  test('安卓启动内核时会改掉第一个 tun 的 auto_redirect：检查时也按关着算', () async {
+    MergeSingboxConfig.debugKernelRunsAsService = false;
+    final tun = {'type': 'tun', 'tag': 'tun', 'address': ['172.18.0.1/30'], 'auto_redirect': true};
+    expect((await add(_config({'inbounds': [tun]}))).isSuccess, isTrue);
+    final inbounds = kernel.checked.single['inbounds'] as List;
+    expect(inbounds.map((i) => (i as Map)['auto_redirect']), everyElement(isNot(true)));
+  });
+
   test('用户自己的规则不参加检查', () async {
     await sl<AppendRuleRepository>().add(
       profileId: null,
