@@ -137,7 +137,7 @@ void main() {
     expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
   });
 
-  test('订阅的配置起不来时不再记着选的节点，主页叫人先更新订阅，更新不能被它拦住；别的原因没连上时留着', () async {
+  test('主页叫人先更新订阅的两种失败（配置起不来、配置文件读不到）：不再记着选的节点，更新不能被它拦住；别的原因没连上时留着', () async {
     final vpn = _FakeVpnBloc();
     final cubit = GroupCubit(
       vpnBloc: vpn,
@@ -151,9 +151,15 @@ void main() {
     await pumpEventQueue();
     expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'});
 
-    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
-    await pumpEventQueue();
-    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+    for (final message in [
+      'initialize outbound[3]: unknown obfs type: foo',
+      'read config at profile_1.json: open profile_1.json: no such file or directory',
+    ]) {
+      SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+      vpn.push(VpnState(proxyState: ProxyStopped(errMessage: message)));
+      await pumpEventQueue();
+      expect(SettingsStorage().selectedOutboundsFor(1), isEmpty, reason: message);
+    }
   });
 
   group('testGroup：逐个节点测速', () {

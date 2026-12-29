@@ -88,9 +88,11 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
-    // 存着的配置内核起不来：更新是唯一的出路，不能因为选着的节点有错就不更新
+    // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新
     if (proxyState case ProxyStopped(:final errMessage?)
-        when profileId > 0 && VpnErrorText.hintOf(errMessage) == VpnErrorHint.badConfig) {
+        when profileId > 0 &&
+            (VpnErrorText.hintOf(errMessage) == VpnErrorHint.badConfig ||
+                VpnErrorText.kindOf(errMessage) == VpnErrorKind.configMissing)) {
       SettingsStorage().rememberSelectedOutbounds(profileId, const {});
     }
     if (proxyState is! ProxyStarted || profileId <= 0) {
