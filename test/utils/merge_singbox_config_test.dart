@@ -874,6 +874,15 @@ void main() {
         expect([defaultOf(merged, 'proxy'), defaultOf(merged, 'japan')], ['japan', 'node-a']);
       });
 
+      test('分组后面有同名的直连出站，选着的节点不在了：合并照样结束，默认成员换成走代理的', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'node-a']},
+          {'type': 'direct', 'tag': 'proxy'},
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-a');
+      });
+
       test('安卓上 endpoint 也算走代理', () async {
         MergeSingboxConfig.debugKernelRunsAsService = false;
         final id = await profileRepo.addProfile(

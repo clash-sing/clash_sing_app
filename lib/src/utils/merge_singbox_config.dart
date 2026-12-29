@@ -116,12 +116,13 @@ class MergeSingboxConfig {
       selector.outbounds?.contains(node) == true ? selector.default_ = node : gone.add(selector);
     }
     final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
-    // 上面一层要不要换，看下面一层换过以后的：换过一组就从头再看一遍
+    // 上面一层要不要换，看下面一层换过以后的：换过一组就从头再看一遍。换过的不再看，有同名的出站时也会结束
     while (true) {
-      final SelectorOutbound? selector = gone.firstWhereOrNull(
+      final int index = gone.indexWhere(
         (s) => !_usesProxy(s.tag, byTag) && s.outbounds?.any((tag) => _usesProxy(tag, byTag)) == true,
       );
-      if (selector == null) break;
+      if (index < 0) break;
+      final SelectorOutbound selector = gone.removeAt(index);
       selector.default_ = selector.outbounds!.firstWhere((tag) => _usesProxy(tag, byTag));
     }
   }
