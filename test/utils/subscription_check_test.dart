@@ -153,7 +153,7 @@ void main() {
             final used =
                 jsonDecode(await (await CoreStorage().getUsingConfig()).readAsString()) as Map<String, dynamic>;
             // 端口是 App 的设置，tun 的 interface_name 在 Windows、Linux 上由 App 写成固定值，
-            // 都不是订阅的内容
+            // 缓存的 cache_id 在订阅没开缓存时由 App 按订阅写上，都不是订阅的内容
             Map<String, dynamic> withoutAppFields(Map<String, dynamic> config) {
               final copy = jsonDecode(jsonEncode(config)) as Map<String, dynamic>;
               for (final inbound in copy['inbounds'] as List) {
@@ -161,6 +161,7 @@ void main() {
                 if (inbound['type'] == 'tun') inbound.remove('interface_name');
               }
               ((copy['experimental'] as Map)['clash_api'] as Map).remove('external_controller');
+              ((copy['experimental'] as Map)['cache_file'] as Map?)?.remove('cache_id');
               return copy;
             }
 
