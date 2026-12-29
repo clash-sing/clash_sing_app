@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -635,6 +636,120 @@ void main() {
     test('配置还没写出来：由内核去报', () async {
       expect(await MergeSingboxConfig.missingInbound(), isNull);
     });
+  });
+
+  group('安卓通知栏「下一个节点」换的组，和主页的主分组是同一个', () {
+    setUp(() => MergeSingboxConfig.debugKernelRunsAsService = false);
+
+    /// 主页按存着的订阅算主分组，通知栏用合并时写下的那一个；流量走的是生效配置的 final。
+    Future<void> expectMain(Json config, String expected, {String? finalTag}) async {
+      final merged = await merge(await add(config));
+      expect(CoreStorage.storage.getString('default_group'), expected);
+      expect(SingBox.fromJson(config).defaultGroup, expected);
+      expect(route(merged)['final'], finalTag ?? expected);
+    }
+
+    const direct = {'type': 'direct', 'tag': 'direct'};
+    const auto = {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-a', 'node-b']};
+    const second = {'type': 'selector', 'tag': 'second', 'outbounds': ['node-b', 'node-a']};
+    List<Json> nodes(Json config) => (config['outbounds'] as List).cast<Json>().where((o) => o['type'] == 'socks').toList();
+
+    for (final (name, edit, expected) in <(String, void Function(Json), String)>[
+      ('写了 final', (c) => (c['outbounds'] as List).insert(0, second), 'main'),
+      (
+        '没写 final，第一个出站是分组',
+        (c) {
+          (c['outbounds'] as List).insert(0, second);
+          route(c).remove('final');
+        },
+        'second',
+      ),
+      (
+        '没写 final，第一个出站是直连',
+        (c) {
+          (c['outbounds'] as List).insert(0, {'type': 'direct', 'tag': 'direct-first'});
+          route(c).remove('final');
+        },
+        'main',
+      ),
+      (
+        '没写 final，第一个出站是节点',
+        (c) {
+          c['outbounds'] = [...nodes(c), second, direct];
+          route(c).remove('final');
+        },
+        'second',
+      ),
+      ('final 指向节点', (c) => route(c)['final'] = 'node-b', 'node-b'),
+      ('final 指向直连', (c) => route(c)['final'] = 'direct', 'direct'),
+      (
+        '只有自动选择组，没写 final',
+        (c) {
+          c['outbounds'] = [auto, ...nodes(c), direct];
+          route(c).remove('final');
+        },
+        'auto',
+      ),
+    ]) {
+      test('原生 sing-box：$name', () async {
+        final config = subscription();
+        edit(config);
+        await expectMain(config, expected);
+      });
+    }
+
+    const clash = '''
+proxies:
+  - {name: node-a, type: ss, server: example.com, port: 8388, cipher: aes-128-gcm, password: example}
+  - {name: node-b, type: ss, server: example.com, port: 8389, cipher: aes-128-gcm, password: example}
+''';
+    for (final (name, data, expected) in [
+      (
+        'Clash，有手动选择组',
+        '${clash}proxy-groups:\n'
+            '  - {name: 选择, type: select, proxies: [自动, node-a, node-b, DIRECT]}\n'
+            '  - {name: 自动, type: url-test, proxies: [node-a, node-b]}\n'
+            'rules: ["MATCH,选择"]\n',
+        '选择',
+      ),
+      (
+        'Clash，只有自动选择组',
+        '${clash}proxy-groups:\n  - {name: 自动, type: url-test, proxies: [node-a, node-b]}\nrules: ["MATCH,自动"]\n',
+        'proxy',
+      ),
+      (
+        'Base64',
+        base64Encode(utf8.encode([
+          for (final name in ['node-a', 'node-b'])
+            'ss://${base64Encode(utf8.encode('aes-128-gcm:example'))}@example.com:8388#$name',
+        ].join('\n'))),
+        'proxy',
+      ),
+    ]) {
+      test(name, () async {
+        final config = (await SingBoxConfigProvider.provide(data)).toJson();
+        await expectMain(jsonDecode(jsonEncode(config)) as Json, expected);
+      });
+    }
+  });
+
+  // 通知栏换节点只有内核记下，App 的记录可能是旧的。内核先用自己记的，条件是它的那一份不换名字
+  test('在通知栏换过、App 还记着旧节点：换订阅、更新内容以后，内核用的还是原来那一份记录', () async {
+    MergeSingboxConfig.debugKernelRunsAsService = false;
+    final first = await add(subscription());
+    final second = await add(subscription());
+    SettingsStorage().rememberSelectedOutbounds(first, {'main': 'node-a'});
+    final ids = {for (final id in [first, second]) id: cache(await merge(id))['cache_id']};
+    expect(ids[first], isNot(ids[second]));
+    for (final id in [first, second, first]) {
+      final updated = subscription();
+      (updated['outbounds'] as List).add({'type': 'socks', 'tag': 'node-c', 'server': 'example.com', 'server_port': 1082});
+      ((updated['outbounds'] as List).first as Json)['outbounds'] = ['node-c', 'node-a', 'node-b', 'direct'];
+      await profiles.updateProfile(profiles.getProfile(id)!, configJson: jsonEncode(updated));
+      final merged = await merge(id);
+      expect(outbound(merged, 'main')['outbounds'], contains('node-c'));
+      expect(cache(merged)['cache_id'], ids[id]);
+    }
   });
 
   test('导入检查用的配置和连接时一样补齐：连得上的不会被拦下', () async {
