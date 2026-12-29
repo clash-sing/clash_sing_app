@@ -15,8 +15,8 @@ final class SubscriptionItemEntry extends Equatable {
   /// 进程重启后没有。界面据此在条目里留一行「更新失败：原因」。
   final SyncFailure? failure;
 
-  /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（从插件的报错里取；取不到是空的）。
-  /// 和 [failure] 一起记、一起清。
+  /// [failure] 是「节点不能用、配置离不开它」时，是哪几个节点（从插件的报错里取；取不到是空的）；
+  /// 是「选中的节点配置有错」时，是选着它的代理组。和 [failure] 一起记、一起清。
   final List<String> failureNodes;
 
   /// 最近一次导入（添加或更新成功）时跳过的节点：内核用不了，导入时去掉了。下一次更新成功时

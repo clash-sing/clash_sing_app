@@ -123,9 +123,9 @@ void main() {
 
     testWidgets('电视的订阅页（$locale）', (tester) async {
       final page = await pumpSubsTv(tester, ids: [1], currentId: 1, locale: locale);
-      page.items.put(entry(usage: true));
+      page.items.put(entry(usage: true, nodes: ['🎬 流媒体']));
       await settleFrames(tester);
-      expectWhole(tester, locale);
+      expectWhole(tester, locale, text: lookupS(locale).syncFailureSelectedNodeRejectedIn('🎬 流媒体'));
     });
   }
 }

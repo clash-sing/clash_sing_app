@@ -608,6 +608,7 @@ class _SubCard extends StatelessWidget {
                 SyncNote(
                   status: data.syncStatus,
                   failure: data.failure,
+                  nodes: data.failureNodes,
                   color: mut,
                   badColor: isCurrent ? tone.slowOnSel : tone.bad,
                   fontSize: TvStyle.caption,
