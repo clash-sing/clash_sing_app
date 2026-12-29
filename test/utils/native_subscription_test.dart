@@ -309,7 +309,7 @@ void main() {
             // 只有 IPv6 地址的节点还能连
             final resolver = route(merged)['default_domain_resolver'];
             expect(resolver, service ? {'server': 'local', 'strategy': 'prefer_ipv4'} : isNull);
-            if (service) expect(jsonEncode(tun(merged)['address']), contains(':'));
+            expect(tun(merged)['address'], ['172.19.0.1/30', if (service) 'fdfe:dcba:9876::1/126']);
           });
         }
 
@@ -350,14 +350,86 @@ void main() {
         expect(route(merged)['final'], isNull);
       });
 
-      check('tun 的地址用老写法 inet4_address、inet6_address：换成现在的写法', (config) {
-        tun(config)
-          ..remove('address')
-          ..['inet4_address'] = '172.19.0.1/30'
-          ..['inet6_address'] = ['fdfe:dcba:9876::1/126'];
+      check('没写 route.final，第一个出站是 block、第一个分组写明了默认直连：没命中规则的流量照旧拒绝，不改走直连', (config) {
+        outbound(config, 'main')['default'] = 'direct';
+        (config['outbounds'] as List).insert(0, {'type': 'block', 'tag': 'block'});
+        route(config).remove('final');
       }, (merged) {
-        expect(tun(merged)['address'], ['172.19.0.1/30', 'fdfe:dcba:9876::1/126']);
-        expect((merged['dns'] as Json)['strategy'], isNull, reason: '有 IPv6 地址，不用只查 IPv4');
+        expect((merged['outbounds'] as List).first['type'], 'block');
+        expect(route(merged)['final'], isNull);
+      });
+
+      for (final (first, member) in [('block', 'node-a'), ('node-a', 'node-b'), ('direct', 'direct')]) {
+        check('没写 route.final，第一个出站是 $first、第一个分组默认是 $member：用第一个分组', (config) {
+          outbound(config, 'main')['default'] = member;
+          final outbounds = config['outbounds'] as List;
+          if (first == 'block') outbounds.add({'type': 'block', 'tag': 'block'});
+          outbounds.insert(0, outbounds.removeAt(outbounds.indexWhere((o) => o['tag'] == first)));
+          route(config).remove('final');
+        }, (merged) {
+          expect((merged['outbounds'] as List).first['tag'], first);
+          expect(route(merged)['final'], 'main');
+        });
+      }
+
+      for (final member in ['node-a', 'direct']) {
+        check('没写 route.final，第一个出站就是第一个分组、默认是 $member：用的还是它', (config) {
+          outbound(config, 'main')['default'] = member;
+          route(config).remove('final');
+        }, (merged) {
+          expect(route(merged)['final'] ?? (merged['outbounds'] as List).first['tag'], 'main');
+          expect(outbound(merged, 'main')['default'], member);
+        });
+      }
+
+      group('tun 导入后没有地址：补上 IPv4 的，不然隧道建不起来', () {
+        for (final (name, address) in [
+          ('老写法，只有 inet4_address', {'inet4_address': '172.19.0.1/30'}),
+          ('老写法，inet4_address 和 inet6_address 都有', {
+            'inet4_address': '172.19.0.1/30',
+            'inet6_address': ['fdfe:dcba:9876::1/126'],
+          }),
+          ('address 是空列表', {'address': <String>[]}),
+        ]) {
+          /// 存下的订阅：导入时先读进插件的模型再写出。
+          Json imported() {
+            final config = subscription();
+            tun(config)
+              ..remove('address')
+              ..addAll(address);
+            return jsonDecode(jsonEncode(SingBox.fromJson(config).toJson())) as Json;
+          }
+
+          void expectUsable(Json merged) {
+            expect(tun(merged)['address'], ['172.19.0.1/30', if (service) 'fdfe:dcba:9876::1/126'], reason: 'tun 要有地址');
+            // Windows 上 tun 带 IPv6，不知道订阅原来有没有：按没有的处理
+            expect((merged['dns'] as Json)['strategy'], service ? 'ipv4_only' : isNull, reason: '网站只查 IPv4 地址');
+            expect(route(merged)['default_domain_resolver'], service ? {'server': 'local', 'strategy': 'prefer_ipv4'} : isNull);
+          }
+
+          test('$name：连接时', () async => expectUsable(await merge(await add(imported()))));
+
+          test('$name：导入检查时', () async {
+            final checked = (await MergeSingboxConfig.kernelInput())!(imported());
+            expectUsable(jsonDecode(jsonEncode(checked)) as Json);
+          });
+        }
+
+        test('系统代理模式不用 tun，DNS 不改', () async {
+          if (!service) return;
+          CsSettingsStorage().proxyMode = ProxyMode.systemProxy;
+          addTearDown(() => CsSettingsStorage().proxyMode = ProxyMode.tun);
+          final config = subscription();
+          tun(config).remove('address');
+          expect(((await merge(await add(config)))['dns'] as Json)['strategy'], isNull);
+        });
+      });
+
+      check('tun 只写了 IPv6 地址：不动', (config) {
+        tun(config)['address'] = ['fdfe:dcba:9876::1/126'];
+      }, (merged) {
+        expect(tun(merged)['address'], [if (service) '172.19.0.1/30', 'fdfe:dcba:9876::1/126']);
+        expect((merged['dns'] as Json)['strategy'], isNull);
       });
 
       group('带 WireGuard（endpoint）的订阅：Windows 的内核服务用不了它', () {
@@ -382,6 +454,38 @@ void main() {
         }, (merged) {
           expect(outbound(merged, 'main')['outbounds'], ['wg', 'direct']);
           expect(outbound(merged, 'main')['default'], isNull);
+        });
+
+        test('选着它、分组里还有别的节点：去掉它，改用别的节点', () async {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'direct', 'node-a']);
+          final id = await add(config);
+          SettingsStorage().rememberSelectedOutbounds(id, {'main': 'wg'});
+          final merged = await merge(id);
+          expect(outbound(merged, 'main')['outbounds'], service ? ['direct', 'node-a'] : ['wg', 'direct', 'node-a']);
+          expect(outbound(merged, 'main')['default'], service ? 'node-a' : 'wg');
+        });
+
+        test('分组里只剩一个选着直连的分组：留着它的位置，不改走直连', () async {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'child'], main_: 'wg');
+          (config['outbounds'] as List).add(
+            {'type': 'selector', 'tag': 'child', 'outbounds': ['node-a', 'direct'], 'default': 'node-a'},
+          );
+          final id = await add(config);
+          SettingsStorage().rememberSelectedOutbounds(id, {'main': 'wg', 'child': 'direct'});
+          final merged = await merge(id);
+          expect(outbound(merged, 'child')['default'], 'direct');
+          expect(outbound(merged, 'main')['outbounds'], ['wg', 'child'], reason: '去掉 wg 以后只能走直连');
+          expect(outbound(merged, 'main')['default'], 'wg');
+        });
+
+        test('导入检查用的配置也去掉它', () async {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'direct', 'node-a'], main_: 'wg');
+          final checked = jsonDecode(jsonEncode((await MergeSingboxConfig.kernelInput())!(config))) as Json;
+          expect(outbound(checked, 'main')['outbounds'], service ? ['direct', 'node-a'] : ['wg', 'direct', 'node-a']);
+          expect(outbound(checked, 'main')['default'], service ? 'node-a' : 'wg');
         });
 
         test('导入时算进跳过的节点', () {

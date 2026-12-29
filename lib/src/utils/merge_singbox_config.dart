@@ -51,10 +51,11 @@ class MergeSingboxConfig {
         // 系统代理模式不用 tun，它和 [_kernelRunsAsService] 是同样的平台才有
         final bool usesTun = !restrict || CsSettingsStorage().proxyMode == ProxyMode.tun;
         _splitCache(singBox, entry.id, restrict: restrict);
+        Set<String> unusable = const {};
         if (restrict) {
           // 只有 tun 的取值要用模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
-          _restrictSubscription(singBox, hasTun ? await _templateTun() : null, usesTun: usesTun);
+          unusable = _restrictSubscription(singBox, hasTun ? await _templateTun() : null, usesTun: usesTun);
         }
         // 订阅没写 tun 的，补上：不然没有流量进内核，界面写着已连接，实际全部直连。
         // 在加用户的规则之前：它们排在识别域名之后、下面补的几条之前
@@ -63,6 +64,8 @@ class MergeSingboxConfig {
         }
         _complete(singBox, restrict: restrict, usesTun: usesTun);
         _keepSelected(singBox, entry.id);
+        // 走不走代理按用户选着的节点看，所以在恢复它们之后
+        _leaveOut(singBox, unusable);
         _fillFinal(singBox);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
@@ -251,7 +254,7 @@ class MergeSingboxConfig {
     required String? tunStack,
   }) => (config) {
     final SingBox singBox = _readSubscription(config, restrict: restrict);
-    if (restrict) _restrictSubscription(singBox, templateTun, usesTun: true);
+    if (restrict) _leaveOut(singBox, _restrictSubscription(singBox, templateTun, usesTun: true));
     _complete(singBox, restrict: restrict, usesTun: true);
     _fillFinal(singBox);
     if (!keepLog) singBox.log = null;
@@ -273,27 +276,12 @@ class MergeSingboxConfig {
   static SingBox _readSubscription(Map<String, dynamic> json, {required bool restrict}) {
     _dropStrayActionKeys(json);
     if (restrict) _withoutDialOverrides(json);
-    _modernTunAddress(json);
     final SingBox singBox = SingBox.fromJson(json);
     for (final selector in singBox.outbounds.whereType<SelectorOutbound>()) {
       // 空的等于没写
       if (selector.default_?.isEmpty == true) selector.default_ = null;
     }
     return singBox;
-  }
-
-  /// tun 的地址以前分两项写，内核现在只认 `address`。
-  static void _modernTunAddress(Map<String, dynamic> json) {
-    if (json['inbounds'] case final List<dynamic> inbounds) {
-      for (final Object? inbound in inbounds) {
-        if (inbound is! Map<String, dynamic> || inbound['type'] != InboundType.tun || inbound['address'] != null) continue;
-        final List<Object?> address = [
-          for (final key in const ['inet4_address', 'inet6_address'])
-            if (inbound[key] case final Object value) ...(value is List ? value : [value]),
-        ];
-        if (address.isNotEmpty) inbound['address'] = address;
-      }
-    }
   }
 
   /// `reject`、`route-options` 这两种规则动作各自认得的参数：路由规则的，DNS 规则的。
@@ -394,14 +382,15 @@ class MergeSingboxConfig {
   ///   一致）；tag 是其他类型的（内核不接受）和与现有出站重名的（tag 为空的
   ///   出站按它在出站列表里的下标算）不追加。分组成员、selector 默认值、
   ///   `route.final`、规则和 detour 里对它们的引用因此都还能解析：经占位的
-  ///   连接被拒绝，不会因引用丢失而回落到首个出站或 direct。分组里还有别的成员
-  ///   走代理时，从成员里去掉它们（见 [_leaveOut]）。
+  ///   连接被拒绝，不会因引用丢失而回落到首个出站或 direct。
+  ///
+  /// 返回换成了占位的出站和 endpoint 的 tag，由 [_leaveOut] 从分组的成员里去掉。
   ///
   /// DNS 服务器经 `endpoint`、`service` 字段引用被去掉的 endpoint 或 service
   /// 时（tailscale、resolved 等类型），引用无法解析，内核报错、不启动。
   ///
   /// 由模板生成的配置本来就在这个范围内，经过这一步不变。
-  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun, {required bool usesTun}) {
+  static Set<String> _restrictSubscription(SingBox singBox, TunInbound? templateTun, {required bool usesTun}) {
     final Object? endpoints = singBox.unknownSections['endpoints'];
     singBox.unknownSections
         .removeWhere((key, _) => !_keptUnknownSections.contains(key));
@@ -430,7 +419,8 @@ class MergeSingboxConfig {
       switch (inbound) {
         case TunInbound(:final tag, :final address) when !hasTun:
           hasTun = true;
-          if (usesTun && address != null && !'$address'.contains(':')) _onlyIpv4Sites(singBox);
+          // 没有地址的也算只有 IPv4：旧写法的地址在导入时没有读进来，不知道原来有没有 IPv6
+          if (usesTun && !'$address'.contains(':')) _onlyIpv4Sites(singBox);
           inbounds.add(
             TunInbound.fromJson({...templateTun!.toJson(), 'tag': tag}),
           );
@@ -473,7 +463,7 @@ class MergeSingboxConfig {
         }
       }
     }
-    if (unusable.isNotEmpty) _leaveOut(singBox, unusable);
+    return unusable;
   }
 
   /// 分组里去掉用不了的 [tags]，免得选着它、连上却不能上网。去掉后没有走代理的成员的分组不动：
@@ -564,6 +554,9 @@ class MergeSingboxConfig {
           raw.removeWhere((key, _) => key == 'set_system_proxy' || _removedInboundKeys.contains(key));
         case TunInbound():
           inbound.autoRoute ??= true;
+          // 旧写法 inet4_address、inet6_address 的地址在导入时没有读进来，没有地址建不起隧道。
+          // 只补 IPv4（与插件模板相同）：不知道原来有没有 IPv6
+          if (inbound.address case null || []) inbound.address = ['172.19.0.1/30'];
       }
     }
 
@@ -583,12 +576,12 @@ class MergeSingboxConfig {
   }
 
   /// 没写 `route.final` 时内核用第一个出站，它可能是直连；主页显示和切换的是第一个分组，改用它。
-  /// 第一个出站走代理、那个分组却不走的不改：那样反而改走直连了。
+  /// 第一个出站不是直连、那个分组却不走代理的不改：那样反而改走直连了。
   static void _fillFinal(SingBox singBox) {
     if ((singBox.route.final_ ?? '').isNotEmpty || singBox.groups.isEmpty) return;
     final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
     final String main = singBox.defaultGroup;
-    if (_usesProxy(main, byTag) || !_usesProxy(singBox.outbounds.first.tag, byTag)) singBox.route.final_ = main;
+    if (_usesProxy(main, byTag) || singBox.outbounds.first is DirectOutbound) singBox.route.final_ = main;
   }
 
   /// 插件模板里的第一个 tun 入站。内核由系统服务启动时，tun 的取值以它为准；
