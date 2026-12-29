@@ -1,7 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -88,6 +93,41 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('macOS：系统的三个按钮跟着它们身后的顶条变深浅。浅色主题连上后顶条是深蓝，按钮要按深色窗口画', (tester) async {
+    const wire = MethodChannel('com.clashsing.desktop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final sent = <Object?>[];
+    messenger.setMockMethodCallHandler(wire, (call) async {
+      if (call.method == 'setWindowDark') sent.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+    Future<void> show(Brightness brightness, {required bool connected}) async {
+      final tone = DesktopTone.resolve(brightness, connected: connected);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness, extensions: [tone.frame, tone]),
+          themeAnimationDuration: Duration.zero,
+          home: const Scaffold(body: WindowCaptionBar(child: Text('内容'))),
+        ),
+      );
+      await tester.pump();
+    }
+
+    // 上一次送的是什么由前面的测试决定，先定下来
+    await MacDesktopChannel.instance.setWindowDark(true);
+    sent.clear();
+    await show(Brightness.light, connected: false);
+    expect(sent, [false]);
+    await show(Brightness.light, connected: true);
+    expect(sent, [false, true]);
+    await show(Brightness.dark, connected: true);
+    await show(Brightness.dark, connected: false);
+    expect(sent, [false, true], reason: '深浅没变，不重复送');
+    await show(Brightness.light, connected: false);
+    expect(sent, [false, true, false]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: !Platform.isMacOS);
 
   testWidgets('触控的平台（Android）：窗口顶上不画这一条，也没有三个按钮', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: WindowCaptionBar(child: Text('内容')))));

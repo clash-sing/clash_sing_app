@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Mac 菜单栏「编辑」里由这边执行的几项（原生侧见 MainFlutterWindow.swift 的 ClashSingApplication）。

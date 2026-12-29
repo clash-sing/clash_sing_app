@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/frame_front.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,7 +207,9 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
                     : null,
                 // Window 实现 ffi.Finalizable，CFE FFI 变换会向构造函数注入函数体，Debug/test 下不可用 const 调用
                 // ignore: prefer_const_constructors
-                child: DragToMoveArea(child: const SizedBox.expand()),
+                child: DragToMoveArea(
+                  child: _drawsButtons ? const SizedBox.expand() : const _SystemButtonsTone(),
+                ),
               ),
             ),
             if (_drawsButtons) _buttons(context),
@@ -257,4 +261,35 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
       ),
     );
   }
+}
+
+/// macOS：左边那三个按钮由系统画，窗口不在前台时画成灰的，深灰还是浅灰看窗口算深色还是浅色。
+/// 外框的深浅和主题不总是一样（浅色主题连上后是深蓝），所以把按钮身后这一块的深浅告诉系统。
+class _SystemButtonsTone extends StatelessWidget {
+  const _SystemButtonsTone();
+
+  /// 三个按钮占的宽。
+  static const double _width = 76;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: SizedBox(
+      width: _width,
+      height: double.infinity,
+      child: OnWindowFrame(
+        child: Builder(
+          builder: (context) {
+            final frame = DesktopTone.of(context).frame.page;
+            unawaited(
+              MacDesktopChannel.instance.setWindowDark(
+                ThemeData.estimateBrightnessForColor(frame) == Brightness.dark,
+              ),
+            );
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    ),
+  );
 }

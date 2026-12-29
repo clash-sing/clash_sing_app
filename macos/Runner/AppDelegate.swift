@@ -217,6 +217,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     case "getScrollbarsAlwaysShown":
       result(NSScroller.preferredScrollerStyle == .legacy)
+    case "setWindowDark":
+      mainFlutterWindow?.appearance = NSAppearance(named: call.arguments as? Bool == true ? .darkAqua : .aqua)
+      result(nil)
     case "setMenuTitles":
       if let titles = call.arguments as? [String: String] {
         menuTitles?.apply(titles)
