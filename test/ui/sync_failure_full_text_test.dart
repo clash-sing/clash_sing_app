@@ -31,7 +31,7 @@ void main() {
 
   const locales = [Locale('zh'), Locale('en')];
   const failure = SyncFailure.selectedNodeRejected;
-  SubscriptionItemEntry entry({bool usage = false}) => SubscriptionItemEntry(
+  SubscriptionItemEntry entry({bool usage = false, List<String> nodes = const []}) => SubscriptionItemEntry(
     profile: ProfileEntry(
       id: 1,
       userOrder: 0,
@@ -44,11 +44,12 @@ void main() {
     singBox: homeFixture(),
     syncStatus: SyncStatus.error,
     failure: failure,
+    failureNodes: nodes,
   );
 
-  void expectWhole(WidgetTester tester, Locale locale) {
+  void expectWhole(WidgetTester tester, Locale locale, {String? text}) {
     expect(tester.takeException(), isNull);
-    final words = find.textContaining(lookupS(locale).syncFailureSelectedNodeRejected);
+    final words = find.textContaining(text ?? lookupS(locale).syncFailureSelectedNodeRejected);
     expect(words, findsOneWidget);
     final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: words, matching: find.byType(RichText)));
     expect(paragraph.didExceedMaxLines, isFalse, reason: '没有写全');
@@ -110,14 +111,14 @@ void main() {
                 alignment: Alignment.topLeft,
                 child: SizedBox(
                   width: 240,
-                  child: SubscriptionFailureLine(profileId: 1, entry: entry(), ink: const Color(0xFF000000)),
+                  child: SubscriptionFailureLine(profileId: 1, entry: entry(nodes: ['🎬 流媒体']), ink: const Color(0xFF000000)),
                 ),
               ),
             ),
           ),
         ),
       );
-      expectWhole(tester, locale);
+      expectWhole(tester, locale, text: lookupS(locale).syncFailureSelectedNodeRejectedIn('🎬 流媒体'));
     });
 
     testWidgets('电视的订阅页（$locale）', (tester) async {

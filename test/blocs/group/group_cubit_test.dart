@@ -57,6 +57,8 @@ class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
 }
 
 void main() {
+  setUp(SettingsStorage.mockInit);
+
   test('未启动时为空状态', () {
     final cubit = GroupCubit(
       vpnBloc: _FakeVpnBloc(),
@@ -105,7 +107,6 @@ void main() {
   });
 
   test('连着时记下各个手动选择组选着的节点，只属于当前订阅；断开后留着', () async {
-    SettingsStorage.mockInit();
     final vpn = _FakeVpnBloc();
     final cubit = GroupCubit(
       vpnBloc: vpn,
@@ -134,6 +135,25 @@ void main() {
     await pumpEventQueue();
     expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-b', 'video': 'proxy'});
     expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+  });
+
+  test('订阅的配置起不来时不再记着选的节点，主页叫人先更新订阅，更新不能被它拦住；别的原因没连上时留着', () async {
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'start inbound: bind: address already in use')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'});
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
   });
 
   group('testGroup：逐个节点测速', () {

@@ -1222,6 +1222,11 @@ class SZh extends S {
   String get syncFailureSelectedNodeRejected => '选中的节点配置有错，换一个节点后再更新';
 
   @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return '代理组「$group」选中的节点配置有错，换一个节点后再更新';
+  }
+
+  @override
   String get nodeNameSeparator => '、';
 
   @override
@@ -3231,6 +3236,11 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailureSelectedNodeRejected => '選取的節點設定有錯，換一個節點後再更新';
+
+  @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return '代理群組「$group」選取的節點設定有錯，換一個節點後再更新';
+  }
 
   @override
   String get nodeNameSeparator => '、';

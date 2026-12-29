@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 // fake_async 随 flutter_test 一起来（SDK 依赖），不单独声明
@@ -120,6 +121,8 @@ class _Rig {
 }
 
 void main() {
+  setUp(SettingsStorage.mockInit);
+
   // 11 个节点：同时最多测 10 个，第 11 个要等前面有一个回来才发
   final nodes = [for (var i = 0; i < 11; i++) 'node-$i'];
 

@@ -2345,6 +2345,12 @@ abstract class S {
   /// **'选中的节点配置有错，换一个节点后再更新'**
   String get syncFailureSelectedNodeRejected;
 
+  /// No description provided for @syncFailureSelectedNodeRejectedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理组「{group}」选中的节点配置有错，换一个节点后再更新'**
+  String syncFailureSelectedNodeRejectedIn(String group);
+
   /// No description provided for @nodeNameSeparator.
   ///
   /// In zh, this message translates to:

@@ -1288,6 +1288,11 @@ class SEn extends S {
       'the selected proxy is misconfigured. Switch to another, then update';
 
   @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return 'the proxy selected in “$group” is misconfigured. Switch to another, then update';
+  }
+
+  @override
   String get nodeNameSeparator => ', ';
 
   @override

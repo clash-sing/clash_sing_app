@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -177,6 +178,8 @@ class _Rig {
 }
 
 void main() {
+  setUp(SettingsStorage.mockInit);
+
   test('连上后正用自动选择组：马上逐个测它的节点', () async {
     final t = _Rig();
     await t.push(const ProxyStarted(), _groups());

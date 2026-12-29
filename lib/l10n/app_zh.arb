@@ -581,6 +581,8 @@
   "@syncFailureConfigRejected": {"description": "导入时内核检查没有通过、又不是某个节点的错。前面接「更新失败：」或「保存失败：」"},
   "syncFailureSelectedNodeRejected": "选中的节点配置有错，换一个节点后再更新",
   "@syncFailureSelectedNodeRejected": {"description": "更新时用户选着的节点配置有错：跳过它，流量会改走直连，所以不保存。前面接「更新失败：」"},
+  "syncFailureSelectedNodeRejectedIn": "代理组「{group}」选中的节点配置有错，换一个节点后再更新",
+  "@syncFailureSelectedNodeRejectedIn": {"placeholders": {"group": {"type": "String"}}},
   "nodeNameSeparator": "、",
   "skippedNodesRow": "跳过 {count} 个配置有错或不支持的节点",
   "@skippedNodesRow": {"placeholders": {"count": {"type": "int"}}},

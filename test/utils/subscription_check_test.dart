@@ -273,6 +273,7 @@ void main() {
         expect(await items.sync(id, silent: true), isFalse);
         expect(await saved.readAsBytes(), before);
         expect(items.state.entryOf(id)?.failure, SyncFailure.selectedNodeRejected);
+        expect(items.state.entryOf(id)?.failureNodes, ['proxy']);
 
         SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-a'});
         expect(await items.sync(id, silent: true), isTrue);

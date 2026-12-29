@@ -451,6 +451,7 @@
   "syncFailureNodesRejectedMore": "節點 {names} 等 {count} 個設定有錯或不支援",
   "syncFailureConfigRejected": "訂閱的設定有錯",
   "syncFailureSelectedNodeRejected": "選取的節點設定有錯，換一個節點後再更新",
+  "syncFailureSelectedNodeRejectedIn": "代理群組「{group}」選取的節點設定有錯，換一個節點後再更新",
   "nodeNameSeparator": "、",
   "skippedNodesRow": "跳過 {count} 個設定有錯或不支援的節點",
   "skippedNodesView": "查看",

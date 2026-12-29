@@ -155,7 +155,10 @@ bool _isNodesRejected(Object error) => error is Exception && error.toString().co
 /// 每一项是 `<节点名> (<类型>): <原因>`，项之间用 `; ` 隔开。有一项认不出时整个返回空列表：
 /// 只写认出的几个，个数会写少。节点名本身带 ` (` 或 `; ` 时可能拆错，拆出的项认不出时返回空列表，
 /// 认得出时只影响提示里写的名字。
+///
+/// 选着的节点有错时（[SelectedNodeRejectedException]）是选着它的那个代理组的名字：用户要去那里换。
 List<String> rejectedNodesOf(Object error) {
+  if (error is SelectedNodeRejectedException) return [error.group];
   if (!_isNodesRejected(error)) return const [];
   final text = error.toString();
   final start = text.lastIndexOf('(skipped: ');
@@ -210,7 +213,8 @@ String syncFailureActionLabel(S l10n, SyncFailureAction action) => switch (actio
 };
 
 /// 类别的叫法。[nodes]：用不了的节点名（见 [rejectedNodesOf]），只用于
-/// [SyncFailure.nodesRejected]；按界面上节点名的样子写（[displayNodeName]），认不出名字时写不带名字的一句。
+/// [SyncFailure.nodesRejected] 和 [SyncFailure.selectedNodeRejected]（代理组的名字）；按界面上节点名的
+/// 样子写（[displayNodeName]），认不出名字时写不带名字的一句。
 String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const []}) => switch (failure) {
   SyncFailure.unreachable => l10n.syncFailureUnreachable,
   SyncFailure.timeout => l10n.syncFailureTimeout,
@@ -223,6 +227,8 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
   SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
   SyncFailure.configRejected => l10n.syncFailureConfigRejected,
+  SyncFailure.selectedNodeRejected when nodes.isNotEmpty =>
+    l10n.syncFailureSelectedNodeRejectedIn(displayNodeName(nodes.first)),
   SyncFailure.selectedNodeRejected => l10n.syncFailureSelectedNodeRejected,
   SyncFailure.nodeLink => l10n.syncFailureNodeLink,
   SyncFailure.other => l10n.syncFailureOther,

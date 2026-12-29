@@ -9,6 +9,7 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -87,6 +88,11 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
+    // 存着的配置内核起不来：更新是唯一的出路，不能因为选着的节点有错就不更新
+    if (proxyState case ProxyStopped(:final errMessage?)
+        when profileId > 0 && VpnErrorText.hintOf(errMessage) == VpnErrorHint.badConfig) {
+      SettingsStorage().rememberSelectedOutbounds(profileId, const {});
+    }
     if (proxyState is! ProxyStarted || profileId <= 0) {
       _emitIfChanged(const GroupState());
       return;
