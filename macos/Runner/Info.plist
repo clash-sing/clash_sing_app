@@ -35,7 +35,7 @@
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
+	<string>ClashSingApplication</string>
 	<key>BaseBundleIdentifier</key>
 	<string>$(BASE_BUNDLE_IDENTIFIER)</string>
 	<key>PacketTunnelBundleIdentifier</key>

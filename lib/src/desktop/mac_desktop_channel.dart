@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand;
+import 'package:clash_sing_app/src/desktop/mac_edit_menu.dart';
 import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart' show macPowerTitle;
 import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
@@ -69,6 +70,9 @@ class MacDesktopChannel {
         return null;
       case 'onMenuCommand':
         await _onMenuCommand?.call(DesktopCommand.values.byName(call.arguments as String));
+        return null;
+      case 'onEditMenu':
+        MacEditCommand.values.byName(call.arguments as String).run();
         return null;
       case 'onScrollbarsAlwaysShown':
         macScrollbarsAlwaysShown.value = call.arguments == true;

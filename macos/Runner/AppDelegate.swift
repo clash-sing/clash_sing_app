@@ -127,6 +127,11 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     desktopChannel?.invokeMethod("onMenuCommand", arguments: command)
   }
 
+  /// 「编辑」菜单里的一项，由 Dart 层作用在正在编辑的输入框上（见 ClashSingApplication）。
+  func runEditCommand(_ command: String) {
+    desktopChannel?.invokeMethod("onEditMenu", arguments: command)
+  }
+
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     guard menuItem.action == #selector(runCommand(_:)) else { return true }
     return menuItem.identifier.map { menuCommands.contains($0.rawValue) } ?? false
