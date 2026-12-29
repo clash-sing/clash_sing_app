@@ -114,15 +114,19 @@ class SettingsStorage {
   }
 
   /// 上次连着时，各个手动选择的代理组选着的节点（代理组 → 节点）。更新订阅时要用，见 `fetchSubscription`；
-  /// 没有连接时读不到内核里的，用这一份。只给当前订阅的，问别的订阅时为空：内核里的不是它的。
+  /// 没有连接时读不到内核里的，用这一份。只给最后记的那个订阅的，问别的订阅时为空：内核里的不是它的。
+  /// [releaseSelectedOutbounds] 以后、下一次记下之前，问哪个订阅都为空。
   Map<String, String> selectedOutboundsFor(int profileId) =>
       (_selectedOutbounds?.profile == profileId ? everSelectedOutboundsFor(profileId) : null) ?? const {};
 
-  /// 同上，换到别的订阅以后也还给：换回来时要接着用原来选着的。没有记过时为 null。
+  /// 同上，不是最后记的那个订阅也给：换回来时要接着用原来选着的。没有记过时为 null。
   Map<String, String>? everSelectedOutboundsFor(int profileId) => _selectedOutbounds?.selected[profileId];
 
   void rememberSelectedOutbounds(int profileId, Map<String, String> selected) =>
       _saveSelectedOutbounds(profileId, {...?_selectedOutbounds?.selected, profileId: selected});
+
+  /// 更新订阅时不再看选着的节点，各个订阅的记录留着。
+  void releaseSelectedOutbounds() => _saveSelectedOutbounds(0, _selectedOutbounds?.selected ?? const {});
 
   /// 删掉订阅时调用。
   void forgetSelectedOutbounds(int profileId) {
@@ -131,7 +135,7 @@ class SettingsStorage {
     }
   }
 
-  /// [profile] 是最后记的那个订阅。
+  /// [profile] 是最后记的那个订阅，0 是没有。
   ({int profile, Map<int, Map<String, String>> selected})? get _selectedOutbounds {
     final saved = storage.getString(_Keys.selectedOutbounds);
     if (saved == null) return null;

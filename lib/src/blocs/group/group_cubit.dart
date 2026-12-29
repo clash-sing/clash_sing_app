@@ -100,12 +100,13 @@ class GroupCubit extends Cubit<GroupState> {
       _previousGroups = _vpnBloc.state.groups;
       _connectedProfile = profileId;
     }
-    // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新
+    // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新。
+    // 各个订阅的记录留着：换了订阅以后这个报错还在，清记录会清到新订阅的，它就回到默认成员了
     if (proxyState case ProxyStopped(:final errMessage?)
         when profileId > 0 &&
             (VpnErrorText.hintOf(errMessage) == VpnErrorHint.badConfig ||
                 VpnErrorText.kindOf(errMessage) == VpnErrorKind.configMissing)) {
-      SettingsStorage().rememberSelectedOutbounds(profileId, const {});
+      SettingsStorage().releaseSelectedOutbounds();
     }
     if (proxyState is! ProxyStarted || profileId <= 0) {
       _emitIfChanged(const GroupState());

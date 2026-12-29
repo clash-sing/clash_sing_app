@@ -247,6 +247,57 @@ void main() {
     }
   });
 
+  test('配置起不来以后换到别的订阅：更新都不被选着的节点拦住，各个订阅原来选着的节点都留着', () async {
+    final vpn = _FakeVpnBloc();
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    SettingsStorage().rememberSelectedOutbounds(2, {'proxy': 'node-b'});
+    SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+
+    // 换订阅时上一次的报错还在状态里
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+    expect(SettingsStorage().everSelectedOutboundsFor(2), {'proxy': 'node-b'}, reason: '订阅 2 的记录被清掉了');
+    expect(SettingsStorage().everSelectedOutboundsFor(1), {'proxy': 'node-a'}, reason: '订阅 1 的记录被清掉了');
+
+    vpn.push(
+      VpnState(
+        proxyState: const ProxyStarted(),
+        groups: [
+          ClientGroup(tag: 'proxy', type: 'selector', selectable: true, selected: 'node-c', isExpand: false, items: const []),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-c'}, reason: '连上后照常记下');
+    expect(SettingsStorage().everSelectedOutboundsFor(1), {'proxy': 'node-a'});
+  });
+
+  test('没有记过选着的节点时配置起不来：不出错，仍然算没有记过', () async {
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+    expect(SettingsStorage().everSelectedOutboundsFor(1), isNull);
+  });
+
   group('testGroup：逐个节点测速', () {
     ClientGroupItem item(String tag, [String type = 'shadowsocks']) =>
         ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0);
