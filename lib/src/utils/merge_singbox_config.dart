@@ -200,7 +200,7 @@ class MergeSingboxConfig {
   /// - 顶层只保留生成模型里的段和 [_keptUnknownSections]；ntp 不写系统时钟，
   ///   不是对象时整段去掉，键名不是小写 ASCII 的去掉；
   /// - 日志不写到文件；
-  /// - experimental 只保留缓存设置，缓存文件用内核工作目录下的默认位置，
+  /// - experimental 只保留缓存设置，缓存总是打开，文件用内核工作目录下的默认位置，
   ///   clash_api 由 [_mergeExperimental] 写入；
   /// - 入站只保留第一个 tun 和第一个 mixed（App 只有一个隧道和一个本地代理
   ///   端口，模式只作用于第一个）；两者都只保留 tag，其余字段由 App 决定：
@@ -238,11 +238,12 @@ class MergeSingboxConfig {
       singBox.unknownSections.remove('ntp');
     }
     singBox.log?.output = null;
-    final CacheFileOptions? cacheFile = singBox.experimental?.cacheFile;
-    if (singBox.experimental != null) {
-      singBox.experimental = ExperimentalOptions()
-        ..cacheFile = (cacheFile?..path = null);
-    }
+    // 内核只在缓存开着时记下各分组选着的节点（安卓上总是开着）。不记的话，重启内核后
+    // 回到分组的第一个成员，它是直连时流量就不走代理了
+    singBox.experimental = ExperimentalOptions()
+      ..cacheFile = ((singBox.experimental?.cacheFile ?? CacheFileOptions())
+        ..enabled = true
+        ..path = null);
     final List<Inbound> inbounds = [];
     bool hasTun = false;
     bool hasMixed = false;
