@@ -72,7 +72,8 @@ void main() {
           rig.vpn.push(connectedState());
           await tester.pumpWidget(rig.page(phone: true, locale: locale, textScale: scale));
           await tester.pumpAndSettle();
-          expectWhole(tester, locale);
+          final l10n = lookupS(locale);
+          expectWhole(tester, locale, text: l10n.syncFailedBecause(l10n.syncFailureSelectedNodeRejected));
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -125,7 +126,8 @@ void main() {
       final page = await pumpSubsTv(tester, ids: [1], currentId: 1, locale: locale);
       page.items.put(entry(usage: true, nodes: ['🎬 流媒体']));
       await settleFrames(tester);
-      expectWhole(tester, locale, text: lookupS(locale).syncFailureSelectedNodeRejectedIn('🎬 流媒体'));
+      final l10n = lookupS(locale);
+      expectWhole(tester, locale, text: l10n.syncFailedBecause(l10n.syncFailureSelectedNodeRejectedIn('🎬 流媒体')));
     });
   }
 }

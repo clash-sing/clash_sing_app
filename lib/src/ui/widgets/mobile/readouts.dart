@@ -238,7 +238,7 @@ const String kDisplayCjkGlyphs = '长期不限已到今天長';
 /// （原因不明时只写「更新失败」），成功时不显示。
 ///
 /// 给它的宽度放不下整句时（英文、字号调大）只写原因：前面的图标已经表示失败，
-/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。要写全的那几类（[syncFailureWraps]）换行。
+/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。要写全的那几类（[syncFailureWraps]）不缩短，换行。
 class SyncNote extends StatelessWidget {
   const SyncNote({
     super.key,
@@ -286,7 +286,8 @@ class SyncNote extends StatelessWidget {
             final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
             var text = syncFailedText(l10n, failure, nodes: nodes);
             final reason = failure;
-            if (reason != null && reason != SyncFailure.other && box.hasBoundedWidth) {
+            final wraps = syncFailureWraps(failure);
+            if (reason != null && reason != SyncFailure.other && !wraps && box.hasBoundedWidth) {
               final painter = TextPainter(
                 text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
                 textDirection: Directionality.of(context),
@@ -294,10 +295,9 @@ class SyncNote extends StatelessWidget {
                 maxLines: 1,
               )..layout();
               // 减去图标和缝 3
-              if (painter.width > box.maxWidth - iconSize - 3) text = syncFailureLabel(l10n, reason, nodes: nodes);
+              if (painter.width > box.maxWidth - iconSize - 3) text = syncFailureLabel(l10n, reason);
               painter.dispose();
             }
-            final wraps = syncFailureWraps(failure);
             return Row(
               mainAxisSize: MainAxisSize.min,
               // 有几行时图标在第一行旁边
