@@ -1602,7 +1602,7 @@ void main() {
             ((merged['route'] as Map)['rules'] as List).cast<Map<String, dynamic>>();
 
         for (final service in [true, false]) {
-          test('只认某个入站的规则，对 tun 也生效；从本地端口进来的照旧（系统服务启动内核：$service）', () async {
+          test('只认 mixed 入站的规则，对 tun 也生效；从本地端口进来的照旧（系统服务启动内核：$service）', () async {
             final merged = await mergeWith(
               service: service,
               rules: [
@@ -1617,15 +1617,17 @@ void main() {
                   'action': 'route',
                   'outbound': 'proxy',
                 },
+                {'inbound': 'dns-in', 'action': 'hijack-dns'},
               ],
             );
             final String tag = tunOf(merged)['tag'];
             expect(tunOf(merged)['auto_route'], isTrue);
             final tags = [for (final inbound in merged['inbounds'] as List) (inbound as Map)['tag']];
             expect(tags, [tag, 'mixed-in']);
-            final [single, nested] = rulesOf(merged).sublist(rulesOf(merged).length - 2);
+            final [single, nested, dnsIn] = rulesOf(merged).sublist(rulesOf(merged).length - 3);
             expect(single['inbound'], ['mixed-in', tag]);
             expect((nested['rules'] as List).first, {'inbound': ['mixed-in', tag]});
+            expect(dnsIn['inbound'], 'dns-in', reason: '别的入站不是代理的入口，流量不能都当成 DNS 查询');
             expect((merged['route'] as Map)['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
           });
         }
@@ -1661,12 +1663,12 @@ void main() {
           expect(merged['dns'], {
             // 默认的 DNS 服务器不能是 fakeip
             'servers': [
-              {'type': 'local', 'tag': 'system'},
+              {'type': 'local', 'tag': 'app-local'},
               {'type': 'fakeip', 'tag': 'app-fakeip', 'inet4_range': '198.18.0.0/15', 'inet6_range': 'fc00::/18'},
             ],
             'rules': [
               {'query_type': ['HTTPS', 'SVCB'], 'action': 'predefined', 'rcode': 'NOERROR'},
-              {'domain_suffix': ['lan', 'local'], 'action': 'route', 'server': 'system'},
+              {'domain_suffix': ['lan', 'local'], 'action': 'route', 'server': 'app-local'},
               {'query_type': ['A', 'AAAA'], 'action': 'route', 'server': 'app-fakeip'},
             ],
           });
@@ -1675,12 +1677,12 @@ void main() {
           expect(cache['store_fakeip'], isTrue, reason: '重连以后系统还缓存着上一次的 fakeip');
         });
 
-        test('订阅写了 DNS：服务器都留着，节点的地址用不经过节点的那个查；规则不留，内核会拒收', () async {
+        test('订阅写了 DNS：服务器都留着，节点的地址用系统的 DNS 查，不经过节点；规则不留，内核会拒收', () async {
           final merged = await mergeWith(
             dns: {
               'servers': [
                 {'type': 'https', 'tag': 'far', 'server': '192.0.2.1', 'detour': 'proxy'},
-                {'type': 'udp', 'tag': 'near', 'server': '192.0.2.2'},
+                {'type': 'hosts', 'tag': 'near'},
               ],
               'rules': [
                 {'ip_is_private': true, 'action': 'route', 'server': 'near'},
@@ -1690,9 +1692,9 @@ void main() {
             },
           );
           final dns = merged['dns'] as Map;
-          expect((dns['servers'] as List).map((e) => (e as Map)['tag']), ['far', 'near', 'app-fakeip']);
+          expect((dns['servers'] as List).map((e) => (e as Map)['tag']), ['far', 'near', 'app-local', 'app-fakeip']);
           expect(dns['final'], 'far');
-          expect((merged['route'] as Map)['default_domain_resolver'], 'near');
+          expect((merged['route'] as Map)['default_domain_resolver'], 'app-local');
           expect(jsonEncode(dns['rules']), isNot(anyOf(contains('ip_is_private'), contains('strategy'))));
         });
 
@@ -1703,7 +1705,9 @@ void main() {
               {'type': 'fakeip', 'tag': 'fake', 'inet4_range': '198.18.0.0/15'},
             ],
           };
-          expect((await mergeWith(dns: dns))['dns'], dns);
+          final merged = await mergeWith(dns: dns);
+          expect(merged['dns'], dns);
+          expect(((merged['experimental'] as Map)['cache_file'] as Map)['store_fakeip'], isTrue);
         });
       });
     });

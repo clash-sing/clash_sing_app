@@ -632,6 +632,7 @@ class MergeSingboxConfig {
   /// 本机查；只补入站的话，按域名的规则不命中，订阅只写了本地 DNS 时还会拿到被改过的地址。
   static void _addTun(SingBox singBox, TunInbound tun) {
     tun.tag = 'app-tun';
+    final String? mixed = singBox.inbounds.whereType<MixedInbound>().firstOrNull?.tag;
     singBox.inbounds = [tun, ...singBox.inbounds];
 
     final route = singBox.route;
@@ -643,21 +644,24 @@ class MergeSingboxConfig {
       Rule.fromJson({'action': RuleAction.sniff}),
       Rule.fromJson({'protocol': ['dns'], 'action': RuleAction.hijackDns}),
       if (direct != null) Rule.fromJson({'ip_is_private': true, 'action': RuleAction.route, 'outbound': direct}),
-      for (final rule in route.rules ?? const <Rule>[]) Rule.fromJson(_alsoFromTun(rule.toJson(), tun.tag)),
+      for (final rule in route.rules ?? const <Rule>[]) Rule.fromJson(_alsoFrom(tun.tag, mixed, rule.toJson())),
     ];
+
+    // 存下 fakeip 和域名的对应：重连以后，别的程序还记着上一次查到的
+    ((singBox.experimental ??= ExperimentalOptions()).cacheFile ??= CacheFileOptions())
+      ..enabled = true
+      ..storeFakeip = true;
 
     // 查域名时给 fakeip，连接时再换回域名，交给节点解析
     final dns = singBox.dns;
     final List<DNSServer> servers = [...?dns.servers];
     if (servers.any((server) => server is FakeipDNSServer)) return;
-    // 默认的服务器不能是 fakeip
-    if (servers.isEmpty) servers.add(DNSServer.fromJson({'type': 'local', 'tag': 'system'}));
-    // 查节点的地址用不经过节点的服务器
-    final String plain = (servers.firstWhereOrNull((s) => s.toJson()['detour'] == null) ?? servers.first).tag;
-    route.defaultDomainResolver ??= plain;
-    const String fakeip = 'app-fakeip';
+    // 节点的地址不能经过节点去查，也不能用订阅里只认几个域名的服务器
+    const String local = 'app-local', fakeip = 'app-fakeip';
+    route.defaultDomainResolver ??= local;
     dns.servers = [
       ...servers,
+      LocalDNSServer(tag: local),
       FakeipDNSServer(tag: fakeip)
         ..inet4Range = '198.18.0.0/15'
         ..inet6Range = 'fc00::/18',
@@ -667,21 +671,18 @@ class MergeSingboxConfig {
     dns.rules = [
       // 这两种记录里也有地址
       DNSRule.fromJson({'query_type': ['HTTPS', 'SVCB'], 'action': RuleAction.predefined, 'rcode': 'NOERROR'}),
-      DNSRule.fromJson({'domain_suffix': ['lan', 'local'], 'action': RuleAction.route, 'server': plain}),
+      DNSRule.fromJson({'domain_suffix': ['lan', 'local'], 'action': RuleAction.route, 'server': local}),
       DNSRule.fromJson({'query_type': ['A', 'AAAA'], 'action': RuleAction.route, 'server': fakeip}),
     ];
-    // 存下 fakeip 和域名的对应：重连以后，别的程序还记着上一次查到的
-    ((singBox.experimental ??= ExperimentalOptions()).cacheFile ??= CacheFileOptions())
-      ..enabled = true
-      ..storeFakeip = true;
   }
 
-  /// 只认某个入站的规则，也认 [tun]。没写 tun 的订阅里，入站都是本地代理的入口，流量改从 tun 进来了。
-  static Map<String, dynamic> _alsoFromTun(Map<String, dynamic> rule, String tun) => {
+  /// 认 [mixed] 入站的规则，也认 [tun]：订阅给本地代理入口写的规则，流量改从 tun 进来了。
+  static Map<String, dynamic> _alsoFrom(String tun, String? mixed, Map<String, dynamic> rule) => {
     ...rule,
-    if (rule['inbound'] case final Object inbound) 'inbound': [if (inbound is List) ...inbound else inbound, tun],
+    if (rule['inbound'] case final Object inbound when inbound == mixed || inbound is List && inbound.contains(mixed))
+      'inbound': [if (inbound is List) ...inbound else inbound, tun],
     if (rule['rules'] case final List rules)
-      'rules': [for (final Map<String, dynamic> nested in rules) _alsoFromTun(nested, tun)],
+      'rules': [for (final Map<String, dynamic> nested in rules) _alsoFrom(tun, mixed, nested)],
   };
 
   static Future<void> _mergeInbounds(SingBox singBox) async {

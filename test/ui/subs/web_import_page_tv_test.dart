@@ -1200,7 +1200,7 @@ void main() {
 }
 
 /// 最小的 sing-box 配置：只用来构造导入结果
-const _minimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+const _minimalConfigJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct"]},'
     '{"type":"direct","tag":"direct"}],"route":{}}';
 
