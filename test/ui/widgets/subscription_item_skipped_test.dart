@@ -104,6 +104,7 @@ void main() {
       final icon = tester.getCenter(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)));
       expect(icon.dy - box.top, closeTo(17 * scale / 2, 2));
       expect(box.top - tester.getRect(row).top, greaterThanOrEqualTo(4));
+      expect(tester.getRect(row).bottom - box.bottom, greaterThanOrEqualTo(4));
       expect(tester.takeException(), isNull);
     });
   }
