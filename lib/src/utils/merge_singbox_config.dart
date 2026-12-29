@@ -63,6 +63,7 @@ class MergeSingboxConfig {
         }
         _complete(singBox, restrict: restrict, usesTun: usesTun);
         _keepSelected(singBox, entry.id);
+        _fillFinal(singBox);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
         await _mergeGlobalSettings(singBox, entry);
@@ -80,7 +81,18 @@ class MergeSingboxConfig {
   /// 生效的配置里没有当前模式要用的入口时，返回原因；有，或者看不出来时返回 null。
   ///
   /// 换模式以后合并没有成功的，配置还是另一个模式的那一份：这样连上，界面写着已连接，流量却不进内核。
+  /// 没有时先重写一次再看。
   static Future<String?> missingInbound() async {
+    if (await _missingInbound() == null) return null;
+    try {
+      await merge();
+    } catch (error) {
+      AppLogger.w('重写生效的配置失败', tag: 'MergeSingboxConfig', error: error);
+    }
+    return _missingInbound();
+  }
+
+  static Future<String?> _missingInbound() async {
     try {
       // 不解析整份：节点多时要在界面线程上停几十毫秒。没读到结尾的是正在写，看不出来
       final String config = (await (await CoreStorage().getUsingConfig()).readAsString()).trimRight();
@@ -241,6 +253,7 @@ class MergeSingboxConfig {
     final SingBox singBox = _readSubscription(config, restrict: restrict);
     if (restrict) _restrictSubscription(singBox, templateTun, usesTun: true);
     _complete(singBox, restrict: restrict, usesTun: true);
+    _fillFinal(singBox);
     if (!keepLog) singBox.log = null;
     for (final outbound in singBox.outbounds.whereType<UrltestOutbound>()) {
       outbound.url = FlutterSingBoxConstants.defaultTestUrl;
@@ -260,7 +273,27 @@ class MergeSingboxConfig {
   static SingBox _readSubscription(Map<String, dynamic> json, {required bool restrict}) {
     _dropStrayActionKeys(json);
     if (restrict) _withoutDialOverrides(json);
-    return SingBox.fromJson(json);
+    _modernTunAddress(json);
+    final SingBox singBox = SingBox.fromJson(json);
+    for (final selector in singBox.outbounds.whereType<SelectorOutbound>()) {
+      // 空的等于没写
+      if (selector.default_?.isEmpty == true) selector.default_ = null;
+    }
+    return singBox;
+  }
+
+  /// tun 的地址以前分两项写，内核现在只认 `address`。
+  static void _modernTunAddress(Map<String, dynamic> json) {
+    if (json['inbounds'] case final List<dynamic> inbounds) {
+      for (final Object? inbound in inbounds) {
+        if (inbound is! Map<String, dynamic> || inbound['type'] != InboundType.tun || inbound['address'] != null) continue;
+        final List<Object?> address = [
+          for (final key in const ['inet4_address', 'inet6_address'])
+            if (inbound[key] case final Object value) ...(value is List ? value : [value]),
+        ];
+        if (address.isNotEmpty) inbound['address'] = address;
+      }
+    }
   }
 
   /// `reject`、`route-options` 这两种规则动作各自认得的参数：路由规则的，DNS 规则的。
@@ -397,7 +430,7 @@ class MergeSingboxConfig {
       switch (inbound) {
         case TunInbound(:final tag, :final address) when !hasTun:
           hasTun = true;
-          if (usesTun && !'$address'.contains(':')) _onlyIpv4Sites(singBox);
+          if (usesTun && address != null && !'$address'.contains(':')) _onlyIpv4Sites(singBox);
           inbounds.add(
             TunInbound.fromJson({...templateTun!.toJson(), 'tag': tag}),
           );
@@ -543,12 +576,19 @@ class MergeSingboxConfig {
         route.rules = [Rule.fromJson({'action': RuleAction.sniff}), ...?route.rules];
       }
     }
-    // 没写时内核用第一个出站，它可能是直连；主页显示和切换的是第一个分组
-    if ((route.final_ ?? '').isEmpty && singBox.groups.isNotEmpty) route.final_ = singBox.defaultGroup;
     // Windows 的内核在有几个 DNS、又没写这一项时拒绝启动
     if (restrict && route.defaultDomainResolver == null && (singBox.dns.servers?.length ?? 0) > 1) {
       route.defaultDomainResolver = _nodeResolver(singBox);
     }
+  }
+
+  /// 没写 `route.final` 时内核用第一个出站，它可能是直连；主页显示和切换的是第一个分组，改用它。
+  /// 第一个出站走代理、那个分组却不走的不改：那样反而改走直连了。
+  static void _fillFinal(SingBox singBox) {
+    if ((singBox.route.final_ ?? '').isNotEmpty || singBox.groups.isEmpty) return;
+    final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
+    final String main = singBox.defaultGroup;
+    if (_usesProxy(main, byTag) || !_usesProxy(singBox.outbounds.first.tag, byTag)) singBox.route.final_ = main;
   }
 
   /// 插件模板里的第一个 tun 入站。内核由系统服务启动时，tun 的取值以它为准；

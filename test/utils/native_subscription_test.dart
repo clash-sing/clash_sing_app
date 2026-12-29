@@ -334,6 +334,32 @@ void main() {
         });
       });
 
+      check('分组的 default 写成空的：等于没写，主分组不落到直连', (config) {
+        outbound(config, 'main')
+          ..['outbounds'] = ['direct', 'node-a']
+          ..['default'] = '';
+      }, (merged) => expect(outbound(merged, 'main')['default'], 'node-a'));
+
+      check('没写 route.final，第一个出站是节点、第一个分组写明了默认直连：没命中规则的流量照旧走节点', (config) {
+        outbound(config, 'main')['default'] = 'direct';
+        final outbounds = config['outbounds'] as List;
+        outbounds.insert(0, outbounds.removeAt(1));
+        route(config).remove('final');
+      }, (merged) {
+        expect((merged['outbounds'] as List).first['tag'], 'node-a');
+        expect(route(merged)['final'], isNull);
+      });
+
+      check('tun 的地址用老写法 inet4_address、inet6_address：换成现在的写法', (config) {
+        tun(config)
+          ..remove('address')
+          ..['inet4_address'] = '172.19.0.1/30'
+          ..['inet6_address'] = ['fdfe:dcba:9876::1/126'];
+      }, (merged) {
+        expect(tun(merged)['address'], ['172.19.0.1/30', 'fdfe:dcba:9876::1/126']);
+        expect((merged['dns'] as Json)['strategy'], isNull, reason: '有 IPv6 地址，不用只查 IPv4');
+      });
+
       group('带 WireGuard（endpoint）的订阅：Windows 的内核服务用不了它', () {
         void wireguard(Json config, {required List<String> main, String? main_}) {
           config['endpoints'] = [
@@ -435,6 +461,14 @@ void main() {
     test('配置正在写，还没写完：看不出来，照常连接', () async {
       await (await CoreStorage().getUsingConfig()).writeAsString('{"inbounds":[');
       expect(await MergeSingboxConfig.missingInbound(), isNull);
+    });
+
+    test('上一次合并没有写成功：先重写一次，写好了照常连接', () async {
+      final id = await add(subscription());
+      await merge(id);
+      await (await CoreStorage().getUsingConfig()).writeAsString('{"inbounds":[{"type":"mixed","tag":"in"}]}');
+      expect(await MergeSingboxConfig.missingInbound(), isNull);
+      expect(await (await CoreStorage().getUsingConfig()).readAsString(), contains('"type":"tun"'));
     });
 
     test('安卓上没有 tun', () async {
