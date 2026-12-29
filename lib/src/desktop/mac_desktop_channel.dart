@@ -32,7 +32,7 @@ class MacDesktopChannel {
   List<String> _availableCommands = const [];
   List<String>? _menuCommands;
   bool _powerEnabled = true;
-  bool? _windowDark;
+  bool? _titleBarDark;
   Future<void> Function(DesktopCommand command)? _onMenuCommand;
 
   /// 主 `NSWindow*` 原生地址（供隐藏启动时 `DesktopWindow` 兜底绑定原生句柄）。
@@ -184,15 +184,15 @@ class MacDesktopChannel {
     }
   }
 
-  /// 窗口算深色还是浅色：系统按它画左上角的三个按钮。和上一次一样时什么都不做。
-  Future<void> setWindowDark(bool dark) async {
-    if (!io.Platform.isMacOS || dark == _windowDark) return;
-    _windowDark = dark;
+  /// 标题栏算深色还是浅色：系统按它画左上角的三个按钮。和上一次一样时什么都不做。
+  Future<void> setTitleBarDark(bool dark) async {
+    if (!io.Platform.isMacOS || dark == _titleBarDark) return;
+    _titleBarDark = dark;
     try {
-      await _channel.invokeMethod<void>('setWindowDark', dark);
+      await _channel.invokeMethod<void>('setTitleBarDark', dark);
     } catch (e) {
-      _windowDark = null;
-      AppLogger.w('设置 macOS 窗口深浅失败: $e');
+      _titleBarDark = null;
+      AppLogger.w('设置 macOS 标题栏深浅失败: $e');
     }
   }
 

@@ -99,7 +99,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     final sent = <Object?>[];
     messenger.setMockMethodCallHandler(wire, (call) async {
-      if (call.method == 'setWindowDark') sent.add(call.arguments);
+      if (call.method == 'setTitleBarDark') sent.add(call.arguments);
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
@@ -116,7 +116,7 @@ void main() {
     }
 
     // 上一次送的是什么由前面的测试决定，先定下来
-    await MacDesktopChannel.instance.setWindowDark(true);
+    await MacDesktopChannel.instance.setTitleBarDark(true);
     sent.clear();
     await show(Brightness.light, connected: false);
     expect(sent, [false]);

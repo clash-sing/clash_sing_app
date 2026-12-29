@@ -263,7 +263,7 @@ class _WindowCaptionBarState extends State<WindowCaptionBar>
   }
 }
 
-/// macOS：左边那三个按钮由系统画，窗口不在前台时画成灰的，深灰还是浅灰看窗口算深色还是浅色。
+/// macOS：左边那三个按钮由系统画，窗口不在前台时画成灰的，深灰还是浅灰看标题栏算深色还是浅色。
 /// 外框的深浅和主题不总是一样（浅色主题连上后是深蓝），所以把按钮身后这一块的深浅告诉系统。
 class _SystemButtonsTone extends StatelessWidget {
   const _SystemButtonsTone();
@@ -282,7 +282,7 @@ class _SystemButtonsTone extends StatelessWidget {
           builder: (context) {
             final frame = DesktopTone.of(context).frame.page;
             unawaited(
-              MacDesktopChannel.instance.setWindowDark(
+              MacDesktopChannel.instance.setTitleBarDark(
                 ThemeData.estimateBrightnessForColor(frame) == Brightness.dark,
               ),
             );

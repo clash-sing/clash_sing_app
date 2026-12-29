@@ -40,6 +40,27 @@ class MainFlutterWindow: NSWindow {
     super.keyDown(with: event)
   }
 
+  /// 标题栏（系统画的三个按钮）按深色还是浅色画。只改标题栏：改整个窗口的话，输入法的候选框也会跟着变。
+  func setTitleBarDark(_ dark: Bool) {
+    standardWindowButton(.closeButton)?.superview?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+  }
+
+  /// 输入法拼写到一半时按 Esc 是取消拼写。Flutter 会先当成界面上的 Esc（关对话框、清空搜索），
+  /// 所以直接交给输入法。
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .keyDown, event.keyCode == 53 {
+      // 接着按住不放的也不算：界面没见过这颗键按下，会把重复的当成新按的一下
+      if event.isARepeat, didCancelComposition { return }
+      let editor = firstResponder as? NSTextView
+      didCancelComposition = editor?.hasMarkedText() == true && editor?.inputContext?.handleEvent(event) == true
+      if didCancelComposition { return }
+    }
+    super.sendEvent(event)
+  }
+
+  /// 上一次按下 Esc 是取消拼写。
+  private var didCancelComposition = false
+
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     if let escape = event.escapeForCommandPeriod {
       escape.forEach(sendEvent)
@@ -73,8 +94,8 @@ final class ClashSingApplication: NSApplication {
           let window = keyWindow as? MainFlutterWindow, window.isEditingText else {
       return super.sendAction(action, to: target, from: sender)
     }
-    // 界面已经决定不响应的按键：不从菜单再执行一次
-    if !window.isReturningKey {
+    // 界面已经决定不响应的按键：不从菜单再执行一次。「粘贴并匹配样式」的按键界面不认得，由菜单执行
+    if !window.isReturningKey || action == Selector(("pasteAsPlainText:")) {
       (delegate as? AppDelegate)?.runEditCommand(command)
     }
     return true
