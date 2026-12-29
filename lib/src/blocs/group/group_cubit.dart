@@ -43,11 +43,11 @@ class GroupCubit extends Cubit<GroupState> {
   int? _autoTested;
 
   /// 离开上一次连接时留下的分组。内核重启可以不经过「已停止」，这时它会留到新的连接里，
-  /// 里面的测速结果是上一次的。
+  /// 里面的测速结果是上一次的。macOS 上连着时换订阅，也把手上的分组记在这里。
   List<ClientGroup>? _previousGroups;
 
   /// 内核正在用哪个订阅的配置。连着时换订阅，要等内核离开这次连接才换成新的：
-  /// 在那之前读到的分组还是上一个订阅的。
+  /// 在那之前读到的分组还是上一个订阅的。macOS 上不离开连接，马上换成新的，靠 [_previousGroups] 分辨。
   int? _connectedProfile;
 
   /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
@@ -93,9 +93,13 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
-    // macOS 上换订阅时内核直接换配置，不离开这次连接，分不出来
-    if (proxyState is! ProxyStarted || defaultTargetPlatform == TargetPlatform.macOS) _connectedProfile = profileId;
+    if (proxyState is! ProxyStarted) _connectedProfile = profileId;
     _connectedProfile ??= profileId;
+    // macOS 上换订阅时内核直接换配置，不离开这次连接：手上的分组还是上一个订阅的，等新的到了再记
+    if (_connectedProfile != profileId && defaultTargetPlatform == TargetPlatform.macOS) {
+      _previousGroups = _vpnBloc.state.groups;
+      _connectedProfile = profileId;
+    }
     // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新
     if (proxyState case ProxyStopped(:final errMessage?)
         when profileId > 0 &&

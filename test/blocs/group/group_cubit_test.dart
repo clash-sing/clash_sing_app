@@ -177,7 +177,29 @@ void main() {
     ClientGroup selecting(String node) => ClientGroup(
       tag: 'proxy', type: 'selector', selectable: true, selected: node, isExpand: false, items: const [], //
     );
-    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-a')]));
+    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-c')]));
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-a')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'}, reason: '同一个订阅内换节点照常记');
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty, reason: '分组还是上一个订阅的');
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
+  });
+
+  test('macOS 上没连着时换订阅：连上后记到新订阅名下', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final vpn = _FakeVpnBloc();
     final profile = _SwitchingProfileCubit();
     final cubit = GroupCubit(
       vpnBloc: vpn,
@@ -186,8 +208,17 @@ void main() {
     );
     addTearDown(cubit.close);
     profile.push(2);
-    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
     await pumpEventQueue();
+    vpn.push(
+      VpnState(
+        proxyState: const ProxyStarted(),
+        groups: [
+          ClientGroup(tag: 'proxy', type: 'selector', selectable: true, selected: 'node-b', isExpand: false, items: const []),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
     expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
   });
 
