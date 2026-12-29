@@ -1385,9 +1385,13 @@ class _HomePageMobileState extends State<HomePageMobile>
                         : failNeed;
                     // 和出口放不进一行（窗口窄、系统字号调大）：出口写到下面一行
                     final exitBelow = line.maxWidth - 12 - exitFixed - 220 < subNeed;
+                    // 更新失败的原因有几行时，名字和红字对着它的第一行（那一行上面留了 2）
+                    final wraps = _syncFailedShown(entry) && syncFailureWraps(entry?.failure);
+                    final firstLine = EdgeInsets.only(top: wraps ? 2 : 0);
                     // 量这一段有多宽：更新失败那一行最多占满它（见下）
                     final subLine = LayoutBuilder(
                         builder: (context, room) => Row(
+                        crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                         children: [
                           // 后面跟着更新失败那一行时：名字最多 180。那一行先按自己的宽度排，名字用剩下的：
                           // 窗口窄的时候先截断的是名字，「重试」留着
@@ -1397,7 +1401,10 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 constraints: const BoxConstraints(maxWidth: 180),
                                 child: FullTextTip(
                                   message: subName,
-                                  child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                  child: Padding(
+                                    padding: firstLine,
+                                    child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                  ),
                                 ),
                               ),
                             )
@@ -1415,10 +1422,13 @@ class _HomePageMobileState extends State<HomePageMobile>
                               constraints: BoxConstraints(
                                 maxWidth: math.max(0, room.maxWidth * (_syncFailedShown(entry) ? 0.5 : 1) - 8),
                               ),
-                              child: Text(
-                                subAlarm,
-                                key: const ValueKey('home-idle-sub-alarm'),
-                                style: quiet.copyWith(color: tone.bad),
+                              child: Padding(
+                                padding: firstLine,
+                                child: Text(
+                                  subAlarm,
+                                  key: const ValueKey('home-idle-sub-alarm'),
+                                  style: quiet.copyWith(color: tone.bad),
+                                ),
                               ),
                             ),
                           ],
@@ -1434,7 +1444,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                               ? 1
                                               : subAlarm.isNotEmpty
                                               ? 0.5
-                                              : syncFailureWraps(entry?.failure)
+                                              : wraps
                                               ? 0.85
                                               : 1) -
                                       8,

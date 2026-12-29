@@ -102,6 +102,26 @@ void main() {
       }
     }
 
+    testWidgets('电脑主页没连接、原因有几行时，订阅名对着第一行（$locale）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        screen(tester, const Size(640, 700));
+        final rig = DesktopHomeRig(entry: entry());
+        addTearDown(rig.dispose);
+        await tester.pumpWidget(rig.page(locale: locale));
+        await tester.pumpAndSettle();
+        final l10n = lookupS(locale);
+        final reason = tester.getRect(
+          find.text(l10n.homeSubSyncFailedBecause(l10n.syncFailureSelectedNodeRejectedIn(group))),
+        );
+        final name = tester.getRect(find.text(entry().profile!.name));
+        expect(reason.height, greaterThan(name.height * 1.5), reason: '原因有几行，这一项才测得到');
+        expect(name.top, moreOrLessEquals(reason.top, epsilon: 0.5));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('订阅条目的失败行，340 宽、字号 1.3 倍（$locale）', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

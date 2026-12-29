@@ -1,4 +1,3 @@
-
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
