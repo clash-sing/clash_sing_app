@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
@@ -92,12 +93,18 @@ class GroupCubit extends Cubit<GroupState> {
     }
     // 缓存未命中时触发加载（加载完成后经 stream 回调再次 refresh）
     _subscriptionItemCubit.ensureLoaded(profileId);
+    final allClientGroups = _vpnBloc.state.groups ?? const <ClientGroup>[];
+    if (allClientGroups.isNotEmpty) {
+      SettingsStorage().rememberSelectedOutbounds(profileId, {
+        for (final group in allClientGroups)
+          if (group.type == OutboundType.selector && group.selected.isNotEmpty) group.tag: group.selected,
+      });
+    }
     final singBox = _subscriptionItemCubit.state.entryOf(profileId)?.singBox;
     if (singBox == null) {
       _emitIfChanged(const GroupState());
       return;
     }
-    final allClientGroups = _vpnBloc.state.groups ?? const <ClientGroup>[];
     final groups = <ClientGroup>[];
     final index = allClientGroups.indexWhere(
       (group) => group.tag == singBox.defaultGroup,

@@ -1262,25 +1262,30 @@ class SEn extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'proxy $name can’t be used';
+    return 'proxy $name is misconfigured or unsupported';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'proxies $names can’t be used';
+    return 'proxies $names are misconfigured or unsupported';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => 'some proxies can’t be used';
+  String get syncFailureNodesRejectedUnnamed =>
+      'some proxies are misconfigured or unsupported';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'proxies $names and others ($count in all) can’t be used';
+    return 'proxies $names and others ($count in all) are misconfigured or unsupported';
   }
 
   @override
   String get syncFailureConfigRejected =>
       'the subscription’s config has errors';
+
+  @override
+  String get syncFailureSelectedNodeRejected =>
+      'the selected proxy is misconfigured. Switch to another, then update';
 
   @override
   String get nodeNameSeparator => ', ';

@@ -1,4 +1,4 @@
-import 'package:flutter_sing_box/flutter_sing_box.dart' show ConfigRejectedException, ProfileService;
+import 'package:flutter_sing_box/flutter_sing_box.dart' show ConfigRejectedException, SelectedNodeRejectedException, ProfileService;
 import 'dart:async';
 import 'dart:io';
 
@@ -45,6 +45,9 @@ enum SyncFailure {
 
   /// 内核检查订阅的配置时拒收，又不是跳过某个节点能解决的。
   configRejected,
+
+  /// 用户选着的节点配置有错，跳过它以后，这个代理组的流量会改走直连。换一个节点以后就能更新。
+  selectedNodeRejected,
 
   /// 填的是单个节点的分享链接（ss://、vmess:// 等），不是订阅链接。只在添加订阅时认，
   /// 不去下载。
@@ -99,6 +102,7 @@ SyncFailure classifySyncFailure(Object error) {
   if (error is FileSystemException) return SyncFailure.fileUnreadable;
   if (error is Exception && error.toString().contains('File not exists')) return SyncFailure.fileUnreadable;
   if (error is TimeoutException) return SyncFailure.timeout;
+  if (error is SelectedNodeRejectedException) return SyncFailure.selectedNodeRejected;
   if (error is ConfigRejectedException) return SyncFailure.configRejected;
   // 坏节点：要在「内容不是订阅」之前认，插件把这两种也包成普通的 Exception
   if (_isNoUsableNodes(error)) return SyncFailure.noUsableNodes;
@@ -219,6 +223,7 @@ String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const
   SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
   SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
   SyncFailure.configRejected => l10n.syncFailureConfigRejected,
+  SyncFailure.selectedNodeRejected => l10n.syncFailureSelectedNodeRejected,
   SyncFailure.nodeLink => l10n.syncFailureNodeLink,
   SyncFailure.other => l10n.syncFailureOther,
 };
@@ -232,6 +237,10 @@ String _nodesRejectedLabel(S l10n, List<String> names) => switch (names.length) 
   // 多了写前两个和总数
   _ => l10n.syncFailureNodesRejectedMore(names.take(2).join(l10n.nodeNameSeparator), names.length),
 };
+
+/// 这一类的提示要写全，放不下时换行，不截断：要紧的在后半句（节点名后面的原因，或下一步怎么做）。
+bool syncFailureWraps(SyncFailure? failure) =>
+    failure == SyncFailure.nodesRejected || failure == SyncFailure.selectedNodeRejected;
 
 /// 「更新失败：超时」。类别不明时只写「更新失败」。
 String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const []}) =>

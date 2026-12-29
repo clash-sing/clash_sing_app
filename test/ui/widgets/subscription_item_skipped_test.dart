@@ -312,11 +312,11 @@ void main() {
     );
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
-    expect(find.text('更新失败：节点 node-b 不能用'), findsOneWidget);
+    expect(find.text('更新失败：节点 node-b 配置有错或不支持'), findsOneWidget);
     final action = find.byKey(const ValueKey('subscription_failure_action'));
     expect(find.descendant(of: action, matching: find.text(zh.retry)), findsOneWidget);
     // 读屏的那一句也带节点名
-    expect(find.bySemanticsLabel(RegExp('节点 node-b 不能用')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('节点 node-b 配置有错或不支持')), findsOneWidget);
   });
 
   testWidgets('鼠标操作的平台：跳过的那一行同样在订阅这一行下面，「查看」打开的是窗口中间的小面板', (tester) async {

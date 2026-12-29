@@ -2075,6 +2075,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
     context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
     final hasNode = _nodeShown(profileId);
+    final noteBelow = entry?.syncStatus == SyncStatus.error && syncFailureWraps(entry?.failure);
     return Tile(
       key: const ValueKey('subscription-tile'),
       radius: tileRadius(index: 0, count: 2, joinBottom: hasNode).copyWith(
@@ -2121,14 +2122,21 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
               // 当前订阅更新失败要在主页看得到；点这一块去订阅页处理
               // 带上原因（「更新失败：超时」）。最宽给到 170，订阅名很长时名字让出地方
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 170),
-                child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
-              ),
+              // 要写全的那几类句子长，在下面自己占一行
+              if (!noteBelow)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
+                  child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
+                ),
               const SizedBox(width: 4),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
             ],
           ),
+          if (noteBelow)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
+            ),
           const SizedBox(height: 6),
           if (entry != null && profile != null)
             SubscriptionReadout(
@@ -2706,6 +2714,7 @@ class _SubSyncFailed extends StatelessWidget {
         ? l10n.homeSubSyncFailed
         : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason));
     final style = TextStyle(fontSize: 12, height: 1.4, color: color);
+    final wraps = syncFailureWraps(reason);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2715,7 +2724,12 @@ class _SubSyncFailed extends StatelessWidget {
         Flexible(
           child: Semantics(
             liveRegion: true,
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            child: Text(
+              text,
+              maxLines: wraps ? null : 1,
+              overflow: wraps ? null : TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
         ),
         const SizedBox(width: 8),

@@ -2312,25 +2312,25 @@ abstract class S {
   /// No description provided for @syncFailureNodeRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {name} 不能用'**
+  /// **'节点 {name} 配置有错或不支持'**
   String syncFailureNodeRejected(String name);
 
   /// No description provided for @syncFailureNodesRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 不能用'**
+  /// **'节点 {names} 配置有错或不支持'**
   String syncFailureNodesRejected(String names);
 
   /// No description provided for @syncFailureNodesRejectedUnnamed.
   ///
   /// In zh, this message translates to:
-  /// **'订阅里有不能用的节点'**
+  /// **'部分节点配置有错'**
   String get syncFailureNodesRejectedUnnamed;
 
   /// No description provided for @syncFailureNodesRejectedMore.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 等 {count} 个不能用'**
+  /// **'节点 {names} 等 {count} 个配置有错或不支持'**
   String syncFailureNodesRejectedMore(String names, int count);
 
   /// 导入时内核检查没有通过、又不是某个节点的错。前面接「更新失败：」或「保存失败：」
@@ -2338,6 +2338,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'订阅的配置有错'**
   String get syncFailureConfigRejected;
+
+  /// 更新时用户选着的节点配置有错：跳过它，流量会改走直连，所以不保存。前面接「更新失败：」
+  ///
+  /// In zh, this message translates to:
+  /// **'选中的节点配置有错，换一个节点后再更新'**
+  String get syncFailureSelectedNodeRejected;
 
   /// No description provided for @nodeNameSeparator.
   ///

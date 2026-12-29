@@ -1599,7 +1599,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，请联系服务商')),
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 配置有错或不支持，请联系服务商')),
         findsOneWidget,
       );
     });

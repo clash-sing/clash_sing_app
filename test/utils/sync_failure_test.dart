@@ -173,7 +173,7 @@ void main() {
 
     test('订阅里的节点用不了：下一步是联系服务商；本地文件没有服务商可找，不写', () async {
       expect(saveFailedText(zh, SyncFailure.noUsableNodes), '保存失败：订阅里没有能用的节点，请联系服务商');
-      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：订阅里有不能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：部分节点配置有错，请联系服务商');
       expect(saveFailedText(zh, SyncFailure.noUsableNodes, localFile: true), '保存失败：订阅里没有能用的节点');
       expect(saveFailedText(zh, SyncFailure.configRejected), '保存失败：订阅的配置有错，请联系服务商');
       expect(saveFailedText(zh, SyncFailure.configRejected, localFile: true), '保存失败：订阅的配置有错');

@@ -1199,24 +1199,27 @@ class SZh extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '节点 $name 不能用';
+    return '节点 $name 配置有错或不支持';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '节点 $names 不能用';
+    return '节点 $names 配置有错或不支持';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '订阅里有不能用的节点';
+  String get syncFailureNodesRejectedUnnamed => '部分节点配置有错';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '节点 $names 等 $count 个不能用';
+    return '节点 $names 等 $count 个配置有错或不支持';
   }
 
   @override
   String get syncFailureConfigRejected => '订阅的配置有错';
+
+  @override
+  String get syncFailureSelectedNodeRejected => '选中的节点配置有错，换一个节点后再更新';
 
   @override
   String get nodeNameSeparator => '、';
@@ -3207,24 +3210,27 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '節點 $name 不能用';
+    return '節點 $name 設定有錯或不支援';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '節點 $names 不能用';
+    return '節點 $names 設定有錯或不支援';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '訂閱裡有不能用的節點';
+  String get syncFailureNodesRejectedUnnamed => '部分節點設定有錯';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '節點 $names 等 $count 個不能用';
+    return '節點 $names 等 $count 個設定有錯或不支援';
   }
 
   @override
   String get syncFailureConfigRejected => '訂閱的設定有錯';
+
+  @override
+  String get syncFailureSelectedNodeRejected => '選取的節點設定有錯，換一個節點後再更新';
 
   @override
   String get nodeNameSeparator => '、';

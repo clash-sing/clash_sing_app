@@ -291,10 +291,9 @@ class SubscriptionFailureLine extends StatelessWidget {
               child: Text(
                 syncFailedText(l10n, entry.failure, nodes: entry.failureNodes),
                 // 最多三行：英文、字号调大时一两行放不下，被截掉的不能是原因。
-                // 节点不能用的那一类不设上限：原因在节点名后面，名字长了，几行都可能被它占满
-                //（名字最多写两个，见 syncFailureLabel）
-                maxLines: entry.failure == SyncFailure.nodesRejected ? null : 3,
-                overflow: entry.failure == SyncFailure.nodesRejected ? null : TextOverflow.ellipsis,
+                // 要写全的那几类不设上限（节点名最多写两个，见 syncFailureLabel）
+                maxLines: syncFailureWraps(entry.failure) ? null : 3,
+                overflow: syncFailureWraps(entry.failure) ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,

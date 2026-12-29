@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -101,6 +102,38 @@ void main() {
     await pumpEventQueue();
 
     expect(cubit.state.groups, isEmpty);
+  });
+
+  test('连着时记下各个手动选择组选着的节点，只属于当前订阅；断开后留着', () async {
+    SettingsStorage.mockInit();
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    ClientGroup selecting(String tag, String type, String selected) =>
+        ClientGroup(tag: tag, type: type, selectable: true, selected: selected, isExpand: false, items: const []);
+
+    for (final node in ['node-a', 'node-b']) {
+      vpn.push(
+        VpnState(
+          proxyState: const ProxyStarted(),
+          groups: [
+            selecting('proxy', 'selector', node),
+            selecting('video', 'selector', 'proxy'),
+            selecting('auto', 'urltest', 'node-a'),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': node, 'video': 'proxy'});
+    }
+    vpn.push(const VpnState());
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-b', 'video': 'proxy'});
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
   });
 
   group('testGroup：逐个节点测速', () {

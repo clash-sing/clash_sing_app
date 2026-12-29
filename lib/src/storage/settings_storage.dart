@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
@@ -109,6 +111,20 @@ class SettingsStorage {
       storage.removeValue(_Keys.lastGroup);
     }
     storage.setString(_Keys.lastMode, mode);
+  }
+
+  /// 上次连着时，各个手动选择的代理组选着的节点（代理组 → 节点）。更新订阅时要用，见 `fetchSubscription`；
+  /// 没有连接时读不到内核里的，用这一份。只记当前订阅的，问别的订阅时为空。
+  Map<String, String> selectedOutboundsFor(int profileId) {
+    final saved = storage.getString(_Keys.selectedOutbounds);
+    if (saved == null) return const {};
+    final json = jsonDecode(saved) as Map<String, dynamic>;
+    return json['profile'] == profileId ? (json['selected'] as Map).cast<String, String>() : const {};
+  }
+
+  void rememberSelectedOutbounds(int profileId, Map<String, String> selected) {
+    final json = jsonEncode({'profile': profileId, 'selected': selected});
+    if (json != storage.getString(_Keys.selectedOutbounds)) storage.setString(_Keys.selectedOutbounds, json);
   }
 
   /// 0 是多列（手机上是双列），1 是单列。没设过时：手机和平板默认多列；鼠标操作的平台默认单列
@@ -229,6 +245,7 @@ class _Keys {
   static const String lastNode = 'last_node';
   static const String lastGroup = 'last_group';
   static const String lastMode = 'last_mode';
+  static const String selectedOutbounds = 'selected_outbounds';
   static const String windowBounds = 'window_bounds';
   static const String windowMaximized = 'window_maximized';
   // static const String appVersion = 'app_version';

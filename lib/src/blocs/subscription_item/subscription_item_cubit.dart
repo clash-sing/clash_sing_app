@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
+import 'package:clash_sing_app/src/utils/selected_outbounds.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:dio/dio.dart';
@@ -43,10 +44,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   ) {
     return withDownloadPolicy(
       profile: profile,
-      download: () => fetchSubscription(
+      download: () async => fetchSubscription(
         link: Uri.parse(profile.url),
         name: profile.name,
         userAgent: resolveUserAgent(profile),
+        selected: await selectedOutboundsFor(profile.id),
       ),
     );
   }

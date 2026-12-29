@@ -238,7 +238,7 @@ const String kDisplayCjkGlyphs = '长期不限已到今天長';
 /// （原因不明时只写「更新失败」），成功时不显示。
 ///
 /// 给它的宽度放不下整句时（英文、字号调大）只写原因：前面的图标已经表示失败，
-/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。
+/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。要写全的那几类（[syncFailureWraps]）换行。
 class SyncNote extends StatelessWidget {
   const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor, this.fontSize = 11});
 
@@ -286,13 +286,21 @@ class SyncNote extends StatelessWidget {
               if (painter.width > box.maxWidth - iconSize - 3) text = syncFailureLabel(l10n, reason);
               painter.dispose();
             }
+            final wraps = syncFailureWraps(failure);
             return Row(
               mainAxisSize: MainAxisSize.min,
+              // 有几行时图标在第一行旁边
+              crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
                 const SizedBox(width: 3),
                 Flexible(
-                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                  child: Text(
+                    text,
+                    maxLines: wraps ? null : 1,
+                    overflow: wraps ? null : TextOverflow.ellipsis,
+                    style: style,
+                  ),
                 ),
               ],
             );

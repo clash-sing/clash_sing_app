@@ -238,6 +238,61 @@ void main() {
       expect(items.state.entryOf(id)?.failure, SyncFailure.configRejected);
     });
 
+    group('更新后选着的节点配置有错、分组第一位是直连', () {
+      ConfigCheckResult refuseB(Map<String, dynamic> config) {
+        final index = (config['outbounds'] as List).indexWhere((o) => (o as Map)['tag'] == 'node-b');
+        return index < 0
+            ? const ConfigCheckPassed()
+            : ConfigCheckRefused('FATAL[0000] initialize outbound[$index]: TLS required');
+      }
+
+      // 两个节点写得一样时会一起跳过
+      Map<String, dynamic> directFirst({String user = 'u'}) {
+        final config = _config();
+        final outbounds = config['outbounds'] as List;
+        (outbounds[0] as Map)['outbounds'] = ['direct', 'node-a', 'node-b'];
+        (outbounds[3] as Map)['username'] = user;
+        return config;
+      }
+
+      late int id;
+      late File saved;
+      File source() => File('${dir.path}/source.json');
+      setUp(() async {
+        expect((await add(directFirst())).isSuccess, isTrue);
+        id = repo.getProfiles().single.id;
+        saved = File(testProfilePath(dir.path, id));
+        kernel.answer = refuseB;
+        await source().writeAsString(jsonEncode(directFirst(user: 'changed')));
+      });
+
+      test('不保存，照提示换一个节点以后能更新，换的节点还在分组里', () async {
+        final before = await saved.readAsBytes();
+        final items = sl<SubscriptionItemCubit>();
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b'});
+        expect(await items.sync(id, silent: true), isFalse);
+        expect(await saved.readAsBytes(), before);
+        expect(items.state.entryOf(id)?.failure, SyncFailure.selectedNodeRejected);
+
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-a'});
+        expect(await items.sync(id, silent: true), isTrue);
+        final outbounds = (jsonDecode(await saved.readAsString()) as Map)['outbounds'] as List;
+        expect((outbounds.first as Map)['outbounds'], ['direct', 'node-a']);
+        expect(items.state.entryOf(id)?.failure, isNull);
+        expect(items.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-b']);
+      });
+
+      test('本来就选着直连，或记的是别的订阅的选择：照常更新', () async {
+        final items = sl<SubscriptionItemCubit>();
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'direct'});
+        expect(await items.sync(id, silent: true), isTrue);
+
+        await source().writeAsString(jsonEncode(directFirst(user: 'again')));
+        SettingsStorage().rememberSelectedOutbounds(id + 1, {'proxy': 'node-b'});
+        expect(await items.sync(id, silent: true), isTrue);
+      });
+    });
+
     test('指明了一个节点：跳过它，其余照常保存', () async {
       kernel.answer = (config) => (config['outbounds'] as List).any((o) => (o as Map)['tag'] == 'node-b')
           ? const ConfigCheckRefused('FATAL[0000] initialize outbound[3]: TLS required')
