@@ -6,6 +6,7 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/selected_outbounds.dart';
@@ -374,7 +375,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: updatedProfile,
           singBox: result.singBox,
           syncStatus: SyncStatus.success,
-          skipped: result.skippedOutbounds,
+          skipped: MergeSingboxConfig.skippedNodes(result),
         ),
       );
       final profileCubit = sl<ProfileCubit>();

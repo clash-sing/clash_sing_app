@@ -25,7 +25,8 @@ enum VpnErrorHint {
   /// 本机端口被别的程序占用（内核起不来入站）。
   portInUse,
 
-  /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）。
+  /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）；
+  /// 连接前核对时没有要用的入口（见 `MergeSingboxConfig.missingInbound`）也是这一种，同样先更新订阅。
   badConfig,
 
   /// Windows：系统服务有回应，启动内核时出错（没能拉起来，或者启动以后自己退出），又不是上面两种。
@@ -89,7 +90,11 @@ abstract final class VpnErrorText {
             m.contains('一次只能用一個通訊端位址'))) {
       return VpnErrorHint.portInUse;
     }
-    if (m.contains('decode config') || m.contains('initialize outbound')) return VpnErrorHint.badConfig;
+    if (m.contains('decode config') ||
+        m.contains('initialize outbound') ||
+        m.contains('inbound in the config')) {
+      return VpnErrorHint.badConfig;
+    }
     if (m.contains('start failed:')) return VpnErrorHint.kernelNotStarted;
     return null;
   }

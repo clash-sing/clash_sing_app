@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
@@ -293,7 +294,7 @@ class AddSubscriptionCubit extends Cubit<AddSubscriptionState> {
         configJson: jsonEncode(result.singBox.toJson()),
       );
       // 跳过的节点记到新订阅的条目上：这一页保存后就关了，只能在条目上告诉用户
-      sl<SubscriptionItemCubit>().noteSkipped(newId, result.skippedOutbounds);
+      sl<SubscriptionItemCubit>().noteSkipped(newId, MergeSingboxConfig.skippedNodes(result));
       sl<SubsCubit>().reload();
       final profileCubit = sl<ProfileCubit>();
       if (!await _canConnectWith(profileCubit.state.profileId)) {

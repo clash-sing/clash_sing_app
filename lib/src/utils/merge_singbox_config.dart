@@ -48,18 +48,20 @@ class MergeSingboxConfig {
         final content = await srcFile.readAsString();
         final bool restrict = _kernelRunsAsService;
         final singBox = _readSubscription(jsonDecode(content) as Map<String, dynamic>, restrict: restrict);
+        // 系统代理模式不用 tun，它和 [_kernelRunsAsService] 是同样的平台才有
+        final bool usesTun = !restrict || CsSettingsStorage().proxyMode == ProxyMode.tun;
+        _splitCache(singBox, entry.id, restrict: restrict);
         if (restrict) {
           // 只有 tun 的取值要用模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
-          _restrictSubscription(singBox, hasTun ? await _templateTun() : null, cacheId: 'profile-${entry.id}');
+          _restrictSubscription(singBox, hasTun ? await _templateTun() : null, usesTun: usesTun);
         }
         // 订阅没写 tun 的，补上：不然没有流量进内核，界面写着已连接，实际全部直连。
         // 在加用户的规则之前：它们排在识别域名之后、下面补的几条之前
-        // 系统代理模式不用 tun，它和 [_kernelRunsAsService] 是同样的平台才有
-        final bool usesTun = !restrict || CsSettingsStorage().proxyMode == ProxyMode.tun;
         if (usesTun && !singBox.inbounds.any((i) => i is TunInbound)) {
           _addTun(singBox, await _templateTun());
         }
+        _complete(singBox, restrict: restrict, usesTun: usesTun);
         _keepSelected(singBox, entry.id);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
@@ -72,6 +74,23 @@ class MergeSingboxConfig {
         await _writeUsingConfig(singBox, entry);
         _mergedSelection = selection;
       }
+    }
+  }
+
+  /// 生效的配置里没有当前模式要用的入口时，返回原因；有，或者看不出来时返回 null。
+  ///
+  /// 换模式以后合并没有成功的，配置还是另一个模式的那一份：这样连上，界面写着已连接，流量却不进内核。
+  static Future<String?> missingInbound() async {
+    try {
+      // 不解析整份：节点多时要在界面线程上停几十毫秒。没读到结尾的是正在写，看不出来
+      final String config = (await (await CoreStorage().getUsingConfig()).readAsString()).trimRight();
+      final String type = _kernelRunsAsService && CsSettingsStorage().proxyMode == ProxyMode.systemProxy
+          ? InboundType.mixed
+          : InboundType.tun;
+      return !config.endsWith('}') || config.contains('"type":"$type"') ? null : 'no $type inbound in the config';
+    } catch (error) {
+      AppLogger.w('核对生效的配置时读不到它，照常连接', tag: 'MergeSingboxConfig', error: error);
+      return null;
     }
   }
 
@@ -100,7 +119,7 @@ class MergeSingboxConfig {
   /// 内核先用自己缓存里记着的，没有时才用默认成员。缓存里可能没有：升级前的内核没开缓存、
   /// 缓存文件没了。那时回到订阅写的默认成员（没写时是第一个），它是直连时流量就不走代理了。
   ///
-  /// 选着的节点已经不在组里、默认成员又不走代理的，换成组里第一个走代理的。
+  /// 选着的节点已经不在组里、默认成员又不走代理的，换成组里第一个走代理的；没选过的只管主页显示的那个组。
   static void _keepSelected(SingBox singBox, int profileId) {
     final Map<String, SelectorOutbound> selectors = {
       for (final outbound in singBox.outbounds.whereType<SelectorOutbound>()) outbound.tag: outbound,
@@ -111,8 +130,12 @@ class MergeSingboxConfig {
     final Map<String, String>? saved = settings.everSelectedOutboundsFor(profileId);
     Map<String, String> selected = saved ?? const {};
     if (selected.isEmpty) {
-      // 旧版本只记了主页写的那个节点和它所在的组
-      if (settings.lastUsedFor(profileId) case (:final String node, :final group, mode: _)) {
+      // 旧版本只记了主页写的那个节点和它所在的组。界面上选不了直连：记着直连是内核自己换过去的
+      if (settings.lastUsedFor(profileId) case (
+        :final String node,
+        :final group,
+        mode: _,
+      ) when !singBox.outbounds.any((outbound) => outbound is DirectOutbound && outbound.tag == node)) {
         final String top = singBox.defaultGroup;
         selected = {...?_pathTo(group ?? top, top, selectors), group ?? top: node};
         // 那一份只有一个订阅的，换到别的订阅就没了
@@ -125,6 +148,9 @@ class MergeSingboxConfig {
       if (selector == null) continue;
       selector.outbounds?.contains(node) == true ? selector.default_ = node : gone.add(selector);
     }
+    // 主页显示的那个组，没选过、订阅也没写默认成员时一样换。别的组把直连排在第一位常常是有意的，不动
+    final SelectorOutbound? main = selectors[singBox.defaultGroup];
+    if (main != null && !selected.containsKey(main.tag) && (main.default_ ?? '').isEmpty) gone.add(main);
     final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
     // 上面一层要不要换，看下面一层换过以后的：换过一组就从头再看一遍。换过的不再看，有同名的出站时也会结束
     while (true) {
@@ -151,6 +177,12 @@ class MergeSingboxConfig {
     return paths[target];
   }
 
+  /// 用户的「直连」规则指向哪个出站：叫 direct 的，没有时是第一个直连出站。
+  static String? _directTag(SingBox singBox) =>
+      (singBox.outbounds.firstWhereOrNull((outbound) => outbound.tag == OutboundType.direct) ??
+              singBox.outbounds.firstWhereOrNull((outbound) => outbound is DirectOutbound && outbound.tag.isNotEmpty))
+          ?.tag;
+
   /// 走 [tag] 的流量是不是经过代理：手动选择组看默认成员，自动选择组有一个成员经过就算。
   static bool _usesProxy(String tag, Map<String, Outbound> byTag, [Set<String> seen = const {}]) {
     if (seen.contains(tag)) return false;
@@ -163,6 +195,18 @@ class MergeSingboxConfig {
       _ => true,
     };
   }
+
+  /// 要告诉用户跳过了的节点：导入时去掉的，加上这个平台的内核用不了的（见 [_restrictSubscription]）。
+  static List<SkippedOutbound> skippedNodes(SubscriptionFetchResult result) => [
+    ...result.skippedOutbounds,
+    if (_kernelRunsAsService)
+      for (final Object? raw in [
+        ...result.singBox.outbounds.whereType<UnknownOutbound>().map((outbound) => outbound.raw),
+        if (result.singBox.unknownSections['endpoints'] case final List<dynamic> endpoints) ...endpoints,
+      ])
+        if (raw case {'tag': final String tag, 'type': final String type})
+          SkippedOutbound(tag: tag, type: type, reason: 'not supported on this platform'),
+  ];
 
   /// 导入、更新订阅时交给内核检查的，是连接时内核会拿到的那一份：订阅的原文里有些写法连接时会去掉，
   /// 直接检查会拦下能用的订阅。
@@ -195,7 +239,8 @@ class MergeSingboxConfig {
     required String? tunStack,
   }) => (config) {
     final SingBox singBox = _readSubscription(config, restrict: restrict);
-    if (restrict) _restrictSubscription(singBox, templateTun);
+    if (restrict) _restrictSubscription(singBox, templateTun, usesTun: true);
+    _complete(singBox, restrict: restrict, usesTun: true);
     if (!keepLog) singBox.log = null;
     for (final outbound in singBox.outbounds.whereType<UrltestOutbound>()) {
       outbound.url = FlutterSingBoxConstants.defaultTestUrl;
@@ -316,14 +361,14 @@ class MergeSingboxConfig {
   ///   一致）；tag 是其他类型的（内核不接受）和与现有出站重名的（tag 为空的
   ///   出站按它在出站列表里的下标算）不追加。分组成员、selector 默认值、
   ///   `route.final`、规则和 detour 里对它们的引用因此都还能解析：经占位的
-  ///   连接被拒绝，不会因引用丢失而回落到首个出站或 direct。分组仍按自身规则
-  ///   在成员里选择，例如 urltest 可能选中其余成员。
+  ///   连接被拒绝，不会因引用丢失而回落到首个出站或 direct。分组里还有别的成员
+  ///   走代理时，从成员里去掉它们（见 [_leaveOut]）。
   ///
   /// DNS 服务器经 `endpoint`、`service` 字段引用被去掉的 endpoint 或 service
   /// 时（tailscale、resolved 等类型），引用无法解析，内核报错、不启动。
   ///
   /// 由模板生成的配置本来就在这个范围内，经过这一步不变。
-  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun, {String? cacheId}) {
+  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun, {required bool usesTun}) {
     final Object? endpoints = singBox.unknownSections['endpoints'];
     singBox.unknownSections
         .removeWhere((key, _) => !_keptUnknownSections.contains(key));
@@ -339,11 +384,10 @@ class MergeSingboxConfig {
     singBox.log?.output = null;
     // 内核只在缓存开着时记下各分组选着的节点（安卓上总是开着）。不记的话，重启内核后
     // 回到分组的默认成员（没写时是第一个），它是直连时流量就不走代理了。
-    // 订阅没开缓存时只打开它，不带上订阅里别的缓存设置：那些会存下访问过的域名。
-    // 这时按订阅分开记（[cacheId]）：不分开的话，会用上在别的订阅的同名分组里选的
+    // 订阅没开缓存时只打开它，不带上订阅里别的缓存设置：那些会存下访问过的域名
     final CacheFileOptions? cacheFile = singBox.experimental?.cacheFile;
     singBox.experimental = ExperimentalOptions()
-      ..cacheFile = ((cacheFile?.enabled == true ? cacheFile! : (CacheFileOptions()..cacheId = cacheId))
+      ..cacheFile = ((cacheFile?.enabled == true ? cacheFile! : (CacheFileOptions()..cacheId = cacheFile?.cacheId))
         ..enabled = true
         ..path = null);
     final List<Inbound> inbounds = [];
@@ -351,8 +395,9 @@ class MergeSingboxConfig {
     bool hasMixed = false;
     for (final inbound in singBox.inbounds) {
       switch (inbound) {
-        case TunInbound(:final tag) when !hasTun:
+        case TunInbound(:final tag, :final address) when !hasTun:
           hasTun = true;
+          if (usesTun && !'$address'.contains(':')) _onlyIpv4Sites(singBox);
           inbounds.add(
             TunInbound.fromJson({...templateTun!.toJson(), 'tag': tag}),
           );
@@ -364,6 +409,10 @@ class MergeSingboxConfig {
       }
     }
     singBox.inbounds = inbounds;
+    final Set<String> unusable = {
+      for (final outbound in singBox.outbounds)
+        if (outbound case UnknownOutbound(raw: {'tag': final String tag})) tag,
+    };
     singBox.outbounds = <Outbound>[
       for (final outbound in singBox.outbounds)
         if (outbound is! UnknownOutbound)
@@ -387,8 +436,118 @@ class MergeSingboxConfig {
         if (tag == null || tag == '') tag = '$i';
         if (tag is String && tags.add(tag)) {
           singBox.outbounds.add(BlockOutbound(tag: tag));
+          unusable.add(tag);
         }
       }
+    }
+    if (unusable.isNotEmpty) _leaveOut(singBox, unusable);
+  }
+
+  /// 分组里去掉用不了的 [tags]，免得选着它、连上却不能上网。去掉后没有走代理的成员的分组不动：
+  /// 宁可连不上，也不改走直连。
+  static void _leaveOut(SingBox singBox, Set<String> tags) {
+    final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
+    // 分组可以套分组：去掉过就从头再看一遍
+    for (bool changed = true; changed;) {
+      changed = false;
+      for (final group in singBox.outbounds) {
+        final List<String> members = group.groupOutbounds ?? const [];
+        final List<String> rest = [...members.where((tag) => !tags.contains(tag))];
+        if (rest.length == members.length) continue;
+        final String? proxied = rest.firstWhereOrNull((tag) => _usesProxy(tag, byTag));
+        if (proxied == null) continue;
+        changed = true;
+        switch (group) {
+          case SelectorOutbound():
+            if (tags.contains(group.default_ ?? members.first)) group.default_ = proxied;
+            group.outbounds = rest;
+          case UrltestOutbound():
+            group.outbounds = rest;
+          default:
+        }
+      }
+    }
+  }
+
+  /// 订阅的 tun 只有 IPv4 地址，换成 App 的取值以后有了 IPv6：网站只查 IPv4 地址，不然程序拿真实的
+  /// IPv6 地址连，没有 IPv6 的节点打不开。tun 的 IPv6 留着：没有它，这部分流量不进内核，直接出去了。
+  ///
+  /// 用虚拟地址的不用改：域名交给节点，由节点查。
+  static void _onlyIpv4Sites(SingBox singBox) {
+    final dns = singBox.dns;
+    if (dns.strategy == 'ipv6_only' || dns.servers?.any((server) => server is FakeipDNSServer) == true) return;
+    dns.strategy = 'ipv4_only';
+    // 节点自己的地址不受这个限制：有的只有 IPv6
+    final Object resolver = singBox.route.defaultDomainResolver ?? _nodeResolver(singBox);
+    singBox.route.defaultDomainResolver = {
+      'strategy': 'prefer_ipv4',
+      if (resolver is Map<String, dynamic>) ...resolver else 'server': resolver,
+    };
+  }
+
+  /// 订阅没写查节点地址用哪个 DNS 时用的：只有一个就是它，有几个时用系统的（有的要经过节点，有的只认几个域名）。
+  static String _nodeResolver(SingBox singBox) {
+    const String local = 'app-local';
+    final List<DNSServer> servers = [...?singBox.dns.servers];
+    if (servers.length == 1) return servers.single.tag;
+    if (!servers.any((server) => server.tag == local)) {
+      singBox.dns.servers = [...servers, LocalDNSServer(tag: local)];
+    }
+    return local;
+  }
+
+  /// 内核按订阅分开记选着的节点：记在一起的话，两个订阅有同名分组时，会用上在另一个里选的，还互相盖掉。
+  ///
+  /// 第一次按这个做时正在用的订阅，接着用原来的那一份：旧版本里各分组选着的节点只有内核记着。
+  static void _splitCache(SingBox singBox, int profileId, {required bool restrict}) {
+    final settings = SettingsStorage();
+    final int keeps = settings.sharedCacheProfile ??= profileId;
+    // 由系统服务启动的内核，订阅没开缓存时以前没有记过；别的平台上总是记着
+    if (keeps == profileId && (!restrict || singBox.experimental?.cacheFile?.enabled == true)) return;
+    ((singBox.experimental ??= ExperimentalOptions()).cacheFile ??= CacheFileOptions()).cacheId = 'profile-$profileId';
+  }
+
+  static final RegExp _absolutePath = RegExp(r'^(/|[A-Za-z]:[\\/]|\\\\)');
+
+  /// 内核已经不认的入站字段，有一个就拒收整份配置。tun 和 mixed 的在读入时就去掉了。
+  static const Set<String> _removedInboundKeys = {
+    'sniff', 'sniff_timeout', 'sniff_override_destination', 'domain_strategy', 'udp_disable_domain_unmapping', //
+  };
+
+  /// 原生 sing-box 订阅不经过模板，给别的环境写的也有。补上订阅没写、但连接要用的，去掉会让内核
+  /// 起不来的；订阅写明了的不改。三个平台都做，模板生成的配置本来就齐全，经过这一步不变。
+  static void _complete(SingBox singBox, {required bool restrict, required bool usesTun}) {
+    // 写给路由器或电脑的绝对路径，在别的设备上打不开
+    final CacheFileOptions? cache = singBox.experimental?.cacheFile;
+    if (_absolutePath.hasMatch(cache?.path ?? '')) cache!.path = null;
+    if (_absolutePath.hasMatch(singBox.log?.output ?? '')) singBox.log!.output = null;
+
+    for (final inbound in singBox.inbounds) {
+      switch (inbound) {
+        // 系统代理由 App 管；内核没有权限改，会启动失败
+        case MixedInbound():
+          inbound.setSystemProxy = null;
+        case UnknownInbound(:final raw):
+          raw.removeWhere((key, _) => key == 'set_system_proxy' || _removedInboundKeys.contains(key));
+        case TunInbound():
+          inbound.autoRoute ??= true;
+      }
+    }
+
+    final route = singBox.route;
+    if (usesTun) {
+      // 不按网卡出去的话，连节点的流量会绕回 tun
+      if (route.defaultInterface == null) route.autoDetectInterface ??= true;
+      // 进 tun 的连接只有 IP
+      if (route.rules?.any((rule) => rule.action == RuleAction.sniff) != true) {
+        route.rules = [Rule.fromJson({'action': RuleAction.sniff}), ...?route.rules];
+      }
+    }
+    // 没写时内核用第一个出站，它可能是直连；主页显示和切换的是第一个分组
+    if ((route.final_ ?? '').isEmpty && singBox.groups.isNotEmpty) route.final_ = singBox.defaultGroup;
+    // Windows 的内核在有几个 DNS、又没写这一项时拒绝启动
+    if (restrict && route.defaultDomainResolver == null && (singBox.dns.servers?.length ?? 0) > 1) {
+      route.defaultDomainResolver = _nodeResolver(singBox);
     }
   }
 
@@ -458,6 +617,10 @@ class MergeSingboxConfig {
   static Future<void> _mergeRules(SingBox singBox, int profileId) async {
     final appendRules = sl<AppendRuleRepository>().effectiveRules(profileId);
     final List<Rule> mergedRules = [];
+    // 订阅的直连出站不一定叫 direct，也可能没有
+    if (appendRules.any((entry) => entry.target == 'direct') && _directTag(singBox) == null) {
+      singBox.outbounds = [...singBox.outbounds, DirectOutbound(tag: OutboundType.direct)];
+    }
     for (final entry in appendRules) {
       if (!_supportsProcessRules && isProcessRule(entry.ruleType)) {
         continue;
@@ -467,7 +630,7 @@ class MergeSingboxConfig {
       Map<String, dynamic>? ruleMap;
       if (entry.target == 'direct') {
         ruleMap = {
-          'outbound': OutboundType.direct,
+          'outbound': _directTag(singBox),
           ...condition,
         };
       } else if (entry.target == 'reject') {
@@ -599,10 +762,12 @@ class MergeSingboxConfig {
     required bool isDesktop,
   }) {
     final result = [...inbounds];
-    // mixed 端口统一从设置注入（listenPort 只在 MixedInbound 判别子类上）
-    for (final ib in result.whereType<MixedInbound>()) {
-      ib.listenPort = port;
-    }
+    // mixed 端口统一从设置注入（listenPort 只在 MixedInbound 判别子类上）。只给第一个：都用同一个端口，内核起不来
+    final MixedInbound? mixed = result.whereType<MixedInbound>().firstOrNull;
+    // 安卓：tun 让系统把流量发到这个端口的，跟着换
+    final httpProxy = result.whereType<TunInbound>().firstOrNull?.platform?.httpProxy;
+    if (mixed != null && httpProxy?.serverPort == mixed.listenPort) httpProxy?.serverPort = port;
+    mixed?.listenPort = port;
     if (mode == ProxyMode.systemProxy && isDesktop) {
       // 系统代理模式: 移除 tun,避免 auto_route 接管全部流量使系统代理失效
       final String? tunTag = result.whereType<TunInbound>().firstOrNull?.tag;

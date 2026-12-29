@@ -157,6 +157,13 @@ class SettingsStorage {
     if (json != storage.getString(_Keys.selectedOutbounds)) storage.setString(_Keys.selectedOutbounds, json);
   }
 
+  /// 哪个订阅接着用内核原来那一份选着的节点；别的订阅各有各的（见 `MergeSingboxConfig`）。
+  int? get sharedCacheProfile =>
+      storage.allKeys.contains(_Keys.sharedCacheProfile) ? storage.getInt(_Keys.sharedCacheProfile) : null;
+  set sharedCacheProfile(int? profileId) => profileId == null
+      ? storage.removeValue(_Keys.sharedCacheProfile)
+      : storage.setInt(_Keys.sharedCacheProfile, profileId);
+
   /// 0 是多列（手机上是双列），1 是单列。没设过时：手机和平板默认多列；鼠标操作的平台默认单列
   /// （一行里有名字、类型、延迟，是桌面上列表的样子）。
   int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode, defaultValue: isDesktopPlatform ? 1 : 0);
@@ -276,6 +283,7 @@ class _Keys {
   static const String lastGroup = 'last_group';
   static const String lastMode = 'last_mode';
   static const String selectedOutbounds = 'selected_outbounds_by_profile';
+  static const String sharedCacheProfile = 'shared_cache_profile';
   static const String windowBounds = 'window_bounds';
   static const String windowMaximized = 'window_maximized';
   // static const String appVersion = 'app_version';

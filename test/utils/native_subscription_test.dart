@@ -1,0 +1,458 @@
+import 'dart:convert';
+import 'dart:io' show Directory;
+
+import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
+import 'package:clash_sing_app/src/storage/db/db.dart';
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_path_provider.dart';
+
+typedef Json = Map<String, dynamic>;
+
+/// 原生 sing-box 订阅不经过模板，写什么样的都有。这里每条是一种会装不上、连不上或不出声地直连的写法，
+/// 三个平台用同一张表。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late AppDatabase db;
+  late Directory tmpDir;
+  late ProfileRepository profiles;
+  late AppendRuleRepository rules;
+
+  setUp(() async {
+    SettingsStorage.mockInit();
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    tmpDir = await Directory.systemTemp.createTemp('native_subscription_test');
+    mockPathProviderChannel(tmpDir.path);
+    db = AppDatabase(NativeDatabase.memory());
+    profiles = ProfileRepository(db: db, pathOf: testProfilePathOf(tmpDir.path));
+    rules = AppendRuleRepository(db: db);
+    await profiles.ready;
+    await rules.ready;
+    sl.registerSingleton<ProfileRepository>(profiles);
+    sl.registerSingleton<AppendRuleRepository>(rules);
+  });
+
+  tearDown(() async {
+    MergeSingboxConfig.debugKernelRunsAsService = null;
+    MergeSingboxConfig.debugSupportsProcessRules = null;
+    sl.reset();
+    await db.close();
+    await tmpDir.delete(recursive: true);
+  });
+
+  /// 写得齐全的一份，下面各条在它上面改。
+  Json subscription() => jsonDecode(jsonEncode({
+    'dns': {
+      'servers': [
+        {'type': 'local', 'tag': 'local'},
+      ],
+    },
+    'inbounds': [
+      {'type': 'tun', 'tag': 'tun-in', 'address': ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'], 'auto_route': true},
+      {'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 2080},
+    ],
+    'outbounds': [
+      {'type': 'selector', 'tag': 'main', 'outbounds': ['node-a', 'node-b', 'direct']},
+      {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+      {'type': 'socks', 'tag': 'node-b', 'server': 'example.com', 'server_port': 1081},
+      {'type': 'direct', 'tag': 'direct'},
+    ],
+    'route': {
+      'auto_detect_interface': true,
+      'final': 'main',
+      'rules': [
+        {'action': 'sniff'},
+      ],
+    },
+  })) as Json;
+
+  Future<int> add(Json config) => profiles.addProfile(
+    entry: ProfileEntry(id: 0, userOrder: 0, name: '示例订阅', url: 'https://example.com'),
+    configJson: jsonEncode(config),
+  );
+
+  Future<Json> merge(int id) async {
+    await profiles.selectProfile(id);
+    await MergeSingboxConfig.merge();
+    return jsonDecode(await (await CoreStorage().getUsingConfig()).readAsString()) as Json;
+  }
+
+  Json? inbound(Json config, String tag) =>
+      (config['inbounds'] as List).cast<Json>().where((i) => i['tag'] == tag).firstOrNull;
+  Json tun(Json config) => (config['inbounds'] as List).cast<Json>().firstWhere((i) => i['type'] == 'tun');
+  Json outbound(Json config, String tag) =>
+      (config['outbounds'] as List).cast<Json>().firstWhere((o) => o['tag'] == tag);
+  Json route(Json config) => config['route'] as Json;
+  Json cache(Json config) => ((config['experimental'] as Json)['cache_file'] as Json?) ?? const {};
+  List<Json> routeRules(Json config) => (route(config)['rules'] as List).cast<Json>();
+
+  // 内核由系统服务启动的平台上，订阅的入站换成 App 自己的
+  for (final (platform, service) in [('Windows', true), ('安卓', false), ('macOS', false)]) {
+    group(platform, () {
+      setUp(() {
+        MergeSingboxConfig.debugKernelRunsAsService = service;
+        MergeSingboxConfig.debugSupportsProcessRules = platform != 'macOS';
+      });
+
+      /// 一条：订阅在哪里不一样，生效的配置应该怎样。
+      void check(String name, void Function(Json config) edit, void Function(Json merged) expected) =>
+          test(name, () async {
+            final config = subscription();
+            edit(config);
+            expected(await merge(await add(config)));
+          });
+
+      check('写得齐全的：入站、路由、DNS 都照订阅写的', (_) {}, (merged) {
+        expect(tun(merged)['auto_route'], isTrue);
+        expect(route(merged)['final'], 'main');
+        expect(routeRules(merged).where((r) => r['action'] == 'sniff'), hasLength(1));
+        expect((merged['dns'] as Json)['strategy'], isNull);
+        expect((merged['dns'] as Json)['servers'], hasLength(1));
+        expect(outbound(merged, 'main')['default'], isNull);
+      });
+
+      check('socks、http 入站带内核已经不认的旧字段：去掉，入站留着', (config) {
+        (config['inbounds'] as List).addAll([
+          {'type': 'socks', 'tag': 'socks-in', 'listen': '::', 'listen_port': 2081, 'sniff': true, 'domain_strategy': 'ipv4_only'},
+          {
+            'type': 'http', 'tag': 'http-in', 'listen': '127.0.0.1', 'listen_port': 2082, //
+            'sniff_override_destination': true, 'sniff_timeout': '1s', 'udp_disable_domain_unmapping': true,
+          },
+        ]);
+      }, (merged) {
+        if (service) {
+          expect(inbound(merged, 'socks-in') ?? inbound(merged, 'http-in'), isNull);
+        } else {
+          expect(inbound(merged, 'socks-in'), {'type': 'socks', 'tag': 'socks-in', 'listen': '::', 'listen_port': 2081});
+          expect(inbound(merged, 'http-in'), {'type': 'http', 'tag': 'http-in', 'listen': '127.0.0.1', 'listen_port': 2082});
+        }
+      });
+
+      check('入站要内核去改系统代理：不让它改（App 没有这个权限，内核会启动失败）；监听地址不动', (config) {
+        (config['inbounds'] as List).cast<Json>()[1]
+          ..['set_system_proxy'] = true
+          ..['listen'] = '0.0.0.0';
+        (config['inbounds'] as List).add(
+          {'type': 'http', 'tag': 'http-in', 'listen': '127.0.0.1', 'listen_port': 2082, 'set_system_proxy': true},
+        );
+      }, (merged) {
+        expect(jsonEncode(merged), isNot(contains('set_system_proxy')));
+        // 局域网共享只在内核用 App 权限运行的平台上照订阅写的
+        expect(inbound(merged, 'mixed-in')!['listen'], service ? '127.0.0.1' : '0.0.0.0');
+      });
+
+      check('两个 mixed 入站：App 的端口只给第一个，不会抢同一个端口', (config) {
+        (config['inbounds'] as List).add({'type': 'mixed', 'tag': 'mixed-2', 'listen': '127.0.0.1', 'listen_port': 2082});
+      }, (merged) {
+        expect(inbound(merged, 'mixed-in')!['listen_port'], CsSettingsStorage().mixedPort);
+        expect(inbound(merged, 'mixed-2')?['listen_port'], service ? isNull : 2082);
+      });
+
+      for (final path in ['/etc/sing-box/cache.db', r'C:\sing-box\cache.db']) {
+        check('缓存和日志写了绝对路径 $path：用 App 自己的位置', (config) {
+          config['experimental'] = {'cache_file': {'enabled': true, 'path': path}};
+          config['log'] = {'level': 'info', 'output': path};
+        }, (merged) {
+          expect(cache(merged)['enabled'], isTrue);
+          expect(cache(merged)['path'], isNull);
+          expect((merged['log'] as Json?)?['output'], isNull);
+        });
+      }
+
+      check('自带 tun，没写 auto_detect_interface：补上，不然连节点的流量绕回 tun', (config) {
+        route(config).remove('auto_detect_interface');
+      }, (merged) => expect(route(merged)['auto_detect_interface'], isTrue));
+
+      check('写了 auto_detect_interface 为 false、指定了网卡的：不动', (config) {
+        route(config)
+          ..['auto_detect_interface'] = false
+          ..['default_interface'] = 'eth0';
+      }, (merged) => expect(route(merged)['auto_detect_interface'], isFalse));
+
+      check('自带 tun，没写 auto_route：补上，不然流量不进 tun', (config) {
+        tun(config).remove('auto_route');
+      }, (merged) => expect(tun(merged)['auto_route'], isTrue));
+
+      check('没有识别域名的规则：补在最前面，不然按域名的规则都不命中', (config) {
+        route(config)['rules'] = [
+          {'domain_suffix': ['example.com'], 'action': 'route', 'outbound': 'main'},
+        ];
+      }, (merged) {
+        expect(routeRules(merged).first, {'action': 'sniff'});
+        expect(routeRules(merged).last['domain_suffix'], ['example.com']);
+      });
+
+      check('没写 route.final、第一个出站是直连：没命中规则的流量走主页显示的那个分组', (config) {
+        route(config).remove('final');
+        final outbounds = config['outbounds'] as List;
+        outbounds.insert(0, outbounds.removeLast());
+      }, (merged) => expect(route(merged)['final'], 'main'));
+
+      check('没写 route.final，也没有分组：照内核的规矩用第一个出站', (config) {
+        route(config).remove('final');
+        (config['outbounds'] as List).removeAt(0);
+      }, (merged) => expect(route(merged)['final'], isNull));
+
+      group('主分组第一位是直连', () {
+        void directFirst(Json config, {String? defaultMember}) {
+          outbound(config, 'main')
+            ..['outbounds'] = ['direct', 'auto', 'node-a']
+            ..addAll({'default': ?defaultMember});
+          (config['outbounds'] as List).addAll([
+            {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-a', 'node-b']},
+            {'type': 'selector', 'tag': 'cn-sites', 'outbounds': ['direct', 'main']},
+          ]);
+        }
+
+        check('没选过、订阅没写默认：用第一个走代理的；别的分组有意排第一位的不动', directFirst, (merged) {
+          expect(outbound(merged, 'main')['default'], 'auto');
+          expect(outbound(merged, 'cn-sites')['default'], isNull);
+        });
+
+        check('订阅写明默认是直连：不动', (config) => directFirst(config, defaultMember: 'direct'), (merged) {
+          expect(outbound(merged, 'main')['default'], 'direct');
+        });
+
+        test('选过的照选的；选着直连也照旧', () async {
+          final config = subscription();
+          directFirst(config);
+          final id = await add(config);
+          for (final node in ['node-a', 'direct']) {
+            SettingsStorage().rememberSelectedOutbounds(id, {'main': node});
+            expect(outbound(await merge(id), 'main')['default'], node);
+          }
+        });
+
+        // 旧版本的界面选不了直连，只会是断开再连以后被内核换过去的
+        test('从旧版本升级，主页记着的是直连：不当成选过', () async {
+          final config = subscription();
+          directFirst(config);
+          final id = await add(config);
+          SettingsStorage().rememberLast(profileId: id, node: 'direct', group: 'main');
+          expect(outbound(await merge(id), 'main')['default'], 'auto');
+        });
+      });
+
+      group('用户的「直连」规则', () {
+        Future<Json> withRule(void Function(Json config) edit) async {
+          final config = subscription();
+          edit(config);
+          final id = await add(config);
+          await rules.add(profileId: id, target: 'direct', ruleType: 'domain', value: 'rule.example');
+          return merge(id);
+        }
+
+        String targetOf(Json merged) =>
+            routeRules(merged).firstWhere((r) => (r['domain'] as List?)?.contains('rule.example') ?? false)['outbound']
+                as String;
+
+        test('订阅的直连出站叫别的名字：指向它', () async {
+          final merged = await withRule((config) {
+            outbound(config, 'direct')['tag'] = '直连';
+            outbound(config, 'main')['outbounds'] = ['node-a', 'node-b', '直连'];
+          });
+          expect(targetOf(merged), '直连');
+        });
+
+        test('订阅没有直连出站：加一个，默认出站不变', () async {
+          final merged = await withRule((config) {
+            (config['outbounds'] as List).removeLast();
+            outbound(config, 'main')['outbounds'] = ['node-a', 'node-b'];
+          });
+          expect(outbound(merged, targetOf(merged))['type'], 'direct');
+          expect(route(merged)['final'], 'main');
+          expect((merged['outbounds'] as List).first['tag'], 'main');
+        });
+      });
+
+      check('有两个 DNS、没写查节点地址用哪个', (config) {
+        (config['dns'] as Json)['servers'] = [
+          {'type': 'https', 'tag': 'far', 'server': '192.0.2.1', 'detour': 'main'},
+          {'type': 'udp', 'tag': 'near', 'server': '192.0.2.2'},
+        ];
+      }, (merged) {
+        // 只有 Windows 的内核为此拒绝启动；别的平台照订阅的规则查，不改
+        final resolver = route(merged)['default_domain_resolver'];
+        if (!service) return expect(resolver, isNull);
+        final server = ((merged['dns'] as Json)['servers'] as List).cast<Json>().firstWhere((s) => s['tag'] == resolver);
+        expect(server['type'], 'local');
+      });
+
+      check('tun 让系统把流量发到本地代理端口：跟着 App 的端口走；写了别的端口的不动', (config) {
+        final proxy = {'enabled': true, 'server': '127.0.0.1', 'server_port': 2080};
+        tun(config)['platform'] = {'http_proxy': proxy};
+      }, (merged) {
+        final proxy = (tun(merged)['platform'] as Json?)?['http_proxy'] as Json?;
+        if (proxy?['enabled'] == true) expect(proxy!['server_port'], CsSettingsStorage().mixedPort);
+        expect(service || proxy != null, isTrue);
+      });
+
+      group('tun 只写了 IPv4 地址', () {
+        void v4(Json config) => tun(config)['address'] = ['172.19.0.1/30'];
+
+        // Windows 上 tun 用 App 的取值，带 IPv6：网站的 IPv6 地址交给没有 IPv6 的节点会打不开
+        for (final strategy in [null, 'prefer_ipv4', 'prefer_ipv6']) {
+          check('DNS 的 strategy 是 $strategy', (config) {
+            v4(config);
+            (config['dns'] as Json).addAll({'strategy': ?strategy});
+          }, (merged) {
+            expect((merged['dns'] as Json)['strategy'], service ? 'ipv4_only' : strategy);
+            // 只有 IPv6 地址的节点还能连
+            final resolver = route(merged)['default_domain_resolver'];
+            expect(resolver, service ? {'server': 'local', 'strategy': 'prefer_ipv4'} : isNull);
+            if (service) expect(jsonEncode(tun(merged)['address']), contains(':'));
+          });
+        }
+
+        check('订阅写明只要 IPv6 的：不动', (config) {
+          v4(config);
+          (config['dns'] as Json)['strategy'] = 'ipv6_only';
+        }, (merged) => expect((merged['dns'] as Json)['strategy'], 'ipv6_only'));
+
+        check('用虚拟地址的：域名交给节点，不用改', (config) {
+          v4(config);
+          ((config['dns'] as Json)['servers'] as List).add({'type': 'fakeip', 'tag': 'fake', 'inet4_range': '198.18.0.0/15'});
+        }, (merged) => expect((merged['dns'] as Json)['strategy'], isNull));
+
+        test('查节点地址用的 DNS 是订阅写的那个，订阅写的取法不盖掉', () async {
+          if (!service) return;
+          final config = subscription();
+          v4(config);
+          route(config)['default_domain_resolver'] = 'local';
+          expect(route(await merge(await add(config)))['default_domain_resolver'], {'server': 'local', 'strategy': 'prefer_ipv4'});
+          route(config)['default_domain_resolver'] = {'server': 'local', 'strategy': 'ipv6_only'};
+          expect(route(await merge(await add(config)))['default_domain_resolver'], {'server': 'local', 'strategy': 'ipv6_only'});
+        });
+      });
+
+      group('带 WireGuard（endpoint）的订阅：Windows 的内核服务用不了它', () {
+        void wireguard(Json config, {required List<String> main, String? main_}) {
+          config['endpoints'] = [
+            {'type': 'wireguard', 'tag': 'wg'},
+          ];
+          outbound(config, 'main')
+            ..['outbounds'] = main
+            ..['default'] = main_;
+        }
+
+        check('分组里还有别的节点：去掉它，改用别的节点，不落到直连', (config) {
+          wireguard(config, main: ['wg', 'direct', 'node-a'], main_: 'wg');
+        }, (merged) {
+          expect(outbound(merged, 'main')['outbounds'], service ? ['direct', 'node-a'] : ['wg', 'direct', 'node-a']);
+          expect(outbound(merged, 'main')['default'], service ? 'node-a' : 'wg');
+        });
+
+        check('分组里没有别的节点：留着它的位置，宁可连不上也不改走直连', (config) {
+          wireguard(config, main: ['wg', 'direct']);
+        }, (merged) {
+          expect(outbound(merged, 'main')['outbounds'], ['wg', 'direct']);
+          expect(outbound(merged, 'main')['default'], isNull);
+        });
+
+        test('导入时算进跳过的节点', () {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'node-a']);
+          final result = SubscriptionFetchResult(
+            singBox: SingBox.fromJson(config),
+            name: '示例订阅',
+            outboundsCount: 2,
+            lastUpdated: 0,
+            subscribeUrl: 'https://example.com',
+            webPageUrl: '',
+            isLocalFile: false,
+            skippedOutbounds: const [SkippedOutbound(tag: 'bad', type: 'vmess', reason: 'reason')],
+          );
+          expect(MergeSingboxConfig.skippedNodes(result).map((node) => (node.tag, node.type)), [
+            ('bad', 'vmess'),
+            if (service) ('wg', 'wireguard'),
+          ]);
+        });
+      });
+
+      group('几个订阅有同名分组：内核按订阅分开记选着的节点', () {
+        Json enabled([String? id]) => subscription()
+          ..['experimental'] = {'cache_file': {'enabled': true, 'cache_id': ?id}};
+
+        test('升级时正在用的订阅接着用原来的那一份，别的各用各的', () async {
+          final current = await add(enabled());
+          final other = await add(enabled());
+          final template = await add(enabled('cache_db')); // 常见模板写的都是同一个名字
+          expect(cache(await merge(current))['cache_id'], isNull);
+          final ids = [cache(await merge(other))['cache_id'], cache(await merge(template))['cache_id']];
+          expect(ids.toSet(), hasLength(2));
+          expect(ids, isNot(contains(anyOf(isNull, 'cache_db'))));
+          // 切走再切回，还是各自那一份
+          expect(cache(await merge(current))['cache_id'], isNull);
+          expect(cache(await merge(other))['cache_id'], ids.first);
+        });
+
+        test('升级时正在用的订阅自己写了名字的：接着用它', () async {
+          expect(cache(await merge(await add(enabled('own'))))['cache_id'], 'own');
+        });
+
+        test('没写缓存的订阅也分开', () async {
+          await merge(await add(enabled()));
+          final off = await add(subscription());
+          final written = cache(await merge(off));
+          expect(written['cache_id'], isNotNull);
+          // 安卓和 macOS 的内核不看这一项，总是记着
+          if (service) expect(written['enabled'], isTrue);
+        });
+      });
+    });
+  }
+
+  group('连接前核对生效的配置：没有这个模式要用的入口时说明原因，不去连', () {
+    setUp(() => MergeSingboxConfig.debugKernelRunsAsService = true);
+    tearDown(() => CsSettingsStorage().proxyMode = ProxyMode.tun);
+
+    for (final mode in ProxyMode.values) {
+      test('合并过的都连得上（${mode.name}）', () async {
+        CsSettingsStorage().proxyMode = mode;
+        await merge(await add(subscription()));
+        expect(await MergeSingboxConfig.missingInbound(), isNull);
+      });
+    }
+
+    test('生效的还是另一个模式的那一份', () async {
+      final file = await CoreStorage().getUsingConfig();
+      for (final (mode, written) in [(ProxyMode.tun, 'mixed'), (ProxyMode.systemProxy, 'tun')]) {
+        CsSettingsStorage().proxyMode = mode;
+        await file.writeAsString('{"inbounds":[{"type":"$written","tag":"in"}]}');
+        expect(VpnErrorText.hintOf('${await MergeSingboxConfig.missingInbound()}'), VpnErrorHint.badConfig);
+      }
+    });
+
+    test('配置正在写，还没写完：看不出来，照常连接', () async {
+      await (await CoreStorage().getUsingConfig()).writeAsString('{"inbounds":[');
+      expect(await MergeSingboxConfig.missingInbound(), isNull);
+    });
+
+    test('安卓上没有 tun', () async {
+      MergeSingboxConfig.debugKernelRunsAsService = false;
+      await (await CoreStorage().getUsingConfig()).writeAsString('{"inbounds":[{"type":"mixed","tag":"mixed-in"}]}');
+      expect(await MergeSingboxConfig.missingInbound(), isNotNull);
+    });
+
+    test('配置还没写出来：由内核去报', () async {
+      expect(await MergeSingboxConfig.missingInbound(), isNull);
+    });
+  });
+
+  test('导入检查用的配置和连接时一样补齐：连得上的不会被拦下', () async {
+    MergeSingboxConfig.debugKernelRunsAsService = false;
+    final config = subscription();
+    (config['inbounds'] as List).add({'type': 'socks', 'tag': 'socks-in', 'listen': '::', 'listen_port': 2081, 'sniff': true});
+    final checked = (await MergeSingboxConfig.kernelInput())!(config);
+    expect(jsonEncode(checked), isNot(contains('"sniff":true')));
+  });
+}
