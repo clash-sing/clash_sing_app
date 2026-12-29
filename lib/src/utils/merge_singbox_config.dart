@@ -63,8 +63,10 @@ class MergeSingboxConfig {
           _addTun(singBox, await _templateTun());
         }
         _complete(singBox, restrict: restrict, usesTun: usesTun);
-        // 走不走代理按用户选着的节点看，所以先恢复它们；要不要换，看去掉用不了的以后
+        // 走不走代理按用户选着的节点看，所以先恢复它们。去掉用不了的之前、之后各换一次：
+        // 剩下的成员走不走代理要看换过以后的，去掉以后又可能多出要换的
         final List<SelectorOutbound> unset = _restoreSelected(singBox, entry.id);
+        _avoidDirect(singBox, unset);
         _leaveOut(singBox, unusable);
         _avoidDirect(singBox, unset);
         _fillFinal(singBox);

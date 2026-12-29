@@ -496,6 +496,18 @@ void main() {
           });
         }
 
+        test('主分组用着它、子分组选过的节点没了：子分组先换成走代理的，主分组改用子分组', () async {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'child'], main_: 'wg');
+          (config['outbounds'] as List).add({'type': 'selector', 'tag': 'child', 'outbounds': ['direct', 'node-a']});
+          final id = await add(config);
+          SettingsStorage().rememberSelectedOutbounds(id, {'child': 'node-gone'});
+          final merged = await merge(id);
+          expect(outbound(merged, 'child')['default'], 'node-a');
+          expect(outbound(merged, 'main')['outbounds'], service ? ['child'] : ['wg', 'child']);
+          expect(outbound(merged, 'main')['default'], service ? 'child' : 'wg');
+        });
+
         test('导入检查用的配置也去掉它', () async {
           final config = subscription();
           wireguard(config, main: ['wg', 'direct', 'node-a'], main_: 'wg');
