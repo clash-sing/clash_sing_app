@@ -114,16 +114,42 @@ class SettingsStorage {
   }
 
   /// 上次连着时，各个手动选择的代理组选着的节点（代理组 → 节点）。更新订阅时要用，见 `fetchSubscription`；
-  /// 没有连接时读不到内核里的，用这一份。只记当前订阅的，问别的订阅时为空。
-  Map<String, String> selectedOutboundsFor(int profileId) {
-    final saved = storage.getString(_Keys.selectedOutbounds);
-    if (saved == null) return const {};
-    final json = jsonDecode(saved) as Map<String, dynamic>;
-    return json['profile'] == profileId ? (json['selected'] as Map).cast<String, String>() : const {};
+  /// 没有连接时读不到内核里的，用这一份。只给当前订阅的，问别的订阅时为空：内核里的不是它的。
+  Map<String, String> selectedOutboundsFor(int profileId) =>
+      (_selectedOutbounds?.profile == profileId ? everSelectedOutboundsFor(profileId) : null) ?? const {};
+
+  /// 同上，换到别的订阅以后也还给：换回来时要接着用原来选着的。没有记过时为 null。
+  Map<String, String>? everSelectedOutboundsFor(int profileId) => _selectedOutbounds?.selected[profileId];
+
+  void rememberSelectedOutbounds(int profileId, Map<String, String> selected) =>
+      _saveSelectedOutbounds(profileId, {...?_selectedOutbounds?.selected, profileId: selected});
+
+  /// 删掉订阅时调用。
+  void forgetSelectedOutbounds(int profileId) {
+    if (_selectedOutbounds case (:final profile, :final selected)) {
+      _saveSelectedOutbounds(profile, {...selected}..remove(profileId));
+    }
   }
 
-  void rememberSelectedOutbounds(int profileId, Map<String, String> selected) {
-    final json = jsonEncode({'profile': profileId, 'selected': selected});
+  /// [profile] 是最后记的那个订阅。
+  ({int profile, Map<int, Map<String, String>> selected})? get _selectedOutbounds {
+    final saved = storage.getString(_Keys.selectedOutbounds);
+    if (saved == null) return null;
+    final json = jsonDecode(saved) as Map<String, dynamic>;
+    return (
+      profile: json['profile'] as int,
+      selected: {
+        for (final MapEntry(:key, :value) in (json['selected'] as Map<String, dynamic>).entries)
+          int.parse(key): (value as Map).cast<String, String>(),
+      },
+    );
+  }
+
+  void _saveSelectedOutbounds(int profile, Map<int, Map<String, String>> selected) {
+    final json = jsonEncode({
+      'profile': profile,
+      'selected': {for (final MapEntry(:key, :value) in selected.entries) '$key': value},
+    });
     if (json != storage.getString(_Keys.selectedOutbounds)) storage.setString(_Keys.selectedOutbounds, json);
   }
 
@@ -245,7 +271,7 @@ class _Keys {
   static const String lastNode = 'last_node';
   static const String lastGroup = 'last_group';
   static const String lastMode = 'last_mode';
-  static const String selectedOutbounds = 'selected_outbounds';
+  static const String selectedOutbounds = 'selected_outbounds_by_profile';
   static const String windowBounds = 'window_bounds';
   static const String windowMaximized = 'window_maximized';
   // static const String appVersion = 'app_version';

@@ -925,6 +925,7 @@ void main() {
         expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
 
         // 用的是自动选择组：节点由它自己挑，只把上面那一层选到它
+        SettingsStorage().forgetSelectedOutbounds(id);
         SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'auto', mode: 'Rule');
         final merged = await mergeAndRead();
         expect(defaultOf(merged, 'proxy'), 'auto');
@@ -957,6 +958,27 @@ void main() {
         );
         SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'proxy', mode: 'Rule');
         expect(_outboundOf(await mergeAndRead(), 'only-node'), isNotNull);
+      });
+
+      test('换到别的订阅再换回来：还是这个订阅原来选着的', () async {
+        final first = await add([proxy, auto]);
+        final second = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(first, {'proxy': 'node-b'});
+        await profileRepo.selectProfile(second);
+        SettingsStorage().rememberSelectedOutbounds(second, {'proxy': 'node-a'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-a');
+        await profileRepo.selectProfile(first);
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
+      });
+
+      test('旧版本只记了主页写的那一个：打开过新版本以后换到别的订阅，再换回来还是它', () async {
+        final first = await add([proxy, auto]);
+        final second = await add([proxy, auto]);
+        SettingsStorage().rememberLast(profileId: first, node: 'node-b', group: 'proxy', mode: 'Rule');
+        await MergeSingboxConfig.merge();
+        SettingsStorage().rememberLast(profileId: second, node: 'node-a', group: 'proxy', mode: 'Rule');
+        SettingsStorage().rememberSelectedOutbounds(second, {'proxy': 'node-a'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
       });
 
       test('合并以后又换了节点：连接前补写；没有换就不重写', () async {

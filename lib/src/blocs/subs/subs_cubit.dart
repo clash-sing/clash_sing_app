@@ -2,6 +2,7 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -59,6 +60,8 @@ class SubsCubit extends Cubit<SubsState> {
     if (needUpdate) {
       await profileCubit.deleteSelected();
     }
+    // 放在换掉当前订阅以后：在那之前连着的内核还在用它，界面每秒会再记一次
+    SettingsStorage().forgetSelectedOutbounds(profileId);
     emit(
       state.copyWith(
         profileIds: [...state.profileIds]..remove(profileId),

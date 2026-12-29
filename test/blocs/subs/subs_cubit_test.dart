@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +26,7 @@ void main() {
   late ProfileRepository repo;
 
   setUp(() async {
+    SettingsStorage.mockInit();
     db = AppDatabase(NativeDatabase.memory());
     tmpDir = await Directory.systemTemp.createTemp('subs_cubit_test');
     repo = ProfileRepository(
@@ -81,10 +83,16 @@ void main() {
     final cubit = SubsCubit();
     addTearDown(cubit.close);
 
+    SettingsStorage()
+      ..rememberSelectedOutbounds(bId, {'proxy': 'node-b'})
+      ..rememberSelectedOutbounds(aId, {'proxy': 'node-a'});
+
     await cubit.delete(bId);
 
     expect(repo.getProfile(bId), isNull);
     expect(cubit.state.profileIds, [aId]);
+    expect(SettingsStorage().everSelectedOutboundsFor(bId), isNull, reason: '节点名不留下');
+    expect(SettingsStorage().everSelectedOutboundsFor(aId), {'proxy': 'node-a'});
   });
 }
 

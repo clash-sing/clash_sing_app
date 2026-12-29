@@ -72,7 +72,7 @@ class MergeSingboxConfig {
   static Object _selectionOf(int profileId) {
     final settings = SettingsStorage();
     final last = settings.lastUsedFor(profileId);
-    return (profileId, jsonEncode(settings.selectedOutboundsFor(profileId)), last?.node, last?.group);
+    return (profileId, jsonEncode(settings.everSelectedOutboundsFor(profileId)), last?.node, last?.group);
   }
 
   /// 上次写配置时用的 [_selectionOf]；这次启动以后还没有写过时为 null。
@@ -101,12 +101,15 @@ class MergeSingboxConfig {
     // 没有手动选择组就没有可写的；一个组都没有时 defaultGroup 会抛错，配置写不出来
     if (selectors.isEmpty) return;
     final settings = SettingsStorage();
-    Map<String, String> selected = settings.selectedOutboundsFor(profileId);
+    final Map<String, String>? saved = settings.everSelectedOutboundsFor(profileId);
+    Map<String, String> selected = saved ?? const {};
     if (selected.isEmpty) {
       // 旧版本只记了主页写的那个节点和它所在的组
       if (settings.lastUsedFor(profileId) case (:final String node, :final group, mode: _)) {
         final String top = singBox.defaultGroup;
         selected = {...?_pathTo(group ?? top, top, selectors), group ?? top: node};
+        // 那一份只有一个订阅的，换到别的订阅就没了
+        if (saved == null) settings.rememberSelectedOutbounds(profileId, selected);
       }
     }
     final List<SelectorOutbound> gone = [];

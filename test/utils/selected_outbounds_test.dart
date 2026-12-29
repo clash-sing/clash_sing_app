@@ -49,6 +49,14 @@ void main() {
     expect(await selectedOutboundsFor(1), {'代理 组/一': 'node-a', 'gone': 'node-a'});
   });
 
+  test('不是当前订阅：不拿内核现在选着的，它原来选着的还记着', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    now = {'代理 组/一': 'node-b'};
+    SettingsStorage().rememberSelectedOutbounds(2, {'代理 组/一': 'node-b'});
+    expect(await selectedOutboundsFor(1), isEmpty);
+    expect(SettingsStorage().everSelectedOutboundsFor(1), {'代理 组/一': 'node-a', 'gone': 'node-a'});
+  });
+
   group('电脑上', () {
     late FakeFlutterSingBox box;
     setUp(() async {
