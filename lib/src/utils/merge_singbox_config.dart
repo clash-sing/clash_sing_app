@@ -239,9 +239,11 @@ class MergeSingboxConfig {
     }
     singBox.log?.output = null;
     // 内核只在缓存开着时记下各分组选着的节点（安卓上总是开着）。不记的话，重启内核后
-    // 回到分组的第一个成员，它是直连时流量就不走代理了
+    // 回到分组的默认成员（没写时是第一个），它是直连时流量就不走代理了。
+    // 订阅没开缓存时只打开它，不带上订阅里别的缓存设置：那些会存下访问过的域名
+    final CacheFileOptions? cacheFile = singBox.experimental?.cacheFile;
     singBox.experimental = ExperimentalOptions()
-      ..cacheFile = ((singBox.experimental?.cacheFile ?? CacheFileOptions())
+      ..cacheFile = ((cacheFile?.enabled == true ? cacheFile! : CacheFileOptions())
         ..enabled = true
         ..path = null);
     final List<Inbound> inbounds = [];

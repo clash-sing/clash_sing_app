@@ -736,16 +736,16 @@ void main() {
       expect(_outboundOf(merged, 'auto')?['outbounds'], ['node-a', 'node-b']);
     });
 
-    // 内核只在开着缓存时存下各分组选着的节点；不存的话，断开再连、更新订阅后都回到分组的第一个成员，
-    // 第一个是直连时流量就不再走代理。安卓的内核总是开着缓存
+    // 内核只在开着缓存时存下各分组选着的节点；不存的话，断开再连、更新订阅后都回到分组的默认成员
+    // （没写时是第一个），它是直连时流量就不再走代理。安卓的内核总是开着缓存
     for (final (name, experimental) in <(String, Map<String, dynamic>?)>[
       ('没有 experimental', null),
       ('没写缓存设置', {}),
       ('写了关闭', {
-        'cache_file': {'enabled': false},
+        'cache_file': {'enabled': false, 'store_fakeip': true, 'store_dns': true},
       }),
     ]) {
-      test('订阅$name：缓存照样打开，选着的节点才留得住', () async {
+      test('订阅$name：缓存照样打开，只用来记选着的节点，不存访问过的域名', () async {
         final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>..remove('experimental');
         if (experimental != null) config['experimental'] = experimental;
         await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: jsonEncode(config));
