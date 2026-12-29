@@ -28,8 +28,8 @@ void main() {
   });
   setUp(SettingsStorage.mockInit);
 
-  // 地址用最长的写法之一（文档保留网段里没有这么长的，这里只借它的宽度）
-  const address = '198.151.100.200';
+  // 十五个字符，IPv4 最长的写法。文档保留网段里没有这么长的，用运营商内部的保留网段（100.64.0.0/10）
+  const address = '100.126.200.200';
   final up = find.textContaining('↑ 0.2', findRichText: true);
   final ip = find.textContaining(address, findRichText: true);
 
