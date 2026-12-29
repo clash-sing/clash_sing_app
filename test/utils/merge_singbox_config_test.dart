@@ -1570,39 +1570,107 @@ void main() {
         }
       });
 
-      for (final (label, inbounds) in [
-        ('只写了 mixed 入站', [{'type': 'mixed', 'tag': 'mixed-in'}]),
-        ('一个入站都没有', <Map<String, dynamic>>[]),
-      ]) {
-        test('订阅$label，用 Tun 模式：补上插件模板的 tun，流量不会不出声地直连', () async {
-          await profileRepo.addProfile(
+      // 订阅是给 mixed 入站写的：进来的连接带着域名，规则可能按它的 tag 匹配，DNS 段可能是空的
+      group('订阅没有写 tun，用 Tun 模式：补上插件模板的 tun，流量不会不出声地直连', () {
+        Future<Map<String, dynamic>> mergeWith({
+          List<Map<String, dynamic>> inbounds = const [
+            {'type': 'mixed', 'tag': 'mixed-in'},
+          ],
+          Map<String, dynamic> dns = const {},
+          List<Map<String, dynamic>> rules = const [],
+          bool service = true,
+        }) async {
+          MergeSingboxConfig.debugKernelRunsAsService = service;
+          final id = await profileRepo.addProfile(
             entry: _entryOf('没有 tun 的订阅'),
-            configJson: _subscription(
-              inbounds: inbounds,
-              outbounds: [
+            configJson: jsonEncode({
+              'dns': dns,
+              'inbounds': inbounds,
+              'outbounds': [
                 {'type': 'selector', 'tag': 'proxy', 'outbounds': ['node-a']},
                 {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+                {'type': 'direct', 'tag': 'lan'},
               ],
-            ),
+              'route': {'rules': rules, 'final': 'proxy'},
+            }),
           );
-          final template = jsonDecode(await rootBundle.loadString(FlutterSingBoxConstants.templateConfig));
-          final templateTun = ((template as Map)['inbounds'] as List).firstWhere((e) => (e as Map)['type'] == 'tun') as Map;
-          for (final service in [true, false]) {
-            MergeSingboxConfig.debugKernelRunsAsService = service;
-            final merged = await mergeAndRead();
-            expect(tunOf(merged)['auto_route'], isTrue);
-            expect(tunOf(merged)['dns_mode'], templateTun['dns_mode'], reason: '订阅没有给 tun 写的 DNS 规则');
-            expect((merged['inbounds'] as List).length, inbounds.length + 1);
-            final route = merged['route'] as Map<String, dynamic>;
-            expect(route['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
-            expect(
-              ((route['rules'] as List).first as Map)['action'],
-              'sniff',
-              reason: '进 tun 的连接只有 IP，按域名分流要先识别域名',
+          await profileRepo.selectProfile(id);
+          return mergeAndRead();
+        }
+
+        List<Map<String, dynamic>> rulesOf(Map<String, dynamic> merged) =>
+            ((merged['route'] as Map)['rules'] as List).cast<Map<String, dynamic>>();
+
+        for (final service in [true, false]) {
+          test('tun 接过 mixed 入站的 tag，按 tag 匹配的规则照样命中（系统服务启动内核：$service）', () async {
+            final merged = await mergeWith(
+              service: service,
+              rules: [
+                {'inbound': 'mixed-in', 'action': 'sniff'},
+                {'inbound': 'mixed-in', 'action': 'route', 'outbound': 'proxy'},
+              ],
             );
+            expect(tunOf(merged)['tag'], 'mixed-in');
+            expect(tunOf(merged)['auto_route'], isTrue);
+            final tags = [for (final inbound in merged['inbounds'] as List) (inbound as Map)['tag']];
+            expect(tags, hasLength(2));
+            expect(tags.toSet(), hasLength(2), reason: '重名的入站内核不接受');
+            expect((merged['route'] as Map)['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
+          });
+        }
+
+        test('一个入站都没有：也补上', () async {
+          final merged = await mergeWith(inbounds: const []);
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['type']), ['tun']);
+        });
+
+        test('先识别域名，再看用户加的规则，DNS 查询由内核回答，局域网直连，然后才是订阅的规则', () async {
+          final own = {'domain_suffix': ['example.net'], 'action': 'route', 'outbound': 'proxy'};
+          await ruleRepo.add(profileId: null, target: 'match', ruleType: 'domain', value: 'user.example.com');
+          final rules = rulesOf(await mergeWith(rules: [own]));
+          expect(rules, hasLength(5));
+          // 对全部连接都识别：订阅自己写的可能只对某个入站，或者排在按域名的规则后面
+          expect(rules[0], {'action': 'sniff'});
+          expect(rules[1]['domain'], ['user.example.com']);
+          expect(rules[2], {'protocol': ['dns'], 'action': 'hijack-dns'});
+          expect(rules[3], {'ip_is_private': true, 'action': 'route', 'outbound': 'lan'});
+          expect(rules[4], own);
+        });
+
+        test('域名交给节点解析：App 查到的是 fakeip，订阅只写了本地 DNS 时也不会拿到被改过的地址', () async {
+          for (final dns in [
+            <String, dynamic>{},
+            {
+              'servers': [
+                {'type': 'udp', 'tag': 'own', 'server': '192.0.2.1'},
+              ],
+            },
+          ]) {
+            final merged = await mergeWith(dns: dns);
+            final servers = ((merged['dns'] as Map)['servers'] as List).cast<Map<String, dynamic>>();
+            expect(servers, hasLength(2));
+            expect(servers.first['type'], dns.isEmpty ? 'local' : 'udp', reason: '默认的 DNS 服务器不能是 fakeip');
+            expect(servers.last['type'], 'fakeip');
+            final rule = ((merged['dns'] as Map)['rules'] as List).first as Map;
+            expect(rule['server'], servers.last['tag']);
+            // 有两个以上 DNS 服务器时，内核要求写明用哪一个解析节点的地址
+            expect((merged['route'] as Map)['default_domain_resolver'], servers.first['tag']);
+            final cache = (merged['experimental'] as Map)['cache_file'] as Map;
+            expect(cache['enabled'], isTrue);
+            expect(cache['store_fakeip'], isTrue, reason: '重连以后系统还缓存着上一次的 fakeip');
           }
         });
-      }
+
+        test('订阅自己写了 fakeip：DNS 不动', () async {
+          final dns = {
+            'servers': [
+              {'type': 'local', 'tag': 'own'},
+              {'type': 'fakeip', 'tag': 'fake', 'inet4_range': '198.18.0.0/15'},
+            ],
+          };
+          expect((await mergeWith(dns: dns))['dns'], dns);
+        });
+      });
     });
 
     group('读取插件模板的 tun', () {

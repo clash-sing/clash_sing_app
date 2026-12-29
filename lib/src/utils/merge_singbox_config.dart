@@ -49,9 +49,14 @@ class MergeSingboxConfig {
         final bool restrict = _kernelRunsAsService;
         final singBox = _readSubscription(jsonDecode(content) as Map<String, dynamic>, restrict: restrict);
         if (restrict) {
-          // 只有 tun 的取值要用模板；没有 tun 的订阅不读模板
+          // 只有 tun 的取值要用模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
           _restrictSubscription(singBox, hasTun ? await _templateTun() : null, cacheId: 'profile-${entry.id}');
+        }
+        // 订阅没写 tun 的，补上：不然没有流量进内核，界面写着已连接，实际全部直连。
+        // 在加用户的规则之前：它们排在识别域名之后、下面补的几条之前
+        if (!_isSystemProxy && !singBox.inbounds.any((i) => i is TunInbound)) {
+          _addTun(singBox, await _templateTun());
         }
         _keepSelected(singBox, entry.id);
         await _mergeRules(singBox, entry.id);
@@ -619,25 +624,75 @@ class MergeSingboxConfig {
     return result;
   }
 
-  static Future<void> _mergeInbounds(SingBox singBox) async {
-    final ProxyMode mode = CsSettingsStorage().proxyMode;
-    final bool isDesktop = io.Platform.isWindows || io.Platform.isLinux;
-    // 订阅没写 tun 的，补上插件模板的：不然没有流量进内核，界面写着已连接，实际全部直连
-    if ((mode == ProxyMode.tun || !isDesktop) && !singBox.inbounds.any((ib) => ib is TunInbound)) {
-      singBox.inbounds = [await _templateTun(), ...singBox.inbounds];
-      // 订阅的路由不是给 tun 写的。不按网卡出去的话，连节点的流量会绕回 tun；进 tun 的连接只有 IP，
-      // 按域名分流要先识别域名
-      singBox.route.autoDetectInterface = true;
-      final List<Rule> rules = singBox.route.rules ??= [];
-      if (!rules.any((rule) => rule.action == RuleAction.sniff)) {
-        rules.insert(0, Rule.fromJson({'action': RuleAction.sniff}));
-      }
+  /// 有系统代理模式的平台：Windows、Linux。
+  static bool get _isDesktop => io.Platform.isWindows || io.Platform.isLinux;
+
+  static bool get _isSystemProxy => _isDesktop && CsSettingsStorage().proxyMode == ProxyMode.systemProxy;
+
+  /// 给没写 tun 的订阅补上 [tun]，连同它要的路由和 DNS。
+  ///
+  /// 这种订阅是给 mixed 入站写的：进来的连接带着域名，由节点解析。进 tun 的连接只有 IP，域名在
+  /// 本机查；只补入站的话，按域名的规则不命中，订阅只写了本地 DNS 时还会拿到被改过的地址。
+  static void _addTun(SingBox singBox, TunInbound tun) {
+    // 接过 mixed 的 tag：订阅的规则按它匹配入站。两个入站不能重名
+    if (singBox.inbounds.whereType<MixedInbound>().firstOrNull case final mixed? when mixed.tag.isNotEmpty) {
+      tun.tag = mixed.tag;
+      mixed.tag = '${mixed.tag}-port';
     }
+    singBox.inbounds = [tun, ...singBox.inbounds];
+
+    final route = singBox.route;
+    // 不按网卡出去的话，连节点的流量会绕回 tun
+    route.autoDetectInterface = true;
+    // 与模板一样：识别域名、由内核回答 DNS 查询、局域网直连
+    final String? direct = singBox.outbounds.whereType<DirectOutbound>().firstOrNull?.tag;
+    route.rules = [
+      Rule.fromJson({'action': RuleAction.sniff}),
+      Rule.fromJson({'protocol': ['dns'], 'action': RuleAction.hijackDns}),
+      if (direct != null) Rule.fromJson({'ip_is_private': true, 'action': RuleAction.route, 'outbound': direct}),
+      ...?route.rules,
+    ];
+
+    // 查域名时给 fakeip，连接时再换回域名，交给节点解析
+    final dns = singBox.dns;
+    final List<DNSServer> servers = [...?dns.servers];
+    if (servers.any((server) => server is FakeipDNSServer)) return;
+    // 默认的服务器不能是 fakeip
+    if (servers.isEmpty) servers.add(DNSServer.fromJson({'type': 'local', 'tag': 'system'}));
+    // 有两个以上服务器时，内核要求写明节点的地址用哪一个查
+    route.defaultDomainResolver ??= dns.final_ ?? servers.first.tag;
+    const String fakeip = 'tun-fakeip';
+    dns.servers = [
+      ...servers,
+      FakeipDNSServer(tag: fakeip)
+        ..inet4Range = '198.18.0.0/15'
+        ..inet6Range = 'fc00::/18',
+    ];
+    dns.rules = [
+      DNSRule.fromJson({
+        'type': 'logical',
+        'mode': 'and',
+        'rules': [
+          {'query_type': ['A', 'AAAA']},
+          {'domain_suffix': ['lan', 'local'], 'invert': true},
+        ],
+        'action': RuleAction.route,
+        'server': fakeip,
+      }),
+      ...?dns.rules,
+    ];
+    // 存下 fakeip 和域名的对应：重连以后，别的程序还记着上一次查到的
+    ((singBox.experimental ??= ExperimentalOptions()).cacheFile ??= CacheFileOptions())
+      ..enabled = true
+      ..storeFakeip = true;
+  }
+
+  static Future<void> _mergeInbounds(SingBox singBox) async {
     singBox.inbounds = applyModeToInbounds(
       singBox.inbounds,
-      mode,
+      CsSettingsStorage().proxyMode,
       CsSettingsStorage().mixedPort,
-      isDesktop: isDesktop,
+      isDesktop: _isDesktop,
     );
   }
 }
