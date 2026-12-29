@@ -21,7 +21,7 @@ final class SubscriptionItemEntry extends Equatable {
 
   /// 最近一次导入（添加或更新成功）时跳过的节点：内核用不了，导入时去掉了。下一次更新成功时
   /// 换成那一次的（没跳过就是空的）；更新失败时留着，因为配置还是上一次的。同样不落库，
-  /// 进程重启后没有。界面据此在条目里留一行「跳过 N 个不能用的节点」。
+  /// 进程重启后没有。界面据此在条目里留一行「跳过 N 个配置有错或不支持的节点」。
   final List<SkippedOutbound> skipped;
 
   const SubscriptionItemEntry({

@@ -2348,7 +2348,7 @@ abstract class S {
   /// No description provided for @skippedNodesRow.
   ///
   /// In zh, this message translates to:
-  /// **'跳过 {count} 个不能用的节点'**
+  /// **'跳过 {count} 个配置有错或不支持的节点'**
   String skippedNodesRow(int count);
 
   /// No description provided for @skippedNodesView.
@@ -2366,7 +2366,7 @@ abstract class S {
   /// No description provided for @skippedNodesNote.
   ///
   /// In zh, this message translates to:
-  /// **'这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。'**
+  /// **'这些节点的配置有错，或者内核不支持，和节点能不能连上无关。其余节点照常可用。订阅里的配置改好以后，更新或重新导入就会恢复。原因是导入检查给出的原文。'**
   String get skippedNodesNote;
 
   /// No description provided for @a11ySyncAllDone.

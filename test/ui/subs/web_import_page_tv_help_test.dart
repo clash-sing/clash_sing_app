@@ -121,7 +121,7 @@ void main() {
     await page.succeed(tester, skipped: 2);
     expect(
       tester.getSemantics(find.text('导入成功')).label,
-      '导入成功，跳过 2 个不能用的节点，4 秒后自动回到上一页',
+      '导入成功，跳过 2 个配置有错或不支持的节点，4 秒后自动回到上一页',
     );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();

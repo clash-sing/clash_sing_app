@@ -306,7 +306,7 @@ void main() {
     }
   });
 
-  testWidgets('导入时跳过了节点：成功页上多一句「跳过 N 个不能用的节点」；没跳过就不写', (tester) async {
+  testWidgets('导入时跳过了节点：成功页上多一句「跳过 N 个配置有错或不支持的节点」；没跳过就不写', (tester) async {
     final profiles = await bootstrapDb(tester);
     late ProfileEntry seeded;
     await tester.runAsync(() async {

@@ -1223,7 +1223,7 @@ class SZh extends S {
 
   @override
   String skippedNodesRow(int count) {
-    return '跳过 $count 个不能用的节点';
+    return '跳过 $count 个配置有错或不支持的节点';
   }
 
   @override
@@ -1233,7 +1233,8 @@ class SZh extends S {
   String get skippedNodesTitle => '跳过的节点';
 
   @override
-  String get skippedNodesNote => '这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。';
+  String get skippedNodesNote =>
+      '这些节点的配置有错，或者内核不支持，和节点能不能连上无关。其余节点照常可用。订阅里的配置改好以后，更新或重新导入就会恢复。原因是导入检查给出的原文。';
 
   @override
   String get a11ySyncAllDone => '全部订阅已更新';
@@ -3230,7 +3231,7 @@ class SZhHant extends SZh {
 
   @override
   String skippedNodesRow(int count) {
-    return '跳過 $count 個不能用的節點';
+    return '跳過 $count 個設定有錯或不支援的節點';
   }
 
   @override
@@ -3240,7 +3241,8 @@ class SZhHant extends SZh {
   String get skippedNodesTitle => '跳過的節點';
 
   @override
-  String get skippedNodesNote => '這些節點內核用不了，匯入時去掉了，其餘節點照常可用。原因是匯入檢查給出的原文。';
+  String get skippedNodesNote =>
+      '這些節點的設定有錯，或者核心不支援，和節點能不能連上無關。其餘節點照常可用。訂閱裡的設定改好以後，更新或重新匯入就會恢復。原因是匯入檢查給出的原文。';
 
   @override
   String get a11ySyncAllDone => '全部訂閱已更新';

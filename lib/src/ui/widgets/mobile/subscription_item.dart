@@ -555,7 +555,7 @@ Future<void> _showSubscriptionSheet(BuildContext context, int profileId, Profile
   );
 }
 
-/// 导入时跳过的节点那一行：「跳过 N 个不能用的节点」和「查看」。
+/// 导入时跳过的节点那一行：「跳过 N 个配置有错或不支持的节点」和「查看」。
 ///
 /// 不是失败（其余节点照常能用），所以是次要色，没有红字。跳过的节点清空以后这一行收起；
 /// 收起的那一小段时间里仍写上一次的个数，不变成「跳过 0 个」。
@@ -596,14 +596,26 @@ class _SubscriptionSkippedLineState extends State<SubscriptionSkippedLine> {
       child: Row(
         key: const ValueKey('subscription_skipped'),
         children: [
-          ExcludeSemantics(child: Icon(CsIcons.filterList, size: 14, color: widget.mut)),
-          const SizedBox(width: 4),
           Expanded(
-            child: Text(
-              l10n.skippedNodesRow(_shown.length),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: widget.mut),
+            // 有几行时和失败行一样：标志在第一行旁边，上下留一点，不贴着上一行
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
+                    child: ExcludeSemantics(child: Icon(CsIcons.filterList, size: 14, color: widget.mut)),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      l10n.skippedNodesRow(_shown.length),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: widget.mut),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),

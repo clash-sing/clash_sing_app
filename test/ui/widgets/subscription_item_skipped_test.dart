@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +34,7 @@ void main() {
   final row = find.byKey(const ValueKey('subscription_skipped'));
   final view = find.byKey(const ValueKey('subscription_skipped_action'));
 
-  testWidgets('更新时跳过了节点：条目里留一行「跳过 N 个不能用的节点」和「查看」；下一次没跳过就撤掉', (tester) async {
+  testWidgets('更新时跳过了节点：条目里留一行「跳过 N 个配置有错或不支持的节点」和「查看」；下一次没跳过就撤掉', (tester) async {
     var skipped = [skippedA, skippedB];
     final (:cubit, :id) = await pumpSubscriptionRow(
       tester,
@@ -63,6 +64,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(row.hitTestable(), findsNothing);
   });
+
+  test('跳过的那一行说清是配置的问题：节点连不上不会被跳过', () {
+    final en = lookupS(const Locale('en'));
+    final hant = lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+    expect(zh.skippedNodesRow(2), '跳过 2 个配置有错或不支持的节点');
+    expect(hant.skippedNodesRow(2), '跳過 2 個設定有錯或不支援的節點');
+    expect(en.skippedNodesRow(1), 'Skipped 1 misconfigured or unsupported proxy');
+    expect(en.skippedNodesRow(2), 'Skipped 2 misconfigured or unsupported proxies');
+    // 面板上还要说：和连不连得上无关，改好以后更新或重新导入就恢复（本地文件更新时读到的可能还是原来那一份）
+    expect(zh.skippedNodesNote, allOf(contains('能不能连上无关'), contains('订阅里的配置改好以后，更新或重新导入')));
+    expect(hant.skippedNodesNote, allOf(contains('能不能連上無關'), contains('訂閱裡的設定改好以後，更新或重新匯入')));
+    expect(en.skippedNodesNote, allOf(contains('not about whether'), contains('update or re-import it')));
+  });
+
+  for (final (locale, scale) in [
+    (const Locale('zh'), 1.0),
+    (const Locale('zh'), 2.0),
+    (const Locale('en'), 1.0),
+    (const Locale('en'), 2.0),
+  ]) {
+    testWidgets('360 宽、${locale.languageCode}、字号 $scale 倍：跳过的那一行写得下，不截断；图标在第一行旁边，上下不贴边', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final (:cubit, :id) = await pumpSubscriptionRow(
+        tester,
+        locale: locale,
+        fetcher: (profile) async => ok(profile.url, List.filled(128, skippedA)),
+      );
+      await tester.runAsync(() => cubit.sync(id, toast: false));
+      await tester.pumpAndSettle();
+      final text = find.text(lookupS(locale).skippedNodesRow(128));
+      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final box = tester.getRect(text);
+      final icon = tester.getCenter(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)));
+      expect(icon.dy - box.top, closeTo(17 * scale / 2, 2));
+      expect(box.top - tester.getRect(row).top, greaterThanOrEqualTo(4));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('跳过的节点清空后那一行收起：收起的途中仍写上一次的个数，不写「跳过 0 个」', (tester) async {
     var skipped = [skippedA, skippedB];

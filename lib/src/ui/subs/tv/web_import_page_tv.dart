@@ -101,7 +101,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   Timer? _ticker;
   int _secondsLeft = 0;
 
-  /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个不能用的节点」。
+  /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个配置有错或不支持的节点」。
   int _skipped = 0;
 
   /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈

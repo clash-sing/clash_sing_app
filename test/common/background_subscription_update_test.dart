@@ -380,7 +380,7 @@ void main() {
       expect(ui.$2.state.entryOf(id)!.syncStatus, SyncStatus.success);
     });
 
-    test('离开前更新时跳过了节点、后台更新成功：「跳过 N 个不能用的节点」那一行去掉', () async {
+    test('离开前更新时跳过了节点、后台更新成功：「跳过 N 个配置有错或不支持的节点」那一行去掉', () async {
       final id = await add();
       final ui = await uiWith(id);
       const skipped = [SkippedOutbound(tag: 'node-x', type: 'vless', reason: 'invalid uuid')];

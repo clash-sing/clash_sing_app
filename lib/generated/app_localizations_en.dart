@@ -1290,8 +1290,8 @@ class SEn extends S {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Skipped $count unusable proxies',
-      one: 'Skipped 1 unusable proxy',
+      other: 'Skipped $count misconfigured or unsupported proxies',
+      one: 'Skipped 1 misconfigured or unsupported proxy',
     );
     return '$_temp0';
   }
@@ -1304,7 +1304,7 @@ class SEn extends S {
 
   @override
   String get skippedNodesNote =>
-      'The core can’t use these proxies, so they were left out on import. The other proxies work as usual. Each reason is the original text from the import check.';
+      'Their config has errors or isn’t supported by the core. This is not about whether they can connect. Other proxies work as usual. Once the subscription’s config is fixed, update or re-import it to get them back. Reasons are the original text from the import check.';
 
   @override
   String get a11ySyncAllDone => 'All subscriptions updated';
