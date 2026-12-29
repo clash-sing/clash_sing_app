@@ -116,10 +116,13 @@ class MergeSingboxConfig {
       selector.outbounds?.contains(node) == true ? selector.default_ = node : gone.add(selector);
     }
     final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
-    for (final selector in gone) {
-      if (_usesProxy(selector.tag, byTag)) continue;
-      final String? node = selector.outbounds?.firstWhereOrNull((tag) => _usesProxy(tag, byTag));
-      if (node != null) selector.default_ = node;
+    // 上面一层要不要换，看下面一层换过以后的：换过一组就从头再看一遍
+    while (true) {
+      final SelectorOutbound? selector = gone.firstWhereOrNull(
+        (s) => !_usesProxy(s.tag, byTag) && s.outbounds?.any((tag) => _usesProxy(tag, byTag)) == true,
+      );
+      if (selector == null) break;
+      selector.default_ = selector.outbounds!.firstWhere((tag) => _usesProxy(tag, byTag));
     }
   }
 
@@ -142,9 +145,10 @@ class MergeSingboxConfig {
     if (seen.contains(tag)) return false;
     bool uses(String member) => _usesProxy(member, byTag, {...seen, tag});
     return switch (byTag[tag]) {
-      null || DirectOutbound() || BlockOutbound() => false,
+      DirectOutbound() || BlockOutbound() => false,
       SelectorOutbound(:final default_, :final outbounds) => uses(default_ ?? outbounds?.firstOrNull ?? ''),
       UrltestOutbound(:final outbounds) => outbounds?.any(uses) ?? false,
+      // 节点；不在出站里的是 endpoint（WireGuard 等）
       _ => true,
     };
   }

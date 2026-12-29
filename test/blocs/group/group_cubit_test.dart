@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -165,6 +166,26 @@ void main() {
     vpn.push(VpnState(proxyState: const ProxyStarted(), groups: old));
     await pumpEventQueue();
     expect(SettingsStorage().selectedOutboundsFor(2), isEmpty, reason: '分组还是上一次连接留下的');
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
+  });
+
+  test('macOS 上换订阅不断开连接：照样记下新订阅选着的节点', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    ClientGroup selecting(String node) => ClientGroup(
+      tag: 'proxy', type: 'selector', selectable: true, selected: node, isExpand: false, items: const [], //
+    );
+    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-a')]));
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    profile.push(2);
     vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
     await pumpEventQueue();
     expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});

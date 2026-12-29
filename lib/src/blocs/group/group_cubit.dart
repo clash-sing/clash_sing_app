@@ -11,7 +11,7 @@ import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -93,7 +93,8 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
-    if (proxyState is! ProxyStarted) _connectedProfile = profileId;
+    // macOS 上换订阅时内核直接换配置，不离开这次连接，分不出来
+    if (proxyState is! ProxyStarted || defaultTargetPlatform == TargetPlatform.macOS) _connectedProfile = profileId;
     _connectedProfile ??= profileId;
     // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新
     if (proxyState case ProxyStopped(:final errMessage?)

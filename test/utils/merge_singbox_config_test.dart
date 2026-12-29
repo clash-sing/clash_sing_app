@@ -864,6 +864,35 @@ void main() {
         expect(defaultOf(await mergeAndRead(), 'proxy'), 'missing-is-fine');
       });
 
+      test('几层分组里选着的都不在了：上面一层也不落到直连', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'japan']},
+          {'type': 'selector', 'tag': 'japan', 'outbounds': ['direct', 'node-a']},
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone', 'japan': 'gone'});
+        final merged = await mergeAndRead();
+        expect([defaultOf(merged, 'proxy'), defaultOf(merged, 'japan')], ['japan', 'node-a']);
+      });
+
+      test('安卓上 endpoint 也算走代理', () async {
+        MergeSingboxConfig.debugKernelRunsAsService = false;
+        final id = await profileRepo.addProfile(
+          entry: _entryOf('示例订阅'),
+          configJson: _subscription(
+            outbounds: [
+              {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'wg', 'node-a']},
+              ...nodes,
+            ],
+            route: {'rules': <Object>[], 'final': 'proxy'},
+            endpoints: [
+              {'type': 'wireguard', 'tag': 'wg'},
+            ],
+          ),
+        );
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'wg');
+      });
+
       test('选着的节点不在订阅里了，默认成员走代理，或整组只有直连：照订阅写的', () async {
         final id = await add([
           {'type': 'selector', 'tag': 'proxy', 'outbounds': ['auto', 'node-a', 'direct']},
