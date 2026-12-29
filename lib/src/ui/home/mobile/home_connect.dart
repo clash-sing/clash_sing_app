@@ -8,7 +8,9 @@ import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
 import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -45,6 +47,10 @@ BuildContext? _requestContext;
 /// 订阅新鲜度那一道前置检查：测试里可以换。
 @visibleForTesting
 Future<void> Function() freshGate = ensureSubscriptionFresh;
+
+/// 把选着的节点写进内核要用的配置：测试里可以换。
+@visibleForTesting
+Future<void> Function() writeSelected = MergeSingboxConfig.refreshSelected;
 
 /// 把「请求已接受、内核还没有反应」的这一段也算成连接中。
 ConnectionPhase withPreparing(ConnectionPhase phase) =>
@@ -167,6 +173,12 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   if (gone() || _abandoned) return false;
   // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
   await freshGate();
+  if (gone() || _abandoned) return false;
+  try {
+    await writeSelected();
+  } catch (error) {
+    AppLogger.w('写入选着的节点失败，用原来的配置连接', tag: 'HomeConnect', error: error);
+  }
   if (gone() || _abandoned) return false;
   _sent = true;
   _startSentAt = connectClock();

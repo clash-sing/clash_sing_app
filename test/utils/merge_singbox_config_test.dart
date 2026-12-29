@@ -165,6 +165,24 @@ void main() {
       expect(result.whereType<MixedInbound>().single.listenPort, 8890);
     });
 
+    test('订阅只写了 tun：systemProxy 模式补一个只监听本机的入口，系统代理指向的端口上有人在听', () {
+      final result = MergeSingboxConfig.applyModeToInbounds(
+        [TunInbound(tag: 'tun')], ProxyMode.systemProxy, 7890, isDesktop: true,
+      );
+      expect(result.single.toJson(), {
+        'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 7890, //
+      });
+    });
+
+    test('订阅只写了 tun：tun 模式不多开端口', () {
+      for (final isDesktop in [true, false]) {
+        final result = MergeSingboxConfig.applyModeToInbounds(
+          [TunInbound(tag: 'tun')], ProxyMode.tun, 7890, isDesktop: isDesktop,
+        );
+        expect(result.map((e) => e.type), ['tun']);
+      }
+    });
+
     test('移动端(isDesktop=false)tun 模式不设 interfaceName', () {
       final result = MergeSingboxConfig.applyModeToInbounds(
         _sampleInbounds(), ProxyMode.tun, 8890, isDesktop: false,
@@ -750,10 +768,142 @@ void main() {
         if (experimental != null) config['experimental'] = experimental;
         await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: jsonEncode(config));
         final written = (await mergeAndRead())['experimental'] as Map<String, dynamic>;
-        expect(written['cache_file'], {'enabled': true});
+        expect(written['cache_file'], {'enabled': true, 'cache_id': startsWith('profile-')});
         expect(written['clash_api'], isNotNull);
       });
     }
+
+    test('订阅没开缓存：选着的节点按订阅分开记，不拿别的订阅在同名分组里选的；自己开了的不动', () async {
+      final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>;
+      final id = await profileRepo.addProfile(entry: _entryOf('自己开了'), configJson: jsonEncode(config));
+      Map<String, dynamic> cacheOf(Map<String, dynamic> merged) =>
+          (merged['experimental'] as Map<String, dynamic>)['cache_file'] as Map<String, dynamic>;
+      expect(cacheOf(await mergeAndRead()).containsKey('cache_id'), isFalse);
+
+      final off = await profileRepo.addProfile(
+        entry: _entryOf('没开'),
+        configJson: jsonEncode(config..remove('experimental')),
+      );
+      await profileRepo.selectProfile(off);
+      expect(off, isNot(id));
+      expect(cacheOf(await mergeAndRead())['cache_id'], 'profile-$off');
+    });
+
+    // 内核自己记着时用它记的；没有记（升级前的内核没开缓存、缓存文件没了）时用配置里的默认成员
+    group('主页写着「连接后使用」的节点，写成分组的默认成员', () {
+      const nodes = [
+        {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+        {'type': 'socks', 'tag': 'node-b', 'server': 'example.com', 'server_port': 1081},
+        {'type': 'direct', 'tag': 'direct'},
+      ];
+      const proxy = {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'auto', 'node-a', 'node-b']};
+      const auto = {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-a', 'node-b']};
+
+      Future<int> add(List<Map<String, dynamic>> groups) => profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: _subscription(
+          outbounds: [...groups, ...nodes],
+          route: {'rules': <Object>[], 'final': groups.first['tag']},
+        ),
+      );
+
+      Object? defaultOf(Map<String, dynamic> merged, String tag) => _outboundOf(merged, tag)!['default'];
+
+      test('选着的节点还在：连上就是它；没有记着的分组不动', () async {
+        final id = await add([
+          proxy,
+          {...proxy, 'tag': 'video', 'default': 'node-a'},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b'});
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), 'node-b');
+        expect(defaultOf(merged, 'video'), 'node-a');
+      });
+
+      test('特意选了直连的，还是直连', () async {
+        final id = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'direct'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'direct');
+      });
+
+      test('别的订阅记着的不用', () async {
+        final id = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id + 1, {'proxy': 'node-b'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), isNull);
+      });
+
+      test('选着的节点不在订阅里了，默认成员是直连：换成组里第一个走代理的，不落到直连', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'cn', 'missing-is-fine', 'auto', 'node-a']},
+          // 这一组自己也落到直连，不算走代理
+          {'type': 'selector', 'tag': 'cn', 'outbounds': ['direct', 'node-a']},
+          {'type': 'socks', 'tag': 'missing-is-fine', 'server': 'example.com', 'server_port': 1082},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'missing-is-fine');
+      });
+
+      test('选着的节点不在订阅里了，默认成员走代理，或整组只有直连：照订阅写的', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['auto', 'node-a', 'direct']},
+          {'type': 'selector', 'tag': 'cn', 'outbounds': ['direct']},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone', 'cn': 'gone'});
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), isNull);
+        expect(defaultOf(merged, 'cn'), isNull);
+      });
+
+      test('旧版本没有记各组选着的节点，只记了主页写的那一个：从默认分组一路选到它', () async {
+        final id = await add([
+          proxy,
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'auto', 'proxy']},
+          auto,
+        ]);
+        expect(defaultOf(await mergeAndRead(), 'proxy'), isNull);
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'proxy', mode: 'Rule');
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
+
+        // 用的是自动选择组：节点由它自己挑，只把上面那一层选到它
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'auto', mode: 'Rule');
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), 'auto');
+        expect(defaultOf(merged, 'video'), isNull, reason: '不在这条路上的分组不动');
+      });
+
+      test('只记了主页写的那一个，隔着几层分组：选最短的一条路，别的分组不动', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'video', 'asia']},
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'proxy', 'asia']},
+          {'type': 'selector', 'tag': 'asia', 'outbounds': ['direct', 'japan']},
+          {'type': 'selector', 'tag': 'japan', 'outbounds': ['direct', 'node-a', 'node-b']},
+        ]);
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'japan', mode: 'Rule');
+        final merged = await mergeAndRead();
+        expect(
+          [for (final tag in ['proxy', 'video', 'asia', 'japan']) defaultOf(merged, tag)],
+          ['asia', null, 'japan', 'node-b'], //
+        );
+      });
+
+      test('合并以后又换了节点：连接前补写；没有换就不重写', () async {
+        final id = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-a'});
+        await MergeSingboxConfig.merge();
+        final file = await CoreStorage().getUsingConfig();
+
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b'});
+        await MergeSingboxConfig.refreshSelected();
+        expect(defaultOf(jsonDecode(await file.readAsString()) as Map<String, dynamic>, 'proxy'), 'node-b');
+
+        await file.delete();
+        await MergeSingboxConfig.refreshSelected();
+        expect(await file.exists(), isFalse);
+      });
+    });
 
     group('订阅只决定节点、DNS 和路由', () {
       late Map<String, dynamic> merged;

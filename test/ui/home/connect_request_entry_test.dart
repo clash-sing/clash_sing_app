@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,6 +36,7 @@ void main() {
   });
 
   tearDown(() async {
+    writeSelected = MergeSingboxConfig.refreshSelected;
     connectClock = DateTime.now;
     freshGate = ensureSubscriptionFresh;
     await vpn.close();
@@ -75,6 +77,30 @@ void main() {
   }
 
   Iterable<VpnStartRequested> starts() => vpn.events.whereType<VpnStartRequested>();
+
+  testWidgets('先写好选着的节点，再发启动请求；写不成也照样连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final fails in [false, true]) {
+        vpn.events.clear();
+        final written = Completer<void>();
+        writeSelected = () => written.future;
+        await tester.pumpWidget(host(['a'], first: true));
+        unawaited(requestConnect(contexts['a']!));
+        await tester.pump();
+        gate.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(starts(), isEmpty);
+        fails ? written.completeError('写不成') : written.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 16));
+        expect(starts(), hasLength(1));
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('入口 A 发起、取消，A 卸载以后入口 B 再连：检查走完发出一次启动请求', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;

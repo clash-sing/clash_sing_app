@@ -44,14 +44,16 @@ class MergeSingboxConfig {
     if (entry != null) {
       final srcFile = io.File(await CoreStorage().getProfilePath(entry.id));
       if (await srcFile.exists()) {
+        final selection = _selectionOf(entry.id);
         final content = await srcFile.readAsString();
         final bool restrict = _kernelRunsAsService;
         final singBox = _readSubscription(jsonDecode(content) as Map<String, dynamic>, restrict: restrict);
         if (restrict) {
           // 只有 tun 的取值要用模板；没有 tun 的订阅不读模板
           final bool hasTun = singBox.inbounds.any((i) => i is TunInbound);
-          _restrictSubscription(singBox, hasTun ? await _templateTun() : null);
+          _restrictSubscription(singBox, hasTun ? await _templateTun() : null, cacheId: 'profile-${entry.id}');
         }
+        _keepSelected(singBox, entry.id);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
         await _mergeGlobalSettings(singBox, entry);
@@ -61,8 +63,88 @@ class MergeSingboxConfig {
 
         // 写入到配置文件
         await _writeUsingConfig(singBox, entry);
+        _mergedSelection = selection;
       }
     }
+  }
+
+  /// 界面记着的、这个订阅选着的节点；和上次写配置时用的比较，看有没有换过。
+  static Object _selectionOf(int profileId) {
+    final settings = SettingsStorage();
+    final last = settings.lastUsedFor(profileId);
+    return (profileId, jsonEncode(settings.selectedOutboundsFor(profileId)), last?.node, last?.group);
+  }
+
+  /// 上次写配置时用的 [_selectionOf]；这次启动以后还没有写过时为 null。
+  static Object? _mergedSelection;
+
+  /// 连接前调用：写配置以后又换过节点的，重写一次，见 [_keepSelected]。
+  ///
+  /// 只在 [_kernelRunsAsService] 为真的平台需要：升级 App 时旧的内核还在运行，它没开缓存，
+  /// 在它上面换的节点只有界面记着。别的平台上内核总是自己记着。
+  static Future<void> refreshSelected() async {
+    if (!_kernelRunsAsService) return;
+    final int? profileId = sl<ProfileRepository>().selectedProfileId;
+    if (profileId != null && _selectionOf(profileId) != _mergedSelection) await merge();
+  }
+
+  /// 把界面记着的节点写成各个手动选择组的默认成员。
+  ///
+  /// 内核先用自己缓存里记着的，没有时才用默认成员。缓存里可能没有：升级前的内核没开缓存、
+  /// 缓存文件没了。那时回到订阅写的默认成员（没写时是第一个），它是直连时流量就不走代理了。
+  ///
+  /// 选着的节点已经不在组里、默认成员又不走代理的，换成组里第一个走代理的。
+  static void _keepSelected(SingBox singBox, int profileId) {
+    final Map<String, SelectorOutbound> selectors = {
+      for (final outbound in singBox.outbounds.whereType<SelectorOutbound>()) outbound.tag: outbound,
+    };
+    final settings = SettingsStorage();
+    Map<String, String> selected = settings.selectedOutboundsFor(profileId);
+    if (selected.isEmpty) {
+      // 旧版本只记了主页写的那个节点和它所在的组
+      if (settings.lastUsedFor(profileId) case (:final String node, :final group, mode: _)) {
+        final String top = singBox.defaultGroup;
+        selected = {...?_pathTo(group ?? top, top, selectors), group ?? top: node};
+      }
+    }
+    final List<SelectorOutbound> gone = [];
+    for (final MapEntry(key: tag, value: node) in selected.entries) {
+      final SelectorOutbound? selector = selectors[tag];
+      if (selector == null) continue;
+      selector.outbounds?.contains(node) == true ? selector.default_ = node : gone.add(selector);
+    }
+    final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
+    for (final selector in gone) {
+      if (_usesProxy(selector.tag, byTag)) continue;
+      final String? node = selector.outbounds?.firstWhereOrNull((tag) => _usesProxy(tag, byTag));
+      if (node != null) selector.default_ = node;
+    }
+  }
+
+  /// 从 [from] 组一路选到 [target] 组的最短一条路：经过的各组 → 要选着的成员。到不了时为 null。
+  static Map<String, String>? _pathTo(String target, String from, Map<String, SelectorOutbound> selectors) {
+    final Map<String, Map<String, String>> paths = {from: const {}};
+    final List<String> queue = [from];
+    for (int i = 0; i < queue.length && !paths.containsKey(target); i++) {
+      for (final String member in selectors[queue[i]]?.outbounds ?? const []) {
+        if (paths.containsKey(member)) continue;
+        paths[member] = {...paths[queue[i]]!, queue[i]: member};
+        queue.add(member);
+      }
+    }
+    return paths[target];
+  }
+
+  /// 走 [tag] 的流量是不是经过代理：手动选择组看默认成员，自动选择组有一个成员经过就算。
+  static bool _usesProxy(String tag, Map<String, Outbound> byTag, [Set<String> seen = const {}]) {
+    if (seen.contains(tag)) return false;
+    bool uses(String member) => _usesProxy(member, byTag, {...seen, tag});
+    return switch (byTag[tag]) {
+      null || DirectOutbound() || BlockOutbound() => false,
+      SelectorOutbound(:final default_, :final outbounds) => uses(default_ ?? outbounds?.firstOrNull ?? ''),
+      UrltestOutbound(:final outbounds) => outbounds?.any(uses) ?? false,
+      _ => true,
+    };
   }
 
   /// 导入、更新订阅时交给内核检查的，是连接时内核会拿到的那一份：订阅的原文里有些写法连接时会去掉，
@@ -224,7 +306,7 @@ class MergeSingboxConfig {
   /// 时（tailscale、resolved 等类型），引用无法解析，内核报错、不启动。
   ///
   /// 由模板生成的配置本来就在这个范围内，经过这一步不变。
-  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun) {
+  static void _restrictSubscription(SingBox singBox, TunInbound? templateTun, {String? cacheId}) {
     final Object? endpoints = singBox.unknownSections['endpoints'];
     singBox.unknownSections
         .removeWhere((key, _) => !_keptUnknownSections.contains(key));
@@ -240,10 +322,11 @@ class MergeSingboxConfig {
     singBox.log?.output = null;
     // 内核只在缓存开着时记下各分组选着的节点（安卓上总是开着）。不记的话，重启内核后
     // 回到分组的默认成员（没写时是第一个），它是直连时流量就不走代理了。
-    // 订阅没开缓存时只打开它，不带上订阅里别的缓存设置：那些会存下访问过的域名
+    // 订阅没开缓存时只打开它，不带上订阅里别的缓存设置：那些会存下访问过的域名。
+    // 这时按订阅分开记（[cacheId]）：不分开的话，会用上在别的订阅的同名分组里选的
     final CacheFileOptions? cacheFile = singBox.experimental?.cacheFile;
     singBox.experimental = ExperimentalOptions()
-      ..cacheFile = ((cacheFile?.enabled == true ? cacheFile! : CacheFileOptions())
+      ..cacheFile = ((cacheFile?.enabled == true ? cacheFile! : (CacheFileOptions()..cacheId = cacheId))
         ..enabled = true
         ..path = null);
     final List<Inbound> inbounds = [];
@@ -506,6 +589,14 @@ class MergeSingboxConfig {
     if (mode == ProxyMode.systemProxy && isDesktop) {
       // 系统代理模式: 移除 tun,避免 auto_route 接管全部流量使系统代理失效
       result.removeWhere((ib) => ib.type == InboundType.tun);
+      // 订阅只写了 tun 的，补上系统代理要指向的入口：不然没有程序在听那个端口，全都打不开
+      if (!result.any((ib) => ib is MixedInbound)) {
+        result.add(
+          MixedInbound(tag: 'mixed-in')
+            ..listen = '127.0.0.1'
+            ..listenPort = port,
+        );
+      }
     } else {
       // interfaceName 只在 TunInbound 判别子类上
       final tun = result.whereType<TunInbound>().firstOrNull;

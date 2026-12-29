@@ -46,6 +46,10 @@ class GroupCubit extends Cubit<GroupState> {
   /// 里面的测速结果是上一次的。
   List<ClientGroup>? _previousGroups;
 
+  /// 内核正在用哪个订阅的配置。连着时换订阅，要等内核离开这次连接才换成新的：
+  /// 在那之前读到的分组还是上一个订阅的。
+  int? _connectedProfile;
+
   /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
   /// 后回来的失败会让内核删掉先回来的延迟。连接和订阅也在键里，上一条连接上的请求不共用。
   ///
@@ -75,6 +79,7 @@ class GroupCubit extends Cubit<GroupState> {
             if (s.$1 is! ProxyStarted) {
               _connection++;
               _previousGroups = s.$2;
+              _connectedProfile = _profileCubit.state.profileId;
             }
             refresh();
           }),
@@ -88,6 +93,8 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
+    if (proxyState is! ProxyStarted) _connectedProfile = profileId;
+    _connectedProfile ??= profileId;
     // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新
     if (proxyState case ProxyStopped(:final errMessage?)
         when profileId > 0 &&
@@ -102,7 +109,9 @@ class GroupCubit extends Cubit<GroupState> {
     // 缓存未命中时触发加载（加载完成后经 stream 回调再次 refresh）
     _subscriptionItemCubit.ensureLoaded(profileId);
     final allClientGroups = _vpnBloc.state.groups ?? const <ClientGroup>[];
-    if (allClientGroups.isNotEmpty) {
+    if (allClientGroups.isNotEmpty &&
+        !identical(allClientGroups, _previousGroups) &&
+        _connectedProfile == profileId) {
       SettingsStorage().rememberSelectedOutbounds(profileId, {
         for (final group in allClientGroups)
           if (group.type == OutboundType.selector && group.selected.isNotEmpty) group.tag: group.selected,

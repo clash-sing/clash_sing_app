@@ -44,6 +44,12 @@ class _FakeProfileCubit extends ProfileCubit {
   ProfileState get state => _state;
 }
 
+class _SwitchingProfileCubit extends ProfileCubit {
+  _SwitchingProfileCubit() : super(vpnBloc: _FakeVpnBloc(), initialProfileId: 1);
+
+  void push(int id) => emit(ProfileState(profileId: id));
+}
+
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
   _FakeSubscriptionItemCubit(this._state);
 
@@ -135,6 +141,33 @@ void main() {
     await pumpEventQueue();
     expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-b', 'video': 'proxy'});
     expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+  });
+
+  test('连着时换了订阅：内核重启、分组换成新的之前，不把上一个订阅选着的节点记到新订阅名下', () async {
+    ClientGroup selecting(String node) => ClientGroup(
+      tag: 'proxy', type: 'selector', selectable: true, selected: node, isExpand: false, items: const [], //
+    );
+    final old = [selecting('node-a')];
+    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: old));
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'});
+
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+    vpn.push(VpnState(proxyState: const ProxyStarting(), groups: old));
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: old));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty, reason: '分组还是上一次连接留下的');
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
   });
 
   test('主页叫人先更新订阅的两种失败（配置起不来、配置文件读不到）：不再记着选的节点，更新不能被它拦住；别的原因没连上时留着', () async {
