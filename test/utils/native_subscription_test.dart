@@ -480,6 +480,22 @@ void main() {
           expect(outbound(merged, 'main')['default'], 'wg');
         });
 
+        for (final (name, selected) in [
+          ('没选过', const <String, String>{}),
+          ('选过的节点没了', {'main': 'node-gone'}),
+        ]) {
+          test('子分组去掉它以后才走代理、主分组$name：主分组改用子分组，不走直连', () async {
+            final config = subscription();
+            wireguard(config, main: ['direct', 'child']);
+            (config['outbounds'] as List).add({'type': 'selector', 'tag': 'child', 'outbounds': ['wg', 'node-a']});
+            final id = await add(config);
+            if (selected.isNotEmpty) SettingsStorage().rememberSelectedOutbounds(id, selected);
+            final merged = await merge(id);
+            expect(outbound(merged, 'child')['default'], service ? 'node-a' : isNull);
+            expect(outbound(merged, 'main')['default'], 'child');
+          });
+        }
+
         test('导入检查用的配置也去掉它', () async {
           final config = subscription();
           wireguard(config, main: ['wg', 'direct', 'node-a'], main_: 'wg');

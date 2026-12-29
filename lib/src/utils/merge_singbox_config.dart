@@ -63,9 +63,10 @@ class MergeSingboxConfig {
           _addTun(singBox, await _templateTun());
         }
         _complete(singBox, restrict: restrict, usesTun: usesTun);
-        _keepSelected(singBox, entry.id);
-        // 走不走代理按用户选着的节点看，所以在恢复它们之后
+        // 走不走代理按用户选着的节点看，所以先恢复它们；要不要换，看去掉用不了的以后
+        final List<SelectorOutbound> unset = _restoreSelected(singBox, entry.id);
         _leaveOut(singBox, unusable);
+        _avoidDirect(singBox, unset);
         _fillFinal(singBox);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);
@@ -119,7 +120,7 @@ class MergeSingboxConfig {
   /// 上次写配置时用的 [_selectionOf]；这次启动以后还没有写过时为 null。
   static Object? _mergedSelection;
 
-  /// 连接前调用：写配置以后又换过节点的，重写一次，见 [_keepSelected]。
+  /// 连接前调用：写配置以后又换过节点的，重写一次，见 [_restoreSelected]。
   ///
   /// 只在 [_kernelRunsAsService] 为真的平台需要：升级 App 时旧的内核还在运行，它没开缓存，
   /// 在它上面换的节点只有界面记着。别的平台上内核总是自己记着。
@@ -134,13 +135,13 @@ class MergeSingboxConfig {
   /// 内核先用自己缓存里记着的，没有时才用默认成员。缓存里可能没有：升级前的内核没开缓存、
   /// 缓存文件没了。那时回到订阅写的默认成员（没写时是第一个），它是直连时流量就不走代理了。
   ///
-  /// 选着的节点已经不在组里、默认成员又不走代理的，换成组里第一个走代理的；没选过的只管主页显示的那个组。
-  static void _keepSelected(SingBox singBox, int profileId) {
+  /// 返回没有可恢复的组，由 [_avoidDirect] 换：选着的节点已经不在组里的，和没选过的主页显示的那个组。
+  static List<SelectorOutbound> _restoreSelected(SingBox singBox, int profileId) {
     final Map<String, SelectorOutbound> selectors = {
       for (final outbound in singBox.outbounds.whereType<SelectorOutbound>()) outbound.tag: outbound,
     };
     // 没有手动选择组就没有可写的；一个组都没有时 defaultGroup 会抛错，配置写不出来
-    if (selectors.isEmpty) return;
+    if (selectors.isEmpty) return const [];
     final settings = SettingsStorage();
     final Map<String, String>? saved = settings.everSelectedOutboundsFor(profileId);
     Map<String, String> selected = saved ?? const {};
@@ -166,6 +167,12 @@ class MergeSingboxConfig {
     // 主页显示的那个组，没选过、订阅也没写默认成员时一样换。别的组把直连排在第一位常常是有意的，不动
     final SelectorOutbound? main = selectors[singBox.defaultGroup];
     if (main != null && !selected.containsKey(main.tag) && (main.default_ ?? '').isEmpty) gone.add(main);
+    return gone;
+  }
+
+  /// [unset] 里默认成员不走代理的组，换成组里第一个走代理的。
+  static void _avoidDirect(SingBox singBox, List<SelectorOutbound> unset) {
+    final List<SelectorOutbound> gone = [...unset];
     final Map<String, Outbound> byTag = {for (final outbound in singBox.outbounds) outbound.tag: outbound};
     // 上面一层要不要换，看下面一层换过以后的：换过一组就从头再看一遍。换过的不再看，有同名的出站时也会结束
     while (true) {
