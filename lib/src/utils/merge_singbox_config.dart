@@ -98,6 +98,8 @@ class MergeSingboxConfig {
     final Map<String, SelectorOutbound> selectors = {
       for (final outbound in singBox.outbounds.whereType<SelectorOutbound>()) outbound.tag: outbound,
     };
+    // 没有手动选择组就没有可写的；一个组都没有时 defaultGroup 会抛错，配置写不出来
+    if (selectors.isEmpty) return;
     final settings = SettingsStorage();
     Map<String, String> selected = settings.selectedOutboundsFor(profileId);
     if (selected.isEmpty) {
@@ -588,11 +590,13 @@ class MergeSingboxConfig {
     }
     if (mode == ProxyMode.systemProxy && isDesktop) {
       // 系统代理模式: 移除 tun,避免 auto_route 接管全部流量使系统代理失效
+      final String? tunTag = result.whereType<TunInbound>().firstOrNull?.tag;
       result.removeWhere((ib) => ib.type == InboundType.tun);
-      // 订阅只写了 tun 的，补上系统代理要指向的入口：不然没有程序在听那个端口，全都打不开
+      // 订阅只写了 tun 的，补上系统代理要指向的入口：不然没有程序在听那个端口，全都打不开。
+      // 沿用 tun 的 tag：订阅的规则按 tag 匹配入站，换了 tag 就都不命中
       if (!result.any((ib) => ib is MixedInbound)) {
         result.add(
-          MixedInbound(tag: 'mixed-in')
+          MixedInbound(tag: tunTag ?? 'mixed-in')
             ..listen = '127.0.0.1'
             ..listenPort = port,
         );

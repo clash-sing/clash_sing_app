@@ -167,11 +167,30 @@ void main() {
 
     test('订阅只写了 tun：systemProxy 模式补一个只监听本机的入口，系统代理指向的端口上有人在听', () {
       final result = MergeSingboxConfig.applyModeToInbounds(
-        [TunInbound(tag: 'tun')], ProxyMode.systemProxy, 7890, isDesktop: true,
+        [TunInbound(tag: 'tun-in')], ProxyMode.systemProxy, 7890, isDesktop: true,
+      );
+      expect(result.single.toJson(), {
+        'type': 'mixed', 'tag': 'tun-in', 'listen': '127.0.0.1', 'listen_port': 7890, //
+      }, reason: '订阅的规则按 tun 的 tag 匹配入站，换了 tag 就都不命中');
+    });
+
+    test('订阅没有写入站：systemProxy 模式补的入口 tag 是 mixed-in', () {
+      final result = MergeSingboxConfig.applyModeToInbounds(
+        [], ProxyMode.systemProxy, 7890, isDesktop: true,
       );
       expect(result.single.toJson(), {
         'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 7890, //
       });
+    });
+
+    test('订阅自己写了 mixed：systemProxy 模式不补入口，tag 不变，有没有 tun 都一样', () {
+      for (final hasTun in [true, false]) {
+        final result = MergeSingboxConfig.applyModeToInbounds(
+          [if (hasTun) TunInbound(tag: 'tun-in'), MixedInbound(tag: 'local')],
+          ProxyMode.systemProxy, 7890, isDesktop: true,
+        );
+        expect(result.single.toJson(), {'type': 'mixed', 'tag': 'local', 'listen_port': 7890});
+      }
     });
 
     test('订阅只写了 tun：tun 模式不多开端口', () {
@@ -877,7 +896,7 @@ void main() {
       test('只记了主页写的那一个，隔着几层分组：选最短的一条路，别的分组不动', () async {
         final id = await add([
           {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'video', 'asia']},
-          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'proxy', 'asia']},
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'asia']},
           {'type': 'selector', 'tag': 'asia', 'outbounds': ['direct', 'japan']},
           {'type': 'selector', 'tag': 'japan', 'outbounds': ['direct', 'node-a', 'node-b']},
         ]);
@@ -887,6 +906,19 @@ void main() {
           [for (final tag in ['proxy', 'video', 'asia', 'japan']) defaultOf(merged, tag)],
           ['asia', null, 'japan', 'node-b'], //
         );
+      });
+
+      test('只记了主页写的那一个，订阅更新后一个组都没有：配置照常写出来', () async {
+        final id = await profileRepo.addProfile(
+          entry: _entryOf('示例订阅'),
+          configJson: _subscription(
+            outbounds: [
+              {'type': 'socks', 'tag': 'only-node', 'server': 'example.com', 'server_port': 1083},
+            ],
+          ),
+        );
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'proxy', mode: 'Rule');
+        expect(_outboundOf(await mergeAndRead(), 'only-node'), isNotNull);
       });
 
       test('合并以后又换了节点：连接前补写；没有换就不重写', () async {
