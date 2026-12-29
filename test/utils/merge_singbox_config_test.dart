@@ -1602,22 +1602,41 @@ void main() {
             ((merged['route'] as Map)['rules'] as List).cast<Map<String, dynamic>>();
 
         for (final service in [true, false]) {
-          test('tun 接过 mixed 入站的 tag，按 tag 匹配的规则照样命中（系统服务启动内核：$service）', () async {
+          test('只认某个入站的规则，对 tun 也生效；从本地端口进来的照旧（系统服务启动内核：$service）', () async {
             final merged = await mergeWith(
               service: service,
               rules: [
-                {'inbound': 'mixed-in', 'action': 'sniff'},
                 {'inbound': 'mixed-in', 'action': 'route', 'outbound': 'proxy'},
+                {
+                  'type': 'logical',
+                  'mode': 'and',
+                  'rules': [
+                    {'inbound': ['mixed-in']},
+                    {'port': [443]},
+                  ],
+                  'action': 'route',
+                  'outbound': 'proxy',
+                },
               ],
             );
-            expect(tunOf(merged)['tag'], 'mixed-in');
+            final String tag = tunOf(merged)['tag'];
             expect(tunOf(merged)['auto_route'], isTrue);
             final tags = [for (final inbound in merged['inbounds'] as List) (inbound as Map)['tag']];
-            expect(tags, hasLength(2));
-            expect(tags.toSet(), hasLength(2), reason: '重名的入站内核不接受');
+            expect(tags, [tag, 'mixed-in']);
+            final [single, nested] = rulesOf(merged).sublist(rulesOf(merged).length - 2);
+            expect(single['inbound'], ['mixed-in', tag]);
+            expect((nested['rules'] as List).first, {'inbound': ['mixed-in', tag]});
             expect((merged['route'] as Map)['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
           });
         }
+
+        test('系统代理模式：不补 tun，路由和 DNS 也不动', () async {
+          CsSettingsStorage().proxyMode = ProxyMode.systemProxy;
+          final merged = await mergeWith();
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['type']), ['mixed']);
+          expect((merged['route'] as Map)['rules'], isEmpty);
+          expect(merged['dns'], isEmpty);
+        });
 
         test('一个入站都没有：也补上', () async {
           final merged = await mergeWith(inbounds: const []);
@@ -1637,28 +1656,44 @@ void main() {
           expect(rules[4], own);
         });
 
-        test('域名交给节点解析：App 查到的是 fakeip，订阅只写了本地 DNS 时也不会拿到被改过的地址', () async {
-          for (final dns in [
-            <String, dynamic>{},
-            {
+        test('域名交给节点解析：App 查到的是 fakeip，不是本地 DNS 给的地址', () async {
+          final merged = await mergeWith();
+          expect(merged['dns'], {
+            // 默认的 DNS 服务器不能是 fakeip
+            'servers': [
+              {'type': 'local', 'tag': 'system'},
+              {'type': 'fakeip', 'tag': 'app-fakeip', 'inet4_range': '198.18.0.0/15', 'inet6_range': 'fc00::/18'},
+            ],
+            'rules': [
+              {'query_type': ['HTTPS', 'SVCB'], 'action': 'predefined', 'rcode': 'NOERROR'},
+              {'domain_suffix': ['lan', 'local'], 'action': 'route', 'server': 'system'},
+              {'query_type': ['A', 'AAAA'], 'action': 'route', 'server': 'app-fakeip'},
+            ],
+          });
+          final cache = (merged['experimental'] as Map)['cache_file'] as Map;
+          expect(cache['enabled'], isTrue);
+          expect(cache['store_fakeip'], isTrue, reason: '重连以后系统还缓存着上一次的 fakeip');
+        });
+
+        test('订阅写了 DNS：服务器都留着，节点的地址用不经过节点的那个查；规则不留，内核会拒收', () async {
+          final merged = await mergeWith(
+            dns: {
               'servers': [
-                {'type': 'udp', 'tag': 'own', 'server': '192.0.2.1'},
+                {'type': 'https', 'tag': 'far', 'server': '192.0.2.1', 'detour': 'proxy'},
+                {'type': 'udp', 'tag': 'near', 'server': '192.0.2.2'},
               ],
+              'rules': [
+                {'ip_is_private': true, 'action': 'route', 'server': 'near'},
+                {'domain': ['example.com'], 'action': 'route', 'server': 'near', 'strategy': 'ipv4_only'},
+              ],
+              'final': 'far',
             },
-          ]) {
-            final merged = await mergeWith(dns: dns);
-            final servers = ((merged['dns'] as Map)['servers'] as List).cast<Map<String, dynamic>>();
-            expect(servers, hasLength(2));
-            expect(servers.first['type'], dns.isEmpty ? 'local' : 'udp', reason: '默认的 DNS 服务器不能是 fakeip');
-            expect(servers.last['type'], 'fakeip');
-            final rule = ((merged['dns'] as Map)['rules'] as List).first as Map;
-            expect(rule['server'], servers.last['tag']);
-            // 有两个以上 DNS 服务器时，内核要求写明用哪一个解析节点的地址
-            expect((merged['route'] as Map)['default_domain_resolver'], servers.first['tag']);
-            final cache = (merged['experimental'] as Map)['cache_file'] as Map;
-            expect(cache['enabled'], isTrue);
-            expect(cache['store_fakeip'], isTrue, reason: '重连以后系统还缓存着上一次的 fakeip');
-          }
+          );
+          final dns = merged['dns'] as Map;
+          expect((dns['servers'] as List).map((e) => (e as Map)['tag']), ['far', 'near', 'app-fakeip']);
+          expect(dns['final'], 'far');
+          expect((merged['route'] as Map)['default_domain_resolver'], 'near');
+          expect(jsonEncode(dns['rules']), isNot(anyOf(contains('ip_is_private'), contains('strategy'))));
         });
 
         test('订阅自己写了 fakeip：DNS 不动', () async {
