@@ -63,12 +63,13 @@ class MergeSingboxConfig {
           _addTun(singBox, await _templateTun());
         }
         _complete(singBox, restrict: restrict, usesTun: usesTun);
-        // 走不走代理按用户选着的节点看，所以先恢复它们。去掉用不了的之前、之后各换一次：
-        // 剩下的成员走不走代理要看换过以后的，去掉以后又可能多出要换的
+        // 走不走代理按用户选着的节点看，所以先恢复它们。做两遍：外层分组能换成哪个，
+        // 要看里层分组去掉用不了的、换过以后走不走代理
         final List<SelectorOutbound> unset = _restoreSelected(singBox, entry.id);
-        _avoidDirect(singBox, unset);
-        _leaveOut(singBox, unusable);
-        _avoidDirect(singBox, unset);
+        for (int i = 0; i < 2; i++) {
+          _leaveOut(singBox, unusable);
+          _avoidDirect(singBox, unset);
+        }
         _fillFinal(singBox);
         await _mergeRules(singBox, entry.id);
         await _mergeLog(singBox);

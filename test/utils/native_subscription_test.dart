@@ -508,6 +508,29 @@ void main() {
           expect(outbound(merged, 'main')['default'], service ? 'child' : 'wg');
         });
 
+        test('主分组没选过、第一个是子分组，子分组去掉它以后走代理：主分组还用子分组，不换别的节点', () async {
+          final config = subscription();
+          wireguard(config, main: ['child', 'node-a']);
+          (config['outbounds'] as List).add({'type': 'selector', 'tag': 'child', 'outbounds': ['wg', 'node-a']});
+          final merged = await merge(await add(config));
+          expect(outbound(merged, 'child')['default'], service ? 'node-a' : isNull);
+          expect(outbound(merged, 'main')['default'], isNull, reason: '第一个成员就是子分组');
+        });
+
+        test('隔着两层分组：最里层去掉它、中间一层换成走代理的以后，主分组也不再用它', () async {
+          final config = subscription();
+          wireguard(config, main: ['wg', 'middle'], main_: 'wg');
+          (config['outbounds'] as List).addAll([
+            {'type': 'selector', 'tag': 'middle', 'outbounds': ['direct', 'leaf']},
+            {'type': 'selector', 'tag': 'leaf', 'outbounds': ['wg', 'node-a']},
+          ]);
+          final id = await add(config);
+          SettingsStorage().rememberSelectedOutbounds(id, {'middle': 'node-gone'});
+          final merged = await merge(id);
+          expect(outbound(merged, 'middle')['default'], 'leaf');
+          expect(outbound(merged, 'main')['default'], service ? 'middle' : 'wg');
+        });
+
         test('导入检查用的配置也去掉它', () async {
           final config = subscription();
           wireguard(config, main: ['wg', 'direct', 'node-a'], main_: 'wg');
