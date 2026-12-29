@@ -43,6 +43,9 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   final DateTime Function() _clock;
 
+  /// 连接前问一次：连上也不能上网时返回原因，不去连。
+  final Future<String?> Function()? _whyNotStart;
+
   bool get _echoPending {
     final at = _cancelledAt;
     if (at == null) return false;
@@ -62,7 +65,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   /// 要不要接收流量状态（见 [VpnTrafficWatchChanged]）。
   bool _watchTraffic = true;
 
-  VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock})
+  VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock, this._whyNotStart})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _clock = clock ?? DateTime.now,
       super(const VpnState()) {
@@ -129,7 +132,10 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) {
     if (_cancelledAt != null) _restartedAfterCancel = true;
-    return _run(() => _singBox.startVpn(), 'startVpn', fromStart: true);
+    return _run(() async {
+      if (await _whyNotStart?.call() case final String reason) throw Exception(reason);
+      await _singBox.startVpn();
+    }, 'startVpn', fromStart: true);
   }
 
   Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) {

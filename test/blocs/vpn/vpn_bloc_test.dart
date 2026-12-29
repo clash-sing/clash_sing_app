@@ -336,6 +336,25 @@ void main() {
       expect(bloc.state.failure, VpnErrorKind.other);
     });
 
+    test('生效的配置连上也不能上网：不去连，写成连接失败和原因', () async {
+      String? reason = 'no tun inbound in the config';
+      final bloc = VpnBloc(singBox: fake, whyNotStart: () async => reason);
+      addTearDown(bloc.close);
+      bloc.add(const VpnInitRequested());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      expect(fake.calls, isNot(contains('startVpn')));
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.errorIsFailure, isTrue);
+      expect('${bloc.state.error}', contains(reason));
+
+      reason = null;
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      expect(fake.calls, contains('startVpn'));
+    });
+
     test('startVpn 抛错（没给 VPN 权限）：记；连拒两次都报出错误（手机上是播报，宽屏是提示条）', () async {
       final bloc = await createInitializedBloc();
       fake.startError = Exception('PlatformException(VPN_PERMISSION_DENIED, denied, null, null)');
