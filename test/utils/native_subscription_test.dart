@@ -564,21 +564,62 @@ void main() {
         Json enabled([String? id]) => subscription()
           ..['experimental'] = {'cache_file': {'enabled': true, 'cache_id': ?id}};
 
-        test('升级时正在用的订阅接着用原来的那一份，别的各用各的', () async {
-          final current = await add(enabled());
-          final other = await add(enabled());
-          final template = await add(enabled('cache_db')); // 常见模板写的都是同一个名字
-          expect(cache(await merge(current))['cache_id'], isNull);
-          final ids = [cache(await merge(other))['cache_id'], cache(await merge(template))['cache_id']];
-          expect(ids.toSet(), hasLength(2));
-          expect(ids, isNot(contains(anyOf(isNull, 'cache_db'))));
-          // 切走再切回，还是各自那一份
-          expect(cache(await merge(current))['cache_id'], isNull);
-          expect(cache(await merge(other))['cache_id'], ids.first);
+        // 旧版本里所有订阅共用一份缓存，各分组选着的节点和出站模式只有它记着
+        test('从旧版本升级：已有的订阅都接着用原来的那一份，后加的各用各的', () async {
+          final before = [await add(enabled()), await add(enabled('own')), await add(enabled())];
+          Future<List<Object?>> written() async => [for (final id in before) cache(await merge(id))['cache_id']];
+          expect(await written(), [null, 'own', null], reason: '旧版本记在订阅自己写的名字下面');
+
+          // 常见模板写的都是同一个名字
+          final added = [await add(enabled()), await add(enabled('own')), await add(enabled('own'))];
+          final ids = [for (final id in added) cache(await merge(id))['cache_id']];
+          expect(ids.toSet(), hasLength(3));
+          expect(ids, isNot(contains(anyOf(isNull, 'own'))));
+          // 切走再切回，还是原来的
+          expect(await written(), [null, 'own', null]);
+          expect(cache(await merge(added.first))['cache_id'], ids.first);
         });
 
-        test('升级时正在用的订阅自己写了名字的：接着用它', () async {
-          expect(cache(await merge(await add(enabled('own'))))['cache_id'], 'own');
+        test('从旧版本升级：删掉、改名、更新以后，剩下的仍用原来的那一份', () async {
+          final [current, other, third] = [await add(enabled()), await add(enabled()), await add(enabled())];
+          await merge(current);
+          await profiles.deleteProfile(current);
+          final renamed = profiles.getProfile(other)!.copyWith(name: '改过的名字');
+          await profiles.updateProfile(renamed, configJson: jsonEncode(enabled()));
+          for (final id in [other, third]) {
+            expect(cache(await merge(id))['cache_id'], isNull);
+          }
+        });
+
+        for (final (format, data) in [
+          (
+            'Clash',
+            'proxies:\n  - {name: node-a, type: ss, server: example.com, port: 8388, cipher: aes-128-gcm, password: example}\n'
+                'proxy-groups:\n  - {name: 选择, type: select, proxies: [node-a, DIRECT]}\nrules: ["MATCH,选择"]\n',
+          ),
+          (
+            'Base64',
+            base64Encode(utf8.encode('ss://${base64Encode(utf8.encode('aes-128-gcm:example'))}@example.com:8388#node-a')),
+          ),
+        ]) {
+          test('从旧版本升级：$format 订阅一样，已有的用原来的那一份，后加的分开', () async {
+            Future<int> addText() async =>
+                add(jsonDecode(jsonEncode((await SingBoxConfigProvider.provide(data)).toJson())) as Json);
+            final before = [await addText(), await addText()];
+            for (final id in before) {
+              expect(cache(await merge(id)), allOf(containsPair('enabled', true), isNot(contains('cache_id'))));
+            }
+            expect(cache(await merge(await addText()))['cache_id'], isNotNull);
+          });
+        }
+
+        test('全新安装：每个订阅各用各的', () async {
+          await MergeSingboxConfig.merge(); // 第一次打开 App，还没有订阅
+          final ids = [
+            for (final id in [await add(enabled()), await add(enabled())]) cache(await merge(id))['cache_id'],
+          ];
+          expect(ids.toSet(), hasLength(2));
+          expect(ids, isNot(contains(isNull)));
         });
 
         test('没写缓存的订阅也分开', () async {
@@ -736,6 +777,7 @@ proxies:
   // 通知栏换节点只有内核记下，App 的记录可能是旧的。内核先用自己记的，条件是它的那一份不换名字
   test('在通知栏换过、App 还记着旧节点：换订阅、更新内容以后，内核用的还是原来那一份记录', () async {
     MergeSingboxConfig.debugKernelRunsAsService = false;
+    await MergeSingboxConfig.merge(); // 全新安装：两个订阅各用各的
     final first = await add(subscription());
     final second = await add(subscription());
     SettingsStorage().rememberSelectedOutbounds(first, {'main': 'node-a'});

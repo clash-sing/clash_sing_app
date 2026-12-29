@@ -39,6 +39,8 @@ class MergeSingboxConfig {
 
   static Future<void> merge() async {
     final repository = sl<ProfileRepository>();
+    // 每次打开 App 都先合并一次：全新安装时还没有订阅，记下的是空的
+    SettingsStorage().sharedCacheProfiles ??= {for (final profile in repository.getProfiles()) profile.id};
     final ProfileEntry? entry =
         repository.getProfile(repository.selectedProfileId ?? 0);
     if (entry != null) {
@@ -531,12 +533,12 @@ class MergeSingboxConfig {
 
   /// 内核按订阅分开记选着的节点：记在一起的话，两个订阅有同名分组时，会用上在另一个里选的，还互相盖掉。
   ///
-  /// 第一次按这个做时正在用的订阅，接着用原来的那一份：旧版本里各分组选着的节点只有内核记着。
+  /// 从旧版本升级时已有的订阅除外：那时各分组选着的节点和出站模式只有内核记着，而且记在一起，
+  /// 分开的话就丢了。它们照旧共用那一份。
   static void _splitCache(SingBox singBox, int profileId, {required bool restrict}) {
-    final settings = SettingsStorage();
-    final int keeps = settings.sharedCacheProfile ??= profileId;
+    final bool shared = SettingsStorage().sharedCacheProfiles?.contains(profileId) ?? false;
     // 由系统服务启动的内核，订阅没开缓存时以前没有记过；别的平台上总是记着
-    if (keeps == profileId && (!restrict || singBox.experimental?.cacheFile?.enabled == true)) return;
+    if (shared && (!restrict || singBox.experimental?.cacheFile?.enabled == true)) return;
     ((singBox.experimental ??= ExperimentalOptions()).cacheFile ??= CacheFileOptions()).cacheId = 'profile-$profileId';
   }
 
