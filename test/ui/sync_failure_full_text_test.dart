@@ -16,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'home/desktop_home_rig.dart';
 import 'subs/subs_page_tv_harness.dart';
 
-/// 「选中的节点配置有错，换一个节点后再更新」：下一步写在后半句，窄屏、英文、大字号下都要写全。
+/// 「选中的节点配置有错，换一个节点后再更新」：写明是哪个代理组，用户才知道去哪里换；下一步写在后半句，窄屏、英文、大字号下都要写全。
 void main() {
   setUpAll(() async {
     for (final family in ['RobotoFlex', 'Roboto']) {
@@ -31,7 +31,8 @@ void main() {
 
   const locales = [Locale('zh'), Locale('en')];
   const failure = SyncFailure.selectedNodeRejected;
-  SubscriptionItemEntry entry({bool usage = false, List<String> nodes = const []}) => SubscriptionItemEntry(
+  const group = '🎬 流媒体';
+  SubscriptionItemEntry entry({bool usage = false}) => SubscriptionItemEntry(
     profile: ProfileEntry(
       id: 1,
       userOrder: 0,
@@ -44,12 +45,14 @@ void main() {
     singBox: homeFixture(),
     syncStatus: SyncStatus.error,
     failure: failure,
-    failureNodes: nodes,
+    failureNodes: const [group],
   );
 
-  void expectWhole(WidgetTester tester, Locale locale, {String? text}) {
+  void expectWhole(WidgetTester tester, Locale locale, {bool desktopHome = false}) {
     expect(tester.takeException(), isNull);
-    final words = find.textContaining(text ?? lookupS(locale).syncFailureSelectedNodeRejected);
+    final l10n = lookupS(locale);
+    final reason = l10n.syncFailureSelectedNodeRejectedIn(group);
+    final words = find.textContaining(desktopHome ? l10n.homeSubSyncFailedBecause(reason) : l10n.syncFailedBecause(reason));
     expect(words, findsOneWidget);
     final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: words, matching: find.byType(RichText)));
     expect(paragraph.didExceedMaxLines, isFalse, reason: '没有写全');
@@ -72,8 +75,8 @@ void main() {
           rig.vpn.push(connectedState());
           await tester.pumpWidget(rig.page(phone: true, locale: locale, textScale: scale));
           await tester.pumpAndSettle();
-          final l10n = lookupS(locale);
-          expectWhole(tester, locale, text: l10n.syncFailedBecause(l10n.syncFailureSelectedNodeRejected));
+          expectWhole(tester, locale);
+          expect(find.bySemanticsLabel(RegExp(group)), findsOneWidget, reason: '读屏也要念出是哪个代理组');
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -91,7 +94,7 @@ void main() {
             rig.vpn.push(state);
             await tester.pumpWidget(rig.page(locale: locale));
             await tester.pumpAndSettle();
-            expectWhole(tester, locale);
+            expectWhole(tester, locale, desktopHome: true);
           } finally {
             debugDefaultTargetPlatformOverride = null;
           }
@@ -112,22 +115,21 @@ void main() {
                 alignment: Alignment.topLeft,
                 child: SizedBox(
                   width: 240,
-                  child: SubscriptionFailureLine(profileId: 1, entry: entry(nodes: ['🎬 流媒体']), ink: const Color(0xFF000000)),
+                  child: SubscriptionFailureLine(profileId: 1, entry: entry(), ink: const Color(0xFF000000)),
                 ),
               ),
             ),
           ),
         ),
       );
-      expectWhole(tester, locale, text: lookupS(locale).syncFailureSelectedNodeRejectedIn('🎬 流媒体'));
+      expectWhole(tester, locale);
     });
 
     testWidgets('电视的订阅页（$locale）', (tester) async {
       final page = await pumpSubsTv(tester, ids: [1], currentId: 1, locale: locale);
-      page.items.put(entry(usage: true, nodes: ['🎬 流媒体']));
+      page.items.put(entry(usage: true));
       await settleFrames(tester);
-      final l10n = lookupS(locale);
-      expectWhole(tester, locale, text: l10n.syncFailedBecause(l10n.syncFailureSelectedNodeRejectedIn('🎬 流媒体')));
+      expectWhole(tester, locale);
     });
   }
 }

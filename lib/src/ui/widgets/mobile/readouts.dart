@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -234,6 +236,10 @@ class LatencyText extends StatelessWidget {
 /// 今天，含繁体）用到的字。改了这四个词的文案，要重新裁剪字体并更新这里（有测试守着）。
 const String kDisplayCjkGlyphs = '长期不限已到今天長';
 
+/// 标志在几行字的第一行旁边、和这一行上下居中时，它上面留多少。[lineHeight] 是字号 1 倍时一行的高。
+double firstLineIconInset(BuildContext context, {required double lineHeight, required double icon}) =>
+    math.max(0, (MediaQuery.textScalerOf(context).scale(lineHeight) - icon) / 2);
+
 /// 订阅的更新状态，直接写在页面上的读数：更新中转圈，失败写红字「更新失败：原因」
 /// （原因不明时只写「更新失败」），成功时不显示。
 ///
@@ -303,7 +309,18 @@ class SyncNote extends StatelessWidget {
               // 有几行时图标在第一行旁边
               crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
-                Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: wraps
+                        ? firstLineIconInset(
+                            context,
+                            lineHeight: fontSize * (DefaultTextStyle.of(context).style.height ?? 1.2),
+                            icon: iconSize,
+                          )
+                        : 0,
+                  ),
+                  child: Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
+                ),
                 const SizedBox(width: 3),
                 Flexible(
                   child: Text(

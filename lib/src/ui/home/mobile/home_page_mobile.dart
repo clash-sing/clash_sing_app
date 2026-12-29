@@ -1428,12 +1428,22 @@ class _HomePageMobileState extends State<HomePageMobile>
                               constraints: BoxConstraints(
                                 maxWidth: math.max(
                                   0,
-                                  room.maxWidth * (subName != null && subAlarm.isNotEmpty ? 0.5 : 1) - 8,
+                                  // 换行的长句占不满时也给名字留出地方
+                                  room.maxWidth *
+                                          (subName == null
+                                              ? 1
+                                              : subAlarm.isNotEmpty
+                                              ? 0.5
+                                              : syncFailureWraps(entry?.failure)
+                                              ? 0.85
+                                              : 1) -
+                                      8,
                                 ),
                               ),
                               child: _SubSyncFailed(
                                 profileId: profileId,
                                 failure: entry?.failure,
+                                nodes: _failedNames(entry),
                                 busy: entry?.syncStatus == SyncStatus.loading,
                                 color: tone.mut,
                               ),
@@ -1770,6 +1780,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               child: _SubSyncFailed(
                 profileId: profileId,
                 failure: entry?.failure,
+                nodes: _failedNames(entry),
                 busy: entry?.syncStatus == SyncStatus.loading,
                 color: tone.mut,
               ),
@@ -2092,6 +2103,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           sync: entry?.syncStatus,
           // 看得见的那行「更新失败：原因」不进读屏（整块读成这一句），所以原因要带在这里
           failure: entry?.failure,
+          failureNodes: _failedNames(entry),
           summary: entry != null && profile != null
               ? summarizeSubscription(
                   usedBytes: entry.usedData,
@@ -2126,7 +2138,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               if (!noteBelow)
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 170),
-                  child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
+                  child: SyncNote(status: entry?.syncStatus, failure: entry?.failure, nodes: _failedNames(entry)),
                 ),
               const SizedBox(width: 4),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
@@ -2135,7 +2147,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           if (noteBelow)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
+              child: SyncNote(status: entry?.syncStatus, failure: entry?.failure, nodes: _failedNames(entry)),
             ),
           const SizedBox(height: 6),
           if (entry != null && profile != null)
@@ -2685,18 +2697,29 @@ class _HomePageMobileState extends State<HomePageMobile>
 bool _syncFailedShown(SubscriptionItemEntry? entry) =>
     entry?.syncStatus == SyncStatus.error || (entry?.syncStatus == SyncStatus.loading && entry?.failure != null);
 
+/// 主页上的失败原因里写的名字：只写代理组的（用户要去那里换节点），不写坏节点的，那些看订阅页。
+List<String> _failedNames(SubscriptionItemEntry? entry) =>
+    entry?.failure == SyncFailure.selectedNodeRejected ? entry!.failureNodes : const [];
+
 /// 鼠标操作的平台的主页上，当前订阅上一次更新失败的那一行。
 ///
 /// 这是后台的事，不影响现在的连接：写成一行次要色的小字，写明是订阅，旁边能直接重试。
 /// 警报红在主页上留给连接失败、流量用完和到期。
 class _SubSyncFailed extends StatelessWidget {
-  const _SubSyncFailed({required this.profileId, required this.failure, required this.color, this.busy = false});
+  const _SubSyncFailed({
+    required this.profileId,
+    required this.failure,
+    required this.nodes,
+    required this.color,
+    this.busy = false,
+  });
 
   /// 正在重试：这一行留着，「重试」暂时不能点。
   final bool busy;
 
   final int profileId;
   final SyncFailure? failure;
+  final List<String> nodes;
   final Color color;
 
   /// 至少要多宽：图标、「重试」都写得下，原因留三个字。
@@ -2712,23 +2735,32 @@ class _SubSyncFailed extends StatelessWidget {
     final reason = failure;
     final text = reason == null || reason == SyncFailure.other
         ? l10n.homeSubSyncFailed
-        : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason));
+        : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason, nodes: nodes));
     final style = TextStyle(fontSize: 12, height: 1.4, color: color);
     final wraps = syncFailureWraps(reason);
     return Row(
       mainAxisSize: MainAxisSize.min,
+      // 有几行时，标志和「重试」在第一行旁边
+      crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        ExcludeSemantics(child: Icon(CsIcons.syncProblem, size: 13, color: color)),
+        Padding(
+          padding: EdgeInsets.only(top: wraps ? 2 + firstLineIconInset(context, lineHeight: 12 * 1.4, icon: 13) : 0),
+          child: ExcludeSemantics(child: Icon(CsIcons.syncProblem, size: 13, color: color)),
+        ),
         const SizedBox(width: 4),
         // 失败是状态变化：读屏要播报
         Flexible(
           child: Semantics(
             liveRegion: true,
-            child: Text(
-              text,
-              maxLines: wraps ? null : 1,
-              overflow: wraps ? null : TextOverflow.ellipsis,
-              style: style,
+            child: Padding(
+              // 和「重试」上下留的一样
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                text,
+                maxLines: wraps ? null : 1,
+                overflow: wraps ? null : TextOverflow.ellipsis,
+                style: style,
+              ),
             ),
           ),
         ),

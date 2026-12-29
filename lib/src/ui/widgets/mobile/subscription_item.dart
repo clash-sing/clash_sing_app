@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
@@ -283,7 +282,7 @@ class SubscriptionFailureLine extends StatelessWidget {
             // 失败的标志（和主页订阅块里的一样）。说明有几行时在第一行旁边：
             // 一行字约 17 高，标志 14 高，差的一半留在上面
             Padding(
-              padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
+              padding: EdgeInsets.only(top: firstLineIconInset(context, lineHeight: 17, icon: 14)),
               child: Icon(CsIcons.syncProblem, size: 14, color: onDark ? tone.slowOnSel : tone.bad),
             ),
             const SizedBox(width: 4),
@@ -603,7 +602,7 @@ class _SubscriptionSkippedLineState extends State<SubscriptionSkippedLine> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: EdgeInsets.only(top: math.max(0, (MediaQuery.textScalerOf(context).scale(17) - 14) / 2)),
+                    padding: EdgeInsets.only(top: firstLineIconInset(context, lineHeight: 17, icon: 14)),
                     child: ExcludeSemantics(child: Icon(CsIcons.filterList, size: 14, color: widget.mut)),
                   ),
                   const SizedBox(width: 4),
