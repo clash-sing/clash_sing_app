@@ -7,3 +7,6 @@ const importLinkChannel = 'com.cs.clash_sing_app/import_link';
 
 /// 界面不在时更新订阅的系统任务用的通道，见 `background_subscription_update.dart`。
 const subscriptionUpdateChannel = 'com.cs.clash_sing_app/subscription_update';
+
+/// 点了通知上的「选节点」、App 已经在运行时，原生侧用来通知 Dart 的通道，见 `listenOpenProxies`。
+const openProxiesChannel = 'com.cs.clash_sing_app/open_proxies';

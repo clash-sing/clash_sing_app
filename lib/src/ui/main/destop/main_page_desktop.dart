@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
+import 'package:clash_sing_app/src/common/close_pages.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -46,7 +47,7 @@ final ValueNotifier<int> desktopSettingsRequest = ValueNotifier<int>(0);
 /// 原生菜单栏「文件 → 添加订阅… (⌘N)」触发打开添加订阅的信号（值递增即触发）。
 final ValueNotifier<int> desktopAddSubscriptionRequest = ValueNotifier<int>(0);
 
-/// 托盘菜单「选节点」触发切到节点页的信号（值递增即触发）。
+/// 托盘菜单和安卓通知的「选节点」触发切到节点页的信号（值递增即触发）。
 final ValueNotifier<int> desktopProxiesRequest = ValueNotifier<int>(0);
 
 class MainPageDesktop extends StatefulWidget {
@@ -117,33 +118,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   }
 
   /// 响应窗口外面的菜单（原生菜单栏、托盘）之前：一层一层关掉上面盖着的页或弹框，都关掉了返回 true。
-  /// 用 maybePop：没保存的表单会先问「放弃修改？」。选「放弃」接着关，选「继续编辑」留在原处。
-  Future<bool> _uncover() async {
-    final navigator = navigatorKey.currentState;
-    while (navigator != null && navigator.canPop()) {
-      final top = _topRoute(navigator);
-      await navigator.maybePop();
-      // 不让关的页也会让 maybePop 返回 true，所以看它还在不在
-      if (!top.isActive) continue;
-      final question = _topRoute(navigator);
-      if (question == top) return false;
-      await question.popped;
-      // 答案先回到表单那边，由它决定关不关自己
-      await Future<void>.delayed(Duration.zero);
-      if (top.isActive) return false;
-    }
-    return mounted;
-  }
-
-  /// 最上面的路由。谓词第一次就返回 true，不关任何东西。
-  static Route<dynamic> _topRoute(NavigatorState navigator) {
-    late Route<dynamic> top;
-    navigator.popUntil((route) {
-      top = route;
-      return true;
-    });
-    return top;
-  }
+  /// 没保存的表单会先问「放弃修改？」，选「继续编辑」就留在原处。
+  Future<bool> _uncover() async => await closePagesAbove(navigatorKey.currentState) && mounted;
 
   /// 连接请求被接受或者收掉了：侧栏的状态和开关跟着重画。
   void _onPreparing() {
