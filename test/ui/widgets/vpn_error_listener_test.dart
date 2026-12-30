@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart' show desktopHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -146,6 +150,34 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('桌面端主页上开着对话框时连接失败：照弹，主页的原因被压暗、盖住', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      trayWindowVisible = () => true;
+      desktopHomeShowsFailure.value = true;
+      addTearDown(() {
+        trayWindowVisible = windowOnScreen;
+        desktopHomeShowsFailure.value = false;
+      });
+      await initBloc(tester);
+      await pumpListener(tester);
+      unawaited(showDesktopDialog<void>(tester.element(find.byType(Scaffold)), builder: (_) => const Text('对话框')));
+      await tester.pumpAndSettle();
+      expect(find.text('对话框'), findsOneWidget);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(DesktopDialogRoute.open.value, 0);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

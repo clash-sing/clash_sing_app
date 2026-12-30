@@ -1,5 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart' show DesktopDialogRoute;
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
@@ -20,7 +21,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// 只给读屏播报一次（见 `powerHintCanShowFailure`）。电视上连接失败、主屏露在外面、电源键下面写得出原因时
 /// （没给 VPN 权限、规则集下载失败）也不弹，只播报一次（见 `tvHomeShowsFailure`）。
 /// 桌面端窗口收着（在托盘里或最小化）时连接失败也不弹，原因首页和托盘的提示文字里都写着；
-/// 主页露在外面时同样不弹（见 `desktopHomeShowsFailure`）。
+/// 主页露在外面、上面没有对话框时同样不弹（见 `desktopHomeShowsFailure`）。
 ///
 /// 根级 BlocListener；独立成 widget 便于测试。
 class VpnErrorListener extends StatelessWidget {
@@ -39,8 +40,8 @@ class VpnErrorListener extends StatelessWidget {
         // 窗口收着时不出帧，提示条要等窗口打开才出现。连接失败的原因首页和托盘都写着，那时也可能早已连上，
         // 不弹；别的命令出错（断开、切节点、切模式）没有别处写，照弹
         if (state.errorIsFailure && isDesktopPlatform && !trayWindowVisible()) return;
-        // 主页露在外面时，原因和「重试」就写在上面，读屏也会读到
-        if (state.errorIsFailure && desktopHomeShowsFailure.value) return;
+        // 主页露在外面时，原因和「重试」就写在上面，读屏也会读到。主页上开着对话框时原因被压暗、盖住，照弹
+        if (state.errorIsFailure && desktopHomeShowsFailure.value && DesktopDialogRoute.open.value == 0) return;
         // 给人看的提示按类别写：没给 VPN 权限、规则集下载失败各有一句话；
         // 其它错误认得出的写一句话，认不出的写原因（去掉异常的外壳），连接失败时前面加「连接失败：」。
         // 完整的原始文本只进日志。

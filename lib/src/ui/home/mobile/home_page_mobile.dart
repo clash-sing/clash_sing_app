@@ -91,7 +91,7 @@ HomeShellLayout homeShellLayoutOf(Size size, {double textScale = 1}) {
 /// 鼠标操作的平台：主页现在露在外面，连接失败的原因就写在上面。
 ///
 /// `VpnErrorListener` 靠它决定连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍，还盖住主页的内容）；
-/// 在别的页、被顶层页面盖住、没有订阅时照弹。
+/// 在别的页、被顶层页面盖住、没有订阅时照弹。上面开着对话框时这里仍是 true，由 `VpnErrorListener` 自己看。
 final ValueNotifier<bool> desktopHomeShowsFailure = ValueNotifier<bool>(false);
 
 /// 主页：一屏就是整个控制台。
