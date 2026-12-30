@@ -27,7 +27,8 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   /// 用于区分「已连上后断开途中报错」与「启动阶段未经连接直接经过 ProxyStopping 失败」（如 macOS）。
   bool _wasConnected = false;
 
-  /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉。
+  /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉，
+  /// Windows 上重新连接时也清掉（见 [_onStart]）。
   ///
   /// 被打断的启动随后会自己给一次结果：通常是报错（内核进程是被停掉的，启动的一方看到的是
   /// 「启动失败」），那不是连接失败，不记、不提示；也可能停止的请求没有赶上、内核还是起来了，
@@ -35,8 +36,8 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   /// 不相干的一次失败或一次连上算到它头上。
   DateTime? _cancelledAt;
 
-  /// 取消以后用户有没有又发起一次连接。发起过：回音里的报错仍然不算，但「连上了」是用户要的，
-  /// 不补停止。
+  /// 取消以后用户有没有又发起一次连接。发起过、还在等回音时：回音里的报错仍然不算，但「连上了」
+  /// 是用户要的，不补停止。
   bool _restartedAfterCancel = false;
 
   /// 等回音的时限。回音通常在停止后一秒内到；这里只是给「一直等不到」封个顶。
@@ -135,6 +136,9 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     if (_cancelledAt != null) _restartedAfterCancel = true;
     return _run(() async {
       if (await _whyNotStart?.call() case final String reason) throw Exception(reason);
+      // Windows 插件一开始启动就作废上一次，上一次的启动结果不再写状态：之后的报错和连上都是这一次的。
+      // 不能在收到不带错误的「已停止」时就清：没有重新连接时，被打断的那一次的报错可以在它之后才到
+      if (defaultTargetPlatform == TargetPlatform.windows) _cancelledAt = null;
       await _singBox.startVpn();
     }, 'startVpn', fromStart: true);
   }

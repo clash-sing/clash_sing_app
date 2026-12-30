@@ -155,7 +155,64 @@ void main() {
       expect(bloc.state.failure, VpnErrorKind.other);
     });
 
+    test('取消以后只收到不带错误的已停止，重新连接又失败：记下失败和原因，回到已停止', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopped(errMessage: 'boom'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStopped>(), reason: '新的一次失败，不能停在连接中');
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.failureDetail, 'boom');
+    });
+
+    test('取消以后只收到不带错误的已停止，重新连接连上了：不补停止', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStarted>());
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(1));
+    });
+
+    test('取消以后重新连接，又取消：迟到的报错不算失败，也不弹提示', () async {
+      final (bloc, errors) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStarting());
+      await pumpEventQueue();
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStopped>());
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+    });
+
     test('取消以后马上重新连接，被打断的那一次的错这时才到：不算这一次的失败，状态不动；连上以后不补停止', () async {
+      // Windows 插件重新启动时就作废上一次，不会有这个顺序
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       final (bloc, errors) = await cancelled();
       fake.proxyStateController.add(const ProxyStopped());
       await pumpEventQueue();
