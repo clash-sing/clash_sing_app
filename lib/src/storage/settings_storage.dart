@@ -236,8 +236,8 @@ class SettingsStorage {
   String? get lastAutoUpdateCheckDay => storage.getString(_Keys.lastAutoUpdateCheckDay);
   set lastAutoUpdateCheckDay(String day) => storage.setString(_Keys.lastAutoUpdateCheckDay, day);
 
-  /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。内核用上以后清掉；进程中途被系统结束时
-  /// 留着，由下一次后台更新或打开 App 时补做（见 background_subscription_update.dart）。
+  /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。打开 App 时让内核用上，再清掉
+  /// （见 background_subscription_update.dart）。
   bool get backgroundUpdateUnapplied => storage.getBool(_Keys.backgroundUpdateUnapplied);
   set backgroundUpdateUnapplied(bool value) => storage.setBool(_Keys.backgroundUpdateUnapplied, value);
 

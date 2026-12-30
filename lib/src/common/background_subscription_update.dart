@@ -47,11 +47,12 @@ Future<void> scheduleBackgroundUpdate(DateTime? next, {DateTime? now}) async {
 int? _delayMs(DateTime? next, DateTime now) =>
     next == null ? null : (next.difference(now) + _uiFirst).inMilliseconds;
 
-/// 更新到期的订阅；选中订阅的内容变了时，等新配置写好再让内核重载。返回下一次该更新的时间。
+/// 更新到期的订阅；选中订阅的内容变了时，等新配置写好。返回下一次该更新的时间。
 ///
-/// 选中的放到最后更新，更新完马上重载：重载时网络会断一下，这时没有别的订阅在下载。
+/// 不让内核重载：重载要先关隧道，这时流量走直连，新内容启动不了或一直在等规则集下载时更久，
+/// 而用户不在看。旧的连接接着用，下次打开 App 时用上新内容，见 [catchUpWithBackground]。
 ///
-/// [stop] 出错表示要停下：只中断下载，已经下载完的照常写完、让内核用上，不留下写到一半的东西。
+/// [stop] 出错表示要停下：只中断下载，已经下载完的照常写完，不留下写到一半的东西。
 @visibleForTesting
 Future<DateTime?> updateDueInBackground(SubscriptionAutoUpdater updater, {Completer<Never>? stop}) async {
   final items = sl<SubscriptionItemCubit>();
@@ -60,20 +61,22 @@ Future<DateTime?> updateDueInBackground(SubscriptionAutoUpdater updater, {Comple
     items.fetcher = (profile) => stop.isCompleted ? stop.future : Future.any([fetch(profile), stop.future]);
   }
   items.beforeSelectedChange = () => SettingsStorage().backgroundUpdateUnapplied = true;
-  await updater.checkDue(last: sl<ProfileRepository>().selectedProfileId);
-  await _applyToKernel(merged: await items.applied);
+  await updater.checkDue();
+  await items.applied;
   return updater.nextUpdateAt();
 }
 
-/// 后台写进的新内容内核还没有用上时，让它用上；也补做上一次被打断的。
+/// 后台写进的新内容内核还没有用上时，让它用上。界面不在前台时先不做，留到回来以后。
 ///
-/// 只看订阅内容变没变不够：被打断时新内容已经写进订阅文件，再下载一次也是「没变」，不会再合并、重载。
-Future<void> _applyToKernel({required bool merged}) async {
+/// 只看订阅内容变没变不够：后台更新时新内容已经写进订阅文件，再下载一次也是「没变」，不会再合并、重载。
+/// 后台更新可能在合并配置之前被打断，所以这里总是再合并一次。
+Future<void> _applyToKernel() async {
   final settings = SettingsStorage();
   if (!settings.backgroundUpdateUnapplied) return;
-  if (!merged) await MergeSingboxConfig.merge();
-  // 直接调插件：后台的进程里收不到内核的状态，VpnBloc 一直是「未连接」，不会自己要求重载；
-  // App 刚启动时也还没收到。内核停着时会报错，不用管：下次连接读的就是新配置
+  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) return;
+  await MergeSingboxConfig.merge();
+  // 直接调插件：App 刚启动时还没收到内核的状态，VpnBloc 是「未连接」，不会自己要求重载。
+  // 内核停着时会报错，不用管：下次连接读的就是新配置
   try {
     await sl<FlutterSingBox>().serviceReload();
   } catch (e) {
@@ -93,13 +96,13 @@ Future<void> waitForBackgroundUpdate() async {
   }
 }
 
-/// 界面进程启动、回到前台时，以及在后台有订阅到期时调用：重新读后台更新过的订阅，被打断的补做完。
-/// 补做失败时照样重读条目，异常照旧抛出。
+/// 界面进程启动、回到前台时，以及在后台有订阅到期时调用：重新读后台更新过的订阅，让内核用上新内容。
+/// 没有用上时照样重读条目，异常照旧抛出。
 Future<void> catchUpWithBackground() async {
   await waitForBackgroundUpdate();
   await sl<ProfileRepository>().refresh();
   try {
-    await _applyToKernel(merged: false);
+    await _applyToKernel();
   } finally {
     await sl<SubscriptionItemCubit>().reloadChanged();
   }

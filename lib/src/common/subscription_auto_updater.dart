@@ -173,9 +173,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   }
 
   /// 自动检查：受退避约束，串行更新全部到期订阅；绝不向调用方抛出。
-  ///
-  /// 最旧的先更新；[last] 是要放到最后的那个订阅。
-  Future<void> checkDue({int? last}) async {
+  Future<void> checkDue() async {
     // 上一轮尚未结束时直接返回（网络慢时一轮可能超过轮询周期）
     if (_checking) return;
     _checking = true;
@@ -190,8 +188,6 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
       }
       // 最旧的先更新（null = 从未更新，排最前）
       candidates.sort((a, b) {
-        if (a.id == last) return 1;
-        if (b.id == last) return -1;
         final aLast = a.lastUpdated;
         final bLast = b.lastUpdated;
         if (aLast == null && bLast == null) return 0;
