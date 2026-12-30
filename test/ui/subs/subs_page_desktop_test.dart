@@ -473,9 +473,9 @@ void main() {
     testWidgets('名字以符号或国旗开头：取后面第一个字；一个字都没有时画书签', (tester) async {
       await open(
         tester,
-        entries: [entry(profile(1, '【🇯🇵 机场】')), entry(profile(2, '🚀 fast')), entry(profile(3, '★★★'))],
+        entries: [entry(profile(1, '【🇯🇵 示例】')), entry(profile(2, '🚀 fast')), entry(profile(3, '★★★'))],
       );
-      expect(find.descendant(of: mark(1), matching: find.text('机')), findsOneWidget);
+      expect(find.descendant(of: mark(1), matching: find.text('示')), findsOneWidget);
       expect(find.descendant(of: mark(2), matching: find.text('F')), findsOneWidget);
       expect(find.descendant(of: mark(3), matching: find.byIcon(CsIcons.bookmark)), findsOneWidget);
     }, variant: desktop);

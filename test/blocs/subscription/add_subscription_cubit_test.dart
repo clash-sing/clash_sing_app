@@ -156,7 +156,7 @@ void main() {
 
     String? check(String value) => cubit.validateLink(value, 'empty', 'invalid', 'scheme');
 
-    for (final wrong in ['example.com/sub', 'https：//example.com/sub', '1.2.3.4:8080/sub', 'ftp://example.com/sub', 'htt', 'abc', 'https:/']) {
+    for (final wrong in ['example.com/sub', 'https：//example.com/sub', '192.0.2.1:8080/sub', 'ftp://example.com/sub', 'htt', 'abc', 'https:/']) {
       expect(check(wrong), 'scheme', reason: wrong);
     }
     for (final right in [

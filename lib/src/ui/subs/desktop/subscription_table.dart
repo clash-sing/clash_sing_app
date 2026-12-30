@@ -527,7 +527,7 @@ class SubscriptionMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 机场的名字常以括号、星号、火箭这类符号开头：取第一个字母、数字或汉字
+    // 订阅的名字常以括号、星号、火箭这类符号开头：取第一个字母、数字或汉字
     final letter = _letter.stringMatch(name)?.toUpperCase();
     const white = Color(0xFFFFFFFF);
     return Container(
