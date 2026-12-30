@@ -306,6 +306,12 @@ class DesktopPanelButton extends StatelessWidget {
       onTap: onTap,
       child: CapsuleLabel(label, size: _size, color: ink),
     );
-    return Visibility.maintain(visible: !hidden, child: button);
+    return Visibility(
+      visible: !hidden,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: button,
+    );
   }
 }

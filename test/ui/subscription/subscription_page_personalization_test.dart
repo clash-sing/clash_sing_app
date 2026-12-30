@@ -2008,6 +2008,15 @@ void main() {
         expect(find.byKey(const ValueKey('cancel-save')), findsOneWidget);
         expect(find.byKey(below), paintsNothing);
         expect(tester.getRect(find.byKey(save)), place);
+        for (var i = 0; i < 10; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(
+            find.ancestor(of: find.byElementPredicate((e) => e == primaryFocus?.context), matching: find.byKey(below)),
+            findsNothing,
+            reason: '键盘走到了看不见的「取消」上',
+          );
+        }
         await tester.tap(find.byKey(const ValueKey('cancel-save')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
