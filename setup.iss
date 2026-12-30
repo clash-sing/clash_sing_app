@@ -59,6 +59,9 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 [Messages]
 ; 系统太旧、处理器不对时都弹这一句；自带的那句不说需要什么系统
 WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。
+; 卸载会删掉每个账户的数据（见 CurUninstallStepChanged），自带的那句不说。向导只有中文，所以中英文写在一起。
+; 静默卸载（/SILENT、/VERYSILENT）不显示这个窗口
+ConfirmUninstall=确定要卸载 Clash Sing 吗？%n这台电脑上所有账户的 Clash Sing 订阅和设置会一起删除，不能恢复。%n只是更新的话，点「否」，直接安装新版本，订阅会保留。%n%nUninstall Clash Sing?%nThis also deletes the Clash Sing subscriptions and settings of every account on this PC. This can’t be undone.%nTo update, click No and install the new version. Your subscriptions will be kept.
 
 [Files]
 ; 主程序及其依赖。

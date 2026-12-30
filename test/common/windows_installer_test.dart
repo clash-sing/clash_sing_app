@@ -24,9 +24,10 @@ void main() {
     return null;
   }
 
+  String? section(String name) =>
+      RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1);
+
   test('Windows 10 以前的系统、32 位系统：安装程序不往下装，说明需要什么系统', () {
-    String? section(String name) =>
-        RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1);
     // 不写时安装程序放行到 Windows 7，装完打不开
     expect(section('Setup'), contains(RegExp(r'^MinVersion=10\.0$', multiLine: true)));
     expect(section('Setup'), contains(RegExp(r'^ArchitecturesAllowed=x64compatible$', multiLine: true)));
@@ -160,6 +161,20 @@ void main() {
     // 只删 Local 的话，重装后数据库里还选着旧订阅，它的配置文件却已经没了
     expect(uninstall, contains(r"'\AppData\Local\com.clashsing'"));
     expect(uninstall, contains(r"'\AppData\Roaming\com.clashsing'"));
+  });
+
+  test('卸载确认窗口说明所有账户的订阅和设置会一起删除、更新不用卸载，中英文都有', () {
+    // [Messages] 里 %n 是换行
+    final shown = RegExp(r'^ConfirmUninstall=(.*)$', multiLine: true).firstMatch(section('Messages') ?? '')?.group(1)?.split('%n');
+    expect(shown, [
+      '确定要卸载 Clash Sing 吗？',
+      '这台电脑上所有账户的 Clash Sing 订阅和设置会一起删除，不能恢复。',
+      '只是更新的话，点「否」，直接安装新版本，订阅会保留。',
+      '',
+      'Uninstall Clash Sing?',
+      'This also deletes the Clash Sing subscriptions and settings of every account on this PC. This can’t be undone.',
+      'To update, click No and install the new version. Your subscriptions will be kept.',
+    ]);
   });
 
   test('系统代理模式下没断开就卸载：关掉 App 开的系统代理，别的代理不动', () {
