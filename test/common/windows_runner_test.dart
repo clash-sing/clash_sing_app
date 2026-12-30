@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Windows 窗口程序（windows/runner）里 Dart 测试跑不到的部分，对着源码核对。
@@ -122,5 +123,19 @@ void main() {
     expect(resend, greaterThan(changed.indexOf('Win32Window::MessageHandler')));
     // 引擎收到尺寸就当成看得见：收在托盘里时要再告诉它看不见
     expect(changed.indexOf('if (first_frame_shown_) SyncVisibility();'), greaterThan(resend));
+  });
+
+  test('「代理已断开」通知：两边的通道同名；卸载时清掉的正是登记的那个名字', () {
+    final window = File('windows/runner/flutter_window.cpp').readAsStringSync();
+    expect(window, contains('kStoppedNoticeChannel[] = "$stoppedNoticeChannel"'));
+    final notice = File('windows/runner/stopped_notice.cpp').readAsStringSync();
+    final id = RegExp(r'kAppId\[\] = L"([^"]+)"').firstMatch(notice)!.group(1)!;
+    final setup = File('setup.iss').readAsStringSync();
+    expect(setup, contains("RegDeleteKeyIncludingSubkeys(HKCU, 'Software\\Classes\\AppUserModelId\\$id');"));
+    expect(setup, contains("Notifications\\Settings\\$id');"));
+    expect(setup.substring(setup.indexOf('procedure CurUninstallStepChanged')), contains('  RemoveNoticeRegistration();'));
+    // 通知上的图标
+    expect(notice, contains(r'data\\flutter_assets\\assets\\desktop\\logo.ico'));
+    expect(File('assets/desktop/logo.ico').existsSync(), isTrue);
   });
 }

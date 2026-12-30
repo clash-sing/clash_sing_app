@@ -55,6 +55,10 @@ class FlutterWindow : public Win32Window {
   // Dart 已经来取过：之后收到的直接推过去。
   bool import_link_taken_ = false;
 
+  // 「代理已断开」通知的通道（lib/src/desktop/stopped_notice.dart）
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      stopped_notice_channel_;
+
   // 第一帧已经画出来
   bool first_frame_shown_ = false;
 

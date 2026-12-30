@@ -359,6 +359,15 @@ begin
     Log('Failed to delete the auto start value');
 end;
 
+// 「代理已断开」通知用的名字和图标是 App 发第一条时登记的（windows/runner/stopped_notice.cpp），
+// 通知设置里的那一项是系统记的。和开机自启一样，只管运行卸载程序的这个用户。
+procedure RemoveNoticeRegistration();
+begin
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\AppUserModelId\com.clashsing.clash_sing_app');
+  RegDeleteKeyIncludingSubkeys(HKCU,
+    'Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\com.clashsing.clash_sing_app');
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing（订阅配置文件、MMKV）
 // 和 %AppData%\com.clashsing（Roaming，数据库 clash_sing.db；目录名来自 Runner.rc 的 CompanyName）。
 // 只删 Local 的话，重装后数据库里仍选着旧订阅，它的配置文件却已经没了。
@@ -375,6 +384,7 @@ begin
   RemoveImportLinkProtocols();
   DisableLeftoverSystemProxy();
   RemoveAutoStart();
+  RemoveNoticeRegistration();
 
   // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
   // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。

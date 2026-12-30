@@ -522,6 +522,12 @@ class SZh extends S {
   String get lostNoticeText => '重新连接时出错，现在没有走代理。点这里打开 App。';
 
   @override
+  String get stoppedNoticeTitle => '代理已断开';
+
+  @override
+  String get stoppedNoticeText => '连接意外停止，现在没有走代理。点这里打开 App。';
+
+  @override
   String get lostNoticeChannel => '意外断开提醒';
 
   @override
@@ -2551,6 +2557,12 @@ class SZhHant extends SZh {
 
   @override
   String get lostNoticeText => '重新連線時出錯，現在沒有走代理。點這裡開啟 App。';
+
+  @override
+  String get stoppedNoticeTitle => '代理已中斷連線';
+
+  @override
+  String get stoppedNoticeText => '連線意外停止，現在沒有走代理。點這裡開啟 App。';
 
   @override
   String get lostNoticeChannel => '意外中斷提醒';

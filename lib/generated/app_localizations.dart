@@ -1079,6 +1079,18 @@ abstract class S {
   /// **'重新连接时出错，现在没有走代理。点这里打开 App。'**
   String get lostNoticeText;
 
+  /// Windows 的系统通知：连着时内核或服务意外停下，窗口又不在前台。Windows 有系统代理和 Tun 两种模式，所以不写 VPN
+  ///
+  /// In zh, this message translates to:
+  /// **'代理已断开'**
+  String get stoppedNoticeTitle;
+
+  /// No description provided for @stoppedNoticeText.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接意外停止，现在没有走代理。点这里打开 App。'**
+  String get stoppedNoticeText;
+
   /// 系统通知设置里这一类通知的名字
   ///
   /// In zh, this message translates to:

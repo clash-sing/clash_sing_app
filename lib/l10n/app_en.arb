@@ -169,6 +169,8 @@
   "notificationChannelName": "Connection status",
   "lostNoticeTitle": "VPN disconnected",
   "lostNoticeText": "Couldn’t reconnect. Your traffic isn’t going through the proxy now. Tap to open the app.",
+  "stoppedNoticeTitle": "Proxy disconnected",
+  "stoppedNoticeText": "The connection stopped unexpectedly. Your traffic isn’t going through the proxy now. Click to open the app.",
   "lostNoticeChannel": "Unexpected disconnects",
   "trayShowWindow": "Show main window",
   "trayExit": "Exit",

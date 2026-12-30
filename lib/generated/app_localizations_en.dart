@@ -547,6 +547,13 @@ class SEn extends S {
       'Couldn’t reconnect. Your traffic isn’t going through the proxy now. Tap to open the app.';
 
   @override
+  String get stoppedNoticeTitle => 'Proxy disconnected';
+
+  @override
+  String get stoppedNoticeText =>
+      'The connection stopped unexpectedly. Your traffic isn’t going through the proxy now. Click to open the app.';
+
+  @override
   String get lostNoticeChannel => 'Unexpected disconnects';
 
   @override

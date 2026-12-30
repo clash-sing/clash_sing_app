@@ -7,11 +7,15 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "stopped_notice.h"
 
 namespace {
 
 // 与 Dart 侧 importLinkChannel（lib/src/constants/app_constants.dart）一致
 constexpr char kImportLinkChannel[] = "com.cs.clash_sing_app/import_link";
+
+// 与 Dart 侧 stoppedNoticeChannel 一致
+constexpr char kStoppedNoticeChannel[] = "com.cs.clash_sing_app/stopped_notice";
 
 constexpr wchar_t kInternetSettingsKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -24,6 +28,9 @@ constexpr UINT_PTR kShowFallbackTimer = 0x4353;
 
 // 系统换了桌面（锁屏、解锁、管理员确认窗口打开和关掉）
 constexpr UINT kDesktopSwitched = WM_APP + 0x101;
+
+// 点了「代理已断开」通知
+constexpr UINT kStoppedNoticeClicked = WM_APP + 0x102;
 
 // 换桌面的通知不带窗口，转给主窗口（一个进程只有一个）
 HWND g_desktop_switch_target = nullptr;
@@ -119,6 +126,41 @@ bool FlutterWindow::OnCreate() {
         import_link_taken_ = true;
         result->Success(flutter::EncodableValue(std::move(links)));
       });
+  // 「代理已断开」通知：Dart 决定发（show）和收（hide），点了以后告诉 Dart（open）
+  stopped_notice_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), kStoppedNoticeChannel,
+          &flutter::StandardMethodCodec::GetInstance());
+  stopped_notice_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "hide") {
+          stopped_notice::Hide();
+          result->Success();
+          return;
+        }
+        const auto* texts =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        if (call.method_name() != "show" || texts == nullptr) {
+          result->NotImplemented();
+          return;
+        }
+        const auto text = [texts](const char* key) {
+          const auto it = texts->find(flutter::EncodableValue(key));
+          const auto* value = it == texts->end()
+                                  ? nullptr
+                                  : std::get_if<std::string>(&it->second);
+          return value ? *value : std::string();
+        };
+        const HRESULT shown = stopped_notice::Show(
+            GetHandle(), kStoppedNoticeClicked, text("title"), text("body"));
+        if (SUCCEEDED(shown)) {
+          result->Success();
+        } else {
+          result->Error("stopped_notice", std::to_string(shown));
+        }
+      });
   // 第二个实例按这个属性找到主窗口，把链接转过来（main.cpp）
   ::SetPropW(GetHandle(), kMainWindowProp, reinterpret_cast<HANDLE>(1));
   // App 以管理员身份运行时，浏览器拉起的第二个实例权限更低：它能打开单实例互斥体，
@@ -158,6 +200,9 @@ void FlutterWindow::OnDestroy() {
     desktop_hook_ = nullptr;
   }
   import_link_channel_ = nullptr;
+  stopped_notice_channel_ = nullptr;
+  // App 退出以后点它没有反应，不留着
+  stopped_notice::Hide();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -244,6 +289,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     // 不能当成隐藏再显示：那样输入框会重新得到焦点，里面的字被全选
     case kDesktopSwitched:
       if (flutter_controller_) flutter_controller_->ForceRedraw();
+      return 0;
+
+    case kStoppedNoticeClicked:
+      if (stopped_notice_channel_) {
+        stopped_notice_channel_->InvokeMethod("open", nullptr);
+      }
       return 0;
 
     case WM_TIMER:

@@ -8,6 +8,7 @@ import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/stopped_notice.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -59,6 +60,9 @@ class _TrayBindingState extends State<TrayBinding> {
   /// 菜单里有没有换节点这一项。
   final bool _switchesNode = defaultTargetPlatform == TargetPlatform.windows;
 
+  /// 意外停下时的系统通知：只有 Windows 有。
+  final StoppedNotice? _stoppedNotice = defaultTargetPlatform == TargetPlatform.windows ? StoppedNotice() : null;
+
   /// 从托盘点了「下一个节点」、内核还没换过去：从哪个节点换到哪个。
   ({String from, String to})? _switching;
 
@@ -73,7 +77,7 @@ class _TrayBindingState extends State<TrayBinding> {
   void initState() {
     super.initState();
     _subscriptions = [
-      context.read<VpnBloc>().stream.listen((_) => _sync()),
+      context.read<VpnBloc>().stream.listen(_onVpn),
       context.read<ProfileCubit>().stream.listen((_) => _sync()),
       if (_switchesNode) context.read<GroupCubit>().stream.listen(_onGroups),
     ];
@@ -90,6 +94,7 @@ class _TrayBindingState extends State<TrayBinding> {
   @override
   void dispose() {
     _notifiers.removeListener(_sync);
+    _stoppedNotice?.dispose();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -98,6 +103,11 @@ class _TrayBindingState extends State<TrayBinding> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+
+  void _onVpn(VpnState vpn) {
+    _sync();
+    _stoppedNotice?.onState(vpn, S.of(context));
+  }
 
   void _onGroups(GroupState state) {
     _sync();
