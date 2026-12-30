@@ -4,14 +4,18 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
 import 'package:clash_sing_app/src/utils/selected_outbounds.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
@@ -380,6 +384,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       );
       final profileCubit = sl<ProfileCubit>();
       if (configChanged && updatedProfile.id == profileCubit.state.profileId) {
+        _tellIfSelectedNodeGone(profileId, before: entry?.singBox, after: result.singBox);
         // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
         // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
         // 也不影响本次同步结果——仅记日志。
@@ -430,6 +435,27 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         SnackBarUtil.showError(_failureToast(e));
       }
       return false;
+    }
+  }
+
+  /// 正在用的节点原来在，更新后的内容里没有了：说一句。换成哪个由写配置的那一步定，这里不改选择。
+  static void _tellIfSelectedNodeGone(int profileId, {required SingBox? before, required SingBox after}) {
+    final context = SnackBarUtil.messengerContext;
+    final selected = SettingsStorage().everSelectedOutboundsFor(profileId);
+    if (before == null || context == null || selected == null) return;
+    List<String>? membersOf(SingBox config, String group) =>
+        config.outbounds.whereType<SelectorOutbound>().firstWhereOrNull((s) => s.tag == group)?.outbounds;
+    // 从主页显示的那个组一层一层往里看，直到选着的不是手动选择组
+    final seen = <String>{};
+    String? group = before.groups.isEmpty ? null : before.defaultGroup;
+    while (group != null && seen.add(group)) {
+      final node = selected[group];
+      if (node == null || membersOf(before, group)?.contains(node) != true) return;
+      if (membersOf(after, group)?.contains(node) != true) {
+        SnackBarUtil.show(S.of(context).selectedNodeGone(shortName(displayNodeName(node))));
+        return;
+      }
+      group = node;
     }
   }
 

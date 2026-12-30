@@ -17,6 +17,10 @@ final class VpnState extends Equatable {
   /// 抛错。别的命令报错只走一次性的 [error]，不算连接失败。
   final VpnErrorKind? failure;
 
+  /// [failure] 的原文，和它一起记、一起清：归到「其它」的几种靠它写出原因和怎么办
+  /// （见 `VpnErrorText.sentenceOf`）。
+  final String? failureDetail;
+
   /// 这一次的 [error] 是不是连接失败本身（和 [error] 一样是一次性的）。提示条靠它决定
   /// 写不写「连接失败：」：[failure] 会一直留着，之后别的命令出错不该带这个前缀。
   final bool errorIsFailure;
@@ -34,6 +38,7 @@ final class VpnState extends Equatable {
     this.clientStatus,
     this.error,
     this.failure,
+    this.failureDetail,
     this.errorIsFailure = false,
   });
 
@@ -50,6 +55,7 @@ final class VpnState extends Equatable {
     clientStatus,
     error,
     failure,
+    failureDetail,
     errorIsFailure,
   ];
 
@@ -68,6 +74,7 @@ final class VpnState extends Equatable {
     Object? clientStatus = _unset,
     Object? error,
     Object? failure = _unset,
+    String? failureDetail,
     bool errorIsFailure = false,
   }) {
     final nextProxyState = proxyState ?? this.proxyState;
@@ -95,6 +102,10 @@ final class VpnState extends Equatable {
           identical(failure, _unset)
               ? this.failure
               : failure as VpnErrorKind?,
+      },
+      failureDetail: switch (nextProxyState) {
+        ProxyStarting() || ProxyStarted() => null,
+        _ => identical(failure, _unset) ? this.failureDetail : failureDetail,
       },
       errorIsFailure: error != null && errorIsFailure,
     );

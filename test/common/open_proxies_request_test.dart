@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
@@ -44,13 +46,18 @@ void main() {
   }
 
   Future<void> request(WidgetTester tester, [String method = 'openProxies']) async {
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(MethodCall(method)),
-      (_) {},
+    // 不等它处理完：页面拦下返回时要等下一帧
+    unawaited(
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(method)),
+        (_) {},
+      ),
     );
     await tester.pumpAndSettle();
   }
+
+  NavigatorState navigatorKeyOf(WidgetTester tester) => tester.state<NavigatorState>(find.byType(Navigator).first);
 
   testWidgets('从主页切到节点页', (tester) async {
     await pumpApp(tester, pageCanLeave: true);
@@ -83,6 +90,62 @@ void main() {
     await tester.pumpAndSettle();
     await request(tester);
     expect(find.text('盖着的页'), findsOneWidget);
+    expect(find.text('节点页'), findsNothing);
+  });
+
+  testWidgets('正在多选的页（第一次返回只退出多选）：点一次通知就切到节点页', (tester) async {
+    await pumpApp(tester, pageCanLeave: true);
+    var selecting = true;
+    navigatorKeyOf(tester).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StatefulBuilder(
+          builder: (context, setState) => PopScope(
+            canPop: !selecting,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) setState(() => selecting = false);
+            },
+            child: const Text('正在多选'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await request(tester);
+    expect(find.text('正在多选'), findsNothing);
+    expect(find.text('节点页'), findsOneWidget);
+  });
+
+  testWidgets('正在保存的表单（第一次返回只取消保存）：接着问要不要放弃；选了留下就不再问', (tester) async {
+    await pumpApp(tester, pageCanLeave: true);
+    var saving = true;
+    var questions = 0;
+    navigatorKeyOf(tester).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Builder(
+          builder: (context) => PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (saving) {
+                saving = false;
+                return;
+              }
+              questions++;
+              showDialog<void>(context: context, builder: (_) => const Text('放弃修改？'));
+            },
+            child: const Text('表单'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await request(tester);
+    expect(find.text('放弃修改？'), findsOneWidget);
+    navigatorKeyOf(tester).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('表单'), findsOneWidget);
+    expect(find.text('放弃修改？'), findsNothing);
+    expect(questions, 1);
     expect(find.text('节点页'), findsNothing);
   });
 
@@ -157,7 +220,7 @@ void main() {
       expect(branch(tester), MainPageDesktop.homeBranch);
     });
 
-    testWidgets('宽屏盖着没保存的表单：表单收到一次返回请求，日志和分支都不动', (tester) async {
+    testWidgets('宽屏盖着没保存的表单：再问一次仍不让离开就留下，日志和分支都不动', (tester) async {
       await pumpWide(tester, path: AppRouter.home, openLogs: true);
       var asked = 0;
       navigatorKey.currentState!.push(
@@ -172,7 +235,7 @@ void main() {
       await tester.pumpAndSettle();
       await request(tester);
       expect(find.text('没保存的表单'), findsOneWidget);
-      expect(asked, 1);
+      expect(asked, 2);
       navigatorKey.currentState!.popUntil((r) => r.isFirst);
       await tester.pumpAndSettle();
       expect(find.byType(LogPage), findsOneWidget);

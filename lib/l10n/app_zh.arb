@@ -545,6 +545,8 @@
   },
   "save": "保存",
   "syncFailed": "更新失败",
+  "selectedNodeGone": "节点「{node}」不在更新后的订阅里，已换成别的节点",
+  "@selectedNodeGone": {"placeholders": {"node": {"type": "String"}}},
   "configFileMissing": "配置文件读不到，更新后可用",
   "homeSubSyncFailed": "订阅上次更新失败",
   "homeSubSyncFailedBecause": "订阅上次更新失败：{reason}",

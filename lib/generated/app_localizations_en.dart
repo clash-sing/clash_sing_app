@@ -1171,6 +1171,11 @@ class SEn extends S {
   String get syncFailed => 'Update failed';
 
   @override
+  String selectedNodeGone(String node) {
+    return '“$node” is no longer in the updated subscription. Switched to another proxy';
+  }
+
+  @override
   String get configFileMissing =>
       'Can’t read the config file. Update to use it.';
 

@@ -422,6 +422,7 @@
   "proxiesAndUpdated": "{count} proxies · Updated {time}",
   "save": "Save",
   "syncFailed": "Update failed",
+  "selectedNodeGone": "“{node}” is no longer in the updated subscription. Switched to another proxy",
   "configFileMissing": "Can’t read the config file. Update to use it.",
   "homeSubSyncFailed": "Last subscription update failed",
   "homeSubSyncFailedBecause": "Last subscription update failed: {reason}",

@@ -1114,6 +1114,11 @@ class SZh extends S {
   String get syncFailed => '更新失败';
 
   @override
+  String selectedNodeGone(String node) {
+    return '节点「$node」不在更新后的订阅里，已换成别的节点';
+  }
+
+  @override
   String get configFileMissing => '配置文件读不到，更新后可用';
 
   @override
@@ -3162,6 +3167,11 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailed => '更新失敗';
+
+  @override
+  String selectedNodeGone(String node) {
+    return '節點「$node」不在更新後的訂閱裡，已換成別的節點';
+  }
 
   @override
   String get configFileMissing => '讀不到設定檔，更新後可用';

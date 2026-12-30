@@ -334,6 +334,7 @@ void main() {
       await pumpEventQueue();
       expect(bloc.state.error, isNull);
       expect(bloc.state.failure, VpnErrorKind.ruleSetDownload);
+      expect(bloc.state.failureDetail, 'initial rule-set: geoip: Get "x": timeout');
 
       fake.proxyStateController.add(const ProxyStopped());
       await pumpEventQueue();
@@ -342,6 +343,7 @@ void main() {
       fake.proxyStateController.add(const ProxyStarting());
       await pumpEventQueue();
       expect(bloc.state.failure, isNull);
+      expect(bloc.state.failureDetail, isNull);
     });
 
     test('启动失败经由断开中（macOS：连接中 → 断开中 → 带 errMessage 的已停止）：仍记为连接失败', () async {
@@ -455,6 +457,7 @@ void main() {
       bloc.add(const VpnFailureCleared());
       await pumpEventQueue();
       expect(bloc.state.failure, isNull);
+      expect(bloc.state.failureDetail, isNull);
     });
   });
 

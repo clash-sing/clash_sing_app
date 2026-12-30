@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' show profileOfItem;
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -463,6 +464,10 @@ class _SubCard extends StatelessWidget {
   static bool _updating(SubscriptionItemEntry? entry) =>
       entry != null && !entry.isLoading && entry.syncStatus == SyncStatus.loading;
 
+  /// 没有读出来的配置：写「更新后可用」，按确认键先更新，换成当前的也连不上
+  bool _missing(SubscriptionItemEntry? entry) =>
+      entry != null && !entry.isLoading && entry.singBox == null && profileOfItem(entry, profileId) != null;
+
   /// 更新这个订阅。失败不弹提示条：卡片上自己会留一行「更新失败：原因」。
   /// 已经在更新时什么都不做（按钮不变成按不了：拿着焦点的项变成按不了会丢焦点）。
   void _sync(BuildContext context) {
@@ -483,7 +488,8 @@ class _SubCard extends StatelessWidget {
         final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
           (cubit) => cubit.state.items[profileId],
         );
-        if (entry == null || entry.isLoading || entry.profile == null) {
+        final profile = entry == null || entry.isLoading ? null : profileOfItem(entry, profileId);
+        if (entry == null || profile == null) {
           // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -497,7 +503,7 @@ class _SubCard extends StatelessWidget {
             ],
           );
         }
-        return NewDayBuilder(builder: (context, now) => _buildContent(context, entry, now));
+        return NewDayBuilder(builder: (context, now) => _buildContent(context, entry.copyWith(profile: profile), now));
       },
     );
     final chipWidth = _ActionChip.widthFor(context, [l10n.tvSubUpdate, l10n.tvSubUpdating, l10n.delete]);
@@ -517,7 +523,10 @@ class _SubCard extends StatelessWidget {
               enabled: isCurrent,
               child: _CardFocus(
                 focusNode: focusNode,
-                onActivate: () => isCurrent ? _sync(context) : context.read<SubsCubit>().select(profileId),
+                onActivate: () =>
+                    isCurrent || _missing(context.read<SubscriptionItemCubit>().state.entryOf(profileId))
+                    ? _sync(context)
+                    : context.read<SubsCubit>().select(profileId),
                 child: Padding(padding: const EdgeInsets.fromLTRB(24, 18, 16, 18), child: content),
               ),
             ),
@@ -544,7 +553,7 @@ class _SubCard extends StatelessWidget {
                   semanticsLabel: l10n.deleteSubscription,
                   onActivate: () => _confirmDelete(
                     context,
-                    context.read<SubscriptionItemCubit>().state.entryOf(profileId)?.profile?.name,
+                    profileOfItem(context.read<SubscriptionItemCubit>().state.entryOf(profileId), profileId)?.name,
                   ),
                 ),
               ],
@@ -560,6 +569,7 @@ class _SubCard extends StatelessWidget {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final profile = data.profile!;
+    final missing = _missing(data);
     final ink = isCurrent ? tone.onSel : tone.ink;
     final mut = isCurrent ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
     final summary = summarizeSubscription(
@@ -594,16 +604,19 @@ class _SubCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.proxiesAndUpdated(
-                  '${profile.outboundsCount ?? '--'}',
-                  profile.lastUpdated?.formatToMinute() ?? '--',
-                ),
+                missing
+                    ? l10n.configFileMissing
+                    : l10n.proxiesAndUpdated(
+                        '${profile.outboundsCount ?? '--'}',
+                        profile.lastUpdated?.formatToMinute() ?? '--',
+                      ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: TvStyle.caption, color: mut),
               ),
               // 更新中只由「更新中」那颗胶囊表示：这里多一行转圈，文字会上下跳
-              if (data.syncStatus == SyncStatus.error) ...[
+              // 读不出配置本身不算更新失败，更新失败了照常写原因
+              if (data.syncStatus == SyncStatus.error && (!missing || data.failure != null)) ...[
                 const SizedBox(height: 8),
                 SyncNote(
                   status: data.syncStatus,

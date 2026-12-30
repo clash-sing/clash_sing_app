@@ -661,7 +661,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  /// 平板上的主页，节点那一栏列哪个代理组。用配置里的默认出站：没连接时内核还没有报代理组。默认出站
+  /// 平板和鼠标操作的平台上的主页，节点那一栏列哪个代理组。用配置里的默认出站：没连接时内核还没有报代理组。默认出站
   /// 不是代理组（直连、单个节点）时用第一个代理组；配置没读出来、里面没有代理组时为 null。
   String? _paneGroup(int profileId) =>
       context.select<SubscriptionItemCubit, String?>((c) => _paneGroupIn(c.state, profileId));
@@ -879,7 +879,9 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 连着的时候订阅没了（profileId 是 0）也照画：状态词和内核报的节点都还在，只是没有订阅那一行
     final nodeHero = _deskNode(profileId);
     // 主页只管正在用的那一个代理组（和手机主页一样）；别的组在节点页
-    final homeGroup = context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
+    // 默认出站不是代理组（直连、单个节点）时列第一个代理组，和平板一样
+    final homeGroup =
+        _paneGroup(profileId) ?? context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
     // 默认组能不能手动选。直连时 HomeProxiesCubit 是空的，看配置；一个组都没有时没有默认组
     final canPick = context.select<SubscriptionItemCubit, bool>((c) {
       final config = c.state.items[profileId]?.singBox;

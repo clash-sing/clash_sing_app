@@ -156,6 +156,11 @@ Future<SubsTvHarness> pumpSubsTv(
 class FakeSubsCubit extends SubsCubit {
   FakeSubsCubit(this.ids);
 
+  final selected = <int>[];
+
+  @override
+  void select(int profileId) => selected.add(profileId);
+
   List<int> ids;
   final deleted = <int>[];
 
@@ -179,14 +184,29 @@ class FakeSubsCubit extends SubsCubit {
 }
 
 class FakeItemCubit extends SubscriptionItemCubit {
-  void put(SubscriptionItemEntry entry) =>
+  void put(SubscriptionItemEntry entry) => putMissing(entry.copyWith(singBox: entry.singBox ?? _config));
+
+  /// 配置文件读不出来的条目（没有 singBox）
+  void putMissing(SubscriptionItemEntry entry) =>
       emit(SubscriptionItemsState(items: {...state.items, entry.profile!.id: entry}));
+
+  static final _config = SingBox.fromJson({
+    'dns': <String, dynamic>{},
+    'inbounds': <dynamic>[],
+    'route': <String, dynamic>{},
+    'outbounds': <dynamic>[],
+  });
+
+  final synced = <int>[];
+
+  @override
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
+    synced.add(profileId);
+    return true;
+  }
 
   void putName(int id, String name) {
     final profile = ProfileEntry(id: id, userOrder: id, name: name, url: 'https://example.com/sub');
-    emit(SubscriptionItemsState(items: {
-      ...state.items,
-      id: SubscriptionItemEntry(profile: profile, syncStatus: SyncStatus.success),
-    }));
+    put(SubscriptionItemEntry(profile: profile, syncStatus: SyncStatus.success));
   }
 }

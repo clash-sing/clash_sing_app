@@ -2177,6 +2177,12 @@ abstract class S {
   /// **'更新失败'**
   String get syncFailed;
 
+  /// No description provided for @selectedNodeGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点「{node}」不在更新后的订阅里，已换成别的节点'**
+  String selectedNodeGone(String node);
+
   /// No description provided for @configFileMissing.
   ///
   /// In zh, this message translates to:

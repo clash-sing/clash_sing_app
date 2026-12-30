@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/utils/protocol_name.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart' show isDirectMode;
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:flutter/semantics.dart';
@@ -762,6 +763,12 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
                   !connectPreparing.value &&
                   context.select<VpnBloc, bool>((b) => b.state.proxyState is ProxyStopped))
                 _buildNotConnectedNote(),
+              // 直连时也写一句：选着的节点照旧高亮，不写会以为还在用它。主页上嵌的那一份由主页自己写
+              if (!widget.embedded &&
+                  context.select<VpnBloc, bool>(
+                    (b) => b.state.proxyState is ProxyStarted && isDirectMode(b.state.clashMode?.currentMode),
+                  ))
+                _buildDirectNote(),
               if (_desktop && !widget.embedded) _buildToolbar(context),
               if (widget.embedded)
                 _buildEmbeddedHeader(state, controller)
@@ -1072,6 +1079,28 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
           // 上提的比例是真机上量的（这一档自带）：不提时只低约 0.7，按默认比例提会偏高
           CapsuleLabel(l10n.speedTestShort, size: CapsuleSize.header, color: tone.ink),
         ],
+      ),
+    );
+  }
+
+  /// 「直连，不经过节点」。鼠标操作的平台上和「还没有连接」那一条同一种底；触控的平台上有底色的才能点，只写字。
+  Widget _buildDirectNote() {
+    final tone = AppTone.of(context);
+    final text = Text(
+      S.of(context).directNoProxy,
+      style: TextStyle(fontSize: 12, height: 1.4, color: _dense ? tone.ink : tone.mut),
+    );
+    if (!_dense) return Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: text);
+    return LayoutBuilder(
+      builder: (context, full) => Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14 + _tableEnd(context, full.maxWidth), 8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: PointerDensity.rowRadius),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DesktopLook.textIndent, vertical: 8),
+            child: text,
+          ),
+        ),
       ),
     );
   }

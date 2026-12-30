@@ -43,26 +43,11 @@ import '../widgets/subscription_row_harness.dart' show kRowConfigJson;
 
 const _gb = 1024 * 1024 * 1024;
 
-/// 记下更新了哪几个订阅，不去下载。
-class _Items extends FakeItemCubit {
-  final synced = <int>[];
-
-  @override
-  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
-    synced.add(profileId);
-    return true;
-  }
-}
-
-/// 记下换到了哪几个订阅、有没有更新全部。
+/// 记下有没有更新全部。
 class _Subs extends FakeSubsCubit {
   _Subs(super.ids);
 
-  final selected = <int>[];
   int syncedAll = 0;
-
-  @override
-  void select(int profileId) => selected.add(profileId);
 
   @override
   Future<List<bool>> syncAll({bool toast = true}) async {
@@ -93,7 +78,7 @@ void main() {
   });
   tearDownAll(() => db.close());
 
-  late _Items items;
+  late FakeItemCubit items;
   late _Subs subs;
   late RecordingVpnBloc vpn;
   final opened = <String>[];
@@ -154,7 +139,7 @@ void main() {
     final profiles = ProfileCubit(vpnBloc: vpn, initialProfileId: 1);
     addTearDown(profiles.close);
     final all = entries ?? three();
-    items = _Items();
+    items = FakeItemCubit();
     addTearDown(items.close);
     for (final e in all) {
       items.put(e);

@@ -16,7 +16,7 @@ import '../../helpers/fake_path_provider.dart';
 void main() {
   for (final (error, text) in <(Exception, String)>[
     (const ConfigRejectedException(), '更新失败：订阅的配置有错'),
-    (const SelectedNodeRejectedException('视频'), '更新失败：代理组「视频」选中的节点配置有错，换一个节点后再更新'),
+    (const SelectedNodeRejectedException('视频'), '更新失败：代理组「视频」选中的节点配置有错，原来的内容还在。换一个节点后再更新'),
     (
       Exception('Invalid nodes cannot be skipped: route.final references node-b: x (skipped: node-b (vless): x)'),
       '更新失败：节点 node-b 配置有错或不支持',

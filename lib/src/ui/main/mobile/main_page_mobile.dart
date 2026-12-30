@@ -42,6 +42,7 @@ class MainPageMobile extends StatelessWidget {
     final proxyState = context.select<VpnBloc, ProxyState>((b) => b.state.proxyState);
     // 失败留到下一次开始连接或连上为止（见 VpnState.failure）
     final failure = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
+    final failureDetail = context.select<VpnBloc, String?>((b) => b.state.failureDetail);
     final hasError = failure != null;
     // 「没有订阅」只在内核停着时才算数：连着（或正在启停）的时候订阅没了，
     // 电源键照实际状态显示，仍然能断开
@@ -115,6 +116,7 @@ class MainPageMobile extends StatelessWidget {
                 child: PowerHintHost(
                   phase: phase,
                   failure: failure,
+                  failureDetail: failureDetail,
                   hasSubscription: hasSubscription,
                   onHome: navigationShell.currentIndex == 0,
                   // 页面内容最宽 600、居中，内容自己左右各留 14

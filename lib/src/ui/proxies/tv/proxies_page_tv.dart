@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart' show isDirectMode;
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/proxies_sort_mode.dart';
@@ -683,6 +684,10 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
         ? null
         // 自动选节点的组：节点只能看、不能选，上面写一句为什么
         : l10n.autoGroupHint;
+    // 直连时也写一句：选着的节点照旧高亮，不写会以为还在用它。节点仍能换
+    final direct =
+        connected && isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
+    final above = [if (direct) l10n.directNoProxy, ?note].join('\n');
     final grid = LayoutBuilder(
       builder: (context, constraints) {
         // 一行放几格：每格不宽于 maxCrossAxisExtent（和 SliverGridDelegateWithMaxCrossAxisExtent 同一个算法）。
@@ -802,13 +807,13 @@ class _ProxiesPageTvState extends State<ProxiesPageTv> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
-        if (note != null)
+        if (above.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, TvStyle.pageX, 10),
             child: Shake(
               signal: _noteNudge,
               child: Text(
-                note,
+                above,
                 style: TextStyle(fontSize: TvStyle.label, color: tone.mut),
               ),
             ),

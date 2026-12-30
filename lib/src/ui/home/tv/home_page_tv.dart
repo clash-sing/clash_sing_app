@@ -488,7 +488,8 @@ class _Entry extends StatelessWidget {
 }
 
 /// 节点行：连接后写当前实际用的节点（默认组一路选下去的最后一个）、它所在的组和延迟；
-/// 没连接时写「连接后才能换节点」，刚连上、分组还没到时写「请稍候」。按确认键打开节点页。
+/// 没连接时写「连接后才能换节点」，刚连上、分组还没到时写「请稍候」，直连时写「直连，不经过节点」。
+/// 按确认键打开节点页。
 class _NodeEntry extends StatelessWidget {
   const _NodeEntry({this.focusNode, this.radius});
 
@@ -501,16 +502,25 @@ class _NodeEntry extends StatelessWidget {
     final group = context.select<GroupCubit, ClientGroup?>((cubit) => cubit.state.groups.lastOrNull);
     final item = group?.items?.firstWhereOrNull((item) => item.tag == group.selected);
     void open() => context.go(AppRouter.proxies);
-    if (group == null || item == null) {
+    final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
+    // 直连时流量不经过节点，不写节点名和延迟
+    final direct =
+        connected && isDirectMode(context.select<VpnBloc, String?>((bloc) => bloc.state.clashMode?.currentMode));
+    if (direct || group == null || item == null) {
       // 已经连上、分组还没到（刚连上的那一下）：写「请稍候」，不写「连接后才能换节点」
-      final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
       return _Entry(
         key: const ValueKey('tv-home-node'),
         focusNode: focusNode,
         radius: radius,
         icon: CsIcons.public,
         title: l10n.outbounds,
-        subtitle: Text(connected ? l10n.pleaseWait : l10n.tvConnectToSwitchNode),
+        subtitle: Text(
+          direct
+              ? l10n.directNoProxy
+              : connected
+              ? l10n.pleaseWait
+              : l10n.tvConnectToSwitchNode,
+        ),
         onActivate: open,
       );
     }

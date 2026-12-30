@@ -11,7 +11,7 @@ void listenOpenProxies(GoRouter router) {
   const MethodChannel(openProxiesChannel).setMethodCallHandler((call) async {
     final home = call.method == 'openHome';
     if (!home && call.method != 'openProxies') return;
-    if (await closePagesAbove(router.routerDelegate.navigatorKey.currentState)) {
+    if (await closePagesAbove(router.routerDelegate.navigatorKey.currentState, retry: true)) {
       router.go(home ? AppRouter.home : AppRouter.proxies);
       // 带侧栏的主框架（平板、横屏的手机）里日志不是路由，换路由收不起它：由主框架自己收
       (home ? desktopHomeRequest : desktopProxiesRequest).value++;

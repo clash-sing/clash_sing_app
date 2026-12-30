@@ -9,9 +9,7 @@ import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
-import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
-import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -54,13 +52,6 @@ String updatedShort(S l10n, DateTime? at, {DateTime? now}) {
   if (at.month != today.month || at.day != today.day) return at.formatDateTime(format: 'MM-dd HH:mm');
   return l10n.todayAt(at.formatDateTime(format: 'HH:mm'));
 }
-
-/// 这一行的订阅（库里的那一行）。条目还没有时是 null。
-///
-/// 配置文件读不出来（例如重装时被删了、库还在）时条目里没有订阅行，手机、主页、电视据此不显示它；
-/// 表格里仍要有这一行，好让人更新或删除它：名字这些从库里取。
-ProfileEntry? _profileOf(SubscriptionItemEntry? entry, int profileId) =>
-    entry == null ? null : entry.profile ?? sl<ProfileRepository>().getProfile(profileId);
 
 /// 表格的列宽：名称占剩下的，其余固定。表头和每一行用同一份。
 ///
@@ -256,7 +247,7 @@ class _SubscriptionTableRowState extends State<SubscriptionTableRow> {
     final id = widget.profileId;
     final current = context.select<ProfileCubit, bool>((c) => c.state.profileId == id);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>((c) => c.state.items[id]);
-    final profile = entry == null || entry.isLoading ? null : _profileOf(entry, id);
+    final profile = entry == null || entry.isLoading ? null : profileOfItem(entry, id);
     if (entry == null || profile == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) context.read<SubscriptionItemCubit>().ensureLoaded(id);
@@ -782,7 +773,7 @@ String _openSiteLabel(S l10n, String url) {
 /// 一个订阅的菜单项（「…」和右键用同一份）：更新、编辑、复制链接、订阅主页（有的话）、删除。
 List<ContextMenuItem> subscriptionMenuItems(BuildContext context, int profileId, {required VoidCallback onDelete}) {
   final itemCubit = context.read<SubscriptionItemCubit>();
-  final profile = _profileOf(itemCubit.state.items[profileId], profileId);
+  final profile = profileOfItem(itemCubit.state.items[profileId], profileId);
   if (profile == null) return const [];
   final l10n = S.of(context);
   return [

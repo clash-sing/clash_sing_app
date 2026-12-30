@@ -11,7 +11,9 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
+import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart' show ProfileEntry;
+import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
@@ -31,6 +33,13 @@ import 'package:flutter_sing_box/flutter_sing_box.dart' show SkippedOutbound;
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// 一个订阅的那一行画什么。[entry] 还没读到时是 null。
+///
+/// 配置文件读不出来（例如重装时被删了、库还在）时条目里没有订阅行，主页据此不显示它；
+/// 订阅页里仍要有这一项，好让人更新或删除它：名字这些从库里取。
+ProfileEntry? profileOfItem(SubscriptionItemEntry? entry, int profileId) =>
+    entry == null ? null : entry.profile ?? sl<ProfileRepository>().getProfile(profileId);
 
 /// 订阅页里的一个订阅。整块能点：点它把它设为当前订阅。
 ///
@@ -61,7 +70,8 @@ class SubscriptionItem extends StatelessWidget {
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
       (cubit) => cubit.state.items[profileId],
     );
-    if (entry == null || entry.isLoading || entry.profile == null) {
+    final profile = entry == null || entry.isLoading ? null : profileOfItem(entry, profileId);
+    if (entry == null || profile == null) {
       // 未加载 / 加载中 / 错误：触发懒加载并渲染占位（与原 AsyncValue 分支一致）
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) context.read<SubscriptionItemCubit>().ensureLoaded(profileId);
@@ -70,7 +80,8 @@ class SubscriptionItem extends StatelessWidget {
     }
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final profile = entry.profile!;
+    // 没有读出来的配置：写「更新后可用」，点它先更新（和鼠标操作的平台上那一行一样）
+    final missing = entry.singBox == null;
     final current = this.current ?? selectedProfileId == profileId;
     // 深蓝底上的字反白
     final onDark = current;
@@ -84,13 +95,17 @@ class SubscriptionItem extends StatelessWidget {
     );
     // 失败行在不在：失败了，或者失败以后正在重试（这期间不收起）
     final busy = entry.syncStatus == SyncStatus.loading;
-    final failed = entry.syncStatus == SyncStatus.error || (busy && entry.failure != null);
-    final tail = l10n.proxiesAndUpdated(
-      '${profile.outboundsCount ?? '--'}',
-      // lastUpdated 为 DateTime?，空值兜底 '--'
-      // 到分钟就够了
-      profile.lastUpdated?.formatToMinute() ?? '--',
-    );
+    // 读不出来本身不算更新失败，更新失败了照常写原因
+    final failed =
+        (entry.syncStatus == SyncStatus.error && (!missing || entry.failure != null)) || (busy && entry.failure != null);
+    final tail = missing
+        ? l10n.configFileMissing
+        : l10n.proxiesAndUpdated(
+            '${profile.outboundsCount ?? '--'}',
+            // lastUpdated 为 DateTime?，空值兜底 '--'
+            // 到分钟就够了
+            profile.lastUpdated?.formatToMinute() ?? '--',
+          );
     // 导入时跳过的节点：一行次要色的小字和「查看」，和失败行里的动作一样留 48 高
     final skippedLine = SubscriptionSkippedLine(
       skipped: entry.skipped,
@@ -107,7 +122,9 @@ class SubscriptionItem extends StatelessWidget {
       // 下边只留 6：最后一行和块底之间的 14 由最下面的那道 8 的缝补上（见失败行那里）
       padding: const EdgeInsets.fromLTRB(18, 8, 8, 6),
       selected: current,
-      onTap: onTap,
+      onTap: missing
+          ? () => syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, l10n)
+          : onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -121,7 +138,7 @@ class SubscriptionItem extends StatelessWidget {
                     l10n,
                     name: profile.name,
                     current: current,
-                    sync: entry.syncStatus,
+                    sync: missing && !busy && !failed ? null : entry.syncStatus,
                     failure: entry.failure,
                     failureNodes: entry.failureNodes,
                     summary: summary,
@@ -215,7 +232,7 @@ class SubscriptionItem extends StatelessWidget {
             open: failed,
             child: Padding(
               padding: actionInset,
-              child: SubscriptionFailureLine(profileId: profileId, entry: entry, onDark: onDark, ink: ink),
+              child: SubscriptionFailureLine(profileId: profileId, entry: entry.copyWith(profile: profile), onDark: onDark, ink: ink),
             ),
           ),
           Padding(padding: actionInset, child: skippedLine),
@@ -441,7 +458,7 @@ String? syncAllSpoken(S l10n, List<bool> results) {
 /// 订阅右上角「…」里的操作：更新、编辑、订阅主页（有的话）、删除。
 Future<void> showSubscriptionMenu(BuildContext context, int profileId) {
   final itemCubit = context.read<SubscriptionItemCubit>();
-  final profile = itemCubit.state.items[profileId]?.profile;
+  final profile = profileOfItem(itemCubit.state.items[profileId], profileId);
   if (profile == null) return Future.value();
   return _showSubscriptionSheet(context, profileId, profile);
 }

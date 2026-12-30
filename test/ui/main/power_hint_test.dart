@@ -205,7 +205,7 @@ void main() {
 /// 这句话是给第一次用的人看的引导，不是常驻的装饰：连上过一次以后就不再常驻；
 /// 之后只在人点了「要连接才能用」的东西时出现几秒。
 void powerHintOnceTests() {
-  Widget host(ConnectionPhase phase, {VpnErrorKind? failure, Locale? locale, double scale = 1, bool onHome = true}) => MaterialApp(
+  Widget host(ConnectionPhase phase, {VpnErrorKind? failure, String? detail, Locale? locale, double scale = 1, bool onHome = true}) => MaterialApp(
     theme: lightTheme,
     locale: locale ?? const Locale('zh'),
     builder: (context, child) => MediaQuery(
@@ -224,6 +224,7 @@ void powerHintOnceTests() {
             child: PowerHintHost(
               phase: phase,
               failure: failure,
+              failureDetail: detail,
               hasSubscription: true,
               onHome: onHome,
               textRight: 14,
@@ -271,6 +272,35 @@ void powerHintOnceTests() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(line).data, '规则集下载失败，再点一次重试');
       await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.other));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, '再点一次重试');
+    });
+
+    for (final (locale, detail, text) in [
+      (const Locale('zh'), 'start service: listen tcp 127.0.0.1:2080: bind: address already in use', '本机的端口 2080 被别的程序占用了：关掉占用它的程序再连接。'),
+      (const Locale('zh'), 'decode config: outbounds[3]: unknown field', '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商'),
+      (const Locale('en'), 'decode config: outbounds[3]: unknown field', lookupS(const Locale('en')).connectFailBadConfigTouch),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('说得明白的其它原因（$text，$scale 倍字号）：一直写着，写得全，不写「再点一次重试」', (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(411, 890);
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            host(ConnectionPhase.failed, failure: VpnErrorKind.other, detail: detail, locale: locale, scale: scale),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.widget<Text>(line).data, text);
+          expect(tester.renderObject<RenderParagraph>(find.descendant(of: line, matching: find.byType(RichText))).didExceedMaxLines, isFalse);
+          expect(tester.takeException(), isNull);
+          await tester.pump(const Duration(seconds: 30));
+          expect(opacity(tester), 1);
+        });
+      }
+    }
+
+    testWidgets('认不出的原因：照旧只写「再点一次重试」', (tester) async {
+      await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.other, detail: 'something else'));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(line).data, '再点一次重试');
     });

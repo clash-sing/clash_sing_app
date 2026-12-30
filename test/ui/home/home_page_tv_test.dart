@@ -598,6 +598,23 @@ void main() {
     }
   });
 
+  testWidgets('直连时节点那一行写不经过节点，不写节点名；换回规则写节点名', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    final l10n = S.of(tester.element(find.byType(HomePage)));
+    final row = find.byKey(const ValueKey('tv-home-node'));
+    Finder inRow(String text) => find.descendant(of: row, matching: find.text(text));
+    Future<void> mode(String mode) async {
+      vpn.push(vpn.state.copyWith(clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await mode(ClashMode.direct);
+    expect(inRow(l10n.directNoProxy), findsOneWidget);
+    await mode('Rule');
+    expect(inRow(l10n.directNoProxy), findsNothing);
+  });
+
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 
